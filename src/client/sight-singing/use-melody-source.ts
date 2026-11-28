@@ -1,4 +1,5 @@
 import { prepareMusicXmlForPlaybackBytes } from '@same-page/player/engine';
+import { MusicXmlError } from '@same-page/player/format';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AppLocale } from '../../i18n';
 import { SIGHT_SINGING_SCORE_MAX_BYTES } from '../../shared/sight-singing';
@@ -10,7 +11,7 @@ import { MUSICXML_READ_TIMEOUT_MS, readPlaybackAttachment, resolveMusicXmlSource
 import { readOfflineMusicXml, revokeOfflineMusicXml } from '../playback/offline-musicxml';
 import { PracticeOpeningError } from '../playback/practice-error';
 import type { PlaybackSource } from '../playback/playback-store';
-import { validateMusicXmlFile } from '../playback/validate-musicxml';
+import { InvalidMusicXmlFileError, validateMusicXmlFile } from '../playback/validate-musicxml';
 import { loadMelodyScore, type MelodyScore } from './melody';
 import { prepareOfflinePlayerAssets, offlinePlayerAssetsReady } from '../playback/offline-player-assets';
 import type { PublishedQuestion } from '../../shared/sight-singing';
@@ -25,7 +26,8 @@ export type MelodySource =
   | ({ kind: 'local'; owner: string } & QuestionSnapshot)
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
-type Loaded = { key: string; attempt: number } & ({ document: MelodyScore; bytes: Uint8Array<ArrayBuffer>; name: string } | { error: true });
+type LoadFailure = 'unavailable' | 'invalid-upload';
+type Loaded = { key: string; attempt: number } & ({ document: MelodyScore; bytes: Uint8Array<ArrayBuffer>; name: string } | { error: LoadFailure });
 type SourceRead = { bytes: Uint8Array; name: string; library?: Awaited<ReturnType<typeof resolveMusicXmlSource>>; save?: (bytes: Uint8Array<ArrayBuffer>, task: AbortSignal) => Promise<void> };
 const attachmentChanged = (error: unknown) => error instanceof PracticeOpeningError && error.code === 'attachmentUpdated';
 
@@ -77,7 +79,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
     const choirId = source.kind === 'library' ? source.playback.choirId : source.kind === 'cloud' ? source.scope.choirId : source.choirId;
     const lease = playback ? acquirePlaybackPreparation(playback) : null;
     const navigationCurrent = captureNavigationIdentity();
-    const revoke = () => { lifetime.abort(); setLoaded({ key, attempt, error: true }); };
+    const revoke = () => { lifetime.abort(); setLoaded({ key, attempt, error: 'unavailable' }); };
     const unobserve = onDriveChange(change => { if (playback && change.driveId === choirId && change.dropAuthority) revoke(); });
     const verify = () => {
       if (!playback || !cloudAvailable() || document.visibilityState !== 'visible' || lifetime.signal.aborted) return;
@@ -145,7 +147,8 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       if (lifetime.signal.aborted) return;
       if (playback && navigationCurrent() && (isSettingsReadDenied(error) || attachmentChanged(error))) clearPlaybackPreparation(playback);
       if (source.kind === 'cloud' && isSightSingingMemberDenied(error)) memberDenied();
-      setLoaded({ key, attempt, error: true });
+      const invalidUpload = source.kind === 'upload' && (error instanceof InvalidMusicXmlFileError || error instanceof MusicXmlError);
+      setLoaded({ key, attempt, error: invalidUpload ? 'invalid-upload' : 'unavailable' });
     });
     return () => {
       verifyLibrary.current = undefined;
@@ -154,8 +157,9 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       window.removeEventListener('online', verify);
     };
   }, [key, attempt, waitingForConnection]);
+  const failure = loaded?.key === key && loaded.attempt === attempt && 'error' in loaded ? loaded.error : undefined;
   return {
     document: current?.document ?? null, bytes: current?.bytes ?? null, name: current?.name ?? null,
-    failed: waitingForConnection || loaded?.key === key && loaded.attempt === attempt && 'error' in loaded, retry,
+    failed: waitingForConnection || Boolean(failure), invalidUpload: failure === 'invalid-upload', retry,
   };
 }

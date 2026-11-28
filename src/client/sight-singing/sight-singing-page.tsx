@@ -570,6 +570,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
 }) {
   const t = useMessages('practice');
   const { locale } = useAppLocale();
+  const online = useNetworkStatus();
   const entry = useMessages('entry');
   const libraryMessages = useMessages('library');
   const id = useId();
@@ -769,7 +770,8 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
   const canEdit = !editing && editable;
   const replace = Boolean(saved && (sourceMode !== 'saved' || first !== saved.first || last !== saved.last ||
     (beats.firstBeat ?? null) !== (saved.firstBeat ?? null) || (beats.lastBeat ?? null) !== (saved.lastBeat ?? null)));
-  const badUpload = invalidUpload || (source?.kind === 'upload' && loaded.failed);
+  const badUpload = invalidUpload || loaded.invalidUpload;
+  const retryUpload = source?.kind === 'upload' && loaded.failed && !badUpload;
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   return <div className="app-page challenge-workspace" data-practice={!editing && playable || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
@@ -805,8 +807,13 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
         {sourceMode === 'upload' && <>
           <label htmlFor={`${id}-upload`}>{t('sight.uploadSource')}</label>
           <input id={`${id}-upload`} name="upload" type="file" accept={attachmentAccept('musicxml')} onChange={event => changeUpload(event.target.files?.[0] ?? null)}
-            disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload ? `${id}-upload-error` : undefined} />
-          {badUpload && <p id={`${id}-upload-error`} role="alert" className="challenge-error">{t('sight.invalidSourceFile')}</p>}
+            disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload || retryUpload ? `${id}-upload-error` : undefined} />
+          {(badUpload || retryUpload) && <p id={`${id}-upload-error`} role="alert" className="challenge-error">
+            {badUpload ? t('sight.invalidSourceFile') : <>
+              {t(online ? 'validationFailure' : 'validationOffline')}{' '}
+              <button type="button" className="text-button" disabled={!online} onClick={loaded.retry}>{t('sight.tryLoad')}</button>
+            </>}
+          </p>}
         </>}
         {sourceMode === 'library' && <>
           <label htmlFor={`${id}-score`}>{t('sight.score')}</label>

@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import test from 'node:test';
+import { chromium, expect } from '@playwright/test';
+import { strToU8, zipSync } from 'fflate';
+import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { startStorageFixture } from './storage-fixture.mjs';
+
+test('a first offline local score selection can be retried after reconnecting', { timeout: 90_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await chromium.launch();
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
+  const { choirId, origin, accounts: [account] } = fixture;
+  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', {
+    headers: { origin }, data: { email: account.email, password: account.password },
+  })).status(), 200);
+  await context.addInitScript(() => {
+    const WorkerConstructor = window.Worker;
+    window.validationWorkerErrors = 0;
+    window.Worker = class extends WorkerConstructor {
+      constructor(url, options) {
+        super(url, options);
+        if (String(url).includes('musicxml-validation')) {
+          this.addEventListener('error', () => window.validationWorkerErrors++);
+        }
+      }
+    };
+  });
+  const page = await context.newPage();
+  const writes = [];
+  page.on('request', request => {
+    if (request.method() === 'PUT' && request.url().includes('/sight-singing/questions/')) writes.push(request.url());
+  });
+  await page.goto(`${origin}/choirs/${choirId}`);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
+  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
+  await page.getByRole('button', { name: '新建题目', exact: true }).click();
+  await page.locator('select[name="source"]').selectOption('upload');
+
+  const cachedValidators = await page.evaluate(async () => {
+    const entries = await Promise.all((await caches.keys()).map(async name => (await (await caches.open(name)).keys()).map(key => key.url)));
+    return entries.flat().filter(url => url.includes('musicxml-validation'));
+  });
+  assert.deepEqual(cachedValidators, []);
+
+  const xml = musicXmlFixture(4);
+  const mxl = Buffer.from(zipSync({
+    'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>'),
+    'score.musicxml': xml,
+  }));
+  const file = page.locator('input[name="upload"]');
+  const submit = page.getByRole('button', { name: '发布到云盘', exact: true });
+  const retry = page.getByRole('button', { name: '重新读取', exact: true });
+  const offline = page.getByRole('alert').filter({ hasText: '当前无法检查乐谱，请联网后重试。' });
+  const invalid = page.getByRole('alert').filter({ hasText: '请选择有效的 MusicXML 或 MXL 文件。' });
+  const notation = page.locator('.challenge-range-notation .at-surface svg').first();
+  const xmlFile = { name: '合成练习.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: xml };
+  const mxlFile = { name: '合成练习.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: mxl };
+
+  await context.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  for (const [index, input] of [xmlFile, mxlFile].entries()) {
+    await file.setInputFiles(input);
+    await expect.poll(() => page.evaluate(() => window.validationWorkerErrors)).toBe(index + 1);
+    await expect(offline).toBeVisible();
+    await expect(file).toHaveAccessibleDescription(/请联网后重试/);
+    await expect(file).not.toHaveAttribute('aria-invalid', 'true');
+  }
+  await expect(invalid).toHaveCount(0);
+  await expect(retry).toBeDisabled();
+  await expect(submit).toBeDisabled();
+  await expect(notation).toHaveCount(0);
+  if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
+    path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'after.png'), animations: 'disabled',
+  });
+
+  await context.setOffline(false);
+  await retry.click();
+  await expect(notation).toBeVisible();
+  await expect(file).toHaveValue(/合成练习\.mxl$/);
+  await expect(submit).toBeEnabled();
+  await expect(offline).toHaveCount(0);
+  await expect(invalid).toHaveCount(0);
+  if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
+    path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'recovered.png'), animations: 'disabled',
+  });
+
+  for (const damaged of [
+    { ...xmlFile, name: '损坏.musicxml', buffer: Buffer.from('<score-partwise><part-list>') },
+    { ...mxlFile, name: '损坏.mxl', buffer: mxl.subarray(0, -8) },
+  ]) {
+    await file.setInputFiles(damaged);
+    await expect(invalid).toBeVisible();
+    await expect(file).toHaveAttribute('aria-invalid', 'true');
+    await expect(retry).toHaveCount(0);
+    await expect(submit).toBeDisabled();
+    await expect(notation).toHaveCount(0);
+  }
+  assert.equal(await page.evaluate(() => window.validationWorkerErrors), 2);
+  assert.deepEqual(writes, []);
+});
