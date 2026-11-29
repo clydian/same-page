@@ -37,8 +37,51 @@ export async function readAttempt<T>(operation: (signal: AbortSignal) => Promise
 }
 
 // These deadlines apply to a complete attempt; connection setup is a shorter cap.
-const manifestBudgetMs = 15_000, manifestFirstAttemptMs = 6_000, bodyIdleMs = 10_000;
+const manifestBudgetMs = 15_000, manifestFirstAttemptMs = 6_000, manifestBackupDelayMs = 1_000, bodyIdleMs = 10_000;
 export type PublicReadPolicy = 'asset' | 'manifest';
+
+function retryableReadFailure(error: unknown) {
+  return networkFailure(error) || error instanceof GatewayReadError;
+}
+
+async function readManifestWithBackup<T>(
+  primary: (signal: AbortSignal) => Promise<T>,
+  backup: (signal: AbortSignal) => Promise<T>,
+  signal: AbortSignal,
+): Promise<T> {
+  const stop = new AbortController();
+  const attempts = AbortSignal.any([signal, stop.signal]);
+  const track = (read: (signal: AbortSignal) => Promise<T>, isPrimary: boolean) =>
+    read(attempts).then(value => ({ value }), error => ({ error, isPrimary }));
+  const complete = (result: Awaited<ReturnType<typeof track>>) => {
+    if ('error' in result) throw result.error;
+    return result.value;
+  };
+  const first = track(primary, true);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const early = await Promise.race([first, new Promise<undefined>(resolve => {
+      timer = setTimeout(resolve, manifestBackupDelayMs, undefined);
+    })]);
+    signal.throwIfAborted();
+    if (early) {
+      if (timer !== undefined) clearTimeout(timer);
+      if ('error' in early && retryableReadFailure(early.error)) return complete(await track(backup, false));
+      return complete(early);
+    }
+    const second = track(backup, false);
+    const result = await Promise.race([first, second]);
+    // A network error leaves the other attempt a chance. An observed content
+    // or HTTP error retains the fail-closed behavior of sequential reads.
+    if ('error' in result && retryableReadFailure(result.error)) {
+      return complete(await (result.isPrimary ? second : first));
+    }
+    return complete(result);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    stop.abort();
+  }
+}
 
 // Read the body with a progress deadline, releasing the old stream on every exit.
 // A failed attempt is discarded; bytes from different routes are never joined.
@@ -94,46 +137,59 @@ export function publicAssetReader(options: PublicAssetOptions) {
     const attemptLimit = options.timeoutMs ?? 60_000;
     const totalMs = policy === 'manifest' ? manifestBudgetMs : attemptLimit * routes.length;
     const deadline = Date.now() + totalMs;
-    return readAttempt(async total => {
-      for (const [index, route] of routes.entries()) {
-        total.throwIfAborted();
-        const endpoint = new URL(url);
-        if (fixed && options.origins) endpoint.host = new URL(options.origins[route]).host;
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) throw new DOMException('Read deadline', 'TimeoutError');
-        const attemptMs = policy === 'manifest'
-          ? Math.min(remaining, index === 0 && routes.length > 1 ? manifestFirstAttemptMs : remaining)
-          : Math.min(remaining, attemptLimit);
+    const readRoute = async (route: ConnectionRoute, total: AbortSignal, limit: number, progress?: (bytes: number) => void) => {
+      total.throwIfAborted();
+      const endpoint = new URL(url);
+      if (fixed && options.origins) endpoint.host = new URL(options.origins[route]).host;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new DOMException('Read deadline', 'TimeoutError');
+      const attemptMs = Math.min(remaining, limit);
+      return readAttempt(async attempt => {
+        const response = await readAttempt(connect => {
+          const init = { method: 'GET', credentials: 'omit', mode: 'cors', cache: 'no-store', redirect: 'error', signal: connect } as const;
+          return send(new Request(endpoint, init));
+        }, attempt, Math.min(4000, attemptMs));
+        if (response.status !== 200) {
+          void response.body?.cancel().catch(() => {});
+          if (fixed && gatewayFailure(response.status)) throw new GatewayReadError();
+          throw new Error('public_asset_unavailable');
+        }
+        // Validation errors remain content errors, including validator TypeErrors.
+        const bytes = await readBody(response, attempt, policy === 'manifest' ? attemptMs : bodyIdleMs, progress);
+        attempt.throwIfAborted();
+        const headers = new Headers(response.headers);
+        headers.delete('content-encoding'); headers.delete('content-length'); headers.delete('vary');
         try {
-          const response = await readAttempt(async attempt => {
-            const response = await readAttempt(connect => {
-              const init = { method: 'GET', credentials: 'omit', mode: 'cors', cache: 'no-store', redirect: 'error', signal: connect } as const;
-              return send(new Request(endpoint, init));
-            }, attempt, Math.min(4000, attemptMs));
-            if (response.status !== 200) {
-              void response.body?.cancel().catch(() => {});
-              if (fixed && gatewayFailure(response.status)) throw new GatewayReadError();
-              throw new Error('public_asset_unavailable');
-            }
-            // Validation errors remain content errors, including validator TypeErrors.
-            const bytes = await readBody(response, attempt, policy === 'manifest' ? attemptMs : bodyIdleMs, onProgress);
-            attempt.throwIfAborted();
-            const headers = new Headers(response.headers);
-            headers.delete('content-encoding'); headers.delete('content-length'); headers.delete('vary');
-            try {
-              if (!await verify(new Response(bytes, { status: 200, headers }))) throw new Error('invalid_asset');
-            } catch (cause) { throw new Error('public_asset_integrity', { cause }); }
-            attempt.throwIfAborted();
-            return new Response(bytes, { status: 200, headers });
-          }, total, attemptMs);
-          preferred = route; succeeded = true;
-          return response;
+          if (!await verify(new Response(bytes, { status: 200, headers }))) throw new Error('invalid_asset');
+        } catch (cause) { throw new Error('public_asset_integrity', { cause }); }
+        attempt.throwIfAborted();
+        return { route, response: new Response(bytes, { status: 200, headers }) };
+      }, total, attemptMs);
+    };
+    const winner = await readAttempt(async total => {
+      const [primary, backup] = routes;
+      if (policy === 'manifest' && primary && backup) {
+        // Never mix byte progress from the two attempts. The caller counts the
+        // manifest once, after its verified response is ready.
+        return readManifestWithBackup(
+          attempt => readRoute(primary, attempt, manifestFirstAttemptMs),
+          attempt => readRoute(backup, attempt, manifestBudgetMs),
+          total,
+        );
+      }
+      for (const [index, route] of routes.entries()) {
+        try {
+          return await readRoute(route, total, policy === 'manifest' ? manifestBudgetMs : attemptLimit, onProgress);
         } catch (error) {
           total.throwIfAborted();
-          if (!(networkFailure(error) || error instanceof GatewayReadError) || index + 1 === routes.length) throw error;
+          if (!retryableReadFailure(error) || index + 1 === routes.length) throw error;
         }
       }
       throw new Error('public_asset_unavailable');
     }, signal, totalMs);
+    signal?.throwIfAborted();
+    preferred = winner.route;
+    succeeded = true;
+    return winner.response;
   };
 }

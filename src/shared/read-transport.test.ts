@@ -38,9 +38,9 @@ it.each([401, 403, 404, 409, 429, 500, 503])('does not replay an HTTP %i through
   await expect(publicAssetReader({ origin: origins.direct, origins, send })(path, verify)).rejects.toThrow('public_asset_unavailable');
   expect(send).toHaveBeenCalledTimes(1);
 });
-it('rejects wrong bytes instead of accepting a different version from another route', async () => {
+it.each(['asset', 'manifest'] as const)('rejects wrong %s bytes without requesting another version', async policy => {
   const send = vi.fn<typeof fetch>().mockResolvedValue(new Response('other version'));
-  await expect(publicAssetReader({ origin: origins.direct, origins, send })(path, verify)).rejects.toThrow('public_asset_integrity');
+  await expect(publicAssetReader({ origin: origins.direct, origins, send })(path, verify, undefined, policy)).rejects.toThrow('public_asset_integrity');
   expect(send).toHaveBeenCalledTimes(1);
 });
 it('honors caller cancellation without fallback, including during an unresponsive read', async () => {
@@ -103,7 +103,7 @@ it.each([502, 504])('tries the alternate immutable route once for HTTP %i', asyn
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it('reserves the remaining manifest budget after headers succeed but the body stalls', async () => {
+it('starts backup before cancelling a stalled manifest body', async () => {
   vi.useFakeTimers();
   const caller = new AbortController();
   let cancelled = false;
@@ -114,7 +114,9 @@ it('reserves the remaining manifest budget after headers succeed but the body st
   const read = publicAssetReader({ origin: origins.direct, origins, send });
   const outcome = read(path, verify, caller.signal, 'manifest').then(response => response.text(), error => error);
   try {
-    await vi.advanceTimersByTimeAsync(6000);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(send).toHaveBeenCalledTimes(2);
     expect(cancelled).toBe(true);
     expect(await outcome).toBe('verified');
@@ -158,10 +160,48 @@ it('keeps two stalled manifest bodies within one fifteen-second budget', async (
   let cancelled = 0;
   const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(new ReadableStream({ cancel() { cancelled++; } })));
   const outcome = publicAssetReader({ origin: origins.direct, origins, send })(path, verify, undefined, 'manifest').then(() => null, error => error);
-  await vi.advanceTimersByTimeAsync(6000);
+  await vi.advanceTimersByTimeAsync(1000);
   expect(send).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(9000);
+  expect(cancelled).toBe(0);
+  await vi.advanceTimersByTimeAsync(14_000);
   expect(await outcome).toMatchObject({ name: 'TimeoutError' });
+  expect(cancelled).toBe(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('lets the primary manifest finish when the overlapping backup loses its connection', async () => {
+  vi.useFakeTimers();
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const send = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(new ReadableStream({
+    start(controller) { stream = controller; },
+  }))).mockRejectedValueOnce(new TypeError('offline'));
+  const caller = new AbortController();
+  const read = publicAssetReader({ origin: origins.direct, origins, send });
+  const outcome = read(path, verify, caller.signal, 'manifest').then(response => response.text(), error => error);
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(send).toHaveBeenCalledTimes(2);
+    stream.enqueue(new TextEncoder().encode('verified'));
+    stream.close();
+    expect(await outcome).toBe('verified');
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { caller.abort(); await outcome; }
+});
+
+it('cancels both overlapping manifest reads when the caller leaves', async () => {
+  vi.useFakeTimers();
+  const caller = new AbortController();
+  let cancelled = 0;
+  const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(new ReadableStream({
+    cancel() { cancelled++; },
+  })));
+  const read = publicAssetReader({ origin: origins.direct, origins, send });
+  const outcome = read(path, verify, caller.signal, 'manifest').catch((error: unknown) => error);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(send).toHaveBeenCalledTimes(2);
+  caller.abort();
+  expect(await outcome).toMatchObject({ name: 'AbortError' });
+  await vi.advanceTimersByTimeAsync(0);
   expect(cancelled).toBe(2);
   expect(vi.getTimerCount()).toBe(0);
 });

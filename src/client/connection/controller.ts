@@ -101,6 +101,9 @@ export class ConnectionController {
     if (this.cooldown.direct > this.now()) return "backup";
     return this.snapshot.active === "backup" ? "backup" : "direct";
   }
+  private preferredRoute() {
+    return this.snapshot.mode === "auto" ? this.availableRoute() : this.snapshot.mode;
+  }
   endpoint(path: string, route = this.snapshot.active) {
     const url = new URL(path, this.options.pageOrigin);
     if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) return path;
@@ -119,7 +122,7 @@ export class ConnectionController {
   async writeEndpoint(path: string, signal: AbortSignal) {
     const generation = this.generation;
     const revision = this.routeRevision;
-    const route = this.snapshot.mode === "auto" ? this.availableRoute() : this.snapshot.mode;
+    const route = this.preferredRoute();
     const token = this.beginAttempt(route);
     try {
       await this.authorize(route, AbortSignal.any([signal, AbortSignal.timeout(3000)]));
@@ -313,9 +316,8 @@ export class ConnectionController {
     return this.probe;
   };
 
-  readRoutes = () => {
-    const route = this.snapshot.mode === "auto" ? this.availableRoute() : this.snapshot.mode;
-    return readRoutes(route, this.snapshot.mode === "auto" && this.cooldown[other(route)] <= this.now());
+  readRoutes = (route = this.preferredRoute(), fallback = true) => {
+    return readRoutes(route, fallback && this.snapshot.mode === "auto" && this.cooldown[other(route)] <= this.now());
   };
 
   fetch: typeof fetch = async (input, init) => {
@@ -346,8 +348,8 @@ export class ConnectionController {
     // the other host must not silently become this page's local owner.
     const route = sessionRead && !this.sessionId && this.snapshot.mode === "auto"
       ? this.options.pageOrigin === this.options.origins.backup ? "backup" : "direct"
-      : this.snapshot.mode === "auto" ? this.availableRoute() : this.snapshot.mode;
-    const choices = readRoutes(route, this.snapshot.mode === "auto" && bounded && this.cooldown[other(route)] <= this.now());
+      : this.preferredRoute();
+    const choices = this.readRoutes(route, bounded);
     const budget = new AbortController();
     const budgetTimer = bounded ? setTimeout(() => budget.abort(new DOMException("Connection deadline", "TimeoutError")), guestEntryBudgetMs) : undefined;
     let missingSessions = 0;

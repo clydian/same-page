@@ -14,7 +14,7 @@ import { chromium, webkit } from '@playwright/test';
 const ids = { A: 'a'.repeat(40), B: 'b'.repeat(40) };
 const files = new Map(), workers = new Map(), requests = [];
 const optionalPath = '/_releases/' + ids.A + '/assets/musicxml-player-optional.js';
-let optionalManifest, transportScript;
+let optionalManifest;
 const cancelledBodies = [];
 const manifestPath = `/_releases/${ids.A}/playback/${ids.A}/manifest.json`;
 let temporary, main, backup, origins, current = 'A', fault, sockets;
@@ -27,9 +27,8 @@ function html(id) {
 }
 async function serve(route, request, response) {
  const pathname = new URL(request.url, origins.direct).pathname;
- requests.push({ route, pathname, cookie: request.headers.cookie ?? '' });
- if (pathname === '/transport.html') { response.writeHead(200, {'Content-Type':'text/html'}); response.end('<script src="/transport.js"></script>'); return; }
- if (pathname === '/transport.js') { response.writeHead(200, {'Content-Type':'text/javascript'}); response.end(transportScript); return; }
+ requests.push({ route, pathname, cookie: request.headers.cookie ?? '',
+  ...(pathname === manifestPath && route === 'backup' ? { overlap: !cancelledBodies.includes(manifestPath) } : {}) });
  if (pathname === manifestPath && route === 'direct' && fault === 'manifest-body') {
   response.on('close', () => { if (!response.writableFinished) cancelledBodies.push(pathname); });
   response.writeHead(200, {'Content-Type':'application/json'}); response.write('{'); return;
@@ -78,24 +77,16 @@ before(async () => {
  const optionalEntry = {url:optionalPath,bytes:Buffer.byteLength(optionalBytes),integrity:'sha256-'+createHash('sha256').update(optionalBytes).digest('base64')};
  optionalManifest = {buildId:ids.A,entries:[optionalEntry,{...optionalEntry,url:prefix(ids.A)+'assets/prepare.worker-optional.js'},{...optionalEntry,url:prefix(ids.A)+'playback/'+ids.A+'/soundfont/sonivox.sf2'}]};
  files.set(manifestPath, { bytes: JSON.stringify(optionalManifest), type: 'application/json' });
- const transport = await build({ stdin: { contents: `
-  import {publicAssetReader} from './src/shared/read-transport';
-  import {parsePlaybackManifest} from './src/shared/playback-assets';
-  const read = publicAssetReader({origin:location.origin,origins:${JSON.stringify(origins)}});
-  window.readManifest = async () => {
-   const response = await read(${JSON.stringify(manifestPath)}, async response => {
-    parsePlaybackManifest(await response.json(), ${JSON.stringify(ids.A)}); return true;
-   }, undefined, 'manifest');
-   return (await response.json()).buildId;
-  };
- `, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife' });
- transportScript = transport.outputFiles[0].text;
  for (const [label, id] of Object.entries(ids)) {
   const entries = [];
   for (const [file, bytes, type] of [['index.html', html(id), 'text/html'], ['one.js', `/* ${id} one */`, 'text/javascript'], ['two.js', `/* ${id} two */`, 'text/javascript']]) {
    const url = prefix(id) + file;
    files.set(url, { bytes, type });
    entries.push({ url: file === 'index.html' ? '/' : url, ...(file === 'index.html' ? { networkUrl: url } : {}), revision: id, bytes: Buffer.byteLength(bytes), integrity: 'sha256-' + createHash('sha256').update(bytes).digest('base64') });
+  }
+  if (id === ids.A) {
+   const { bytes } = files.get(manifestPath);
+   entries.push({ url: manifestPath, revision: null, bytes: Buffer.byteLength(bytes), integrity: 'sha256-' + createHash('sha256').update(bytes).digest('base64') });
   }
   const result = await build({ entryPoints: ['service-worker/sw.ts'], bundle: true, write: false, format: 'iife', outdir: temporary, define: {
    'self.__WB_MANIFEST': JSON.stringify(entries), __SAME_PAGE_BUILD_ID__: JSON.stringify(id), __SAME_PAGE_RELEASE_CHANNELS__: 'false',
@@ -118,16 +109,21 @@ async function waitFor(page, condition, label) {
  throw new Error(`Timed out: ${label}`);
 }
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
- test(`${name}: manifest body stall leaves time for alternate completion`, { timeout: 30000 }, async t => {
-  current = 'A'; fault = 'manifest-body'; requests.length = 0; cancelledBodies.length = 0;
-  const browser = await engine.launch(); t.after(() => browser.close());
-  const page = await browser.newPage();
-  await page.goto(origins.direct + '/transport.html');
-  const id = await page.evaluate(() => window.readManifest());
-  assert.equal(id, ids.A);
-  assert.ok(requests.some(item => item.route === 'backup' && item.pathname === manifestPath));
-  assert.ok(cancelledBodies.includes(manifestPath), 'old response stream is closed');
- });
+ for (const slow of [false, true]) {
+  test(`${name}: player manifest ${slow ? 'finishes on backup while direct is stalled' : 'uses only the fast route'}`, { timeout: 30000 }, async t => {
+   current = 'A'; fault = slow ? 'manifest-body' : undefined; requests.length = 0; cancelledBodies.length = 0;
+   const browser = await engine.launch(); t.after(() => browser.close());
+   const page = await browser.newPage({ serviceWorkers: 'allow' });
+   await page.goto(origins.direct);
+   await page.evaluate(() => navigator.serviceWorker.ready);
+   const reads = requests.filter(item => item.pathname === manifestPath);
+   assert.deepEqual(reads.map(item => item.route), slow ? ['direct', 'backup'] : ['direct']);
+   if (slow) {
+    assert.equal(reads[1].overlap, true, 'backup started before direct disconnected');
+    assert.ok(cancelledBodies.includes(manifestPath), 'the losing response stream is closed');
+   }
+  });
+ }
 
  for (const failure of ['network', 'body', 'stall', 'idle-body', 'slow-body', 'gateway502', 'gateway504', 'both', 'corrupt', 'cors']) {
   test(`${name}: immutable update survives ${failure} without replacing a usable shell`, { timeout: 60000 }, async t => {
