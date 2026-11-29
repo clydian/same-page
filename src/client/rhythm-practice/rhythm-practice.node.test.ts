@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { loadMelodyScore } from '../sight-singing/melody';
+import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed } from '../sight-singing/melody';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
 
@@ -38,6 +38,18 @@ it('uses real pickup lengths, one attack per chord, selected lanes, tempo, meter
   expect(buildRhythmTimeline(document, soprano, 2, 2, { lastBeat: 1 })).toBe('noTargets');
   const later = buildRhythmTimeline(document, soprano, 2, 2, { firstBeat: 2 }) as RhythmTimeline;
   expect([later.countBeats, later.countBeatSeconds, later.denominator, later.bpm, later.targets[0].time]).toEqual([3, .5, 8, 60, 0]);
+});
+
+it('starts the other voice at the scored cut, clips its ending, and follows the attempt speed', () => {
+  const document = loadMelodyScore(new TextEncoder().encode(xml));
+  const [soprano] = rhythmVoices(document);
+  const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
+  const { otherParts, unavailable } = otherPartsPlayback(document, soprano, cut);
+  expect(unavailable).toBe(false);
+  expect(otherParts).toEqual([[{ midi: 64, start: 0, end: .5 }, { midi: 69, start: .5, end: 1 }]]);
+  expect(playbackNotesAtSpeed(otherParts[0], .5)).toEqual([
+    { midi: 64, start: 0, end: 1 }, { midi: 69, start: 1, end: 2 },
+  ]);
 });
 
 it('pairs in order, favors more matched attacks, and classifies timing separately from pairing', () => {

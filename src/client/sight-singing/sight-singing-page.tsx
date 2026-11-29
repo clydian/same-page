@@ -887,8 +887,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         title: t('sight.deleteQuestion'), message: t('sight.deleteQuestionConfirm', { title: saved.title }),
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
-      {!editing && loaded.document && selectedRhythm && <RhythmRun key={selectedRhythm.voice.id}
-        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel} />}
+      {!editing && loaded.document && selectedRhythm && <RhythmRun
+        document={loaded.document} selected={selectedRhythm} voices={tapVoices} voiceChoice={voiceChoice} selectVoice={setVoiceChoice} visitLabel={visitLabel} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
         selectVoice={setVoiceChoice} questionVersion={version}
         pitchTraceEnabled={pitchTraceEnabled} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}

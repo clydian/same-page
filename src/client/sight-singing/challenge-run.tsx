@@ -1,16 +1,17 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Check, ChevronDown, Headphones, Mic, Minus, Play, Plus, RotateCcw, Square, UserRound, UsersRound, X, createLucideIcon } from 'lucide-react';
+import { Check, Headphones, Mic, Play, RotateCcw, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
-import { sightSingingSpeeds, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
+import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
 import { ChallengeNotation, type NotationNoteHit } from './challenge-notation';
+import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
-import { melodyAtSpeed, targetPitches, voicePlayback, type Melody, type MelodyScore, type MelodyVoice, type PlaybackNote } from './melody';
+import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type Melody, type MelodyScore, type MelodyVoice } from './melody';
 import { assessNotes, pitchName, sightSingingExtraBadge, takeScore, type PitchFrame } from './pitch-feedback';
 import { ScoreBadges } from './score-badge';
 import { useChallengeAnswer } from './use-challenge-answer';
@@ -31,7 +32,6 @@ function claimAudioHint() {
 }
 
 const TuningFork = createLucideIcon('TuningFork', [['path', { d: 'M7 3v8a5 5 0 0 0 10 0V3M12 16v5', key: 'fork' }]]);
-type Speed = SightSingingResultSubmission['speed'];
 export type ChallengeResult = { finish: () => void };
 export type VoiceOption = { voice: MelodyVoice; melody: Melody; label: string };
 type RunState = { phase: 'idle' | 'permission' }
@@ -59,18 +59,14 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
   const { voice } = selected;
-  const [speed, setSpeed] = useState<Speed>(1);
-  const speedIndex = sightSingingSpeeds.indexOf(speed);
+  const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const melody = useMemo(() => melodyAtSpeed(selected.melody, speed), [selected.melody, speed]);
   const [drone, setDrone] = useState(false);
   const [backing, setBacking] = useState(false);
   const playback = useMemo(() => {
-    const scale = (notes: PlaybackNote[] | null) => notes?.map(note => ({
-      ...note, start: note.start / speed, end: note.end / speed,
-    })) ?? null;
-    const otherParts = document.voices.filter(part => part.id !== voice.id).map(part => scale(voicePlayback(document, part, selected.melody)));
-    const answer = scale(voicePlayback(document, voice, selected.melody, 'answer')) ?? [];
-    return { answer, otherParts: otherParts.flatMap(notes => notes?.length ? [notes] : []), unavailable: otherParts.includes(null) };
+    const { otherParts, unavailable } = otherPartsPlayback(document, voice, selected.melody);
+    const answer = playbackNotesAtSpeed(voicePlayback(document, voice, selected.melody, 'answer') ?? [], speed);
+    return { answer, unavailable, otherParts: otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) };
   }, [document, selected.melody, speed, voice]);
   const accompaniment = backing && !playback.unavailable ? playback.otherParts : [];
   const [state, setState] = useState<RunState>({ phase: 'idle' });
@@ -370,31 +366,16 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
         </button>
       </div>}
       <div className="challenge-practice-controls">
-        <label className="challenge-part-control challenge-option">
-          <UserRound size={18} aria-hidden="true" />
-          <span>{selected.label}</span><ChevronDown size={16} aria-hidden="true" />
-          <select aria-label={t('sight.singVoice')} value={voice.id} onChange={event => { release(); selectVoice(event.target.value); }}>
-            {voices.map(option => <option key={option.voice.id} value={option.voice.id}>{option.label}</option>)}
-          </select>
-        </label>
-        <div className="challenge-speed challenge-option" role="group" aria-label={t('playbackSpeed')}>
-          <button type="button" aria-label={t('decreaseSpeed')} disabled={speedIndex === 0} onClick={() => setSpeed(sightSingingSpeeds[speedIndex - 1])}>
-            <Minus size={18} aria-hidden="true" />
-          </button>
-          <output aria-label={t('playbackSpeed')}>{speed.toFixed(2)}×</output>
-          <button type="button" aria-label={t('increaseSpeed')} disabled={speedIndex === sightSingingSpeeds.length - 1} onClick={() => setSpeed(sightSingingSpeeds[speedIndex + 1])}>
-            <Plus size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <button type="button" className="challenge-option challenge-toggle" aria-pressed={drone}
-          disabled={measuring} aria-label={t('sight.sustainedTonic')} title={t('sight.sustainedTonic')} onClick={toggleTonic}>
-          <TuningFork size={18} aria-hidden="true" /><span>{t('sight.sustainedTonic')}</span>
-        </button>
-        <button type="button" className="challenge-option challenge-toggle" aria-pressed={accompaniment.length > 0}
-          aria-label={t('sight.ensembleBacking')} title={t('sight.ensembleBacking')}
+        <ChallengePartControl label={t('sight.singVoice')} value={voice.id}
+          options={voices.map(option => ({ id: option.voice.id, label: option.label }))}
+          onChange={id => { release(); selectVoice(id); }} />
+        <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
+        <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
+          disabled={measuring} onClick={toggleTonic} />
+        <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}
           disabled={playback.unavailable || playback.otherParts.length === 0} onClick={() => {
             setBacking(!backing); if (!backing) setHeadphoneHint(true);
-          }}><UsersRound size={18} aria-hidden="true" /><span>{t('sight.ensembleBacking')}</span></button>
+          }} />
       </div>
       {playback.unavailable && <small>{t('sight.backingUnavailable')}</small>}
       <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t('sight.start')}</button>

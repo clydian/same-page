@@ -231,16 +231,35 @@ export function buildMelody(document: MelodyScore, voice: MelodyVoice, first: nu
   return { notes, measures, staffBeats, clicks, keyChanges, tempoMarks, duration: seconds, leadIn, pickup, beatSeconds, beats, denominator, tonic, tempo: { bpm, unit } };
 }
 
+type PlaybackRange = Pick<Melody, 'measures'> & { pickup?: number };
+
 export function voicePlayback(document: MelodyScore, voice: MelodyVoice, melody: Melody,
   purpose: 'backing' | 'answer' = 'backing'): PlaybackNote[] | null {
-  const opening = melody.measures[0], closing = melody.measures.at(-1)!;
+  return projectVoicePlayback(document, voice, melody, purpose === 'answer' ? melody : undefined);
+}
+
+export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, range: PlaybackRange) {
+  const lanes = document.voices.filter(part => part.id !== target.id).map(part => projectVoicePlayback(document, part, range));
+  return {
+    otherParts: lanes.flatMap(notes => notes?.length ? [notes] : []),
+    unavailable: lanes.includes(null),
+  };
+}
+
+export function playbackNotesAtSpeed(notes: PlaybackNote[], speed: number) {
+  return speed === 1 ? notes : notes.map(note => ({ ...note, start: note.start / speed, end: note.end / speed }));
+}
+
+function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice, { measures, pickup }: PlaybackRange,
+  answer?: Pick<Melody, 'notes' | 'leadIn'>): PlaybackNote[] | null {
+  const opening = measures[0], closing = measures.at(-1)!;
   const bars = document.bars.slice(opening.visit, closing.visit + 1);
   const clocks = bars.map((bar, index) => visitClock(bar, document.score.tempo,
-    index === 0 ? melody.pickup : melody.measures[index].start));
+    index === 0 && pickup !== undefined ? pickup : measures[index].start));
   const firstTick = bars[0].start;
-  const answerStart = purpose === 'answer' && opening.clip?.from ? firstTick + opening.clip.from : undefined;
-  const firstTarget = answerStart === undefined ? undefined
-    : melody.notes.find(note => note.visit === opening.visit && note.start >= melody.leadIn);
+  const answerStart = answer && opening.clip?.from ? firstTick + opening.clip.from : undefined;
+  const firstTarget = answer && answerStart !== undefined
+    ? answer.notes.find(note => note.visit === opening.visit && note.start >= answer.leadIn) : undefined;
   const source = document.score.tracks[voice.track].staves[voice.staff].bars[opening.bar]?.voices[voice.voice];
   const beforeBeat = firstTarget?.beatIndex === undefined ? [] : source?.beats[firstTarget.beatIndex]?.graceGroup?.beats
     .filter(beat => beat.voice === source && beat.graceType === alphaTab.model.GraceType.BeforeBeat) ?? [];

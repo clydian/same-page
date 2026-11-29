@@ -1,9 +1,13 @@
-import { Drum, Play, RotateCcw, Square } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { playbackAudioSession } from '@same-page/player/playback-audio-session';
+import { Drum, Play, RotateCcw, Square, Timer, UsersRound } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useMessages } from '../../i18n';
-import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClicks } from '../playback/practice-metronome';
+import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
+import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { ChallengeNotation } from '../sight-singing/challenge-notation';
-import type { MelodyScore, MelodyVoice } from '../sight-singing/melody';
+import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
+import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
+import { otherPartsPlayback, playbackNotesAtSpeed, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmScore } from './scoring';
 import type { RhythmTimeline } from './timeline';
@@ -12,7 +16,7 @@ import './rhythm-run.css';
 export type RhythmOption = { voice: MelodyVoice; timeline: RhythmTimeline; label: string };
 type Run = {
   context: AudioContext; timing: RhythmRunTiming; targets: number[]; taps: number[];
-  startStamp: number; countDuration: number; frame?: number; stopClicks?: () => void;
+  startStamp: number; countDuration: number; frame?: number; stopClicks?: () => void; stopBacking?: () => void;
 };
 type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number };
@@ -22,8 +26,8 @@ const reviewStatuses = ['onTime', 'early', 'late', 'missed', 'extra'] as const;
 const slowSpeed = .75;
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
-export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel }: {
-  document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
+export function RhythmRun({ document: scoreDocument, selected, voices, voiceChoice, selectVoice, visitLabel }: {
+  document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; voiceChoice: string; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string;
 }) {
   const t = useMessages('practice');
@@ -33,18 +37,25 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [view, setView] = useState<View>(ready);
   const [review, setReview] = useState<{ score: RhythmScore; timing: RhythmRunTiming }>();
   const [reviewVisit, setReviewVisit] = useState(0);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState<ChallengeSpeed>(1);
+  const [metronome, setMetronome] = useState(true);
+  const [backing, setBacking] = useState(false);
+  const [audioSession] = useState(() => playbackAudioSession());
+  const accompaniment = useMemo(() => otherPartsPlayback(scoreDocument, voice, timeline), [scoreDocument, voice, timeline]);
+  const hasBacking = !accompaniment.unavailable && accompaniment.otherParts.length > 0;
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
 
-  const stop = () => {
+  const stop = useCallback(() => {
     const run = active.current;
-    if (!run) return;
     active.current = null;
+    audioSession.release();
+    if (!run) return;
     if (run.frame !== undefined) cancelAnimationFrame(run.frame);
     run.stopClicks?.();
+    run.stopBacking?.();
     if (run.context.state !== 'closed') void run.context.close().catch(() => undefined);
-  };
+  }, [audioSession]);
 
   const capture = (stamp: number) => {
     const run = active.current;
@@ -76,13 +87,14 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       window.removeEventListener('keydown', keyDown);
       window.document.removeEventListener('visibilitychange', hide);
     };
-  }, []);
+  }, [stop]);
 
-  const start = async (nextSpeed: number) => {
+  const start = async (nextSpeed: ChallengeSpeed) => {
     if (active.current) return;
     setFailure(false);
     let run: Run | undefined;
     try {
+      audioSession.request();
       const context = new AudioContext();
       const timing = lockRhythmTiming(nextSpeed, timeline.countBeatSeconds, timeline.duration);
       const period = timeline.countBeatSeconds / nextSpeed;
@@ -94,29 +106,37 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       setSpeed(nextSpeed);
       setAttempt(previous => previous + 1);
       setView({ ...ready, phase: 'loading' });
-      const [, buffers] = await Promise.all([context.resume(), loadPracticeClicks(context)]);
+      const parts = backing && hasBacking
+        ? accompaniment.otherParts.map(notes => playbackNotesAtSpeed(notes, nextSpeed))
+        : [];
+      const [, buffers, soundFont] = await Promise.all([
+        context.resume(), loadPracticeClicks(context), parts.length ? loadPracticeSoundFont() : null,
+      ]);
       if (active.current !== run) return;
       if (context.state !== 'running') throw new Error('rhythm_audio_unavailable');
+      const choir = soundFont ? createChoirBacking(parts, timeline.duration / nextSpeed, soundFont, context.sampleRate) : null;
       const interrupt = () => {
-        if (active.current !== current || context.state === 'running') return;
+        if (active.current !== current) return;
         stop();
         setView(ready);
         setFailure(true);
       };
-      context.addEventListener('statechange', interrupt);
+      context.addEventListener('statechange', () => { if (context.state !== 'running') interrupt(); });
       const countStart = context.currentTime + .12;
       const startAt = countStart + run.countDuration;
       const { performanceTime, contextTime } = context.getOutputTimestamp?.() ?? {};
       run.startStamp = performanceTime && contextTime !== undefined
         ? performanceTime + (startAt - contextTime) * 1000
         : performance.now() + (startAt - context.currentTime) * 1000;
-      const countDuration = run.countDuration;
-      const clicks = Array.from({ length: timeline.countBeats }, (_, beat) => ({
-        time: beat * period - countDuration,
-        accent: practiceBeatAccent(beat, timeline.countBeats, timeline.denominator),
-      }));
-      run.stopClicks = schedulePracticeClicks(context, buffers, startAt,
-        [...clicks, ...timeline.clicks.map(click => ({ ...click, time: click.time / nextSpeed }))]);
+      // The count-in is audible even when the practice click is turned off.
+      for (let beat = 0; beat < timeline.countBeats; beat++) {
+        const accent = practiceBeatAccent(beat, timeline.countBeats, timeline.denominator);
+        schedulePracticeClick(context, buffers[accent], countStart + beat * period);
+      }
+      if (metronome) run.stopClicks = schedulePracticeClicks(context, buffers, startAt,
+        timeline.clicks.map(click => ({ ...click, time: click.time / nextSpeed })));
+      if (choir) run.stopBacking = scheduleChoirBacking(context, choir, startAt, context.destination, interrupt);
+      if (active.current !== current) return;
       const update = (now: number) => {
         if (active.current !== current) return;
         const time = rhythmElapsed(now, current.startStamp);
@@ -157,6 +177,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   }, [review, timeline]);
 
   const { phase, elapsed, count } = view;
+  const displayedSpeed = review?.timing.speed ?? speed;
   const busy = phase === 'count' || phase === 'tap' || phase === 'loading';
   const measure = (phase === 'review' ? timeline.measures.find(item => item.visit === reviewVisit)
     : timeline.measures.find(item => elapsed < item.end)) ?? timeline.measures.at(-1)!;
@@ -170,9 +191,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   return <section className="challenge-run rhythm-run" data-phase={phase}>
     <ChallengeNotation score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
       elapsed={elapsed} positioned={phase === 'tap'} followRun={attempt} attemptReset={attempt}
-      bpm={Math.round(timeline.bpm * speed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
+      bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
       tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks} />
-    <div className="rhythm-controls">
+    <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup' : 'rhythm-controls'}>
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
       {busy ? <>
         <div className="rhythm-transport">
@@ -209,20 +230,23 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
               <RotateCcw size={17} aria-hidden="true" />{t('rhythm.retry')}
             </button>
             <button type="button" className="secondary-button" onClick={() => void start(slowSpeed)}>{t('rhythm.slowRetry')}</button>
-            {voices.length > 1 && <select aria-label={t('sight.voice')} value={voice.id} onChange={event => selectVoice(event.target.value)}>
-              {voices.map(option => <option key={option.voice.id} value={option.voice.id}>{option.label}</option>)}
-            </select>}
+            <button type="button" className="secondary-button" onClick={() => { setReview(undefined); setView(ready); }}>
+              {t('sight.retry')}
+            </button>
           </div>
         </> : <>
-          <p className="rhythm-instructions">{t('rhythm.instructions')}</p>
-          <div className="rhythm-actions">
-            <button type="button" className="primary-button" onClick={() => void start(1)}>
-              <Play size={17} aria-hidden="true" />{t('rhythm.start')}
-            </button>
-            {voices.length > 1 && <select aria-label={t('sight.voice')} value={voice.id} onChange={event => selectVoice(event.target.value)}>
-              {voices.map(option => <option key={option.voice.id} value={option.voice.id}>{option.label}</option>)}
-            </select>}
+          <div className="challenge-practice-controls">
+            <ChallengePartControl label={t('sight.voice')} value={voiceChoice === voice.id ? voiceChoice : ''}
+              options={[{ id: '', label: t('rhythm.autoVoice') }, ...voices.map(option => ({ id: option.voice.id, label: option.label }))]}
+              onChange={selectVoice} />
+            <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
+            <ChallengeAudioToggle icon={Timer} label={t('metronome')} pressed={metronome} onClick={() => setMetronome(!metronome)} />
+            <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={backing && hasBacking}
+              disabled={!hasBacking} onClick={() => setBacking(!backing)} />
           </div>
+          <button type="button" className="primary-button challenge-start" onClick={() => void start(speed)}>
+            <Play size={18} aria-hidden="true" />{t('rhythm.start')}
+          </button>
         </>}
       </>}
     </div>

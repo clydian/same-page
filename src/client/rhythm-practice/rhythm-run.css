@@ -27,7 +27,12 @@
   padding: .65rem .75rem calc(.7rem + var(--safe-bottom));
 }
 .rhythm-controls p { margin: 0; }
-.rhythm-instructions { color: var(--muted); font-size: .85rem; }
+.rhythm-run > .rhythm-setup { grid-template-columns: minmax(0, 1fr); }
+.rhythm-setup > .challenge-error { margin: 0; }
+.rhythm-setup .challenge-start { inline-size: 100%; }
+@media (30rem <= width <= 46rem) and (max-height: 32rem) {
+  .rhythm-setup .challenge-practice-controls { grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) repeat(2, 44px); }
+}
 .rhythm-transport, .rhythm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 .rhythm-transport { min-block-size: 44px; }
 .rhythm-transport .icon-button { margin-inline-start: auto; }
@@ -41,11 +46,10 @@
 .rhythm-pad:active { filter: brightness(.9); }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
 .rhythm-actions button { min-block-size: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-.rhythm-actions select, .rhythm-legend select {
+.rhythm-legend select {
   min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; padding: .35rem .45rem;
   border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--ink); font: inherit;
 }
-.rhythm-actions select { margin-inline-start: auto; }
 .rhythm-summary { font-size: .87rem; }
 .rhythm-summary summary { cursor: pointer; font-weight: 700; }
 .rhythm-summary summary::marker { color: var(--brand); }
