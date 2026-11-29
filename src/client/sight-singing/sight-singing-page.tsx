@@ -2,7 +2,7 @@ import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, ChevronRight, Pencil, Settings, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { Link, useParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
@@ -573,6 +573,10 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
   const online = useNetworkStatus();
   const entry = useMessages('entry');
   const libraryMessages = useMessages('library');
+  const feedback = useFeedbackMessage();
+  const showFailure = (key: 'validationFailure' | 'validationOffline' | 'sight.publishError' | 'sight.deleteQuestionFailed') =>
+    feedback.setMessage(t(key), { duration: 8000 });
+  const reportInterruptedWrite = useEffectEvent(showFailure);
   const id = useId();
   const heading = useRef<HTMLSpanElement>(null);
   const [saved, setSaved] = useState(question);
@@ -594,10 +598,8 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteFailed, setDeleteFailed] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
   const [measuring, setMeasuring] = useState(false);
-  const [failed, setFailed] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
   const currentResult = useRef<ChallengeResult>(null);
@@ -613,13 +615,13 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
     if (saveLifetime.current) {
       saveLifetime.current.abort();
       setSaving(false);
-      setFailed(true);
+      reportInterruptedWrite('sight.publishError');
     }
     if (deleteLifetime.current) {
       deleteLifetime.current.abort();
       setDeleting(false);
       setConfirmingDelete(false);
-      setDeleteFailed(true);
+      reportInterruptedWrite('sight.deleteQuestionFailed');
     }
   }, [canReadCloud]);
 
@@ -642,6 +644,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
   const loaded = useMelodySource(source, canReadCloud, {
     onMemberDenied, onCopySaved,
     onQuestionMissing: (id, signal) => { void onQuestionChange(id, null, signal); },
+    onUploadUnavailable: () => showFailure(online ? 'validationFailure' : 'validationOffline'),
   });
   const { bytes: loadedBytes, name: loadedName } = loaded;
   const last = lastChoice ?? (loaded.document?.visits.length ?? 1) - 1;
@@ -659,7 +662,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
     const visit = loaded.document?.visits[index];
     return visit?.visit ? t('sight.measureVisit', { measure: visit.number, visit: visit.visit }) : t('sight.measureNumber', { measure: visit?.number ?? index + 1 });
   };
-  const resetRange = () => { setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); setFailed(false); };
+  const resetRange = () => { setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); feedback.dismiss(); };
   const changeSourceMode = (mode: SourceMode) => {
     setSourceMode(mode); resetRange(); setInvalidUpload(false); setUpload(null);
     if (mode === 'saved' && savedSource) {
@@ -693,7 +696,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
     const controller = new AbortController();
     saveLifetime.current = controller;
     const current = captureNavigationIdentity();
-    setSaving(true); setFailed(false);
+    setSaving(true); feedback.dismiss();
     try {
       const headers: Record<string, string> = { 'x-same-page-owner-user-id': userId };
       const payload = { title: title.trim(), first, last, expectedVersion: saved?.version ?? null,
@@ -730,7 +733,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
         setScoreId(next.scoreId ?? ''); setFileChoice(next.attachmentId ? `${next.attachmentId}:${next.revision}` : '');
         setSaved(next); setSourceMode('saved'); setUpload(null); setEditing(false);
       }
-    } catch { if (!controller.signal.aborted) setFailed(true); }
+    } catch { if (!controller.signal.aborted && current()) showFailure('sight.publishError'); }
     finally { saveLifetime.current = null; if (!controller.signal.aborted) setSaving(false); }
   };
   const remove = async () => {
@@ -740,7 +743,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
     const current = captureNavigationIdentity();
     deleteLifetime.current = controller;
-    setDeleting(true); setDeleteFailed(false);
+    setDeleting(true); feedback.dismiss();
     try {
       const response = await diagnosticFetch(`${publishedPath(choirId)}/${encodeURIComponent(saved.id)}`, {
         method: 'DELETE', signal, headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
@@ -757,7 +760,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
         onBack();
       }
     } catch {
-      if (!controller.signal.aborted && current()) setDeleteFailed(true);
+      if (!controller.signal.aborted && current()) showFailure('sight.deleteQuestionFailed');
     } finally {
       deleteLifetime.current = null;
       if (!controller.signal.aborted && current()) { setDeleting(false); setConfirmingDelete(false); }
@@ -791,6 +794,7 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
       </div>} />
     <main className="page-shell challenge-page">
       {resultNotice}
+      <FeedbackMessage feedback={feedback} />
       {editing && <form className="challenge-form" aria-labelledby={`${id}-heading`} onSubmit={event => {
         event.preventDefault();
         void save();
@@ -807,13 +811,10 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
         {sourceMode === 'upload' && <>
           <label htmlFor={`${id}-upload`}>{t('sight.uploadSource')}</label>
           <input id={`${id}-upload`} name="upload" type="file" accept={attachmentAccept('musicxml')} onChange={event => changeUpload(event.target.files?.[0] ?? null)}
-            disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload || retryUpload ? `${id}-upload-error` : undefined} />
-          {(badUpload || retryUpload) && <p id={`${id}-upload-error`} role="alert" className="challenge-error">
-            {badUpload ? t('sight.invalidSourceFile') : <>
-              {t(online ? 'validationFailure' : 'validationOffline')}{' '}
-              <button type="button" className="text-button" disabled={!online} onClick={loaded.retry}>{t('sight.tryLoad')}</button>
-            </>}
-          </p>}
+            disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload ? `${id}-upload-error` : undefined} />
+          {badUpload && <p id={`${id}-upload-error`} role="alert" className="challenge-error">{t('sight.invalidSourceFile')}</p>}
+          {retryUpload && <button type="button" className="secondary-button challenge-upload-retry" disabled={!online}
+            onClick={() => { feedback.dismiss(); loaded.retry(); }}>{t('sight.tryLoad')}</button>}
         </>}
         {sourceMode === 'library' && <>
           <label htmlFor={`${id}-score`}>{t('sight.score')}</label>
@@ -848,26 +849,27 @@ function QuestionWorkspace({ owner, choirId, sessionId, userId, canPublishOffici
             event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
           }} />
         <div className="challenge-actions">
-          {!canReadCloud && <small role="status">{entry('identity.unreachable')}{' '}
-            <button type="button" className="text-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>
-          </small>}
-          <button type="submit" className="primary-button" aria-describedby={!saved ? `${id}-publish` : undefined}
+          {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
+          <button type="submit" className="primary-button"
             disabled={saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>
           {saved?.snapshot.editToken && editable && <button type="button" className="secondary-button"
-            disabled={saving || deleting || !canReadCloud} onClick={() => { setDeleteFailed(false); setConfirmingDelete(true); }}>
+            disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
             {t('sight.deleteQuestion')}
           </button>}
         </div>
-        <small>{t('sight.sourceFrozen')}</small>
-        {!saved && <small id={`${id}-publish`}>{t('sight.publishScope')}</small>}
       </form>}
       {(status === 'loading' || (source && !loaded.failed && !loaded.document)) && <LoadingStatus>{t('sight.loading')}</LoadingStatus>}
-      {(status === 'error' || status === 'unavailable') && <p role="alert" className="challenge-error">{t('sight.sourceError')} <button type="button" className="text-button" onClick={canReadCloud ? attachments.retry : retryConnection}>{t('sight.tryLoad')}</button></p>}
+      {(status === 'error' || status === 'unavailable') && <div>
+        <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>
+        <button type="button" className="secondary-button" disabled={!online} onClick={canReadCloud ? attachments.retry : retryConnection}>{t('sight.tryLoad')}</button>
+      </div>}
       {needsSource && <p role="alert" className="challenge-error">{t('sight.sourceChanged')}</p>}
-      {loaded.failed && source?.kind !== 'upload' && <p role="alert" className="challenge-error">{t('sight.sourceError')} <button type="button" className="text-button" onClick={canReadCloud || source?.kind === 'local' ? loaded.retry : retryConnection}>{t('sight.tryLoad')}</button></p>}
+      {loaded.failed && source?.kind !== 'upload' && <div>
+        <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>
+        <button type="button" className="secondary-button" disabled={!online && source?.kind !== 'local'}
+          onClick={canReadCloud || source?.kind === 'local' ? loaded.retry : retryConnection}>{t('sight.tryLoad')}</button>
+      </div>}
       {typeof issue === 'string' && <p role="alert" className="challenge-error">{t(`sight.${issue}`)}</p>}
-      {failed && <p role="alert" className="challenge-error">{t('sight.publishError')}</p>}
-      {deleteFailed && <p role="alert" className="challenge-error">{t('sight.deleteQuestionFailed')}</p>}
       <ConfirmDialog busy={deleting} onClose={() => setConfirmingDelete(false)} confirmation={confirmingDelete && saved ? {
         title: t('sight.deleteQuestion'), message: t('sight.deleteQuestionConfirm', { title: saved.title }),
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,

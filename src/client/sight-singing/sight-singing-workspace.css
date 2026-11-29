@@ -78,6 +78,7 @@
 }
 
 .challenge-form input[type='file'] { padding: .58rem .72rem; }
+.challenge-upload-retry { justify-self: start; }
 .challenge-source-file {
   display: grid;
   gap: .15rem;

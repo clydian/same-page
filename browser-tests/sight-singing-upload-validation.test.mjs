@@ -56,39 +56,73 @@ test('a first offline local score selection can be retried after reconnecting', 
   const file = page.locator('input[name="upload"]');
   const submit = page.getByRole('button', { name: '发布到云盘', exact: true });
   const retry = page.getByRole('button', { name: '重新读取', exact: true });
-  const offline = page.getByRole('alert').filter({ hasText: '当前无法检查乐谱，请联网后重试。' });
+  const offlineMessage = '当前无法检查乐谱，请联网后重试。';
+  const offlineToast = page.locator('.feedback-toast').filter({ hasText: offlineMessage });
   const invalid = page.getByRole('alert').filter({ hasText: '请选择有效的 MusicXML 或 MXL 文件。' });
   const notation = page.locator('.challenge-range-notation .at-surface svg').first();
   const xmlFile = { name: '合成练习.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: xml };
   const mxlFile = { name: '合成练习.mxl', mimeType: 'application/vnd.recordare.musicxml', buffer: mxl };
+  const form = page.getByRole('form', { name: '新建题目', exact: true });
 
   await context.setOffline(true);
   await page.waitForFunction(() => !navigator.onLine);
   for (const [index, input] of [xmlFile, mxlFile].entries()) {
     await file.setInputFiles(input);
     await expect.poll(() => page.evaluate(() => window.validationWorkerErrors)).toBe(index + 1);
-    await expect(offline).toBeVisible();
-    await expect(file).toHaveAccessibleDescription(/请联网后重试/);
+    await expect(offlineToast.getByRole('status')).toHaveText(offlineMessage);
+    await expect(form.getByText(offlineMessage, { exact: true })).toHaveCount(0);
+    await expect(file).not.toHaveAttribute('aria-describedby');
     await expect(file).not.toHaveAttribute('aria-invalid', 'true');
   }
+  for (const copy of ['暂时无法连接，已保存的内容仍然保留。', '保存后，题目使用独立谱面。', '发布后，云盘成员可以练习这道题。']) {
+    await expect(form.getByText(copy, { exact: true })).toHaveCount(0);
+  }
   await expect(invalid).toHaveCount(0);
+  await expect(retry).toHaveClass(/\bsecondary-button\b/);
+  await expect(retry).toHaveCSS('text-decoration-line', 'none');
   await expect(retry).toBeDisabled();
+  await expect(form.getByRole('button', { name: '重试连接', exact: true })).toHaveCount(0);
   await expect(submit).toBeDisabled();
   await expect(notation).toHaveCount(0);
   if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
     path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'after.png'), animations: 'disabled',
   });
 
+  await offlineToast.getByRole('button', { name: '关闭操作提示', exact: true }).click();
+  await expect(offlineToast).toHaveCount(0);
+  await expect(retry).toBeVisible();
+  await expect(file).toHaveValue(/合成练习\.mxl$/);
+  if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
+    path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'dismissed.png'), animations: 'disabled',
+  });
+
+  await file.setInputFiles([]);
+  await file.setInputFiles(mxlFile);
+  await expect.poll(() => page.evaluate(() => window.validationWorkerErrors)).toBe(3);
+  await expect(offlineToast).toBeVisible();
+  await page.mouse.move(1, 1);
+  await expect(offlineToast).toHaveCount(0, { timeout: 12_000 });
+  await expect(retry).toBeVisible();
+  await expect(retry).toBeDisabled();
+  await expect(file).toHaveValue(/合成练习\.mxl$/);
+
   await context.setOffline(false);
   await retry.click();
   await expect(notation).toBeVisible();
   await expect(file).toHaveValue(/合成练习\.mxl$/);
   await expect(submit).toBeEnabled();
-  await expect(offline).toHaveCount(0);
+  await expect(offlineToast).toHaveCount(0);
   await expect(invalid).toHaveCount(0);
   if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
     path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'recovered.png'), animations: 'disabled',
   });
+
+  await context.setOffline(true);
+  await expect(submit).toBeDisabled();
+  await expect(notation).toBeVisible();
+  await form.getByLabel('题目名称', { exact: true }).press('Enter');
+  await context.setOffline(false);
+  await expect(submit).toBeEnabled();
 
   for (const damaged of [
     { ...xmlFile, name: '损坏.musicxml', buffer: Buffer.from('<score-partwise><part-list>') },
@@ -97,10 +131,12 @@ test('a first offline local score selection can be retried after reconnecting', 
     await file.setInputFiles(damaged);
     await expect(invalid).toBeVisible();
     await expect(file).toHaveAttribute('aria-invalid', 'true');
+    await expect(file).toHaveAccessibleDescription('请选择有效的 MusicXML 或 MXL 文件。');
+    await expect(offlineToast).toHaveCount(0);
     await expect(retry).toHaveCount(0);
     await expect(submit).toBeDisabled();
     await expect(notation).toHaveCount(0);
   }
-  assert.equal(await page.evaluate(() => window.validationWorkerErrors), 2);
+  assert.equal(await page.evaluate(() => window.validationWorkerErrors), 3);
   assert.deepEqual(writes, []);
 });

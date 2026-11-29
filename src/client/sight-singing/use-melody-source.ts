@@ -47,6 +47,7 @@ function sourceKey(source: MelodySource | null) {
 
 export function useMelodySource(source: MelodySource | null, canReadCloud: boolean, handlers: {
   onMemberDenied: () => void; onCopySaved: () => void; onQuestionMissing: (id: string, signal: AbortSignal) => void;
+  onUploadUnavailable: () => void;
 }) {
   const key = sourceKey(source);
   const currentSource = useEffectEvent(() => source);
@@ -59,6 +60,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
   const memberDenied = useEffectEvent(handlers.onMemberDenied);
   const copySaved = useEffectEvent(handlers.onCopySaved);
   const questionMissing = useEffectEvent(handlers.onQuestionMissing);
+  const uploadUnavailable = useEffectEvent(handlers.onUploadUnavailable);
   const retry = useCallback(() => setAttempt(value => value + 1), []);
   const verifyLibrary = useRef<() => void>(undefined);
   const verifyOnReconnect = useEffectEvent(() => { if (canReadCloud && current) verifyLibrary.current?.(); });
@@ -149,6 +151,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       if (source.kind === 'cloud' && isSightSingingMemberDenied(error)) memberDenied();
       const invalidUpload = source.kind === 'upload' && (error instanceof InvalidMusicXmlFileError || error instanceof MusicXmlError);
       setLoaded({ key, attempt, error: invalidUpload ? 'invalid-upload' : 'unavailable' });
+      if (source.kind === 'upload' && !invalidUpload) uploadUnavailable();
     });
     return () => {
       verifyLibrary.current = undefined;
