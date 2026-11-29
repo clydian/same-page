@@ -18,8 +18,8 @@ export async function readAttachment(choirId: string, scoreId: string, id: strin
   return attachmentSchema.parse((await response.json()).attachment);
 }
 
-export async function readAttachmentRecovery(choirId: string, scoreId: string, id: string, operation: "create" | "modify" | "trash") {
-  const response = await diagnosticFetch(`${attachmentPath(choirId, scoreId, id)}/recovery?operation=${operation}`);
+export async function readAttachmentRecovery(choirId: string, scoreId: string, id: string, operation: "create" | "modify" | "trash", signal?: AbortSignal) {
+  const response = await diagnosticFetch(`${attachmentPath(choirId, scoreId, id)}/recovery?operation=${operation}`, { signal });
   if (!response.ok) throw new SettingsRequestError(response.status);
   return attachmentRecoverySchema.parse(await response.json());
 }

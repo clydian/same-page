@@ -35,14 +35,15 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
     setSaved(true);
     onSaved?.(receipt);
   };
-  const mutation = useSettingsMutation({ enabled, refresh: async isCurrent => {
+  async function recover(isCurrent: () => boolean) {
     const pending = attempt.current;
-    if (!pending) return;
+    if (!pending) return false;
     if (!pending.confirmed) {
       const intent = pending.intent;
       const creating = intent.kind === "upload" || intent.kind === "link" || (intent.kind === "markdown" && intent.revision === null);
-      const recovery = await readAttachmentRecovery(choirId, scoreId, id, creating ? "create" : intent.kind === "trash" ? "trash" : "modify");
-      if (!isCurrent()) return;
+      const signal = AbortSignal.timeout(9000);
+      const recovery = await readAttachmentRecovery(choirId, scoreId, id, creating ? "create" : intent.kind === "trash" ? "trash" : "modify", signal);
+      if (!isCurrent()) return false;
       setDetail(null);
       if (recovery.state === "pending") {
         setDetail(t("useAttachmentMutationAttachmentStillBeingSaved"));
@@ -56,8 +57,8 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
       } else if (recovery.state === "available") {
         const row = recovery.attachment;
         if (intent.kind === "markdown") {
-          const remote = await readMarkdown(choirId, scoreId, id);
-          if (!isCurrent()) return;
+          const remote = await readMarkdown(choirId, scoreId, id, signal);
+          if (!isCurrent()) return false;
           if (remote.text === intent.text && remote.attachment.name === intent.name) accept(remote);
           else if (remote.attachment.revision === intent.revision) setDetail(t("useAttachmentMutationDocumentHasNotBeen"));
           else conflict();
@@ -68,8 +69,14 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
         else conflict();
       } else throw new SettingsRequestError(404);
     }
+    return pending.confirmed;
+  }
+  const mutation = useSettingsMutation({ enabled, refresh: async isCurrent => {
+    if (!attempt.current) return;
+    const saved = await recover(isCurrent);
+    if (!isCurrent()) return;
     await onChanged();
-    if (isCurrent() && pending.confirmed) onComplete?.();
+    if (isCurrent() && saved) onComplete?.();
   } });
   function conflict(): never {
     setDetail(t("useAttachmentMutationAttachmentHasChangedCurrent"));
@@ -96,6 +103,7 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
     });
   }, {
     rejectionMessage: attachmentMessage,
+    recoverUnconfirmed: recover,
     confirmed: async (response, isCurrent) => {
       const attachment = response.status === 204 ? null : attachmentSchema.parse((await response.json()).attachment);
       if (isCurrent()) accept({ attachment, ...(intent.kind === "markdown" ? { text: intent.text } : {}) });

@@ -8,7 +8,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
     let browser;
     t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-    browser = await browserType.launch();
+    const executablePath = engine === "chromium" ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH : undefined;
+    browser = await browserType.launch({ executablePath });
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
     const account = fixture.accounts[0];
     assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
@@ -52,12 +53,37 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       else await route.continue();
     });
     await save.click();
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
+    await expect(page.getByText("附件尚未保存，输入仍保留，可以重试。", { exact: true })).toBeVisible();
     await expect(save).toBeEnabled();
     await expect(editor).toHaveText("独立的新文档。");
+    await page.unroute(filePattern);
+    const createRecoveryPattern = "**/attachments/*/recovery?operation=create";
+    let writesWithCorruptReceipt = 0;
+    let recoveryReads = 0;
+    if (engine === "chromium") {
+      await page.route(createRecoveryPattern, route => {
+        assert.equal(route.request().method(), "GET");
+        recoveryReads++;
+        return route.continue();
+      });
+      await page.route(filePattern, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        writesWithCorruptReceipt++;
+        const committed = await route.fetch();
+        assert.equal(committed.status(), 201);
+        await route.fulfill({ status: committed.status(), contentType: "application/json", body: '{"attachment":' });
+      });
+    }
     await save.click();
     await expect(page.getByRole("button", { name: "编辑", exact: true })).toBeVisible();
-    await page.unroute(filePattern);
+    if (engine === "chromium") {
+      await expect(page.getByRole("heading", { name: "第二份.md", exact: true })).toBeVisible();
+      await expect(page.getByText("独立的新文档。", { exact: true })).toBeVisible();
+      assert.equal(writesWithCorruptReceipt, 1);
+      assert.equal(recoveryReads, 1);
+      await page.unroute(filePattern);
+      await page.unroute(createRecoveryPattern);
+    }
     await close();
     assert.equal((await list()).length, 2);
     assert.equal(await (await context.request.get(`${api}/scores/${fixture.scoreId}/attachments/${original.id}/file`)).text(), "第一份文档未保存的第二次编辑。");
@@ -78,7 +104,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "取消上传", exact: true }).click();
     await held.abort().catch(() => {});
     await page.unroute(filePattern);
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
     await expect(page.getByRole("button", { name: "上传", exact: true })).toBeEnabled();
     await expect(page.getByLabel("选择附件文件")).toBeEnabled();
     await page.getByRole("button", { name: "上传", exact: true }).click();
@@ -95,7 +120,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "取消后重试.pdf 更多操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "移到回收站", exact: true }).click();
     await page.getByRole("button", { name: "移到回收站", exact: true }).click();
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     assert.equal((await list()).length, 2);
     assert.deepEqual(errors, []);

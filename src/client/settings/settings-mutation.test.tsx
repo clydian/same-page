@@ -56,20 +56,27 @@ it("ignores a write from a departed identity without invoking its domain complet
   expect(next.result.current).toMatchObject({ pending: false, message: null });
 });
 
-it("lets asynchronous domain completion stop after unmount and skips its refresh", async () => {
+it.each([false, true])("skips follow-up reads after unmount during confirmation (body rejects=%s)", async rejects => {
   const waiting = deferred<void>();
   const publish = vi.fn();
   const refresh = vi.fn().mockResolvedValue(undefined);
+  const recoverUnconfirmed = vi.fn().mockResolvedValue(true);
   const { result, unmount } = renderHook(() => useSettingsMutation({ refresh }));
   let submission!: Promise<boolean | null>;
   await act(async () => {
     submission = result.current.submit(async () => new Response(null, { status: 204 }), {
-      confirmed: async (_response, isCurrent) => { await waiting.promise; if (isCurrent()) publish(); },
+      confirmed: async (_response, isCurrent) => {
+        await waiting.promise;
+        if (rejects) throw new SyntaxError("incomplete receipt");
+        if (isCurrent()) publish();
+      },
+      recoverUnconfirmed,
     });
   });
   unmount();
   await act(async () => { waiting.resolve(); expect(await submission).toBeNull(); });
   expect(publish).not.toHaveBeenCalled();
+  expect(recoverUnconfirmed).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
 
