@@ -211,32 +211,44 @@ function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriti
   onFingerWritingChange(allowed: boolean): void;
 }) {
   const t = useMessages("reader");
-  const helpId = useId();
-  const [helpOpen, setHelpOpen] = useState(false);
+  const entryId = useId();
+  const entryHelpId = useId();
+  const fingerHelpId = useId();
+  const [entryHelpOpen, setEntryHelpOpen] = useState(false);
+  const [fingerHelpOpen, setFingerHelpOpen] = useState(false);
   const entryNames = { text: t("entryToolText"), ink: t("pen"), highlighter: t("highlighter"), last: t("entryToolLastUsed") };
   return <>
     <h2>{t("annotationSettings")}</h2>
-    <label className="annotation-entry-tool">
-      <span>{t("entryTool")}</span>
-      <select value={entryToolMode} onChange={event => {
+    <div className="annotation-entry-tool">
+      <div className="annotation-entry-label">
+        <label htmlFor={entryId}>{t("entryTool")}</label>
+        <SettingsHelpButton label={t("entryToolHelpLabel")} controls={entryHelpId} open={entryHelpOpen} onToggle={() => setEntryHelpOpen(open => !open)} />
+      </div>
+      <select id={entryId} value={entryToolMode} onChange={event => {
         const mode = entryToolModes.find(mode => mode === event.currentTarget.value);
         if (mode) onEntryToolChange(mode);
       }}>
         {entryToolModes.map(mode => <option key={mode} value={mode}>{entryNames[mode]}</option>)}
       </select>
-    </label>
+    </div>
+    <p id={entryHelpId} hidden={!entryHelpOpen}>{t("entryToolHelp")}</p>
     <div className="annotation-settings-row">
       <Switch className="annotation-finger-switch" isSelected={allowFingerWriting} onChange={onFingerWritingChange}>
         <span>{t("allowFingerWriting")}</span>
         <span className="annotation-finger-switch-track" aria-hidden="true" />
       </Switch>
-      <Button className="annotation-settings-help" aria-label={t("fingerWritingHelpLabel")} aria-expanded={helpOpen}
-        aria-controls={helpId} onPress={() => setHelpOpen(open => !open)}>
-        <CircleHelp size={16} aria-hidden="true" />
-      </Button>
+      <SettingsHelpButton label={t("fingerWritingHelpLabel")} controls={fingerHelpId} open={fingerHelpOpen} onToggle={() => setFingerHelpOpen(open => !open)} />
     </div>
-    <p id={helpId} hidden={!helpOpen}>{t("fingerWritingHelp")}</p>
+    <p id={fingerHelpId} hidden={!fingerHelpOpen}>{t("fingerWritingHelp")}</p>
   </>;
+}
+
+function SettingsHelpButton({ label, controls, open, onToggle }: {
+  label: string; controls: string; open: boolean; onToggle(): void;
+}) {
+  return <Button className="annotation-settings-help" aria-label={label} aria-expanded={open} aria-controls={controls} onPress={onToggle}>
+    <CircleHelp size={16} aria-hidden="true" />
+  </Button>;
 }
 
 function LayerSlotButton({
