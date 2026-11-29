@@ -28,7 +28,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
     const settings = page.getByRole('button', { name: '标注设置', exact: true });
     await settings.click();
-    const entryTool = page.getByRole('combobox', { name: '进入编辑时', exact: true });
+    const entryTool = page.getByRole('combobox', { name: '默认工具', exact: true });
     await expect(entryTool).toHaveValue('text');
     await entryTool.selectOption('last');
     await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
