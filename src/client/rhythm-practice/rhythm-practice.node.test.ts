@@ -95,7 +95,8 @@ it('recomputes from the same taps and keeps the count-in out of the result', () 
   const raw = [-.3, -.04, .03, .56, 1.03, 1.3];
   expect(rhythmElapsed(985, 1000)).toBe(-.015);
   expect(rhythmElapsed(performance.timeOrigin + 1000, 1000)).toBeCloseTo(0, 6);
-  expect(acceptsRhythmTap(-.351, timing)).toBe(false);
+  expect(acceptsRhythmTap(-.525, timing)).toBe(true);
+  expect(acceptsRhythmTap(-.526, timing)).toBe(false);
   expect(acceptsRhythmTap(1.81, timing)).toBe(false);
   const initial = scoreRhythm(targets, raw, timing);
   const corrected = scoreRhythm(targets, raw, timing, 30);
@@ -106,6 +107,45 @@ it('recomputes from the same taps and keeps the count-in out of the result', () 
   expect(corrected.counts).toMatchObject({ onTime: 3, extra: 1 });
   expect(corrected.points).toBeGreaterThan(initial.points);
   expect(raw).toEqual([-.3, -.04, .03, .56, 1.03, 1.3]);
+});
+
+it('scores an early opening attack with the ordinary window and ignores the count-in beats', () => {
+  const targets = [0, .5].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 1, targets);
+  const countIn = [-2, -1.5, -1, -.5];
+  const early = scoreRhythm(targets, [...countIn, -.075, .5], timing);
+  expect(early.targets[0]).toMatchObject({ status: 'early', errorMs: -75, errorBeats: -.15 });
+  expect(early.targets[0].points).toBeCloseTo(42.857142857);
+  expect(early.points).toBe(71.43);
+  expect(early.counts).toMatchObject({ early: 1, onTime: 1, missed: 0, extra: 0 });
+  const exact = scoreRhythm(targets, [...countIn, -.075, 0, .5], timing);
+  expect(exact.points).toBe(100);
+  expect(exact.taps.map(tap => tap.time)).toEqual([0, .5]);
+});
+
+it('does not use count-in input for an opening rest even if the delay shifts it within range', () => {
+  const targets = [.125, .5].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 1, targets);
+  expect(acceptsRhythmTap(-.025, timing)).toBe(false);
+  const rest = scoreRhythm(targets, [-.025, .4], timing, -100);
+  expect(rest.targets[0].status).toBe('missed');
+  expect(rest.counts).toMatchObject({ onTime: 1, missed: 1, extra: 0 });
+  expect(scoreRhythm(targets, [-.025, .025, .4], timing, -100).points).toBe(100);
+});
+
+it('uses corrected time for the error while keeping raw count-in input exclusive to the first target', () => {
+  const targets = [0, .125].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, .5, targets);
+  const early = scoreRhythm(targets, [.025], timing, 100);
+  expect(early.targets[0].status).toBe('early');
+  expect(early.targets[0].errorMs).toBeCloseTo(-75);
+  const late = scoreRhythm(targets, [-.025], timing, -100);
+  expect(late.targets[0].status).toBe('late');
+  expect(late.targets[0].errorMs).toBeCloseTo(75);
+  expect(late.targets[1].status).toBe('missed');
+  const noExtra = scoreRhythm(targets, [-.1, -.025], timing, -100);
+  expect(noExtra.taps).toEqual([{ time: 0, status: 'onTime', targetIndex: 0 }]);
+  expect(scoreRhythm(targets, [-.375], timing, -300).targets[0].errorMs).toBeCloseTo(-75);
 });
 
 it.each([-100, 100])('keeps the raw first attack for a %s ms delay correction', delay => {

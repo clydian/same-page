@@ -2,7 +2,7 @@ import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 
 export type RhythmStatus = 'onTime' | 'early' | 'late' | 'missed' | 'extra';
 export type RhythmTargetTiming = { time: number; beatSeconds: number };
-export type RhythmRunTiming = { speed: number; earlyStart: number; end: number };
+export type RhythmRunTiming = { speed: number; opening: { time: number; window: number } | null; end: number };
 export type RhythmScore = {
   targets: { time: number; status: Exclude<RhythmStatus, 'extra'>; errorMs: number | null; errorBeats: number | null; tapTime: number | null; points: number }[];
   taps: { time: number; status: Exclude<RhythmStatus, 'missed'>; targetIndex?: number }[];
@@ -13,12 +13,13 @@ export type RhythmScore = {
 const epsilon = 1e-9;
 const exact = .01, onTime = .1;
 const pairWindow = (beat: number) => Math.max(beat * .2, Math.min(.25, beat * .45));
+const latencySlack = rhythmLatencyLimit / 1000;
 
 export function lockRhythmTiming(speed: number, duration: number, targets: readonly RhythmTargetTiming[]): RhythmRunTiming {
   const first = targets[0];
-  const earlyStart = -Math.min(.08, first.beatSeconds * onTime);
+  const opening = first.time <= epsilon ? { time: first.time, window: pairWindow(first.beatSeconds) } : null;
   const end = targets.reduce((end, target) => Math.max(end, target.time + pairWindow(target.beatSeconds)), duration / speed);
-  return { speed, earlyStart, end };
+  return { speed, opening, end };
 }
 
 export function rhythmElapsed(eventStamp: number, startStamp: number) {
@@ -27,10 +28,23 @@ export function rhythmElapsed(eventStamp: number, startStamp: number) {
   return (stamp - startStamp) / 1000;
 }
 
-export const captureEnd = (timing: RhythmRunTiming) => timing.end + rhythmLatencyLimit / 1000;
+export const captureEnd = (timing: RhythmRunTiming) => timing.end + latencySlack;
+
+export function rhythmOpeningStart(timing: RhythmRunTiming, delayMs: number) {
+  const { opening } = timing;
+  return opening ? Math.min(0, opening.time - opening.window + delayMs / 1000) : 0;
+}
 
 export function acceptsRhythmTap(time: number, timing: RhythmRunTiming) {
-  return time >= timing.earlyStart - rhythmLatencyLimit / 1000 && time <= captureEnd(timing);
+  return time >= rhythmOpeningStart(timing, -rhythmLatencyLimit) && time <= captureEnd(timing);
+}
+
+export function compensatedRhythmTap(raw: number, timing: RhythmRunTiming, delayMs: number) {
+  const time = raw - delayMs / 1000;
+  const countIn = raw < 0, { opening } = timing;
+  // Keep the input's count-in role when calibration moves it across zero.
+  if (time > timing.end + epsilon || countIn && (!opening || Math.abs(time - opening.time) >= opening.window - epsilon)) return;
+  return { time, countIn };
 }
 
 export function rhythmPoints(errorBeats: number, windowBeats: number) {
@@ -45,12 +59,10 @@ const better = (a: Pair, b?: Pair) => !b || a.sum > b.sum + epsilon ||
 
 /** Preserve order and maximize total note points. Dense hits retain their closest useful pairing. */
 export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: readonly number[], timing: RhythmRunTiming, delayMs = 0): RhythmScore {
-  const first = targets[0];
-  const taps = recorded.filter(time => acceptsRhythmTap(time, timing)).flatMap(raw => {
-    const time = raw - delayMs / 1000;
-    if (time > timing.end + epsilon || raw < 0 &&
-      (time < timing.earlyStart - epsilon || Math.abs(time - first.time) > first.beatSeconds * onTime + epsilon)) return [];
-    return [{ time, countIn: raw < 0 }];
+  const taps = recorded.flatMap(raw => {
+    if (!acceptsRhythmTap(raw, timing)) return [];
+    const tap = compensatedRhythmTap(raw, timing, delayMs);
+    return tap ? [tap] : [];
   }).sort((a, b) => a.time - b.time);
   const tree: (Pair | undefined)[] = Array(taps.length + 1);
   // Publish all candidates for one target together so it can't be paired twice.
