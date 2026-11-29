@@ -148,6 +148,7 @@
   "readFailure": "读取失败。",
   "validationTimeout": "乐谱检查超时，请尝试较小的文件。",
   "validationFailure": "无法检查乐谱，请重试。",
+  "validationOffline": "当前无法检查乐谱，请联网后重试。",
   "musicXmlUnreadable": "无法读取 MusicXML。",
   "preparingScore": "正在处理乐谱…",
   "playerPreparationTimeout": "准备播放用时过长，请检查网络后重试。",

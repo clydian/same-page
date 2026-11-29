@@ -6,8 +6,8 @@ self.onmessage = (event: MessageEvent<Uint8Array>) => {
     self.postMessage({ ok: true });
   } catch (error) {
     self.postMessage({
+      ok: false,
       code: error instanceof MusicXmlError ? error.code : undefined,
-      error: error instanceof Error ? error.message : undefined,
     });
   }
 };

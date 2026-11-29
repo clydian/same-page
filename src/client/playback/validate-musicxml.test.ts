@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { validateMusicXmlFile } from './validate-musicxml';
+import type { MusicXmlErrorCode } from '@same-page/player/format';
+import { InvalidMusicXmlFileError, validateMusicXmlFile } from './validate-musicxml';
 
 class ValidationWorker {
   static instances: ValidationWorker[] = [];
-  onmessage?: (event: { data: { ok?: boolean; error?: string } }) => void;
+  onmessage?: (event: { data: { ok?: boolean; code?: MusicXmlErrorCode } }) => void;
   onerror?: () => void;
   postMessage = vi.fn();
   terminate = vi.fn();
@@ -65,11 +66,37 @@ it.each(['read', 'worker'])('cancels during %s without accepting late completion
 
 it.each([true, false])('keeps the Worker validation result (ok=%s)', async ok => {
   const checking = validateMusicXmlFile(readyFile(), new AbortController().signal);
-  const result = ok ? expect(checking).resolves.toBeUndefined() : expect(checking).rejects.toThrow('invalid score');
+  const result = ok ? expect(checking).resolves.toBeUndefined() : expect(checking).rejects.toMatchObject({
+    name: InvalidMusicXmlFileError.name, message: 'XML 结构无效，请从制谱软件重新导出。',
+  });
   await vi.advanceTimersByTimeAsync(0);
   const worker = ValidationWorker.instances[0]!;
-  worker.onmessage?.({ data: ok ? { ok: true } : { error: 'invalid score' } });
+  worker.onmessage?.({ data: ok ? { ok: true } : { ok: false, code: 'validationXmlStructure' } });
   await result;
   expect(worker.terminate).toHaveBeenCalledOnce();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+
+it.each([
+  [true, '无法检查乐谱，请重试。'],
+  [false, '当前无法检查乐谱，请联网后重试。'],
+])('reports Worker startup failures without rejecting the file as invalid (online=%s)', async (online, message) => {
+  vi.stubGlobal('navigator', { onLine: online });
+  const checking = validateMusicXmlFile(readyFile(), new AbortController().signal);
+  const result = expect(checking).rejects.toMatchObject({ name: 'Error', message });
+  await vi.advanceTimersByTimeAsync(0);
+  const worker = ValidationWorker.instances[0]!;
+  worker.onerror?.();
+  await result;
+  expect(worker.terminate).toHaveBeenCalledOnce();
+});
+
+it('reports a local file read failure without marking the contents invalid', async () => {
+  vi.stubGlobal('navigator', { onLine: true });
+  const file = { arrayBuffer: () => Promise.reject(new DOMException('unavailable', 'NotReadableError')) } as File;
+  await expect(validateMusicXmlFile(file, new AbortController().signal)).rejects.toMatchObject({
+    name: 'Error', message: '无法检查乐谱，请重试。',
+  });
+  expect(ValidationWorker.instances).toHaveLength(0);
 });
