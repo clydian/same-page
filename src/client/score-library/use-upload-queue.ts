@@ -2,7 +2,8 @@ import { useMessages, getCurrentLocale, getMessages } from "../../i18n";
 import { holdUpdate } from "../updates/update-safety";
 import { useLayoutEffect, useRef, useState } from "react";
 
-import { MAX_PDF_BYTES, PDF_UPLOAD_RECOVERY_MS, scoreSummarySchema } from "../../shared/scores";
+import { MAX_PDF_BYTES, scoreSummarySchema } from "../../shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS } from "../../shared/pdf-uploads";
 import { uploadPdf, UPLOAD_TIMEOUT_MS, type UploadProgress } from "./upload-transport";
 import { uploadMessage } from "./library-format";
 import { pdfUploadJournal, readPdfUpload, type PdfUploadRecord } from "./pdf-upload-recovery";

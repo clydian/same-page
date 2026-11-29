@@ -11,11 +11,11 @@ import { type Context, Hono } from "hono";
 import {
   MAX_PDF_BYTES,
   SCORE_TRASH_RETENTION_DAYS,
-  pdfUploadIdSchema,
   scoreFileNameKey,
   scoreFileNameSchema,
   scoreRenameRequestSchema,
 } from "../../src/shared/scores";
+import { pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities, operationPredicate } from "../permissions/access";
 import { noCapabilities, effectiveCapabilities, permissionSetSchema, type Operation } from "../../src/shared/drive-permissions";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";

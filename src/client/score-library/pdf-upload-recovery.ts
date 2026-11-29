@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../shared/pdf-uploads";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 const keyPrefix = "same-page:pdf-upload:";

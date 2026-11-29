@@ -4,7 +4,8 @@ import { uploadPdf, UPLOAD_TIMEOUT_MS, type UploadProgress } from "./upload-tran
 import { UploadProgressView } from "./upload-progress-view";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import { MAX_PDF_BYTES, PDF_UPLOAD_RECOVERY_MS, scoreVersionHistorySchema, scoreVersionSummarySchema, type ScoreSummary, type ScoreVersionHistory } from "../../shared/scores";
+import { MAX_PDF_BYTES, scoreVersionHistorySchema, scoreVersionSummarySchema, type ScoreSummary, type ScoreVersionHistory } from "../../shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS } from "../../shared/pdf-uploads";
 import { authClient } from "../auth/auth-client";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { LibraryTaskDialog } from "./library-task-dialog";

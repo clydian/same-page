@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../src/shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import type { AppEnvironment } from "../env";
 
 export interface PdfUploadOperation {

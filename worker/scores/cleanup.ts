@@ -1,5 +1,5 @@
 import type { Env } from "../env";
-import { PDF_UPLOAD_RECOVERY_MS } from "../../src/shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS } from "../../src/shared/pdf-uploads";
 
 const ABANDONED_UPLOAD_MS = 60 * 60 * 1000;
 

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { PDF_UPLOAD_RECOVERY_MS, versionPublicationRequestSchema } from "../../src/shared/scores";
+import { PDF_UPLOAD_RECOVERY_MS, pdfPublicationRequestSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities } from "../permissions/access";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
@@ -34,7 +34,7 @@ versionRoutes.get(path, async (context) => {
 versionRoutes.post(`${path}/:versionId/publish`, async (context) => {
   const { choirId, scoreId, versionId } = context.req.param();
   const membership = await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "modifyFiles");
-  const parsed = versionPublicationRequestSchema.safeParse(await context.req.json().catch(() => null));
+  const parsed = pdfPublicationRequestSchema.safeParse(await context.req.json().catch(() => null));
   if (!parsed.success) return context.json({ error: "invalid_revision" }, 400);
   if (parsed.data.keepGeneratedXml === false) {
     await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "trashFiles");
