@@ -451,8 +451,9 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const page = await openMemberReader(browser, { width: 834, height: 1100 });
     await showReaderChrome(page);
     await page.getByRole("button", { name: "编辑", exact: true }).click();
-    await page.getByRole("button", { name: "画笔", exact: true }).click();
-    await page.getByRole("button", { name: "工具设置", exact: true }).click();
+    const pen = page.getByRole("button", { name: "画笔", exact: true });
+    await pen.click();
+    await pen.click();
     await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor();
     await page.getByRole("button", { name: "压感", exact: true }).click();
     await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor();
