@@ -1,7 +1,7 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { schedulePracticeClicks } from '../playback/practice-metronome';
-import type { PracticeClick } from '../playback/practice-metronome';
+import { rhythmReplayEvents, rhythmReplaySamples } from './replay-sound';
 import { rhythmElapsed, type RhythmScore } from './scoring';
 
 export function audioClockOrigin(context: AudioContext, startAt: number) {
@@ -12,13 +12,9 @@ export function audioClockOrigin(context: AudioContext, startAt: number) {
 }
 
 function reviewClick(context: AudioContext, reference: boolean) {
-  const rate = context.sampleRate;
-  const buffer = context.createBuffer(1, Math.round(rate * .075), rate), samples = buffer.getChannelData(0);
-  for (let index = 0; index < samples.length; index++) {
-    const time = index / rate, attack = Math.min(1, time / .0015);
-    samples[index] = .35 * attack * Math.exp(-time * (reference ? 58 : 87)) *
-      (Math.sin(2 * Math.PI * (reference ? 1080 : 290) * time) + .18 * Math.sin(2 * Math.PI * (reference ? 1590 : 730) * time));
-  }
+  const samples = rhythmReplaySamples(context.sampleRate, reference);
+  const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+  buffer.getChannelData(0).set(samples);
   return buffer;
 }
 
@@ -73,15 +69,10 @@ export function useRhythmReplay(onError: () => void) {
       if (active.current !== replay) return;
       if (context.state !== 'running') throw new Error('rhythm_replay_unavailable');
       const current = replay;
-      const clicks: PracticeClick[] = [
-        ...score.targets.map(({ time }) => ({ time, accent: 0 as const })),
-        ...score.taps.map(({ time }) => ({ time, accent: 1 as const })),
-      ];
       const buffers = [reviewClick(context, true), reviewClick(context, false)];
       const startAt = context.currentTime + .09;
       const origin = audioClockOrigin(context, startAt);
-      replay.stopClicks = schedulePracticeClicks(context, buffers, startAt, clicks
-        .filter(click => click.time >= from).sort((a, b) => a.time - b.time).map(click => ({ ...click, time: click.time - from })));
+      replay.stopClicks = schedulePracticeClicks(context, buffers, startAt, rhythmReplayEvents(score, from));
       context.addEventListener('statechange', () => {
         if (active.current === current && context.state !== 'running') { stop(); onError(); }
       });
@@ -89,7 +80,7 @@ export function useRhythmReplay(onError: () => void) {
         if (active.current !== current) return;
         const elapsed = Math.max(0, rhythmElapsed(now, origin));
         setTime(Math.min(bounds.end, from + elapsed));
-        if (from + elapsed >= bounds.end + .085) stop();
+        if (from + elapsed >= bounds.end + .02) stop(true);
         else current.frame = requestAnimationFrame(frame);
       };
       replay.frame = requestAnimationFrame(frame);

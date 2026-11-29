@@ -3,7 +3,7 @@ import { measureAnchors, measureEdge, positionAt } from '../sight-singing/notati
 import type { Melody, MelodyVoice } from '../sight-singing/melody';
 import type { RhythmStatus } from './scoring';
 
-export type RhythmMark = { time: number; status: RhythmStatus; visit: number; beatIndex?: number };
+export type RhythmMark = { time: number; status: RhythmStatus; visit: number; beatIndex?: number; selected: boolean };
 
 export function RhythmReviewMarks({ marks, visit, lookup, score, voice, measures, staffBeats }: {
   marks: readonly RhythmMark[]; visit: number; lookup: rendering.BoundsLookup; score: model.Score;
@@ -32,12 +32,14 @@ export function RhythmReviewMarks({ marks, visit, lookup, score, voice, measures
       const anchors = measureAnchors(lookup, score, voice, measure, staffBeats);
       const left = measure.clip ? measureEdge(master, measure.clip.from, measure.clip.duration) : master.realBounds.x;
       const beats = score.tracks[voice.track].staves[voice.staff].bars[measure.bar].voices[voice.voice]?.beats;
-      return group.map(({ time, status, beatIndex }, index) => {
+      return group.map(({ time, status, beatIndex, selected }, index) => {
         const target = beatIndex !== undefined;
         const beat = target && beats?.[beatIndex];
         const x = (beat ? lookup.findBeat(beat)?.onNotesX : undefined) ?? positionAt(anchors, time) ?? left;
-        return <span key={`${measure.visit}:${index}`} data-mark={target ? 'target' : 'tap'} data-status={status}
-          style={{ left: Math.max(left, x), top: bar.realBounds.y + (target ? 3 : 14) }} />;
+        return <span key={`${measure.visit}:${index}`} data-mark={target ? 'target' : 'tap'} data-status={status} data-selected={selected}
+          style={{ left: Math.max(left, x), top: bar.realBounds.y + (target ? 3 : 16) }}>
+          <i className="rhythm-glyph" />
+        </span>;
       });
     })}
   </div>;

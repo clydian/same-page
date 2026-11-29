@@ -200,12 +200,12 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ score, voice, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks }: {
+export function ChallengeNotation({ score, voice, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
   attemptReset: number;
   onNote?: (note: NotationNoteHit) => void; onMeasure?: (bar: number) => void; feedback?: readonly NotationFeedback[];
   pitchFrames?: PitchFrame[]; traceMode?: 'recording' | 'replaying';
-  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: readonly RhythmMark[];
+  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: readonly RhythmMark[]; rhythmInspection?: string;
 }) {
   const t = useMessages('practice');
   const viewport = useRef<HTMLDivElement>(null), notation = useRef<HTMLDivElement>(null);
@@ -219,7 +219,7 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
   const [direction, setDirection] = useState<ScrollDirection>('vertical');
   const [scale, setScale] = useState(defaultScale);
   const horizontal = direction === 'horizontal';
-  const followKey = `${attemptReset}:${followRun}`;
+  const followKey = `${attemptReset}:${followRun}:${rhythmInspection ?? ''}`;
   const manual = paused === followKey;
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const played = useMemo(() => new Set(melody.measures.map(bar => bar.bar)), [melody.measures]);
@@ -391,7 +391,7 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
     if (!host || !element) return;
     if (!positioned && hadPosition.current) host.scrollTo(0, 0);
     hadPosition.current = positioned;
-    if (!row || manual || pointer.current || scrollIntent.shouldSuspendForScroll(performance.now(), false)) return;
+    if (!row || manual || pointer.current || !rhythmInspection && scrollIntent.shouldSuspendForScroll(performance.now(), false)) return;
     const sheet = element.getBoundingClientRect(), frame = host.getBoundingClientRect();
     const scale = element.offsetWidth ? sheet.width / element.offsetWidth : 1;
     if (cursor !== undefined) {
@@ -406,7 +406,7 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
   });
   useLayoutEffect(() => {
     followScore();
-  }, [cursor, followKey, manual, measure.bar, positioned, rendered, row]);
+  }, [cursor, followKey, manual, measure.bar, positioned, rendered, row, rhythmInspection]);
   useEffect(() => {
     const host = viewport.current;
     if (!host) return;
@@ -477,8 +477,9 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
     } : undefined}>
     <div className="challenge-notation-sheet">
       <div ref={notation} aria-hidden="true" />
-      {row && <div className={cursor === undefined ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
-        style={{ left: cursor ?? row.x, top: row.y, width: cursor === undefined ? row.w : 2, height: row.h }} />}
+      {row && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
+        data-rhythm-inspection={rhythmInspection ? measure.bar : undefined}
+        style={{ left: rhythmInspection ? row.x : cursor ?? row.x, top: row.y, width: cursor === undefined || rhythmInspection ? row.w : 2, height: row.h }} />}
       {rendered && rhythmMarks && <RhythmReviewMarks marks={rhythmMarks} visit={currentVisit} lookup={rendered.lookup}
         score={display.score} voice={display.part} measures={melody.measures} staffBeats={melody.staffBeats} />}
       {rendered && pitchFrames?.length ? <ScorePitchTrace lookup={rendered.lookup} score={display.score} voice={display.part}

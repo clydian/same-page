@@ -1,5 +1,5 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Drum, Play, RotateCcw, Square, Timer, UsersRound } from 'lucide-react';
+import { Drum, Play, RotateCcw, SlidersHorizontal, Square, Timer, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useMessages } from '../../i18n';
 import type { RhythmResultSubmission } from '../../shared/rhythm-results';
@@ -9,6 +9,7 @@ import { ChallengeNotation } from '../sight-singing/challenge-notation';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import { RhythmLatencyControls } from './latency-controls';
+import { rhythmReviewPoints, rhythmTapKey, rhythmTargetKey, rhythmVisitAt } from './review-points';
 import { RhythmReviewTrack } from './review-track';
 import { audioClockOrigin, useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
@@ -27,7 +28,7 @@ type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number };
 
 const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
-const reviewStatuses = ['onTime', 'early', 'late', 'missed', 'extra'] as const;
+const deviations = ['early', 'late', 'missed', 'extra'] as const;
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, onDelay,
@@ -41,11 +42,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const { timeline, voice } = selected;
   const active = useRef<Run>(null);
   const pad = useRef<HTMLButtonElement>(null);
+  const flash = useRef<HTMLSpanElement>(null), pulse = useRef<Animation>(null);
   const [view, setView] = useState<View>(ready);
   const [take, setTake] = useState<Pick<Run, 'targets' | 'taps' | 'timing'>>();
   const [adjusting, setAdjusting] = useState(false);
   const review = useMemo(() => take && scoreRhythm(take.targets, take.taps, take.timing, delay), [take, delay]);
-  const [reviewVisit, setReviewVisit] = useState(0);
+  const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
   const [backing, setBacking] = useState(false);
@@ -57,6 +59,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
   const { time: replayTime, playing, stop: stopReplay, toggle: toggleReplay } = useRhythmReplay(() => setFailure(true));
+  const points = useMemo(() => review && take ? rhythmReviewPoints(review, timeline, take.timing.speed) : [], [review, take, timeline]);
+  const selectedPoint = points.find(point => point.key === reviewPick?.key) ?? points.find(point => point.status !== 'onTime') ?? points[0];
+  const inspect = useCallback((key: string) => {
+    stopReplay(true);
+    setReviewPick(previous => ({ key, revision: (previous?.revision ?? 0) + 1 }));
+  }, [stopReplay]);
   useEffect(() => { stopReplay(true); }, [delay, stopReplay]);
   const busy = view.phase === 'count' || view.phase === 'tap' || view.phase === 'loading';
   useEffect(() => { onAudioBusy(busy); return () => onAudioBusy(false); }, [busy, onAudioBusy]);
@@ -64,6 +72,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const stop = useCallback(() => {
     const run = active.current;
     active.current = null;
+    pulse.current?.cancel();
     audioSession.release();
     if (!run) return;
     if (run.frame !== undefined) cancelAnimationFrame(run.frame);
@@ -76,7 +85,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     const run = active.current;
     if (!run || !Number.isFinite(run.startStamp)) return;
     const time = rhythmElapsed(stamp, run.startStamp);
-    if (acceptsRhythmTap(time, run.timing)) run.taps.push(time);
+    if (!acceptsRhythmTap(time, run.timing)) return;
+    run.taps.push(time);
+    pulse.current?.cancel();
+    pulse.current = flash.current?.animate([{ opacity: .64 }, { opacity: 0 }], { duration: 145, easing: 'ease-out' }) ?? null;
   };
 
   useEffect(() => {
@@ -120,6 +132,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       active.current = run;
       const current = run;
       setTake(undefined);
+      setReviewPick(undefined);
       setAdjusting(false);
       setAttempt(previous => previous + 1);
       setView({ ...ready, phase: 'loading' });
@@ -165,7 +178,6 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             if (score > 0) onScored({ id: crypto.randomUUID(), version: questionVersion, score,
               voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: startDelay, metronome: true, backing: false });
           }
-          setReviewVisit(timeline.measures[0].visit);
           setView({ ...ready, phase: 'review' });
           return;
         }
@@ -188,19 +200,18 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     if (!review || !take) return;
     const { timing } = take;
     return [...review.targets.map(({ time, status }, index) => ({
-      ...timeline.targets[index], status, time: time * timing.speed,
-    })), ...review.taps.map(({ time, status }) => {
+      ...timeline.targets[index], status, time: time * timing.speed, selected: selectedPoint?.key === rhythmTargetKey(index),
+    })), ...review.taps.map(({ time, status, targetIndex }, index) => {
       const at = Math.min(timeline.duration, Math.max(0, time * timing.speed));
-      const measure = timeline.measures.find(item => at < item.end) ?? timeline.measures.at(-1)!;
-      return { time: at, visit: measure.visit, status };
+      return { time: at, visit: rhythmVisitAt(timeline, at), status, selected: selectedPoint?.key === rhythmTapKey(index, targetIndex) };
     })];
-  }, [review, take, timeline]);
+  }, [review, take, timeline, selectedPoint?.key]);
 
   const { phase, elapsed, count } = view;
   const displayedSpeed = take?.timing.speed ?? speed;
-  const position = phase === 'review' && replayTime !== null ? Math.max(0, replayTime * displayedSpeed) : elapsed;
-  const measure = (phase === 'review' && replayTime === null ? timeline.measures.find(item => item.visit === reviewVisit)
-    : timeline.measures.find(item => position < item.end)) ?? timeline.measures.at(-1)!;
+  const inspecting = phase === 'review' && replayTime === null && selectedPoint !== undefined;
+  const position = phase === 'review' ? Math.max(0, (replayTime ?? selectedPoint?.time ?? 0) * displayedSpeed) : elapsed;
+  const measure = timeline.measures.find(item => inspecting ? item.visit === selectedPoint.visit : position < item.end) ?? timeline.measures.at(-1)!;
   const retry = () => {
     stopReplay(true);
     setTake(undefined);
@@ -208,7 +219,6 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     setFailure(false);
     setView(ready);
   };
-  const repeats = new Set(timeline.measures.map(item => item.bar)).size < timeline.measures.length;
   const cancel = () => { stop(); setView(ready); };
   const pointerTap = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0 || !event.isPrimary) return;
@@ -216,10 +226,19 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     capture(event.timeStamp);
   };
   return <section className="challenge-run rhythm-run" data-phase={phase}>
+    {review && <div className="rhythm-result-heading">
+      <strong>{t('sight.takeScore', { score: formatScore(review.points) })}</strong>
+      <span>{t('rhythm.result', { hits: review.counts.onTime, total: timeline.targets.length })}</span>
+      {deviations.some(status => review.counts[status] > 0) && <ul className="rhythm-counts" role="list">
+        {deviations.filter(status => review.counts[status] > 0).map(status =>
+          <li key={status} data-status={status}><i className="rhythm-glyph" aria-hidden="true" />{t(`rhythm.${status}`)} <b>{review.counts[status]}</b></li>)}
+      </ul>}
+    </div>}
     <ChallengeNotation score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
-      elapsed={position} positioned={phase === 'tap' || phase === 'review' && replayTime !== null} followRun={attempt} attemptReset={attempt}
+      elapsed={position} positioned={phase === 'tap' || phase === 'review'} followRun={attempt} attemptReset={attempt}
       bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
-      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks} />
+      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks}
+      rhythmInspection={inspecting ? `${selectedPoint.key}:${reviewPick?.revision ?? 0}` : undefined} />
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup' : 'rhythm-controls'}>
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
       {busy ? <>
@@ -232,30 +251,16 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         </div>
         <button ref={pad} type="button" className="primary-button rhythm-pad" onPointerDown={pointerTap}
           onClick={event => { if (event.detail === 0) capture(event.timeStamp); }}>
+          <span ref={flash} className="rhythm-tap-flash" aria-hidden="true" />
           <Drum size={22} aria-hidden="true" />{t('rhythm.tap')} <kbd>{t('rhythm.space')}</kbd>
         </button>
       </> : <>
-        {review && take ? <>
-          <div className="rhythm-result-heading">
-            <strong>{t('sight.takeScore', { score: formatScore(review.points) })}</strong>
-            <span>{t('rhythm.result', { hits: review.counts.onTime, total: timeline.targets.length })}</span>
-          </div>
-          <RhythmReviewTrack score={review} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime} />
-          <details className="rhythm-summary">
-            <summary>{t('sight.review')}</summary>
-            <ul className="rhythm-counts" role="list">
-              {reviewStatuses.slice(1).map(status => <li key={status} data-status={status}>
-                {t(`rhythm.${status}`)} <b>{review.counts[status]}</b>
-              </li>)}
-            </ul>
-            {repeats && <select aria-label={t('rhythm.reviewVisit')} value={reviewVisit} onChange={event => {
-              stopReplay(true);
-              setReviewVisit(Number(event.target.value));
-            }}>
-              {timeline.measures.map(item => <option key={item.visit} value={item.visit}>{visitLabel(item.visit)}</option>)}
-            </select>}
-          </details>
-          {adjusting && <RhythmLatencyControls value={delay} onChange={onDelay} onDone={() => setAdjusting(false)} />}
+        {review && take && selectedPoint ? <>
+          <RhythmReviewTrack score={review} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
+            points={points} selected={selectedPoint} onSelect={inspect} visitLabel={visitLabel} />
+          {adjusting && <div className="rhythm-review-adjustment">
+            <RhythmLatencyControls value={delay} onChange={onDelay} onDone={() => setAdjusting(false)} />
+          </div>}
           <div className="rhythm-actions">
             <button type="button" className="primary-button challenge-review-play" onClick={() => {
               setFailure(false);
@@ -264,13 +269,14 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
               {playing ? <Square size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
               {t(playing ? 'sight.stopReplay' : 'sight.latency.listen')}
             </button>
-            {!adjusting && <button type="button" className="secondary-button" onClick={() => {
-              stopReplay(true);
-              setAdjusting(true);
-            }}>{t('rhythm.adjustDelay')}</button>}
             <button type="button" className="secondary-button" onClick={retry}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
             </button>
+            {!adjusting && <button type="button" className="secondary-button rhythm-adjust-button" aria-label={t('rhythm.adjustDelay')}
+              title={t('rhythm.adjustDelay')} onClick={() => {
+                stopReplay(true);
+                setAdjusting(true);
+              }}><SlidersHorizontal size={17} aria-hidden="true" /><span>{t('rhythm.adjustDelay')}</span></button>}
           </div>
         </> : <>
           <div className="challenge-practice-controls">

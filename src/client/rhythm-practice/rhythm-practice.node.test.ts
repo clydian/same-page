@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed } from '../sight-singing/melody';
+import { rhythmReplayEvents, rhythmReplaySamples } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
 
@@ -124,4 +125,24 @@ it.each([-100, 100])('keeps the raw first attack for a %s ms delay correction', 
   expect(corrected.targets.map(note => [note.status, note.errorMs])).toEqual([['onTime', 0], ['missed', null]]);
   expect(corrected.taps).toEqual([{ time: 0, status: 'onTime', targetIndex: 0 }]);
   expect(raw).toEqual([unrelatedCountIn, firstAttack]);
+});
+
+it('preserves simultaneous and 15, 30 and 60 ms offsets using two short level-matched sounds', () => {
+  const rate = 48_000;
+  const reference = rhythmReplaySamples(rate, true), tap = rhythmReplaySamples(rate, false);
+  expect(reference.length / rate).toBe(.012);
+  expect(tap).toHaveLength(reference.length);
+  const rms = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length);
+  const crossings = (samples: Float32Array) => samples.reduce((count, value, i) => count + Number(i > 0 && samples[i - 1] <= 0 && value > 0), 0);
+  expect(rms(reference)).toBeCloseTo(rms(tap), 5);
+  expect(crossings(reference)).toBeGreaterThan(crossings(tap) + 5);
+  expect(Math.max(...reference.map((value, index) => Math.abs(value + tap[index])))).toBeLessThan(1);
+  const targets = [0, .5, 1, 1.5].map(time => ({ time, beatSeconds: .5 }));
+  const offsets = [0, .015, .03, .06];
+  const score = scoreRhythm(targets, targets.map(({ time }, i) => time + offsets[i]), lockRhythmTiming(1, 2, targets));
+  const events = rhythmReplayEvents(score, 0);
+  expect(events.map(event => event.accent)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+  for (const [index, offset] of offsets.entries()) {
+    expect(events[index * 2 + 1].time - events[index * 2].time).toBeCloseTo(offset, 8);
+  }
 });
