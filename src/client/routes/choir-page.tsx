@@ -358,7 +358,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
 
       {userId && !access.retained && visible("uploadFiles") ? <UploadDialog writable={online && !access.local && can("uploadFiles")} storage={result.storage}
         key={`upload:${choirId}:${userId}:${presentationSessionId}`}
-        choirId={choirId}
+        choirId={choirId} ownerUserId={userId}
         isOpen={uploadOpen}
         onOpenChange={setUploadOpen}
         onComplete={async () => {
@@ -369,11 +369,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         onUploaded={() => feedback.setMessage(t("useUploadQueueUploadCompleted"), { duration: 5000 })}
         onInvite={canInviteAfterUpload ? () => { void navigate(`/choirs/${choirId}/settings/admission`); } : undefined}
         onQuotaChange={setQuotaBlocked}
-        onInspect={(fileName, uncertain) => {
-          updateSearch(fileName.trim());
-          if (uncertain) feedback.setMessage(t("choirCheckFileSameName"), { duration: 8000 });
-          void refreshAfterMutation();
-        }}
       /> : null}
       {scoreAction && !access.retained && visible(scoreAction.action === "trash" ? "trashFiles" : "modifyFiles") ? (
         <ScoreActionDialog ownerUserId={userId} writable={online && !access.local && can(scoreAction.action === "trash" ? "trashFiles" : "modifyFiles")} library={library} canPurge={result.permissions.capabilities.isOwner}
