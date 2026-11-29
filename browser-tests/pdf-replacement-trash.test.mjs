@@ -78,7 +78,18 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         await mkdir("artifacts/verification/pdf-replacement-trash", { recursive: true });
         await page.screenshot({ path: `artifacts/verification/pdf-replacement-trash/${engine}-replace.png`, fullPage: true });
       }
-      if (loseReceipt) await dropReceipt(`${source}/versions/*/publish`, 204);
+      if (loseReceipt) {
+        const publishEndpoint = `${source}/versions/*/publish`;
+        await dropReceipt(publishEndpoint);
+        const receipt = page.waitForResponse(response =>
+          response.url().startsWith(`${source}/versions/uploads/`) && response.status() === 200);
+        await confirm.click();
+        await receipt;
+        await expect(dialog.locator("canvas[data-pdf-canvas-active]")).toBeVisible();
+        await expect(dialog.getByLabel(/我已检查预览/)).toBeChecked();
+        await expect(confirm).toBeEnabled();
+        await dropReceipt(publishEndpoint, 204);
+      }
       await confirm.click();
       await expect(dialog).toHaveCount(0);
     };

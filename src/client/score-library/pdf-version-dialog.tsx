@@ -100,6 +100,7 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
   }
 
   function showCandidate(version: Version) {
+    if (candidate.current === version.id) return;
     candidate.current = version.id;
     setSelected(version); setReady(false); setAccepted(false);
   }
