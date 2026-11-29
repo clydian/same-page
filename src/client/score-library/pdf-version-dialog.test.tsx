@@ -14,7 +14,7 @@ vi.mock("./pdf-version-preview", () => ({ PdfVersionPreview: ({ onReady }: { onR
 const original = { id: "original", versionNumber: 1, sizeBytes: 300, sha256: "hash", etag: "etag", pageCount: 3, createdAt: 1 };
 const candidate = { ...original, id: "candidate", versionNumber: 2, pageCount: 2 };
 const score = { id: "score", choirId: "drive", fileName: "练习.pdf", currentVersion: original, updatedAt: 1 };
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); identity.id = "admin"; identity.pending = false; identity.error = null; identity.dataMissing = false; });
+afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); identity.id = "admin"; identity.pending = false; identity.error = null; identity.dataMissing = false; });
 
 function mockApi() {
   const fetch = vi.fn(async (input: string, init?: RequestInit) => {
@@ -43,7 +43,9 @@ describe("PDF replacement confirmation", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(publish);
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
-    expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/scores/score/versions/candidate/publish", expect.objectContaining({ body: JSON.stringify({ expectedRevision: 7 }) }));
+    const upload = fetch.mock.calls.find(([, init]) => init?.body instanceof FormData)?.[1]?.body as FormData;
+    expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/scores/score/versions/candidate/publish",
+      expect.objectContaining({ body: JSON.stringify({ expectedRevision: 7, uploadId: upload.get("uploadId") }) }));
   });
 
   it("queues cancellation on close without publishing", async () => {
@@ -92,10 +94,8 @@ it.each([503, 200])("blocks another candidate POST after an unconfirmed %s respo
   const input = screen.getByLabelText("新的 PDF（最多 20 MB、500 页）");
   await waitFor(() => expect(input).not.toBeDisabled());
   fireEvent.change(input, { target: { files: [new File(["pdf"], "new.pdf")] } });
-  const message = await screen.findByText(/未能确认候选 PDF/);
-  expect(message).toHaveTextContent("当前 PDF 未改变");
-  expect(message).toHaveTextContent("24 小时后到期并由系统回收");
-  expect(message).not.toHaveTextContent("核对版本信息");
+  await screen.findByText(/保存结果待确认/);
+  expect(screen.getByRole("button", { name: "检查保存结果" })).toBeInTheDocument();
   expect(input).toBeDisabled();
   expect(fetch.mock.calls.some(([url]) => url.endsWith("/publish"))).toBe(false);
 });
@@ -112,7 +112,7 @@ it("bounds a stalled replacement without allowing a second upload", async () => 
   vi.useFakeTimers();
   fireEvent.change(input, { target: { files: [new File(["pdf"], "new.pdf")] } });
   await act(async () => { await vi.advanceTimersByTimeAsync(600_001); });
-  expect(screen.getByText(/未能确认候选 PDF/)).toBeInTheDocument();
+  expect(screen.getByText(/保存结果待确认/)).toBeInTheDocument();
   expect(input).toBeDisabled();
 });
 
@@ -252,6 +252,8 @@ it.each([true, false])("publishes the explicit generated XML choice %s without s
   fireEvent.click(screen.getByRole("button", { name: "预览渲染完成" }));
   fireEvent.click(screen.getByLabelText(/我已检查预览/));
   fireEvent.click(screen.getByRole("button", { name: "确认替换" }));
-  await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/scores/score/versions/candidate/publish",
-    expect.objectContaining({ body: JSON.stringify({ expectedRevision: 7, keepGeneratedXml: keep }) })));
+  await waitFor(() => {
+    const request = fetch.mock.calls.find(([url]) => url.endsWith("/publish"))?.[1];
+    expect(JSON.parse(String(request?.body))).toMatchObject({ expectedRevision: 7, keepGeneratedXml: keep, uploadId: expect.any(String) });
+  });
 });

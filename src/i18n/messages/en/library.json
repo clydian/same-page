@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Check save result",
+  "pdfUploadChooseAgain": "Select the original PDF again",
+  "pdfUploadWaitingForResult": "Save result pending. Check it when the connection returns.",
+  "pdfUploadExpired": "The recovery window has ended. Check the file library first.",
   "uploadInviteMembers": "Invite members",
   "uploadMusicXmlAttachmentHint": "After uploading a PDF, you can attach a MusicXML file.",
   "allDrives": "Drives",

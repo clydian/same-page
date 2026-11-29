@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Vérifier l’enregistrement",
+  "pdfUploadChooseAgain": "Sélectionner à nouveau le PDF d’origine",
+  "pdfUploadWaitingForResult": "L’enregistrement reste à confirmer. Vérifiez le résultat au retour de la connexion.",
+  "pdfUploadExpired": "Le délai de récupération a expiré. Vérifiez d’abord la bibliothèque de fichiers.",
   "uploadInviteMembers": "Inviter des membres",
   "uploadMusicXmlAttachmentHint": "Après avoir importé un PDF, vous pouvez joindre un fichier MusicXML.",
   "allDrives": "Liste des disques cloud",

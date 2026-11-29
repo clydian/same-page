@@ -358,7 +358,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
 
       {userId && !access.retained && visible("uploadFiles") ? <UploadDialog writable={online && !access.local && can("uploadFiles")} storage={result.storage}
         key={`upload:${choirId}:${userId}:${presentationSessionId}`}
-        choirId={choirId}
+        choirId={choirId} ownerUserId={userId}
         isOpen={uploadOpen}
         onOpenChange={setUploadOpen}
         onComplete={async () => {

@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Verifica il salvataggio",
+  "pdfUploadChooseAgain": "Seleziona di nuovo il PDF originale",
+  "pdfUploadWaitingForResult": "Il salvataggio è in attesa di conferma. Verifica il risultato quando torna la connessione.",
+  "pdfUploadExpired": "Il periodo di recupero è scaduto. Controlla prima la raccolta dei file.",
   "uploadInviteMembers": "Invita i membri",
   "uploadMusicXmlAttachmentHint": "Dopo aver caricato un PDF, puoi allegare un file MusicXML.",
   "allDrives": "Elenco dei dischi cloud",

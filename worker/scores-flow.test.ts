@@ -53,6 +53,47 @@ beforeEach(async () => {
 afterEach(() => network.resetHandlers());
 
 describe("PDF file library and delivery", () => {
+  it("recovers a lost PDF receipt, deduplicates attempts, and preserves replacement revision checks", { timeout: 15_000 }, async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const headers = { cookie: adminCookie };
+    const scoresPath = `/api/choirs/${choirId}/scores`;
+    const uploadId = crypto.randomUUID();
+    const pdf = createMinimalPdf(400, 600);
+    const create = () => callWorker(scoresPath, uploadRequest(pdf, adminCookie, "弱网上传.pdf", 1, uploadId));
+    const receiptPath = `${scoresPath}/uploads/${uploadId}`;
+    expect((await callWorker(receiptPath, { headers })).status).toBe(404);
+    const attempts = await Promise.all([create(), create()]);
+    expect(attempts.map(response => response.status)).toContain(201);
+    expect(attempts.every(response => [200, 201, 202].includes(response.status))).toBe(true);
+    const receipt = await callWorker(receiptPath, { headers });
+    expect(receipt.status).toBe(200);
+    const { score } = await receipt.json() as { score: { id: string } };
+    expect(await (await create()).json()).toEqual({ score });
+    expect((await callWorker(scoresPath, uploadRequest(pdf, adminCookie, "不同动作.pdf", 1, uploadId))).status).toBe(409);
+    const storage = () => env.DB.prepare("SELECT storage_used_bytes AS bytes FROM choirs WHERE id = ?").bind(choirId).first();
+    expect(await storage()).toEqual({ bytes: pdf.byteLength });
+
+    const replacementId = crypto.randomUUID();
+    const versions = `${scoresPath}/${score.id}/versions`;
+    const replacementReceipt = `${versions}/uploads/${replacementId}`;
+    const replacement = createMinimalPdf(500, 700);
+    const stage = () => callWorker(versions, uploadRequest(replacement, adminCookie, "替换.pdf", 1, replacementId));
+    expect((await stage()).status).toBe(201);
+    const { version } = await (await callWorker(replacementReceipt, { headers })).json() as { version: { id: string } };
+    expect(await (await stage()).json()).toEqual({ version });
+    const publish = (keepGeneratedXml = true) => callWorker(`${versions}/${version.id}/publish`, {
+      method: "POST", headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify({ expectedRevision: 1, uploadId: replacementId, keepGeneratedXml }),
+    });
+    expect((await publish()).status).toBe(204);
+    expect((await publish()).status).toBe(204);
+    expect((await publish(false)).status).toBe(409);
+    expect(await (await callWorker(replacementReceipt, { headers })).json()).toEqual({ version, published: true });
+    expect((await callWorker(versions, uploadRequest(replacement, adminCookie, "旧窗口.pdf", 1, crypto.randomUUID()))).status).toBe(409);
+    expect(await (await callWorker(versions, { headers })).json()).toMatchObject({ revision: 2, currentVersionId: version.id });
+    expect(await storage()).toEqual({ bytes: pdf.byteLength + replacement.byteLength });
+  });
+
   it("retires derived metadata without losing queued keys or PDF reference protection", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const score = await upload(choirId, adminCookie, "保留.pdf", createMinimalPdf(200, 200));
@@ -777,9 +818,10 @@ async function createGuestCookie(joinCode: string) {
   return cookieFrom(response);
 }
 
-function uploadRequest(data: Uint8Array, cookie: string, fileName: string, revision = 1): RequestInit {
+function uploadRequest(data: Uint8Array, cookie: string, fileName: string, revision = 1, uploadId?: string): RequestInit {
   const form = new FormData();
   form.set("expectedRevision", String(revision));
+  if (uploadId) form.set("uploadId", uploadId);
   form.set("file", new File([data], fileName, { type: "application/pdf" }));
   return { method: "POST", headers: { cookie }, body: form };
 }

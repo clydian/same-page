@@ -7,6 +7,8 @@ import { canonicalScoreFileNameKey } from "./score-file-name-key.mjs";
 export const MAX_PDF_PAGES = 500;
 export const MAX_PDF_BYTES = 20 * 1024 * 1024;
 export const SCORE_TRASH_RETENTION_DAYS = 30;
+export const PDF_UPLOAD_RECOVERY_MS = 24 * 60 * 60_000;
+export const pdfUploadIdSchema = z.uuid();
 
 export const scoreFileNameSchema = z
   .string()
@@ -102,6 +104,7 @@ export type ReaderScoreState = z.infer<typeof readerScoreStateSchema>;
 export const versionPublicationRequestSchema = z.object({
   expectedRevision: z.number().int().positive(),
   keepGeneratedXml: z.boolean().optional(),
+  uploadId: pdfUploadIdSchema.optional(),
 });
 export const scoreVersionHistorySchema = z.object({
   currentVersionId: z.string(),

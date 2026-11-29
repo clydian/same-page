@@ -1,5 +1,6 @@
 import { createSharedLayerInstances } from "../annotations/shared-layer-instances";
 import type { Env } from "../env";
+import { completePdfUpload, reservePdfUpload, type PdfUploadOperation } from "./upload-operations";
 
 export const PDF_CANDIDATE_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -43,6 +44,7 @@ export async function createScoreVersion(options: {
   fileName: string;
   fileNameKey: string;
   pdf: InspectedPdf;
+  operation?: PdfUploadOperation;
 }) {
   const scoreId = crypto.randomUUID();
   const versionId = crypto.randomUUID();
@@ -51,6 +53,7 @@ export async function createScoreVersion(options: {
 
   try {
     await options.env.DB.batch([
+      ...(options.operation ? [reservePdfUpload(options.env.DB, options.operation, versionId, now)] : []),
       reserveStorage(options.env.DB, options.choirId, options.pdf.sizeBytes),
       options.env.DB.prepare(
         `INSERT INTO scores
@@ -90,6 +93,7 @@ export async function createScoreVersion(options: {
   try {
     const object = await putPdf(options.env.SCORES_BUCKET, objectKey, options.pdf);
     const readyAt = Date.now();
+    const version = versionSummary(versionId, 1, options.pdf, object.httpEtag, now);
     const finalized = await options.env.DB.batch([
       options.env.DB.prepare(
         `UPDATE score_versions
@@ -105,22 +109,14 @@ export async function createScoreVersion(options: {
              WHERE id = ? AND state = 'ready'
            )`,
       ).bind(versionId, readyAt, scoreId, versionId),
+      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, {
+        score: { id: scoreId, choirId: options.choirId, fileName: options.fileName, currentVersion: version, updatedAt: readyAt },
+      })] : []),
     ]);
     if (finalized[1].meta.changes !== 1) {
       throw new Error("PDF version finalization lost its reservation");
     }
-    return {
-      scoreId,
-      version: {
-        id: versionId,
-        versionNumber: 1,
-        sizeBytes: options.pdf.sizeBytes,
-        sha256: options.pdf.sha256,
-        etag: object.httpEtag,
-        pageCount: options.pdf.pageCount,
-        createdAt: now,
-      },
-    };
+    return { scoreId, version, updatedAt: readyAt };
   } catch (error) {
     await releasePendingVersion(options.env, {
       scoreId,
@@ -128,7 +124,6 @@ export async function createScoreVersion(options: {
       objectKey,
       removeScore: true,
     });
-    await options.env.SCORES_BUCKET.delete(objectKey).catch(() => undefined);
     throw error;
   }
 }
@@ -141,6 +136,7 @@ export async function stageScoreVersion(options: {
   currentVersionId: string;
   expectedRevision: number;
   pdf: InspectedPdf;
+  operation?: PdfUploadOperation;
 }) {
   const versionId = crypto.randomUUID();
   const objectKey = scoreObjectKey(
@@ -160,6 +156,7 @@ export async function stageScoreVersion(options: {
        AND current_version_id = ? AND version_revision = ? AND trashed_at IS NULL
        AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND modifyFiles = 1)
        AND (replacement_lock_id IS NULL OR replacement_lock_expires_at <= ?)
+       AND (? IS NULL OR NOT EXISTS (SELECT 1 FROM pdf_upload_operations WHERE id = ?))
      RETURNING last_version_number`,
   )
     .bind(
@@ -171,6 +168,8 @@ export async function stageScoreVersion(options: {
       options.expectedRevision,
       options.membershipId,
       now,
+      options.operation?.id ?? null,
+      options.operation?.id ?? null,
     )
     .first<{ last_version_number: number }>();
   if (!lock) {
@@ -180,6 +179,7 @@ export async function stageScoreVersion(options: {
   try {
     versionNumber = lock.last_version_number;
     await options.env.DB.batch([
+      ...(options.operation ? [reservePdfUpload(options.env.DB, options.operation, versionId, now)] : []),
       reserveStorage(options.env.DB, options.choirId, options.pdf.sizeBytes),
       options.env.DB.prepare(
         `INSERT INTO score_versions
@@ -199,24 +199,20 @@ export async function stageScoreVersion(options: {
   try {
     const object = await putPdf(options.env.SCORES_BUCKET, objectKey, options.pdf);
     const readyAt = Date.now();
-    const finalized = await options.env.DB.prepare(
-      `UPDATE score_versions SET state = 'ready', etag = ?, ready_at = ?
-       WHERE id = ? AND state = 'pending' AND candidate_expires_at > ?
-         AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL
-           AND replacement_lock_id = ? AND version_revision = ?)`,
-    ).bind(object.httpEtag, readyAt, versionId, readyAt, options.scoreId,
-      versionId, options.expectedRevision).run();
+    const version = versionSummary(versionId, versionNumber, options.pdf, object.httpEtag, now);
+    const [finalized] = await options.env.DB.batch([
+      options.env.DB.prepare(
+        `UPDATE score_versions SET state = 'ready', etag = ?, ready_at = ?
+         WHERE id = ? AND state = 'pending' AND candidate_expires_at > ?
+           AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL
+             AND replacement_lock_id = ? AND version_revision = ?)`,
+      ).bind(object.httpEtag, readyAt, versionId, readyAt, options.scoreId,
+        versionId, options.expectedRevision),
+      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, { version })] : []),
+    ]);
     if (finalized.meta.changes !== 1) throw new ConcurrentReplacementError();
     await releaseReplacementLock(options.env.DB, options.scoreId, versionId);
-    return {
-      id: versionId,
-      versionNumber,
-      sizeBytes: options.pdf.sizeBytes,
-      sha256: options.pdf.sha256,
-      etag: object.httpEtag,
-      pageCount: options.pdf.pageCount,
-      createdAt: now,
-    };
+    return version;
   } catch (error) {
     await releasePendingVersion(options.env, {
       scoreId: options.scoreId,
@@ -224,10 +220,13 @@ export async function stageScoreVersion(options: {
       objectKey,
       removeScore: false,
     });
-    await options.env.SCORES_BUCKET.delete(objectKey).catch(() => undefined);
     await releaseReplacementLock(options.env.DB, options.scoreId, versionId);
     throw error;
   }
+}
+
+function versionSummary(id: string, versionNumber: number, pdf: InspectedPdf, etag: string, createdAt: number) {
+  return { id, versionNumber, sizeBytes: pdf.sizeBytes, sha256: pdf.sha256, etag, pageCount: pdf.pageCount, createdAt };
 }
 
 async function releaseReplacementLock(
@@ -287,11 +286,13 @@ async function releasePendingVersion(
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO score_object_deletions (id, object_key)
-       VALUES (?, ?)`,
-    ).bind(crypto.randomUUID(), options.objectKey),
-    env.DB.prepare("DELETE FROM score_versions WHERE id = ?").bind(
+       SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM score_versions WHERE id = ? AND state = 'ready')`,
+    ).bind(crypto.randomUUID(), options.objectKey, options.versionId),
+    env.DB.prepare("DELETE FROM score_versions WHERE id = ? AND state = 'pending'").bind(
       options.versionId,
     ),
+    env.DB.prepare(`DELETE FROM pdf_upload_operations WHERE version_id = ? AND response IS NULL
+      AND NOT EXISTS (SELECT 1 FROM score_versions WHERE id = ?)`).bind(options.versionId, options.versionId),
     ...(options.removeScore
       ? [
           env.DB.prepare(

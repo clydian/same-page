@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Verificar se foi salvo",
+  "pdfUploadChooseAgain": "Selecionar o PDF original novamente",
+  "pdfUploadWaitingForResult": "O salvamento aguarda confirmação. Verifique o resultado quando a conexão voltar.",
+  "pdfUploadExpired": "O prazo de recuperação terminou. Confira primeiro a biblioteca de arquivos.",
   "uploadInviteMembers": "Convidar membros",
   "uploadMusicXmlAttachmentHint": "Depois de enviar um PDF, você pode anexar um arquivo MusicXML.",
   "allDrives": "Lista de discos na nuvem",

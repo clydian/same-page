@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Comprobar si se guardó",
+  "pdfUploadChooseAgain": "Volver a seleccionar el PDF original",
+  "pdfUploadWaitingForResult": "El guardado está pendiente de confirmación. Comprueba el resultado cuando vuelva la conexión.",
+  "pdfUploadExpired": "El plazo de recuperación terminó. Revisa primero la biblioteca de archivos.",
   "uploadInviteMembers": "Invitar a miembros",
   "uploadMusicXmlAttachmentHint": "Después de subir el PDF, puedes adjuntar un archivo MusicXML.",
   "allDrives": "Lista de discos en la nube",

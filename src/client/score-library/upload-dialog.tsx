@@ -1,16 +1,17 @@
 import { useMessages } from "../../i18n";
 import { UploadProgressView } from "./upload-progress-view";
 import { formatBytes } from "./library-format";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect } from "react";
 import { Button,  Modal, ModalOverlay } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 
 import { LibraryDialogHeading } from "./library-dialog-heading";
 import { useUploadQueue } from "./use-upload-queue";
 
-export function UploadDialog({ writable = true, choirId, storage, isOpen, onOpenChange, onComplete, onUploaded, onInvite, onQuotaChange, onInspect }: {
+export function UploadDialog({ writable = true, choirId, ownerUserId, storage, isOpen, onOpenChange, onComplete, onUploaded, onInvite, onQuotaChange, onInspect }: {
   writable?: boolean;
   choirId: string;
+  ownerUserId: string;
   storage?: { usedBytes: number; limitBytes: number };
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
@@ -21,7 +22,15 @@ export function UploadDialog({ writable = true, choirId, storage, isOpen, onOpen
   onInspect: (fileName: string, uncertain: boolean) => void;
 }) {
   const t = useMessages("library");
-  const queue = useUploadQueue({ enabled: writable, choirId, onComplete, onUploaded, onQuotaChange });
+  const queue = useUploadQueue({ enabled: writable, choirId, ownerUserId, onComplete, onUploaded, onQuotaChange });
+  const confirmUploads = useEffectEvent(() => { void queue.confirm(); });
+  useEffect(() => {
+    if (!isOpen || !writable) return;
+    const check = () => confirmUploads();
+    check();
+    window.addEventListener("online", check);
+    return () => window.removeEventListener("online", check);
+  }, [isOpen, writable]);
   const waiting = queue.items.filter((item) => item.status === "queued").length;
   const uploading = queue.items.some((item) => item.status === "uploading");
   const hasUnfinished = waiting > 0 || uploading;
@@ -73,13 +82,18 @@ export function UploadDialog({ writable = true, choirId, storage, isOpen, onOpen
       </p> : null}
       {queue.refreshFailed ? <p role="alert">{t("uploadFileStatusHasBeen")}</p> : null}
       {waiting > 0 ? <div className="upload-queue-actions">
-        {queue.paused ? <Button className="secondary-button" isDisabled={!writable} onPress={queue.resume}>{t("uploadContinueWaitingItems")}</Button> : null}
+        {queue.paused || !uploading ? <Button className="secondary-button" isDisabled={!writable} onPress={queue.resume}>{t("uploadContinueWaitingItems")}</Button> : null}
         <Button className="text-button" onPress={queue.stopWaiting}>{t("uploadStopWaitingItems")}</Button>
       </div> : null}
       {showResults && queue.items.length > 0 ? <ul className="upload-list" aria-label={t("uploadUploadStatus")}>
         {queue.items.map((item) => <li key={item.id} data-status={item.status}>
           <span>{item.name}</span><strong role={item.status === "error" || item.status === "unknown" ? "alert" : undefined}>{item.message}</strong>
           {item.status === "uploading" ? <UploadProgressView name={item.name} progress={item.progress} /> : null}
+          {item.status === "unknown" ? <Button className="text-button" isDisabled={!writable} onPress={() => void queue.confirm(item.id)}>{t("pdfUploadCheckResult")}</Button> : null}
+          {item.needsFile ? <label className="secondary-button"><span>{t("pdfUploadChooseAgain")}</span>
+            <input className="visually-hidden" type="file" accept="application/pdf,.pdf" disabled={!writable}
+              onChange={event => { const file = event.target.files?.[0]; if (file) queue.supplyFile(item.id, file); event.target.value = ""; }} />
+          </label> : null}
           {item.status === "error" && item.file ? <Button className="text-button" isDisabled={!writable} aria-label={t("driveLayerPreferencesTryAgain", { name: String(item.name) })} onPress={() => queue.retry(item.id)}>{t("retry")}</Button> : null}
           {item.status === "unknown" || item.status === "success" ? <Button className="text-button" aria-label={t("uploadCheck", { name: String(item.name) })} onPress={() => { changeOpen(false); onInspect(item.name, item.status === "unknown"); }}>{t("uploadCheckFileLibrary")}</Button> : null}
         </li>)}

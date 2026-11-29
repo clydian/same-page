@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "检查保存结果",
+  "pdfUploadChooseAgain": "重新选择原 PDF",
+  "pdfUploadWaitingForResult": "保存结果待确认。恢复联网后可检查结果。",
+  "pdfUploadExpired": "保存结果的查询期限已过。请先核对文件库。",
   "uploadInviteMembers": "邀请团员",
   "uploadMusicXmlAttachmentHint": "MusicXML 可在上传 PDF 后作为附件添加。",
   "allDrives": "云盘列表",

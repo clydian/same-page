@@ -10,7 +10,7 @@ vi.mock("./upload-transport", async (importOriginal) => ({
   uploadPdf: vi.fn((url: string, form: FormData, signal: AbortSignal) => fetch(url, { method: "POST", body: form, signal })),
 }));
 
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function pdf(name: string) { return new File(["%PDF-1.7 test"], name, { type: "application/pdf" }); }
 function success(name: string, choirId = "drive") {
@@ -37,7 +37,7 @@ function Harness({ writable = true, owner = "user", choirId = "drive", onComplet
 }) {
   const [open, setOpen] = useState(true);
   return <><button onClick={() => setOpen(true)}>重新打开</button>
-    <UploadDialog writable={writable} key={`${owner}:${choirId}`} choirId={choirId} isOpen={open} onOpenChange={setOpen}
+    <UploadDialog writable={writable} key={`${owner}:${choirId}`} choirId={choirId} ownerUserId={owner} isOpen={open} onOpenChange={setOpen}
       onComplete={onComplete} onUploaded={onUploaded} onQuotaChange={onQuotaChange} onInspect={onInspect} /></>;
 }
 
@@ -128,7 +128,8 @@ describe("serial PDF uploads", () => {
     expect(inspect).toHaveBeenCalledWith("a.pdf", true);
     fireEvent.click(screen.getByRole("button", { name: "重新打开" }));
     expect(row("b.pdf")).toHaveAttribute("data-status", "cancelled");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/scores\/uploads\//);
   });
 
   it("stops waiting files on close, lets the active file finish, and keeps one pump on reopen", async () => {
@@ -236,7 +237,7 @@ it("shows transfer speed and keeps 100 percent separate from confirmed success",
 
 it("preserves waiting Files during a connection pause and resumes only after an explicit action", async () => {
   const first = deferred<Response>();
-  const fetchMock = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(success("b.pdf"));
+  const fetchMock = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(Response.json(await success("a.pdf").json())).mockResolvedValueOnce(success("b.pdf"));
   vi.stubGlobal("fetch", fetchMock);
   const view = render(<Harness />);
   select(pdf("a.pdf"), pdf("b.pdf"));
@@ -247,9 +248,10 @@ it("preserves waiting Files during a connection pause and resumes only after an 
   await act(async () => first.resolve(success("a.pdf")));
   expect(row("a.pdf")).toHaveAttribute("data-status", "unknown");
   view.rerender(<Harness writable />);
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(row("a.pdf")).toHaveAttribute("data-status", "success"));
+  expect(row("b.pdf")).toHaveAttribute("data-status", "queued");
   fireEvent.click(screen.getByRole("button", { name: "继续等待项" }));
-  await waitFor(() => expect(row("b.pdf")).toHaveAttribute("data-status", "success"));
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(screen.queryByRole("list", { name: "上传状态" })).not.toBeInTheDocument());
+  expect(fetchMock).toHaveBeenCalledTimes(3);
   expect(screen.queryByRole("button", { name: "重试 a.pdf" })).not.toBeInTheDocument();
 });

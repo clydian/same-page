@@ -1,4 +1,5 @@
 import type { Env } from "../env";
+import { PDF_UPLOAD_RECOVERY_MS } from "../../src/shared/scores";
 
 const ABANDONED_UPLOAD_MS = 60 * 60 * 1000;
 
@@ -107,6 +108,10 @@ export async function cleanupScoreStorage(
          SELECT 1 FROM score_versions WHERE score_versions.score_id = scores.id
        )`,
   ).run();
+
+  await env.DB.prepare(`DELETE FROM pdf_upload_operations WHERE created_at <= ?
+    OR (response IS NULL AND NOT EXISTS (SELECT 1 FROM score_versions v WHERE v.id = pdf_upload_operations.version_id))`)
+    .bind(now - PDF_UPLOAD_RECOVERY_MS).run();
 
   const queued = await env.DB.prepare(
     "SELECT id, object_key FROM score_object_deletions ORDER BY created_at LIMIT 100",

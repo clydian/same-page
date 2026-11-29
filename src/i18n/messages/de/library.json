@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "Speicherstatus prüfen",
+  "pdfUploadChooseAgain": "Ursprüngliche PDF erneut auswählen",
+  "pdfUploadWaitingForResult": "Das Speicherergebnis ist noch offen. Prüfe es, sobald die Verbindung wiederhergestellt ist.",
+  "pdfUploadExpired": "Die Frist zur Wiederherstellung ist abgelaufen. Prüfe zuerst die Dateibibliothek.",
   "uploadInviteMembers": "Mitglieder einladen",
   "uploadMusicXmlAttachmentHint": "Nach dem PDF-Upload kannst du eine MusicXML-Datei anhängen.",
   "allDrives": "Ablagenliste",

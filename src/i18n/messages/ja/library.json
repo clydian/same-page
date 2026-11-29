@@ -1,4 +1,8 @@
 {
+  "pdfUploadCheckResult": "保存結果を確認",
+  "pdfUploadChooseAgain": "元の PDF を選び直す",
+  "pdfUploadWaitingForResult": "保存結果は未確認です。再接続後に結果を確認できます。",
+  "pdfUploadExpired": "復旧期限が切れました。まずファイルライブラリを確認してください。",
   "uploadInviteMembers": "メンバーを招待",
   "uploadMusicXmlAttachmentHint": "PDFをアップロードした後に、MusicXMLを添付できます。",
   "allDrives": "ドライブリスト",
