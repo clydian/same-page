@@ -11,7 +11,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
     let browser;
     t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-    browser = await browserType.launch();
+    const executablePath = engine === "chromium" ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH : undefined;
+    browser = await browserType.launch({ executablePath });
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
     const account = fixture.accounts[0];
     assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
@@ -25,15 +26,44 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     const page = await context.newPage();
     const url = `${fixture.origin}/choirs/${fixture.choirId}`;
     await page.goto(url);
+    const dropReceipt = (endpoint, status) => page.route(endpoint, async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      if (status) assert.equal((await route.fetch()).status(), status);
+      await route.abort();
+      await page.unroute(endpoint);
+    });
+    if (engine === "chromium") {
+      const openUpload = () => page.getByRole("button", { name: "上传 PDF", exact: true }).click();
+      const upload = page.getByRole("dialog", { name: "上传 PDF", exact: true });
+      const file = { name: "弱网上传.pdf", mimeType: "application/pdf", buffer: fixture.pdf };
+      await openUpload();
+      await dropReceipt(`${api}/scores`);
+      await upload.getByLabel("选择 PDF 文件").setInputFiles(file);
+      await expect(upload.getByRole("button", { name: "重试 弱网上传.pdf" })).toBeVisible();
+      await page.reload();
+      await openUpload();
+      const retry = upload.getByLabel("重新选择原 PDF", { exact: true });
+      await expect(retry).toBeEnabled();
+      await dropReceipt(`${api}/scores`, 201);
+      await retry.setInputFiles(file);
+      await expect(page.getByRole("region", { name: "操作提示" }).getByRole("status")).toHaveText("上传完成");
+      await expect(upload.getByRole("button", { name: /核对/ })).toHaveCount(0);
+      await upload.getByRole("button", { name: "关闭", exact: true }).click();
+      await expect(page.getByRole("link", { name: "弱网上传", exact: true })).toHaveCount(1);
+    }
     await page.getByRole("button", { name: /本地链路测试：1 个附件/ }).click();
     await expect(page.getByRole("button", { name: "用户校订.musicxml", exact: true })).toBeVisible();
     await expect(page.locator(".attachment-list")).not.toContainText("自动生成练习版.musicxml");
     await expect(page.getByRole("img", { name: "有自动生成练习版", exact: true })).toBeVisible();
-    const replace = async keep => {
+    const openReplacement = async () => {
       await page.getByRole("button", { name: "本地链路测试 更多操作", exact: true }).click();
       await page.getByRole("menuitem", { name: "替换 PDF", exact: true }).click();
+    };
+    const replace = async (keep, loseReceipt = false) => {
+      await openReplacement();
       const picker = page.getByLabel("新的 PDF（最多 20 MB、500 页）");
       await expect(picker).toBeEnabled();
+      if (loseReceipt) await dropReceipt(`${source}/versions`, 201);
       await picker.setInputFiles({ name: "替换谱.pdf", mimeType: "application/pdf", buffer: fixture.pdf });
       const dialog = page.getByRole("dialog", { name: "替换 PDF", exact: true });
       await expect(dialog.locator("canvas[data-pdf-canvas-active]")).toBeVisible();
@@ -48,11 +78,23 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         await mkdir("artifacts/verification/pdf-replacement-trash", { recursive: true });
         await page.screenshot({ path: `artifacts/verification/pdf-replacement-trash/${engine}-replace.png`, fullPage: true });
       }
+      if (loseReceipt) {
+        const publishEndpoint = `${source}/versions/*/publish`;
+        await dropReceipt(publishEndpoint);
+        const receipt = page.waitForResponse(response =>
+          response.url().startsWith(`${source}/versions/uploads/`) && response.status() === 200);
+        await confirm.click();
+        await receipt;
+        await expect(dialog.locator("canvas[data-pdf-canvas-active]")).toBeVisible();
+        await expect(dialog.getByLabel(/我已检查预览/)).toBeChecked();
+        await expect(confirm).toBeEnabled();
+        await dropReceipt(publishEndpoint, 204);
+      }
       await confirm.click();
       await expect(dialog).toHaveCount(0);
     };
     const original = (await (await context.request.get(`${source}/versions`)).json()).currentVersionId;
-    await replace(true);
+    await replace(true, engine === "chromium");
     assert.equal((await context.request.get(`${source}/attachments/${generatedId}/file`)).status(), 200);
     await replace(false);
     assert.equal((await context.request.get(`${source}/attachments/${generatedId}/file`)).status(), 404);

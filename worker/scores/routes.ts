@@ -15,6 +15,7 @@ import {
   scoreFileNameSchema,
   scoreRenameRequestSchema,
 } from "../../src/shared/scores";
+import { pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities, operationPredicate } from "../permissions/access";
 import { noCapabilities, effectiveCapabilities, permissionSetSchema, type Operation } from "../../src/shared/drive-permissions";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
@@ -37,6 +38,7 @@ import {
   stageScoreVersion,
   StorageQuotaError,
 } from "./storage";
+import { pdfUploadResponse, readPdfUpload, type PdfUploadOperation } from "./upload-operations";
 
 // All score reads expose the same protocol-aware directory and practice facts.
 function scoreAttachmentProjection(context: Context<AppEnvironment>) {
@@ -282,6 +284,16 @@ scoreRoutes.get("/choirs/:choirId/scores/:scoreId/sync", async (context) => {
   });
 });
 
+scoreRoutes.get("/choirs/:choirId/scores/uploads/:uploadId", async (context) => {
+  const { membership } = await requireAction(context, context.req.param("choirId"), "uploadFiles");
+  return readPdfUpload(context, membership.id, "");
+});
+
+scoreRoutes.get("/choirs/:choirId/scores/:scoreId/versions/uploads/:uploadId", async (context) => {
+  const { membership } = await requireAction(context, context.req.param("choirId"), "modifyFiles");
+  return readPdfUpload(context, membership.id, context.req.param("scoreId"));
+});
+
 scoreRoutes.post("/choirs/:choirId/scores", async (context) => {
   const choirId = context.req.param("choirId");
   const { membership } = await requireAction(context, choirId, "uploadFiles");
@@ -290,14 +302,22 @@ scoreRoutes.post("/choirs/:choirId/scores", async (context) => {
   const parsed = await parsePdfUpload(context);
   if (parsed instanceof Response) return parsed;
 
+  let operation: PdfUploadOperation | undefined;
   try {
     const inspected = await inspectPdf(parsed.data);
+    if (parsed.uploadId) {
+      operation = { id: parsed.uploadId, choirId, membershipId: membership.id, scoreId: "",
+        fingerprint: JSON.stringify([parsed.fileName, inspected.sha256]) };
+      const replay = await pdfUploadResponse(context, operation);
+      if (replay) return replay;
+    }
     const created = await createScoreVersion({
       env: context.env,
       choirId,
       membershipId: membership.id,
       fileName: parsed.fileName,
       fileNameKey: scoreFileNameKey(parsed.fileName),
+      operation,
       pdf: {
         data: parsed.data,
         sizeBytes: parsed.data.byteLength,
@@ -311,12 +331,16 @@ scoreRoutes.post("/choirs/:choirId/scores", async (context) => {
           choirId,
           fileName: parsed.fileName,
           currentVersion: created.version,
-          updatedAt: Date.now(),
+          updatedAt: created.updatedAt,
         },
       },
       201,
     );
   } catch (error) {
+    if (operation) {
+      const replay = await pdfUploadResponse(context, operation);
+      if (replay) return replay;
+    }
     return uploadError(context, error);
   }
 });
@@ -332,26 +356,27 @@ scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) =>
 
   if (parsed.expectedRevision === undefined) return context.json({ error: "revision_required" }, 400);
 
-  const database = createDatabase(context.env.DB);
-  const score = await database.query.scores.findFirst({
-    where: and(
-      eq(scores.id, scoreId),
-      eq(scores.choirId, choirId),
-      isNull(scores.trashedAt),
-    ),
-  });
-  if (!score?.currentVersionId) {
-    return context.json({ error: "score_not_found" }, 404);
-  }
-
+  let operation: PdfUploadOperation | undefined;
   try {
     const inspected = await inspectPdf(parsed.data);
+    if (parsed.uploadId) {
+      operation = { id: parsed.uploadId, choirId, membershipId: membership.id, scoreId,
+        fingerprint: JSON.stringify([parsed.fileName, inspected.sha256, parsed.expectedRevision]) };
+      const replay = await pdfUploadResponse(context, operation);
+      if (replay) return replay;
+    }
+    const score = await createDatabase(context.env.DB).query.scores.findFirst({
+      where: and(eq(scores.id, scoreId), eq(scores.choirId, choirId), isNull(scores.trashedAt)),
+    });
+    if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
+    if (score.versionRevision !== parsed.expectedRevision) return context.json({ error: "version_conflict" }, 409);
     const version = await stageScoreVersion({
       env: context.env,
       choirId,
       scoreId,
       currentVersionId: score.currentVersionId,
       expectedRevision: parsed.expectedRevision,
+      operation,
       membershipId: membership.id,
       pdf: {
         data: parsed.data,
@@ -361,6 +386,10 @@ scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) =>
     });
     return context.json({ version }, 201);
   } catch (error) {
+    if (operation) {
+      const replay = await pdfUploadResponse(context, operation);
+      if (replay) return replay;
+    }
     return uploadError(context, error);
   }
 });
@@ -533,7 +562,7 @@ async function loadStorage(context: Context<AppEnvironment>, choirId: string) {
 
 async function parsePdfUpload(
   context: Context<AppEnvironment>,
-): Promise<Response | { data: ArrayBuffer; fileName: string; expectedRevision?: number }> {
+): Promise<Response | { data: ArrayBuffer; fileName: string; expectedRevision?: number; uploadId?: string }> {
   const contentLength = Number(context.req.header("Content-Length") ?? 0);
   if (contentLength > MAX_PDF_BYTES + 1024 * 1024) {
     return context.json({ error: "pdf_too_large" }, 413);
@@ -559,7 +588,9 @@ async function parsePdfUpload(
   if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)) {
     return context.json({ error: "invalid_revision" }, 400);
   }
-  return { data: await file.arrayBuffer(), fileName: fileName.data, expectedRevision };
+  const uploadId = pdfUploadIdSchema.optional().safeParse(form.get("uploadId") ?? undefined);
+  if (!uploadId.success) return context.json({ error: "invalid_upload" }, 400);
+  return { data: await file.arrayBuffer(), fileName: fileName.data, expectedRevision, uploadId: uploadId.data };
 }
 
 function uploadError(context: Context<AppEnvironment>, error: unknown) {

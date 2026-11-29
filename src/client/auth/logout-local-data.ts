@@ -3,6 +3,7 @@ import { publishedQuestionFiles } from "../platform/published-question-files";
 import { isSightSingingQuestionKey } from "../sight-singing/questions";
 import { clearUserAppearance } from "../appearance/appearance-store";
 import { membershipSnapshotKey } from "../score-library/membership-directory";
+import { clearPdfUploadJournal } from "../score-library/pdf-upload-recovery";
 import { isMusicXmlFileKey } from "../platform/musicxml-files";
 import { isAttachmentDirectoryKey } from "../score-library/attachments/attachment-directory";
 import { storeOfflineScore } from "../platform/local-database";
@@ -54,6 +55,7 @@ export async function clearPrivateLocalDataAfterLogout() {
   const experienceOwner = experienceOwnerKey(ownerKey);
   const owners = [ownerKey, experienceOwner];
   clearMarkdownDraftsAfterLogout(ownerKey);
+  clearPdfUploadJournal(ownerKey.slice("user:".length));
   await localDatabase.transaction(
     "rw",
     [

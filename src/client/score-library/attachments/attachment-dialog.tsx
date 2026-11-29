@@ -115,7 +115,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
       {mutation.pending && action === "upload" && <><UploadProgressView name={name} progress={progress} /><p role="status">{progress?.processing ? t("attachmentSavingAttachment") : t("attachmentUploading")}</p></>}
       {(action !== "upload" || file || mutation.needsRefresh) && <div className="attachment-form-actions"><Button className="primary-button" type="submit" isDisabled={mutation.blocked || (action === "upload" && !file)}>{mutation.pending ? t("saving") : action === "trash" ? t("moveToTrash") : action === "upload" ? t("attachmentUpload") : action === "link" ? t("attachmentAdd") : t("save")}</Button>
         {mutation.pending && action === "upload" && <Button className="secondary-button" onPress={mutation.cancel}>{t("attachmentCancelUpload")}</Button>}
-        {mutation.needsRefresh && <Button className="secondary-button" isDisabled={!writable} onPress={() => void mutation.refresh().catch(() => {})}>{t("attachmentCheckSavedResults")}</Button>}
+        {mutation.needsRefresh && <Button className="secondary-button" isDisabled={!writable} onPress={() => void mutation.refresh().catch(() => {})}>{t(mutation.saved ? "markdownAttachmentRefreshAttachmentList" : "attachmentCheckSavedResults")}</Button>}
       </div>}
     </Form>
   </AttachmentShell>;

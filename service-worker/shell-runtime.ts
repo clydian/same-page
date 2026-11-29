@@ -186,15 +186,16 @@ export class ShellRuntime {
     }
     return result;
   }
-  private async check(record: ShellRecord, repair: boolean, verify: boolean, signal?: AbortSignal, progress?: InstallProgressTracker) {
+  private async auditRelease(record: ShellRecord, repair?: { signal?: AbortSignal; progress?: InstallProgressTracker }) {
     const cache = await caches.open(record.cacheName);
+    const progress = repair?.progress;
     const checkEntry = async (entry: ManifestEntry) => {
       const response = await cache.match(entry.url);
       const correctVersion = async (value: Response) => entry.url !== this.scope.registration.scope ||
         /text\/html/i.test(value.headers.get('Content-Type') ?? '') && (await value.clone().text()).includes(`<meta name="same-page-build-id" content="${record.buildId}">`);
-      if (response && (!verify || await valid(response, entry)) && await correctVersion(response)) { progress?.prepared(entry, true); return; }
+      if (response && await valid(response, entry) && await correctVersion(response)) { progress?.prepared(entry, true); return; }
       if (!repair) throw new Error('shell_incomplete');
-      const {response: replacement, reused} = await this.obtain(entry, signal, progress);
+      const {response: replacement, reused} = await this.obtain(entry, repair.signal, progress);
       if (!await correctVersion(replacement)) throw new Error('shell_version_mismatch');
       // After a failed WebKit install, put alone may resolve without a usable
       // entry. Delete the invalid record before repair; the full audit still
@@ -242,10 +243,10 @@ export class ShellRuntime {
       for (let attempt = 0; ; attempt++) {
         try {
           const progress = new InstallProgressTracker(record.buildId, record.entries.reduce((n,e)=>n+e.bytes,0), this.publishProgress);
-          await this.check(record, true, true, AbortSignal.timeout(shellDownloadTimeoutMs), progress);
+          await this.auditRelease(record, { signal: AbortSignal.timeout(shellDownloadTimeoutMs), progress });
           progress.finish('verifying');
           await this.locked(async () => {
-            await this.check(record, false, true);
+            await this.auditRelease(record);
             await this.permission?.confirm();
             delete record.installing; record.complete = true; await this.save(record);
           });
@@ -286,7 +287,7 @@ export class ShellRuntime {
     if (!this.repair) this.repair = (async () => {
       this.reuseIndex = undefined;
       const record = await this.current;
-      try { await this.check(record, true, true, signal); }
+      try { await this.auditRelease(record, { signal }); }
       catch (error) { record.complete = false; throw error; }
       // Readiness of an already installed shell depends on verified bytes,
       // not on spare quota for refreshing its bookkeeping. Installation still
@@ -300,7 +301,7 @@ export class ShellRuntime {
     if (current.buildId === buildId) return this.ready(signal);
     for (const record of await this.records()) {
       if (record.buildId !== buildId || !record.complete || !this.displayable(record)) continue;
-      try { await this.check(record, false, true, signal); return; } catch { /* Try a retained matching shell. */ }
+      try { await this.auditRelease(record); return; } catch { /* Try a retained matching shell. */ }
     }
     throw new Error('matching_shell_unavailable');
   }
@@ -310,7 +311,7 @@ export class ShellRuntime {
     for (const record of records) {
       if (record.buildId !== buildId || !record.complete || !this.displayable(record) || !(await caches.keys()).includes(record.cacheName)) continue;
       try {
-        await this.check(record, false, true);
+        await this.auditRelease(record);
         return true;
       } catch { /* A lost or unavailable shell is a recovery condition. */ }
     }
@@ -365,7 +366,7 @@ export class ShellRuntime {
     // One historical rollback, even if already retained for a live page. Never
     // count a complete but never-displayed waiting candidate as a rollback.
     for (const previous of candidates.filter(record => record.complete && this.displayable(record) && record.cacheName !== own.cacheName).sort((a, b) => b.created - a.created)) {
-      try { await this.check(previous, false, true); keep.add(previous.cacheName); break; } catch { /* Try another verified historical release. */ }
+      try { await this.auditRelease(previous); keep.add(previous.cacheName); break; } catch { /* Try another verified historical release. */ }
     }
     let removed = 0;
     for (const record of candidates.filter(record => !keep.has(record.cacheName))) {
@@ -415,7 +416,7 @@ export class ShellRuntime {
       for (const previous of (await this.records().catch(() => [])).filter(r => r.complete && this.displayable(r) && r.cacheName !== record.cacheName).sort((a, b) => b.created - a.created)) {
         try {
           if (this.permission && !await this.permission.permits(previous.buildId)) continue;
-          await this.check(previous, false, true);
+          await this.auditRelease(previous);
           const shell = await (await caches.open(previous.cacheName)).match(this.scope.registration.scope);
           if (shell) { await this.permission?.displayed(previous.buildId); this.assetRecords = undefined; return shell; }
         } catch { /* Try another complete retained release; never a mixed shell. */ }
