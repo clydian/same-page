@@ -286,6 +286,17 @@
     "latencyTitle": "입력 지연",
     "latencyEarlier": "입력을 {ms}ms 앞당김",
     "latencyLater": "입력을 {ms}ms 늦춤",
+    "calibration": {
+      "start": "탭으로 보정",
+      "prompt": "들리는 박자에 맞춰 탭하세요. 언제든 시작할 수 있어요.",
+      "measured": "측정값 {ms}ms",
+      "spread": "10번 중 {within}번이 ±{ms}ms 이내",
+      "outOfRange": "지원 범위(±{ms}ms)를 벗어났어요",
+      "unstable": "탭 간 편차가 너무 커요. 다시 측정하세요.",
+      "audioFailed": "박자를 재생할 수 없어요. 다시 측정하세요.",
+      "retry": "다시 측정",
+      "apply": "적용"
+    },
     "latencyHelp": "늦게 들리면 +로 앞당기고 빠르게 들리면 −로 늦추세요. 결과를 듣고 직접 조절하세요. 마이크 보정과는 별개입니다.",
     "adjustDelay": "지연 조절",
     "practiceOnly": "연습 전용",

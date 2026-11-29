@@ -50,3 +50,184 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
  await expect(progress).not.toHaveValue('10',{timeout:7000});
  await closePractice(page);await expect(bar).toHaveCount(0);assert.deepEqual(errors,[]);
 });
+
+// This exercise path uses the same AudioContext start timestamp as the player.
+// Pin only the input timestamp so browser scheduling jitter cannot change the
+// signed-offset oracle, while the first trial runs at the real 750 ms cadence.
+function observeTapCalibration() {
+  const NativeAudioContext = window.AudioContext;
+  const readClock = NativeAudioContext.prototype.getOutputTimestamp;
+  window.calibrationEvidence = { runs: [], nextInput: undefined };
+  const pinInput = event => {
+    const evidence = window.calibrationEvidence;
+    if (evidence.nextInput === undefined || event instanceof KeyboardEvent && event.code !== 'Space') return;
+    Object.defineProperty(event, 'timeStamp', { value: evidence.nextInput });
+    evidence.nextInput = undefined;
+  };
+  window.addEventListener('keydown', pinInput, true);
+  window.addEventListener('pointerdown', pinInput, true);
+  window.AudioContext = class extends NativeAudioContext {
+    constructor(...args) {
+      super(...args);
+      this.log = { starts: [], stopped: false, closed: false };
+      window.calibrationEvidence.runs.push(this.log);
+    }
+    get outputLatency() { return .333; }
+    getOutputTimestamp() {
+      const stamp = readClock?.call(this);
+      const value = stamp?.performanceTime > 0 ? stamp : { performanceTime: performance.now(), contextTime: this.currentTime };
+      this.firstStamp ??= value;
+      return value;
+    }
+    createBufferSource() {
+      const source = super.createBufferSource();
+      const start = source.start.bind(source), stop = source.stop.bind(source);
+      source.start = (when, ...args) => {
+        const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
+        const samples = source.buffer.getChannelData(0), frame = Math.round(source.buffer.sampleRate * .012);
+        this.log.starts.push({ when, stamp: performanceTime + 1000 * (when - contextTime), loop: source.loop,
+          duration: source.buffer.duration, click: samples.slice(0, frame).some(sample => Math.abs(sample) > .002),
+          rest: samples.slice(frame).every(sample => sample === 0) });
+        return start(when, ...args);
+      };
+      source.stop = (...args) => { this.log.stopped = true; return stop(...args); };
+      return source;
+    }
+    close() { this.log.closed = true; return super.close(); }
+  };
+}
+
+test('rhythm exercise measures absolute tap delay in settings and reapplies it to the same take', { timeout: 120_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  const { origin, choirId, accounts: [account] } = fixture;
+  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', {
+    headers: { origin }, data: { email: account.email, password: account.password },
+  })).status(), 200);
+  const id = crypto.randomUUID(), base = `${origin}/api/choirs/${choirId}/rhythm/questions/${id}`;
+  const saved = await context.request.put(base, {
+    headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
+      fields: JSON.stringify({ title: 'Tap calibration study', first: 0, last: 0, expectedVersion: null }),
+      file: { name: 'calibration.musicxml', mimeType: 'application/xml', buffer: musicXmlFixture(1) },
+    },
+  });
+  assert.equal(saved.status(), 200, await saved.text());
+  const key = `same-page:rhythm-latency:v1:${account.id}`;
+  await context.addInitScript(key => { if (localStorage.getItem(key) === null) localStorage.setItem(key, '80'); }, key);
+  await context.addInitScript(observeTapCalibration);
+  const page = await context.newPage();
+  const writes = [];
+  page.on('request', request => { if (request.method() === 'POST' && request.url().startsWith(base + '/results')) writes.push(request.postDataJSON()); });
+  const enter = async () => {
+    await page.goto(`${origin}/choirs/${choirId}`);
+    await page.getByRole('link', { name: 'Tools', exact: true }).click();
+    await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
+    await page.getByRole('button', { name: /Tap calibration study/ }).click();
+  };
+  await enter();
+  const stored = () => page.evaluate(key => localStorage.getItem(key), key);
+  const settings = page.getByRole('dialog', { name: 'Practice settings', exact: true });
+  const openSettings = () => page.getByRole('button', { name: 'Practice settings', exact: true }).click();
+  const delay = scope => scope.getByRole('slider', { name: 'Tap delay' });
+  const status = scope => scope.getByRole('progressbar', { name: 'Calibrate by tapping' });
+  const start = async (scope, name = 'Calibrate by tapping') => {
+    await scope.getByRole('button', { name, exact: true }).click();
+    await expect(status(scope)).toHaveAttribute('value', '0');
+    await expect(scope).toContainText('Tap to the beat you hear. Start anytime.');
+    await expect.poll(() => page.evaluate(() => window.calibrationEvidence.runs.at(-1)?.starts.length)).toBe(1);
+    const pulse = await page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts[0]);
+    assert.deepEqual([pulse.loop, pulse.duration, pulse.click, pulse.rest], [true, .75, true, true]);
+    return pulse.stamp;
+  };
+  const pin = (time, realtime = false) => page.evaluate(async ({ time, realtime }) => {
+    if (realtime) await new Promise(resolve => setTimeout(resolve, time - performance.now()));
+    window.calibrationEvidence.nextInput = time;
+  }, { time, realtime });
+  const press = async (time, realtime = false) => { await pin(time, realtime); await page.keyboard.press('Space'); };
+  const stopConfirmed = () => expect.poll(() => page.evaluate(() => {
+    const last = window.calibrationEvidence.runs.at(-1);
+    return last.stopped && last.closed;
+  })).toBe(true);
+
+  await openSettings();
+  await expect(delay(settings)).toHaveValue('80');
+  const clock = await start(settings);
+  await press(clock + 750 * 2 + 12, true);
+  await expect(status(settings)).toHaveAttribute('value', '1');
+  await press(clock + 750 * 2 + 120, true);
+  await expect(status(settings)).toHaveAttribute('value', '1');
+  await expect(status(settings)).toHaveAttribute('value', '0', { timeout: 2500 });
+  assert.equal(await page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts.length), 1);
+  const offsets = [12, 80, -10, 18, 22, 29, 32, 35, 37, 41, 48, 61, 140, 75, -22, 90];
+  const evidence = process.env.RHYTHM_CALIBRATION_SCREENSHOTS;
+  for (const [index, offset] of offsets.entries()) {
+    const stamp = clock + 750 * (index + 5) + offset;
+    if (index === 0) {
+      await pin(stamp, true);
+      await settings.getByRole('button', { name: /^Tap / }).tap();
+    } else await press(stamp, true);
+    if (index === 7 && evidence) await page.screenshot({ path: `${evidence}/phone-measuring.png` });
+  }
+  await expect(settings).toContainText('Measured +36 ms');
+  await expect(settings).toContainText('8 of 10 taps within ±18 ms');
+  await expect(delay(settings)).toHaveValue('80');
+  await stopConfirmed();
+  assert.equal(await stored(), '80');
+  if (evidence) await page.screenshot({ path: `${evidence}/phone-result.png` });
+  await settings.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(delay(settings)).toHaveValue('36');
+  assert.equal(await stored(), '36');
+
+  const outside = await start(settings);
+  for (let i = 0; i < 16; i++) await press(outside + 750 * i + 325);
+  await expect(settings).toContainText('Measured +325 ms');
+  await expect(settings).toContainText('Outside the supported range (±300 ms)');
+  await expect(settings.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  assert.equal(await stored(), '36');
+  const unstable = await start(settings, 'Measure again');
+  for (let i = 0; i < 16; i++) await press(unstable + 750 * i + (i % 2 ? 95 : -95));
+  await expect(settings).toContainText('The taps varied too much. Measure again.');
+  await expect(settings.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  await start(settings, 'Measure again');
+  await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await stopConfirmed();
+  await start(settings);
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await stopConfirmed();
+  await enter();
+  assert.equal(await stored(), '36');
+
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const run = page.locator('.rhythm-run');
+  await run.getByRole('button', { name: 'Start tapping' }).click();
+  await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
+  const practice = await page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts[0].stamp + 3000);
+  await press(practice + 100, true);
+  await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
+  const detail = run.locator('.rhythm-track-detail output');
+  await expect(detail).toContainText('(+64 ms)');
+  await expect.poll(() => writes.length).toBe(1);
+  assert.equal(writes[0].delay, 36);
+  await run.getByRole('button', { name: 'Adjust delay', exact: true }).click();
+  const adjustment = run.locator('.rhythm-review-adjustment');
+  // Replay takes over the audio session without discarding the recorded take.
+  await start(adjustment);
+  await run.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect(status(adjustment)).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.calibrationEvidence.runs.at(-2).closed)).toBe(true);
+  await run.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  const again = await start(adjustment);
+  for (let i = 0; i < 16; i++) await press(again + 750 * i + 74);
+  await expect(adjustment).toContainText('Measured +74 ms');
+  await expect(delay(adjustment)).toHaveValue('36');
+  if (evidence) await page.screenshot({ path: `${evidence}/ipad-result.png` });
+  await adjustment.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(delay(adjustment)).toHaveValue('74');
+  await expect(detail).toContainText('(+26 ms)');
+  assert.equal(await stored(), '74');
+  assert.equal(writes.length, 1);
+});

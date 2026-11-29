@@ -1,7 +1,10 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { schedulePracticeClicks } from '../playback/practice-metronome';
-import { rhythmReplayEvents, rhythmReplaySamples } from './replay-sound';
+import { loadPracticeSoundFont } from '../playback/practice-soundfont';
+import { createPracticePartAudio, scheduleChoirBacking, type PracticeInstrument } from '../sight-singing/choir-backing';
+import type { PlaybackNote } from '../sight-singing/melody';
+import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
 import { rhythmElapsed, type RhythmScore } from './scoring';
 
 export function audioClockOrigin(context: AudioContext, startAt: number) {
@@ -11,8 +14,8 @@ export function audioClockOrigin(context: AudioContext, startAt: number) {
     : performance.now() + (startAt - context.currentTime) * 1000;
 }
 
-function reviewClick(context: AudioContext, reference: boolean) {
-  const samples = rhythmReplaySamples(context.sampleRate, reference);
+function reviewClick(context: AudioContext) {
+  const samples = rhythmReplaySamples(context.sampleRate, false);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.getChannelData(0).set(samples);
   return buffer;
@@ -25,7 +28,7 @@ export function reviewPlaybackBounds(score: RhythmScore, duration: number) {
   };
 }
 
-type Replay = { context: AudioContext; stopClicks?: () => void; frame?: number };
+type Replay = { context: AudioContext; stopClicks?: () => void; stopAnswer?: () => void; frame?: number };
 
 export function useRhythmReplay(onError: () => void) {
   const active = useRef<Replay>(null);
@@ -37,6 +40,7 @@ export function useRhythmReplay(onError: () => void) {
     active.current = null;
     if (!replay) return;
     replay.stopClicks?.();
+    replay.stopAnswer?.();
     if (replay.frame !== undefined) cancelAnimationFrame(replay.frame);
     if (replay.context.state !== 'closed') void replay.context.close().catch(() => undefined);
     audioSession.release();
@@ -53,7 +57,7 @@ export function useRhythmReplay(onError: () => void) {
     return () => { document.removeEventListener('visibilitychange', hide); dispose(); };
   }, [dispose, stop]);
 
-  const toggle = async (score: RhythmScore, duration: number) => {
+  const toggle = async (score: RhythmScore, duration: number, part: PlaybackNote[], instrument: PracticeInstrument) => {
     if (active.current) { stop(); return; }
     const bounds = reviewPlaybackBounds(score, duration);
     const from = time === null || time >= bounds.end ? bounds.start : time;
@@ -65,14 +69,17 @@ export function useRhythmReplay(onError: () => void) {
       active.current = replay;
       setTime(from);
       setPlaying(true);
-      await context.resume();
+      const notes = rhythmReplayNotes(part, from);
+      const [, soundFont] = await Promise.all([context.resume(), notes.length ? loadPracticeSoundFont() : null]);
       if (active.current !== replay) return;
       if (context.state !== 'running') throw new Error('rhythm_replay_unavailable');
       const current = replay;
-      const buffers = [reviewClick(context, true), reviewClick(context, false)];
-      const startAt = context.currentTime + .09;
+      const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, instrument) : null;
+      const startAt = context.currentTime + .12;
       const origin = audioClockOrigin(context, startAt);
-      replay.stopClicks = schedulePracticeClicks(context, buffers, startAt, rhythmReplayEvents(score, from));
+      replay.stopClicks = schedulePracticeClicks(context, [reviewClick(context)], startAt, rhythmReplayEvents(score, from));
+      if (answer) replay.stopAnswer = scheduleChoirBacking(context, answer, startAt, context.destination, () => { stop(); onError(); });
+      if (active.current !== replay) return;
       context.addEventListener('statechange', () => {
         if (active.current === current && context.state !== 'running') { stop(); onError(); }
       });

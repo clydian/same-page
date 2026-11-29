@@ -286,6 +286,17 @@
     "latencyTitle": "Décalage des frappes",
     "latencyEarlier": "Frappes avancées de {ms} ms",
     "latencyLater": "Frappes retardées de {ms} ms",
+    "calibration": {
+      "start": "Calibrer en tapant",
+      "prompt": "Tapez sur le rythme entendu. Commencez quand vous voulez.",
+      "measured": "Mesure de {ms} ms",
+      "spread": "{within} frappes sur 10 dans une marge de ±{ms} ms",
+      "outOfRange": "Hors de la plage prise en charge (±{ms} ms)",
+      "unstable": "Les frappes étaient trop irrégulières. Refaites la mesure.",
+      "audioFailed": "Le rythme n’a pas pu être joué. Refaites la mesure.",
+      "retry": "Mesurer à nouveau",
+      "apply": "Appliquer"
+    },
     "latencyHelp": "Utilisez + pour avancer les frappes tardives et − pour retarder celles en avance. Écoutez le résultat et ajustez à la main. Le micro se calibre séparément.",
     "adjustDelay": "Ajuster le décalage",
     "practiceOnly": "Entraînement uniquement",

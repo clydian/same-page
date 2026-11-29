@@ -44,10 +44,9 @@ function observeRhythm() {
       node.start = (when, ...args) => {
         const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
         const samples = node.buffer.getChannelData(0);
-        let crossings = 0;
-        for (let i = 1; i < samples.length; i++) if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
         window.rhythmEvidence.attacks.push({ context: this.contextNumber, when, duration: node.buffer.duration,
-          stamp: performanceTime + (when - contextTime) * 1000, crossings });
+          channels: node.buffer.numberOfChannels, audible: samples.some(sample => Math.abs(sample) > .001),
+          stamp: performanceTime + (when - contextTime) * 1000 });
         return start(when, ...args);
       };
       return node;
@@ -178,17 +177,17 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await expect(run.locator('.challenge-score-cursor')).toBeVisible();
     if (evidence && !baseline) await page.screenshot({ path: `${evidence}/${name}-replay.png`, animations: 'disabled' });
     if (!baseline) {
-      // Each audio attack uses the exact time displayed on the shared axis.
-      await expect.poll(() => page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2).length), { timeout: 10_000 }).toBe(13);
+      // The answer is streamed score audio. Only the user's taps are short
+      // samples, leaning on the same timeline even before the first note.
+      await expect.poll(() => page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2 && item.channels === 1).length), { timeout: 10_000 }).toBe(7);
       const attacks = await page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2));
-      const reference = attacks.filter(item => item.crossings > 13), tapped = attacks.filter(item => item.crossings <= 13);
-      assert.equal(reference.length, 6);
-      assert.equal(tapped.length, 7);
-      assert.ok(attacks.every(item => Math.abs(item.duration - .012) < .00004));
+      const reference = attacks.filter(item => item.channels === 2), tapped = attacks.filter(item => item.channels === 1);
+      assert.ok(reference.some(item => item.audible && item.duration > .1));
+      assert.ok(tapped.every(item => item.audible && Math.abs(item.duration - .012) < .00004));
       const axisStart = await track.locator('[data-lane=score]').first().evaluate(node => parseFloat(node.style.left));
       const visibleTaps = await track.locator('[data-lane=you]').evaluateAll(nodes => nodes.map(node => parseFloat(node.style.left)));
       for (let i = 0; i < tapped.length; i++) {
-        const plotted = 8 * (visibleTaps[i] - axisStart) / (100 - axisStart);
+        const plotted = 8 * visibleTaps[i] / (100 - axisStart);
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
       await run.getByRole('button', { name: 'Adjust delay' }).click();

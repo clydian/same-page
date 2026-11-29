@@ -286,6 +286,17 @@
     "latencyTitle": "Ritardo dei tocchi",
     "latencyEarlier": "Tocchi anticipati di {ms} ms",
     "latencyLater": "Tocchi posticipati di {ms} ms",
+    "calibration": {
+      "start": "Calibra battendo il tempo",
+      "prompt": "Batti il tempo che senti. Inizia quando vuoi.",
+      "measured": "Misurati {ms} ms",
+      "spread": "{within} colpi su 10 entro ±{ms} ms",
+      "outOfRange": "Fuori dall’intervallo supportato (±{ms} ms)",
+      "unstable": "I colpi erano troppo irregolari. Misura di nuovo.",
+      "audioFailed": "Non è stato possibile riprodurre il tempo. Misura di nuovo.",
+      "retry": "Misura di nuovo",
+      "apply": "Applica"
+    },
     "latencyHelp": "Usa + per anticipare i tocchi in ritardo e − per posticipare quelli in anticipo. Ascolta il risultato e regola a mano. Il microfono si calibra separatamente.",
     "adjustDelay": "Regola il ritardo",
     "practiceOnly": "Solo esercitazione",

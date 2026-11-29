@@ -441,11 +441,11 @@ function QuestionRanks({ rows, ready, expanded, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled }: {
-  title: string; icon: ReactNode; compact?: boolean; children: ReactNode; disabled?: boolean;
+function PracticePanel({ title, icon, compact, children, disabled, onOpenChange }: {
+  title: string; icon: ReactNode; compact?: boolean; children: ReactNode; disabled?: boolean; onOpenChange?: (open: boolean) => void;
 }) {
   const t = useMessages('practice');
-  return <DialogTrigger>
+  return <DialogTrigger onOpenChange={onOpenChange}>
     <Button className="icon-button" aria-label={title} isDisabled={disabled}>{icon}</Button>
     <ModalOverlay className="modal-overlay" isDismissable>
       <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
@@ -621,6 +621,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
+  const [rhythmSettingsOpen, setRhythmSettingsOpen] = useState(false);
   const [measuring, setMeasuring] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
@@ -824,8 +825,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
             version={version} generation={resultGeneration} onResultsChanged={onResultsChanged}
             rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
         </PracticePanel>}
-        {rhythm && <PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}>
-          <RhythmLatencyControls value={rhythmLatency} onChange={setRhythmLatency} />
+        {rhythm && <PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
+          onOpenChange={setRhythmSettingsOpen}>
+          {rhythmSettingsOpen && <RhythmLatencyControls value={rhythmLatency} onChange={setRhythmLatency} />}
         </PracticePanel>}
         {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
@@ -916,7 +918,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
-        delay={rhythmLatency} onDelay={setRhythmLatency} questionVersion={version} onAudioBusy={setAudioBusy}
+        delay={rhythmLatency} onDelay={setRhythmLatency} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
         onScored={attempt => { if (saved) onResult(saved.id, attempt); }} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
         selectVoice={setVoiceChoice} questionVersion={version}

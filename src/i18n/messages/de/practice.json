@@ -286,6 +286,17 @@
     "latencyTitle": "Anschlagverzögerung",
     "latencyEarlier": "Anschläge {ms} ms früher",
     "latencyLater": "Anschläge {ms} ms später",
+    "calibration": {
+      "start": "Durch Tippen kalibrieren",
+      "prompt": "Tippe zum hörbaren Takt. Du kannst jederzeit anfangen.",
+      "measured": "Gemessen: {ms} ms",
+      "spread": "{within} von 10 Anschlägen innerhalb von ±{ms} ms",
+      "outOfRange": "Außerhalb des zulässigen Bereichs (±{ms} ms)",
+      "unstable": "Die Anschläge streuen zu stark. Miss erneut.",
+      "audioFailed": "Der Takt konnte nicht abgespielt werden. Miss erneut.",
+      "retry": "Erneut messen",
+      "apply": "Anwenden"
+    },
     "latencyHelp": "Mit + verschiebst du zu späte Anschläge nach vorn, mit − zu frühe nach hinten. Höre das Ergebnis an und passe manuell an. Das Mikrofon wird separat kalibriert.",
     "adjustDelay": "Verzögerung anpassen",
     "practiceOnly": "Nur Übung",

@@ -26,7 +26,7 @@ export type Melody = {
 export type MelodyVoice = { id: string; track: number; staff: number; voice: number; name: string; multiple: boolean };
 type MidiNote = PlaybackNote & { visit: number };
 
-function generatePlayback(score: alphaTab.model.Score, settings: alphaTab.Settings, solo?: MelodyVoice) {
+function generatePlayback(score: alphaTab.model.Score, settings: alphaTab.Settings, solo?: MelodyVoice, includePercussion = false) {
   const events = new Map<number, MidiNote[]>();
   const handler = new alphaTab.midi.AlphaSynthMidiFileHandler(new alphaTab.midi.MidiFile());
   const generator = new alphaTab.midi.MidiFileGenerator(score, settings, handler);
@@ -44,7 +44,7 @@ function generatePlayback(score: alphaTab.model.Score, settings: alphaTab.Settin
     for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) {
       const otherLane = solo && (staff.index !== solo.staff || voice.index !== solo.voice);
       for (const beat of voice.beats) for (const note of beat.notes) {
-        if (!note.isCue && (otherLane || note.isPercussion)) muted.push(note);
+        if (!note.isCue && (otherLane || !includePercussion && note.isPercussion)) muted.push(note);
       }
     }
   }
@@ -83,12 +83,13 @@ export function loadMelodyScore(input: Uint8Array | PreparedMusicXml) {
     if (Number.isFinite(note.start) && note.start < pickupTicks[note.visit]) pickupTicks[note.visit] = note.start;
   }
   const lanes = new Map<string, MidiNote[]>();
-  const playbackFor = (voice: MelodyVoice) => {
-    if (!voice.multiple) return events.get(voice.track) ?? [];
-    const cached = lanes.get(voice.id);
+  const playbackFor = (voice: MelodyVoice, includePercussion = false) => {
+    if (!voice.multiple && !includePercussion) return events.get(voice.track) ?? [];
+    const key = includePercussion ? `percussion:${voice.id}` : voice.id;
+    const cached = lanes.get(key);
     if (cached) return cached;
-    const notes = generatePlayback(score, settings, voice).events.get(voice.track) ?? [];
-    lanes.set(voice.id, notes);
+    const notes = generatePlayback(score, settings, voice, includePercussion).events.get(voice.track) ?? [];
+    lanes.set(key, notes);
     return notes;
   };
   return { score, bars, visits, voices, singingVoices, pickupTicks, playbackFor };
@@ -246,12 +247,16 @@ export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, r
   };
 }
 
+export function selectedPartPlayback(document: MelodyScore, voice: MelodyVoice, range: PlaybackRange) {
+  return projectVoicePlayback(document, voice, range, undefined, document.score.tracks[voice.track].isPercussion);
+}
+
 export function playbackNotesAtSpeed(notes: PlaybackNote[], speed: number) {
   return speed === 1 ? notes : notes.map(note => ({ ...note, start: note.start / speed, end: note.end / speed }));
 }
 
 function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice, { measures, pickup }: PlaybackRange,
-  answer?: Pick<Melody, 'notes' | 'leadIn'>): PlaybackNote[] | null {
+  answer?: Pick<Melody, 'notes' | 'leadIn'>, includePercussion = false): PlaybackNote[] | null {
   const opening = measures[0], closing = measures.at(-1)!;
   const bars = document.bars.slice(opening.visit, closing.visit + 1);
   const clocks = bars.map((bar, index) => visitClock(bar, document.score.tempo,
@@ -274,7 +279,7 @@ function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice, { measu
     return Math.max(0, clocks[index].toSeconds(tick));
   };
   const notes: PlaybackNote[] = [];
-  for (const event of document.playbackFor(voice)) {
+  for (const event of document.playbackFor(voice, includePercussion)) {
     if (event.visit > closing.visit || event.start >= lastTick) continue;
     if (event.visit < opening.visit && (opening.clip || event.end <= firstTick)) continue;
     if (answerStart !== undefined && event.start < answerStart && !isOpeningGrace(event)) continue;

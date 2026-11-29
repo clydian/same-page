@@ -1,12 +1,14 @@
 import type { PracticeClick } from '../playback/practice-metronome';
+import type { PlaybackNote } from '../sight-singing/melody';
 import type { RhythmScore } from './scoring';
 
-export function rhythmReplayEvents(score: Pick<RhythmScore, 'targets' | 'taps'>, from: number): PracticeClick[] {
-  return [
-    ...score.targets.map(({ time }) => ({ time, accent: 0 as const })),
-    ...score.taps.map(({ time }) => ({ time, accent: 1 as const })),
-  ].filter(click => click.time >= from).sort((a, b) => a.time - b.time)
-    .map(click => ({ ...click, time: click.time - from }));
+export function rhythmReplayEvents(score: Pick<RhythmScore, 'taps'>, from: number): PracticeClick[] {
+  return score.taps.filter(({ time }) => time >= from).map(({ time }) => ({ time: time - from, accent: 0 }));
+}
+
+export function rhythmReplayNotes(notes: PlaybackNote[], from: number) {
+  return notes.filter(note => note.end > from)
+    .map(note => ({ ...note, start: Math.max(0, note.start - from), end: note.end - from }));
 }
 
 /** A dry transient has finished before two taps 15 ms apart begin to overlap. */

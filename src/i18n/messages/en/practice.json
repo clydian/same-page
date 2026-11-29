@@ -286,6 +286,17 @@
     "latencyTitle": "Tap delay",
     "latencyEarlier": "Taps {ms} ms earlier",
     "latencyLater": "Taps {ms} ms later",
+    "calibration": {
+      "start": "Calibrate by tapping",
+      "prompt": "Tap to the beat you hear. Start anytime.",
+      "measured": "Measured {ms} ms",
+      "spread": "{within} of 10 taps within ±{ms} ms",
+      "outOfRange": "Outside the supported range (±{ms} ms)",
+      "unstable": "The taps varied too much. Measure again.",
+      "audioFailed": "The beat could not play. Measure again.",
+      "retry": "Measure again",
+      "apply": "Apply"
+    },
     "latencyHelp": "Use + to move taps earlier if they sound late, or − to move them later. Set this by listening to your result. Microphone calibration is separate.",
     "adjustDelay": "Adjust delay",
     "practiceOnly": "Practice only",

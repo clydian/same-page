@@ -286,6 +286,17 @@
     "latencyTitle": "敲擊延遲",
     "latencyEarlier": "敲擊提前 {ms} 毫秒",
     "latencyLater": "敲擊延後 {ms} 毫秒",
+    "calibration": {
+      "start": "跟拍校準",
+      "prompt": "跟著聽到的節拍敲，隨時開始",
+      "measured": "測得 {ms} ms",
+      "spread": "10 次裡有 {within} 次在 ±{ms} ms 內",
+      "outOfRange": "超出可用範圍（±{ms} ms）",
+      "unstable": "敲擊不夠穩定，請重測。",
+      "audioFailed": "節拍未能播放，請重測。",
+      "retry": "重測",
+      "apply": "套用"
+    },
     "latencyHelp": "聽起來敲晚了就按 ＋，把敲擊往前移。敲早了就按 −，把敲擊往後移。請聽本次結果手動調整。麥克風校正獨立設定。",
     "adjustDelay": "調整延遲",
     "practiceOnly": "僅練習",

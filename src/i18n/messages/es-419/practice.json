@@ -286,6 +286,17 @@
     "latencyTitle": "Retraso de toques",
     "latencyEarlier": "Toques {ms} ms antes",
     "latencyLater": "Toques {ms} ms después",
+    "calibration": {
+      "start": "Calibrar con toques",
+      "prompt": "Toca al pulso que oyes. Empieza cuando quieras.",
+      "measured": "Medición de {ms} ms",
+      "spread": "{within} de 10 toques dentro de ±{ms} ms",
+      "outOfRange": "Fuera del rango admitido (±{ms} ms)",
+      "unstable": "Los toques fueron demasiado irregulares. Vuelve a medir.",
+      "audioFailed": "No se pudo reproducir el pulso. Vuelve a medir.",
+      "retry": "Volver a medir",
+      "apply": "Aplicar"
+    },
     "latencyHelp": "Usa + para adelantar los toques tardíos y − para atrasar los adelantados. Escucha el resultado y ajusta a mano. El micrófono se calibra por separado.",
     "adjustDelay": "Ajustar retraso",
     "practiceOnly": "Solo práctica",

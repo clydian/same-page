@@ -112,6 +112,13 @@
 .rhythm-track-detail output span { font-weight: 650; }
 .rhythm-track-detail .icon-button { flex: none; min-inline-size: 44px; min-block-size: 44px; }
 .rhythm-review-adjustment { max-block-size: 28dvh; overflow-y: auto; }
+.rhythm-calibration { display: grid; gap: .4rem; padding-block: .2rem; }
+.rhythm-calibration p { margin: 0; }
+.rhythm-calibration-progress { display: flex; align-items: center; gap: .55rem; font-variant-numeric: tabular-nums; }
+.rhythm-calibration-progress progress { flex: 1; min-inline-size: 0; accent-color: var(--brand); }
+.rhythm-calibration .rhythm-calibration-pad { min-block-size: 3rem; }
+.rhythm-latency-controls .challenge-latency-actions > button { min-block-size: 44px; }
+.rhythm-calibration-apply { padding: .25rem .65rem; font-size: .82rem; }
 
 @media (width <= 30rem) {
   .rhythm-actions button { padding-inline: .6rem; }

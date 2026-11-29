@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed } from '../sight-singing/melody';
-import { rhythmReplayEvents, rhythmReplaySamples } from './replay-sound';
+import { createPracticePartAudio } from '../sight-singing/choir-backing';
+import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback } from '../sight-singing/melody';
+import { calibrationBeatMs, estimateCalibration, matchCalibrationTap } from './calibration';
+import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
 
@@ -167,7 +170,7 @@ it.each([-100, 100])('keeps the raw first attack for a %s ms delay correction', 
   expect(raw).toEqual([unrelatedCountIn, firstAttack]);
 });
 
-it('preserves simultaneous and 15, 30 and 60 ms offsets using two short level-matched sounds', () => {
+it('preserves simultaneous and 15, 30 and 60 ms offsets in the 12 ms user-tap sample', () => {
   const rate = 48_000;
   const reference = rhythmReplaySamples(rate, true), tap = rhythmReplaySamples(rate, false);
   expect(reference.length / rate).toBe(.012);
@@ -181,8 +184,63 @@ it('preserves simultaneous and 15, 30 and 60 ms offsets using two short level-ma
   const offsets = [0, .015, .03, .06];
   const score = scoreRhythm(targets, targets.map(({ time }, i) => time + offsets[i]), lockRhythmTiming(1, 2, targets));
   const events = rhythmReplayEvents(score, 0);
-  expect(events.map(event => event.accent)).toEqual([0, 1, 0, 1, 0, 1, 0, 1]);
+  expect(events.map(event => event.accent)).toEqual([0, 0, 0, 0]);
   for (const [index, offset] of offsets.entries()) {
-    expect(events[index * 2 + 1].time - events[index * 2].time).toBeCloseTo(offset, 8);
+    expect(events[index].time - targets[index].time).toBeCloseTo(offset, 8);
   }
+});
+
+it('starts calibration on any beat, keeps the first input in each half-beat window and restarts across a gap', () => {
+  const start = matchCalibrationTap(undefined, 4 * calibrationBeatMs + 325);
+  expect(start).toEqual({ beat: 4, offsets: [325] });
+  expect(matchCalibrationTap(start, 4 * calibrationBeatMs + 360)).toBeUndefined();
+  const adjacent = matchCalibrationTap(start, 4 * calibrationBeatMs + 375);
+  expect(adjacent).toEqual({ beat: 5, offsets: [325, -375] });
+  expect(matchCalibrationTap(adjacent, 7 * calibrationBeatMs - 100)).toEqual({ beat: 7, offsets: [-100] });
+  expect(matchCalibrationTap(undefined, -376)).toBeUndefined();
+});
+
+it('estimates a signed median from the middle ten, with a truthful rounded coverage count', () => {
+  const raw = [12, 80, -10, 18, 22, 29, 32, 35, 37, 41, 48, 61, 140, 75, -22, 90];
+  expect(estimateCalibration(raw)).toEqual({ ms: 36, radius: 18, within: 8, stable: true, outOfRange: false });
+  expect(estimateCalibration(raw.map(offset => -offset))).toMatchObject({ ms: -36, radius: 18, within: 8 });
+  expect(estimateCalibration(Array(16).fill(325))).toEqual({ ms: 325, radius: 0, within: 10, stable: true, outOfRange: true });
+  expect(estimateCalibration(Array(16).fill(-300.2))).toMatchObject({ ms: -301, outOfRange: true });
+  const tied = [0, 0, 0, 10.2, 8.4, 8.4, 2, 1, -1, -2, -8.4, -8.4, -8.4, 0, 0, 0];
+  expect(estimateCalibration(tied)).toMatchObject({ ms: 0, radius: 9, within: 9 });
+  expect(estimateCalibration(Array.from({ length: 16 }, (_, index) => index % 2 ? 100 : -100))).toMatchObject({ stable: false });
+});
+
+it('projects the chosen part with its clipped durations and keeps answer pitches and rests in rendered audio', () => {
+  const document = loadMelodyScore(new TextEncoder().encode(xml));
+  const [soprano, alto] = rhythmVoices(document);
+  const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
+  expect(selectedPartPlayback(document, soprano, cut)).toEqual([{ midi: 60, start: 0, end: 1 }]);
+  expect(selectedPartPlayback(document, alto, cut)).toEqual([{ midi: 64, start: 0, end: .5 }, { midi: 69, start: .5, end: 1 }]);
+  const notes = rhythmReplayNotes(playbackNotesAtSpeed(selectedPartPlayback(document, alto, cut)!, .5), -.075);
+  expect(notes).toEqual([{ midi: 64, start: .075, end: 1.075 }, { midi: 69, start: 1.075, end: 2.075 }]);
+
+  const rate = 48000;
+  const font = readFileSync(new URL('./soundfont/sonivox.sf2', import.meta.resolve('@coderline/alphatab')));
+  const part = [[{ midi: 64, start: .075, end: .40 }, { midi: 69, start: 1.075, end: 1.50 }]];
+  const instrument = document.score.tracks[alto.track].playbackInfo;
+  const stream = createPracticePartAudio(part, 1.75, font, rate, instrument);
+  const samples: number[] = [];
+  for (let chunk = stream.render(500); chunk; chunk = stream.render(500)) {
+    for (let index = 0; index < chunk.samples.length; index += 2) samples.push(chunk.samples[index]);
+  }
+  const power = (offset: number, hz: number) => {
+    let real = 0, imaginary = 0;
+    const window = samples.slice(Math.round(offset * rate), Math.round((offset + .125) * rate));
+    window.forEach((sample, index) => {
+      const phase = Math.PI * 2 * hz * index / rate;
+      real += sample * Math.cos(phase);
+      imaginary += sample * Math.sin(phase);
+    });
+    return real ** 2 + imaginary ** 2;
+  };
+  expect(samples.slice(0, .06 * rate).every(sample => sample === 0)).toBe(true);
+  expect(power(.14, 329.63)).toBeGreaterThan(power(.14, 440) * 4);
+  expect(power(1.14, 440)).toBeGreaterThan(power(1.14, 329.63) * 4);
+  expect(power(.85, 329.63)).toBeLessThan(power(.14, 329.63) * .04);
 });
