@@ -82,14 +82,15 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await expect(ink()).toHaveCount(6);
 
   await button("选择").click();
-  const originalLine = await ink().first().getAttribute("d");
+  const paths = () => ink().evaluateAll(strokes => strokes.map(stroke => stroke.getAttribute("d")).sort());
+  const original = await paths();
   await draw(.25, .35, .30, .40);
-  await expect(ink().first()).not.toHaveAttribute("d", originalLine);
-  const movedLine = await ink().first().getAttribute("d");
+  await expect.poll(async () => (await paths()).filter(path => !original.includes(path)).length).toBe(1);
+  const moved = await paths();
   await button("撤销").click();
-  await expect(ink().first()).toHaveAttribute("d", originalLine);
+  await expect.poll(paths).toEqual(original);
   await button("重做").click();
-  await expect(ink().first()).toHaveAttribute("d", movedLine);
+  await expect.poll(paths).toEqual(moved);
   await button("完成编辑").click();
 
   const offline = await context.newPage();
