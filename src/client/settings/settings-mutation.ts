@@ -103,13 +103,19 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
         return publish({ kind: response.status === 401 || response.status === 403 ? "revoked" : "failed",
           error, message: submission.rejectionMessage?.(response.status, body) });
       }
-      return await complete(response);
+      try {
+        await submission.confirmed?.(response, isCurrent);
+      } catch (error) {
+        return submission.recoverUnconfirmed
+          ? await recover(error)
+          : publish({ kind: "saved-refresh-failed", error });
+      }
+      return await complete();
     } finally { if (isCurrent()) finish(); }
 
-    async function complete(response?: Response) {
+    async function complete() {
+      if (!isCurrent()) return null;
       try {
-        if (response) await submission.confirmed?.(response, isCurrent);
-        if (!isCurrent()) return null;
         if (submission.refresh !== false) await read(isCurrent);
         return publish({ kind: "saved" });
       } catch (error) {

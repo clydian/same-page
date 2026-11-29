@@ -56,9 +56,34 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await expect(page.getByText("附件尚未保存，输入仍保留，可以重试。", { exact: true })).toBeVisible();
     await expect(save).toBeEnabled();
     await expect(editor).toHaveText("独立的新文档。");
+    await page.unroute(filePattern);
+    const createRecoveryPattern = "**/attachments/*/recovery?operation=create";
+    let writesWithCorruptReceipt = 0;
+    let recoveryReads = 0;
+    if (engine === "chromium") {
+      await page.route(createRecoveryPattern, route => {
+        assert.equal(route.request().method(), "GET");
+        recoveryReads++;
+        return route.continue();
+      });
+      await page.route(filePattern, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        writesWithCorruptReceipt++;
+        const committed = await route.fetch();
+        assert.equal(committed.status(), 201);
+        await route.fulfill({ status: committed.status(), contentType: "application/json", body: '{"attachment":' });
+      });
+    }
     await save.click();
     await expect(page.getByRole("button", { name: "编辑", exact: true })).toBeVisible();
-    await page.unroute(filePattern);
+    if (engine === "chromium") {
+      await expect(page.getByRole("heading", { name: "第二份.md", exact: true })).toBeVisible();
+      await expect(page.getByText("独立的新文档。", { exact: true })).toBeVisible();
+      assert.equal(writesWithCorruptReceipt, 1);
+      assert.equal(recoveryReads, 1);
+      await page.unroute(filePattern);
+      await page.unroute(createRecoveryPattern);
+    }
     await close();
     assert.equal((await list()).length, 2);
     assert.equal(await (await context.request.get(`${api}/scores/${fixture.scoreId}/attachments/${original.id}/file`)).text(), "第一份文档未保存的第二次编辑。");
