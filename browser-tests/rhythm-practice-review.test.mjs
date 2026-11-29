@@ -62,7 +62,11 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   });
   assert.equal(response.status(), 200, await response.text());
   await firstContext.close();
-  for (const [name, descriptor] of [['phone', devices['iPhone 15']], ['ipad', devices['iPad Air landscape']]]) {
+  const layouts = [
+    ['phone', { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } }],
+    ['ipad', { ...devices['iPad (gen 7) landscape'], viewport: { width: 1180, height: 820 } }],
+  ];
+  for (const [name, descriptor] of layouts) {
     const context = await browser.newContext({ ...descriptor, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US', serviceWorkers: 'block' });
     await signIn(context);
     await context.addInitScript(observeRhythm);
