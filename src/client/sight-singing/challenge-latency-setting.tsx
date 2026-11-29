@@ -61,16 +61,8 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   const direction = value === 0 ? t('sight.latency.zero')
     : t(value > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(value) });
   return <div className="challenge-latency-controls" data-show-direction={showDirection || undefined}>
-    <div className="challenge-latency-stepper" role="group" aria-label={title}>
-      <button type="button" className="icon-button" aria-label={t('sight.latency.less')}
-        disabled={measuring || value <= -recordingMarginMs} onClick={() => set(value - latencyStepMs)}><Minus size={16} aria-hidden="true" /></button>
-      {showDirection && <span className="challenge-latency-value" aria-hidden="true">{direction}</span>}
-      <input type="range" aria-label={title} aria-valuetext={direction}
-        min={-recordingMarginMs} max={recordingMarginMs} value={value} disabled={measuring}
-        onChange={event => set(event.currentTarget.valueAsNumber)} />
-      <button type="button" className="icon-button" aria-label={t('sight.latency.more')}
-        disabled={measuring || value >= recordingMarginMs} onClick={() => set(value + latencyStepMs)}><Plus size={16} aria-hidden="true" /></button>
-    </div>
+    <LatencyStepper value={value} onChange={set} limit={recordingMarginMs} label={title} direction={direction}
+      disabled={measuring} showDirection={showDirection} />
     <div className="challenge-latency-actions">
       <button type="button" className="secondary-button" disabled={audioBusy || measuring} onClick={() => void measure()}>
         {t(measuring ? 'sight.latency.measuring' : 'sight.latency.measure')}</button>
@@ -78,5 +70,25 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
       <button type="button" className="secondary-button challenge-latency-reset" disabled={measuring || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
     </div>
     {status === 'failed' && <small role="status">{t('sight.latency.failed')}</small>}
+  </div>;
+}
+
+export function LatencyStepper({ value, onChange, limit, label, direction, disabled, showDirection }: {
+  value: number; onChange: (n: number) => void; limit: number; label: string; direction: string;
+  disabled?: boolean; showDirection?: boolean;
+}) {
+  const t = useMessages('practice');
+  return <div className="challenge-latency-stepper" role="group" aria-label={label}>
+    <button type="button" className="icon-button" aria-label={t('sight.latency.less')}
+      disabled={disabled || value <= -limit} onClick={() => onChange(Math.max(-limit, value - latencyStepMs))}>
+      <Minus size={16} aria-hidden="true" />
+    </button>
+    {showDirection && <span className="challenge-latency-value" aria-hidden="true">{direction}</span>}
+    <input type="range" aria-label={label} aria-valuetext={direction} min={-limit} max={limit} value={value} disabled={disabled}
+      onChange={event => onChange(event.currentTarget.valueAsNumber)} />
+    <button type="button" className="icon-button" aria-label={t('sight.latency.more')}
+      disabled={disabled || value >= limit} onClick={() => onChange(Math.min(limit, value + latencyStepMs))}>
+      <Plus size={16} aria-hidden="true" />
+    </button>
   </div>;
 }

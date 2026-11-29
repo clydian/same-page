@@ -280,3 +280,51 @@ it('round-trips new badges without changing legacy responses and deletes an auth
   expect(await env.DB.prepare('SELECT 1 FROM sight_singing_result_receipts WHERE choir_id = ? AND question_id = ?')
     .bind(choirId, questionId).first()).toBeNull();
 });
+
+it('keeps rhythm results in their own edition and voice and accepts only comparable conditions', async () => {
+  const owner = await account('节奏题作者', '192.0.2.17');
+  const outsider = await account('榜单访客', '192.0.2.18');
+  const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '作者', inviteSecret: env.INVITE_SECRET });
+  const base = `/api/choirs/${choirId}`;
+  const ownerHeaders = { cookie: owner.cookie, 'x-same-page-owner-user-id': owner.id };
+  const rhythmId = crypto.randomUUID(), singingId = crypto.randomUUID();
+  const freeze = async (kind: 'rhythm' | 'sight-singing', id: string, expectedVersion: number | null, expectedEditToken?: string) => {
+    const form = new FormData();
+    form.set('fields', JSON.stringify({ title: '合成习题', first: 0, last: 0, expectedVersion, expectedEditToken }));
+    form.set('file', new File([score], 'test.musicxml', { type: 'application/xml' }));
+    const response = await call(`${base}/${kind}/questions/${id}`, { method: 'PUT', body: form, headers: ownerHeaders });
+    expect(response.status, await response.clone().text()).toBe(200);
+    return (await response.json<{ question: { snapshot: { editToken: string } } }>()).question.snapshot.editToken;
+  };
+  const token = await freeze('rhythm', rhythmId, null);
+  await freeze('rhythm', rhythmId, 1, token);
+  await freeze('sight-singing', singingId, null);
+  const path = `${base}/rhythm/questions/${rhythmId}/results`;
+  const listing = (version = 1, voice = '0:0:0') => `${path}?version=${version}&voiceId=${voice}`;
+  const read = (target: string, cookie = owner.cookie) => call(target, { headers: { cookie } });
+  const write = (body: unknown, target = path, headers = ownerHeaders) => call(target, {
+    method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const a = { id: crypto.randomUUID(), version: 1, voiceId: '0:0:0', voiceName: 'Alto', score: 82.6, speed: 1, delay: 0, metronome: true, backing: false };
+  expect((await read(listing(), outsider.cookie)).status).toBe(403);
+  expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
+  for (const change of [{ speed: .75 }, { delay: 10 }, { metronome: false }, { backing: true }]) {
+    expect((await write({ ...a, ...change })).status).toBe(400);
+  }
+  expect((await write(a, `${base}/rhythm/questions/${singingId}/results`)).status).toBe(404);
+  expect((await read(`${base}/sight-singing/questions/${rhythmId}/results?version=1`)).status).toBe(404);
+  expect((await write(a)).status).toBe(204);
+  expect((await write(a)).status).toBe(204);
+  expect((await write({ ...a, score: 99 })).status).toBe(409);
+  expect((await write({ ...a, id: crypto.randomUUID(), score: 70 })).status).toBe(204);
+  const edition = await read(listing());
+  expect(edition.headers.get('cache-control')).toBe('no-store');
+  expect(await edition.json()).toMatchObject({ results: [{ id: a.id, score: 82.6, own: true }] });
+  expect(await (await read(listing(2))).json()).toMatchObject({ results: [] });
+  expect(await (await read(listing(1, '1:0:0'))).json()).toMatchObject({ results: [] });
+  expect(await (await read(`${base}/sight-singing/leaderboard`)).json()).toMatchObject({ results: [], participants: [] });
+
+  expect((await call(`${path}/${a.id}?version=1`, { method: 'DELETE', headers: ownerHeaders })).status).toBe(204);
+  expect((await write(a)).status).toBe(204);
+  expect(await (await read(listing())).json()).toMatchObject({ results: [] });
+});

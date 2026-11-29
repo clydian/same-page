@@ -1,39 +1,58 @@
+import { rhythmLatencyLimit } from './latency';
+
 export type RhythmStatus = 'onTime' | 'early' | 'late' | 'missed' | 'extra';
-export type RhythmRunTiming = { speed: number; window: number; threshold: number; earlyStart: number; end: number };
+export type RhythmTargetTiming = { time: number; beatSeconds: number };
+export type RhythmRunTiming = { speed: number; earlyStart: number; end: number };
 export type RhythmScore = {
-  targets: { time: number; status: Exclude<RhythmStatus, 'extra'> }[];
-  taps: { time: number; status: Exclude<RhythmStatus, 'missed'> }[];
+  targets: { time: number; status: Exclude<RhythmStatus, 'extra'>; errorMs: number | null; errorBeats: number | null; tapTime: number | null; points: number }[];
+  taps: { time: number; status: Exclude<RhythmStatus, 'missed'>; targetIndex?: number }[];
   counts: Record<RhythmStatus, number>;
+  points: number;
 };
 
-export function lockRhythmTiming(speed: number, beatSeconds: number, duration: number): RhythmRunTiming {
-  const beat = beatSeconds / speed;
-  const window = Math.min(.25, beat * .45);
-  const threshold = Math.min(.09, beat * .20);
-  return { speed, window, threshold, earlyStart: -Math.min(.08, threshold), end: duration / speed + window };
+const epsilon = 1e-9;
+const exact = .01, onTime = .1;
+const pairWindow = (beat: number) => Math.max(beat * .2, Math.min(.25, beat * .45));
+
+export function lockRhythmTiming(speed: number, duration: number, targets: readonly RhythmTargetTiming[]): RhythmRunTiming {
+  const first = targets[0];
+  const earlyStart = -Math.min(.08, first.beatSeconds * onTime);
+  const end = targets.reduce((end, target) => Math.max(end, target.time + pairWindow(target.beatSeconds)), duration / speed);
+  return { speed, earlyStart, end };
 }
 
 export function rhythmElapsed(eventStamp: number, startStamp: number) {
-  // Legacy WebKit event timestamps can be epoch-based. Normalize to the same
-  // monotonic origin as the audio output timestamp and animation frames.
+  // Legacy WebKit event timestamps can use the epoch instead of the time origin.
   const stamp = eventStamp > 1e12 ? eventStamp - performance.timeOrigin : eventStamp;
   return (stamp - startStamp) / 1000;
 }
 
-export function acceptsRhythmTap(time: number, firstTarget: number, timing: RhythmRunTiming) {
-  return time <= timing.end && (time >= 0 || time >= timing.earlyStart && firstTarget - time <= timing.threshold);
+export const captureEnd = (timing: RhythmRunTiming) => timing.end + rhythmLatencyLimit / 1000;
+
+export function acceptsRhythmTap(time: number, timing: RhythmRunTiming) {
+  return time >= timing.earlyStart && time <= captureEnd(timing);
 }
 
-type Pair = { target: number; tap: number; count: number; error: number; distance: number; previous?: Pair };
-const better = (a: Pair, b?: Pair) => !b || a.count > b.count ||
-  a.count === b.count && a.error < b.error - 1e-9;
+export function rhythmPoints(errorBeats: number, windowBeats: number) {
+  if (errorBeats <= exact + epsilon) return 100;
+  if (errorBeats <= onTime + epsilon) return 50 + 50 * (onTime - Math.min(errorBeats, onTime)) / (onTime - exact);
+  return 50 * Math.max(0, (windowBeats - errorBeats) / (windowBeats - onTime));
+}
 
-/** Ordered one-to-one matching. Maximize pair count, then minimize total absolute timing error. */
-export function scoreRhythm(times: readonly number[], recorded: readonly number[], timing: RhythmRunTiming): RhythmScore {
-  const taps = recorded.filter(time => acceptsRhythmTap(time, times[0], timing)).sort((a, b) => a - b);
+type Pair = { target: number; tap: number; sum: number; count: number; error: number; distance: number; points: number; previous?: Pair };
+const better = (a: Pair, b?: Pair) => !b || a.sum > b.sum + epsilon ||
+  Math.abs(a.sum - b.sum) <= epsilon && (a.count > b.count || a.count === b.count && a.error < b.error - epsilon);
+
+/** Preserve order and maximize total note points. Dense hits retain their closest useful pairing. */
+export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: readonly number[], timing: RhythmRunTiming, delayMs = 0): RhythmScore {
+  const first = targets[0];
+  const taps = recorded.filter(time => acceptsRhythmTap(time, timing)).flatMap(raw => {
+    const time = raw - delayMs / 1000;
+    if (time > timing.end + epsilon || raw < 0 && Math.abs(time - first.time) > first.beatSeconds * onTime + epsilon) return [];
+    return [{ time, countIn: raw < 0 }];
+  }).sort((a, b) => a.time - b.time);
   const tree: (Pair | undefined)[] = Array(taps.length + 1);
-  // Prefix maxima over tap indices. Only taps inside the pairing window are
-  // visited; updates from one target are published together so it can't pair twice.
+  // Publish all candidates for one target together so it can't be paired twice.
   const bestBefore = (end: number) => {
     let best: Pair | undefined;
     for (let i = end; i > 0; i -= i & -i) {
@@ -42,32 +61,42 @@ export function scoreRhythm(times: readonly number[], recorded: readonly number[
     }
     return best;
   };
-  let from = 0;
-  for (const [target, time] of times.entries()) {
-    const lo = time - timing.window, hi = time + timing.window;
-    while (from < taps.length && taps[from] < lo) from++;
+  for (const [target, { time, beatSeconds }] of targets.entries()) {
+    const window = pairWindow(beatSeconds), lo = time - window - epsilon, hi = time + window + epsilon;
+    // The window can grow after a tempo change. Its left edge is not monotonic.
+    let from = 0, until = taps.length;
+    while (from < until) {
+      const mid = Math.floor((from + until) / 2);
+      if (taps[mid].time < lo) from = mid + 1;
+      else until = mid;
+    }
     const candidates: Pair[] = [];
-    for (let tap = from; tap < taps.length && taps[tap] <= hi; tap++) {
-      if (taps[tap] < 0 && target !== 0) continue;
-      const previous = bestBefore(tap), distance = taps[tap] - time;
-      candidates.push({ target, tap, count: (previous?.count ?? 0) + 1,
-        error: (previous?.error ?? 0) + Math.abs(distance), distance, previous });
+    for (let tap = from; tap < taps.length && taps[tap].time <= hi; tap++) {
+      if (taps[tap].countIn && target !== 0) continue;
+      const previous = bestBefore(tap), distance = taps[tap].time - time, error = Math.abs(distance) / beatSeconds;
+      const points = rhythmPoints(error, window / beatSeconds);
+      if (points <= epsilon) continue;
+      candidates.push({ target, tap, sum: (previous?.sum ?? 0) + points, count: (previous?.count ?? 0) + 1,
+        error: (previous?.error ?? 0) + error, distance, points, previous });
     }
     for (const pair of candidates) for (let i = pair.tap + 1; i < tree.length; i += i & -i) {
       if (better(pair, tree[i])) tree[i] = pair;
     }
   }
   const counts = { onTime: 0, early: 0, late: 0, missed: 0, extra: 0 };
-  const targets: RhythmScore['targets'] = times.map(time => ({ time, status: 'missed' }));
-  const marks: RhythmScore['taps'] = taps.map(time => ({ time, status: 'extra' }));
-  for (let pair = bestBefore(taps.length); pair; pair = pair.previous) {
-    const { target, tap, distance } = pair;
-    const status = Math.abs(distance) <= timing.threshold + 1e-9 ? 'onTime' : distance < 0 ? 'early' : 'late';
-    targets[target].status = status;
-    marks[tap].status = status;
+  const notes: RhythmScore['targets'] = targets.map(({ time }) => ({ time, status: 'missed', errorMs: null, errorBeats: null, tapTime: null, points: 0 }));
+  const marks: RhythmScore['taps'] = taps.map(({ time }) => ({ time, status: 'extra' }));
+  const best = bestBefore(taps.length);
+  for (let pair = best; pair; pair = pair.previous) {
+    const { target, tap, distance, points } = pair;
+    const status = Math.abs(distance) / targets[target].beatSeconds <= onTime + epsilon ? 'onTime' : distance < 0 ? 'early' : 'late';
+    notes[target] = { ...notes[target], status, errorMs: distance * 1000, errorBeats: distance / targets[target].beatSeconds,
+      tapTime: taps[tap].time, points };
+    marks[tap] = { ...marks[tap], status, targetIndex: target };
   }
-  const scoredTaps = marks.filter(mark => mark.time >= 0 || mark.status !== 'extra');
-  for (const mark of targets) counts[mark.status]++;
+  const scoredTaps = marks.filter((mark, index) => !taps[index].countIn || mark.status !== 'extra');
+  for (const note of notes) counts[note.status]++;
   counts.extra = scoredTaps.filter(mark => mark.status === 'extra').length;
-  return { targets, taps: scoredTaps, counts };
+  const points = Math.round((best?.sum ?? 0) * 100 / (targets.length + counts.extra)) / 100;
+  return { targets: notes, taps: scoredTaps, counts, points };
 }

@@ -46,15 +46,47 @@
 .rhythm-pad:active { filter: brightness(.9); }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
 .rhythm-actions button { min-block-size: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-.rhythm-legend select {
-  min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; padding: .35rem .45rem;
-  border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--ink); font: inherit;
-}
 .rhythm-summary { font-size: .87rem; }
 .rhythm-summary summary { cursor: pointer; font-weight: 700; }
 .rhythm-summary summary::marker { color: var(--brand); }
-.rhythm-counts, .rhythm-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; }
-.rhythm-counts { list-style: none; padding: 0; margin: .35rem 0 .25rem; }
+.rhythm-counts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; list-style: none; padding: 0; margin: .35rem 0 .25rem; }
 .rhythm-counts li { color: var(--rhythm-ink); }
-.rhythm-legend { color: var(--muted); font-size: .79rem; }
-.rhythm-legend span { display: inline-flex; align-items: center; gap: .28rem; }
+
+.rhythm-result-heading { display: flex; gap: .35rem .7rem; align-items: baseline; flex-wrap: wrap; }
+.rhythm-result-heading strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.rhythm-result-heading span { color: var(--muted); font-size: .85rem; }
+.rhythm-track-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
+.rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, minmax(40px, 1fr)); align-items: center; font-size: .8rem; }
+.rhythm-track-viewport { overflow-x: auto; overscroll-behavior-inline: contain; min-inline-size: 0; direction: ltr; }
+.rhythm-track-strip { padding-inline: 22px; background: var(--score-paper); }
+.rhythm-track-axis { position: relative; block-size: 86px; }
+.rhythm-track-lines { position: absolute; inset: 0; pointer-events: none; }
+.rhythm-beat-line { stroke: var(--line); stroke-width: 1; }
+.rhythm-bar-line { stroke: var(--muted); stroke-width: 1.25; opacity: .65; }
+.rhythm-connection { stroke: var(--score-cursor); stroke-width: 1.5; opacity: .75; }
+.rhythm-track-difference {
+  position: absolute; inset-block-start: 43px; transform: translate(-50%, -50%);
+  color: var(--ink); background: var(--score-paper); padding-inline: .2rem;
+  font-size: .74rem; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.rhythm-track-point {
+  position: absolute; top: 19px; transform: translate(-50%, -50%); display: grid; place-items: center;
+  inline-size: 26px; block-size: 32px; padding: 0; border: 0; border-radius: .55rem;
+  background: none; color: var(--rhythm-ink, var(--ink)); cursor: pointer;
+}
+.rhythm-track-point[data-lane='you'] { top: 67px; }
+.rhythm-track-point[aria-pressed='true'], .rhythm-track-point:focus-visible { outline: none; z-index: 2; }
+.rhythm-track-point[aria-pressed='true'] i, .rhythm-track-point:focus-visible i { outline: 2px solid var(--brand); outline-offset: 3px; }
+.rhythm-track-point i { box-sizing: border-box; inline-size: 10px; block-size: 10px; border: 2px solid currentColor; border-radius: 50%; background: var(--score-paper); }
+.rhythm-track-point[data-lane='you'] i { border-radius: 2px; background: currentColor; }
+.rhythm-track-point[data-status='missed'] i { border-style: dashed; }
+.rhythm-track-point[data-status='extra'] i { border-radius: 0; transform: rotate(45deg); }
+.rhythm-track-cursor { position: absolute; inset-block: 0; inline-size: 2px; background: var(--score-cursor); pointer-events: none; z-index: 1; }
+.rhythm-track-detail { display: flex; align-items: center; gap: .4rem; font-size: .84rem; }
+.rhythm-track-detail output { flex: 1 1 auto; min-inline-size: 0; font-variant-numeric: tabular-nums; }
+.rhythm-track-detail .icon-button { flex: none; min-inline-size: 44px; min-block-size: 44px; }
+.rhythm-actions .challenge-review-play { flex: 1 0 auto; }
+
+@media (pointer: coarse) {
+  .rhythm-track-point { inline-size: 44px; block-size: 44px; }
+}

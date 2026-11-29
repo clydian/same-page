@@ -52,24 +52,57 @@ it('starts the other voice at the scored cut, clips its ending, and follows the 
   ]);
 });
 
-it('pairs in order, favors more matched attacks, and classifies timing separately from pairing', () => {
-  const timing = lockRhythmTiming(1, .5, 1);
-  const result = scoreRhythm([0, .19, .38, .57], [.17, .2, .28, .95], timing);
-  expect(result.targets.map(mark => mark.status)).toEqual(['late', 'onTime', 'early', 'missed']);
-  expect(result.taps.map(mark => mark.status)).toEqual(['late', 'onTime', 'early', 'extra']);
-  expect(result.counts).toEqual({ onTime: 1, early: 1, late: 1, missed: 1, extra: 1 });
-  expect(scoreRhythm([0, .2, .4], [.15, .35, .55], timing).counts.late).toBe(3);
+
+it('uses the local denominator beat through tempo changes and mixed meters', () => {
+  const document = loadMelodyScore(new TextEncoder().encode(xml.replace('tempo="60"', 'tempo="80"')));
+  const [soprano] = rhythmVoices(document);
+  const timeline = buildRhythmTimeline(document, soprano, 0, 2) as RhythmTimeline;
+  expect(timeline.targets[0].beatSeconds).toBe(.5); // A quarter at 120 BPM.
+  expect(timeline.targets.at(-1)?.beatSeconds).toBe(.375); // An eighth at 80 quarter-notes/minute.
 });
 
-it('uses original timestamps and filters count-in taps except one eligible first attack', () => {
-  const timing = lockRhythmTiming(.75, .3, 1.2);
-  expect(timing).toEqual({ speed: .75, window: expect.closeTo(.18), threshold: expect.closeTo(.08),
-    earlyStart: expect.closeTo(-.08), end: expect.closeTo(1.78) });
+it.each([1, .75])('keeps the beat anchors and inclusive hit boundary at speed %s', speed => {
+  const beatSeconds = .5 / speed;
+  const targets = [{ time: 0, beatSeconds }, { time: 1 / speed, beatSeconds }, { time: 2 / speed, beatSeconds }];
+  const timing = lockRhythmTiming(speed, 2.5, targets);
+  const result = scoreRhythm(targets, [
+    targets[0].time + .01 * beatSeconds, targets[1].time - .1 * beatSeconds, targets[2].time + .101 * beatSeconds,
+  ], timing);
+  expect(result.targets.map(note => note.status)).toEqual(['onTime', 'onTime', 'late']);
+  expect(result.targets[0].points).toBe(100);
+  expect(result.targets[1].points).toBeCloseTo(50);
+  expect(result.targets[2].points).toBeLessThan(50);
+  expect(result.targets[1].errorMs).toBeCloseTo(-50 / speed);
+});
+
+it('keeps precise attacks in a dense passage and penalizes unmatched taps', () => {
+  const targets = [0, .125, .25].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, .5, targets);
+  const dense = scoreRhythm(targets, [.123, .248, .46], timing);
+  expect(dense.targets.map(note => note.status)).toEqual(['missed', 'onTime', 'onTime']);
+  expect(dense.targets[0].errorMs).toBeNull();
+  expect(dense.targets[1].tapTime).toBe(.123);
+  expect(dense.counts.extra).toBe(1);
+  expect(dense.points).toBe(50);
+  expect(scoreRhythm(targets, [0, .125, .25], timing).points).toBe(100);
+  expect(scoreRhythm(targets, [0, .03, .10, .125, .15, .25, .26, .31, .4], timing).points).toBeCloseTo(100 / 3, 2);
+});
+
+it('recomputes from the same taps and keeps the count-in out of the result', () => {
+  const targets = [0, .5, 1].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 1.5, targets);
+  const raw = [-.3, -.04, .03, .56, 1.03, 1.3];
   expect(rhythmElapsed(985, 1000)).toBe(-.015);
   expect(rhythmElapsed(performance.timeOrigin + 1000, 1000)).toBeCloseTo(0, 6);
-  expect(acceptsRhythmTap(-.05, .14, timing)).toBe(false);
-  expect(acceptsRhythmTap(1.8, 0, timing)).toBe(false);
-  const result = scoreRhythm([0, .05, .4], [-.3, -.04, -.02, .4], timing);
-  expect(result.taps.map(mark => mark.time)).toEqual([-.02, .4]);
-  expect(result.counts).toEqual({ onTime: 2, early: 0, late: 0, missed: 1, extra: 0 });
+  expect(acceptsRhythmTap(-.051, timing)).toBe(false);
+  expect(acceptsRhythmTap(1.81, timing)).toBe(false);
+  const initial = scoreRhythm(targets, raw, timing);
+  const corrected = scoreRhythm(targets, raw, timing, 30);
+  expect(initial.targets[0].errorMs).toBeCloseTo(30);
+  expect(initial.targets[1].status).toBe('late');
+  expect(corrected.targets[0].errorMs).toBeCloseTo(0);
+  expect(corrected.targets[1].errorMs).toBeCloseTo(30);
+  expect(corrected.counts).toMatchObject({ onTime: 3, extra: 1 });
+  expect(corrected.points).toBeGreaterThan(initial.points);
+  expect(raw).toEqual([-.3, -.04, .03, .56, 1.03, 1.3]);
 });

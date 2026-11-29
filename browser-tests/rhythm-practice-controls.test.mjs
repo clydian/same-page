@@ -34,7 +34,8 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   const target = run.getByRole('combobox', { name: 'Target voice' });
   const staff = name => run.locator('.at-surface text').filter({ hasText: new RegExp(`^${name}$`) }).first();
 
-  await expect(target).toHaveValue('');
+  await expect(target).toHaveValue('0:0:0');
+  await expect(target.locator('option')).toHaveText(['Soprano', 'Alto']);
   await expect(scope).toHaveValue('full');
   await expect(staff('Soprano')).toBeVisible();
   await expect(staff('Alto')).toBeVisible();
@@ -45,7 +46,7 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   await scope.selectOption('part');
   await expect(staff('Alto')).toBeVisible();
   await expect(staff('Soprano')).toHaveCount(0);
-  await target.selectOption('');
+  await target.selectOption('0:0:0');
   await expect(scope).toHaveValue('part');
   await expect(staff('Soprano')).toBeVisible();
   await expect(staff('Alto')).toHaveCount(0);

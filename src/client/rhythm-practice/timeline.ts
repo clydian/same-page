@@ -1,9 +1,10 @@
 import { model } from '@coderline/alphatab';
 import type { QuestionBeats } from '../../shared/sight-singing';
 import { practiceBeatAccent, type PracticeClick } from '../playback/practice-metronome';
+import type { RhythmTargetTiming } from './scoring';
 import { beatsInVisit, ticksPerBeat, visitClock, visitWindow, type Melody, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 
-export type RhythmTarget = { time: number; visit: number; beatIndex: number };
+export type RhythmTarget = RhythmTargetTiming & { visit: number; beatIndex: number };
 export type RhythmError = 'noTargets' | 'unsupportedMelody' | 'tooLong';
 export type RhythmTimeline = Pick<Melody, 'measures' | 'staffBeats'> & {
   targets: RhythmTarget[]; clicks: PracticeClick[]; duration: number;
@@ -42,7 +43,7 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
   const targets: RhythmTarget[] = [], clicks: PracticeClick[] = [];
   const measures: Melody['measures'] = [], staffBeats: Melody['staffBeats'] = [];
   const staff = score.tracks[lane.track].staves[lane.staff];
-  let previousClock: ((tick: number) => number) | undefined;
+  let previousPulse: { start: number; unit: number; clock: (tick: number) => number } | undefined;
   let seconds = -visitClock(opening, score.tempo, 0).toSeconds(openingTick);
   for (let visit = first; visit <= last; visit++) {
     const bar = bars[visit], master = bar.masterBar;
@@ -59,6 +60,7 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
       ...(from > 0 || until < bar.end - bar.start ? { clip: { from, until, duration: bar.end - bar.start } } : {}) };
     measures.push(measure);
     const unit = ticksPerBeat(bar);
+    const pulse = { start: bar.start, unit, clock: toSeconds };
     for (let beat = Math.ceil(from / unit); beat * unit < until; beat++) {
       clicks.push({ time: toSeconds(bar.start + beat * unit),
         accent: practiceBeatAccent(beat, master.timeSignatureNumerator, master.timeSignatureDenominator) });
@@ -66,11 +68,12 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
     const onsets = new Set<number>();
     for (const beat of written.voices[lane.voice]?.beats ?? []) {
       const tick = beat.playbackStart;
-      if (tick >= until || tick < 0 && !previousClock) continue;
+      if (tick >= until || tick < 0 && !previousPulse) continue;
       // A before-beat grace in a later selected visit is heard on the
       // preceding visit's clock, including its tempo before the barline.
-      const clock = tick < 0 ? previousClock ?? toSeconds : toSeconds;
-      const time = clock(bar.start + tick), beatIndex = beat.index;
+      const playedPulse = tick < 0 && previousPulse ? previousPulse : pulse;
+      const absoluteTick = bar.start + tick;
+      const time = playedPulse.clock(absoluteTick), beatIndex = beat.index;
       const notes = beat.notes.filter(note => !note.isCue);
       staffBeats.push({ ...measure, start: time, end: toSeconds(bar.start + Math.min(until, tick + beat.playbackDuration)),
         beatIndex, pitches: [] });
@@ -80,10 +83,13 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
       // its original attack. A silent cue can't sustain a following note.
       if (!onsets.has(tick) && notes.some(note => !note.tieOrigin || note.tieOrigin.isCue)) {
         onsets.add(tick);
-        targets.push({ time, visit, beatIndex });
+        const beatStart = playedPulse.start + Math.floor((absoluteTick - playedPulse.start) / playedPulse.unit) * playedPulse.unit;
+        const beatSeconds = playedPulse.clock(beatStart + playedPulse.unit) - playedPulse.clock(beatStart);
+        if (!Number.isFinite(beatSeconds) || beatSeconds <= 0) return 'unsupportedMelody';
+        targets.push({ time, beatSeconds, visit, beatIndex });
       }
     }
-    previousClock = toSeconds;
+    previousPulse = pulse;
     seconds = end;
   }
   if (!targets.length) return 'noTargets';
