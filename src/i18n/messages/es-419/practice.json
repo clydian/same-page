@@ -148,6 +148,7 @@
   "readFailure": "No se pudo cargar la partitura.",
   "validationTimeout": "Se agotó el tiempo al comprobar la partitura. Prueba con un archivo más pequeño.",
   "validationFailure": "No se pudo comprobar la partitura. Reintenta.",
+  "validationOffline": "No se pudo comprobar la partitura. Vuelve a conectarte e inténtalo de nuevo.",
   "musicXmlUnreadable": "No se pudo leer el archivo MusicXML.",
   "preparingScore": "Procesando la partitura…",
   "playerPreparationTimeout": "La preparación tardó demasiado. Comprueba la conexión y reintenta.",

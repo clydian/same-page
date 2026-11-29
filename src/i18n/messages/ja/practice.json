@@ -148,6 +148,7 @@
   "readFailure": "楽譜を読み込めませんでした。",
   "validationTimeout": "楽譜の確認がタイムアウトしました。小さいファイルで試してください。",
   "validationFailure": "楽譜を確認できませんでした。再試行してください。",
+  "validationOffline": "現在、楽譜を確認できません。接続してからもう一度お試しください。",
   "musicXmlUnreadable": "MusicXML を読み込めませんでした。",
   "preparingScore": "楽譜を処理しています…",
   "playerPreparationTimeout": "再生の準備に時間がかかりすぎました。接続を確認して再試行してください。",

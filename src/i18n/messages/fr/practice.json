@@ -148,6 +148,7 @@
   "readFailure": "Impossible de charger la partition.",
   "validationTimeout": "La vérification de la partition a expiré. Essayez un fichier plus petit.",
   "validationFailure": "Impossible de vérifier la partition. Réessayez.",
+  "validationOffline": "Impossible de vérifier la partition pour le moment. Reconnectez-vous et réessayez.",
   "musicXmlUnreadable": "Impossible de lire le fichier MusicXML.",
   "preparingScore": "Traitement de la partition…",
   "playerPreparationTimeout": "La préparation de la lecture a pris trop de temps. Vérifiez la connexion et réessayez.",

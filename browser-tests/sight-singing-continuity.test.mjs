@@ -157,7 +157,9 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await name.fill("保留未发布的题目名称");
   const publish = page.getByRole("button", { name: "更新云盘题目", exact: true });
   await expect(publish).toBeDisabled();
-  await expect(page.getByRole("status").filter({ hasText: noConnection })).toBeVisible();
+  await expect(page.getByRole("main").getByText(noConnection, { exact: true })).toHaveCount(0);
+  const retryConnection = page.getByRole("button", { name: "重试连接", exact: true });
+  await expect(retryConnection).toHaveClass(/\bsecondary-button\b/);
   // Hold the recovery read, then deliver a definitive denial to that same
   // request. A focus event could legally coalesce with a read already running.
   const revalidation = Promise.withResolvers();
@@ -167,7 +169,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   });
   t.after(() => revalidation.resolve());
   sessionDown = false;
-  await page.getByRole("button", { name: "重试连接", exact: true }).click();
+  await retryConnection.click();
   await expect(publish).toBeEnabled({ timeout: 12_000 });
   await expect(name).toHaveValue("保留未发布的题目名称");
   assert.equal(publications, 0);

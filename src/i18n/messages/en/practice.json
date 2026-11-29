@@ -148,6 +148,7 @@
   "readFailure": "Could not load the score.",
   "validationTimeout": "Checking the score timed out. Try a smaller file.",
   "validationFailure": "Could not check the score. Please retry.",
+  "validationOffline": "Unable to check the score right now. Reconnect and try again.",
   "musicXmlUnreadable": "Could not read the MusicXML file.",
   "preparingScore": "Processing the score…",
   "playerPreparationTimeout": "Playback preparation took too long. Check your connection and retry.",
