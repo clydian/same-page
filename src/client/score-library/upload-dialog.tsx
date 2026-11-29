@@ -8,7 +8,7 @@ import { Dialog } from "../navigation/overlays";
 import { LibraryDialogHeading } from "./library-dialog-heading";
 import { useUploadQueue } from "./use-upload-queue";
 
-export function UploadDialog({ writable = true, choirId, ownerUserId, storage, isOpen, onOpenChange, onComplete, onUploaded, onInvite, onQuotaChange, onInspect }: {
+export function UploadDialog({ writable = true, choirId, ownerUserId, storage, isOpen, onOpenChange, onComplete, onUploaded, onInvite, onQuotaChange }: {
   writable?: boolean;
   choirId: string;
   ownerUserId: string;
@@ -19,7 +19,6 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
   onUploaded?: () => void;
   onInvite?: () => void;
   onQuotaChange: (blocked: boolean) => void;
-  onInspect: (fileName: string, uncertain: boolean) => void;
 }) {
   const t = useMessages("library");
   const queue = useUploadQueue({ enabled: writable, choirId, ownerUserId, onComplete, onUploaded, onQuotaChange });
@@ -75,9 +74,8 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
         <p className="dialog-copy">{t("uploadLeavingCloudDiskSwitching")}</p>
       </details>
       <p className="upload-queue-status" role="status">{uploading && t("uploadUploadingCopy")}{waiting > 0 && t("uploadQueueWaitingCount", { count: waiting })}</p>
-      {queue.paused ? <p className="library-message" role="alert">
-        {queue.paused === "uncertain" ? t("uploadQueueHasBeenPaused")
-          : queue.paused === "quota" ? t("uploadQueueHasBeenSuspended")
+      {queue.paused && queue.paused !== "uncertain" ? <p className="library-message" role="alert">
+        {queue.paused === "quota" ? t("uploadQueueHasBeenSuspended")
           : queue.paused === "permission" ? t("uploadQueueHasBeenSuspended2") : t("uploadQueueHasBeenPaused2")}
       </p> : null}
       {queue.refreshFailed ? <p role="alert">{t("uploadFileStatusHasBeen")}</p> : null}
@@ -95,7 +93,6 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
               onChange={event => { const file = event.target.files?.[0]; if (file) queue.supplyFile(item.id, file); event.target.value = ""; }} />
           </label> : null}
           {item.status === "error" && item.file ? <Button className="text-button" isDisabled={!writable} aria-label={t("driveLayerPreferencesTryAgain", { name: String(item.name) })} onPress={() => queue.retry(item.id)}>{t("retry")}</Button> : null}
-          {item.status === "unknown" || item.status === "success" ? <Button className="text-button" aria-label={t("uploadCheck", { name: String(item.name) })} onPress={() => { changeOpen(false); onInspect(item.name, item.status === "unknown"); }}>{t("uploadCheckFileLibrary")}</Button> : null}
         </li>)}
       </ul> : null}
       {invite && <Button className="primary-button" onPress={() => { changeOpen(false); invite(); }}>{t("uploadInviteMembers")}</Button>}

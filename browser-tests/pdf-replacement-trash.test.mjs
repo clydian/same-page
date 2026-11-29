@@ -39,17 +39,15 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await openUpload();
       await dropReceipt(`${api}/scores`);
       await upload.getByLabel("选择 PDF 文件").setInputFiles(file);
-      await expect(upload.getByText(/保存结果待确认/)).toBeVisible();
+      await expect(upload.getByRole("button", { name: "重试 弱网上传.pdf" })).toBeVisible();
       await page.reload();
       await openUpload();
       const retry = upload.getByLabel("重新选择原 PDF", { exact: true });
       await expect(retry).toBeEnabled();
       await dropReceipt(`${api}/scores`, 201);
       await retry.setInputFiles(file);
-      await expect(upload.getByText(/保存结果待确认/)).toBeVisible();
-      await page.reload();
-      await openUpload();
       await expect(page.getByRole("region", { name: "操作提示" }).getByRole("status")).toHaveText("上传完成");
+      await expect(upload.getByRole("button", { name: /核对/ })).toHaveCount(0);
       await upload.getByRole("button", { name: "关闭", exact: true }).click();
       await expect(page.getByRole("link", { name: "弱网上传", exact: true })).toHaveCount(1);
     }
@@ -68,11 +66,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       if (loseReceipt) await dropReceipt(`${source}/versions`, 201);
       await picker.setInputFiles({ name: "替换谱.pdf", mimeType: "application/pdf", buffer: fixture.pdf });
       const dialog = page.getByRole("dialog", { name: "替换 PDF", exact: true });
-      if (loseReceipt) {
-        await expect(dialog.getByText(/保存结果待确认/)).toBeVisible();
-        await page.reload();
-        await openReplacement();
-      }
       await expect(dialog.locator("canvas[data-pdf-canvas-active]")).toBeVisible();
       const choice = dialog.getByLabel("保留自动生成的练习版");
       await expect(choice).toBeChecked();
@@ -87,11 +80,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       }
       if (loseReceipt) await dropReceipt(`${source}/versions/*/publish`, 204);
       await confirm.click();
-      if (loseReceipt) {
-        await expect(dialog.getByText(/保存结果待确认/)).toBeVisible();
-        await page.reload();
-        await openReplacement();
-      }
       await expect(dialog).toHaveCount(0);
     };
     const original = (await (await context.request.get(`${source}/versions`)).json()).currentVersionId;

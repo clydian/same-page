@@ -80,6 +80,16 @@ export function useUploadQueue({ enabled = true, choirId, ownerUserId, onComplet
     if (runtime.current.active) setState(next);
   }
 
+  async function refreshLibrary() {
+    const current = runtime.current;
+    const generation = current.generation;
+    try {
+      await callbacks.current.onComplete();
+    } catch {
+      if (current.active && current.generation === generation) publish({ ...current.state, refreshFailed: true });
+    }
+  }
+
   async function pump() {
     const current = runtime.current;
     if (!current.active || !current.enabled || current.running || current.state.paused) return;
@@ -127,20 +137,18 @@ export function useUploadQueue({ enabled = true, choirId, ownerUserId, onComplet
             file: outcome.status === "success" ? null : entry.file,
           } : entry),
         });
+        if (outcome.status === "unknown") {
+          await confirm(item.id);
+          continue;
+        }
         if (outcome.pause === "quota" || outcome.status === "success") {
           callbacks.current.onQuotaChange(outcome.pause === "quota");
         }
         if (outcome.status === "success" && current.state.items.every(entry => entry.status === "success" || entry.status === "cancelled")) {
           callbacks.current.onUploaded?.();
         }
-        // A refresh failure must never enable another POST for a created score.
-        try {
-          void Promise.resolve(callbacks.current.onComplete()).catch(() => {
-            if (isCurrent()) publish({ ...current.state, refreshFailed: true });
-          });
-        } catch {
-          if (isCurrent()) publish({ ...current.state, refreshFailed: true });
-        }
+        // Library refreshes do not block the queue or repeat a saved upload.
+        void refreshLibrary();
       }
     } finally {
       releaseUpdate();
@@ -175,7 +183,7 @@ export function useUploadQueue({ enabled = true, choirId, ownerUserId, onComplet
         if (saved) {
           callbacks.current.onQuotaChange(false);
           if (next.every(entry => entry.status === "success" || entry.status === "cancelled")) callbacks.current.onUploaded?.();
-          await callbacks.current.onComplete();
+          void refreshLibrary();
         }
       }
     } catch { /* Leave unconfirmed operations available for the next status check. */ }

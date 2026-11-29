@@ -199,6 +199,7 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
     const isCurrent = () => mounted.current && identityValid.current && uploadController.current === controller;
     const releaseUpdate = holdUpdate();
     const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+    let checkResult = false;
     setBusy(true); setMessage(null); setTransfer({ name: file.name });
     try {
       const form = new FormData(); form.set("file", file); form.set("expectedRevision", String(history.revision));
@@ -224,13 +225,17 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
       showCandidate(version);
     } catch {
       if (isCurrent()) {
+        checkResult = true;
         setUncertain(true);
         setMessage(t("pdfUploadWaitingForResult"));
       }
     } finally {
       window.clearTimeout(timer);
       releaseUpdate();
-      if (isCurrent()) { setBusy(false); setTransfer(null); uploadController.current = null; }
+      if (isCurrent()) {
+        setBusy(false); setTransfer(null); uploadController.current = null;
+        if (checkResult) void confirmUpload();
+      }
     }
   };
   const publish = async () => {
@@ -247,6 +252,7 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
     }
     setBusy(true); setMessage(null);
     const timer = window.setTimeout(() => controller.abort(), 9000);
+    let checkResult = false;
     try {
       const response = await diagnosticFetch(`${path}/versions/${selected.id}/publish`, {
         method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
@@ -270,11 +276,17 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
       }
       await finishPublished();
     } catch {
-      if (isCurrent() && candidate.current) { setPublishUncertain(true); setMessage(t("pdfUploadWaitingForResult")); }
+      if (isCurrent() && candidate.current) {
+        checkResult = true;
+        setPublishUncertain(true); setMessage(t("pdfUploadWaitingForResult"));
+      }
     } finally {
       window.clearTimeout(timer);
       releaseUpdate();
-      if (isCurrent()) { setBusy(false); publishController.current = null; }
+      if (isCurrent()) {
+        setBusy(false); publishController.current = null;
+        if (checkResult) void confirmUpload();
+      }
     }
   };
   const currentPages = history?.versions.find((version) => version.id === history.currentVersionId)?.pageCount ?? score.currentVersion.pageCount;
