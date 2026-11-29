@@ -49,6 +49,8 @@
 .rhythm-summary { font-size: .87rem; }
 .rhythm-summary summary { cursor: pointer; font-weight: 700; }
 .rhythm-summary summary::marker { color: var(--brand); }
+.rhythm-ranking-status { color: var(--muted); }
+.rhythm-ranking-status p { margin-block-start: .25rem; }
 .rhythm-counts { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .9rem; list-style: none; padding: 0; margin: .35rem 0 .25rem; }
 .rhythm-counts li { color: var(--rhythm-ink); }
 

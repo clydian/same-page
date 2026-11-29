@@ -52,6 +52,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [audioSession] = useState(() => playbackAudioSession());
   const accompaniment = useMemo(() => otherPartsPlayback(scoreDocument, voice, timeline), [scoreDocument, voice, timeline]);
   const hasBacking = !accompaniment.unavailable && accompaniment.otherParts.length > 0;
+  const playingBacking = backing && hasBacking;
+  const ranked = speed === 1 && metronome && !playingBacking;
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
   const { time: replayTime, playing, stop: stopReplay, toggle: toggleReplay } = useRhythmReplay(() => setFailure(true));
@@ -121,7 +123,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       setAdjusting(false);
       setAttempt(previous => previous + 1);
       setView({ ...ready, phase: 'loading' });
-      const playingBacking = backing && hasBacking;
+      const startDelay = delay;
       const parts = playingBacking
         ? accompaniment.otherParts.map(notes => playbackNotesAtSpeed(notes, nextSpeed))
         : [];
@@ -158,10 +160,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         if (time >= captureEnd(timing) + .05) {
           stop();
           setTake({ targets: current.targets, taps: current.taps, timing });
-          if (nextSpeed === 1 && delay === 0 && metronome && !playingBacking) {
-            const score = scoreRhythm(current.targets, current.taps, timing).points;
+          if (ranked) {
+            const score = scoreRhythm(current.targets, current.taps, timing, startDelay).points;
             if (score > 0) onScored({ id: crypto.randomUUID(), version: questionVersion, score,
-              voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: 0, metronome: true, backing: false });
+              voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: startDelay, metronome: true, backing: false });
           }
           setReviewVisit(timeline.measures[0].visit);
           setView({ ...ready, phase: 'review' });
@@ -277,7 +279,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
               onChange={selectVoice} />
             <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
             <ChallengeAudioToggle icon={Timer} label={t('metronome')} pressed={metronome} onClick={() => setMetronome(!metronome)} />
-            <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={backing && hasBacking}
+            <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={playingBacking}
               disabled={!hasBacking} onClick={() => setBacking(!backing)} />
           </div>
           <button type="button" className="primary-button challenge-start" onClick={() => void start()}>
@@ -285,6 +287,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           </button>
         </>}
       </>}
+      {!busy && !ranked && <details className="rhythm-summary rhythm-ranking-status">
+        <summary>{t('rhythm.practiceOnly')}</summary>
+        <p>{t('rhythm.boardRules')}</p>
+      </details>}
     </div>
   </section>;
 }

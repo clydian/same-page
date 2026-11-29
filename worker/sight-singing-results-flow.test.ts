@@ -305,10 +305,10 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   const write = (body: unknown, target = path, headers = ownerHeaders) => call(target, {
     method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
-  const a = { id: crypto.randomUUID(), version: 1, voiceId: '0:0:0', voiceName: 'Alto', score: 82.6, speed: 1, delay: 0, metronome: true, backing: false };
+  const a = { id: crypto.randomUUID(), version: 1, voiceId: '0:0:0', voiceName: 'Alto', score: 82.6, speed: 1, delay: -100, metronome: true, backing: false };
   expect((await read(listing(), outsider.cookie)).status).toBe(403);
   expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
-  for (const change of [{ speed: .75 }, { delay: 10 }, { metronome: false }, { backing: true }]) {
+  for (const change of [{ speed: .75 }, { delay: 301 }, { delay: -301 }, { delay: .5 }, { metronome: false }, { backing: true }]) {
     expect((await write({ ...a, ...change })).status).toBe(400);
   }
   expect((await write(a, `${base}/rhythm/questions/${singingId}/results`)).status).toBe(404);
@@ -316,7 +316,8 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect((await write(a)).status).toBe(204);
   expect((await write(a)).status).toBe(204);
   expect((await write({ ...a, score: 99 })).status).toBe(409);
-  expect((await write({ ...a, id: crypto.randomUUID(), score: 70 })).status).toBe(204);
+  expect((await write({ ...a, delay: 100 })).status).toBe(409);
+  expect((await write({ ...a, id: crypto.randomUUID(), score: 70, delay: 100 })).status).toBe(204);
   const edition = await read(listing());
   expect(edition.headers.get('cache-control')).toBe('no-store');
   expect(await edition.json()).toMatchObject({ results: [{ id: a.id, score: 82.6, own: true }] });

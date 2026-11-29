@@ -1,6 +1,5 @@
 import { useState } from 'react';
-
-export const rhythmLatencyLimit = 300;
+import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 
 export function useRhythmLatency(userId: string) {
   const key = `same-page:rhythm-latency:v1:${userId}`;

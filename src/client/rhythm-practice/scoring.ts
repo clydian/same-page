@@ -1,4 +1,4 @@
-import { rhythmLatencyLimit } from './latency';
+import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 
 export type RhythmStatus = 'onTime' | 'early' | 'late' | 'missed' | 'extra';
 export type RhythmTargetTiming = { time: number; beatSeconds: number };
@@ -30,7 +30,7 @@ export function rhythmElapsed(eventStamp: number, startStamp: number) {
 export const captureEnd = (timing: RhythmRunTiming) => timing.end + rhythmLatencyLimit / 1000;
 
 export function acceptsRhythmTap(time: number, timing: RhythmRunTiming) {
-  return time >= timing.earlyStart && time <= captureEnd(timing);
+  return time >= timing.earlyStart - rhythmLatencyLimit / 1000 && time <= captureEnd(timing);
 }
 
 export function rhythmPoints(errorBeats: number, windowBeats: number) {
@@ -48,7 +48,8 @@ export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: re
   const first = targets[0];
   const taps = recorded.filter(time => acceptsRhythmTap(time, timing)).flatMap(raw => {
     const time = raw - delayMs / 1000;
-    if (time > timing.end + epsilon || raw < 0 && Math.abs(time - first.time) > first.beatSeconds * onTime + epsilon) return [];
+    if (time > timing.end + epsilon || raw < 0 &&
+      (time < timing.earlyStart - epsilon || Math.abs(time - first.time) > first.beatSeconds * onTime + epsilon)) return [];
     return [{ time, countIn: raw < 0 }];
   }).sort((a, b) => a.time - b.time);
   const tree: (Pair | undefined)[] = Array(taps.length + 1);

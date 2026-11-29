@@ -1,7 +1,7 @@
 import { useMessages } from '../../i18n';
+import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 import { PracticeHelp } from '../playback/practice-setting';
 import { LatencyStepper } from '../sight-singing/challenge-latency-setting';
-import { rhythmLatencyLimit } from './latency';
 
 export function RhythmLatencyControls({ value, onChange, onDone }: {
   value: number; onChange: (value: number) => void; onDone?: () => void;

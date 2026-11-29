@@ -50,12 +50,12 @@ rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
   if (context.req.header('x-same-page-owner-user-id') !== member.userId) throw new AuthorizationError();
   const input = rhythmResultSubmissionSchema.safeParse(await context.req.json().catch(() => null));
   if (!uuid.safeParse(questionId).success || !input.success) return context.json({ error: 'invalid_result' }, 400);
-  const { id, version, score, voiceId, voiceName } = input.data;
+  const { id, version, score, voiceId, voiceName, delay } = input.data;
   if (!await hasRhythmEdition(db, member.id, choirId, questionId, version)) return context.json({ error: 'question_version_not_found' }, 404);
   const limited = await limitDriveMutation(context, member.userId, 'publish-rhythm-result', 30);
   if (limited) return limited;
 
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([version, score, voiceId, voiceName])));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([version, score, voiceId, voiceName, delay])));
   const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
   const claim = crypto.randomUUID();
   const receipt = db.prepare(`INSERT INTO rhythm_result_receipts(choir_id, question_id, version, membership_id, id, fingerprint, claim)

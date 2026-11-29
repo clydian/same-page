@@ -94,7 +94,7 @@ it('recomputes from the same taps and keeps the count-in out of the result', () 
   const raw = [-.3, -.04, .03, .56, 1.03, 1.3];
   expect(rhythmElapsed(985, 1000)).toBe(-.015);
   expect(rhythmElapsed(performance.timeOrigin + 1000, 1000)).toBeCloseTo(0, 6);
-  expect(acceptsRhythmTap(-.051, timing)).toBe(false);
+  expect(acceptsRhythmTap(-.351, timing)).toBe(false);
   expect(acceptsRhythmTap(1.81, timing)).toBe(false);
   const initial = scoreRhythm(targets, raw, timing);
   const corrected = scoreRhythm(targets, raw, timing, 30);
@@ -105,4 +105,23 @@ it('recomputes from the same taps and keeps the count-in out of the result', () 
   expect(corrected.counts).toMatchObject({ onTime: 3, extra: 1 });
   expect(corrected.points).toBeGreaterThan(initial.points);
   expect(raw).toEqual([-.3, -.04, .03, .56, 1.03, 1.3]);
+});
+
+it.each([-100, 100])('keeps the raw first attack for a %s ms delay correction', delay => {
+  const targets = [0, .5].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 1, targets);
+  const unrelatedCountIn = -.29;
+  const firstAttack = delay / 1000;
+  const raw = [unrelatedCountIn, firstAttack];
+  expect(acceptsRhythmTap(unrelatedCountIn, timing)).toBe(true);
+  expect(acceptsRhythmTap(firstAttack, timing)).toBe(true);
+
+  const original = scoreRhythm(targets, raw, timing);
+  expect(original.targets[0].points).toBeLessThan(100);
+  expect(original.taps.map(tap => tap.time)).not.toContain(unrelatedCountIn);
+
+  const corrected = scoreRhythm(targets, raw, timing, delay);
+  expect(corrected.targets.map(note => [note.status, note.errorMs])).toEqual([['onTime', 0], ['missed', null]]);
+  expect(corrected.taps).toEqual([{ time: 0, status: 'onTime', targetIndex: 0 }]);
+  expect(raw).toEqual([unrelatedCountIn, firstAttack]);
 });
