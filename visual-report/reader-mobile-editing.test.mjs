@@ -507,7 +507,8 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       if (last) await page.getByRole('menuitemradio', { name: 'Rectangle', exact: true }).click();
       await expect(tools.nth(index)).toHaveAttribute('aria-pressed', 'true');
       assert.deepEqual(await geometry(), resting, 'selection keeps every hit target and icon in place');
-      assert.equal(await page.locator('.annotation-tool-name').textContent(), await tools.nth(index).getAttribute(last ? 'aria-description' : 'aria-label'), 'the full tool name remains available');
+      if (last) await expect(tools.nth(index)).toHaveAccessibleDescription('Rectangle');
+      assert.equal(await page.locator('.annotation-tool-name').textContent(), last ? 'Rectangle' : await tools.nth(index).getAttribute('aria-label'), 'the full tool name remains available');
       assert.ok(await tools.nth(index).evaluate(button => {
         const range = document.createRange();
         range.selectNodeContents(button.querySelector('.annotation-tool-name'));

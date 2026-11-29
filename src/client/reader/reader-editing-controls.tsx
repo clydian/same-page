@@ -59,6 +59,7 @@ export function ReaderEditingControls({
   const panelAnchor = useRef<Element | null>(null);
   const panelId = useId();
   const shapeTrigger = useRef<HTMLButtonElement>(null);
+  const shapeDescriptionId = useId();
   const permissionHelpId = useId();
   const { shared: sharedLayers, personal: personalLayers } = groupReaderLayers(layers);
   const hasReadOnlyLayers = sharedLayers.some(layer => !layer.canEdit);
@@ -158,9 +159,9 @@ export function ReaderEditingControls({
             <Button ref={shapeTrigger} isDisabled={controlsDisabled}
               className="annotation-tool-button annotation-tool-divider"
               aria-label={t("shapeTools")} aria-pressed={shapeSelected}
-              aria-description={shapeSelected ? toolNames[tool] : undefined}>
+              aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
               <ShapeIcon />
-              {shapeSelected && <span className="annotation-tool-name" aria-hidden="true">{toolNames[tool]}</span>}
+              {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
             </Button>
             <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
               <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} data-no-native-selection
