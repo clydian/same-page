@@ -94,14 +94,44 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     const pad = run.getByRole('button', { name: /^Tap / }), box = await pad.boundingBox();
     assert.ok(box);
     const touch = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    const at = ms => page.evaluate(async offset => {
-      const list = window.rhythmEvidence.attacks;
+    const at = (ms, lead = 0) => page.evaluate(async ({ offset, leadTime }) => {
+      const list = window.rhythmEvidence.attacks.filter(attack => attack.context === window.rhythmEvidence.contexts);
       const first = list[0], second = list[1];
       const time = first.stamp + (second.when - first.when) * 4000 + offset;
-      await new Promise(resolve => setTimeout(resolve, time - performance.now()));
+      await new Promise(resolve => setTimeout(resolve, time - leadTime - performance.now()));
       window.rhythmEvidence.nextInput = time;
-    }, ms);
-    await at(0); await touch();
+    }, { offset: ms, leadTime: lead });
+    const live = run.locator('.rhythm-live-track');
+    const liveTaps = live.locator('[data-lane=you]');
+    let firstLivePosition;
+    if (baseline) {
+      await at(0); await touch();
+    } else {
+      await expect(live).toBeVisible();
+      assert.ok(box.y + box.height <= descriptor.viewport.height);
+      await at(-600); await page.keyboard.press('Space');
+      assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 0);
+      await at(-500); await page.keyboard.press('Space');
+      assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 1);
+      await expect(liveTaps).toHaveCount(0);
+      // Leave wall-clock room to observe the DOM before the count-in changes
+      // phase. The trusted touch/key event carries the pinned -75 ms timestamp.
+      await at(-75, 90);
+      if (name === 'phone') await touch();
+      else await page.keyboard.press('Space');
+      await expect(liveTaps).toHaveCount(1);
+      const earlyPositions = await live.evaluate(element => ({
+        phase: element.closest('.rhythm-run').dataset.phase,
+        score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
+        tap: element.querySelector('[data-lane=you]').getBoundingClientRect().left,
+        playhead: element.querySelector('.rhythm-track-cursor:not([hidden])')?.getBoundingClientRect().left,
+      }));
+      assert.equal(earlyPositions.phase, 'count');
+      assert.ok(earlyPositions.tap < earlyPositions.score);
+      assert.ok(earlyPositions.playhead < earlyPositions.score);
+      firstLivePosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
+      if (evidence) await page.screenshot({ path: `${evidence}/${name}-live.png`, animations: 'disabled' });
+    }
     await at(1910); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await at(2590); await page.keyboard.down('Space');
     await at(2660); await page.keyboard.down('Space'); // Held key emits repeat.
@@ -110,16 +140,23 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await at(3580); await page.keyboard.press('Space');
     await at(4000); await page.keyboard.press('Space');
     await at(6000); await touch();
-    if (!baseline) assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 7);
+    if (!baseline) {
+      assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 8);
+      await expect(liveTaps).toHaveCount(7);
+      await expect(live.locator('[data-status], .rhythm-connection')).toHaveCount(0);
+      if (evidence) await page.screenshot({ path: `${evidence}/${name}-playing.png`, animations: 'disabled' });
+    }
     await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
     const track = run.getByRole('region', { name: 'Score and tap timeline' });
-    await expect(track.locator('[data-lane=score][data-status=onTime]')).toHaveCount(3);
-    for (const status of ['early', 'late', 'missed']) await expect(track.locator(`[data-lane=score][data-status=${status}]`)).toHaveCount(1);
+    await expect(track.locator('[data-lane=score][data-status=onTime]')).toHaveCount(baseline ? 3 : 2);
+    await expect(track.locator('[data-lane=score][data-status=early]')).toHaveCount(baseline ? 1 : 2);
+    for (const status of ['late', 'missed']) await expect(track.locator(`[data-lane=score][data-status=${status}]`)).toHaveCount(1);
     await expect(track.locator('[data-lane=you][data-status=extra]')).toHaveCount(2);
     const detail = run.locator('.rhythm-track-detail output');
     if (!baseline) {
-      await expect(detail).toContainText(/Measure 2 · Early -[\d.]+ beats \(-[\d.]+ ms\)/);
-      await expect(run.locator('.challenge-current-measure[data-rhythm-inspection="1"]')).toBeVisible();
+      await expect(live).toHaveCount(0);
+      await expect(detail).toContainText('Measure 1 · Early -0.15 beats (-75 ms)');
+      await expect(run.locator('.challenge-current-measure[data-rhythm-inspection="0"]')).toBeVisible();
       await expect(track.locator('.rhythm-track-difference')).toHaveCount(0);
       await expect(track.locator('[aria-pressed=true]')).toHaveCount(2);
       await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(1);
@@ -130,7 +167,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await expect(track.locator('[data-lane=score][data-status=late]')).toHaveAttribute('aria-pressed', 'true');
       await track.getByRole('button', { name: /^Score 5,/ }).focus();
       await expect(run.locator('.challenge-current-measure[data-rhythm-inspection="2"]')).toBeVisible();
-      await track.locator('[data-lane=score][data-status=early]').focus();
+      await track.locator('[data-lane=score][data-status=early]').first().focus();
     } else await track.locator('[data-lane=score][data-status=early]').focus();
     if (evidence) await page.screenshot({ path: `${evidence}/${name}.png`, animations: 'disabled' });
     const replay = run.getByRole('button', { name: 'Replay', exact: true });
@@ -164,6 +201,20 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');
     await expect(track).toHaveCount(0);
+    if (!baseline) {
+      await run.getByRole('button', { name: 'Start tapping' }).click();
+      await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
+      await expect(liveTaps).toHaveCount(0);
+      // The prior adjustment is now the locked start delay. A tap at -65 ms
+      // lands at the same corrected -75 ms mark in this new live take.
+      await at(-65, 80); await page.keyboard.press('Space');
+      await expect(liveTaps).toHaveCount(1);
+      const adjustedPosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
+      assert.ok(Math.abs(adjustedPosition - firstLivePosition) < .001);
+      await run.getByRole('button', { name: 'Stop practice', exact: true }).click();
+      await expect(run).toHaveAttribute('data-phase', 'ready');
+      await expect(live).toHaveCount(0);
+    }
     await context.close();
   }
 });

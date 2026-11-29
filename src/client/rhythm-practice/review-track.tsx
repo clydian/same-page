@@ -1,33 +1,26 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
 import { reviewPlaybackBounds } from './replay';
 import { rhythmTapKey, rhythmTargetKey, type RhythmReviewPoint } from './review-points';
 import type { RhythmScore } from './scoring';
 import type { RhythmTimeline } from './timeline';
+import { trackPosition, trackRuler, trackSidePadding, trackStripStyle, trackTime } from './track-axis';
+import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 
 type TrackProps = { score: RhythmScore; timeline: RhythmTimeline; speed: number };
-const sidePadding = 22;
 const scoreRow = 22, tapRow = 66, trackHeight = 88;
-
-function position(time: number, start: number, end: number) {
-  return (time - start) / (end - start) * 100;
-}
 
 const TrackContents = memo(function TrackContents({ score, timeline, speed, start, end, selected, onSelect }: TrackProps & {
   start: number; end: number; selected: string; onSelect: (key: string) => void;
 }) {
   const t = useMessages('practice');
-  const x = (time: number) => `${position(time, start, end)}%`;
-  const finalMeasure = timeline.measures.at(-1);
-  const closesBar = !finalMeasure?.clip || finalMeasure.clip.until === finalMeasure.clip.duration;
+  const bounds = useMemo(() => ({ start, end }), [start, end]);
+  const lines = useMemo(() => trackRuler(timeline, speed), [timeline, speed]);
+  const x = (time: number) => `${trackPosition(time, bounds) * 100}%`;
   return <>
     <svg className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
-      {timeline.clicks.map(({ time }, index) =>
-        <line key={index} className="rhythm-beat-line" x1={x(time / speed)} x2={x(time / speed)} y1="2" y2={trackHeight - 2} />)}
-      {timeline.measures.filter(measure => !measure.clip?.from).map(({ start, visit }) =>
-        <line key={visit} className="rhythm-bar-line" x1={x(start / speed)} x2={x(start / speed)} y1="2" y2={trackHeight - 2} />)}
-      {closesBar && <line className="rhythm-bar-line" x1={x(timeline.duration / speed)} x2={x(timeline.duration / speed)} y1="2" y2={trackHeight - 2} />}
+      <RhythmTrackRuler lines={lines} bounds={bounds} height={trackHeight} />
       {score.targets.map(({ time, tapTime, status }, index) => tapTime !== null &&
         <line key={index} className="rhythm-connection" data-status={status} data-selected={selected === rhythmTargetKey(index)}
           x1={x(time)} x2={x(tapTime)} y1={scoreRow} y2={tapRow} />)}
@@ -45,7 +38,7 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
           onClick={event => {
             const frame = event.currentTarget.offsetParent?.getBoundingClientRect();
             if (!event.detail || !frame?.width) { onSelect(key); return; }
-            const time = start + (event.clientX - frame.left) / frame.width * (end - start);
+            const time = trackTime((event.clientX - frame.left) / frame.width, bounds);
             // Touch targets can overlap. Pick the closest visible point in this row.
             const nearest = lanePoints.reduce((best, item, i) =>
               Math.abs(item.time - time) < Math.abs(lanePoints[best].time - time) ? i : best, index);
@@ -75,10 +68,10 @@ export function RhythmReviewTrack({ score, timeline, speed, playbackTime, points
   useLayoutEffect(() => {
     const host = viewport.current, strip = axis.current;
     if (!host || !strip) return;
-    const offset = (time: number) => position(time, start, end) / 100 * strip.clientWidth;
+    const offset = (time: number) => trackPosition(time, { start, end }) * strip.clientWidth;
     const first = playbackTime ?? Math.min(selected.time, counterpart);
     const last = playbackTime ?? Math.max(selected.time, counterpart);
-    if (offset(first) < host.scrollLeft || offset(last) + sidePadding * 2 > host.scrollLeft + host.clientWidth) {
+    if (offset(first) < host.scrollLeft || offset(last) + trackSidePadding * 2 > host.scrollLeft + host.clientWidth) {
       host.scrollLeft = Math.max(0, offset(first) - (playbackTime === null ? host.clientWidth * .2 : 8));
     }
   }, [playbackTime, selected.time, counterpart, start, end]);
@@ -86,16 +79,12 @@ export function RhythmReviewTrack({ score, timeline, speed, playbackTime, points
   const msFormatter = new Intl.NumberFormat(locale, { signDisplay: 'always', maximumFractionDigits: 1 });
   return <div className="rhythm-track">
     <div className="rhythm-track-grid">
-      <div className="rhythm-track-lanes" aria-hidden="true">
-        <span>{t('rhythm.scoreLane')}</span><span>{t('rhythm.youLane')}</span>
-      </div>
+      <RhythmTrackLanes />
       <div ref={viewport} className="rhythm-track-viewport" role="region" tabIndex={0} aria-label={t('rhythm.track')}>
-        <div className="rhythm-track-strip" style={{
-          minWidth: `calc(${end - start} * var(--rhythm-track-density) + ${sidePadding * 2}px)`, paddingInline: sidePadding,
-        }}>
+        <div className="rhythm-track-strip" style={trackStripStyle({ start, end })}>
           <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }}>
             <TrackContents score={score} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} />
-            {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${position(playbackTime, start, end)}%` }} />}
+            {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${trackPosition(playbackTime, { start, end }) * 100}%` }} />}
           </div>
         </div>
       </div>

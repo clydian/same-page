@@ -9,23 +9,24 @@ import { ChallengeNotation } from '../sight-singing/challenge-notation';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import { RhythmLatencyControls } from './latency-controls';
+import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { rhythmReviewPoints, rhythmTapKey, rhythmTargetKey, rhythmVisitAt } from './review-points';
 import { RhythmReviewTrack } from './review-track';
 import { audioClockOrigin, useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
-import { acceptsRhythmTap, captureEnd, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmTargetTiming } from './scoring';
+import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmTargetTiming } from './scoring';
 import type { RhythmTimeline } from './timeline';
 import './rhythm-run.css';
 
 export type RhythmOption = { voice: MelodyVoice; timeline: RhythmTimeline; label: string };
 type Run = {
-  context: AudioContext; timing: RhythmRunTiming; targets: RhythmTargetTiming[]; taps: number[];
+  context: AudioContext; timing: RhythmRunTiming; delay: number; targets: RhythmTargetTiming[]; taps: number[];
   startStamp: number; countDuration: number; frame?: number; stopClicks?: () => void; stopBacking?: () => void;
 };
 type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
-type View = { phase: Phase; elapsed: number; count: number };
+type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
 
 const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const deviations = ['early', 'late', 'missed', 'extra'] as const;
@@ -42,6 +43,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const { timeline, voice } = selected;
   const active = useRef<Run>(null);
   const pad = useRef<HTMLButtonElement>(null);
+  const liveTrack = useRef<RhythmLiveTrackHandle>(null);
   const flash = useRef<HTMLSpanElement>(null), pulse = useRef<Animation>(null);
   const [view, setView] = useState<View>(ready);
   const [take, setTake] = useState<Pick<Run, 'targets' | 'taps' | 'timing'>>();
@@ -87,6 +89,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     const time = rhythmElapsed(stamp, run.startStamp);
     if (!acceptsRhythmTap(time, run.timing)) return;
     run.taps.push(time);
+    const tap = compensatedRhythmTap(time, run.timing, run.delay);
+    if (tap) liveTrack.current?.addTap(tap.time);
     pulse.current?.cancel();
     pulse.current = flash.current?.animate([{ opacity: .64 }, { opacity: 0 }], { duration: 145, easing: 'ease-out' }) ?? null;
   };
@@ -127,7 +131,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       const targets = timeline.targets.map(({ time, beatSeconds }) => ({ time: time / nextSpeed, beatSeconds: beatSeconds / nextSpeed }));
       const timing = lockRhythmTiming(nextSpeed, timeline.duration, targets);
       const period = timeline.countBeatSeconds / nextSpeed;
-      run = { context, timing, targets,
+      const live = { timing, delay };
+      run = { context, ...live, targets,
         taps: [], startStamp: NaN, countDuration: timeline.countBeats * period };
       active.current = run;
       const current = run;
@@ -135,7 +140,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       setReviewPick(undefined);
       setAdjusting(false);
       setAttempt(previous => previous + 1);
-      setView({ ...ready, phase: 'loading' });
+      setView({ ...ready, phase: 'loading', live });
       const startDelay = delay;
       const parts = playingBacking
         ? accompaniment.otherParts.map(notes => playbackNotesAtSpeed(notes, nextSpeed))
@@ -183,8 +188,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         }
         const elapsed = Math.max(0, Math.min(timeline.duration, time * nextSpeed));
         const count = Math.max(0, Math.floor((time + current.countDuration) / period) + 1);
-        setView(previous => time >= 0 ? { phase: 'tap', elapsed, count: 0 } :
-          previous.phase === 'count' && previous.count === count ? previous : { phase: 'count', elapsed: 0, count });
+        liveTrack.current?.advance(time);
+        setView(previous => time >= 0 ? { phase: 'tap', elapsed, count: 0, live } :
+          previous.phase === 'count' && previous.count === count ? previous : { phase: 'count', elapsed: 0, count, live });
         current.frame = requestAnimationFrame(update);
       };
       run.frame = requestAnimationFrame(update);
@@ -249,6 +255,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           </div>}
           <button type="button" className="icon-button" aria-label={t('rhythm.stop')} onClick={cancel}><Square size={17} aria-hidden="true" /></button>
         </div>
+        {view.live && <RhythmLiveTrack ref={liveTrack} timeline={timeline} {...view.live} />}
         <button ref={pad} type="button" className="primary-button rhythm-pad" onPointerDown={pointerTap}
           onClick={event => { if (event.detail === 0) capture(event.timeStamp); }}>
           <span ref={flash} className="rhythm-tap-flash" aria-hidden="true" />

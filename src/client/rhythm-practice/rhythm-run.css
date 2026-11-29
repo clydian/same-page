@@ -97,6 +97,16 @@
 .rhythm-track-point[aria-pressed='true'] span { outline: 2px solid var(--brand); background: var(--score-paper); }
 .rhythm-track-point:focus-visible span { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rhythm-track-cursor { position: absolute; inset-block: 0; inline-size: 2px; background: var(--score-cursor); pointer-events: none; z-index: 1; }
+.rhythm-live-track { pointer-events: none; }
+.rhythm-live-track .rhythm-track-lanes { grid-template-rows: repeat(2, 24px); }
+.rhythm-live-track .rhythm-track-viewport { overflow: hidden; }
+.rhythm-live-track .rhythm-track-cursor { left: 0; }
+.rhythm-live-point {
+  position: absolute; top: 25%; transform: translate(-50%, -50%);
+  inline-size: 7px; block-size: 7px; border: 1.5px solid var(--muted);
+  border-radius: 50%; background: var(--score-paper);
+}
+.rhythm-live-point[data-lane='you'] { top: 75%; background: var(--muted); }
 .rhythm-track-detail { display: flex; align-items: center; gap: .24rem; font-size: .84rem; }
 .rhythm-track-detail output { flex: 1 1 auto; min-inline-size: 0; font-variant-numeric: tabular-nums; }
 .rhythm-track-detail output span { font-weight: 650; }
