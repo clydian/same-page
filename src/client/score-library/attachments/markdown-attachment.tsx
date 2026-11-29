@@ -8,7 +8,7 @@ import { MoreHorizontal, Pencil } from "lucide-react";
 import { Menu } from "../../navigation/overlays";
 import { attachmentFormat, attachmentNameSchema, safeAttachmentUrl, type ScoreAttachment } from "../../../shared/attachments";
 import { scoreDisplayName } from "../../../shared/score-display-name";
-import { AttachmentShell } from "./attachment-shell";
+import { AttachmentConnectionFeedback, AttachmentShell } from "./attachment-shell";
 import type { AttachmentSelection } from "./attachment-list";
 import { readMarkdown } from "./api";
 import { useAttachmentMutation, type AttachmentReceipt } from "./use-attachment-mutation";
@@ -84,7 +84,7 @@ function MarkdownSession({ snapshot, selection: { score }, choirId, ownerKey, ca
   const discard = () => { removeMarkdownDraft(scope, base.attachment?.id ?? null, draftEpoch); setText(base.text); setName(base.attachment?.name ?? t("markdownAttachmentRehearsalNotesMd")); };
   return <AttachmentShell title={base.attachment?.name ?? t("attachmentPresentationCreateNewDocumentMd")} subtitle={scoreDisplayName(score.fileName)} wide document onClose={onClose} onBack={!base.attachment ? onBack : undefined}
     dirty={dirty} busy={mutation.pending} save={save} discard={discard} blocked={mutation.blocked || parseFailed} message={validation ?? mutation.message}>
-    {!writable && <p className="attachment-help" role="status">{t("attachmentConnectionHasNotBeen")}</p>}
+    <AttachmentConnectionFeedback writable={writable} />
     {editing ? <>
       <TextField className="attachment-name-field" value={name} onChange={setName} isDisabled={mutation.blocked} maxLength={255}><Label>{t("markdownAttachmentFileName")}</Label><Input /></TextField>
       <div className="attachment-editor-region">{plainText ? <textarea className="attachment-plain-editor" aria-label={t("markdownAttachmentMarkdownText")} value={text} disabled={mutation.blocked || parseFailed} onChange={event => setText(event.target.value)} />

@@ -1,10 +1,12 @@
 import { useMessages } from "../../../i18n";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Button, Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { ArrowLeft, X } from "lucide-react";
 import { useExitLayer } from "../../navigation/navigation-context";
 import { useUnsavedChangesGuard } from "../../settings/use-unsaved-changes";
+import { FeedbackMessage } from "../../components/feedback-message";
 import { LoadingStatus } from "../../components/loading-status";
+import { useFeedbackMessage } from "../../components/use-feedback-message";
 import { scoreDisplayName } from "../../../shared/score-display-name";
 import type { AttachmentSelection } from "./attachment-list";
 import { attachmentActionTitle } from "./attachment-presentation";
@@ -35,6 +37,16 @@ export function AttachmentShell({ title, subtitle, wide = false, document = fals
   </ModalOverlay>{guard.confirmation}</>;
 }
 
+export function AttachmentConnectionFeedback({ writable }: { writable: boolean }) {
+  const t = useMessages("library");
+  const feedback = useFeedbackMessage();
+  const { dismiss, setMessage } = feedback;
+  useEffect(() => {
+    if (writable) dismiss();
+    else setMessage(t("attachmentConnectionHasNotBeen"), { duration: 5000 });
+  }, [writable, dismiss, setMessage, t]);
+  return <FeedbackMessage feedback={feedback} closeLabel={t("attachmentCloseFeedback")} />;
+}
 
 export function AttachmentLoading({ selection, onClose }: { selection: AttachmentSelection; onClose: () => void }) {
   const t = useMessages("library");
