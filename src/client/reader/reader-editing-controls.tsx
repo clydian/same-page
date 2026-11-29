@@ -1,14 +1,15 @@
 import { useMessages } from "../../i18n";
 import { useInteractOutside } from "react-aria";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { MousePointer2, Settings, ChevronDown, Eraser, Highlighter, Square, Circle, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
-import { Button, DialogTrigger, Popover, Switch } from "react-aria-components";
-import { Dialog } from "../navigation/overlays";
+import { MousePointer2, Settings, ChevronDown, Eraser, Highlighter, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
+import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover, Switch } from "react-aria-components";
+import { Dialog, Menu } from "../navigation/overlays";
 
 import {
   type AnnotationLayerSummary,
 } from "../../shared/annotations";
 import type { AnnotationTool } from "../annotations/annotation-overlay";
+import { isShapeTool, shapeTools, type ShapeTool } from "../annotations/shape-tools";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
 import "./reader-ux.css";
 import { LayerChoiceContent } from "./layer-choice";
@@ -57,6 +58,7 @@ export function ReaderEditingControls({
   const t = useMessages("reader");
   const panelAnchor = useRef<Element | null>(null);
   const panelId = useId();
+  const shapeTrigger = useRef<HTMLButtonElement>(null);
   const permissionHelpId = useId();
   const { shared: sharedLayers, personal: personalLayers } = groupReaderLayers(layers);
   const hasReadOnlyLayers = sharedLayers.some(layer => !layer.canEdit);
@@ -78,7 +80,12 @@ export function ReaderEditingControls({
   const toolHasStyle = tool !== "eraser" && tool !== "select";
   const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(activeLayerId));
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(activeLayerId));
-  const toolNames = { select: t("select"), text: t("text"), ink: t("pen"), highlighter: t("highlighter"), rectangle: t("rectangle"), ellipse: t("ellipse"), eraser: t("eraser") };
+  const toolNames = {
+    select: t("select"), text: t("text"), ink: t("pen"), highlighter: t("highlighter"), eraser: t("eraser"),
+    rectangle: t("rectangle"), ellipse: t("ellipse"), line: t("shapeLine"), slur: t("shapeSlur"),
+    breath: t("shapeBreath"), arrow: t("shapeArrow"), crescendo: t("shapeCrescendo"), decrescendo: t("shapeDecrescendo"),
+  };
+  const shapeSelected = isShapeTool(tool);
   const selectedLayer = layers.find((layer) => layer.id === activeLayerId);
   const controlsDisabled = isDisabled || !selectedLayer?.canEdit;
   const audience = localOnly ? t("previewLocalOnly") : selectedLayer?.kind === "shared" ? t("sharedDriveVisible") : selectedLayer?.sharing ? t("personalDriveVisible") : t("personalOnly");
@@ -128,7 +135,7 @@ export function ReaderEditingControls({
       </DialogTrigger>
       <div className="annotation-control-group annotation-drawing-tools" aria-label={t("tools")}>
         <div className="segmented-control" aria-label={t("noteTools")}>
-          {(["select", "ink", "highlighter", "eraser", "text", "rectangle", "ellipse"] as const).map((entry) => (
+          {(["select", "ink", "highlighter", "eraser", "text"] as const).map((entry) => (
             <Button
               isDisabled={controlsDisabled}
               aria-label={toolNames[entry]}
@@ -136,7 +143,7 @@ export function ReaderEditingControls({
               aria-haspopup={entry === tool && toolHasStyle ? "dialog" : undefined}
               aria-expanded={entry === tool && toolHasStyle ? panelSource === entry : undefined}
               aria-controls={panelSource === entry ? panelId : undefined}
-              className={`annotation-tool-button${entry === "text" || entry === "rectangle" ? " annotation-tool-divider" : ""}`}
+              className={`annotation-tool-button${entry === "text" ? " annotation-tool-divider" : ""}`}
               key={entry}
               onPress={event => {
                 if (entry === tool && toolHasStyle) togglePanel(entry, event.target);
@@ -147,6 +154,29 @@ export function ReaderEditingControls({
               {tool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
             </Button>
           ))}
+          <MenuTrigger onOpenChange={open => { if (open) setPanelSource(null); }}>
+            <Button ref={shapeTrigger} isDisabled={controlsDisabled}
+              className="annotation-tool-button annotation-tool-divider"
+              aria-label={t("shapeTools")} aria-pressed={shapeSelected}
+              aria-description={shapeSelected ? toolNames[tool] : undefined}>
+              <ShapeIcon />
+              {shapeSelected && <span className="annotation-tool-name" aria-hidden="true">{toolNames[tool]}</span>}
+            </Button>
+            <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
+              <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} data-no-native-selection
+                selectionMode="single" disallowEmptySelection selectedKeys={shapeSelected ? [tool] : []}
+                onAction={key => {
+                  const next = String(key);
+                  if (!isShapeTool(next)) return;
+                  if (next === tool && shapeTrigger.current) togglePanel(next, shapeTrigger.current);
+                  else { setPanelSource(null); onToolChange(next); }
+                }}>
+                {shapeTools.map(shape => <MenuItem className="annotation-shape-option" id={shape} key={shape} textValue={toolNames[shape]}>
+                  <ShapeIcon shape={shape} /><span>{toolNames[shape]}</span>
+                </MenuItem>)}
+              </Menu>
+            </Popover>
+          </MenuTrigger>
         </div>
       </div>
       {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
@@ -281,12 +311,27 @@ function LayerSlotButton({
   return button;
 }
 
-function AnnotationToolIcon({ tool }: { tool: AnnotationTool }) {
+function AnnotationToolIcon({ tool }: { tool: Exclude<AnnotationTool, ShapeTool> }) {
   if (tool === "select") return <MousePointer2 aria-hidden="true" size={20} />;
   if (tool === "text") return <Type aria-hidden="true" size={20} strokeWidth={2} />;
   if (tool === "ink") return <Pencil aria-hidden="true" size={20} strokeWidth={2} />;
   if (tool === "highlighter") return <Highlighter aria-hidden="true" size={20} />;
-  if (tool === "rectangle") return <Square aria-hidden="true" size={20} />;
-  if (tool === "ellipse") return <Circle aria-hidden="true" size={20} />;
   return <Eraser aria-hidden="true" size={20} strokeWidth={2} />;
+}
+
+const shapeIconPaths = {
+  rectangle: "M3 5H21V19H3Z",
+  ellipse: "M21 12a9 6 0 1 0-18 0 9 6 0 1 0 18 0Z",
+  line: "M3 18L21 6",
+  slur: "M3 16Q12 3 21 16",
+  breath: "M6 7L12 17L18 7",
+  arrow: "M3 19L20 5M12 5H20V13",
+  crescendo: "M21 6L3 12L21 18",
+  decrescendo: "M3 6L21 12L3 18",
+};
+
+function ShapeIcon({ shape }: { shape?: ShapeTool }) {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {shape ? <path d={shapeIconPaths[shape]} /> : <><rect x="3" y="4" width="12" height="12" rx="1" /><circle cx="16" cy="15" r="5" /></>}
+  </svg>;
 }

@@ -23,7 +23,8 @@ import {
 } from "../../shared/annotations";
 import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { AnnotationEditor } from "./annotation-editor";
-import { ObjectMovement, type MovablePayload } from "./object-movement";
+import { ObjectMovement } from "./object-movement";
+import { type ShapeTool } from "./shape-tools";
 import { NoteInteraction } from "./note-interaction";
 import { useEditorPersistence } from "./use-annotation-editor";
 import { useTextComposition } from "./use-text-composition";
@@ -36,7 +37,7 @@ import { useSelectedObjectAdjustment } from "./use-selected-object-adjustment";
 import { AnnotationPagesContext, emptyAnnotationPages, type AnnotationPageHandle } from "./annotation-pages";
 import { ObjectProperties } from "./object-properties";
 
-export type AnnotationTool = "select" | "text" | "ink" | "highlighter" | "rectangle" | "ellipse" | "eraser";
+export type AnnotationTool = "select" | "text" | "ink" | "highlighter" | ShapeTool | "eraser";
 export type AnnotationOverlayInteraction =
   | "idle"
   | "composing-text"
@@ -209,7 +210,7 @@ export function AnnotationOverlay({
   const beginObjectTransform = (
     event: ReactPointerEvent<HTMLButtonElement>,
     annotation: LocalAnnotationRecord,
-    payload: MovablePayload,
+    payload: AnnotationPayload,
   ) => {
     if (pages?.forwardObjectPointer(pageNumber, "down", event)) return;
     if (!canMoveObjects || editor?.getSnapshot() === "finishing" || annotation.layerId !== activeLayerId) return;
@@ -267,7 +268,12 @@ export function AnnotationOverlay({
     if (tool === "select") {
       const bounds = event.currentTarget.getBoundingClientRect();
       const found = [...pageAnnotations].reverse().find(annotation => annotation.layerId === activeLayerId && annotation.payload?.kind === "ink" && inkHit(annotation.payload, bounds.width, bounds.height, event.clientX - bounds.left, event.clientY - bounds.top, 8));
-      adjustment.select(found?.id ?? null);
+      if (found?.payload) {
+        movement.begin(event, { id: found.id, layerId: found.layerId, payload: found.payload });
+        event.preventDefault();
+        overlayRef.current?.focus({ preventScroll: true });
+        capturePointer(event.currentTarget, event.pointerId);
+      } else adjustment.select(null);
       return;
     }
     if (tool === "text") {
@@ -287,7 +293,14 @@ export function AnnotationOverlay({
       notes.begin(event.pointerId, activeLayerId, { kind: "shape", shape: tool, pageNumber, ...point(event), width: 0, height: 0, strokeWidth: toolStyle.strokeWidth, color: toolColor }, event.timeStamp);
       return;
     }
-    if (tool !== "ink" && tool !== "highlighter") return;
+    if (tool !== "ink" && tool !== "highlighter") {
+      capturePointer(event.currentTarget, event.pointerId);
+      notes.beginSymbol(event.pointerId, activeLayerId, {
+        tool, start: point(event), ratio: aspectRatio,
+        style: { pageNumber, strokeWidth: toolStyle.strokeWidth, color: toolColor },
+      });
+      return;
+    }
     if (!allowFingerWriting && event.pointerType === "touch") return;
     capturePointer(event.currentTarget, event.pointerId);
     const position = point(event);
@@ -369,11 +382,11 @@ export function AnnotationOverlay({
     interrupt();
     return true;
   }) : undefined);
-  useImperativeHandle(handoffRef, () => ({ interrupt, ownsObjectGesture: () => movement.engaged }));
+  useImperativeHandle(handoffRef, () => ({ interrupt, ownsObjectGesture: () => movement.blocksPageGestures }));
 
   const pageHandle = useRef<AnnotationPageHandle | null>(null);
   useLayoutEffect(() => {
-    pageHandle.current = { interrupt, ownsObjectGesture: () => movement.engaged,
+    pageHandle.current = { interrupt, ownsObjectGesture: () => movement.blocksPageGestures,
       canYield: () => !notes.drawing && !movement.engaged && !text.active && !text.isPlacing(),
       deactivate: () => adjustment.select(null),
       objectPointer: (phase, event) => {
@@ -449,14 +462,13 @@ export function AnnotationOverlay({
       >
         {pageAnnotations.map((annotation) => {
           if (erasedPreview.has(annotation.id)) return null;
-          const payload = tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
+          const payload = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload
+            : tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
           const color = layerColors.get(annotation.layerId) ?? payload?.color ?? "#dc2626";
           const reference = editing && annotation.layerId !== activeLayerId;
           const selectable = canStartEdit && !reference && tool === "select";
           if (payload?.kind === "shape") {
-            const position = objectTransformPreview?.id === annotation.id && objectTransformPreview.payload.kind === "shape"
-              ? objectTransformPreview.payload : payload;
-            return <g key={annotation.id} opacity={reference ? 0.45 : 1} pointerEvents={reference ? "none" : undefined}><ShapePreview payload={position} color={color} /></g>;
+            return <g key={annotation.id} opacity={reference ? 0.45 : 1} pointerEvents={reference ? "none" : undefined}><ShapePreview payload={payload} color={color} /></g>;
           }
           if (payload?.kind !== "ink" || annotation.id === draftId || released.has(annotation.id)) return null;
           return (
@@ -510,9 +522,8 @@ export function AnnotationOverlay({
       {pageAnnotations.map((annotation) => {
         const payload = tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
         if (payload?.kind !== "text" && payload?.kind !== "shape") return null;
-        const position = objectTransformPreview?.id === annotation.id
-          ? objectTransformPreview.payload
-          : payload;
+        const moving = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload : null;
+        const position = moving && moving.kind !== "ink" ? moving : payload;
         return (
           <button
             aria-hidden={annotation.id === text.editingId || undefined}

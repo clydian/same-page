@@ -500,11 +500,14 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       icon: button.querySelector('svg').getBoundingClientRect().toJSON(),
     })));
     const resting = await geometry();
-    for (let index = 0; index < 7; index++) {
+    await expect(tools).toHaveCount(6);
+    for (let index = 0; index < resting.length; index++) {
+      const last = index === resting.length - 1;
       await tools.nth(index).click();
+      if (last) await page.getByRole('menuitemradio', { name: 'Rectangle', exact: true }).click();
       await expect(tools.nth(index)).toHaveAttribute('aria-pressed', 'true');
       assert.deepEqual(await geometry(), resting, 'selection keeps every hit target and icon in place');
-      assert.equal(await page.locator('.annotation-tool-name').textContent(), await tools.nth(index).getAttribute('aria-label'), 'the full tool name remains available');
+      assert.equal(await page.locator('.annotation-tool-name').textContent(), await tools.nth(index).getAttribute(last ? 'aria-description' : 'aria-label'), 'the full tool name remains available');
       assert.ok(await tools.nth(index).evaluate(button => {
         const range = document.createRange();
         range.selectNodeContents(button.querySelector('.annotation-tool-name'));
