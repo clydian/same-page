@@ -17,6 +17,16 @@ function observeRhythm() {
   const NativeAudioContext = window.AudioContext, timestamp = NativeAudioContext.prototype.getOutputTimestamp;
   const animate = Element.prototype.animate;
   window.rhythmEvidence = { contexts: 0, attacks: [], flashes: 0 };
+  const pinTimestamp = event => {
+    if (window.rhythmEvidence.nextInput === undefined) return;
+    if (event instanceof KeyboardEvent && event.code !== 'Space') return;
+    Object.defineProperty(event, 'timeStamp', { value: window.rhythmEvidence.nextInput });
+    delete window.rhythmEvidence.nextInput;
+  };
+  // Keep real pointer and keyboard dispatch while removing runner clock jitter
+  // from the fixed early/late examples and their playback comparisons.
+  window.addEventListener('pointerdown', pinTimestamp, true);
+  window.addEventListener('keydown', pinTimestamp, true);
   Element.prototype.animate = function (frames, options) {
     if (this.classList.contains('rhythm-tap-flash')) window.rhythmEvidence.flashes++;
     return animate.call(this, frames, options);
@@ -25,12 +35,14 @@ function observeRhythm() {
     constructor(...args) { super(...args); this.contextNumber = ++window.rhythmEvidence.contexts; }
     getOutputTimestamp() {
       const stamp = timestamp?.call(this);
-      return stamp?.performanceTime > 0 ? stamp : { performanceTime: performance.now(), contextTime: this.currentTime };
+      const current = stamp?.performanceTime > 0 ? stamp : { performanceTime: performance.now(), contextTime: this.currentTime };
+      this.firstStamp ??= current;
+      return current;
     }
     createBufferSource() {
       const node = super.createBufferSource(), start = node.start.bind(node);
       node.start = (when, ...args) => {
-        const { performanceTime, contextTime } = this.getOutputTimestamp();
+        const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
         const samples = node.buffer.getChannelData(0);
         let crossings = 0;
         for (let i = 1; i < samples.length; i++) if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
@@ -85,7 +97,9 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     const at = ms => page.evaluate(async offset => {
       const list = window.rhythmEvidence.attacks;
       const first = list[0], second = list[1];
-      await new Promise(resolve => setTimeout(resolve, first.stamp + (second.when - first.when) * 4000 + offset - performance.now()));
+      const time = first.stamp + (second.when - first.when) * 4000 + offset;
+      await new Promise(resolve => setTimeout(resolve, time - performance.now()));
+      window.rhythmEvidence.nextInput = time;
     }, ms);
     await at(0); await touch();
     await at(1910); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
@@ -140,6 +154,12 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         const plotted = 8 * (visibleTaps[i] - axisStart) / (100 - axisStart);
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
+      await run.getByRole('button', { name: 'Adjust delay' }).click();
+      const calibration = run.getByRole('slider', { name: 'Tap delay' });
+      await expect(calibration).toHaveValue('0');
+      await run.getByRole('button', { name: 'Increase by 10 ms' }).click();
+      await expect(calibration).toHaveValue('10');
+      await run.getByRole('button', { name: 'Done', exact: true }).click();
     }
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');
