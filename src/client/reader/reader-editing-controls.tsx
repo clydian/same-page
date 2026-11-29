@@ -212,6 +212,7 @@ function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriti
 }) {
   const t = useMessages("reader");
   const entryId = useId();
+  const fingerId = useId();
   const entryHelpId = useId();
   const fingerHelpId = useId();
   const [entryHelpOpen, setEntryHelpOpen] = useState(false);
@@ -219,11 +220,9 @@ function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriti
   const entryNames = { text: t("entryToolText"), ink: t("pen"), highlighter: t("highlighter"), last: t("entryToolLastUsed") };
   return <>
     <h2>{t("annotationSettings")}</h2>
-    <div className="annotation-entry-tool">
-      <div className="annotation-entry-label">
-        <label htmlFor={entryId}>{t("entryTool")}</label>
-        <SettingsHelpButton label={t("entryToolHelpLabel")} controls={entryHelpId} open={entryHelpOpen} onToggle={() => setEntryHelpOpen(open => !open)} />
-      </div>
+    <div className="annotation-settings-row">
+      <label htmlFor={entryId}>{t("entryTool")}</label>
+      <SettingsHelpButton label={t("entryToolHelpLabel")} controls={entryHelpId} open={entryHelpOpen} onToggle={() => setEntryHelpOpen(open => !open)} />
       <select id={entryId} value={entryToolMode} onChange={event => {
         const mode = entryToolModes.find(mode => mode === event.currentTarget.value);
         if (mode) onEntryToolChange(mode);
@@ -233,11 +232,11 @@ function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriti
     </div>
     <p id={entryHelpId} hidden={!entryHelpOpen}>{t("entryToolHelp")}</p>
     <div className="annotation-settings-row">
-      <Switch className="annotation-finger-switch" isSelected={allowFingerWriting} onChange={onFingerWritingChange}>
-        <span>{t("allowFingerWriting")}</span>
+      <label htmlFor={fingerId}>{t("allowFingerWriting")}</label>
+      <SettingsHelpButton label={t("fingerWritingHelpLabel")} controls={fingerHelpId} open={fingerHelpOpen} onToggle={() => setFingerHelpOpen(open => !open)} />
+      <Switch id={fingerId} className="annotation-finger-switch" isSelected={allowFingerWriting} onChange={onFingerWritingChange}>
         <span className="annotation-finger-switch-track" aria-hidden="true" />
       </Switch>
-      <SettingsHelpButton label={t("fingerWritingHelpLabel")} controls={fingerHelpId} open={fingerHelpOpen} onToggle={() => setFingerHelpOpen(open => !open)} />
     </div>
     <p id={fingerHelpId} hidden={!fingerHelpOpen}>{t("fingerWritingHelp")}</p>
   </>;
