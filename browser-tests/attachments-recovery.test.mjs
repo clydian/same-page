@@ -8,7 +8,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
     let browser;
     t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-    browser = await browserType.launch();
+    const executablePath = engine === "chromium" ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH : undefined;
+    browser = await browserType.launch({ executablePath });
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
     const account = fixture.accounts[0];
     assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
@@ -52,7 +53,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       else await route.continue();
     });
     await save.click();
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
+    await expect(page.getByText("附件尚未保存，输入仍保留，可以重试。", { exact: true })).toBeVisible();
     await expect(save).toBeEnabled();
     await expect(editor).toHaveText("独立的新文档。");
     await save.click();
@@ -78,7 +79,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "取消上传", exact: true }).click();
     await held.abort().catch(() => {});
     await page.unroute(filePattern);
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
     await expect(page.getByRole("button", { name: "上传", exact: true })).toBeEnabled();
     await expect(page.getByLabel("选择附件文件")).toBeEnabled();
     await page.getByRole("button", { name: "上传", exact: true }).click();
@@ -95,7 +95,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "取消后重试.pdf 更多操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "移到回收站", exact: true }).click();
     await page.getByRole("button", { name: "移到回收站", exact: true }).click();
-    await page.getByRole("button", { name: "核对保存结果", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     assert.equal((await list()).length, 2);
     assert.deepEqual(errors, []);

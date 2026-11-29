@@ -7,17 +7,15 @@ import { useAttachmentMutation } from "./use-attachment-mutation";
 vi.mock("../../diagnostics/diagnostics", () => ({ diagnosticFetch: vi.fn() }));
 vi.mock("../upload-transport", () => ({ uploadBody: vi.fn() }));
 
-it("recovers a committed deletion after its response is lost without sending the deletion twice", async () => {
+it("automatically recovers a committed deletion without sending it twice", async () => {
   const fetch = vi.mocked(diagnosticFetch);
   fetch.mockReset();
-  fetch.mockRejectedValueOnce(new TypeError("response lost"))
+  fetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ state: "trashed" }));
   const onChanged = vi.fn().mockResolvedValue(undefined), onComplete = vi.fn();
   const { result } = renderHook(() => useAttachmentMutation({ choirId: "drive", scoreId: "score", id: "attachment", enabled: true, onChanged, onComplete }));
-  await act(async () => { expect(await result.current.save({ kind: "trash", revision: 1 })).toBe(false); });
-  expect(result.current.needsRefresh).toBe(true);
-  expect(onComplete).not.toHaveBeenCalled();
-  await act(async () => { await result.current.refresh(); });
+  await act(async () => { expect(await result.current.save({ kind: "trash", revision: 1 })).toBe(true); });
+  expect(result.current.needsRefresh).toBe(false);
   expect(result.current.saved).toBe(true);
   expect(onChanged).toHaveBeenCalledTimes(1);
   expect(onComplete).toHaveBeenCalledTimes(1);
@@ -51,8 +49,7 @@ it.each([true, false])("adopts a recovered Markdown save only when the saved con
     .mockResolvedValueOnce(new Response(matches ? "my draft" : "another editor's text"));
   const onSaved = vi.fn(), onChanged = vi.fn().mockResolvedValue(undefined);
   const { result } = renderHook(() => useAttachmentMutation({ choirId: "drive", scoreId: "score", id: "attachment", enabled: true, onChanged, onSaved }));
-  await act(async () => { await result.current.save({ kind: "markdown", name: "notes.md", text: "my draft", revision: 1 }); });
-  await act(async () => { await result.current.refresh().catch(() => {}); });
+  await act(async () => { expect(await result.current.save({ kind: "markdown", name: "notes.md", text: "my draft", revision: 1 })).toBe(matches); });
   expect(result.current.saved).toBe(matches);
   expect(result.current.needsRefresh).toBe(!matches);
   if (matches) expect(onSaved).toHaveBeenCalledWith({ attachment: markdown, text: "my draft" });
@@ -75,9 +72,8 @@ it("reuses the request identity after a cancelled upload is confirmed absent", a
   const intent = { kind: "upload" as const, name: "notes.md", file: new File(["draft"], "notes.md") };
   let saving!: Promise<boolean | null>;
   act(() => { saving = result.current.save(intent); });
-  await act(async () => { result.current.cancel(); await saving; });
-  expect(result.current.needsRefresh).toBe(true);
-  await act(async () => { await result.current.refresh(); });
+  await act(async () => { result.current.cancel(); expect(await saving).toBe(false); });
+  expect(result.current.needsRefresh).toBe(false);
   expect(result.current.blocked).toBe(false);
   await act(async () => { expect(await result.current.save(intent)).toBe(true); });
   expect(upload.mock.calls[1][0]).toBe(upload.mock.calls[0][0]);

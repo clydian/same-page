@@ -15,6 +15,9 @@ type Submission = {
   // Runs only after a confirmed write, before refreshing. Async domain work
   // checks isCurrent again after its own awaits before publishing effects.
   confirmed?: (response: Response, isCurrent: Current) => void | Promise<void>;
+  // A read-only check may confirm the original write, confirm it is absent,
+  // or throw when the result still cannot be established.
+  recoverUnconfirmed?: (isCurrent: Current) => Promise<boolean>;
   refresh?: boolean;
   successMessage?: string;
   rejectionMessage?: (status: number, body: unknown) => string;
@@ -88,28 +91,41 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
     if (!enabled || paused || gate.current.pending || gate.current.needsRefresh) return null;
     const isCurrent = captureSettingsLifetime(lifetime);
     gate.current.pending = true; setPending(true); setMessage(null);
-    let result: MutationResult;
     try {
       let response: Response;
       try { response = await request(); }
-      catch (error) {
-        result = { kind: "unconfirmed", error };
-        return publish(result);
-      }
+      catch (error) { return await recover(error); }
       if (!isCurrent()) return null;
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        result = { kind: response.status >= 500 ? "unconfirmed" : response.status === 401 || response.status === 403 ? "revoked" : "failed", error: new SettingsRequestError(response.status, typeof body?.error === "string" ? body.error : undefined), message: submission.rejectionMessage?.(response.status, body) };
-      } else {
-        try {
-          await submission.confirmed?.(response, isCurrent);
-          if (!isCurrent()) return null;
-          if (submission.refresh !== false) await read(isCurrent);
-          result = { kind: "saved" };
-        } catch (error) { result = { kind: "saved-refresh-failed", error }; }
+        const error = new SettingsRequestError(response.status, typeof body?.error === "string" ? body.error : undefined);
+        if (response.status >= 500) return await recover(error);
+        return publish({ kind: response.status === 401 || response.status === 403 ? "revoked" : "failed",
+          error, message: submission.rejectionMessage?.(response.status, body) });
       }
-      return publish(result);
+      return await complete(response);
     } finally { if (isCurrent()) finish(); }
+
+    async function complete(response?: Response) {
+      try {
+        if (response) await submission.confirmed?.(response, isCurrent);
+        if (!isCurrent()) return null;
+        if (submission.refresh !== false) await read(isCurrent);
+        return publish({ kind: "saved" });
+      } catch (error) {
+        return publish({ kind: "saved-refresh-failed", error });
+      }
+    }
+
+    async function recover(error: unknown) {
+      if (!isCurrent()) return null;
+      if (!submission.recoverUnconfirmed) return publish({ kind: "unconfirmed", error });
+      let saved: boolean;
+      try { saved = await submission.recoverUnconfirmed(isCurrent); }
+      catch { return publish({ kind: "unconfirmed", error }); }
+      if (!isCurrent()) return null;
+      return saved ? await complete() : publish({ kind: "failed", error });
+    }
 
     function publish(outcome: MutationResult) {
       if (!isCurrent()) return null;
