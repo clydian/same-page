@@ -28,7 +28,7 @@ function Reader() {
   const { editor } = useAnnotationEditor(workspace);
   const layers = useLiveQuery(() => readAnnotationLayers(workspace), [], []);
   return <MemoryRouter><ReaderLayerPanel workspace={workspace} layers={layers} signedIn />
-    <ReaderEditingControls editor={editor!} layers={layers} isDisabled={false} activeLayerId={own.id} tool="text" toolColor="#dc2626" allowFingerWriting onFingerWritingChange={() => undefined} onColorChange={() => undefined} onLayerChange={() => undefined} onToolChange={() => undefined} /></MemoryRouter>;
+    <ReaderEditingControls editor={editor!} layers={layers} isDisabled={false} activeLayerId={own.id} tool="text" entryToolMode="text" onEntryToolChange={() => undefined} toolColor="#dc2626" allowFingerWriting onFingerWritingChange={() => undefined} onColorChange={() => undefined} onLayerChange={() => undefined} onToolChange={() => undefined} /></MemoryRouter>;
 }
 
 beforeEach(async () => {

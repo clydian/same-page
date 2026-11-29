@@ -15,6 +15,7 @@ import { LayerChoiceContent } from "./layer-choice";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { StyleFields } from "../annotations/style-fields";
 import { defaultToolStyle, type ToolStyle } from "../annotations/tool-style";
+import { entryToolModes, type EntryToolMode } from "./use-editing-tool";
 
 export function ReaderEditingControls({
   isDisabled,
@@ -22,6 +23,8 @@ export function ReaderEditingControls({
   editor,
   layers,
   tool,
+  entryToolMode,
+  onEntryToolChange,
   allowFingerWriting,
   onFingerWritingChange,
   toolColor,
@@ -38,6 +41,8 @@ export function ReaderEditingControls({
   editor: AnnotationEditor;
   layers: AnnotationLayerSummary[];
   tool: AnnotationTool;
+  entryToolMode: EntryToolMode;
+  onEntryToolChange(mode: EntryToolMode): void;
   allowFingerWriting: boolean;
   onFingerWritingChange(allowed: boolean): void;
   toolColor: string;
@@ -166,7 +171,10 @@ export function ReaderEditingControls({
         offset={12}
       >
         <Dialog id={panelId} aria-label={t(showingSettings ? "annotationSettings" : "toolSettings")} data-no-native-selection>
-          {showingSettings ? <AnnotationSettings allowed={allowFingerWriting} onChange={onFingerWritingChange} /> : <>
+          {showingSettings ? <AnnotationSettings
+            entryToolMode={entryToolMode} onEntryToolChange={onEntryToolChange}
+            allowFingerWriting={allowFingerWriting} onFingerWritingChange={onFingerWritingChange}
+          /> : <>
             <header className="reader-style-heading"><strong>{t("namedToolSettings", { tool: toolNames[tool] })}</strong><span>{t("newNoteStyles")}</span></header>
             <div style={{ color: selectedLayer?.kind === "shared" ? selectedLayer.displayColor : toolColor }}>
               <StyleFields tool={tool} value={toolStyle} onChange={onStyleChange} />
@@ -196,14 +204,29 @@ export function ReaderEditingControls({
   );
 }
 
-function AnnotationSettings({ allowed, onChange }: { allowed: boolean; onChange(allowed: boolean): void }) {
+function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriting, onFingerWritingChange }: {
+  entryToolMode: EntryToolMode;
+  onEntryToolChange(mode: EntryToolMode): void;
+  allowFingerWriting: boolean;
+  onFingerWritingChange(allowed: boolean): void;
+}) {
   const t = useMessages("reader");
   const helpId = useId();
   const [helpOpen, setHelpOpen] = useState(false);
+  const entryNames = { text: t("entryToolText"), ink: t("pen"), highlighter: t("highlighter"), last: t("entryToolLastUsed") };
   return <>
     <h2>{t("annotationSettings")}</h2>
+    <label className="annotation-entry-tool">
+      <span>{t("entryTool")}</span>
+      <select value={entryToolMode} onChange={event => {
+        const mode = entryToolModes.find(mode => mode === event.currentTarget.value);
+        if (mode) onEntryToolChange(mode);
+      }}>
+        {entryToolModes.map(mode => <option key={mode} value={mode}>{entryNames[mode]}</option>)}
+      </select>
+    </label>
     <div className="annotation-settings-row">
-      <Switch className="annotation-finger-switch" isSelected={allowed} onChange={onChange}>
+      <Switch className="annotation-finger-switch" isSelected={allowFingerWriting} onChange={onFingerWritingChange}>
         <span>{t("allowFingerWriting")}</span>
         <span className="annotation-finger-switch-track" aria-hidden="true" />
       </Switch>

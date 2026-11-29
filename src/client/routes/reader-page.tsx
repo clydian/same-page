@@ -81,7 +81,7 @@ import { DiagnosticReportDialog, DiagnosticReportModal } from "../diagnostics/di
 
 type ReaderPanel = "layers";
 
-import { useLastTool } from "../reader/use-last-tool";
+import { useEditingTool } from "../reader/use-editing-tool";
 import { useFingerWriting } from "../reader/use-finger-writing";
 import { useToolStyle } from "../reader/use-tool-style";
 
@@ -134,7 +134,7 @@ function ReaderPageContent() {
   const [annotationInteraction, setAnnotationInteraction] =
     useState<AnnotationOverlayInteraction>("idle");
   const preferenceOwner = workspace?.ownerKey ?? `user:${identity.localUserId ?? "guest"}`;
-  const { tool, setTool } = useLastTool(preferenceOwner);
+  const { tool, entryToolMode, setEntryToolMode, startTool, selectTool } = useEditingTool(preferenceOwner);
   const { style: toolStyle, setStyle: setToolStyle } = useToolStyle(preferenceOwner, tool);
   const { color: toolColor, setColor: setToolColor } = useToolColor(preferenceOwner, tool);
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
@@ -294,7 +294,7 @@ function ReaderPageContent() {
       layers.find((layer) => layer.kind === "personal" && layer.canEdit) ??
       (pencil ? undefined : layers.find((layer) => layer.canEdit));
     if (!editableLayer || !editor?.begin()) return;
-    if (pencil || tool === "eraser") setTool("ink");
+    startTool(pencil);
     setChromeVisible(true);
     setMoreOpen(false);
     setReaderPanel(null);
@@ -644,6 +644,8 @@ function ReaderPageContent() {
             editor={editor}
             layers={layers}
             tool={tool}
+            entryToolMode={entryToolMode}
+            onEntryToolChange={setEntryToolMode}
             allowFingerWriting={allowFingerWriting}
             onFingerWritingChange={setAllowFingerWriting}
             toolColor={toolColor}
@@ -651,7 +653,7 @@ function ReaderPageContent() {
             onStyleChange={setToolStyle}
             onColorChange={setToolColor}
             activeLayerId={activeLayerId}
-            onToolChange={setTool}
+            onToolChange={selectTool}
             onLayerChange={selectEditingLayer}
             onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
           />
