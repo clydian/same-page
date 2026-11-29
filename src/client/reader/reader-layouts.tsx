@@ -56,6 +56,7 @@ export interface AnnotationPageProps {
   editing: boolean;
   onPencilStart?(): void;
   tool: AnnotationTool;
+  allowFingerWriting?: boolean;
   toolColor?: string;
   toolStyle?: ToolStyle;
   onTextStyleChange?(style: Pick<ToolStyle, "fontScale" | "textAlign">): void;

@@ -38,14 +38,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await expect(button).toHaveAttribute("aria-pressed", "true");
       await expect(button.locator(".annotation-tool-name")).toHaveCSS("user-select", "none");
     }
-    await page.getByRole("button", { name: "画笔", exact: true }).tap();
-    await page.getByRole("button", { name: "工具设置", exact: true }).tap();
+    const pen = page.getByRole("button", { name: "画笔", exact: true });
+    await pen.tap();
+    await pen.tap();
     await assertUnselectable(page.locator(".annotation-style-popover .reader-style-heading strong"));
     const width = page.locator('.annotation-style-popover input[type="range"]').first();
     const initialWidth = await width.inputValue();
     await width.press("ArrowRight");
     assert.ok(Number(await width.inputValue()) > Number(initialWidth));
-    await page.getByRole("button", { name: "工具设置", exact: true }).tap();
+    await pen.tap();
 
     await page.locator(".reader-edit-layer-trigger").tap();
     await assertUnselectable(page.locator(".reader-edit-layer-popover h2"));

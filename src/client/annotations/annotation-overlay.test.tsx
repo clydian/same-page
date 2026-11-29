@@ -1449,6 +1449,25 @@ it("suppresses new text placement after cancellation until all object fingers le
   expect(screen.getByRole("textbox", { name: "笔记文本" })).toBeInTheDocument();
 });
 
+it.each(["ink", "highlighter"] as const)("blocks %s finger strokes while allowing pen and mouse", async tool => {
+  render(<AnnotationOverlay editor={editor} pageNumber={1} layers={layers} annotations={[]} editing tool={tool} allowFingerWriting={false} activeLayerId={activeLayerId} />);
+  const overlay = screen.getByLabelText("第 1 页笔记层");
+  mockBounds(overlay);
+  const stroke = (pointerType: string, pointerId: number) => {
+    const pointer = { pointerType, pointerId, clientX: 20, clientY: 30, buttons: 1, pressure: .7 };
+    fireEvent.pointerDown(overlay, pointer);
+    fireEvent.pointerMove(overlay, { ...pointer, clientX: 70 });
+    if (pointerType === "touch") expect(overlay.querySelector("[data-ink-draft]")).toBeNull();
+    fireEvent.pointerUp(overlay, { ...pointer, clientX: 70, buttons: 0 });
+  };
+  stroke("touch", 1);
+  expect(await localDatabase.annotations.count()).toBe(0);
+  stroke("pen", 2);
+  await waitFor(async () => expect(await localDatabase.annotations.count()).toBe(1));
+  stroke("mouse", 3);
+  await waitFor(async () => expect(await localDatabase.annotations.count()).toBe(2));
+});
+
 it.each(["mouse", "touch", "pressureless", "pressureless-zero", "pen"])("collects measured batches and uses the correct width mode for %s", async input => {
   const view = render(<AnnotationOverlay editor={editor} pageNumber={1} layers={layers} annotations={[]} editing tool="ink" activeLayerId={activeLayerId} />);
   const svg = view.container.querySelector("svg")!;

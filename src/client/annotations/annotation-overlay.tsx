@@ -55,6 +55,7 @@ export function AnnotationOverlay({
   editing,
   onPencilStart,
   tool,
+  allowFingerWriting = true,
   toolColor = tool === "highlighter" ? "#facc15" : "#dc2626",
   activeLayerId,
   toolStyle = defaultToolStyle(tool),
@@ -70,6 +71,7 @@ export function AnnotationOverlay({
   editing: boolean;
   onPencilStart?(): void;
   tool: AnnotationTool;
+  allowFingerWriting?: boolean;
   toolColor?: string;
   toolStyle?: ToolStyle;
   onTextStyleChange?(style: Pick<ToolStyle, "fontScale" | "textAlign">): void;
@@ -286,6 +288,7 @@ export function AnnotationOverlay({
       return;
     }
     if (tool !== "ink" && tool !== "highlighter") return;
+    if (!allowFingerWriting && event.pointerType === "touch") return;
     capturePointer(event.currentTarget, event.pointerId);
     const position = point(event);
     const initialStroke: Extract<AnnotationPayload, { kind: "ink" }> = {
