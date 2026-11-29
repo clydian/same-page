@@ -33,8 +33,8 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
     <svg className="rhythm-track-lines" aria-hidden="true" width="100%" height="86">
       {timeline.clicks.map(({ time }, index) =>
         <line key={index} className="rhythm-beat-line" x1={`${x(time / speed)}%`} x2={`${x(time / speed)}%`} y1="2" y2="84" />)}
-      {timeline.measures.map(({ start, visit }) =>
-        <line key={visit} className="rhythm-bar-line" x1={`${x(Math.max(0, start) / speed)}%`} x2={`${x(Math.max(0, start) / speed)}%`} y1="2" y2="84" />)}
+      {timeline.measures.filter(measure => !measure.clip?.from).map(({ start, visit }) =>
+        <line key={visit} className="rhythm-bar-line" x1={`${x(start / speed)}%`} x2={`${x(start / speed)}%`} y1="2" y2="84" />)}
       {closesBar && <line className="rhythm-bar-line" x1={`${x(timeline.duration / speed)}%`} x2={`${x(timeline.duration / speed)}%`} y1="2" y2="84" />}
       {connections.map(({ target, tap }, index) =>
         <line key={index} className="rhythm-connection" x1={`${x(target)}%`} x2={`${x(tap)}%`} y1="19" y2="67" />)}
