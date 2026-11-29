@@ -21,11 +21,18 @@ async function open(context, engine) {
 }
 
 for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
-  test(`${name}: tool switching retains ink nodes and restores tool after reload`, async context => {
+  test(`${name}: tool switching retains ink nodes and last-used mode restores the tool after reload`, async context => {
     const page = await open(context, engine);
     await page.getByRole('button', { name: '更多', exact: true }).click();
     await page.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const settings = page.getByRole('button', { name: '标注设置', exact: true });
+    await settings.click();
+    const entryTool = page.getByRole('combobox', { name: '进入编辑时', exact: true });
+    await expect(entryTool).toHaveValue('text');
+    await entryTool.selectOption('last');
+    await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await settings.click();
     await page.getByRole('button', { name: '荧光笔', exact: true }).click();
     const overlay = page.getByLabel('第 1 页笔记层');
     const box = await overlay.boundingBox();

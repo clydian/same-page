@@ -7,7 +7,7 @@ let server;
 before(async () => { server = await startVisualServer({ script: 'dev' }); });
 after(async () => { await server?.stop(); });
 
-async function open(browser, { identity = 'admin', writable = true, personalWritable = true } = {}) {
+async function open(browser, { identity = 'admin', writable = true, personalWritable = true, entryTool } = {}) {
   const context = await browser.newContext({ viewport: { width: 834, height: 800 }, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
   await context.route('**/api/**', async route => {
     const request = route.request();
@@ -20,11 +20,12 @@ async function open(browser, { identity = 'admin', writable = true, personalWrit
     }
     await route.fulfill(response);
   });
-  await context.addInitScript(() => {
+  await context.addInitScript(entryTool => {
     localStorage.setItem('reader-gesture-hint-seen', 'true');
+    if (entryTool) localStorage.setItem('note-entry-tool:user:visual-user-admin', entryTool);
     localStorage.setItem('note-last-tool:user:visual-user-admin', 'eraser');
     localStorage.setItem('reader-edit-layer:' + JSON.stringify(['user:visual-user-admin', 'visual-choir', 'visual-score']), '00000000-0000-4000-8000-000000000001');
-  });
+  }, entryTool);
   const page = await context.newPage();
   await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
   await page.waitForFunction(() => document.querySelector('.page-reader__sheet[data-page-turn-current] [data-pdf-canvas-active]')?.width >= 100);
@@ -50,13 +51,14 @@ async function notes(page) {
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
   test(`${name}: first pen contact enters the existing editor and saves in a personal layer`, async t => {
     const browser = await engine.launch(); t.after(() => browser.close());
-    const page = await open(browser);
+    const page = await open(browser, { entryTool: 'highlighter' });
     await page.locator('.annotation-overlay[data-pencil-entry]').first().waitFor();
-    // The persisted shared layer and eraser must both be overridden.
+    // Pencil uses the brush in the personal layer even with a fixed highlighter.
     const result = await draw(page);
     assert.equal(result.retained, true, 'the initial event must retain its SVG across entry');
     await page.locator('.annotation-controls').waitFor();
     assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'ink');
+    assert.equal(await page.evaluate(() => localStorage.getItem('note-last-tool:user:visual-user-admin')), 'eraser');
     await page.getByRole('button', { name: '完成编辑', exact: true }).click();
     let saved = await notes(page);
     assert.equal(saved.length, 1);
@@ -83,7 +85,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
 
 test('chromium: native pen capture retains first contact; touch and mouse keep reading behavior', async t => {
   const browser = await chromium.launch(); t.after(() => browser.close());
-  const page = await open(browser);
+  const page = await open(browser, { entryTool: 'last' });
   await page.locator('.annotation-overlay[data-pencil-entry]').first().waitFor();
   const cdp = await page.context().newCDPSession(page);
   // A real touch swipe hits the same enabled SVG and must still turn the page.
@@ -95,14 +97,15 @@ test('chromium: native pen capture retains first contact; touch and mouse keep r
   await page.mouse.click(400, 400);
   await page.getByRole('button', { name: '编辑', exact: true }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('.annotation-overlay[data-editing]').count(), 0);
-  // Explicit entry converts only eraser to pen, then keeps a chosen text tool.
+  // An older saved eraser falls back to text. Today's eraser is temporary.
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
-  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'ink');
-  await page.getByRole('button', { name: '文字', exact: true }).click();
+  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'text');
+  await page.getByRole('button', { name: '矩形', exact: true }).click();
+  await page.getByRole('button', { name: '橡皮', exact: true }).click();
   await page.getByRole('button', { name: '完成编辑', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
-  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'text');
+  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'rectangle');
   await page.getByRole('button', { name: '完成编辑', exact: true }).click();
   // Finishing can still be saving when the click resolves. Bind the native
   // contact to the reading surface once it explicitly accepts Pencil entry.
@@ -123,4 +126,6 @@ test('chromium: native pen capture retains first contact; touch and mouse keep r
   assert.equal(saved[0].payload.pageNumber, 2);
   assert.ok(Math.abs(saved[0].payload.points[0].x - .4) < .001);
   if (process.env.PENCIL_ENTRY_SCREENSHOT) await page.screenshot({ path: '/tmp/pencil-entry-chromium-complete.png' });
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'rectangle');
 });
