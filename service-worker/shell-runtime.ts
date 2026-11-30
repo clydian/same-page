@@ -131,7 +131,7 @@ export class ShellRuntime {
     }
     return result;
   }
-  private async obtain(entry: ManifestEntry, signal?: AbortSignal, progress?: InstallProgressTracker) {
+  private async obtain(entry: ManifestEntry, buildId: string, signal?: AbortSignal, progress?: InstallProgressTracker) {
     // Copy matching immutable bytes, never cache handles or another release's
     // revision bookkeeping. Legacy cleanup can then delete its copy safely.
     let response: Response | undefined;
@@ -159,8 +159,14 @@ export class ShellRuntime {
       }
     }
     const reused = Boolean(response);
-    response ??= await this.readAsset(entry.networkUrl ?? entry.url, response => valid(response, entry), signal, 'asset',
-      progress ? bytes => progress.receive(entry, bytes) : undefined);
+    if (!response) {
+      const source = entry.networkUrl ?? entry.url;
+      const manifestPath = `/_releases/${buildId}/playback/${buildId}/manifest.json`;
+      const sealedManifest = /^[a-f0-9]{40}$/.test(buildId) && new URL(source, this.scope.location.origin).pathname === manifestPath;
+      const policy = sealedManifest ? 'manifest' : 'asset';
+      response = await this.readAsset(source, response => valid(response, entry), signal, policy,
+        progress ? bytes => progress.receive(entry, bytes) : undefined);
+    }
     if (!await valid(response, entry)) throw new Error('shell_integrity_mismatch');
     // A constructed response cannot carry a network redirect flag or compressed
     // transfer headers after its decoded bytes have been read.
@@ -195,7 +201,7 @@ export class ShellRuntime {
         /text\/html/i.test(value.headers.get('Content-Type') ?? '') && (await value.clone().text()).includes(`<meta name="same-page-build-id" content="${record.buildId}">`);
       if (response && await valid(response, entry) && await correctVersion(response)) { progress?.prepared(entry, true); return; }
       if (!repair) throw new Error('shell_incomplete');
-      const {response: replacement, reused} = await this.obtain(entry, repair.signal, progress);
+      const {response: replacement, reused} = await this.obtain(entry, record.buildId, repair.signal, progress);
       if (!await correctVersion(replacement)) throw new Error('shell_version_mismatch');
       // After a failed WebKit install, put alone may resolve without a usable
       // entry. Delete the invalid record before repair; the full audit still
@@ -446,7 +452,7 @@ export class ShellRuntime {
       if (cached && await valid(cached, entry)) return cached;
       if (record.cacheName === current.cacheName) {
         try {
-          const {response: repaired} = await this.obtain(entry, AbortSignal.timeout(10_000));
+          const {response: repaired} = await this.obtain(entry, record.buildId, AbortSignal.timeout(10_000));
           await (await caches.open(record.cacheName)).put(url.href, repaired.clone());
           return repaired;
         } catch { /* Retained/legacy assets can still satisfy an old document. */ }
