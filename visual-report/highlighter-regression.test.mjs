@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium, webkit } from "playwright";
 import { PDFDocument } from "pdf-lib";
+import { withBrowserEvidence } from "../browser-tests/browser-evidence.mjs";
 import { resolveFixtureRequest } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
 import { regressionHighlighter } from "../src/test/highlighter-fixture.ts";
@@ -31,8 +32,10 @@ for (const [name, engine] of Object.entries({chromium,webkit})) for (const sampl
       await route.fulfill(response);
     });
     await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-    await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
-    await page.locator('.page-reader__sheet[data-page-turn-current][data-page-number="1"] canvas:not([hidden])').waitFor();
+    await withBrowserEvidence(page.context(), `artifacts/verification/highlighter-startup/${name}-${sample}`, async () => {
+      await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
+      await page.locator('.page-reader__sheet[data-page-turn-current][data-page-number="1"] canvas:not([hidden])').waitFor();
+    });
     const viewport=page.locator(".page-reader__viewport"), bounds=await viewport.boundingBox();
     // One round trip exercises both page transitions.
     await viewport.click({position:{x:bounds.width*.9,y:bounds.height*.5}});

@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { chromium, webkit, expect } from "@playwright/test";
+import { withBrowserEvidence } from "../browser-tests/browser-evidence.mjs";
 import { startVisualServer } from "./setup.mjs";
 import { createVisualFixtureSession } from "./fixtures.mjs";
 
@@ -38,8 +39,10 @@ export function registerJoinKeyboardTests(cases) {
         } else if (entry === "first-drive") {
           await page.goto(`${app.origin}/drives`);
         } else {
-          await page.goto(`${app.origin}/choirs/visual-choir`);
-          await expect(page.locator(".file-row")).toHaveCount(30);
+          await withBrowserEvidence(page.context(), `artifacts/verification/join-library-startup/${name}`, async () => {
+            await page.goto(`${app.origin}/choirs/visual-choir`);
+            await expect(page.locator(".file-row")).toHaveCount(30);
+          });
           await page.evaluate(() => scrollTo(0, 350));
           await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
           await page.getByRole("button", { name: /^切换云盘/ }).click();
