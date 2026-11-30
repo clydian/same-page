@@ -920,7 +920,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun ref={rhythmResult}
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
-        delay={rhythmLatency} onDelay={setRhythmLatency} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
+        delay={rhythmLatency} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
         onScored={attempt => { if (saved) onResult(saved.id, attempt); }} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
         selectVoice={setVoiceChoice} questionVersion={version}

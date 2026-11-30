@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
-import { reviewPlaybackBounds } from './replay';
 import { rhythmTapKey, rhythmTargetKey, type RhythmReviewPoint } from './review-points';
 import type { RhythmScore } from './scoring';
 import type { RhythmTimeline } from './timeline';
@@ -51,7 +50,8 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
   </>;
 });
 
-export function RhythmReviewTrack({ score, timeline, speed, playbackTime, points, selected, onSelect, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ score, timeline, speed, start, end, playbackTime, points, selected, onSelect, visitLabel }: TrackProps & {
+  start: number; end: number;
   playbackTime: number | null;
   points: readonly RhythmReviewPoint[];
   selected: RhythmReviewPoint;
@@ -61,7 +61,6 @@ export function RhythmReviewTrack({ score, timeline, speed, playbackTime, points
   const t = useMessages('practice');
   const { locale } = useAppLocale();
   const viewport = useRef<HTMLDivElement>(null), axis = useRef<HTMLDivElement>(null);
-  const { start, end } = reviewPlaybackBounds(score, timeline.duration / speed);
   const note = selected.targetIndex === undefined ? undefined : score.targets[selected.targetIndex];
   const counterpart = note?.tapTime ?? selected.time;
   const index = points.indexOf(selected);
@@ -94,7 +93,8 @@ export function RhythmReviewTrack({ score, timeline, speed, playbackTime, points
         <span>{visitLabel(selected.visit)}</span>{' · '}
         {note?.errorBeats != null && note.errorMs !== null
           ? <>{t(note.errorMs < 0 ? 'rhythm.early' : note.errorMs > 0 ? 'rhythm.late' : 'rhythm.onTime')}{' '}
-            {t('rhythm.noteDifference', { beats: beatFormatter.format(note.errorBeats), ms: msFormatter.format(note.errorMs) })}</>
+            <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
+            <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>
           : t(`rhythm.${selected.status}`)}
       </output>
       <button type="button" className="icon-button" aria-label={t('rhythm.previousPoint')}

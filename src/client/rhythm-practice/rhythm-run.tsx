@@ -2,13 +2,15 @@ import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Drum, Play, RotateCcw, SlidersHorizontal, Square, Timer, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type Ref } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
-import type { RhythmResultSubmission } from '../../shared/rhythm-results';
+import { rhythmLatencyLimit, type RhythmResultSubmission } from '../../shared/rhythm-results';
+import { FeedbackMessage } from '../components/feedback-message';
+import { useFeedbackMessage } from '../components/use-feedback-message';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { ChallengeNotation } from '../sight-singing/challenge-notation';
+import { LatencyStepper } from '../sight-singing/challenge-latency-setting';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
-import { RhythmLatencyControls, type RhythmLatencyPanel } from './latency-controls';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { rhythmReviewPoints, rhythmTapKey, rhythmTargetKey, rhythmVisitAt } from './review-points';
 import { RhythmReviewTrack } from './review-track';
@@ -36,10 +38,10 @@ const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const deviations = ['early', 'late', 'missed', 'extra'] as const;
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
-export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, onDelay, settingsOpen,
+export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, settingsOpen,
   questionVersion, onScored, onAudioBusy, ref }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
-  visitLabel: (index: number) => string; delay: number; onDelay: (value: number) => void; settingsOpen: boolean; questionVersion: number;
+  visitLabel: (index: number) => string; delay: number; settingsOpen: boolean; questionVersion: number;
   onScored: (attempt: RhythmResultSubmission) => void; onAudioBusy: (busy: boolean) => void; ref: Ref<RhythmResult>;
 }) {
   const t = useMessages('practice');
@@ -52,11 +54,13 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const flash = useRef<HTMLSpanElement>(null), pulse = useRef<Animation>(null);
   const [view, setView] = useState<View>(ready);
   const [take, setTake] = useState<Take>();
-  const [alignment, setAlignment] = useState<TakeAlignment>();
+  const [alignment, setAlignment] = useState<Extract<TakeAlignment, { kind: 'aligned' }>>();
+  const [manualShift, setManualShift] = useState<number>();
+  const alignmentFeedback = useFeedbackMessage();
   const [rankFinalized, setRankFinalized] = useState(false);
   const pendingRank = useRef<PendingRank>(null);
   const [adjusting, setAdjusting] = useState(false);
-  const delayPanel = useRef<RhythmLatencyPanel>(null);
+  const shiftSlider = useRef<HTMLInputElement>(null);
   const returnDelayFocus = useRef(false);
   const focusDelayTrigger = useCallback((button: HTMLButtonElement | null) => {
     if (!button || !returnDelayFocus.current) return;
@@ -64,11 +68,16 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     button.focus({ preventScroll: true });
   }, []);
   const focusAdjustment = useCallback((panel: HTMLDivElement | null) => panel?.focus({ preventScroll: true }), []);
+  // A positive shift moves a tap later. Scoring continues to subtract the
+  // effective compensation from the raw timestamp.
+  const initialDelay = take?.delay ?? delay;
+  const shift = manualShift ?? initialDelay - (alignment?.delay ?? delay);
+  const effectiveDelay = initialDelay - shift;
   const review = useMemo(() => {
     if (!take) return;
-    if (alignment?.kind === 'aligned') return alignment.score;
-    return delay === take.delay ? take.original : scoreRhythm(take.targets, take.taps, take.timing, delay);
-  }, [take, delay, alignment]);
+    if (alignment?.delay === effectiveDelay) return alignment.score;
+    return effectiveDelay === take.delay ? take.original : scoreRhythm(take.targets, take.taps, take.timing, effectiveDelay);
+  }, [take, alignment, effectiveDelay]);
   const finish = (showFinalized = true) => {
     const pending = pendingRank.current;
     if (!pending) return;
@@ -99,11 +108,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const points = useMemo(() => review && take ? rhythmReviewPoints(review, timeline, take.timing.speed) : [], [review, take, timeline]);
   const selectedPoint = points.find(point => point.key === reviewPick?.key) ?? points.find(point => point.status !== 'onTime') ?? points[0];
   const inspect = useCallback((key: string) => {
-    delayPanel.current?.cancel();
     stopReplay(true);
     setReviewPick(previous => ({ key, revision: (previous?.revision ?? 0) + 1 }));
   }, [stopReplay]);
-  useEffect(() => { stopReplay(true); }, [delay, alignment, stopReplay]);
+  useEffect(() => { stopReplay(true); }, [effectiveDelay, stopReplay]);
   useEffect(() => { if (settingsOpen) stopReplay(true); }, [settingsOpen, stopReplay]);
   const busy = view.phase === 'count' || view.phase === 'tap' || view.phase === 'loading';
   useEffect(() => { onAudioBusy(busy); return () => onAudioBusy(false); }, [busy, onAudioBusy]);
@@ -175,6 +183,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       const current = run;
       setTake(undefined);
       setAlignment(undefined);
+      setManualShift(undefined);
       setRankFinalized(false);
       setReviewPick(undefined);
       setAdjusting(false);
@@ -263,15 +272,35 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     finish();
     stopReplay(true);
     setTake(undefined);
+    setAlignment(undefined);
+    setManualShift(undefined);
+    alignmentFeedback.dismiss();
     setAdjusting(false);
     setFailure(false);
     setView(ready);
   };
-  const align = (take: Take) => {
-    const next = alignment?.kind === 'aligned' ? undefined : alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
+  const chooseAlignment = (next?: typeof alignment) => {
     const pending = pendingRank.current;
-    if (pending) pending.aligned = next?.kind === 'aligned' ? { ...pending.original, delay: next.delay, score: next.score.points } : undefined;
+    if (pending) pending.aligned = next ? { ...pending.original, delay: next.delay, score: next.score.points } : undefined;
     setAlignment(next);
+    setManualShift(undefined);
+  };
+  const align = (take: Take) => {
+    alignmentFeedback.dismiss();
+    if (alignment) { chooseAlignment(); return; }
+    const next = alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
+    if (next.kind === 'aligned') chooseAlignment(next);
+    else alignmentFeedback.setMessage(t(`rhythm.alignment.${next.kind}`), { duration: 5000 });
+  };
+  const adjustShift = (value: number) => {
+    alignmentFeedback.dismiss();
+    setManualShift(value);
+  };
+  const done = () => {
+    finish();
+    alignmentFeedback.dismiss();
+    returnDelayFocus.current = true;
+    setAdjusting(false);
   };
   const cancel = () => { stop(); setView(ready); };
   const pointerTap = (event: PointerEvent<HTMLButtonElement>) => {
@@ -312,27 +341,37 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       </> : <>
         {review && take && selectedPoint ? <>
           <RhythmReviewTrack score={review} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
+            start={-Math.max(rhythmLatencyLimit / 1000, take.timing.opening?.window ?? 0)} end={take.timing.end}
             points={points} selected={selectedPoint} onSelect={inspect} visitLabel={visitLabel} />
           {adjusting && !settingsOpen && <div ref={focusAdjustment} className="rhythm-review-adjustment" tabIndex={-1}
-            role="group" aria-label={t('rhythm.latencyTitle')}>
-            <RhythmLatencyControls ref={delayPanel} value={delay} onChange={onDelay} onStart={() => stopReplay(true)} onDone={() => {
-              finish();
-              returnDelayFocus.current = true;
-              setAdjusting(false);
-            }}>
-              {(!rankFinalized || alignment?.kind === 'aligned') && <div className="challenge-latency-actions">
-                {!rankFinalized && <button type="button" className="secondary-button" onClick={() => align(take)}>
-                  {t(alignment?.kind === 'aligned' ? 'rhythm.alignment.undo' : 'rhythm.alignment.apply')}
-                </button>}
-                <span role="status">{alignment?.kind === 'aligned' ? t('rhythm.alignment.applied', {
-                  ms: new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }).format(alignment.shift),
-                }) : alignment ? t(`rhythm.alignment.${alignment.kind}`) : null}</span>
-              </div>}
-            </RhythmLatencyControls>
+            role="group" aria-label={t('rhythm.tapShift')}>
+            <div className="challenge-latency-controls" data-show-direction dir="ltr">
+              <LatencyStepper value={shift} onChange={adjustShift}
+                min={initialDelay - rhythmLatencyLimit} max={initialDelay + rhythmLatencyLimit}
+                label={t('rhythm.tapShift')} sliderRef={shiftSlider} showDirection
+                direction={shift === 0 ? t('sight.latency.zero') : t(shift > 0 ? 'rhythm.latencyLater' : 'rhythm.latencyEarlier', { ms: Math.abs(shift) })}
+                displayValue={t('rhythm.milliseconds', { ms: new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }).format(shift) })}
+                stepLabels={{ decrease: t('rhythm.shiftEarlier'), increase: t('rhythm.shiftLater') }} />
+              <div className="rhythm-shift-directions" aria-hidden="true">
+                <span>← {t('rhythm.shiftEarlier')}</span><span>{t('rhythm.shiftLater')} →</span>
+              </div>
+            </div>
+            <div className="rhythm-shift-actions">
+              {!rankFinalized && <button type="button" className="secondary-button" onClick={() => align(take)}>
+                {t(alignment ? 'rhythm.alignment.undo' : 'rhythm.alignment.apply')}
+              </button>}
+              {shift !== 0 && <button type="button" className="secondary-button" onClick={() => {
+                adjustShift(0);
+                shiftSlider.current?.focus();
+              }}>{t('sight.latency.reset')}</button>}
+            </div>
+            {alignment && effectiveDelay !== alignment.delay &&
+              <p className="rhythm-shift-preview">{t('rhythm.shiftReviewOnly')}</p>}
           </div>}
-          <div className="rhythm-actions">
-            <button type="button" className="primary-button challenge-review-play" onClick={() => {
-              delayPanel.current?.interrupt();
+          <FeedbackMessage feedback={alignmentFeedback} />
+          <div className="rhythm-actions" data-adjusting={adjusting || undefined}>
+            {adjusting && <button type="button" className="primary-button" onClick={done}>{t('sight.latency.done')}</button>}
+            <button type="button" className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`} onClick={() => {
               setFailure(false);
               const answer = selectedPartPlayback(scoreDocument, voice, timeline);
               if (!answer) { setFailure(true); return; }
@@ -344,11 +383,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             {!adjusting && <button type="button" className="secondary-button" onClick={retry}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
             </button>}
-            {!adjusting && <button ref={focusDelayTrigger} type="button" className="secondary-button rhythm-adjust-button" aria-label={t('rhythm.adjustDelay')}
-              title={t('rhythm.adjustDelay')} onClick={() => {
+            {!adjusting && <button ref={focusDelayTrigger} type="button" className="secondary-button rhythm-adjust-button" aria-label={t('rhythm.tapShift')}
+              title={t('rhythm.tapShift')} onClick={() => {
                 stopReplay(true);
+                setReviewPick(previous => previous?.key === selectedPoint.key ? previous : { key: selectedPoint.key, revision: 0 });
                 setAdjusting(true);
-              }}><SlidersHorizontal size={17} aria-hidden="true" /><span>{t('rhythm.adjustDelay')}</span></button>}
+              }}><SlidersHorizontal size={17} aria-hidden="true" /><span>{t('rhythm.tapShift')}</span></button>}
           </div>
         </> : <>
           <div className="challenge-practice-controls">

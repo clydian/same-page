@@ -1,6 +1,6 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Minus, Plus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
 import { PracticeDisclosure, PracticeHelp } from '../playback/practice-setting';
 import { measureRecordingLatency } from './challenge-audio';
@@ -61,7 +61,7 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   const direction = value === 0 ? t('sight.latency.zero')
     : t(value > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(value) });
   return <div className="challenge-latency-controls" data-show-direction={showDirection || undefined}>
-    <LatencyStepper value={value} onChange={set} limit={recordingMarginMs} label={title} direction={direction}
+    <LatencyStepper value={value} onChange={set} min={-recordingMarginMs} max={recordingMarginMs} label={title} direction={direction}
       disabled={measuring} showDirection={showDirection} />
     <div className="challenge-latency-actions">
       <button type="button" className="secondary-button" disabled={audioBusy || measuring} onClick={() => void measure()}>
@@ -73,21 +73,23 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   </div>;
 }
 
-export function LatencyStepper({ value, onChange, limit, label, direction, disabled, showDirection }: {
-  value: number; onChange: (n: number) => void; limit: number; label: string; direction: string;
+export function LatencyStepper({ value, onChange, min, max, label, direction,
+  displayValue = direction, stepLabels, sliderRef, disabled, showDirection }: {
+  value: number; onChange: (n: number) => void; min: number; max: number; label: string; direction: string;
+  displayValue?: string; stepLabels?: { decrease: string; increase: string }; sliderRef?: Ref<HTMLInputElement>;
   disabled?: boolean; showDirection?: boolean;
 }) {
   const t = useMessages('practice');
   return <div className="challenge-latency-stepper" role="group" aria-label={label}>
-    <button type="button" className="icon-button" aria-label={t('sight.latency.less')}
-      disabled={disabled || value <= -limit} onClick={() => onChange(Math.max(-limit, value - latencyStepMs))}>
+    <button type="button" className="icon-button" aria-label={stepLabels?.decrease ?? t('sight.latency.less')}
+      disabled={disabled || value <= min} onClick={() => onChange(Math.max(min, value - latencyStepMs))}>
       <Minus size={16} aria-hidden="true" />
     </button>
-    {showDirection && <span className="challenge-latency-value" aria-hidden="true">{direction}</span>}
-    <input type="range" aria-label={label} aria-valuetext={direction} min={-limit} max={limit} value={value} disabled={disabled}
+    {showDirection && <span className="challenge-latency-value" aria-hidden="true">{displayValue}</span>}
+    <input ref={sliderRef} type="range" aria-label={label} aria-valuetext={direction} min={min} max={max} value={value} disabled={disabled}
       onChange={event => onChange(event.currentTarget.valueAsNumber)} />
-    <button type="button" className="icon-button" aria-label={t('sight.latency.more')}
-      disabled={disabled || value >= limit} onClick={() => onChange(Math.min(limit, value + latencyStepMs))}>
+    <button type="button" className="icon-button" aria-label={stepLabels?.increase ?? t('sight.latency.more')}
+      disabled={disabled || value >= max} onClick={() => onChange(Math.min(max, value + latencyStepMs))}>
       <Plus size={16} aria-hidden="true" />
     </button>
   </div>;

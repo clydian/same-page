@@ -52,7 +52,7 @@ function observeRhythm() {
         }
         window.rhythmEvidence.attacks.push({ context: this.contextNumber, when, duration: node.buffer.duration,
           channels: node.buffer.numberOfChannels, audible: samples.some(sample => Math.abs(sample) > .001),
-          fingerprint,
+          fingerprint, onset: samples.findIndex(sample => Math.abs(sample) > .001) / node.buffer.sampleRate,
           stamp: performanceTime + (when - contextTime) * 1000 });
         return start(when, ...args);
       };
@@ -164,7 +164,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     const detail = run.locator('.rhythm-track-detail output');
     if (!baseline) {
       await expect(live).toHaveCount(0);
-      await expect(detail).toContainText('Measure 1 · Early -0.15 beats (-75 ms)');
+      await expect(detail).toContainText('Measure 1 · Early -75 ms (-0.15 beats)');
       await expect(run.locator('.challenge-current-measure[data-rhythm-inspection="0"]')).toBeVisible();
       await expect(track.locator('.rhythm-track-difference')).toHaveCount(0);
       await expect(track.locator('[aria-pressed=true]')).toHaveCount(2);
@@ -172,7 +172,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(2);
       const lateTap = track.locator('[data-lane=you][data-status=late]');
       await lateTap.click();
-      await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ beats \(\+[\d.]+ ms\)/);
+      await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
       await expect(track.locator('[data-lane=score][data-status=late]')).toHaveAttribute('aria-pressed', 'true');
       await track.getByRole('button', { name: /^Score 5,/ }).focus();
       await expect(run.locator('.challenge-current-measure[data-rhythm-inspection="2"]')).toBeVisible();
@@ -198,28 +198,68 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       if (firstAnswer === undefined) firstAnswer = reference[0].fingerprint;
       else assert.equal(reference[0].fingerprint, firstAnswer);
       assert.ok(tapped.every(item => item.audible && Math.abs(item.duration - .012) < .00004));
-      const axisStart = await track.locator('[data-lane=score]').first().evaluate(node => parseFloat(node.style.left));
+      const targets = await track.locator('[data-lane=score]').evaluateAll(nodes => nodes.map(node => parseFloat(node.style.left)));
       const visibleTaps = await track.locator('[data-lane=you]').evaluateAll(nodes => nodes.map(node => parseFloat(node.style.left)));
+      const axisTime = position => 2 * (position - targets[0]) / (targets[1] - targets[0]);
       for (let i = 0; i < tapped.length; i++) {
-        const plotted = 8 * visibleTaps[i] / (100 - axisStart);
+        const plotted = axisTime(visibleTaps[i]) - axisTime(visibleTaps[0]);
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
-      await run.getByRole('button', { name: 'Adjust delay' }).click();
+      const shiftTrigger = run.getByRole('button', { name: 'Tap shift', exact: true });
+      await shiftTrigger.click();
       const adjustment = run.locator('.rhythm-review-adjustment');
       await expect(adjustment).toBeFocused();
       await expect(retry).toHaveCount(0);
       await expect(replay).toBeInViewport();
-      await replay.press('Enter');
-      await expect(run.getByRole('button', { name: 'Stop replay' })).toBeVisible();
-      await run.getByRole('button', { name: 'Stop replay' }).click();
-      const calibration = run.getByRole('slider', { name: 'Tap delay' });
-      await expect(calibration).toHaveValue('0');
-      await run.getByRole('button', { name: 'Increase by 10 ms' }).click();
-      await expect(calibration).toHaveValue('10');
+      await expect(adjustment.getByRole('button', { name: 'Calibrate by tapping' })).toHaveCount(0);
+      const alignmentMessage = page.getByText('Tap timing is too sparse or uneven to align.');
+      await expect(alignmentMessage).toHaveCount(0);
+      await adjustment.getByRole('button', { name: 'Align this take' }).click();
+      await expect(alignmentMessage).toBeVisible();
+      await page.getByRole('button', { name: 'Dismiss notification' }).click();
+      await expect(alignmentMessage).toHaveCount(0);
+      const slider = adjustment.getByRole('slider', { name: 'Tap shift' });
+      const reset = adjustment.getByRole('button', { name: 'Reset to zero' });
+      const xAt = lane => track.locator(`[data-lane=${lane}]`).first().evaluate(node => parseFloat(node.style.left));
+      await expect(slider).toHaveValue('0');
+      await expect(reset).toHaveCount(0);
+      await adjustment.getByRole('button', { name: 'Later', exact: true }).click();
+      await expect(slider).toHaveValue('10');
+      await expect(slider).toHaveAttribute('aria-valuetext', 'Taps 10 ms later');
+      await expect(detail).toContainText('Early -65 ms');
+      assert.ok(await xAt('you') > visibleTaps[0]);
+      await slider.press('ArrowRight');
+      await expect(slider).toHaveValue('11');
+      await slider.press('ArrowLeft');
+      await expect(slider).toHaveValue('10');
+      await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
+      await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
+      await expect(slider).toHaveValue('-10');
+      await expect(detail).toContainText('Early -85 ms');
+      assert.ok(await xAt('you') < visibleTaps[0]);
+      assert.equal(await xAt('score'), targets[0]);
+      const replayAt = async expected => {
+        const number = await page.evaluate(() => window.rhythmEvidence.contexts) + 1;
+        await replay.press('Enter');
+        const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
+        await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
+        const sounds = await scheduled();
+        const click = sounds.find(sound => sound.channels === 1), piano = sounds.find(sound => sound.channels === 2);
+        assert.ok(Math.abs((click.when - piano.when - piano.onset) * 1000 - expected) < 5);
+        await run.getByRole('button', { name: 'Stop replay' }).click();
+      };
+      await replayAt(-85);
+      await slider.fill('100');
+      await expect(detail).toContainText('+25 ms');
+      await replayAt(25);
+      await reset.click();
+      await expect(slider).toBeFocused();
+      await expect(reset).toHaveCount(0);
+      await adjustment.getByRole('button', { name: 'Later', exact: true }).click();
       await run.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(adjustment).toHaveCount(0);
       await expect(retry).toBeInViewport();
-      await expect(run.getByRole('button', { name: 'Adjust delay' })).toBeFocused();
+      await expect(shiftTrigger).toBeFocused();
     }
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');
@@ -228,9 +268,8 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await run.getByRole('button', { name: 'Start tapping' }).click();
       await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
       await expect(liveTaps).toHaveCount(0);
-      // The prior adjustment is now the locked start delay. A tap at -65 ms
-      // lands at the same corrected -75 ms mark in this new live take.
-      await at(-65, 80); await page.keyboard.press('Space');
+      // A shift used only in the previous review must not affect a new take.
+      await at(-75, 80); await page.keyboard.press('Space');
       await expect(liveTaps).toHaveCount(1);
       const adjustedPosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
       assert.ok(Math.abs(adjustedPosition - firstLivePosition) < .001);
