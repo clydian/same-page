@@ -63,7 +63,10 @@
 }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
 .rhythm-actions button { min-block-size: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; }
-.rhythm-actions .challenge-review-play { flex: 1 0 auto; }
+.rhythm-actions .challenge-review-play { flex: 1 1 0; }
+.rhythm-replay-label { display: grid; }
+.rhythm-replay-label > span { grid-area: 1 / 1; }
+.rhythm-replay-label > [data-inactive] { visibility: hidden; }
 .rhythm-summary { font-size: .87rem; }
 .rhythm-summary summary { cursor: pointer; font-weight: 700; }
 .rhythm-summary summary::marker { color: var(--brand); }

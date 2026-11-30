@@ -324,14 +324,18 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           </div>}
           <div className="rhythm-actions" data-adjusting={adjusting || undefined}>
             {adjusting && <button type="button" className="primary-button" onClick={done}>{t('sight.latency.done')}</button>}
-            <button ref={replayControl} type="button" className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`} onClick={() => {
+            <button ref={replayControl} type="button" className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`}
+              aria-label={t(playing ? 'sight.stopReplay' : 'sight.latency.listen')} onClick={() => {
               setFailure(false);
               const answer = selectedPartPlayback(scoreDocument, voice, timeline);
               if (!answer) { setFailure(true); return; }
               void toggleReplay(review, timeline.duration / take.timing.speed, playbackNotesAtSpeed(answer, take.timing.speed));
             }}>
               {playing ? <Square size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-              {t(playing ? 'sight.stopReplay' : 'sight.latency.listen')}
+              <span className="rhythm-replay-label" aria-hidden="true">
+                <span data-inactive={playing || undefined}>{t('sight.latency.listen')}</span>
+                <span data-inactive={!playing || undefined}>{t('sight.stopReplay')}</span>
+              </span>
             </button>
             {!adjusting && <button type="button" className="secondary-button" onClick={retry}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
