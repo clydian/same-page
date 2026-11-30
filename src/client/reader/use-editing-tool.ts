@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { AnnotationTool } from "../annotations/annotation-overlay";
+import { shapeTools } from "../annotations/shape-tools";
 
 export const entryToolModes = ["text", "ink", "highlighter", "last"] as const;
 export type EntryToolMode = typeof entryToolModes[number];
-const rememberedTools = ["select", "text", "ink", "highlighter", "rectangle", "ellipse"] as const satisfies readonly AnnotationTool[];
+const rememberedTools = ["select", "text", "ink", "highlighter", ...shapeTools] as const satisfies readonly AnnotationTool[];
 
 function readPreferences(owner: string) {
   try {

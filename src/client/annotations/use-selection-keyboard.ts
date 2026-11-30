@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import type { AnnotationPayload } from "../../shared/annotations";
+import { translateAnnotation } from "./object-movement";
 import type { AnnotationEditor } from "./annotation-editor";
 import type { SelectedObjectAdjustment } from "./selected-object-adjustment";
 
@@ -42,7 +42,7 @@ export function useSelectionKeyboard(options: {
         event.preventDefault();
         keys.add(event.key);
         const step = event.shiftKey ? 10 : 1;
-        adjustment.change("keyboard", payload => translate(payload,
+        adjustment.change("keyboard", payload => translateAnnotation(payload,
           (event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0) / bounds.width,
           (event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0) / bounds.height));
       } else if (["Escape", "Enter", "Delete", "Backspace"].includes(event.key)) {
@@ -67,12 +67,4 @@ export function useSelectionKeyboard(options: {
       window.removeEventListener("blur", settle); document.removeEventListener("pointerdown", settle, true);
     };
   }, [editor, adjustment, enabled, layerId, root]);
-}
-
-function translate(payload: AnnotationPayload, dx: number, dy: number): AnnotationPayload {
-  const xs = payload.kind === "ink" ? payload.points.map(point => point.x) : [payload.x, payload.x + (payload.kind === "shape" ? payload.width : 0)];
-  const ys = payload.kind === "ink" ? payload.points.map(point => point.y) : [payload.y, payload.y + (payload.kind === "shape" ? payload.height : 0)];
-  dx = Math.max(-xs.reduce((minimum, value) => Math.min(minimum, value), Infinity), Math.min(1 - xs.reduce((maximum, value) => Math.max(maximum, value), -Infinity), dx));
-  dy = Math.max(-ys.reduce((minimum, value) => Math.min(minimum, value), Infinity), Math.min(1 - ys.reduce((maximum, value) => Math.max(maximum, value), -Infinity), dy));
-  return payload.kind === "ink" ? { ...payload, points: payload.points.map(point => ({ ...point, x: point.x + dx, y: point.y + dy })) } : { ...payload, x: payload.x + dx, y: payload.y + dy };
 }

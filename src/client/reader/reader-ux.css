@@ -249,15 +249,15 @@
   .reader-shell .annotation-controls > .annotation-toolbar-color { grid-column: 2; grid-row: 1; width: 44px; height: 44px; }
   .reader-shell .annotation-history-controls { grid-column: 3; grid-row: 1; }
   .reader-shell .annotation-drawing-tools { grid-column: 1 / -1; grid-row: 2; container: annotation-tools / inline-size; --tool-label-overhang: 8px; }
-  .reader-shell .annotation-drawing-tools .segmented-control { width: 100%; display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); }
+  .reader-shell .annotation-drawing-tools .segmented-control { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); }
   .reader-shell .annotation-drawing-tools .annotation-tool-button { width: 100%; min-width: 44px; height: 44px; padding: 0; margin-left: 0; }
   .annotation-tool-button:first-child .annotation-tool-name { left: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
   .annotation-tool-button:last-child .annotation-tool-name { left: auto; right: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
 }
-@container annotation-tools (width < 308px) {
-  .reader-shell .annotation-drawing-tools .segmented-control { grid-template-columns: repeat(4, minmax(44px, 1fr)); }
-  .annotation-tool-button:nth-child(4) .annotation-tool-name { left: auto; right: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
-  .annotation-tool-button:nth-child(5) .annotation-tool-name { left: calc(-1 * var(--tool-label-overhang, 0px)); right: auto; transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
+@container annotation-tools (width < 264px) {
+  .reader-shell .annotation-drawing-tools .segmented-control { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
+  .annotation-tool-button:nth-child(3) .annotation-tool-name { left: auto; right: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
+  .annotation-tool-button:nth-child(4) .annotation-tool-name { left: calc(-1 * var(--tool-label-overhang, 0px)); right: auto; transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
 }
 
 
@@ -279,6 +279,13 @@
 .personal-layer-more { min-width: 44px; min-height: 44px; }
 
 .annotation-style-popover { width: 288px; max-width: calc(100vw - 24px); padding: 18px; background: var(--ui-surface, #fffefa); color: var(--ui-accent, #203b3b); border: 1px solid var(--ui-line, #d7dfda); border-radius: 18px; box-shadow: 0 10px 36px #173b3b26; }
+.annotation-shape-picker { box-sizing: border-box; width: 280px; padding: 8px; overflow: auto; }
+.annotation-shape-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; outline: none; }
+.annotation-shape-option { display: flex; align-items: center; gap: 8px; min-height: 44px; border-radius: .65rem; padding: 5px 8px; font-size: 13px; line-height: 1.25; cursor: pointer; }
+.annotation-shape-option svg { flex: none; }
+.annotation-shape-option span { min-width: 0; overflow-wrap: anywhere; }
+.annotation-shape-option[data-focused], .annotation-shape-option[data-hovered] { background: var(--ui-soft, #dce9df); }
+.annotation-shape-option[data-focus-visible] { outline: 2px solid currentColor; outline-offset: -2px; }
 .annotation-style-popover h2 { margin: 0; font-size: 16px; }
 .annotation-style-popover p { margin: 8px 0 18px; color: var(--ui-muted, #62716c); font-size: 12px; line-height: 1.6; }
 .annotation-settings-popover { box-sizing: border-box; }
@@ -479,7 +486,7 @@
 /* Icons and hit targets do not move when the current tool name appears. */
 .reader-shell .annotation-tool-button { position: relative; display: inline-grid; place-items: center; }
 .reader-shell .annotation-tool-button > svg { transform: translateY(-3px); }
-.reader-shell .annotation-tool-button[aria-pressed="true"] { color: var(--ui-accent, #174d38); background: var(--ui-soft, #dce9df); box-shadow: inset 0 0 0 1px #799584; }
+.reader-shell .annotation-tool-button[aria-pressed="true"], .annotation-shape-option[data-selected] { color: var(--ui-accent, #174d38); background: var(--ui-soft, #dce9df); box-shadow: inset 0 0 0 1px #799584; }
 .annotation-tool-name { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); width: max-content; max-width: calc(100% + 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; text-align: center; font-size: 10px; line-height: 1.1; }
 
 .reader-page-grid__paper .pdf-page-canvas { box-shadow: none; }

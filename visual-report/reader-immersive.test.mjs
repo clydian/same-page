@@ -251,7 +251,8 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
   const page = await openMemberReader(browser, { width: 834, height: 1000 });
   await showReaderChrome(page);
   await page.getByRole('button', { name: '编辑', exact: true }).click();
-  await page.getByRole('button', { name: '矩形', exact: true }).click();
+  await page.getByRole('button', { name: '形状', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: '矩形', exact: true }).click();
   const overlay = page.locator('.annotation-overlay[data-editing] > svg');
   const box = await overlay.boundingBox();
   await page.mouse.move(box.x + box.width * .3, box.y + box.height * .3);

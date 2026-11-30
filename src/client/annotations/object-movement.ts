@@ -2,31 +2,30 @@ import { MAX_TEXT_FONT_SCALE, MIN_TEXT_FONT_SCALE, type AnnotationPayload } from
 import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { AnnotationEditor } from "./annotation-editor";
 
-export type MovablePayload = Extract<AnnotationPayload, { kind: "text" | "shape" }>;
 type PointerSample = { pointerId: number; clientX: number; clientY: number };
 type Bounds = { width: number; height: number };
 type DeleteBounds = Bounds & { left: number; top: number };
-type ObjectTarget = { id: string; layerId: string; payload: MovablePayload };
+type ObjectTarget = { id: string; layerId: string; payload: AnnotationPayload };
 const OBJECT_DRAG_THRESHOLD_PX = 6;
 
 interface ObjectTransformState {
   id: string;
   layerId: string;
-  payload: MovablePayload;
-  preview: MovablePayload;
+  payload: AnnotationPayload;
+  preview: AnnotationPayload;
   pointers: Map<number, { startX: number; startY: number; x: number; y: number }>;
   pinch: {
     distance: number;
     centerX: number;
     centerY: number;
-    payload: MovablePayload;
+    payload: AnnotationPayload;
   } | null;
   moved: boolean;
 }
 
 interface MovementSnapshot {
   annotations: LocalAnnotationRecord[];
-  preview: { id: string; payload: MovablePayload } | null;
+  preview: { id: string; payload: AnnotationPayload } | null;
   transforming: boolean;
   deleteActive: boolean;
 }
@@ -56,6 +55,8 @@ export class ObjectMovement {
     };
   };
   get engaged() { return this.active !== null; }
+  // Ink drags translate one object. Two fingers continue to navigate the score.
+  get blocksPageGestures() { return this.active !== null && this.active.payload.kind !== "ink"; }
   owns(pointerId: number) { return this.active?.pointers.has(pointerId) ?? false; }
 
   // Called after a local query update. A query may skip a whole drag
@@ -91,7 +92,7 @@ export class ObjectMovement {
     pointer.x = sample.clientX;
     pointer.y = sample.clientY;
 
-    let next: MovablePayload;
+    let next: AnnotationPayload;
     const entries = [...transform.pointers.values()];
     if (entries.length >= 2 && transform.pinch) {
       const [first, second] = entries;
@@ -99,11 +100,10 @@ export class ObjectMovement {
       const centerY = (first.y + second.y) / 2;
       const distance = Math.max(1, Math.hypot(second.x - first.x, second.y - first.y));
       const base = transform.pinch.payload;
+      if (base.kind === "ink") return;
       const scale = distance / transform.pinch.distance;
       next = {
         ...base,
-        x: transform.pinch.payload.x + (centerX - transform.pinch.centerX) / bounds.width,
-        y: transform.pinch.payload.y + (centerY - transform.pinch.centerY) / bounds.height,
         ...(base.kind === "text" ? {
           fontScale: clampRange(base.fontScale * scale, MIN_TEXT_FONT_SCALE, MAX_TEXT_FONT_SCALE),
         } : {
@@ -111,24 +111,18 @@ export class ObjectMovement {
           height: Math.min(1, base.height * scale),
         }),
       };
+      next = translateAnnotation(next, (centerX - transform.pinch.centerX) / bounds.width, (centerY - transform.pinch.centerY) / bounds.height);
       transform.moved = true;
     } else {
       const distance = Math.hypot(pointer.x - pointer.startX, pointer.y - pointer.startY);
       if (!transform.moved && distance <= OBJECT_DRAG_THRESHOLD_PX) return;
       transform.moved = true;
-      next = {
-        ...transform.preview,
-        x: transform.preview.x + (pointer.x - pointer.startX) / bounds.width,
-        y: transform.preview.y + (pointer.y - pointer.startY) / bounds.height,
-      };
+      next = translateAnnotation(transform.preview, (pointer.x - pointer.startX) / bounds.width, (pointer.y - pointer.startY) / bounds.height);
       pointer.startX = pointer.x;
       pointer.startY = pointer.y;
     }
 
-    const clamped = next.kind === "text"
-      ? { ...next, x: clamp(next.x), y: clamp(next.y) }
-      : { ...next, x: clampRange(next.x, 0, 1 - next.width), y: clampRange(next.y, 0, 1 - next.height) };
-    transform.preview = clamped;
+    transform.preview = next;
     const centerX = entries.reduce((total, entry) => total + entry.x, 0) / entries.length;
     const centerY = entries.reduce((total, entry) => total + entry.y, 0) / entries.length;
     this.deleteActive = deleteBounds
@@ -200,5 +194,16 @@ export class ObjectMovement {
   }
 }
 
-function clamp(value: number) { return clampRange(value, 0, 1); }
+export function translateAnnotation(payload: AnnotationPayload, dx: number, dy: number): AnnotationPayload {
+  if (payload.kind === "ink") {
+    const xs = payload.points.map(point => point.x);
+    const ys = payload.points.map(point => point.y);
+    dx = clampRange(dx, -Math.min(...xs), 1 - Math.max(...xs));
+    dy = clampRange(dy, -Math.min(...ys), 1 - Math.max(...ys));
+    return { ...payload, points: payload.points.map(point => ({ ...point, x: point.x + dx, y: point.y + dy })) };
+  }
+  const width = payload.kind === "shape" ? payload.width : 0;
+  const height = payload.kind === "shape" ? payload.height : 0;
+  return { ...payload, x: clampRange(payload.x + dx, 0, 1 - width), y: clampRange(payload.y + dy, 0, 1 - height) };
+}
 function clampRange(value: number, minimum: number, maximum: number) { return Math.min(maximum, Math.max(minimum, value)); }
