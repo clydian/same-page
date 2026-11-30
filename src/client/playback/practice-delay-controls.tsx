@@ -1,7 +1,8 @@
 import { Minus, Plus } from 'lucide-react';
 import type { Ref } from 'react';
 import { useMessages } from '../../i18n';
-import { latencyStepMs } from './practice-delay';
+
+const latencyStepMs = 10;
 
 export function LatencyStepper({ value, onChange, min, max, label, direction,
   displayValue = direction, stepLabels, sliderRef, disabled, showDirection }: {

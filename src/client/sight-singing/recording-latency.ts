@@ -1,6 +1,9 @@
-import { numericPracticeDelay } from '../playback/practice-delay.ts';
-
 export const recordingMarginMs = 700;
+
+export function numericPracticeDelay(value: unknown, limit: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(-limit, Math.min(limit, Math.round(value)));
+}
 
 export function recordingLatency(value: unknown) {
   return numericPracticeDelay(value, recordingMarginMs);

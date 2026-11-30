@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { rhythmLatencyLimit } from '../../shared/rhythm-results';
-import { numericPracticeDelay } from '../playback/practice-delay';
+import { numericPracticeDelay } from '../sight-singing/recording-latency';
 
 export type RhythmDelayMode = 'auto' | 'fixed';
 
