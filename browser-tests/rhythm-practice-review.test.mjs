@@ -195,13 +195,24 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     } else await track.locator('[data-lane=score][data-status=early]').focus();
     if (evidence) await page.screenshot({ path: `${evidence}/${name}.png`, animations: 'disabled' });
     const replay = run.getByRole('button', { name: 'Replay', exact: true });
+    const stopReplay = run.getByRole('button', { name: 'Stop replay', exact: true });
+    const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+    const noticeSlot = () => run.locator('.rhythm-adjust-button').evaluate(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { x, y, width, height };
+    });
     const retry = run.getByRole('button', { name: 'Try again', exact: true });
     assert.ok((await retry.boundingBox()).y + (await retry.boundingBox()).height <= descriptor.viewport.height);
+    if (!baseline) await expect(shiftTrigger).toBeVisible();
+    const idleSlot = baseline ? undefined : await noticeSlot();
     await replay.click();
     await expect(track.locator('.rhythm-track-cursor')).toBeVisible();
     await expect(run.locator('.challenge-score-cursor')).toBeVisible();
     if (evidence && !baseline) await page.screenshot({ path: `${evidence}/${name}-replay.png`, animations: 'disabled' });
     if (!baseline) {
+      await expect(stopReplay).toBeVisible();
+      await expect(shiftTrigger).toHaveCount(0);
+      assert.deepEqual(await noticeSlot(), idleSlot);
       // The answer is streamed score audio. Only the user's taps are short
       // samples, leaning on the same timeline even before the first note.
       await expect.poll(() => page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2 && item.channels === 1).length), { timeout: 10_000 }).toBe(7);
@@ -220,7 +231,13 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         const plotted = axisTime(visibleTaps[i]) - axisTime(visibleTaps[0]);
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
-      const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+      // Let this replay reach the end, then exercise a manual stop as well.
+      await expect(replay).toBeVisible({ timeout: 12_000 });
+      await expect(shiftTrigger).toBeVisible();
+      await replay.click();
+      await expect(shiftTrigger).toHaveCount(0);
+      await stopReplay.click();
+      await expect(shiftTrigger).toBeVisible();
       await shiftTrigger.click();
       const adjustment = run.locator('.rhythm-review-adjustment');
       await expect(adjustment).toBeFocused();
@@ -247,14 +264,22 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       assert.ok(await xAt('you') < visibleTaps[0]);
       assert.equal(await xAt('score'), targets[0]);
       const replayAt = async expected => {
+        const value = await slider.inputValue();
+        const help = adjustment.getByText('Manual shift affects review only');
+        await expect(help).toBeVisible();
         const number = await page.evaluate(() => window.rhythmEvidence.contexts) + 1;
         await replay.press('Enter');
+        await expect(help).toBeHidden();
+        await expect(adjustment).toBeVisible();
+        await expect(slider).toHaveValue(value);
         const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
         await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
         const sounds = await scheduled();
         const click = sounds.find(sound => sound.channels === 1), piano = sounds.find(sound => sound.channels === 2);
         assert.ok(Math.abs((click.when - piano.when - piano.onset) * 1000 - expected) < 5);
-        await run.getByRole('button', { name: 'Stop replay' }).click();
+        await stopReplay.click();
+        await expect(help).toBeVisible();
+        await expect(slider).toHaveValue(value);
       };
       await replayAt(-85);
       await slider.fill('100');

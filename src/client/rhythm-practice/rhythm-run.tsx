@@ -56,6 +56,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [manualShift, setManualShift] = useState<number>();
   const [adjusting, setAdjusting] = useState(false);
   const shiftSlider = useRef<HTMLInputElement>(null);
+  const replayControl = useRef<HTMLButtonElement>(null);
   const returnDelayFocus = useRef(false);
   const focusDelayTrigger = useCallback((button: HTMLButtonElement | null) => {
     if (!button || !returnDelayFocus.current) return;
@@ -254,7 +255,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     setView(ready);
   };
   const done = () => {
-    returnDelayFocus.current = true;
+    if (playing) replayControl.current?.focus({ preventScroll: true });
+    else returnDelayFocus.current = true;
     setAdjusting(false);
   };
   const cancel = () => { stop(); setView(ready); };
@@ -263,11 +265,11 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     event.preventDefault(); // Keep the current keyboard focus where the user placed it.
     capture(event.timeStamp);
   };
-  return <section className="challenge-run rhythm-run" data-phase={phase}>
+  return <section className="challenge-run rhythm-run" data-phase={phase} data-replay-active={playing || undefined}>
     {review && <div className="rhythm-result-heading">
       <strong>{t('sight.takeScore', { score: formatScore(review.points) })}</strong>
       <span>{t('rhythm.result', { hits: review.counts.onTime, total: timeline.targets.length })}</span>
-      {take?.aligned && shift === defaultShift && <span>{t('rhythm.autoAligned')}</span>}
+      {take?.aligned && shift === defaultShift && <span className="rhythm-delay-notice">{t('rhythm.autoAligned')}</span>}
       {deviations.some(status => review.counts[status] > 0) && <ul className="rhythm-counts" role="list">
         {deviations.filter(status => review.counts[status] > 0).map(status =>
           <li key={status} data-status={status}><i className="rhythm-glyph" aria-hidden="true" />{t(`rhythm.${status}`)} <b>{review.counts[status]}</b></li>)}
@@ -317,12 +319,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
                 setManualShift(undefined);
                 shiftSlider.current?.focus();
               }}>{t(take.aligned ? 'rhythm.restoreAuto' : 'sight.latency.reset')}</button>
-              <small className="rhythm-shift-preview">{t('rhythm.shiftReviewOnly')}</small>
+              <small className="rhythm-shift-preview rhythm-delay-notice">{t('rhythm.shiftReviewOnly')}</small>
             </div>}
           </div>}
           <div className="rhythm-actions" data-adjusting={adjusting || undefined}>
             {adjusting && <button type="button" className="primary-button" onClick={done}>{t('sight.latency.done')}</button>}
-            <button type="button" className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`} onClick={() => {
+            <button ref={replayControl} type="button" className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`} onClick={() => {
               setFailure(false);
               const answer = selectedPartPlayback(scoreDocument, voice, timeline);
               if (!answer) { setFailure(true); return; }
@@ -334,7 +336,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             {!adjusting && <button type="button" className="secondary-button" onClick={retry}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
             </button>}
-            {!adjusting && <button ref={focusDelayTrigger} type="button" className="secondary-button rhythm-adjust-button" aria-label={t('sight.latency.problem')}
+            {!adjusting && <button ref={focusDelayTrigger} type="button" className="secondary-button rhythm-adjust-button rhythm-delay-notice" aria-label={t('sight.latency.problem')}
               title={t('sight.latency.problem')} onClick={() => {
                 stopReplay(true);
                 setReviewPick(previous => previous?.key === selectedPoint.key ? previous : { key: selectedPoint.key, revision: 0 });
