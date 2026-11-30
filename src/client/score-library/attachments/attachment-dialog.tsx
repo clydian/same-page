@@ -1,6 +1,6 @@
 import { useAppLocale, useMessages } from "../../../i18n";
 import { AttachmentModule } from "./attachment-module";
-import { AttachmentShell } from "./attachment-shell";
+import { AttachmentConnectionFeedback, AttachmentShell } from "./attachment-shell";
 import MarkdownAttachment from "./markdown-attachment";
 import { LoadingStatus } from "../../components/loading-status";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -84,7 +84,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
   const uploadLabel = { audio: t("audio"), musicxml: t("attachmentPlayableSheetMusic"), pdf: "PDF", markdown: t("attachmentDocumentationMd") }[uploadKind];
   const title = attachmentActionTitle(action, attachment, uploadKind, locale);
   return <AttachmentShell title={title} subtitle={scoreDisplayName(score.fileName)} dirty={dirty && !mutation.saved} busy={mutation.pending} blocked={mutation.blocked} save={save} onClose={onClose} onBack={onBack} message={validation ?? mutation.message}>
-    {!writable && <p className="attachment-help" role="status">{t("attachmentConnectionHasNotBeen")}</p>}
+    <AttachmentConnectionFeedback writable={writable} />
     <Form className="entry-form attachment-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       {action === "upload" && <>
         {uploadKind === "markdown" && !file && <><Button className="attachment-compose" onPress={onCompose}><Pencil size={18} />{t("attachmentWriteDirectly")}</Button><p className="attachment-or">{t("attachmentUploadExistingDocuments")}</p></>}
