@@ -49,13 +49,15 @@ export function schedulePracticeClick(context: AudioContext, buffer: AudioBuffer
   pulse.start(time);
 }
 
-export function schedulePracticeClicks(context: AudioContext, buffers: AudioBuffer[], start: number, clicks: PracticeClick[], output: AudioNode = context.destination) {
+export function schedulePracticeClicks(context: AudioContext, buffers: AudioBuffer[], start: number, clicks: PracticeClick[],
+  output: AudioNode = context.destination, { skipExpired = false } = {}) {
   let next = 0;
   const schedule = () => {
     const until = context.currentTime + .75;
     while (next < clicks.length && start + clicks[next].time < until) {
       const { time, accent } = clicks[next++];
-      schedulePracticeClick(context, buffers[accent], start + time, output);
+      const when = start + time;
+      if (!skipExpired || when >= context.currentTime) schedulePracticeClick(context, buffers[accent], when, output);
     }
     if (next === clicks.length) clearInterval(timer);
   };

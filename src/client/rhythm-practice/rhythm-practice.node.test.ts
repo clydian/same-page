@@ -1,9 +1,9 @@
 import { ACOUSTIC_PIANO } from '@same-page/player/timbre-profile';
 import { readFileSync } from 'node:fs';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createPracticePartAudio } from '../sight-singing/choir-backing';
 import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback } from '../sight-singing/melody';
-import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
+import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples, scheduleRhythmReplayTaps } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { alignRhythmTake } from './take-alignment';
 import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
@@ -217,6 +217,38 @@ it('rejects short, sparse, drifting and ambiguous alignment, and reports range w
   expect(evaluate(grid, Array(8).fill(60), 250)).toEqual({ kind: 'outOfRange' });
   expect(evaluate(grid, Array(8).fill(-60), -250)).toEqual({ kind: 'outOfRange' });
   expect(evaluate(grid, Array(8).fill(0))).toEqual({ kind: 'unneeded' });
+});
+
+it('schedules all taps at the cap and skips only expired taps at a late refill above the cap', () => {
+  vi.useFakeTimers();
+  try {
+    let clock = 40;
+    const scheduled: number[] = [];
+    const context = {
+      get currentTime() { return clock; },
+      destination: {},
+      createBufferSource: () => ({ connect() {}, start(time: number) { scheduled.push(time); } }),
+    } as unknown as AudioContext;
+    const buffer = {} as AudioBuffer;
+    const start = 40.125;
+    const taps = Array.from({ length: 257 }, (_, index) => ({ time: index * .125, accent: 0 as const }));
+    const times = taps.map(({ time }) => start + time);
+
+    scheduleRhythmReplayTaps(context, buffer, start, taps.slice(0, 256));
+    expect(scheduled.splice(0)).toEqual(times.slice(0, 256));
+    expect(vi.getTimerCount()).toBe(0);
+
+    const stop = scheduleRhythmReplayTaps(context, buffer, start, taps);
+    expect(scheduled.splice(0)).toEqual(times.slice(0, 5));
+    clock = 41.5;
+    vi.advanceTimersByTime(200);
+    expect(scheduled.splice(0)).toEqual(times.slice(11, 17));
+    stop?.();
+    expect(vi.getTimerCount()).toBe(0);
+    clock = 42.5;
+    vi.advanceTimersByTime(200);
+    expect(scheduled).toEqual([]);
+  } finally { vi.useRealTimers(); }
 });
 
 it('projects the chosen part and keeps piano pitches and rests when replayed alongside taps', () => {

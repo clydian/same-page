@@ -1,11 +1,10 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { ACOUSTIC_PIANO } from '@same-page/player/timbre-profile';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { schedulePracticeClicks } from '../playback/practice-metronome';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { createPracticePartAudio, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import type { PlaybackNote } from '../sight-singing/melody';
-import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
+import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples, scheduleRhythmReplayTaps } from './replay-sound';
 import { rhythmElapsed, type RhythmScore } from './scoring';
 
 export function audioClockOrigin(context: AudioContext, startAt: number) {
@@ -78,7 +77,7 @@ export function useRhythmReplay(onError: () => void) {
       const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, ACOUSTIC_PIANO) : null;
       const startAt = context.currentTime + .12;
       const origin = audioClockOrigin(context, startAt);
-      replay.stopClicks = schedulePracticeClicks(context, [reviewClick(context)], startAt, rhythmReplayEvents(score, from));
+      replay.stopClicks = scheduleRhythmReplayTaps(context, reviewClick(context), startAt, rhythmReplayEvents(score, from));
       if (answer) replay.stopAnswer = scheduleChoirBacking(context, answer, startAt, context.destination, () => { stop(); onError(); });
       if (active.current !== replay) return;
       context.addEventListener('statechange', () => {
