@@ -9,6 +9,18 @@ const workerMessages = {
   DocException: "document-error",
   StartRenderPage: "page-render-started",
 };
+const workerRequests = {
+  configure: "worker-configured",
+  GetDocRequest: "document-requested",
+  Ready: "document-transport-ready",
+  GetPage: "page-metadata-requested",
+  GetOperatorList: "page-render-requested",
+};
+const readerMilestones = [
+  "pdf-task-start", "pdf-document-resolved", "pdf-version-mismatch",
+  "pdf-score-confirmed:missing", "pdf-score-confirmed:match", "pdf-score-confirmed:mismatch",
+  "pdf-local-check-started", "pdf-document-published", "first-canvas-visible",
+];
 
 export async function recordPdfLoadEvidence(context) {
   const events = [];
@@ -39,15 +51,20 @@ export async function recordPdfLoadEvidence(context) {
   context.on("response", response);
   context.on("requestfinished", finished);
   context.on("requestfailed", failed);
-  const browserEvents = new Set(["document", "worker-created", "worker-configured", "document-requested", "document-transport-ready",
-    "worker-error", "worker-terminated", ...Object.values(workerMessages)]);
+  const browserEvents = new Set(["document", "worker-created", "worker-error", "worker-terminated",
+    ...Object.values(workerMessages), ...Object.values(workerRequests), ...readerMilestones]);
   await context.exposeBinding("__samePagePdfEvidence", (_source, event, worker) => {
     // Copy only fixed vocabulary, even if a page calls the binding directly.
     if (browserEvents.has(event)) add({ event, ...(Number.isSafeInteger(worker) && worker > 0 ? { worker } : {}) });
   });
-  await context.addInitScript(messages => {
+  await context.addInitScript(({ messages, requests, milestones }) => {
     const record = (event, worker) => { void window.__samePagePdfEvidence(event, worker).catch(() => {}); };
     record("document");
+    const knownMilestones = new Set(milestones);
+    window.addEventListener("same-page:loading-performance", event => {
+      const name = event.detail?.name;
+      if (knownMilestones.has(name)) record(name);
+    });
     let nextWorker = 0;
     const OriginalWorker = window.Worker;
     window.Worker = class extends OriginalWorker {
@@ -64,16 +81,15 @@ export async function recordPdfLoadEvidence(context) {
         this.addEventListener("error", () => record("worker-error", worker));
         const post = this.postMessage.bind(this);
         this.postMessage = (message, ...args) => {
-          if (message?.action === "configure") record("worker-configured", worker);
-          if (message?.action === "GetDocRequest") record("document-requested", worker);
-          if (message?.action === "Ready") record("document-transport-ready", worker);
+          const action = message?.action;
+          if (typeof action === "string" && Object.hasOwn(requests, action)) record(requests[action], worker);
           return post(message, ...args);
         };
         const terminate = this.terminate.bind(this);
         this.terminate = () => { record("worker-terminated", worker); return terminate(); };
       }
     };
-  }, workerMessages);
+  }, { messages: workerMessages, requests: workerRequests, milestones: readerMilestones });
   return {
     events,
     mark,

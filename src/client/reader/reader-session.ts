@@ -259,6 +259,7 @@ export class ReaderSession {
       this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, cloudState: "active", ...(this.pdfFailed ? {} : { error: null }) });
       if (this.state.document && this.opening.getSnapshot().phase === "score") this.loadingPhase("page");
       const confirmation = confirmReaderDocumentVersion({ ...this.workspace, sourceKind: "cloud", versionId: this.confirmedVersion });
+      markLoadingJourneyMilestone("open-score", `pdf-score-confirmed:${confirmation}`);
       if (!this.localSettled && !this.localPriorityExpired) {
         // Inspect the verified local copy before starting a competing cloud PDF.
       } else if (this.source?.kind === "offline" && this.source?.versionId === this.confirmedVersion) {
@@ -323,19 +324,24 @@ export class ReaderSession {
     this.lease = lease;
     void lease.promise.then(async (document) => {
       if (this.disposed || generation !== this.generation) return;
+      markLoadingJourneyMilestone("open-score", "pdf-local-check-started");
       this.loadingPhase("local-check");
       if (!await this.confirmLocalState(generation) || generation !== this.generation) return;
       this.displayPrepared = true;
       this.loadingPhase(this.state.score ? "page" : "score");
       this.publish({ document, status: "ready", displayMessage: null });
+      markLoadingJourneyMilestone("open-score", "pdf-document-published");
       this.resolveFailure();
       this.prepareAutomaticOfflineCopy();
     }).catch((error) => {
       if (this.disposed || generation !== this.generation) return;
       recordFailure({ operation: "pdf", category: pdfFailureCategory(error), stage: "decode", pdfReason: pdfFailureReason(error), engineVersion: pdfEngineVersion, opening: readerOpeningFacts(this.opening.getSnapshot()) });
-      if (error instanceof ReaderDocumentVersionMismatchError && source.kind === "cloud" && source.versionId !== error.expectedVersionId) {
-        this.openSource({ kind: "cloud", versionId: error.expectedVersionId });
-        return;
+      if (error instanceof ReaderDocumentVersionMismatchError) {
+        markLoadingJourneyMilestone("open-score", "pdf-version-mismatch");
+        if (source.kind === "cloud" && source.versionId !== error.expectedVersionId) {
+          this.openSource({ kind: "cloud", versionId: error.expectedVersionId });
+          return;
+        }
       }
       if (this.restoreDisplay()) return;
       this.pdfFailed = true;
