@@ -1,16 +1,30 @@
 import { useState } from 'react';
 import { rhythmLatencyLimit } from '../../shared/rhythm-results';
+import { numericPracticeDelay } from '../playback/practice-delay';
+
+export type RhythmDelayMode = 'auto' | 'fixed';
 
 export function useRhythmLatency(userId: string) {
   const key = `same-page:rhythm-latency:v1:${userId}`;
+  const modeKey = `same-page:rhythm-latency-mode:v1:${userId}`;
   const [value, setValue] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(key));
-      return Number.isFinite(saved) ? Math.max(-rhythmLatencyLimit, Math.min(rhythmLatencyLimit, Math.round(saved))) : 0;
-    } catch { return 0; }
+    try { return numericPracticeDelay(Number(localStorage.getItem(key)), rhythmLatencyLimit); }
+    catch { return 0; }
   });
-  return [value, (next: number) => {
-    setValue(next);
-    try { localStorage.setItem(key, String(next)); } catch { /* Practice still works without storage. */ }
-  }] as const;
+  const [mode, setMode] = useState<RhythmDelayMode>(() => {
+    try { return localStorage.getItem(modeKey) === 'fixed' ? 'fixed' : 'auto'; }
+    catch { return 'auto'; }
+  });
+  return {
+    value, mode,
+    setValue(next: number) {
+      const saved = numericPracticeDelay(next, rhythmLatencyLimit);
+      setValue(saved);
+      try { localStorage.setItem(key, String(saved)); } catch { /* Practice still works without storage. */ }
+    },
+    setMode(next: RhythmDelayMode) {
+      setMode(next);
+      try { localStorage.setItem(modeKey, next); } catch { /* Practice still works without storage. */ }
+    },
+  };
 }

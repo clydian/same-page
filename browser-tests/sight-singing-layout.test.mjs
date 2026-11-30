@@ -244,7 +244,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   const align = page.getByRole('button', { name: '有延迟？', exact: true });
   const listen = page.getByRole('button', { name: '回听', exact: true });
   await align.click();
-  const panel = page.getByRole('group', { name: '调整回放延迟', exact: true });
+  const panel = page.getByRole('group', { name: '调整延迟', exact: true });
   await expect(panel.getByRole('heading')).toBeFocused();
   await expect(align).toHaveCount(0);
   await expect(page.getByRole('button', { name: '再试一次', exact: true })).toHaveCount(0);

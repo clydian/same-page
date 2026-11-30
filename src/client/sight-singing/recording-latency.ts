@@ -1,9 +1,9 @@
+import { numericPracticeDelay } from '../playback/practice-delay.ts';
+
 export const recordingMarginMs = 700;
-export const latencyStepMs = 10;
 
 export function recordingLatency(value: unknown) {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
-  return Math.max(-recordingMarginMs, Math.min(recordingMarginMs, Math.round(value)));
+  return numericPracticeDelay(value, recordingMarginMs);
 }
 
 // A short swept tone is easier to distinguish from room noise or a steady hum.

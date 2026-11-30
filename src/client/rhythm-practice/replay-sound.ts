@@ -12,10 +12,10 @@ export function rhythmReplayNotes(notes: PlaybackNote[], from: number) {
 }
 
 /** A dry transient has finished before two taps 15 ms apart begin to overlap. */
-export function rhythmReplaySamples(rate: number, reference: boolean) {
+export function rhythmReplaySamples(rate: number) {
   const duration = .012;
   const output = new Float32Array(Math.round(rate * duration));
-  const [fundamental, overtone, mix] = reference ? [1320, 2540, .34] : [2250, 4250, .23];
+  const [fundamental, overtone, mix] = [2250, 4250, .23];
   let squared = 0;
   for (let index = 0; index < output.length; index++) {
     const time = index / rate, phase = 2 * Math.PI * time;

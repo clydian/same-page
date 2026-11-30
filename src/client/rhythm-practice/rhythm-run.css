@@ -32,6 +32,8 @@
   inline-size: 14px; block-size: 12px;
 }
 .rhythm-score-marks .rhythm-glyph { scale: .76; }
+.rhythm-score-marks [data-status='onTime'] { --rhythm-ink: var(--score-in-tune); }
+.rhythm-score-marks :is([data-status='early'], [data-status='late'], [data-status='missed']) { --rhythm-ink: var(--score-wrong); }
 .rhythm-score-marks [data-selected='true'] { z-index: 1; border-radius: 4px; outline: 1.5px solid var(--brand); background: var(--score-paper); }
 .rhythm-controls {
   flex: none; display: grid; gap: .35rem; border-block-start: 1px solid var(--line);
@@ -128,13 +130,8 @@
 .rhythm-shift-actions button { min-block-size: 44px; padding: .25rem .65rem; font-size: .85rem; }
 .rhythm-shift-preview { color: var(--muted); font-size: .78rem; text-align: center; }
 .rhythm-actions[data-adjusting] > button { flex: 1 1 0; }
-.rhythm-calibration { display: grid; gap: .4rem; padding-block: .2rem; }
-.rhythm-calibration p { margin: 0; }
-.rhythm-calibration-progress { display: flex; align-items: center; gap: .55rem; font-variant-numeric: tabular-nums; }
-.rhythm-calibration-progress progress { flex: 1; min-inline-size: 0; accent-color: var(--brand); }
-.rhythm-calibration .rhythm-calibration-pad { min-block-size: 3rem; }
-.rhythm-latency-controls .challenge-latency-actions > button { min-block-size: 44px; }
-.rhythm-calibration-apply { padding: .25rem .65rem; font-size: .82rem; }
+.rhythm-delay-mode { display: grid; gap: .3rem; }
+.rhythm-delay-mode select { min-block-size: 44px; }
 
 @media (width <= 30rem) {
   .rhythm-actions button { padding-inline: .6rem; }

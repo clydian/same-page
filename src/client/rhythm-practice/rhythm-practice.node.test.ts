@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createPracticePartAudio } from '../sight-singing/choir-backing';
 import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback } from '../sight-singing/melody';
-import { calibrationBeatMs, estimateCalibration, matchCalibrationTap } from './calibration';
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { alignRhythmTake } from './take-alignment';
@@ -174,13 +173,11 @@ it.each([-100, 100])('keeps the raw first attack for a %s ms delay correction', 
 
 it('preserves simultaneous and 15, 30 and 60 ms offsets in the 12 ms user-tap sample', () => {
   const rate = 48_000;
-  const reference = rhythmReplaySamples(rate, true), tap = rhythmReplaySamples(rate, false);
-  expect(reference.length / rate).toBe(.012);
-  expect(tap).toHaveLength(reference.length);
+  const tap = rhythmReplaySamples(rate);
+  expect(tap.length / rate).toBe(.012);
   const rms = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length);
   const crossings = (samples: Float32Array) => samples.reduce((count, value, i) => count + Number(i > 0 && samples[i - 1] <= 0 && value > 0), 0);
-  expect(rms(reference)).toBeCloseTo(rms(tap), 5);
-  expect(crossings(reference)).toBe(16);
+  expect(rms(tap)).toBeCloseTo(.115, 5);
   expect(crossings(tap)).toBe(27);
   const offsets = [-.03, 0, .015, .03, .06];
   const targets = offsets.map((_, i) => ({ time: i * .5 + .5, beatSeconds: .5 }));
@@ -190,27 +187,6 @@ it('preserves simultaneous and 15, 30 and 60 ms offsets in the 12 ms user-tap sa
   for (const [index, offset] of offsets.entries()) {
     expect(events[index].time - targets[index].time).toBeCloseTo(offset, 8);
   }
-});
-
-it('starts calibration on any beat, keeps the first input in each half-beat window and restarts across a gap', () => {
-  const start = matchCalibrationTap(undefined, 4 * calibrationBeatMs + 325);
-  expect(start).toEqual({ beat: 4, offsets: [325] });
-  expect(matchCalibrationTap(start, 4 * calibrationBeatMs + 360)).toBeUndefined();
-  const adjacent = matchCalibrationTap(start, 4 * calibrationBeatMs + 375);
-  expect(adjacent).toEqual({ beat: 5, offsets: [325, -375] });
-  expect(matchCalibrationTap(adjacent, 7 * calibrationBeatMs - 100)).toEqual({ beat: 7, offsets: [-100] });
-  expect(matchCalibrationTap(undefined, -376)).toBeUndefined();
-});
-
-it('estimates a signed median from the middle ten, with a truthful rounded coverage count', () => {
-  const raw = [12, 80, -10, 18, 22, 29, 32, 35, 37, 41, 48, 61, 140, 75, -22, 90];
-  expect(estimateCalibration(raw)).toEqual({ ms: 36, radius: 18, within: 8, stable: true, outOfRange: false });
-  expect(estimateCalibration(raw.map(offset => -offset))).toMatchObject({ ms: -36, radius: 18, within: 8 });
-  expect(estimateCalibration(Array(16).fill(325))).toEqual({ ms: 325, radius: 0, within: 10, stable: true, outOfRange: true });
-  expect(estimateCalibration(Array(16).fill(-300.2))).toMatchObject({ ms: -301, outOfRange: true });
-  const tied = [0, 0, 0, 10.2, 8.4, 8.4, 2, 1, -1, -2, -8.4, -8.4, -8.4, 0, 0, 0];
-  expect(estimateCalibration(tied)).toMatchObject({ ms: 0, radius: 9, within: 9 });
-  expect(estimateCalibration(Array.from({ length: 16 }, (_, index) => index % 2 ? 100 : -100))).toMatchObject({ stable: false });
 });
 
 it.each([60, -60])('aligns a residual of %s ms after the locked 80 ms compensation and preserves an outlier', shift => {
@@ -280,7 +256,7 @@ it('projects the chosen part and keeps piano pitches and rests when replayed alo
   expect(power(1.14, 440)).toBeGreaterThan(power(1.14, 329.63) * 4);
   expect(power(.85, 329.63)).toBeLessThan(power(.14, 329.63) * .04);
 
-  const tap = rhythmReplaySamples(rate, false);
+  const tap = rhythmReplaySamples(rate);
   for (const offset of [-.03, 0, .03]) {
     const start = Math.round((part[0][0].start + offset) * rate);
     const mixPeak = stereo.reduce((peak, sample, index) => {

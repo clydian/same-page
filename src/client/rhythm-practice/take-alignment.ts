@@ -1,5 +1,4 @@
 import { rhythmLatencyLimit } from '../../shared/rhythm-results';
-import { medianOffset } from './calibration';
 import { scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetTiming } from './scoring';
 
 const minimumAlignmentPairs = 6;
@@ -9,7 +8,12 @@ const minimumPairMarginMs = 12;
 export type TakeAlignment = { kind: 'aligned'; delay: number; shift: number; score: RhythmScore } |
   { kind: 'unclear' | 'unneeded' | 'outOfRange' };
 
-export function hasAlignmentCoverage(score: RhythmScore) {
+function medianOffset(values: readonly number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+}
+
+function hasAlignmentCoverage(score: RhythmScore) {
   const pairs = score.targets.length - score.counts.missed;
   // Both endpoints help distinguish a steady offset from a skipped beat in a
   // repeating pattern.

@@ -4,13 +4,18 @@ import { chromium, devices, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 const note = step => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>`;
-const rest = duration => `<note><rest/><duration>${duration}</duration><type>${duration === 3 ? 'half' : 'quarter'}</type>${duration === 3 ? '<dot/>' : ''}</note>`;
+const rest = duration => `<note><rest/><duration>${duration}</duration><type>${duration >= 2 ? 'half' : 'quarter'}</type>${duration === 3 ? '<dot/>' : ''}</note>`;
+const tied = type => note('G').replace('<type>', `<tie type="${type}"/><type>`)
+  .replace('</note>', `<notations><tied type="${type}"/></notations></note>`);
+const staff = '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
 const exercise = (instrument, program) => Buffer.from(`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano</part-name>
 <score-instrument id="P1-I1"><instrument-name>${instrument}</instrument-name></score-instrument>
-<midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>${program}</midi-program></midi-instrument></score-part></part-list><part id="P1">
-<measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><sound tempo="120"/></direction>${note('G')}${rest(3)}</measure>
+<midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>${program}</midi-program></midi-instrument></score-part>
+<score-part id="P2"><part-name>Alto</part-name></score-part></part-list><part id="P1">
+<measure number="1">${staff}<direction><sound tempo="120"/></direction>${note('G')}${rest(3)}</measure>
 <measure number="2">${note('F')}${note('E')}${note('D')}${rest(1)}</measure>
-<measure number="3">${note('E')}${rest(3)}</measure><measure number="4">${note('G')}${rest(3)}</measure></part></score-partwise>`);
+<measure number="3">${note('E')}${rest(3)}</measure><measure number="4">${tied('start')}${tied('stop')}${rest(2)}</measure></part>
+<part id="P2">${[1, 2, 3, 4].map(i => `<measure number="${i}">${i === 1 ? staff : ''}${note('C')}${rest(3)}</measure>`).join('')}</part></score-partwise>`);
 const baseline = process.env.RHYTHM_REVIEW_BASELINE === '1';
 const evidence = process.env.RHYTHM_REVIEW_SCREENSHOTS;
 
@@ -169,7 +174,17 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await expect(track.locator('.rhythm-track-difference')).toHaveCount(0);
       await expect(track.locator('[aria-pressed=true]')).toHaveCount(2);
       await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(1);
-      await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(2);
+      await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(1);
+      await expect(run.locator('.rhythm-score-marks [data-status=extra]')).toHaveCount(0);
+      await expect(run.getByText('Aligned automatically')).toHaveCount(0);
+      if (name === 'ipad') {
+        const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
+        await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(2);
+        await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(3);
+        await expect(heads.and(run.locator('[data-challenge-feedback="missed"]'))).toHaveCount(1);
+        // The four Alto heads and the Soprano tie continuation remain neutral.
+        await expect(heads.and(run.locator(':not([data-challenge-feedback])'))).toHaveCount(5);
+      }
       const lateTap = track.locator('[data-lane=you][data-status=late]');
       await lateTap.click();
       await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
@@ -205,20 +220,13 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         const plotted = axisTime(visibleTaps[i]) - axisTime(visibleTaps[0]);
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
-      const shiftTrigger = run.getByRole('button', { name: 'Tap shift', exact: true });
+      const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
       await shiftTrigger.click();
       const adjustment = run.locator('.rhythm-review-adjustment');
       await expect(adjustment).toBeFocused();
       await expect(retry).toHaveCount(0);
       await expect(replay).toBeInViewport();
-      await expect(adjustment.getByRole('button', { name: 'Calibrate by tapping' })).toHaveCount(0);
-      const alignmentMessage = page.getByText('Tap timing is too sparse or uneven to align.');
-      await expect(alignmentMessage).toHaveCount(0);
-      await adjustment.getByRole('button', { name: 'Align this take' }).click();
-      await expect(alignmentMessage).toBeVisible();
-      await page.getByRole('button', { name: 'Dismiss notification' }).click();
-      await expect(alignmentMessage).toHaveCount(0);
-      const slider = adjustment.getByRole('slider', { name: 'Tap shift' });
+      const slider = adjustment.getByRole('slider', { name: 'Adjust delay' });
       const reset = adjustment.getByRole('button', { name: 'Reset to zero' });
       const xAt = lane => track.locator(`[data-lane=${lane}]`).first().evaluate(node => parseFloat(node.style.left));
       await expect(slider).toHaveValue('0');
@@ -264,6 +272,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');
     await expect(track).toHaveCount(0);
+    await expect(run.locator('[data-challenge-feedback]')).toHaveCount(0);
     if (!baseline) {
       await run.getByRole('button', { name: 'Start tapping' }).click();
       await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });

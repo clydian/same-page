@@ -31,8 +31,8 @@ import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings } from './challenge-practice-settings';
 import { ChallengeRun, type ChallengeResult, type VoiceOption } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
-import { RhythmRun, type RhythmOption, type RhythmResult } from '../rhythm-practice/rhythm-run';
-import { RhythmLatencyControls } from '../rhythm-practice/latency-controls';
+import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
+import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
 import { PracticeHelp } from '../playback/practice-setting';
 import { buildRhythmTimeline, rhythmVoices } from '../rhythm-practice/timeline';
@@ -590,7 +590,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
 }) {
   const t = useMessages('practice');
   const rhythm = exerciseType === 'rhythm';
-  const [rhythmLatency, setRhythmLatency] = useRhythmLatency(userId);
+  const rhythmLatency = useRhythmLatency(userId);
   const { locale } = useAppLocale();
   const online = useNetworkStatus();
   const entry = useMessages('entry');
@@ -626,7 +626,6 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
   const currentResult = useRef<ChallengeResult>(null);
-  const rhythmResult = useRef<RhythmResult>(null);
   // An edit can finish after the render that started it has lost cloud access.
   const cloudAvailable = useRef(false);
   useLayoutEffect(() => {
@@ -817,19 +816,18 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
-      backTo={`/choirs/${choirId}`} onBack={() => { currentResult.current?.finish(); rhythmResult.current?.finish(); onBack(); }} backLabel={t('sight.backToQuestions')}
+      backTo={`/choirs/${choirId}`} onBack={() => { currentResult.current?.finish(); onBack(); }} backLabel={t('sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
-          onClick={() => { currentResult.current?.finish(); rhythmResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
-        {saved && (rhythm ? Boolean(selectedRhythm) : canReadCloud) && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}
-          onOpenChange={rhythm ? open => { if (open) rhythmResult.current?.finish(); } : undefined}>
+          onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
+        {saved && (rhythm ? Boolean(selectedRhythm) : canReadCloud) && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}>
           <PublishedResults key={`${saved.id}:${version}`} reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
             version={version} generation={resultGeneration} onResultsChanged={onResultsChanged}
             rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
         </PracticePanel>}
         {rhythm && <PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
           onOpenChange={setRhythmSettingsOpen}>
-          {rhythmSettingsOpen && <RhythmLatencyControls value={rhythmLatency} onChange={setRhythmLatency} />}
+          {rhythmSettingsOpen && <RhythmLatencySetting {...rhythmLatency} />}
         </PracticePanel>}
         {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
@@ -918,9 +916,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         title: t('sight.deleteQuestion'), message: t('sight.deleteQuestionConfirm', { title: saved.title }),
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
-      {!editing && loaded.document && selectedRhythm && <RhythmRun ref={rhythmResult}
+      {!editing && loaded.document && selectedRhythm && <RhythmRun
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
-        delay={rhythmLatency} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
+        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
         onScored={attempt => { if (saved) onResult(saved.id, attempt); }} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
         selectVoice={setVoiceChoice} questionVersion={version}

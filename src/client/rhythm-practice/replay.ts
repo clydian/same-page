@@ -16,7 +16,7 @@ export function audioClockOrigin(context: AudioContext, startAt: number) {
 }
 
 function reviewClick(context: AudioContext) {
-  const samples = rhythmReplaySamples(context.sampleRate, false);
+  const samples = rhythmReplaySamples(context.sampleRate);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.getChannelData(0).set(samples);
   return buffer;
