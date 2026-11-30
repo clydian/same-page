@@ -297,10 +297,18 @@
       "retry": "Volver a medir",
       "apply": "Aplicar"
     },
+    "alignment": {
+      "apply": "Alinear este intento",
+      "undo": "Deshacer la alineación",
+      "applied": "Intento ajustado en {ms} ms",
+      "unclear": "No hay suficientes toques regulares para alinear.",
+      "unneeded": "Este intento no necesita alineación.",
+      "outOfRange": "El ajuste necesario supera el límite de ±300 ms."
+    },
     "latencyHelp": "Usa + para adelantar los toques tardíos y − para atrasar los adelantados. Escucha el resultado y ajusta a mano. El micrófono se calibra por separado.",
     "adjustDelay": "Ajustar retraso",
     "practiceOnly": "Solo práctica",
-    "boardRules": "La clasificación guarda tu mejor resultado para esta versión y voz a la velocidad original, con el metrónomo activado y las otras voces desactivadas. Usa el retraso que configures antes de empezar. Los ajustes posteriores solo afectan la revisión.",
+    "boardRules": "La clasificación guarda tu mejor resultado para esta versión y voz a la velocidad original, con el metrónomo activado y las otras voces desactivadas. La clasificación usa el retraso inicial y la alineación aplicada antes de finalizar. Los cambios manuales afectan la revisión.",
     "track": "Línea de tiempo de la partitura y los toques",
     "scoreLane": "Partitura",
     "youLane": "Tú",

@@ -1,6 +1,6 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Drum } from 'lucide-react';
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
 import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 import { PracticeHelp } from '../playback/practice-setting';
@@ -19,8 +19,8 @@ type Calibration = { kind: 'idle' | 'failed' } | { kind: 'active'; progress: num
 const idle: Calibration = { kind: 'idle' };
 
 export type RhythmLatencyPanel = { cancel: () => void; interrupt: () => void };
-export function RhythmLatencyControls({ value, onChange, onDone, onStart, ref }: {
-  value: number; onChange: (value: number) => void; onDone?: () => void; onStart?: () => void; ref?: Ref<RhythmLatencyPanel>;
+export function RhythmLatencyControls({ value, onChange, onDone, onStart, children, ref }: {
+  value: number; onChange: (value: number) => void; onDone?: () => void; onStart?: () => void; children?: ReactNode; ref?: Ref<RhythmLatencyPanel>;
 }) {
   const t = useMessages('practice');
   const { locale } = useAppLocale();
@@ -176,6 +176,7 @@ export function RhythmLatencyControls({ value, onChange, onDone, onStart, ref }:
           onClick={() => { onChange(0); setState(idle); }}>{t('sight.latency.reset')}</button>
         {onDone && <button type="button" className="secondary-button" onClick={onDone}>{t('sight.latency.done')}</button>}
       </div>
+      {children}
     </>}
   </div>;
 }

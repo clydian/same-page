@@ -297,10 +297,18 @@
       "retry": "Erneut messen",
       "apply": "Anwenden"
     },
+    "alignment": {
+      "apply": "Diesen Versuch ausrichten",
+      "undo": "Ausrichtung rückgängig machen",
+      "applied": "Versuch um {ms} ms korrigiert",
+      "unclear": "Zum Ausrichten fehlen gleichmäßige Anschläge.",
+      "unneeded": "Dieser Versuch braucht keine Ausrichtung.",
+      "outOfRange": "Die nötige Korrektur überschreitet ±300 ms."
+    },
     "latencyHelp": "Mit + verschiebst du zu späte Anschläge nach vorn, mit − zu frühe nach hinten. Höre das Ergebnis an und passe manuell an. Das Mikrofon wird separat kalibriert.",
     "adjustDelay": "Verzögerung anpassen",
     "practiceOnly": "Nur Übung",
-    "boardRules": "Für diese Aufgabenfassung und Stimme zählt dein bestes Ergebnis bei Originaltempo, mit Metronom und ohne andere Stimmen. Die vor dem Start eingestellte Verzögerung zählt für die Rangliste. Spätere Änderungen gelten nur für die Auswertung.",
+    "boardRules": "Für diese Aufgabenfassung und Stimme zählt dein bestes Ergebnis bei Originaltempo, mit Metronom und ohne andere Stimmen. Die Wertung nutzt die anfängliche Verzögerung und eine vor dem Abschluss angewendete Ausrichtung. Manuelle Änderungen gelten für die Auswertung.",
     "track": "Zeitachse für Vorlage und Anschläge",
     "scoreLane": "Vorlage",
     "youLane": "Du",

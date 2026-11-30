@@ -6,6 +6,7 @@ import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPart
 import { calibrationBeatMs, estimateCalibration, matchCalibrationTap } from './calibration';
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
+import { alignRhythmTake } from './take-alignment';
 import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
 
 const note = (step: string, duration: number, type: string, flags = '') =>
@@ -210,6 +211,36 @@ it('estimates a signed median from the middle ten, with a truthful rounded cover
   const tied = [0, 0, 0, 10.2, 8.4, 8.4, 2, 1, -1, -2, -8.4, -8.4, -8.4, 0, 0, 0];
   expect(estimateCalibration(tied)).toMatchObject({ ms: 0, radius: 9, within: 9 });
   expect(estimateCalibration(Array.from({ length: 16 }, (_, index) => index % 2 ? 100 : -100))).toMatchObject({ stable: false });
+});
+
+it.each([60, -60])('aligns a residual of %s ms after the locked 80 ms compensation and preserves an outlier', shift => {
+  const targets = Array.from({ length: 8 }, (_, i) => ({ time: i * .5, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 4, targets);
+  const raw = targets.map(({ time }, i) => time + (80 + shift + (i === 4 ? 100 : 0)) / 1000);
+  const original = scoreRhythm(targets, raw, timing, 80);
+  const aligned = alignRhythmTake(targets, raw, timing, 80, original);
+  expect(aligned).toMatchObject({ kind: 'aligned', shift, delay: 80 + shift, score: { counts: { onTime: 7, late: 1 } } });
+  if (aligned.kind !== 'aligned') throw new Error('Expected alignment');
+  expect(aligned.score).toEqual(scoreRhythm(targets, raw, timing, 80 + shift));
+  expect(aligned.score.targets[4].errorMs).toBeCloseTo(100);
+  expect(original.targets[0].errorMs).toBeCloseTo(shift);
+});
+
+it('rejects short, sparse, drifting and ambiguous alignment, and reports range without clipping', () => {
+  const evaluate = (times: number[], offsets: number[], baseline = 80) => {
+    const targets = times.map(time => ({ time, beatSeconds: .5 }));
+    const timing = lockRhythmTiming(1, times.at(-1)! + .5, targets);
+    const raw = offsets.map((offset, i) => times[i] + (baseline + offset) / 1000);
+    return alignRhythmTake(targets, raw, timing, baseline, scoreRhythm(targets, raw, timing, baseline));
+  };
+  const grid = Array.from({ length: 8 }, (_, i) => i * .5);
+  expect(evaluate(grid.slice(0, 5), Array(5).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid, Array(6).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid, [40, 46, 52, 58, 64, 70, 76, 82])).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid.map(time => time / 4), Array(8).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid, Array(8).fill(60), 250)).toEqual({ kind: 'outOfRange' });
+  expect(evaluate(grid, Array(8).fill(-60), -250)).toEqual({ kind: 'outOfRange' });
+  expect(evaluate(grid, Array(8).fill(0))).toEqual({ kind: 'unneeded' });
 });
 
 it('projects the chosen part and keeps piano pitches and rests when replayed alongside taps', () => {

@@ -48,7 +48,7 @@ export async function withdrawSightSingingResult(choirId: string, questionId: st
 
 export async function publishRhythmResult(choirId: string, questionId: string, userId: string, result: RhythmResultSubmission, signal: AbortSignal) {
   const response = await diagnosticFetch(resultPath(choirId, questionId, 'rhythm'), {
-    method: 'POST', signal,
+    method: 'POST', signal, keepalive: true,
     headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
     body: JSON.stringify(result),
   });

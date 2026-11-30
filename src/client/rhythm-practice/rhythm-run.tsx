@@ -1,7 +1,7 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Drum, Play, RotateCcw, SlidersHorizontal, Square, Timer, UsersRound } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { useMessages } from '../../i18n';
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type Ref } from 'react';
+import { useAppLocale, useMessages } from '../../i18n';
 import type { RhythmResultSubmission } from '../../shared/rhythm-results';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
@@ -16,29 +16,34 @@ import { audioClockOrigin, useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
-import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmTargetTiming } from './scoring';
+import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetTiming } from './scoring';
+import { alignRhythmTake, hasAlignmentCoverage, type TakeAlignment } from './take-alignment';
 import type { RhythmTimeline } from './timeline';
 import './rhythm-run.css';
 
 export type RhythmOption = { voice: MelodyVoice; timeline: RhythmTimeline; label: string };
+export type RhythmResult = { finish: () => void };
 type Run = {
   context: AudioContext; timing: RhythmRunTiming; delay: number; targets: RhythmTargetTiming[]; taps: number[];
   startStamp: number; countDuration: number; frame?: number; stopClicks?: () => void; stopBacking?: () => void;
 };
 type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
+type Take = Pick<Run, 'targets' | 'taps' | 'timing' | 'delay'> & { original: RhythmScore };
+type PendingRank = { original: RhythmResultSubmission; aligned?: RhythmResultSubmission };
 
 const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const deviations = ['early', 'late', 'missed', 'extra'] as const;
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, onDelay, settingsOpen,
-  questionVersion, onScored, onAudioBusy }: {
+  questionVersion, onScored, onAudioBusy, ref }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; onDelay: (value: number) => void; settingsOpen: boolean; questionVersion: number;
-  onScored: (attempt: RhythmResultSubmission) => void; onAudioBusy: (busy: boolean) => void;
+  onScored: (attempt: RhythmResultSubmission) => void; onAudioBusy: (busy: boolean) => void; ref: Ref<RhythmResult>;
 }) {
   const t = useMessages('practice');
+  const { locale } = useAppLocale();
   const formatScore = useSightSingingScoreFormat();
   const { timeline, voice } = selected;
   const active = useRef<Run>(null);
@@ -46,7 +51,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const liveTrack = useRef<RhythmLiveTrackHandle>(null);
   const flash = useRef<HTMLSpanElement>(null), pulse = useRef<Animation>(null);
   const [view, setView] = useState<View>(ready);
-  const [take, setTake] = useState<Pick<Run, 'targets' | 'taps' | 'timing'>>();
+  const [take, setTake] = useState<Take>();
+  const [alignment, setAlignment] = useState<TakeAlignment>();
+  const [rankFinalized, setRankFinalized] = useState(false);
+  const pendingRank = useRef<PendingRank>(null);
   const [adjusting, setAdjusting] = useState(false);
   const delayPanel = useRef<RhythmLatencyPanel>(null);
   const returnDelayFocus = useRef(false);
@@ -56,7 +64,26 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     button.focus({ preventScroll: true });
   }, []);
   const focusAdjustment = useCallback((panel: HTMLDivElement | null) => panel?.focus({ preventScroll: true }), []);
-  const review = useMemo(() => take && scoreRhythm(take.targets, take.taps, take.timing, delay), [take, delay]);
+  const review = useMemo(() => {
+    if (!take) return;
+    if (alignment?.kind === 'aligned') return alignment.score;
+    return delay === take.delay ? take.original : scoreRhythm(take.targets, take.taps, take.timing, delay);
+  }, [take, delay, alignment]);
+  const finish = (showFinalized = true) => {
+    const pending = pendingRank.current;
+    if (!pending) return;
+    pendingRank.current = null;
+    if (showFinalized) setRankFinalized(true);
+    const result = pending.aligned ?? pending.original;
+    if (result.score > 0) onScored(result);
+  };
+  useImperativeHandle(ref, () => ({ finish }));
+  const finishOnExit = useEffectEvent(finish);
+  useEffect(() => {
+    const hide = () => finishOnExit();
+    window.addEventListener('pagehide', hide);
+    return () => { window.removeEventListener('pagehide', hide); finishOnExit(false); };
+  }, []);
   const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
@@ -76,7 +103,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     stopReplay(true);
     setReviewPick(previous => ({ key, revision: (previous?.revision ?? 0) + 1 }));
   }, [stopReplay]);
-  useEffect(() => { stopReplay(true); }, [delay, stopReplay]);
+  useEffect(() => { stopReplay(true); }, [delay, alignment, stopReplay]);
   useEffect(() => { if (settingsOpen) stopReplay(true); }, [settingsOpen, stopReplay]);
   const busy = view.phase === 'count' || view.phase === 'tap' || view.phase === 'loading';
   useEffect(() => { onAudioBusy(busy); return () => onAudioBusy(false); }, [busy, onAudioBusy]);
@@ -147,6 +174,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       active.current = run;
       const current = run;
       setTake(undefined);
+      setAlignment(undefined);
+      setRankFinalized(false);
       setReviewPick(undefined);
       setAdjusting(false);
       setAttempt(previous => previous + 1);
@@ -187,11 +216,13 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         // event timestamp, not the delivery time, determines eligibility.
         if (time >= captureEnd(timing) + .05) {
           stop();
-          setTake({ targets: current.targets, taps: current.taps, timing });
+          const original = scoreRhythm(current.targets, current.taps, timing, startDelay);
+          setTake({ targets: current.targets, taps: current.taps, timing, delay: startDelay, original });
           if (ranked) {
-            const score = scoreRhythm(current.targets, current.taps, timing, startDelay).points;
-            if (score > 0) onScored({ id: crypto.randomUUID(), version: questionVersion, score,
-              voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: startDelay, metronome: true, backing: false });
+            const attempt: RhythmResultSubmission = { id: crypto.randomUUID(), version: questionVersion, score: original.points,
+              voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: startDelay, metronome: true, backing: false };
+            if (hasAlignmentCoverage(original)) pendingRank.current = { original: attempt };
+            else if (attempt.score > 0) onScored(attempt);
           }
           setView({ ...ready, phase: 'review' });
           return;
@@ -229,11 +260,18 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const position = phase === 'review' ? Math.max(0, (replayTime ?? selectedPoint?.time ?? 0) * displayedSpeed) : elapsed;
   const measure = timeline.measures.find(item => inspecting ? item.visit === selectedPoint.visit : position < item.end) ?? timeline.measures.at(-1)!;
   const retry = () => {
+    finish();
     stopReplay(true);
     setTake(undefined);
     setAdjusting(false);
     setFailure(false);
     setView(ready);
+  };
+  const align = (take: Take) => {
+    const next = alignment?.kind === 'aligned' ? undefined : alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
+    const pending = pendingRank.current;
+    if (pending) pending.aligned = next?.kind === 'aligned' ? { ...pending.original, delay: next.delay, score: next.score.points } : undefined;
+    setAlignment(next);
   };
   const cancel = () => { stop(); setView(ready); };
   const pointerTap = (event: PointerEvent<HTMLButtonElement>) => {
@@ -278,9 +316,19 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           {adjusting && !settingsOpen && <div ref={focusAdjustment} className="rhythm-review-adjustment" tabIndex={-1}
             role="group" aria-label={t('rhythm.latencyTitle')}>
             <RhythmLatencyControls ref={delayPanel} value={delay} onChange={onDelay} onStart={() => stopReplay(true)} onDone={() => {
+              finish();
               returnDelayFocus.current = true;
               setAdjusting(false);
-            }} />
+            }}>
+              {(!rankFinalized || alignment?.kind === 'aligned') && <div className="challenge-latency-actions">
+                {!rankFinalized && <button type="button" className="secondary-button" onClick={() => align(take)}>
+                  {t(alignment?.kind === 'aligned' ? 'rhythm.alignment.undo' : 'rhythm.alignment.apply')}
+                </button>}
+                <span role="status">{alignment?.kind === 'aligned' ? t('rhythm.alignment.applied', {
+                  ms: new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }).format(alignment.shift),
+                }) : alignment ? t(`rhythm.alignment.${alignment.kind}`) : null}</span>
+              </div>}
+            </RhythmLatencyControls>
           </div>}
           <div className="rhythm-actions">
             <button type="button" className="primary-button challenge-review-play" onClick={() => {

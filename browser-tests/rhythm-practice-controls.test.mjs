@@ -60,7 +60,7 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   await expect(unranked).toHaveCount(0);
   await run.getByRole('button', { name: 'Decrease speed' }).click();
   await unranked.click();
-  await expect(run.getByText(/Ranking uses the delay set before you start/)).toBeVisible();
+  await expect(run.getByText(/Ranking uses the starting delay and any alignment you apply/)).toBeVisible();
   await run.getByRole('button', { name: 'Increase speed' }).click();
   await expect(unranked).toHaveCount(0);
   const metronome = run.getByRole('button', { name: 'Metronome', exact: true });

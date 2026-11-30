@@ -234,3 +234,131 @@ test('rhythm exercise measures absolute tap delay in settings and reapplies it t
   assert.equal(await stored(), '74');
   assert.equal(writes.length, 1);
 });
+
+test('ranked tap alignment settles exactly one version of the take without changing device delay', { timeout: 110_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await chromium.launch();
+  const { origin, choirId, accounts: [account] } = fixture;
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', { headers: { origin },
+    data: { email: account.email, password: account.password } })).status(), 200);
+  const base = `${origin}/api/choirs/${choirId}/rhythm/questions/${crypto.randomUUID()}`;
+  const xml = Buffer.from(musicXmlFixture(2).toString().replaceAll('tempo="80"', 'tempo="240"')
+    .replace(/<note>(<pitch>.*?<\/pitch>)<duration>4<\/duration><type>whole<\/type><\/note>/g,
+      (_, pitch) => `<note>${pitch}<duration>1</duration><type>quarter</type></note>`.repeat(4)));
+  const saved = await context.request.put(base, {
+    headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
+      fields: JSON.stringify({ title: 'Rank alignment study', first: 0, last: 1, expectedVersion: null }),
+      file: { name: 'alignment.musicxml', mimeType: 'application/xml', buffer: xml },
+    },
+  });
+  assert.equal(saved.status(), 200, await saved.text());
+  const key = `same-page:rhythm-latency:v1:${account.id}`;
+  await context.addInitScript(key => { if (localStorage.getItem(key) === null) localStorage.setItem(key, '80'); }, key);
+  await context.addInitScript(observeTapCalibration);
+  const page = await context.newPage();
+  const writes = [];
+  page.on('response', response => {
+    const request = response.request();
+    if (request.method() === 'POST' && request.url() === base + '/results') writes.push({ status: response.status(), ...request.postDataJSON() });
+  });
+  await page.goto(`${origin}/choirs/${choirId}`);
+  await page.getByRole('link', { name: 'Tools', exact: true }).click();
+  await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
+  const question = page.getByRole('button', { name: /Rank alignment study/ });
+  await question.click();
+  const run = page.locator('.rhythm-run'), headline = run.locator('.rhythm-result-heading');
+  const adjust = run.getByRole('button', { name: 'Adjust delay' });
+  const alignment = run.getByRole('button', { name: 'Align this take' });
+  const done = run.getByRole('button', { name: 'Done', exact: true });
+  const retry = run.getByRole('button', { name: 'Try again', exact: true });
+  const doTake = async () => {
+    await run.getByRole('button', { name: 'Start tapping' }).click();
+    await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15000 });
+    const [first, second] = await page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts.slice(0, 2));
+    const beat = (second.when - first.when) * 1000;
+    for (let i = 0; i < 8; i++) {
+      await page.evaluate(stamp => { window.calibrationEvidence.nextInput = stamp; }, first.stamp + (4 + i) * beat + 140);
+      await page.keyboard.press('Space');
+    }
+    await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
+  };
+  await doTake();
+  await expect(headline).toContainText('0 of 8 on time');
+  assert.equal(writes.length, 0, await headline.innerText());
+  await adjust.click();
+  await expect(retry).toHaveCount(0);
+  await alignment.click();
+  await expect(run).toContainText('This take adjusted by +60 ms');
+  await expect(headline).toContainText('8 of 8 on time');
+  await run.getByRole('button', { name: 'Undo alignment' }).click();
+  await expect(headline).toContainText('0 of 8 on time');
+  await alignment.click();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
+  await run.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts.length)).toBeGreaterThan(2);
+  const sounds = await page.evaluate(() => window.calibrationEvidence.runs.at(-1).starts);
+  const firstClick = sounds.find(sound => Math.abs(sound.duration - .012) < .00004);
+  const firstAnswer = sounds.find(sound => sound.duration > .1);
+  assert.ok(Math.abs(firstClick.when - firstAnswer.when) < .001);
+  await run.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  await done.click();
+  await expect.poll(() => writes.length).toBe(1);
+  assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
+  await adjust.click();
+  await expect(alignment).toHaveCount(0);
+  await expect(run.getByRole('button', { name: 'Undo alignment' })).toHaveCount(0);
+  await done.click();
+  await page.getByRole('button', { name: 'Best scores', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Best scores' }).locator('[data-own=true]')).toContainText('100');
+  await page.keyboard.press('Escape');
+  await retry.click();
+
+  const slower = run.getByRole('button', { name: 'Decrease speed' });
+  await slower.click();
+  await doTake();
+  await adjust.click();
+  await alignment.click();
+  await expect(headline).toContainText('8 of 8 on time');
+  await done.click();
+  await retry.click();
+  assert.equal(writes.length, 1);
+  await run.getByRole('button', { name: 'Increase speed' }).click();
+  const metronome = run.getByRole('button', { name: 'Metronome', exact: true });
+  const backing = run.getByRole('button', { name: 'Other parts', exact: true });
+  await metronome.click();
+  await backing.click();
+  await doTake();
+  await adjust.click();
+  await alignment.click();
+  await expect(headline).toContainText('8 of 8 on time');
+  await done.click();
+  await retry.click();
+  assert.equal(writes.length, 1);
+  await metronome.click();
+  await backing.click();
+
+  await doTake();
+  await retry.click();
+  await expect.poll(() => writes.length).toBe(2);
+  await doTake();
+  await page.getByRole('button', { name: 'Back to questions' }).click();
+  await expect(question).toBeVisible();
+  await expect.poll(() => writes.length).toBe(3);
+  assert.ok(writes.slice(1).every(write => write.status === 204 && write.score < 100 && write.delay === 80));
+  assert.equal(new Set(writes.map(write => write.id)).size, 3);
+
+  await question.click();
+  await run.getByRole('combobox', { name: 'Target voice' }).selectOption('1:0:0');
+  await doTake();
+  await page.reload();
+  await expect.poll(async () => {
+    const response = await context.request.get(base + '/results?version=1&voiceId=1:0:0');
+    assert.equal(response.status(), 200);
+    const { results } = await response.json();
+    return results.map(({ score }) => score);
+  }).toEqual([writes[1].score]);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
+});
