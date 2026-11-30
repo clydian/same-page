@@ -49,6 +49,13 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [take, setTake] = useState<Pick<Run, 'targets' | 'taps' | 'timing'>>();
   const [adjusting, setAdjusting] = useState(false);
   const delayPanel = useRef<RhythmLatencyPanel>(null);
+  const returnDelayFocus = useRef(false);
+  const focusDelayTrigger = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !returnDelayFocus.current) return;
+    returnDelayFocus.current = false;
+    button.focus({ preventScroll: true });
+  }, []);
+  const focusAdjustment = useCallback((panel: HTMLDivElement | null) => panel?.focus({ preventScroll: true }), []);
   const review = useMemo(() => take && scoreRhythm(take.targets, take.taps, take.timing, delay), [take, delay]);
   const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
@@ -268,27 +275,28 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         {review && take && selectedPoint ? <>
           <RhythmReviewTrack score={review} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
             points={points} selected={selectedPoint} onSelect={inspect} visitLabel={visitLabel} />
-          {adjusting && !settingsOpen && <div className="rhythm-review-adjustment">
-            <RhythmLatencyControls ref={delayPanel} value={delay} onChange={onDelay} onDone={() => setAdjusting(false)} onStart={() => stopReplay(true)} />
+          {adjusting && !settingsOpen && <div ref={focusAdjustment} className="rhythm-review-adjustment" tabIndex={-1}
+            role="group" aria-label={t('rhythm.latencyTitle')}>
+            <RhythmLatencyControls ref={delayPanel} value={delay} onChange={onDelay} onStart={() => stopReplay(true)} onDone={() => {
+              returnDelayFocus.current = true;
+              setAdjusting(false);
+            }} />
           </div>}
           <div className="rhythm-actions">
             <button type="button" className="primary-button challenge-review-play" onClick={() => {
-              delayPanel.current?.cancel();
+              delayPanel.current?.interrupt();
               setFailure(false);
               const answer = selectedPartPlayback(scoreDocument, voice, timeline);
               if (!answer) { setFailure(true); return; }
-              const track = scoreDocument.score.tracks[voice.track];
-              const { program, bank } = track.playbackInfo;
-              void toggleReplay(review, timeline.duration / take.timing.speed, playbackNotesAtSpeed(answer, take.timing.speed),
-                { bank, program, channel: track.isPercussion ? 9 : 0 });
+              void toggleReplay(review, timeline.duration / take.timing.speed, playbackNotesAtSpeed(answer, take.timing.speed));
             }}>
               {playing ? <Square size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
               {t(playing ? 'sight.stopReplay' : 'sight.latency.listen')}
             </button>
-            <button type="button" className="secondary-button" onClick={retry}>
+            {!adjusting && <button type="button" className="secondary-button" onClick={retry}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-            </button>
-            {!adjusting && <button type="button" className="secondary-button rhythm-adjust-button" aria-label={t('rhythm.adjustDelay')}
+            </button>}
+            {!adjusting && <button ref={focusDelayTrigger} type="button" className="secondary-button rhythm-adjust-button" aria-label={t('rhythm.adjustDelay')}
               title={t('rhythm.adjustDelay')} onClick={() => {
                 stopReplay(true);
                 setAdjusting(true);

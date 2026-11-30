@@ -225,7 +225,10 @@ test('rhythm exercise measures absolute tap delay in settings and reapplies it t
   await expect(adjustment).toContainText('Measured +74 ms');
   await expect(delay(adjustment)).toHaveValue('36');
   if (evidence) await page.screenshot({ path: `${evidence}/ipad-result.png` });
+  await run.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect(adjustment).toContainText('Measured +74 ms');
   await adjustment.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(run.getByRole('button', { name: 'Replay', exact: true })).toBeVisible();
   await expect(delay(adjustment)).toHaveValue('74');
   await expect(detail).toContainText('(+26 ms)');
   assert.equal(await stored(), '74');

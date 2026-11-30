@@ -1,8 +1,9 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
+import { ACOUSTIC_PIANO } from '@same-page/player/timbre-profile';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { schedulePracticeClicks } from '../playback/practice-metronome';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
-import { createPracticePartAudio, scheduleChoirBacking, type PracticeInstrument } from '../sight-singing/choir-backing';
+import { createPracticePartAudio, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import type { PlaybackNote } from '../sight-singing/melody';
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples } from './replay-sound';
 import { rhythmElapsed, type RhythmScore } from './scoring';
@@ -57,7 +58,7 @@ export function useRhythmReplay(onError: () => void) {
     return () => { document.removeEventListener('visibilitychange', hide); dispose(); };
   }, [dispose, stop]);
 
-  const toggle = async (score: RhythmScore, duration: number, part: PlaybackNote[], instrument: PracticeInstrument) => {
+  const toggle = async (score: RhythmScore, duration: number, part: PlaybackNote[]) => {
     if (active.current) { stop(); return; }
     const bounds = reviewPlaybackBounds(score, duration);
     const from = time === null || time >= bounds.end ? bounds.start : time;
@@ -74,7 +75,7 @@ export function useRhythmReplay(onError: () => void) {
       if (active.current !== replay) return;
       if (context.state !== 'running') throw new Error('rhythm_replay_unavailable');
       const current = replay;
-      const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, instrument) : null;
+      const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, ACOUSTIC_PIANO) : null;
       const startAt = context.currentTime + .12;
       const origin = audioClockOrigin(context, startAt);
       replay.stopClicks = schedulePracticeClicks(context, [reviewClick(context)], startAt, rhythmReplayEvents(score, from));

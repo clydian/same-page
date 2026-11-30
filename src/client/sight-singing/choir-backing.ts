@@ -7,11 +7,11 @@ export function createChoirBacking(backing: PlaybackNote[][], duration: number, 
   return createPracticePartAudio(backing, duration, soundFont, sampleRate, TONE_PROFILES.choir);
 }
 
-export type PracticeInstrument = { bank: number; program: number; channel?: number };
 export function createPracticePartAudio(backing: PlaybackNote[][], duration: number, soundFont: Uint8Array, sampleRate: number,
-  { bank, program, channel = 0 }: PracticeInstrument) {
+  { bank, program }: { bank: number; program: number }) {
   const file = new midi.MidiFile();
   file.division = 1000;
+  const channel = 0;
   const handler = new midi.AlphaSynthMidiFileHandler(file);
   handler.addTempo(0, 60);
   handler.addControlChange(0, 0, channel, midi.ControllerType.BankSelectCoarse, bank);

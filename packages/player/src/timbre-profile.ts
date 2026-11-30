@@ -10,6 +10,8 @@ export interface ToneProfile {
   description: string;
 }
 
+export const ACOUSTIC_PIANO = { bank: 0, program: 0 } as const;
+
 export const TONE_PROFILES: Record<ToneMode, ToneProfile> = {
   choir: {
     label: "合唱人声",

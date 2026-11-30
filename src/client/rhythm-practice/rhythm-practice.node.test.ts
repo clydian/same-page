@@ -1,3 +1,4 @@
+import { ACOUSTIC_PIANO } from '@same-page/player/timbre-profile';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { createPracticePartAudio } from '../sight-singing/choir-backing';
@@ -178,13 +179,13 @@ it('preserves simultaneous and 15, 30 and 60 ms offsets in the 12 ms user-tap sa
   const rms = (samples: Float32Array) => Math.sqrt(samples.reduce((sum, value) => sum + value ** 2, 0) / samples.length);
   const crossings = (samples: Float32Array) => samples.reduce((count, value, i) => count + Number(i > 0 && samples[i - 1] <= 0 && value > 0), 0);
   expect(rms(reference)).toBeCloseTo(rms(tap), 5);
-  expect(crossings(reference)).toBeGreaterThan(crossings(tap) + 5);
-  expect(Math.max(...reference.map((value, index) => Math.abs(value + tap[index])))).toBeLessThan(1);
-  const targets = [0, .5, 1, 1.5].map(time => ({ time, beatSeconds: .5 }));
-  const offsets = [0, .015, .03, .06];
-  const score = scoreRhythm(targets, targets.map(({ time }, i) => time + offsets[i]), lockRhythmTiming(1, 2, targets));
+  expect(crossings(reference)).toBe(16);
+  expect(crossings(tap)).toBe(27);
+  const offsets = [-.03, 0, .015, .03, .06];
+  const targets = offsets.map((_, i) => ({ time: i * .5 + .5, beatSeconds: .5 }));
+  const score = scoreRhythm(targets, targets.map(({ time }, i) => time + offsets[i]), lockRhythmTiming(1, 3, targets));
   const events = rhythmReplayEvents(score, 0);
-  expect(events.map(event => event.accent)).toEqual([0, 0, 0, 0]);
+  expect(events.map(event => event.accent)).toEqual([0, 0, 0, 0, 0]);
   for (const [index, offset] of offsets.entries()) {
     expect(events[index].time - targets[index].time).toBeCloseTo(offset, 8);
   }
@@ -211,9 +212,13 @@ it('estimates a signed median from the middle ten, with a truthful rounded cover
   expect(estimateCalibration(Array.from({ length: 16 }, (_, index) => index % 2 ? 100 : -100))).toMatchObject({ stable: false });
 });
 
-it('projects the chosen part with its clipped durations and keeps answer pitches and rests in rendered audio', () => {
-  const document = loadMelodyScore(new TextEncoder().encode(xml));
+it('projects the chosen part and keeps piano pitches and rests when replayed alongside taps', () => {
+  const flute = xml.replace('<part-name>Alto</part-name>', '<part-name>Alto</part-name>' +
+    '<score-instrument id="A-I1"><instrument-name>Flute</instrument-name></score-instrument>' +
+    '<midi-instrument id="A-I1"><midi-channel>2</midi-channel><midi-program>74</midi-program></midi-instrument>');
+  const document = loadMelodyScore(new TextEncoder().encode(flute));
   const [soprano, alto] = rhythmVoices(document);
+  expect(document.score.tracks[alto.track].playbackInfo.program).toBe(73);
   const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
   expect(selectedPartPlayback(document, soprano, cut)).toEqual([{ midi: 60, start: 0, end: 1 }]);
   expect(selectedPartPlayback(document, alto, cut)).toEqual([{ midi: 64, start: 0, end: .5 }, { midi: 69, start: .5, end: 1 }]);
@@ -223,12 +228,12 @@ it('projects the chosen part with its clipped durations and keeps answer pitches
   const rate = 48000;
   const font = readFileSync(new URL('./soundfont/sonivox.sf2', import.meta.resolve('@coderline/alphatab')));
   const part = [[{ midi: 64, start: .075, end: .40 }, { midi: 69, start: 1.075, end: 1.50 }]];
-  const instrument = document.score.tracks[alto.track].playbackInfo;
-  const stream = createPracticePartAudio(part, 1.75, font, rate, instrument);
-  const samples: number[] = [];
+  const stream = createPracticePartAudio(part, 1.75, font, rate, ACOUSTIC_PIANO);
+  const stereo: number[] = [];
   for (let chunk = stream.render(500); chunk; chunk = stream.render(500)) {
-    for (let index = 0; index < chunk.samples.length; index += 2) samples.push(chunk.samples[index]);
+    for (const sample of chunk.samples) stereo.push(sample);
   }
+  const samples = stereo.filter((_, index) => index % 2 === 0);
   const power = (offset: number, hz: number) => {
     let real = 0, imaginary = 0;
     const window = samples.slice(Math.round(offset * rate), Math.round((offset + .125) * rate));
@@ -243,4 +248,14 @@ it('projects the chosen part with its clipped durations and keeps answer pitches
   expect(power(.14, 329.63)).toBeGreaterThan(power(.14, 440) * 4);
   expect(power(1.14, 440)).toBeGreaterThan(power(1.14, 329.63) * 4);
   expect(power(.85, 329.63)).toBeLessThan(power(.14, 329.63) * .04);
+
+  const tap = rhythmReplaySamples(rate, false);
+  for (const offset of [-.03, 0, .03]) {
+    const start = Math.round((part[0][0].start + offset) * rate);
+    const mixPeak = stereo.reduce((peak, sample, index) => {
+      const tapIndex = Math.floor(index / 2) - start;
+      return Math.max(peak, Math.abs(sample + (tap[tapIndex] ?? 0)));
+    }, 0);
+    expect(mixPeak).toBeLessThan(1);
+  }
 });

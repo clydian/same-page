@@ -5,7 +5,9 @@ import { startStorageFixture } from './storage-fixture.mjs';
 
 const note = step => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>`;
 const rest = duration => `<note><rest/><duration>${duration}</duration><type>${duration === 3 ? 'half' : 'quarter'}</type>${duration === 3 ? '<dot/>' : ''}</note>`;
-const exercise = Buffer.from(`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list><part id="P1">
+const exercise = (instrument, program) => Buffer.from(`<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano</part-name>
+<score-instrument id="P1-I1"><instrument-name>${instrument}</instrument-name></score-instrument>
+<midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>${program}</midi-program></midi-instrument></score-part></part-list><part id="P1">
 <measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><sound tempo="120"/></direction>${note('G')}${rest(3)}</measure>
 <measure number="2">${note('F')}${note('E')}${note('D')}${rest(1)}</measure>
 <measure number="3">${note('E')}${rest(3)}</measure><measure number="4">${note('G')}${rest(3)}</measure></part></score-partwise>`);
@@ -44,8 +46,13 @@ function observeRhythm() {
       node.start = (when, ...args) => {
         const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
         const samples = node.buffer.getChannelData(0);
+        let fingerprint = 0;
+        if (node.buffer.numberOfChannels === 2) {
+          for (let i = 0; i < samples.length; i += 23) fingerprint = Math.imul(31, fingerprint) + Math.round(samples[i] * 32768) | 0;
+        }
         window.rhythmEvidence.attacks.push({ context: this.contextNumber, when, duration: node.buffer.duration,
           channels: node.buffer.numberOfChannels, audible: samples.some(sample => Math.abs(sample) > .001),
+          fingerprint,
           stamp: performanceTime + (when - contextTime) * 1000 });
         return start(when, ...args);
       };
@@ -65,19 +72,22 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     headers: { origin }, data: { email: account.email, password: account.password },
   })).status(), 200);
   await signIn(firstContext);
-  const response = await firstContext.request.put(`${origin}/api/choirs/${choirId}/rhythm/questions/${crypto.randomUUID()}`, {
-    headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
-      fields: JSON.stringify({ title: 'Rhythm review study', first: 0, last: 3, expectedVersion: null }),
-      file: { name: 'review.musicxml', mimeType: 'application/xml', buffer: exercise },
-    },
-  });
-  assert.equal(response.status(), 200, await response.text());
-  await firstContext.close();
   const layouts = [
-    ['phone', { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } }],
-    ['ipad', { ...devices['iPad (gen 7) landscape'], viewport: { width: 1180, height: 820 } }],
+    ['phone', 'Flute', 74, { ...devices['iPhone 15'], viewport: { width: 390, height: 844 } }],
+    ['ipad', 'Acoustic Grand Piano', 1, { ...devices['iPad (gen 7) landscape'], viewport: { width: 1180, height: 820 } }],
   ];
-  for (const [name, descriptor] of layouts) {
+  for (const [name, instrument, program] of layouts) {
+    const response = await firstContext.request.put(`${origin}/api/choirs/${choirId}/rhythm/questions/${crypto.randomUUID()}`, {
+      headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
+        fields: JSON.stringify({ title: `Rhythm review study (${name})`, first: 0, last: 3, expectedVersion: null }),
+        file: { name: 'review.musicxml', mimeType: 'application/xml', buffer: exercise(instrument, program) },
+      },
+    });
+    assert.equal(response.status(), 200, await response.text());
+  }
+  await firstContext.close();
+  let firstAnswer;
+  for (const [name, , , descriptor] of layouts) {
     const context = await browser.newContext({ ...descriptor, deviceScaleFactor: 1, hasTouch: true, locale: 'en-US', serviceWorkers: 'block' });
     await signIn(context);
     await context.addInitScript(observeRhythm);
@@ -85,7 +95,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await page.goto(`${origin}/choirs/${choirId}`);
     await page.getByRole('link', { name: 'Tools', exact: true }).click();
     await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
-    await page.getByRole('button', { name: /Rhythm review study/ }).click();
+    await page.getByRole('button', { name: new RegExp(`Rhythm review study \\(${name}\\)`) }).click();
     const run = page.locator('.rhythm-run');
     await expect(run.locator('.at-surface svg').first()).toBeVisible();
     await run.getByRole('button', { name: 'Start tapping' }).click();
@@ -183,6 +193,10 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       const attacks = await page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2));
       const reference = attacks.filter(item => item.channels === 2), tapped = attacks.filter(item => item.channels === 1);
       assert.ok(reference.some(item => item.audible && item.duration > .1));
+      // Identical notes from the flute and piano XML must produce identical piano audio.
+      assert.ok(reference[0].audible);
+      if (firstAnswer === undefined) firstAnswer = reference[0].fingerprint;
+      else assert.equal(reference[0].fingerprint, firstAnswer);
       assert.ok(tapped.every(item => item.audible && Math.abs(item.duration - .012) < .00004));
       const axisStart = await track.locator('[data-lane=score]').first().evaluate(node => parseFloat(node.style.left));
       const visibleTaps = await track.locator('[data-lane=you]').evaluateAll(nodes => nodes.map(node => parseFloat(node.style.left)));
@@ -191,11 +205,21 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         assert.ok(Math.abs(tapped[i].when - reference[0].when - plotted) < .001);
       }
       await run.getByRole('button', { name: 'Adjust delay' }).click();
+      const adjustment = run.locator('.rhythm-review-adjustment');
+      await expect(adjustment).toBeFocused();
+      await expect(retry).toHaveCount(0);
+      await expect(replay).toBeInViewport();
+      await replay.press('Enter');
+      await expect(run.getByRole('button', { name: 'Stop replay' })).toBeVisible();
+      await run.getByRole('button', { name: 'Stop replay' }).click();
       const calibration = run.getByRole('slider', { name: 'Tap delay' });
       await expect(calibration).toHaveValue('0');
       await run.getByRole('button', { name: 'Increase by 10 ms' }).click();
       await expect(calibration).toHaveValue('10');
       await run.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(adjustment).toHaveCount(0);
+      await expect(retry).toBeInViewport();
+      await expect(run.getByRole('button', { name: 'Adjust delay' })).toBeFocused();
     }
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');

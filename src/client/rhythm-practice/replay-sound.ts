@@ -15,12 +15,12 @@ export function rhythmReplayNotes(notes: PlaybackNote[], from: number) {
 export function rhythmReplaySamples(rate: number, reference: boolean) {
   const duration = .012;
   const output = new Float32Array(Math.round(rate * duration));
-  const [fundamental, harmonic, mix] = reference ? [1320, 2540, .34] : [590, 1730, .23];
+  const [fundamental, overtone, mix] = reference ? [1320, 2540, .34] : [2250, 4250, .23];
   let squared = 0;
   for (let index = 0; index < output.length; index++) {
     const time = index / rate, phase = 2 * Math.PI * time;
     const envelope = Math.min(1, time / .00055) * (1 - time / duration) ** 2;
-    const sample = (Math.sin(phase * fundamental) + mix * Math.sin(phase * harmonic)) * envelope;
+    const sample = (Math.sin(phase * fundamental) + mix * Math.sin(phase * overtone)) * envelope;
     output[index] = sample;
     squared += sample * sample;
   }

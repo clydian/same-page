@@ -18,7 +18,7 @@ type Calibration = { kind: 'idle' | 'failed' } | { kind: 'active'; progress: num
   { kind: 'estimate'; estimate: ReturnType<typeof estimateCalibration> };
 const idle: Calibration = { kind: 'idle' };
 
-export type RhythmLatencyPanel = { cancel: () => void };
+export type RhythmLatencyPanel = { cancel: () => void; interrupt: () => void };
 export function RhythmLatencyControls({ value, onChange, onDone, onStart, ref }: {
   value: number; onChange: (value: number) => void; onDone?: () => void; onStart?: () => void; ref?: Ref<RhythmLatencyPanel>;
 }) {
@@ -45,7 +45,7 @@ export function RhythmLatencyControls({ value, onChange, onDone, onStart, ref }:
     audioSession.release();
   }, [audioSession]);
   const cancel = useCallback(() => { stop(); setState(idle); }, [stop]);
-  useImperativeHandle(ref, () => ({ cancel }), [cancel]);
+  useImperativeHandle(ref, () => ({ cancel, interrupt: () => { if (current.current) cancel(); } }), [cancel]);
   useEffect(() => {
     const hide = () => { if (document.visibilityState === 'hidden' && current.current) cancel(); };
     document.addEventListener('visibilitychange', hide);
