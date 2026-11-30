@@ -56,6 +56,7 @@ it("offers a recovery action when local identity cannot finish restoring", async
   await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
   expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "反馈问题" })).toHaveAttribute("href", "/diagnostics");
+  expect(screen.getByRole("status")).toHaveTextContent("暂时无法加载已加入的云盘。");
   expect(screen.queryByText("正在恢复云盘…")).not.toBeInTheDocument();
 });
 
