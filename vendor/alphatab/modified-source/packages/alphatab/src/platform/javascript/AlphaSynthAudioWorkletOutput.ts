@@ -39,7 +39,7 @@ declare let AudioWorkletProcessor: {
  * @internal
  */
 interface AudioWorkletNode<T> extends AudioNode {
-    readonly port: AudioWorkletProcessorMessagePort<T>;
+    readonly port: AudioWorkletProcessorMessagePort<T> & MessagePort;
 }
 
 // Bug 646: Safari 14.1 is buggy regarding audio worklets
@@ -204,6 +204,8 @@ export class AlphaSynthAudioWorkletOutput extends AlphaSynthWebAudioOutputBase {
     private _boundHandleMessage: (e: MessageEvent<IAlphaSynthWorkerMessage>) => void;
 
     private _pendingEvents?: IAlphaSynthWorkerMessage[];
+    private _directSamples = false;
+    public connectSamplePort?: (playbackId: number, port: MessagePort) => void;
 
     public constructor(settings: Settings) {
         super();
@@ -217,7 +219,7 @@ export class AlphaSynthAudioWorkletOutput extends AlphaSynthWebAudioOutputBase {
         this.onReady();
     }
 
-    public override play(): void {
+    public override play(playbackId?: number): void {
         super.play();
         const ctx = this.context!;
         const source = this.source!;
@@ -247,11 +249,6 @@ export class AlphaSynthAudioWorkletOutput extends AlphaSynthWebAudioOutputBase {
                     }
                 }) as AudioWorkletNode<IAlphaSynthWorkerMessage>;
 
-                this._worklet.port.addEventListener('message', this._boundHandleMessage);
-                this._worklet.port.start();
-                source.connect(this._worklet);
-                this._worklet.connect(ctx!.destination);
-
                 const pending = this._pendingEvents;
                 if (pending) {
                     for (const e of pending) {
@@ -259,6 +256,24 @@ export class AlphaSynthAudioWorkletOutput extends AlphaSynthWebAudioOutputBase {
                     }
                     this._pendingEvents = undefined;
                 }
+
+                this._directSamples = false;
+                if (playbackId !== undefined && this.connectSamplePort) {
+                    try {
+                        // Transfer the node's existing port. The processor keeps
+                        // its other endpoint and can refill without page tasks.
+                        this.connectSamplePort(playbackId, this._worklet.port);
+                        this._directSamples = true;
+                    } catch (reason) {
+                        Logger.warning('WebAudio', `Direct sample port unavailable: ${reason}`);
+                    }
+                }
+                if (!this._directSamples) {
+                    this._worklet.port.addEventListener('message', this._boundHandleMessage);
+                    this._worklet.port.start();
+                }
+                source.connect(this._worklet);
+                this._worklet.connect(ctx!.destination);
             },
             (reason: any) => {
                 Logger.error('WebAudio', `Audio Worklet creation failed: reason=${reason}`);
@@ -282,21 +297,22 @@ export class AlphaSynthAudioWorkletOutput extends AlphaSynthWebAudioOutputBase {
     public override pause(): void {
         super.pause();
         if (this._worklet) {
-            this._worklet.port.postMessage({
-                cmd: 'alphaSynth.output.stop'
-            });
-            this._worklet.port.removeEventListener('message', this._boundHandleMessage);
+            if (!this._directSamples) {
+                this._worklet.port.postMessage({ cmd: 'alphaSynth.output.stop' });
+                this._worklet.port.removeEventListener('message', this._boundHandleMessage);
+            }
             this._worklet.disconnect();
         }
         this._worklet = null;
+        this._directSamples = false;
         this._pendingEvents = undefined;
     }
 
     private _postWorkerMessage(message: IAlphaSynthWorkerMessage) {
         const worklet = this._worklet;
-        if (worklet) {
+        if (worklet && !this._directSamples) {
             worklet.port.postMessage(message);
-        } else {
+        } else if (!worklet) {
             this._pendingEvents ??= [];
             this._pendingEvents.push(message);
         }
