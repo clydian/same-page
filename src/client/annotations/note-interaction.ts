@@ -1,12 +1,15 @@
 import type { AnnotationPayload } from "../../shared/annotations";
 import type { LocalAnnotationRecord } from "../platform/local-database";
+import { symbolPoints, type SymbolTool } from "./shape-tools";
 import type { AnnotationEditor } from "./annotation-editor";
 
 type Ink = Extract<AnnotationPayload, { kind: "ink" }>;
 type Shape = Extract<AnnotationPayload, { kind: "shape" }>;
 type Point = Ink["points"][number];
+type SymbolGesture = { tool: SymbolTool; start: Point; ratio: number; style: Pick<Ink, "color" | "pageNumber" | "strokeWidth"> };
 type Active = { pointerId: number; layerId: string } & (
   | { kind: "ink"; id: string; payload: Ink; lastPoint: Point; checkpointAt: number }
+  | { kind: "symbol"; id: string; gesture: SymbolGesture; payload: Ink | null }
   | { kind: "shape"; id: string; payload: Shape; start: Point }
   | { kind: "eraser"; ids: Set<string> }
 );
@@ -95,12 +98,21 @@ export class NoteInteraction {
     this.publish();
   }
 
+  beginSymbol(pointerId: number, layerId: string, gesture: SymbolGesture) {
+    if (this.active) return;
+    this.active = { kind: "symbol", pointerId, layerId, id: crypto.randomUUID(), gesture, payload: symbolInk(gesture, gesture.start) };
+    this.publish();
+  }
+
   move(pointerId: number, point: Point, time: number) {
     const active = this.active;
     if (!active || !this.owns(pointerId)) return;
     if (active.kind === "shape") {
       const { start, payload } = active;
       active.payload = { ...payload, x: Math.min(start.x, point.x), y: Math.min(start.y, point.y), width: Math.abs(point.x - start.x), height: Math.abs(point.y - start.y) };
+      this.publish();
+    } else if (active.kind === "symbol") {
+      active.payload = symbolInk(active.gesture, point);
       this.publish();
     } else if (active.kind === "ink") {
       // Keep the mutable input buffer separate from rendered/persisted snapshots.
@@ -147,6 +159,12 @@ export class NoteInteraction {
     this.active = null;
     this.cancelFrame();
     const finishingEraser = active.kind === "eraser" && reason === "finish";
+    if (active.kind === "symbol") {
+      const payload = reason === "release" && point ? symbolInk(active.gesture, point) : null;
+      if (payload) this.released.set(active.id, { layerId: active.layerId, payload, revision: this.editor?.getEditRevision?.() ?? 0 });
+      this.publish();
+      return payload ? this.editor?.persist({ id: active.id, layerId: active.layerId, payload }) ?? true : true;
+    }
     if (!finishingEraser && (active.kind !== "ink" || reason === "interrupt")) this.publish();
     if (active.kind === "ink") {
       if (reason === "interrupt") return this.editor?.persist({ id: active.id, layerId: active.layerId, payload: null, deleted: true }, true) ?? true;
@@ -182,10 +200,15 @@ export class NoteInteraction {
     this.snapshot = active ? {
       released: new Map(this.released),
       draftId: active.kind === "ink" ? active.id : null,
-      stroke: active.kind === "ink" ? { ...collectedInk(active.payload), points: [...active.payload.points] } : null,
+      stroke: active.kind === "ink" ? { ...collectedInk(active.payload), points: [...active.payload.points] } : active.kind === "symbol" ? active.payload : null,
       shape: active.kind === "shape" ? active.payload : null,
       erased: active.kind === "eraser" ? new Set(active.ids) : empty.erased,
     } : { ...empty, released: new Map(this.released) };
     for (const listener of this.listeners) listener();
   }
+}
+
+function symbolInk({ tool, start, ratio, style }: SymbolGesture, end: Point): Ink | null {
+  const points = symbolPoints(tool, start, end, ratio);
+  return points.length ? { ...style, kind: "ink", points, brush: "pen", nib: "round", pressureMode: "uniform" } : null;
 }

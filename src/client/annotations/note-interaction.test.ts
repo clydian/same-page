@@ -4,6 +4,7 @@ import { localDatabase } from "../platform/local-database";
 import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey, createLocalWorkspace } from "../platform/local-workspace";
 import { AnnotationEditor } from "./annotation-editor";
 import { NoteInteraction } from "./note-interaction";
+import { symbolPoints } from "./shape-tools";
 
 const layerId = "11111111-1111-4111-8111-111111111111";
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("interaction-user"), "drive", "score");
@@ -170,4 +171,39 @@ it.each(["query-first", "commit-first"])("retires released ink when undo arrives
   unsubscribe();
   expect(notifications.size).toBe(0);
   interaction.dispose();
+});
+
+it("commits complete compatible ink for a directed arrow and treats breath as a tap", async () => {
+  const start = { x: .7, y: .3 };
+  const end = { x: .3, y: .5 };
+  const gesture = { start, ratio: .75, style: { pageNumber: 1, strokeWidth: .003 } };
+  const persist = vi.spyOn(editor, "persist");
+  notes.beginSymbol(1, layerId, { ...gesture, tool: "arrow" });
+  notes.move(1, end, 150);
+  const preview = notes.getSnapshot().stroke;
+  expect(preview?.points[0]).toEqual(start);
+  expect(preview?.points).toContainEqual(end);
+  expect(persist).not.toHaveBeenCalled();
+  await notes.end("release", 1, end);
+  expect(persist).toHaveBeenCalledTimes(1);
+  expect((await saved())[0]?.payload).toEqual(preview);
+
+  notes.beginSymbol(2, layerId, { ...gesture, tool: "breath" });
+  await notes.end("release", 2, end);
+  expect(persist).toHaveBeenCalledTimes(1);
+  notes.beginSymbol(3, layerId, { ...gesture, tool: "breath" });
+  await notes.end("release", 3, start);
+  expect(persist).toHaveBeenCalledTimes(2);
+  await editor.undo(layerId);
+  expect(await saved()).toHaveLength(1);
+});
+
+it("keeps the two hairpin meanings independent of drag direction", () => {
+  const left = { x: .2, y: .4 }, right = { x: .7, y: .42 };
+  const crescendo = symbolPoints("crescendo", right, left, .75);
+  const decrescendo = symbolPoints("decrescendo", right, left, .75);
+  expect(crescendo).toEqual(symbolPoints("crescendo", left, right, .75));
+  expect(decrescendo).toEqual(symbolPoints("decrescendo", left, right, .75));
+  expect(crescendo[0]?.x).toBe(right.x);
+  expect(decrescendo[0]?.x).toBe(left.x);
 });

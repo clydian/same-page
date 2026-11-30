@@ -1,20 +1,22 @@
 import { useMessages } from "../../i18n";
 import { useInteractOutside } from "react-aria";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
-import { MousePointer2, SlidersHorizontal, ChevronDown, Eraser, Highlighter, Square, Circle, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
-import { Button,  DialogTrigger, Popover } from "react-aria-components";
-import { Dialog } from "../navigation/overlays";
+import { MousePointer2, Settings, ChevronDown, Eraser, Highlighter, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
+import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover, Switch } from "react-aria-components";
+import { Dialog, Menu } from "../navigation/overlays";
 
 import {
   type AnnotationLayerSummary,
 } from "../../shared/annotations";
 import type { AnnotationTool } from "../annotations/annotation-overlay";
+import { isShapeTool, shapeTools, type ShapeTool } from "../annotations/shape-tools";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
 import "./reader-ux.css";
 import { LayerChoiceContent } from "./layer-choice";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { StyleFields } from "../annotations/style-fields";
 import { defaultToolStyle, type ToolStyle } from "../annotations/tool-style";
+import { entryToolModes, type EntryToolMode } from "./use-editing-tool";
 
 export function ReaderEditingControls({
   isDisabled,
@@ -22,6 +24,10 @@ export function ReaderEditingControls({
   editor,
   layers,
   tool,
+  entryToolMode,
+  onEntryToolChange,
+  allowFingerWriting,
+  onFingerWritingChange,
   toolColor,
   toolStyle = defaultToolStyle(tool),
   onStyleChange = () => undefined,
@@ -36,6 +42,10 @@ export function ReaderEditingControls({
   editor: AnnotationEditor;
   layers: AnnotationLayerSummary[];
   tool: AnnotationTool;
+  entryToolMode: EntryToolMode;
+  onEntryToolChange(mode: EntryToolMode): void;
+  allowFingerWriting: boolean;
+  onFingerWritingChange(allowed: boolean): void;
   toolColor: string;
   toolStyle?: ToolStyle;
   onStyleChange?(style: ToolStyle): void;
@@ -46,34 +56,43 @@ export function ReaderEditingControls({
   onOpenLayers?(tab: "display" | "manage"): void;
 }) {
   const t = useMessages("reader");
-  const styleAnchor = useRef<Element | null>(null);
-  const styleDialogId = useId();
+  const panelAnchor = useRef<Element | null>(null);
+  const panelId = useId();
+  const shapeTrigger = useRef<HTMLButtonElement>(null);
+  const shapeDescriptionId = useId();
   const permissionHelpId = useId();
   const { shared: sharedLayers, personal: personalLayers } = groupReaderLayers(layers);
   const hasReadOnlyLayers = sharedLayers.some(layer => !layer.canEdit);
-  const stylePopover = useRef<HTMLDivElement>(null);
-  const [styleSource, setStyleSource] = useState<AnnotationTool | "settings" | null>(null);
-  const openStyle = (source: AnnotationTool | "settings", anchor: Element) => {
-    styleAnchor.current = anchor;
-    setStyleSource(current => current === source ? null : source);
+  const panelPopover = useRef<HTMLDivElement>(null);
+  const [panelSource, setPanelSource] = useState<AnnotationTool | "settings" | null>(null);
+  const showingSettings = panelSource === "settings";
+  const togglePanel = (source: AnnotationTool | "settings", anchor: Element) => {
+    panelAnchor.current = anchor;
+    setPanelSource(current => current === source ? null : source);
   };
-  const closeStyleOutside = (event: Event) => {
-    if (!styleAnchor.current || !event.composedPath().includes(styleAnchor.current)) setStyleSource(null);
+  const closePanelOutside = (event: Event) => {
+    if (!panelAnchor.current || !event.composedPath().includes(panelAnchor.current)) setPanelSource(null);
   };
   // Drawing gestures need not produce a click. Close at pointerdown while allowing
   // that same event to reach the score and begin the first stroke.
-  useInteractOutside({ ref: stylePopover, isDisabled: styleSource === null,
-    onInteractOutsideStart: closeStyleOutside, onInteractOutside: closeStyleOutside });
+  useInteractOutside({ ref: panelPopover, isDisabled: panelSource === null,
+    onInteractOutsideStart: closePanelOutside, onInteractOutside: closePanelOutside });
   const [choosingLayer, setChoosingLayer] = useState(false);
   const toolHasStyle = tool !== "eraser" && tool !== "select";
   const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(activeLayerId));
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(activeLayerId));
-  const toolNames = { select: t("select"), text: t("text"), ink: t("pen"), highlighter: t("highlighter"), rectangle: t("rectangle"), ellipse: t("ellipse"), eraser: t("eraser") };
+  const toolNames = {
+    select: t("select"), text: t("text"), ink: t("pen"), highlighter: t("highlighter"), eraser: t("eraser"),
+    rectangle: t("rectangle"), ellipse: t("ellipse"), line: t("shapeLine"), slur: t("shapeSlur"),
+    breath: t("shapeBreath"), arrow: t("shapeArrow"), crescendo: t("shapeCrescendo"), decrescendo: t("shapeDecrescendo"),
+  };
+  const shapeSelected = isShapeTool(tool);
   const selectedLayer = layers.find((layer) => layer.id === activeLayerId);
+  const controlsDisabled = isDisabled || !selectedLayer?.canEdit;
   const audience = localOnly ? t("previewLocalOnly") : selectedLayer?.kind === "shared" ? t("sharedDriveVisible") : selectedLayer?.sharing ? t("personalDriveVisible") : t("personalOnly");
   const chooseLayer = (layerId: string) => {
     onLayerChange(layerId);
-    setStyleSource(null);
+    setPanelSource(null);
     setChoosingLayer(false);
   };
 
@@ -117,53 +136,81 @@ export function ReaderEditingControls({
       </DialogTrigger>
       <div className="annotation-control-group annotation-drawing-tools" aria-label={t("tools")}>
         <div className="segmented-control" aria-label={t("noteTools")}>
-          {(["select", "ink", "highlighter", "eraser", "text", "rectangle", "ellipse"] as const).map((entry) => (
+          {(["select", "ink", "highlighter", "eraser", "text"] as const).map((entry) => (
             <Button
-              isDisabled={isDisabled || !selectedLayer?.canEdit}
+              isDisabled={controlsDisabled}
               aria-label={toolNames[entry]}
               aria-pressed={tool === entry}
               aria-haspopup={entry === tool && toolHasStyle ? "dialog" : undefined}
-              aria-expanded={entry === tool && toolHasStyle ? styleSource === entry : undefined}
-              aria-controls={styleSource === entry ? styleDialogId : undefined}
-              className={`annotation-tool-button${entry === "text" || entry === "rectangle" ? " annotation-tool-divider" : ""}`}
+              aria-expanded={entry === tool && toolHasStyle ? panelSource === entry : undefined}
+              aria-controls={panelSource === entry ? panelId : undefined}
+              className={`annotation-tool-button${entry === "text" ? " annotation-tool-divider" : ""}`}
               key={entry}
               onPress={event => {
-                if (entry === tool && toolHasStyle) openStyle(entry, event.target);
-                else { setStyleSource(null); onToolChange(entry); }
+                if (entry === tool && toolHasStyle) togglePanel(entry, event.target);
+                else { setPanelSource(null); onToolChange(entry); }
               }}
             >
               <AnnotationToolIcon tool={entry} />
               {tool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
             </Button>
           ))}
+          <MenuTrigger onOpenChange={open => { if (open) setPanelSource(null); }}>
+            <Button ref={shapeTrigger} isDisabled={controlsDisabled}
+              className="annotation-tool-button annotation-tool-divider"
+              aria-label={t("shapeTools")} aria-pressed={shapeSelected}
+              aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
+              <ShapeIcon />
+              {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
+            </Button>
+            <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
+              <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} data-no-native-selection
+                selectionMode="single" disallowEmptySelection selectedKeys={shapeSelected ? [tool] : []}
+                onAction={key => {
+                  const next = String(key);
+                  if (!isShapeTool(next)) return;
+                  if (next === tool && shapeTrigger.current) togglePanel(next, shapeTrigger.current);
+                  else { setPanelSource(null); onToolChange(next); }
+                }}>
+                {shapeTools.map(shape => <MenuItem className="annotation-shape-option" id={shape} key={shape} textValue={toolNames[shape]}>
+                  <ShapeIcon shape={shape} /><span>{toolNames[shape]}</span>
+                </MenuItem>)}
+              </Menu>
+            </Popover>
+          </MenuTrigger>
         </div>
       </div>
       {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
       <Button
-        className="annotation-tool-button annotation-style-trigger"
-        aria-label={t("toolSettings")}
+        className="annotation-tool-button annotation-settings-trigger"
+        aria-label={t("annotationSettings")}
         aria-haspopup="dialog"
-        aria-expanded={styleSource === "settings"}
-        aria-controls={styleSource === "settings" ? styleDialogId : undefined}
-        isDisabled={isDisabled || !selectedLayer?.canEdit || !toolHasStyle}
-        onPress={event => openStyle("settings", event.target)}
-      ><SlidersHorizontal size={20} /></Button>
+        aria-expanded={showingSettings}
+        aria-controls={showingSettings ? panelId : undefined}
+        isDisabled={controlsDisabled}
+        onPress={event => togglePanel("settings", event.target)}
+      ><Settings size={20} aria-hidden="true" /></Button>
       <Popover
-        className="annotation-style-popover"
-        ref={stylePopover}
+        className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
+        ref={panelPopover}
         isNonModal
-        triggerRef={styleAnchor}
-        isOpen={styleSource !== null && !isDisabled && !!selectedLayer?.canEdit && toolHasStyle}
-        shouldCloseOnInteractOutside={element => !styleAnchor.current?.contains(element)}
-        onOpenChange={open => { if (!open) setStyleSource(null); }}
+        triggerRef={panelAnchor}
+        isOpen={!controlsDisabled && (showingSettings || (toolHasStyle && panelSource === tool))}
+        shouldCloseOnInteractOutside={element => !panelAnchor.current?.contains(element)}
+        onOpenChange={open => { if (!open) setPanelSource(null); }}
         placement="top"
         offset={12}
       >
-        <Dialog id={styleDialogId} aria-label={t("toolSettings")} data-no-native-selection>
-          <header className="reader-style-heading"><strong>{t("namedToolSettings", { tool: toolNames[tool] })}</strong><span>{t("newNoteStyles")}</span></header>
-          <div style={{ color: selectedLayer?.kind === "shared" ? selectedLayer.displayColor : toolColor }}>
-            <StyleFields tool={tool} value={toolStyle} onChange={onStyleChange} />
-          </div>
+        <Dialog id={panelId} aria-label={t(showingSettings ? "annotationSettings" : "toolSettings")} data-no-native-selection>
+          {showingSettings ? <AnnotationSettings
+            entryToolMode={entryToolMode} onEntryToolChange={onEntryToolChange}
+            allowFingerWriting={allowFingerWriting} onFingerWritingChange={onFingerWritingChange}
+          /> : <>
+            <header className="reader-style-heading"><strong>{t("namedToolSettings", { tool: toolNames[tool] })}</strong><span>{t("newNoteStyles")}</span></header>
+            <div style={{ color: selectedLayer?.kind === "shared" ? selectedLayer.displayColor : toolColor }}>
+              <StyleFields tool={tool} value={toolStyle} onChange={onStyleChange} />
+            </div>
+          </>}
         </Dialog>
       </Popover>
       <div className="annotation-control-group annotation-history-controls" aria-label={t("history")}>
@@ -186,6 +233,52 @@ export function ReaderEditingControls({
       </div>
     </section>
   );
+}
+
+function AnnotationSettings({ entryToolMode, onEntryToolChange, allowFingerWriting, onFingerWritingChange }: {
+  entryToolMode: EntryToolMode;
+  onEntryToolChange(mode: EntryToolMode): void;
+  allowFingerWriting: boolean;
+  onFingerWritingChange(allowed: boolean): void;
+}) {
+  const t = useMessages("reader");
+  const entryId = useId();
+  const fingerId = useId();
+  const entryHelpId = useId();
+  const fingerHelpId = useId();
+  const [entryHelpOpen, setEntryHelpOpen] = useState(false);
+  const [fingerHelpOpen, setFingerHelpOpen] = useState(false);
+  const entryNames = { text: t("entryToolText"), ink: t("pen"), highlighter: t("highlighter"), last: t("entryToolLastUsed") };
+  return <>
+    <h2>{t("annotationSettings")}</h2>
+    <div className="annotation-settings-row">
+      <label htmlFor={entryId}>{t("entryTool")}</label>
+      <SettingsHelpButton label={t("entryToolHelpLabel")} controls={entryHelpId} open={entryHelpOpen} onToggle={() => setEntryHelpOpen(open => !open)} />
+      <select id={entryId} value={entryToolMode} onChange={event => {
+        const mode = entryToolModes.find(mode => mode === event.currentTarget.value);
+        if (mode) onEntryToolChange(mode);
+      }}>
+        {entryToolModes.map(mode => <option key={mode} value={mode}>{entryNames[mode]}</option>)}
+      </select>
+    </div>
+    <p id={entryHelpId} hidden={!entryHelpOpen}>{t("entryToolHelp")}</p>
+    <div className="annotation-settings-row">
+      <label htmlFor={fingerId}>{t("allowFingerWriting")}</label>
+      <SettingsHelpButton label={t("fingerWritingHelpLabel")} controls={fingerHelpId} open={fingerHelpOpen} onToggle={() => setFingerHelpOpen(open => !open)} />
+      <Switch id={fingerId} className="annotation-finger-switch" isSelected={allowFingerWriting} onChange={onFingerWritingChange}>
+        <span className="annotation-finger-switch-track" aria-hidden="true" />
+      </Switch>
+    </div>
+    <p id={fingerHelpId} hidden={!fingerHelpOpen}>{t("fingerWritingHelp")}</p>
+  </>;
+}
+
+function SettingsHelpButton({ label, controls, open, onToggle }: {
+  label: string; controls: string; open: boolean; onToggle(): void;
+}) {
+  return <Button className="annotation-settings-help" aria-label={label} aria-expanded={open} aria-controls={controls} onPress={onToggle}>
+    <CircleHelp size={16} aria-hidden="true" />
+  </Button>;
 }
 
 function LayerSlotButton({
@@ -218,12 +311,27 @@ function LayerSlotButton({
   return button;
 }
 
-function AnnotationToolIcon({ tool }: { tool: AnnotationTool }) {
+function AnnotationToolIcon({ tool }: { tool: Exclude<AnnotationTool, ShapeTool> }) {
   if (tool === "select") return <MousePointer2 aria-hidden="true" size={20} />;
   if (tool === "text") return <Type aria-hidden="true" size={20} strokeWidth={2} />;
   if (tool === "ink") return <Pencil aria-hidden="true" size={20} strokeWidth={2} />;
   if (tool === "highlighter") return <Highlighter aria-hidden="true" size={20} />;
-  if (tool === "rectangle") return <Square aria-hidden="true" size={20} />;
-  if (tool === "ellipse") return <Circle aria-hidden="true" size={20} />;
   return <Eraser aria-hidden="true" size={20} strokeWidth={2} />;
+}
+
+const shapeIconPaths = {
+  rectangle: "M3 5H21V19H3Z",
+  ellipse: "M21 12a9 6 0 1 0-18 0 9 6 0 1 0 18 0Z",
+  line: "M3 18L21 6",
+  slur: "M3 16Q12 3 21 16",
+  breath: "M6 7L12 17L18 7",
+  arrow: "M3 19L20 5M12 5H20V13",
+  crescendo: "M21 6L3 12L21 18",
+  decrescendo: "M3 6L21 12L3 18",
+};
+
+function ShapeIcon({ shape }: { shape?: ShapeTool }) {
+  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {shape ? <path d={shapeIconPaths[shape]} /> : <><rect x="3" y="4" width="12" height="12" rx="1" /><circle cx="16" cy="15" r="5" /></>}
+  </svg>;
 }

@@ -40,9 +40,19 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await pen.locator("svg").click();
       await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor({ state: "hidden" });
     }
-    const settings = page.getByRole("button", { name: "工具设置", exact: true });
-    await settings.click(); await settings.click();
-    await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor({ state: "hidden" });
+    const settings = page.getByRole("button", { name: "标注设置", exact: true });
+    await settings.click();
+    const panel = page.getByRole("dialog", { name: "标注设置", exact: true });
+    await panel.waitFor();
+    assert.equal(await panel.getByRole("switch", { name: "允许手指书写" }).isChecked(), true);
+    const help = panel.getByRole("button", { name: "手指书写说明" });
+    const explanation = panel.getByText(/仅作用于画笔和荧光笔/);
+    assert.equal(await explanation.isVisible(), false);
+    await help.press("Space");
+    await explanation.waitFor();
+    assert.equal(await help.getAttribute("aria-expanded"), "true");
+    await settings.click();
+    await panel.waitFor({ state: "hidden" });
   });
   test(`${name}: legacy default upgrades once and explicit uniform survives reload`, async t => {
     const page = await openReader(t, engine, true);
@@ -169,7 +179,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
   });
   test(`${name}: Pencil-only taps change settings without compatibility clicks`, async t => {
     const page = await openReader(t, engine);
-    await page.getByRole("button", { name: "工具设置", exact: true }).click();
+    await page.getByRole("button", { name: "画笔", exact: true }).click();
     const pressure = page.getByRole("button", { name: "压感", exact: true });
     // Replay Pencil contact without a compatibility click (the affected device sequence).
     await pressure.evaluate(element => {

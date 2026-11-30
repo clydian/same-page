@@ -4,10 +4,11 @@ import { localDatabase } from "../platform/local-database";
 import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey, createLocalWorkspace } from "../platform/local-workspace";
 import { readScoreAnnotationState } from "./annotation-state";
 import { AnnotationEditor } from "./annotation-editor";
-import { ObjectMovement, type MovablePayload } from "./object-movement";
+import { ObjectMovement } from "./object-movement";
+import type { AnnotationPayload } from "../../shared/annotations";
 
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("movement"), "drive", "score");
-const text: MovablePayload = { kind: "text", pageNumber: 1, text: "换气", x: .2, y: .3, fontScale: .024 };
+const text: AnnotationPayload = { kind: "text", pageNumber: 1, text: "换气", x: .2, y: .3, fontScale: .024 };
 const bounds = { width: 100, height: 100 };
 const pointer = (pointerId: number, clientX: number, clientY: number) => ({ pointerId, clientX, clientY });
 let editor: AnnotationEditor;

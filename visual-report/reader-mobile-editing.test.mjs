@@ -451,8 +451,9 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const page = await openMemberReader(browser, { width: 834, height: 1100 });
     await showReaderChrome(page);
     await page.getByRole("button", { name: "编辑", exact: true }).click();
-    await page.getByRole("button", { name: "画笔", exact: true }).click();
-    await page.getByRole("button", { name: "工具设置", exact: true }).click();
+    const pen = page.getByRole("button", { name: "画笔", exact: true });
+    await pen.click();
+    await pen.click();
     await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor();
     await page.getByRole("button", { name: "压感", exact: true }).click();
     await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor();
@@ -499,11 +500,15 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       icon: button.querySelector('svg').getBoundingClientRect().toJSON(),
     })));
     const resting = await geometry();
-    for (let index = 0; index < 7; index++) {
+    await expect(tools).toHaveCount(6);
+    for (let index = 0; index < resting.length; index++) {
+      const last = index === resting.length - 1;
       await tools.nth(index).click();
+      if (last) await page.getByRole('menuitemradio', { name: 'Rectangle', exact: true }).click();
       await expect(tools.nth(index)).toHaveAttribute('aria-pressed', 'true');
       assert.deepEqual(await geometry(), resting, 'selection keeps every hit target and icon in place');
-      assert.equal(await page.locator('.annotation-tool-name').textContent(), await tools.nth(index).getAttribute('aria-label'), 'the full tool name remains available');
+      if (last) await expect(tools.nth(index)).toHaveAccessibleDescription('Rectangle');
+      assert.equal(await page.locator('.annotation-tool-name').textContent(), last ? 'Rectangle' : await tools.nth(index).getAttribute('aria-label'), 'the full tool name remains available');
       assert.ok(await tools.nth(index).evaluate(button => {
         const range = document.createRange();
         range.selectNodeContents(button.querySelector('.annotation-tool-name'));

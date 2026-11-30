@@ -1,8 +1,9 @@
 import { useState } from "react";
 import type { AnnotationTool } from "../annotations/annotation-overlay";
+import { isShapeTool } from "../annotations/shape-tools";
 
 export function useToolColor(ownerKey: string, tool: AnnotationTool) {
-  const group = tool === "rectangle" || tool === "ellipse" ? "shape" : tool;
+  const group = isShapeTool(tool) ? "shape" : tool;
   const key = `note-tool-color:${ownerKey}:${group}`;
   const fallback = tool === "highlighter" ? "#facc15" : "#dc2626";
   const read = () => {

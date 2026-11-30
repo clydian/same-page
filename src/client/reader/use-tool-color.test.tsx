@@ -16,7 +16,7 @@ it("remembers independent tools across reopening and isolates users", () => {
   hook.rerender({ owner: "user:one", tool: "rectangle" });
   expect(hook.result.current.color).toBe("#dc2626");
   act(() => hook.result.current.setColor("#112233"));
-  hook.rerender({ owner: "user:one", tool: "ellipse" });
+  hook.rerender({ owner: "user:one", tool: "slur" });
   expect(hook.result.current.color).toBe("#112233");
   hook.rerender({ owner: "user:two", tool: "text" });
   expect(hook.result.current.color).toBe("#dc2626");
