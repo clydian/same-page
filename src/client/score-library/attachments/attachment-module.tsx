@@ -17,10 +17,13 @@ export function AttachmentRecovery() {
 export function AttachmentModule<T extends object>({ load, props, fallback, failure }: {
   load: () => Promise<{ default: ComponentType<T> }>; props: T; fallback: ReactNode; failure?: ReactNode;
 }) {
-  return <ModuleBoundary failure={failure}><ModuleContent load={load} props={props} fallback={fallback} failure={failure} /></ModuleBoundary>;
+  const errorFallback = failure ?? <AttachmentRecovery />;
+  return <AttachmentErrorBoundary fallback={errorFallback}>
+    <ModuleContent load={load} props={props} fallback={fallback} failure={errorFallback} />
+  </AttachmentErrorBoundary>;
 }
 function ModuleContent<T extends object>({ load, props, fallback, failure }: {
-  load: () => Promise<{ default: ComponentType<T> }>; props: T; fallback: ReactNode; failure?: ReactNode;
+  load: () => Promise<{ default: ComponentType<T> }>; props: T; fallback: ReactNode; failure: ReactNode;
 }) {
   const [module, setModule] = useState<{ default: ComponentType<T> } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -33,16 +36,16 @@ function ModuleContent<T extends object>({ load, props, fallback, failure }: {
     });
     return () => { active = false; };
   }, [load]);
-  if (failed) return failure ?? <AttachmentRecovery />;
+  if (failed) return failure;
   if (!module) return fallback;
   const Content = module.default;
   return <Content {...props} />;
 }
-class ModuleBoundary extends Component<{ children: ReactNode; failure?: ReactNode }, { failed: boolean }> {
+export class AttachmentErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: unknown) {
     recordFailure({ operation: "drive", step: "attachment-entry", category: "internal", stage: "decode", errorType: diagnosticErrorType(error) });
   }
-  render() { return this.state.failed ? this.props.failure ?? <AttachmentRecovery /> : this.props.children; }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
