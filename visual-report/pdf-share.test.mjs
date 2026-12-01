@@ -63,7 +63,8 @@ test("PDF generation separates sharing activation, preserves cancelled files, an
     await localDatabase.system.put({ key: "local-workspace:active-owner", value: "user:other" });
   });
   await expect(dialog.getByRole("alert")).toContainText("登录状态已变化");
-  await expect(dialog.getByRole("button", { name: "分享 PDF", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "分享 PDF", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "下载 PDF", exact: true })).toHaveCount(0);
 
 });
 

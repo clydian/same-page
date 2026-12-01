@@ -32,11 +32,25 @@ it("shows a failed local read and retries it without reopening or generating twi
   expect(io.prepare).toHaveBeenCalledOnce();
 });
 
+it("uses the primary action to retry a failed PDF preparation", async () => {
+  io.read.mockResolvedValue(state);
+  io.prepare.mockReturnValueOnce({ promise: Promise.reject(new Error("PDF read failed")), destroy: vi.fn() });
+  render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("无法准备 PDF");
+  const retry = screen.getByRole("button", { name: "重试" });
+  expect(retry).toHaveClass("primary-button");
+  expect(screen.queryByRole("button", { name: "分享 PDF" })).not.toBeInTheDocument();
+  fireEvent.click(retry);
+  await waitFor(() => expect(screen.getByRole("button", { name: "下载 PDF" })).toBeEnabled());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(io.prepare).toHaveBeenCalledTimes(2);
+});
+
 it("explains an invalidated owner instead of showing indefinite preparation", async () => {
   io.read.mockRejectedValue(new LocalWorkspaceOwnerChangedError());
   render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("登录状态已变化");
-  expect(screen.getByRole("button", { name: "分享 PDF" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "分享 PDF" })).not.toBeInTheDocument();
   expect(io.generate).not.toHaveBeenCalled();
 });
 
