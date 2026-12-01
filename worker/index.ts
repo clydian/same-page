@@ -3,6 +3,7 @@ import { legacyAsset, serveReleaseAsset } from "./releases/assets";
 import { releaseRoutes } from "./releases/routes";
 import { serveStaticAppShell, serveStaticAsset } from "./static-assets";
 import { updateDiagnosticRoutes } from "./support/update-diagnostics";
+import { cleanupPendingMaterials, materialsRoutes } from "./materials/routes";
 import { adminRoutes } from './admin/routes';
 import { adminDiagnosticRoutes } from './admin/diagnostic-routes';
 import { cleanupAdminXml } from './admin/cleanup';
@@ -104,6 +105,7 @@ app.route("/api", lifecycleRoutes);
 app.route("/api", choirRoutes);
 app.route("/api", driveSettingsRoutes);
 app.route("/api", scoreRoutes);
+app.route("/api", materialsRoutes);
 app.route("/api", attachmentRoutes);
 app.route("/api", annotationRoutes);
 
@@ -134,6 +136,7 @@ export default {
   },
   scheduled(_controller, env, context) {
     context.waitUntil(cleanupDriveVisits(env.DB));
+    context.waitUntil(cleanupPendingMaterials(env.DB));
     context.waitUntil(env.DB.prepare("DELETE FROM connection_exchanges WHERE expires_at <= ?").bind(Date.now()).run());
     context.waitUntil(cleanupAnnotationLayers(env.DB).catch(() => {
       logFailure("storage", "cleanup", 500, crypto.randomUUID());

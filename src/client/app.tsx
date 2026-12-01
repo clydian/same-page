@@ -36,6 +36,7 @@ const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
 const UserLifecyclePage = lazy(() => import("./routes/user-lifecycle-page"));
 const MembershipManagementPage = lazy(() => import("./routes/membership-management-page"));
 const AuthPage = lazy(() => import("./routes/auth-page"));
+const MaterialsPage = lazy(() => import("./materials/materials-page"));
 const ChoirPage = lazy(() => import("./routes/choir-page"));
 const DriveLayerPreferencesPage = lazy(
   () => import("./routes/drive-layer-preferences-page"),
@@ -98,6 +99,7 @@ export function AppRoutes() {
             </div>} />
             <Route path="/diagnostics" element={<RouteContent><DiagnosticsPage /></RouteContent>} />
             <Route path="/choirs/:choirId" element={<RouteContent><ChoirPage /></RouteContent>} />
+            <Route path="/choirs/:choirId/materials/:folderId?" element={<RouteContent><MaterialsPage /></RouteContent>} />
             <Route
               path="/choirs/:choirId/preferences"
               element={<RouteContent><DriveLayerPreferencesPage /></RouteContent>}

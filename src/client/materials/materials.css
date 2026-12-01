@@ -1,0 +1,40 @@
+.materials-library { display: grid; gap: .7rem; }
+.material-breadcrumbs, .material-toolbar, .material-actions, .material-reorder {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.material-breadcrumbs { padding: .25rem .4rem; overflow-wrap: anywhere; }
+.material-breadcrumbs > span { display: inline-flex; gap: .4rem; min-width: 0; }
+.material-toolbar:empty { display: none; }
+.material-toolbar .secondary-button { display: inline-flex; align-items: center; gap: .35rem; }
+.material-list { margin: 0; padding: 0; list-style: none; }
+.material-row { border-bottom: 1px solid var(--line); }
+.material-row:last-child { border-bottom: 0; }
+.material-row .file-row__open { align-self: stretch; min-width: 0; }
+.material-open { border: 0; background: transparent; text-align: start; font: inherit; cursor: pointer; }
+.material-icon { display: grid; place-items: center; width: 32px; height: 38px; flex-shrink: 0; color: var(--brand); }
+.material-reorder { flex: 0 0 auto; gap: 0; }
+.material-reorder button { min-width: 38px; }
+.material-actions { justify-content: flex-end; margin-top: .75rem; }
+.material-form, .material-form label, .material-create-options { display: grid; gap: .55rem; }
+.material-form input, .material-form textarea, .material-form select {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  padding: .5rem .65rem;
+}
+.material-form small { color: var(--muted); }
+.material-create-options button { text-align: start; }
+.material-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.folder-export { display: grid; gap: .7rem; }
+.folder-export ol { margin-block: 0; padding-inline-start: 1.5rem; }
+.folder-export li { overflow-wrap: anywhere; }
+.folder-export details summary { padding-block: .5rem; cursor: pointer; }
+.folder-export .export-mode { margin: 0; }

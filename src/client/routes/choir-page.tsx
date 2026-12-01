@@ -273,7 +273,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const localOnly = Boolean(access.local) || !online;
 
   return (
-    <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={<DriveHeader choirId={choirId} choirName={choir.name} userId={userId} localOnly={localOnly} search={search} onSearch={updateSearch} view={snapshot.view} onSort={updateSort} onDirection={updateDirection} />}>
+    <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={<DriveHeader choirId={choirId} choirName={choir.name} userId={userId} localOnly={localOnly} showMaterials={access.isMember || Boolean(access.rememberedMembership)} search={search} onSearch={updateSearch} view={snapshot.view} onSort={updateSort} onDirection={updateDirection} />}>
       <PullToRefresh key={`${cacheOwner}:${choirId}`} onRefresh={async () => {
         await refresh();
         if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");

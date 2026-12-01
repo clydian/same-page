@@ -1,4 +1,4 @@
-import { BookOpen, Grid2X2, UserRound } from "lucide-react";
+import { Folder, Grid2X2, UserRound } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import "./bottom-navigation.css";
@@ -12,7 +12,7 @@ export function BottomNavigation({ choirId, active }: { choirId?: string; active
   const scope = choirId ? `/choirs/${choirId}` : "";
   const experience = new URLSearchParams(search).get("experience") === "1" ? "?experience=1" : "";
   const tabs = [
-    { id: "scores", to: scope || "/drives", label: library("score"), Icon: BookOpen },
+    { id: "scores", to: scope || "/drives", label: library("drive"), Icon: Folder },
     { id: "tools", to: `${scope}/tools`, label: t("tools"), Icon: Grid2X2 },
     { id: "mine", to: `${scope}/mine`, label: t("mine"), Icon: UserRound },
   ];

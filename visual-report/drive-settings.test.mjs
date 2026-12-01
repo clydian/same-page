@@ -51,7 +51,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await expect(page.getByText("新名字", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "乐谱", exact: true }).click();
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
     await page.getByRole("link", { name: "云盘设置" }).click();
     await page.getByRole("link", { name: "基本信息", exact: true }).click();
     await page.getByRole("button", { name: "修改云盘名称", exact: true }).click();

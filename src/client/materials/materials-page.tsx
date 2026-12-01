@@ -1,0 +1,238 @@
+import { ArrowDown, ArrowUp, File, FileText, Folder, Link2, ListOrdered } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+import { Link, useParams } from "react-router-dom";
+import { useMessages } from "../../i18n";
+import { isMaterialPdf, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
+import type { DriveCapabilities } from "../../shared/drive-permissions";
+import { scoreDisplayName } from "../../shared/score-display-name";
+import type { ScoreSummary } from "../../shared/scores";
+import { useApplicationIdentity } from "../auth/application-identity";
+import { FloatingAddButton } from "../components/floating-add-button";
+import { LoadingStatus } from "../components/loading-status";
+import { Menu } from "../navigation/overlays";
+import { useReturnState } from "../navigation/navigation-context";
+import { useNetworkStatus } from "../platform/use-network-status";
+import { readerHref } from "../reader/reader-entry";
+import { DriveHeader } from "../score-library/drive-header";
+import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
+import { DrivePage } from "../score-library/drive-page";
+import { formatBytes } from "../score-library/library-format";
+import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-task-dialog";
+import { useDriveLibraryResource } from "../score-library/use-drive-library";
+import { holdUpdate } from "../updates/update-safety";
+import { MaterialEditor, type MaterialKind } from "./material-editor";
+import { loadMaterials, materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
+import "./materials.css";
+
+const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
+const MaterialPdfPreview = lazy(() => import("./material-pdf-preview"));
+const kindOptions: MaterialKind[] = ["file", "folder", "text", "link", "score"];
+type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKind } |
+  { action: "edit" | "remove" | "view"; entry: MaterialEntry };
+
+export default function MaterialsPage() {
+  const { choirId = "", folderId } = useParams();
+  const identity = useApplicationIdentity();
+  const online = useNetworkStatus();
+  const { localUserId, authenticatedUserId, authenticatedSessionId, restoring, onlineState } = identity;
+  const { snapshot: { access } } = useDriveLibraryResource(
+    driveCacheOwnerKey(localUserId, choirId), choirId, Boolean(authenticatedUserId),
+    !restoring && (Boolean(localUserId) || onlineState !== "checking"), authenticatedSessionId,
+  );
+  const t = useMessages("library");
+  const opened = access.kind === "opened" ? access : null;
+  const choirName = opened?.choir.name ?? t("drive");
+  const loading = restoring || access.kind === "loading";
+  if (online && authenticatedUserId && opened?.isMember && !opened.local) {
+    return <MaterialsView key={JSON.stringify([choirId, folderId, authenticatedUserId, authenticatedSessionId])}
+      choirId={choirId} folderId={folderId} choirName={choirName} userId={authenticatedUserId}
+      capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />;
+  }
+  return <DrivePage choirId={choirId} header={<DriveHeader choirId={choirId} choirName={choirName}
+    userId={localUserId ?? undefined} loading localOnly={!online} search="" onSearch={() => {}} showMaterials section="materials" />}>
+    <main className="page-shell file-library">
+      {loading && online ? <LoadingStatus>{t("materials.loading")}</LoadingStatus> :
+        <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}
+    </main>
+  </DrivePage>;
+}
+
+function MaterialsView({ choirId, folderId, choirName, userId, capabilities, scores }: {
+  choirId: string; folderId?: string; choirName: string; userId: string; capabilities: DriveCapabilities; scores: ScoreSummary[];
+}) {
+  const t = useMessages("library");
+  const reader = useMessages("reader");
+  const [directory, setDirectory] = useState<MaterialDirectory>();
+  const [loadIssue, setLoadIssue] = useState<number | null>(null);
+  const [task, setTask] = useState<Task | null>(null);
+  const [issue, setIssue] = useState<MaterialRequestError | Error | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [reordering, setReordering] = useState(false);
+  const [search, setSearch] = useReturnState(`materials-search:${userId}`, "");
+  const operation = useRef<AbortController | null>(null);
+  const canAdd = capabilities.operations.operations.includes("uploadFiles");
+  const canEdit = capabilities.operations.operations.includes("modifyFiles");
+  const canDelete = capabilities.operations.operations.includes("trashFiles");
+  const base = `/api${materialsPath(choirId)}`;
+  const scoresById = new Map(scores.map(score => [score.id, score]));
+  const query = search.trim().toLocaleLowerCase();
+  const items = directory?.items ?? [];
+  const pdfs = items.filter(isMaterialPdf);
+  const errors = issue instanceof MaterialRequestError ? issue : null;
+  const message = issue && t(errors?.code === "material_conflict" ? "materials.conflict" :
+    errors?.code === "choir_storage_quota_exceeded" || errors?.code === "platform_storage_limit_reached" ? "materials.quota" : "materials.saveFailed");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadMaterials(choirId, folderId, controller.signal).then(result => {
+      if (!controller.signal.aborted) { setDirectory(result); setLoadIssue(null); }
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setLoadIssue(error instanceof MaterialRequestError ? error.status : 0);
+      if (error instanceof MaterialRequestError && [403, 404].includes(error.status)) {
+        setDirectory(undefined);
+        setTask(null);
+      }
+    });
+    return () => controller.abort();
+  }, [choirId, folderId, attempt]);
+  useEffect(() => () => operation.current?.abort(), []);
+
+  function show(next: Task | null) {
+    setIssue(null);
+    setTask(next);
+  }
+
+  async function mutate(suffix: string, method: string, body?: BodyInit) {
+    if (operation.current) return;
+    const controller = operation.current = new AbortController();
+    const release = holdUpdate();
+    setBusy(true);
+    setIssue(null);
+    try {
+      await requestMaterial(base + suffix, {
+        method, body, signal: controller.signal,
+        headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
+      });
+      if (controller.signal.aborted) return;
+      setTask(null);
+      setAttempt(value => value + 1);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setIssue(error instanceof Error ? error : new Error());
+      if (error instanceof MaterialRequestError && [403, 409].includes(error.status)) setAttempt(value => value + 1);
+    } finally {
+      operation.current = null;
+      release();
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  function move(index: number, delta: number) {
+    const previous = items.map(item => item.id);
+    const order = [...previous];
+    const destination = index + delta;
+    if (destination < 0 || destination >= order.length) return;
+    [order[index], order[destination]] = [order[destination], order[index]];
+    void mutate("/order", "PUT", JSON.stringify({ parentId: folderId ?? null, previous, order }));
+  }
+
+  const currentFolder = directory?.ancestors.at(-1);
+  const shownItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
+  const available = loadIssue !== 403 && loadIssue !== 404;
+  return <DrivePage choirId={choirId} header={<DriveHeader choirId={choirId} choirName={choirName} userId={userId}
+    search={search} onSearch={setSearch} showMaterials section="materials" />}>
+    <main className="page-shell file-library materials-library">
+      {folderId && <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
+        <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
+        {directory?.ancestors.map(({ id, name }) => <span key={id}>
+          <span aria-hidden="true"> / </span>
+          {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
+        </span>)}
+      </nav>}
+      {directory && folderId && <div className="material-toolbar">
+        {pdfs.length > 0 && <Button className="secondary-button" isDisabled={busy} onPress={() => show({ action: "export" })}>{t("materials.export")}</Button>}
+        {!query && canEdit && items.length > 1 && <Button className="secondary-button" aria-pressed={reordering} isDisabled={busy} onPress={() => setReordering(value => !value)}>
+          <ListOrdered size={16} aria-hidden="true" />{t("materials.order")}
+        </Button>}
+      </div>}
+      {!directory && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
+      {loadIssue !== null && <div role="alert" className="material-toolbar">
+        <p>{t(loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : "materials.loadFailed")}</p>
+        {available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
+      </div>}
+      {!task && message && <p role="alert">{message}</p>}
+      {directory && (shownItems.length ? <ul className="file-list material-list" aria-label={t("materials.title")}>
+        {shownItems.map(item => {
+          const name = displayName(item, scoresById);
+          const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
+          const index = items.indexOf(item);
+          const detail = t(`materials.kind.${item.kind}`);
+          const content = <><MaterialIcon entry={item} /><span className="file-row__info">
+            <span className="file-row__name">{name}</span>
+            <small className="file-row__size">{item.kind === "score" && !score ? t("materials.scoreMissing")
+              : item.kind === "file" ? formatBytes(item.sizeBytes) : detail}</small>
+          </span></>;
+          return <li className="file-row material-row" key={item.id}>
+            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
+            : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
+            : item.kind === "link" && item.url ? <a className="file-row__open" href={item.url} target="_blank" rel="noopener noreferrer">{content}</a>
+            : item.kind === "file" && !isMaterialPdf(item) ? <a className="file-row__open" href={materialFilePath(choirId, item.id)} download={item.name}>{content}</a>
+            : item.kind === "score" ? <div className="file-row__open">{content}</div>
+            : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
+            {reordering && !query && canEdit && folderId ? <div className="material-reorder">
+              <Button className="file-menu-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
+              <Button className="file-menu-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
+            </div> : (canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>
+              <Button className="file-menu-button" aria-label={t("materials.actions", { name })} isDisabled={busy}>···</Button>
+              <Popover className="file-menu-popover"><Menu aria-label={t("materials.actions", { name })} onAction={action => {
+                if (action === "edit" || action === "remove") show({ action, entry: item });
+              }}>
+                {canEdit && item.kind !== "score" && <MenuItem id="edit">{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
+                {canDelete && <MenuItem id="remove">{reader("delete")}</MenuItem>}
+              </Menu></Popover>
+            </MenuTrigger>}
+          </li>;
+        })}
+      </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : "materials.empty")}</p>)}
+    </main>
+    {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
+    {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
+      <div className="material-create-options">{kindOptions.map(kind => <Button key={kind} className="secondary-button" onPress={() => show({ action: "add", kind })}>{t(`materials.add.${kind}`)}</Button>)}</div>
+    </LibraryTaskDialog>}
+    {task?.action === "add" && <MaterialEditor kind={task.kind} folderId={folderId} scores={scores} busy={busy}
+      error={message} onSave={mutate} onClose={() => show(null)} />}
+    {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId} scores={scores}
+      busy={busy} error={message} onSave={mutate} onClose={() => show(null)} />}
+    {task?.action === "remove" && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
+      <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
+      {message && <p role="alert">{message}</p>}
+      <div className="material-actions">
+        <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
+        <Button className="primary-button" isDisabled={busy} onPress={() => void mutate(`/${task.entry.id}`, "DELETE")}>{reader("delete")}</Button>
+      </div>
+    </LibraryTaskDialog>}
+    {task?.action === "view" && <LibraryTaskDialog title={task.entry.name} size={task.entry.kind === "file" ? "tall" : "regular"} onClose={() => show(null)}>
+      {task.entry.kind === "file" ? <Suspense fallback={<LoadingStatus>{t("pdfPreviewLoading")}</LoadingStatus>}>
+        <MaterialPdfPreview path={materialFilePath(choirId, task.entry.id)} />
+      </Suspense> : <p className="material-text">{task.entry.text}</p>}
+    </LibraryTaskDialog>}
+    {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
+      <FolderExportDialog choirId={choirId} folderId={currentFolder.id} name={currentFolder.name} entries={pdfs}
+        scores={scoresById} userId={userId} onClose={() => show(null)} />
+    </Suspense>}
+  </DrivePage>;
+}
+
+function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
+  const score = entry.scoreId ? scores.get(entry.scoreId) : undefined;
+  return entry.kind === "score" ? scoreDisplayName(score?.fileName ?? entry.name) : entry.name;
+}
+
+function MaterialIcon({ entry }: { entry: MaterialEntry }) {
+  if (isMaterialPdf(entry)) return <span className="pdf-file-icon" aria-hidden="true">PDF</span>;
+  const Icon = entry.kind === "folder" ? Folder : entry.kind === "text" ? FileText : entry.kind === "link" ? Link2 : File;
+  return <span className="material-icon" aria-hidden="true"><Icon size={20} /></span>;
+}

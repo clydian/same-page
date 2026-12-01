@@ -124,7 +124,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const logout = page.getByRole("button", { name: "退出登录", exact: true });
     await logout.focus();
     await expect(logout).toBeInViewport({ ratio: 1 });
-    await navigation.getByRole("link", { name: "乐谱", exact: true }).click();
+    await navigation.getByRole("link", { name: "云盘", exact: true }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("searchbox")).toHaveValue("秋日");
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
