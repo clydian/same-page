@@ -13,11 +13,12 @@ import { limitDriveMutation } from '../security/drive-rate-limit';
 
 const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
 const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
-const activeActor = `EXISTS (SELECT 1 FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
+export const activeResultActor = `EXISTS (SELECT 1 FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
   WHERE actor.id = ? AND drive.purged_at IS NULL AND drive.is_preview_entry = 0)`;
 const exactVersion = `EXISTS (SELECT 1 FROM sight_singing_question_versions edition
   JOIN sight_singing_questions question ON question.choir_id = edition.choir_id AND question.id = edition.question_id
-  WHERE edition.choir_id = ? AND edition.question_id = ? AND (? IS NULL OR edition.version = ?))`;
+  WHERE edition.choir_id = ? AND edition.question_id = ? AND question.exercise_type = 'sight-singing'
+    AND (? IS NULL OR edition.version = ?))`;
 const versionNumber = z.coerce.number().int().positive();
 const uuid = z.uuid();
 
@@ -31,7 +32,7 @@ function resultBadges(perfect: number | boolean, writtenOctave: number | boolean
 }
 
 async function hasQuestionVersion(db: D1Database, choirId: string, questionId: string, version: number | null, membershipId: string) {
-  const row = await db.prepare(`SELECT ${activeActor} AS authorized, ${exactVersion} AS available`)
+  const row = await db.prepare(`SELECT ${activeResultActor} AS authorized, ${exactVersion} AS available`)
     .bind(membershipId, choirId, questionId, version, version).first<{ authorized: number; available: number }>();
   if (!row?.authorized) throw new AuthorizationError();
   return row.available === 1;
@@ -44,11 +45,12 @@ sightSingingResultRoutes.get(leaderboardPath, async context => {
   const { choirId } = context.req.param();
   const db = context.env.DB;
   const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  if (!await db.prepare(`SELECT 1 WHERE ${activeActor}`).bind(member.id).first()) throw new AuthorizationError();
+  if (!await db.prepare(`SELECT 1 WHERE ${activeResultActor}`).bind(member.id).first()) throw new AuthorizationError();
   context.header('Cache-Control', 'no-store');
   const scope = `FROM sight_singing_best_results result
     JOIN membership_capabilities singer ON singer.choir_id = result.choir_id AND singer.id = result.membership_id
-    WHERE result.choir_id = ? AND ${activeActor}`;
+    JOIN sight_singing_questions question ON question.choir_id = result.choir_id AND question.id = result.question_id
+    WHERE result.choir_id = ? AND question.exercise_type = 'sight-singing' AND ${activeResultActor}`;
   const top = db.prepare(`WITH per_singer AS (
       SELECT result.id, result.question_id AS questionId, result.version, result.score_hundredths, result.voice_name AS voiceName,
         result.speed, result.perfect, result.written_octave AS writtenOctave, result.badge, singer.display_name AS displayName, result.achieved_order,
@@ -93,14 +95,14 @@ sightSingingResultRoutes.get(path, async context => {
     result.membership_id = ? AS own
   FROM ranked result JOIN membership_capabilities singer
     ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
-  WHERE result.position = 1 AND ${activeActor}
+  WHERE result.position = 1 AND ${activeResultActor}
   ORDER BY result.score_hundredths DESC, result.achieved_order`)
     .bind(choirId, id.data, requested, requested, voice.data ?? null, voice.data ?? null,
       speed.data ?? null, speed.data ?? null, member.id, member.id);
   const facets = db.prepare(`SELECT DISTINCT result.voice_name AS voice
     FROM sight_singing_best_results result JOIN membership_capabilities singer
     ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
-    WHERE result.choir_id = ? AND result.question_id = ? AND ${activeActor} ORDER BY voice`)
+    WHERE result.choir_id = ? AND result.question_id = ? AND ${activeResultActor} ORDER BY voice`)
     .bind(choirId, id.data, member.id);
   const [listing, metadata] = await db.batch([scores, facets]);
   const results = (listing.results as ResultRow[]).map(({ own, perfect, writtenOctave, badge, ...row }) =>
@@ -130,7 +132,7 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
   // Keep the receipt when the public entry is removed, so retries stay harmless.
   const receipt = db.prepare(`INSERT INTO sight_singing_result_receipts
       (choir_id, question_id, version, membership_id, id, fingerprint, claim)
-    SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${activeActor} AND ${exactVersion}
+    SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${activeResultActor} AND ${exactVersion}
     ON CONFLICT(choir_id, question_id, id) DO NOTHING`).bind(choirId, id.data, version, member.id, resultId, fingerprint,
     claim, member.id, choirId, id.data, version, version);
   const promote = db.prepare(`INSERT INTO sight_singing_best_results
@@ -146,7 +148,7 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
       SELECT 1 FROM sight_singing_best_results WHERE choir_id = ? AND question_id = ?
         AND version = ? AND membership_id = ? AND id = ?
     ) AS published
-    FROM membership_capabilities singer WHERE singer.id = ? AND ${activeActor}
+    FROM membership_capabilities singer WHERE singer.id = ? AND ${activeResultActor}
       AND EXISTS (SELECT 1 FROM sight_singing_result_receipts
         WHERE choir_id = ? AND question_id = ? AND id = ? AND membership_id = ? AND fingerprint = ?)`)
     .bind(choirId, id.data, version, member.id, resultId, member.id, member.id,
@@ -209,7 +211,7 @@ sightSingingResultRoutes.delete(`${path}/:resultId`, async context => {
     return context.json({ error: 'invalid_result' }, 400);
   }
   await db.prepare(`DELETE FROM sight_singing_best_results
-    WHERE choir_id = ? AND question_id = ? AND version = ? AND id = ? AND membership_id = ? AND ${activeActor}`)
-    .bind(choirId, questionId, version.data, resultId, member.id, member.id).run();
+    WHERE choir_id = ? AND question_id = ? AND version = ? AND id = ? AND membership_id = ? AND ${activeResultActor} AND ${exactVersion}`)
+    .bind(choirId, questionId, version.data, resultId, member.id, member.id, choirId, questionId, version.data, version.data).run();
   return context.body(null, 204, { 'Cache-Control': 'no-store' });
 });

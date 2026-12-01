@@ -1,11 +1,11 @@
 import * as at from '@coderline/alphatab';
-import { TONE_PROFILES } from './timbre-profile.ts';
+import { ACOUSTIC_PIANO, TONE_PROFILES } from './timbre-profile.ts';
 
 export type DefaultPartTimbre = 'piano' | 'aahs' | 'oohs' | 'harp';
-const defaultPrograms = new Map<number, DefaultPartTimbre>([[0, 'piano'], [46, 'harp'], [52, 'aahs'], [53, 'oohs']]);
+const defaultPrograms = new Map<number, DefaultPartTimbre>([[ACOUSTIC_PIANO.program, 'piano'], [46, 'harp'], [52, 'aahs'], [53, 'oohs']]);
 
 export type PartTimbre = 'score' | 'piano' | 'aahs' | 'oohs';
-const programs = { piano: 0, aahs: TONE_PROFILES.choir.program, oohs: 53 } as const;
+const programs = { piano: ACOUSTIC_PIANO.program, aahs: TONE_PROFILES.choir.program, oohs: 53 } as const;
 export const isPartTimbre = (value: string): value is PartTimbre => value === 'score' || Object.hasOwn(programs, value);
 
 /** Owns only the post-processed, session-local MIDI. Restoring a part restores

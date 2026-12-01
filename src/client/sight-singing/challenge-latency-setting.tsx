@@ -1,10 +1,10 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Minus, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
+import { LatencyStepper } from '../playback/practice-delay-controls';
 import { PracticeDisclosure, PracticeHelp } from '../playback/practice-setting';
 import { measureRecordingLatency } from './challenge-audio';
-import { latencyStepMs, recordingLatency, recordingMarginMs } from './recording-latency';
+import { recordingLatency, recordingMarginMs } from './recording-latency';
 
 export function ChallengeLatencySetting({ value, onChange, audioBusy, onMeasure }: {
   value: number; onChange: (value: number) => void; audioBusy: boolean;
@@ -61,16 +61,8 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   const direction = value === 0 ? t('sight.latency.zero')
     : t(value > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(value) });
   return <div className="challenge-latency-controls" data-show-direction={showDirection || undefined}>
-    <div className="challenge-latency-stepper" role="group" aria-label={title}>
-      <button type="button" className="icon-button" aria-label={t('sight.latency.less')}
-        disabled={measuring || value <= -recordingMarginMs} onClick={() => set(value - latencyStepMs)}><Minus size={16} aria-hidden="true" /></button>
-      {showDirection && <span className="challenge-latency-value" aria-hidden="true">{direction}</span>}
-      <input type="range" aria-label={title} aria-valuetext={direction}
-        min={-recordingMarginMs} max={recordingMarginMs} value={value} disabled={measuring}
-        onChange={event => set(event.currentTarget.valueAsNumber)} />
-      <button type="button" className="icon-button" aria-label={t('sight.latency.more')}
-        disabled={measuring || value >= recordingMarginMs} onClick={() => set(value + latencyStepMs)}><Plus size={16} aria-hidden="true" /></button>
-    </div>
+    <LatencyStepper value={value} onChange={set} min={-recordingMarginMs} max={recordingMarginMs} label={title} direction={direction}
+      disabled={measuring} showDirection={showDirection} />
     <div className="challenge-latency-actions">
       <button type="button" className="secondary-button" disabled={audioBusy || measuring} onClick={() => void measure()}>
         {t(measuring ? 'sight.latency.measuring' : 'sight.latency.measure')}</button>

@@ -1,3 +1,5 @@
+import type { RhythmResultSubmission } from '../../shared/rhythm-results';
+import type { PracticeQuestionType } from '../../shared/sight-singing';
 import {
   sightSingingLeaderboardSchema, sightSingingResultResponseSchema, sightSingingResultsResponseSchema,
   type SightSingingResultSubmission,
@@ -6,8 +8,8 @@ import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnos
 import { SettingsRequestError } from '../settings/settings-request';
 import { readSightSinging } from './read';
 
-const resultPath = (choirId: string, questionId: string) =>
-  `/api/choirs/${encodeURIComponent(choirId)}/sight-singing/questions/${encodeURIComponent(questionId)}/results`;
+const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
+  `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
 
 export async function publishSightSingingResult(choirId: string, questionId: string, userId: string,
   result: SightSingingResultSubmission, signal?: AbortSignal) {
@@ -36,10 +38,24 @@ export async function readSightSingingLeaderboard(choirId: string, signal?: Abor
   return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/sight-singing/leaderboard?badges=1`, sightSingingLeaderboardSchema, signal);
 }
 
-export async function withdrawSightSingingResult(choirId: string, questionId: string, userId: string, id: string, version: number) {
+export async function withdrawSightSingingResult(choirId: string, questionId: string, userId: string, id: string, version: number, kind: PracticeQuestionType = 'sight-singing') {
   const query = new URLSearchParams({ version: String(version) });
-  const response = await diagnosticFetch(`${resultPath(choirId, questionId)}/${encodeURIComponent(id)}?${query}`, {
+  const response = await diagnosticFetch(`${resultPath(choirId, questionId, kind)}/${encodeURIComponent(id)}?${query}`, {
     method: 'DELETE', headers: { 'x-same-page-owner-user-id': userId },
   });
   if (!response.ok) throw new SettingsRequestError(response.status);
+}
+
+export async function publishRhythmResult(choirId: string, questionId: string, userId: string, result: RhythmResultSubmission, signal: AbortSignal) {
+  const response = await diagnosticFetch(resultPath(choirId, questionId, 'rhythm'), {
+    method: 'POST', signal, keepalive: true,
+    headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
+    body: JSON.stringify(result),
+  });
+  if (!response.ok) throw new SettingsRequestError(response.status);
+}
+
+export function readRhythmResults(choirId: string, questionId: string, version: number, voiceId: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ version: String(version), voiceId });
+  return readSightSinging(`${resultPath(choirId, questionId, 'rhythm')}?${query}`, sightSingingResultsResponseSchema, signal);
 }

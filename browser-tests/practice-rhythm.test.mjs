@@ -50,3 +50,176 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
  await expect(progress).not.toHaveValue('10',{timeout:7000});
  await closePractice(page);await expect(bar).toHaveCount(0);assert.deepEqual(errors,[]);
 });
+
+// Keep actual keyboard and audio dispatch while controlling the attack timestamps.
+function observeTaps() {
+  const NativeAudioContext = window.AudioContext;
+  const readClock = NativeAudioContext.prototype.getOutputTimestamp;
+  window.rhythmAudio = { runs: [], nextInput: undefined };
+  window.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || window.rhythmAudio.nextInput === undefined) return;
+    Object.defineProperty(event, 'timeStamp', { value: window.rhythmAudio.nextInput });
+    window.rhythmAudio.nextInput = undefined;
+  }, true);
+  window.AudioContext = class extends NativeAudioContext {
+    constructor(...args) {
+      super(...args);
+      this.starts = [];
+      window.rhythmAudio.runs.push(this.starts);
+    }
+    getOutputTimestamp() {
+      const stamp = readClock?.call(this);
+      const value = stamp?.performanceTime > 0 ? stamp : { performanceTime: performance.now(), contextTime: this.currentTime };
+      this.firstStamp ??= value;
+      return value;
+    }
+    createBufferSource() {
+      const source = super.createBufferSource();
+      const start = source.start.bind(source);
+      source.start = (when, ...args) => {
+        const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
+        this.starts.push({ when, stamp: performanceTime + 1000 * (when - contextTime), duration: source.buffer.duration });
+        return start(when, ...args);
+      };
+      return source;
+    }
+  };
+}
+
+test('automatic rhythm alignment ranks once, fixed mode persists, and manual changes only affect review', { timeout: 110_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await chromium.launch();
+  const { origin, choirId, accounts: [account] } = fixture;
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', { headers: { origin },
+    data: { email: account.email, password: account.password } })).status(), 200);
+  const base = `${origin}/api/choirs/${choirId}/rhythm/questions/${crypto.randomUUID()}`;
+  const xml = Buffer.from(musicXmlFixture(2).toString().replaceAll('tempo="80"', 'tempo="240"')
+    .replace(/<note>(<pitch>.*?<\/pitch>)<duration>4<\/duration><type>whole<\/type><\/note>/g,
+      (_, pitch) => `<note>${pitch}<duration>1</duration><type>quarter</type></note>`.repeat(4)));
+  const saved = await context.request.put(base, {
+    headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
+      fields: JSON.stringify({ title: 'Rank alignment study', first: 0, last: 1, expectedVersion: null }),
+      file: { name: 'alignment.musicxml', mimeType: 'application/xml', buffer: xml },
+    },
+  });
+  assert.equal(saved.status(), 200, await saved.text());
+  const key = `same-page:rhythm-latency:v1:${account.id}`;
+  await context.addInitScript(key => { if (localStorage.getItem(key) === null) localStorage.setItem(key, '80'); }, key);
+  await context.addInitScript(observeTaps);
+  const page = await context.newPage();
+  const writes = [];
+  page.on('response', response => {
+    const request = response.request();
+    if (request.method() === 'POST' && request.url() === base + '/results') writes.push({ status: response.status(), ...request.postDataJSON() });
+  });
+  const enter = async () => {
+    await page.goto(`${origin}/choirs/${choirId}`);
+    await page.getByRole('link', { name: 'Tools', exact: true }).click();
+    await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
+    await page.getByRole('button', { name: /Rank alignment study/ }).click();
+  };
+  await enter();
+  const run = page.locator('.rhythm-run'), headline = run.locator('.rhythm-result-heading');
+  const adjust = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+  const shift = run.getByRole('slider', { name: 'Adjust delay' });
+  const moveLater = run.getByRole('button', { name: 'Later', exact: true });
+  const done = run.getByRole('button', { name: 'Done', exact: true });
+  const retry = run.getByRole('button', { name: 'Try again', exact: true });
+  const auto = headline.getByText('Aligned automatically');
+  const settings = page.getByRole('dialog', { name: 'Practice settings' });
+  const openSettings = () => page.getByRole('button', { name: 'Practice settings', exact: true }).click();
+  const mode = settings.getByRole('combobox', { name: 'Tap delay' });
+  const fixed = settings.getByRole('slider', { name: 'Fixed compensation' });
+  const thirdTapTime = () => run.locator('.rhythm-track-axis').evaluate(axis => {
+    const x = (lane, index) => parseFloat(axis.querySelector(`[data-lane="${lane}"][data-point-index="${index}"]`).style.left);
+    return Math.round(250 * (x('you', 2) - x('score', 0)) / (x('score', 1) - x('score', 0)));
+  });
+  const doTake = async (offsets = Array(8).fill(140)) => {
+    await run.getByRole('button', { name: 'Start tapping' }).click();
+    await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15000 });
+    const [first, second] = await page.evaluate(() => window.rhythmAudio.runs.at(-1).slice(0, 2));
+    const beat = (second.when - first.when) * 1000;
+    for (let i = 0; i < offsets.length; i++) {
+      await page.evaluate(stamp => { window.rhythmAudio.nextInput = stamp; }, first.stamp + (4 + i) * beat + offsets[i]);
+      await page.keyboard.press('Space');
+    }
+    await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
+  };
+
+  await openSettings();
+  await expect(mode).toHaveValue('auto');
+  await expect(fixed).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await doTake();
+  await expect(auto).toBeVisible();
+  await expect(headline).toContainText('8 of 8 on time');
+  assert.equal(await thirdTapTime(), 500);
+  await expect.poll(() => writes.length).toBe(1);
+  assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
+
+  await adjust.click();
+  await expect(shift).toHaveValue('-60');
+  await moveLater.click();
+  await expect(shift).toHaveValue('-50');
+  assert.equal(await thirdTapTime(), 510);
+  await run.getByRole('button', { name: 'Replay', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.rhythmAudio.runs.at(-1).length)).toBeGreaterThan(2);
+  const sounds = await page.evaluate(() => window.rhythmAudio.runs.at(-1));
+  const firstClick = sounds.find(sound => Math.abs(sound.duration - .012) < .00004);
+  const firstAnswer = sounds.find(sound => sound.duration > .1);
+  assert.ok(Math.abs(firstClick.when - firstAnswer.when - .010) < .001);
+  await run.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  await run.getByRole('button', { name: 'Restore auto alignment' }).click();
+  await expect(shift).toHaveValue('-60');
+  assert.equal(await thirdTapTime(), 500);
+  await done.click();
+  await page.getByRole('button', { name: 'Best scores', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Best scores' }).locator('[data-own=true]')).toContainText('100');
+  await page.keyboard.press('Escape');
+  assert.equal(writes.length, 1);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
+
+  await openSettings();
+  await mode.selectOption('fixed');
+  await fixed.fill('90');
+  await page.keyboard.press('Escape');
+  await expect(auto).toBeVisible(); // Settings apply to the next take.
+  await enter();
+  await openSettings();
+  await expect(mode).toHaveValue('fixed');
+  await expect(fixed).toHaveValue('90');
+  await fixed.fill('80');
+  await page.keyboard.press('Escape');
+  await doTake();
+  await expect(auto).toHaveCount(0);
+  await expect(headline).toContainText('0 of 8 on time');
+  assert.equal(await thirdTapTime(), 560);
+  await expect.poll(() => writes.length).toBe(2);
+  assert.equal(writes[1].delay, 80);
+  await adjust.click();
+  await moveLater.click();
+  assert.equal(await thirdTapTime(), 570);
+  await done.click();
+  await retry.click();
+
+  await openSettings();
+  await mode.selectOption('auto');
+  await page.keyboard.press('Escape');
+  await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
+  await expect(auto).toHaveCount(0); // A drifting take cannot be fixed by one shift.
+  await expect(headline).toContainText('0 of 8 on time');
+  await expect.poll(() => writes.length).toBe(3);
+  assert.equal(writes[2].delay, 80);
+  assert.equal(new Set(writes.map(write => write.id)).size, 3);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
+
+  await retry.click();
+  await run.getByRole('button', { name: 'Decrease speed' }).click();
+  await doTake();
+  await expect(auto).toBeVisible();
+  await expect(headline).toContainText('8 of 8 on time');
+  assert.equal(writes.length, 3);
+});
