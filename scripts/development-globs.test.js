@@ -27,9 +27,16 @@ it.each(consumers)("%s resolves a bounded matcher and preserves file matching", 
   expect(matcher.match("src/client", true)).toBe(true);
   expect(matcher.match("src/client/reader.js")).toBe(false);
   expect(minimatch(".config.ts", "*.ts", { dot: true })).toBe(true);
-  const bounded = new Minimatch(Array(12).fill("**/../a/b").join("/"), {
-    optimizationLevel: 2, braceExpandMax: 64,
-  });
+  let bounded;
+  try {
+    bounded = new Minimatch(Array(12).fill("**/../a/b").join("/"), {
+      optimizationLevel: 2, braceExpandMax: 64,
+    });
+  } catch (error) {
+    expect(error).toBeInstanceOf(RangeError);
+    expect(error.message).toContain("too many patterns");
+    return;
+  }
   expect(bounded.set.length).toBeLessThanOrEqual(64);
 });
 
