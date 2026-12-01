@@ -107,7 +107,8 @@ describe("AnnotationOverlay", () => {
   });
 
   it.each(["properties", "keyboard"] as const)("saves a pending %s adjustment before navigation and preserves undo", async source => {
-    const note = annotation("admission-adjustment", activeLayerId, textPayload("调整后翻页"));
+    const original = textPayload("调整后翻页");
+    const note = annotation("admission-adjustment", activeLayerId, original);
     await localDatabase.annotations.put(note);
     renderOverlay([note], "select");
     const root = screen.getByLabelText("第 1 页笔记层").parentElement!;
@@ -119,9 +120,15 @@ describe("AnnotationOverlay", () => {
     expect(editor.canNavigate()).toBe(false);
     await act(async () => { expect(await editor.prepareNavigation()).toBe(true); });
     expect(editor.canNavigate()).toBe(true);
+    expect((await localDatabase.annotations.get(note.key))?.payload).toMatchObject(source === "properties"
+      ? { fontScale: .036, x: .2 }
+      : { fontScale: .024, x: expect.closeTo(.21) });
     await act(async () => { expect(await editor.undo(activeLayerId)).toBe(true); });
-    expect(screen.getByRole("button", { name: "调整后翻页" })).toHaveStyle({ fontSize: "2.4cqw" });
-    expect(screen.getByRole("button", { name: "调整后翻页" })).toHaveStyle({ left: "20%" });
+    expect((await localDatabase.annotations.get(note.key))?.payload).toMatchObject(original);
+    const label = screen.getByRole("button", { name: "调整后翻页" });
+    // Read the inline unit here. The PDF browser test verifies the resolved size.
+    expect(label.style.fontSize).toBe("2.4cqw");
+    expect(label).toHaveStyle({ left: "20%" });
     expect(await editor.undo(activeLayerId)).toBe(false);
   });
 
@@ -141,7 +148,10 @@ describe("AnnotationOverlay", () => {
     fireEvent.pointerDown(document.body);
     await act(async () => { expect(await editor.prepareNavigation()).toBe(true); });
     expect(screen.queryByRole("complementary", { name: "所选笔记属性" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "停止编辑" })).toHaveStyle({ left: "20%", fontSize: "2.4cqw" });
+    expect((await localDatabase.annotations.get(note.key))?.payload).toEqual(note.payload);
+    const label = screen.getByRole("button", { name: "停止编辑" });
+    expect(label.style.fontSize).toBe("2.4cqw");
+    expect(label).toHaveStyle({ left: "20%" });
     expect(await editor.undo(activeLayerId)).toBe(false);
   });
 
