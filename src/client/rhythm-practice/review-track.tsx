@@ -1,16 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
-import { rhythmTapKey, rhythmTargetKey, type RhythmReviewPoint } from './review-points';
-import type { RhythmScore } from './scoring';
+import type { RhythmReview, RhythmReviewPoint } from './review-points';
 import type { RhythmTimeline } from './timeline';
 import { trackPosition, trackRuler, trackSidePadding, trackStripStyle, trackTime } from './track-axis';
 import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 
-type TrackProps = { score: RhythmScore; timeline: RhythmTimeline; speed: number };
+type TrackProps = { review: RhythmReview; timeline: RhythmTimeline; speed: number };
 const scoreRow = 22, tapRow = 66, trackHeight = 88;
 
-const TrackContents = memo(function TrackContents({ score, timeline, speed, start, end, selected, onSelect }: TrackProps & {
+const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect }: TrackProps & {
   start: number; end: number; selected: string; onSelect: (key: string) => void;
 }) {
   const t = useMessages('practice');
@@ -20,20 +19,18 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
   return <>
     <svg className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
       <RhythmTrackRuler lines={lines} bounds={bounds} height={trackHeight} />
-      {score.targets.map(({ time, tapTime, status }, index) => tapTime !== null &&
-        <line key={index} className="rhythm-connection" data-status={status} data-selected={selected === rhythmTargetKey(index)}
+      {review.targets.map(({ time, tapTime, status, key }) => tapTime !== null &&
+        <line key={key} className="rhythm-connection" data-status={status} data-selected={selected === key}
           x1={x(time)} x2={x(tapTime)} y1={scoreRow} y2={tapRow} />)}
     </svg>
     {(['score', 'you'] as const).flatMap(lane => {
       const label = t(lane === 'score' ? 'rhythm.scoreLane' : 'rhythm.youLane');
-      const lanePoints = lane === 'score' ? score.targets : score.taps;
-      const keyAt = (index: number) => lane === 'score' ? rhythmTargetKey(index) : rhythmTapKey(index, score.taps[index].targetIndex);
-      return lanePoints.map((point, index) => {
-        const key = keyAt(index);
+      const lanePoints = lane === 'score' ? review.targets : review.taps;
+      return lanePoints.map(({ key, time, status }, index) => {
         return <button className="rhythm-track-point" type="button" key={`${lane}:${index}`} data-lane={lane} data-point-index={index}
-          data-status={point.status} aria-pressed={selected === key}
-          aria-label={t('rhythm.trackPoint', { lane: label, number: index + 1, detail: t(`rhythm.${point.status}`) })}
-          style={{ left: x(point.time), top: lane === 'score' ? scoreRow : tapRow }}
+          data-status={status} aria-pressed={selected === key}
+          aria-label={t('rhythm.trackPoint', { lane: label, number: index + 1, detail: t(`rhythm.${status}`) })}
+          style={{ left: x(time), top: lane === 'score' ? scoreRow : tapRow }}
           onClick={event => {
             const frame = event.currentTarget.offsetParent?.getBoundingClientRect();
             if (!event.detail || !frame?.width) { onSelect(key); return; }
@@ -41,7 +38,7 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
             // Touch targets can overlap. Pick the closest visible point in this row.
             const nearest = lanePoints.reduce((best, item, i) =>
               Math.abs(item.time - time) < Math.abs(lanePoints[best].time - time) ? i : best, index);
-            onSelect(keyAt(nearest));
+            onSelect(lanePoints[nearest].key);
           }} onFocus={() => onSelect(key)}>
           <span aria-hidden="true"><i className="rhythm-glyph" /></span>
         </button>;
@@ -50,10 +47,9 @@ const TrackContents = memo(function TrackContents({ score, timeline, speed, star
   </>;
 });
 
-export function RhythmReviewTrack({ score, timeline, speed, start, end, playbackTime, points, selected, onSelect, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
-  points: readonly RhythmReviewPoint[];
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
   visitLabel: (visit: number) => string;
@@ -61,7 +57,8 @@ export function RhythmReviewTrack({ score, timeline, speed, start, end, playback
   const t = useMessages('practice');
   const { locale } = useAppLocale();
   const viewport = useRef<HTMLDivElement>(null), axis = useRef<HTMLDivElement>(null);
-  const note = selected.targetIndex === undefined ? undefined : score.targets[selected.targetIndex];
+  const { points } = review;
+  const note = 'tapTime' in selected ? selected : undefined;
   const counterpart = note?.tapTime ?? selected.time;
   const index = points.indexOf(selected);
   useLayoutEffect(() => {
@@ -82,7 +79,7 @@ export function RhythmReviewTrack({ score, timeline, speed, start, end, playback
       <div ref={viewport} className="rhythm-track-viewport" role="region" tabIndex={0} aria-label={t('rhythm.track')}>
         <div className="rhythm-track-strip" style={trackStripStyle({ start, end })}>
           <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }}>
-            <TrackContents score={score} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} />
+            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} />
             {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${trackPosition(playbackTime, { start, end }) * 100}%` }} />}
           </div>
         </div>

@@ -185,6 +185,13 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         // The four Alto heads and the Soprano tie continuation remain neutral.
         await expect(heads.and(run.locator(':not([data-challenge-feedback])'))).toHaveCount(5);
       }
+      const extraTap = track.locator('[data-lane=you][data-status=extra]').first();
+      await extraTap.focus();
+      await expect(extraTap).toHaveAttribute('aria-pressed', 'true');
+      await expect(detail).toContainText('Extra');
+      await expect(track.locator('[aria-pressed=true]')).toHaveCount(1);
+      await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(0);
+      await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(0);
       const lateTap = track.locator('[data-lane=you][data-status=late]');
       await lateTap.click();
       await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
