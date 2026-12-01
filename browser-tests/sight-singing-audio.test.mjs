@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { practiceMusicXml, practiceWave } from '../visual-report/practice-fixture.mjs';
+import { withBrowserEvidence } from './browser-evidence.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('sight singing starts after a microphone-side audio suspension and mixes the replay channels independently', { timeout: 60_000 }, async t => {
@@ -92,10 +93,13 @@ test('sight singing starts after a microphone-side audio suspension and mixes th
   await button('关闭').click();
   assert.ok(await peak() > 0, 'the piano stays audible with the microphone recording muted');
 
-  await button('返回题目列表').click();
-  await page.reload();
-  await openQuestion.click();
-  await openMixer();
-  await expect(piano).toHaveValue('0.5');
-  await expect(voice).toHaveValue('0');
+  await withBrowserEvidence(context, 'artifacts/verification/sight-singing-audio/reload', async () => {
+    // The fresh document opens the question list. Loading the score moves the practice header.
+    await page.reload();
+    await openQuestion.click();
+    await expect(run).toHaveAttribute('data-phase', 'idle');
+    await openMixer();
+    await expect(piano).toHaveValue('0.5');
+    await expect(voice).toHaveValue('0');
+  });
 });
