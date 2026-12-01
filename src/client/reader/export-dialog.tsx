@@ -23,6 +23,9 @@ function ExportDialogContent(props: Props) {
   if (!current) return <LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={onClose} />;
   const { session, snapshot: { prepared, layers, selected, includeNotes, file, message, readError, sharing, shareFailed } } = current;
   const canShare = file ? canSharePdf(file) : false;
+  const needsRetry = !file && Boolean(readError || message);
+  const primaryLabel = needsRetry ? t(readError ? "retryRead" : "retry")
+    : !file ? t("preparing") : sharing ? t("sharing") : t(canShare ? "sharePdf" : "downloadPdf");
   const { shared, personal, memberShares } = groupReaderLayers(layers);
   const layerGroups = [
     { id: "shared", title: t("sharedLayer"), layers: shared },
@@ -52,13 +55,17 @@ function ExportDialogContent(props: Props) {
       </div>}
     </>}
     {includeNotes && selected.some(id => !layers.some(layer => layer.id === id)) && <p role="alert">{t("unavailableExportLayers")}<Button isDisabled={sharing} onPress={session.removeUnavailableLayers}>{t("removeUnavailableLayers")}</Button></p>}
-    {readError && <p role="alert">{readError}<Button className="text-button" onPress={session.retry}>{t("retryRead")}</Button></p>}
-    {message && <p role="alert">{message}{!file && <Button className="text-button" onPress={session.retry}>{t("retry")}</Button>}</p>}
+    {readError && <p role="alert">{readError}</p>}
+    {message && <p role="alert">{message}</p>}
     {file && !sharing && <p className="export-help" role="status">{canShare ? t("preparedPdfShare") : t("preparedPdfDownload")}</p>}
     <div className="export-actions">
       <Button className="secondary-button" isDisabled={sharing} onPress={onClose}>{t("cancel")}</Button>
       {file && canShare && shareFailed && <Button className="secondary-button" isDisabled={sharing} onPress={() => downloadPdf(file)}>{t("downloadPdf")}</Button>}
-      <Button className="primary-button" isDisabled={sharing || !file} onPress={() => { if (!file) return; if (canShare) void session.share(); else downloadPdf(file); }}>{!file ? message || readError ? t("sharePdf") : t("preparing") : sharing ? t("sharing") : file ? canShare ? t("sharePdf") : t("downloadPdf") : t("sharePdf")}</Button>
+      <Button className="primary-button" isDisabled={sharing || (!file && !needsRetry)} onPress={() => {
+        if (needsRetry) session.retry();
+        else if (file && canShare) void session.share();
+        else if (file) downloadPdf(file);
+      }}>{primaryLabel}</Button>
     </div>
   </div></LibraryTaskDialog>;
 }
