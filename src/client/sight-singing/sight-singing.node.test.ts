@@ -126,6 +126,25 @@ it('keeps playable lanes independent of scoring and includes a before-beat grace
   expect(voicePlayback(document, alto, opening)).toEqual([{ midi: 65, start: .0625, end: 1.0625 }]);
 });
 
+it('keeps the distinct voice choices and lane labels for sight singing and rhythm practice', () => {
+  const backup = '<backup><duration>32</duration></backup>';
+  const unpitched = spoken.replace('<duration>8</duration><type>eighth</type>', '<duration>32</duration><voice>2</voice><type>half</type>');
+  const cue = timed('D', 32, 'half', '<voice>3</voice>').replace('<note>', '<note><cue/>');
+  const percussion = attributes.replace('</attributes>', '<clef><sign>percussion</sign></clef></attributes>');
+  const document = loadMelodyScore(bytes(`<score-partwise version="4.0">
+<part-list><score-part id="S"><part-name>Soprano</part-name></score-part>
+<score-part id="P"><part-name>Piano</part-name></score-part>
+<score-part id="D"><part-name>Drums</part-name></score-part></part-list>
+<part id="S"><measure number="1">${attributes}${timed('C', 32, 'half')}${backup}${unpitched}${backup}${cue}</measure></part>
+<part id="P"><measure number="1">${attributes}${timed('E', 32, 'half')}</measure></part>
+<part id="D"><measure number="1">${percussion}${unpitched}</measure></part></score-partwise>`));
+
+  const labels = (voices: typeof document.voices) => voices.map(({ id, multiple }) => [id, multiple]);
+  expect(labels(document.voices)).toEqual([['0:0:0', false], ['1:0:0', false]]);
+  expect(labels(document.singingVoices)).toEqual([['0:0:0', false]]);
+  expect(labels(document.rhythmVoices)).toEqual([['0:0:0', true], ['0:0:1', true], ['1:0:0', false], ['2:0:1', false]]);
+});
+
 it('plays the first scored note’s before-beat grace in a cropped answer while omitting the ordinary lead-in note', () => {
   const meter = '<attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>';
   const document = loadMelodyScore(bytes(`<score-partwise version="4.0">

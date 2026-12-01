@@ -54,6 +54,36 @@ function generatePlayback(score: alphaTab.model.Score, settings: alphaTab.Settin
   return { bars: generator.tickLookup.masterBars, events };
 }
 
+function practiceVoices(score: alphaTab.model.Score) {
+  const voices: MelodyVoice[] = [], rhythmVoices: MelodyVoice[] = [];
+  for (const track of score.tracks) {
+    const pitchedTrack = !track.isPercussion;
+    const pitchedLanes: Omit<MelodyVoice, 'multiple'>[] = [], rhythmLanes: Omit<MelodyVoice, 'multiple'>[] = [];
+    for (const [staff, stave] of track.staves.entries()) {
+      // A lane with a non-cue note is playable in rhythm practice. Track
+      // whether it also has a pitched note for sight singing.
+      const active = new Map<number, boolean>();
+      for (const bar of stave.bars) for (const voice of bar.voices) {
+        if (active.get(voice.index) || (!pitchedTrack && active.has(voice.index))) continue;
+        notes: for (const beat of voice.beats) for (const note of beat.notes) {
+          if (note.isCue) continue;
+          const pitched = pitchedTrack && !note.isPercussion;
+          active.set(voice.index, pitched);
+          if (pitched || !pitchedTrack) break notes;
+        }
+      }
+      for (const [voice, pitched] of [...active].sort(([left], [right]) => left - right)) {
+        const lane = { id: `${track.index}:${staff}:${voice}`, track: track.index, staff, voice, name: track.name };
+        rhythmLanes.push(lane);
+        if (pitched) pitchedLanes.push(lane);
+      }
+    }
+    for (const lane of pitchedLanes) voices.push({ ...lane, multiple: pitchedLanes.length > 1 });
+    for (const lane of rhythmLanes) rhythmVoices.push({ ...lane, multiple: rhythmLanes.length > 1 });
+  }
+  return { voices, rhythmVoices };
+}
+
 export function loadMelodyScore(input: Uint8Array | PreparedMusicXml) {
   const settings = new alphaTab.Settings();
   settings.importer.mergePartGroupsInMusicXml = false;
@@ -62,19 +92,7 @@ export function loadMelodyScore(input: Uint8Array | PreparedMusicXml) {
   if (score.tracks.length > 1) score.stylesheet.multiTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.AllSystems;
   const { bars, events } = generatePlayback(score, settings);
   const visits = playbackMeasureVisits(bars.map(({ masterBar }) => prepared.measureLabels?.[masterBar.index] ?? String(masterBar.index + 1)));
-  const voices = score.tracks.flatMap(track => {
-    if (track.isPercussion) return [];
-    const candidates = track.staves.flatMap((staff, staffIndex) => {
-      const used = new Set<number>();
-      for (const bar of staff.bars) for (const voice of bar.voices) {
-        if (voice.beats.some(beat => beat.notes.some(note => !note.isCue && !note.isPercussion))) used.add(voice.index);
-      }
-      return [...used].sort((a, b) => a - b).map(voice => ({
-        id: `${track.index}:${staffIndex}:${voice}`, track: track.index, staff: staffIndex, voice, name: track.name,
-      }));
-    });
-    return candidates.map(voice => ({ ...voice, multiple: candidates.length > 1 }));
-  });
+  const { voices, rhythmVoices } = practiceVoices(score);
   const roles = classifyTimbreRoles(score.tracks, []);
   const hasVocalParts = voices.some(voice => roles[voice.track] === 'vocal');
   const singingVoices = hasVocalParts ? voices.filter(voice => roles[voice.track] !== 'accompaniment') : voices;
@@ -92,7 +110,7 @@ export function loadMelodyScore(input: Uint8Array | PreparedMusicXml) {
     lanes.set(key, notes);
     return notes;
   };
-  return { score, bars, visits, voices, singingVoices, pickupTicks, playbackFor };
+  return { score, bars, visits, voices, singingVoices, rhythmVoices, pickupTicks, playbackFor };
 }
 export type MelodyScore = ReturnType<typeof loadMelodyScore>;
 type ScoreBar = MelodyScore['bars'][number];

@@ -11,21 +11,6 @@ export type RhythmTimeline = Pick<Melody, 'measures' | 'staffBeats'> & {
   countBeats: number; countBeatSeconds: number; denominator: number; bpm: number;
 };
 
-export function rhythmVoices({ score }: MelodyScore): MelodyVoice[] {
-  return score.tracks.flatMap(track => {
-    const lanes = track.staves.flatMap((staff, staffIndex) => {
-      const active = new Set<number>();
-      for (const bar of staff.bars) for (const voice of bar.voices) {
-        if (voice.beats.some(beat => beat.notes.some(note => !note.isCue))) active.add(voice.index);
-      }
-      return Array.from(active).sort((a, b) => a - b).map(voice => ({
-        id: `${track.index}:${staffIndex}:${voice}`, track: track.index, staff: staffIndex, voice, name: track.name,
-      }));
-    });
-    return lanes.map(lane => ({ ...lane, multiple: lanes.length > 1 }));
-  });
-}
-
 /** Build against the expanded playback visits, using the same cuts and tempo clock as the score player. */
 export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, first: number, last: number,
   { firstBeat, lastBeat }: QuestionBeats = {}): RhythmTimeline | RhythmError {
