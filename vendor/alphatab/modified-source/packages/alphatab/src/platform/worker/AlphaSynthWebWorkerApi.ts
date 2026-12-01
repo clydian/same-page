@@ -11,6 +11,7 @@ import type { MidiEventType } from '@coderline/alphatab/midi/MidiEvent';
 import type { MidiFile } from '@coderline/alphatab/midi/MidiFile';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { ModelUtils } from '@coderline/alphatab/model/ModelUtils';
+import { AlphaSynthAudioWorkletOutput } from '@coderline/alphatab/platform/javascript/AlphaSynthAudioWorkletOutput';
 import type { Score } from '@coderline/alphatab/model/Score';
 import type {
     IAlphaSynthWorker,
@@ -245,6 +246,11 @@ export class AlphaSynthWebWorkerApi implements IAlphaSynth {
         this._output.sampleRequest.on(this.onOutputSampleRequest.bind(this));
         this._output.open(settings.player.bufferTimeInMilliseconds);
         this._synth = synthWorker;
+        if (player instanceof AlphaSynthAudioWorkletOutput) {
+            player.connectSamplePort = (playbackId, port) => synthWorker.postMessage(
+                { cmd: 'alphaSynth.output.connect', playbackId, port }, [port]
+            );
+        }
         this._synth.addEventListener('message', e => this.handleWorkerMessage(e));
         this._synth.postMessage({
             cmd: 'alphaSynth.initialize',
@@ -423,7 +429,7 @@ export class AlphaSynthWebWorkerApi implements IAlphaSynth {
                 this._output.addSamples(data.samples);
                 break;
             case 'alphaSynth.output.play':
-                this._output.play();
+                this._output.play(data.playbackId);
                 break;
             case 'alphaSynth.output.pause':
                 this._output.pause();
