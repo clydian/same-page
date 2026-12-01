@@ -27,6 +27,7 @@
 .startup-entry .drive-entry-copy { margin: .5rem 0 1rem; line-height: 1.65; }
 .startup-entry .dialog-form { margin-top: 1rem; }
 .startup-entry :is(.primary-button, .entry-form > button[type="submit"]) { min-height: 3rem; }
+.startup-recovery-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
 .page-with-footer:has(> .startup-entry) > .app-footer { max-width: 36rem; }
 .page-with-footer:has(> .startup-entry) > .app-footer nav { gap: 0 1rem; }
 

@@ -87,7 +87,16 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
   }
   if (!result || result.userId !== userId) return <div className="app-page"><AppHeader /><p className="page-shell" role="status">{t("startup.restore")}</p></div>;
   if (typeof result.value === "object") return <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />;
-  if (result.value === "failed") return <div className="app-page"><AppHeader /><p className="page-shell" role="status">{t("startup.loadError")}<button className="text-button" onClick={() => { setResult(null); setRetry(value => value + 1); }}>{t("startup.retry")}</button> <Link to="/diagnostics">{t("startup.feedback")}</Link></p></div>;
+  if (result.value === "failed") return <div className="app-page">
+    <AppHeader />
+    <main className="page-shell">
+      <p role="status">{t("startup.loadError")}</p>
+      <div className="startup-recovery-actions">
+        <button type="button" className="primary-button" onClick={() => { setResult(null); setRetry(value => value + 1); }}>{t("startup.retry")}</button>
+        <Link className="secondary-link" to="/diagnostics">{t("startup.feedback")}</Link>
+      </div>
+    </main>
+  </div>;
   return children;
 }
 
