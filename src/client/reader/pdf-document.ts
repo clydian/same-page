@@ -1,6 +1,7 @@
 import { assetUrl } from "../../shared/asset-url";
 import { connections, connectionsEnabled, connectionUrl } from "../connection/connection";
 import { diagnosticFetch, pdfFailureCategory } from "../diagnostics/diagnostics";
+import { markLoadingJourneyMilestone } from "../performance/loading-performance";
 import type { PDFDocumentProxy, getDocument as GetDocument } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import { pdfJsWasmDirectory } from "../../shared/pdfjs-assets";
@@ -115,6 +116,7 @@ export function loadPdfDocument(
       document = await loadingTask.promise;
     }
     documentReady = true;
+    markLoadingJourneyMilestone("open-score", "pdf-document-resolved");
     return { document, versionId: actualVersionId };
   })();
   return {
