@@ -48,6 +48,10 @@ test("readers in two tabs serialize durable visibility intent", async t => {
   hold = false; releases.splice(0).forEach(release => release());
   await waitForPreferences(page);
   assert.equal(await ensemble.isChecked(), !initial);
+  await page.getByRole("button", { name: "关闭笔记显示", exact: true }).click();
+  await expect(page.getByText("第一排男高音这里请统一提前吸气并保持轻声进入", { exact: true })).toHaveCount(initial ? 0 : 1);
+  await page.getByRole("button", { name: "笔记图层", exact: true }).click();
+  await expect(ensemble).toBeChecked({ checked: !initial });
   hold = true; const before = puts;
   // Establish an in-flight old intent before the second tab can save a new
   // one. Otherwise flushKey may correctly coalesce both into a single PUT.

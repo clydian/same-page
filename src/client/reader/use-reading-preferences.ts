@@ -1,5 +1,5 @@
 import { getMessages, sourceLocale, useMessages } from "../../i18n";
-import type { AnnotationLayerSummary, DriveLayerPreferenceSummary } from "../../shared/annotations";
+import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { useReadResource } from "../settings/use-read-resource";
 import { useReadingPreferenceIntents, currentReadingIntent, setReadingIntent, finishReadingIntent, clearReadingIntent } from "./reading-preference-intents";
 import { useEffect, useRef } from "react";
@@ -18,7 +18,7 @@ const preferenceErrorKeys = [
 const sourceMessage = getMessages(sourceLocale, "reader");
 const preferenceErrorKeyByMessage = new Map(preferenceErrorKeys.map(key => [sourceMessage(key), key]));
 
-export function useReadingPreferences(workspace: LocalWorkspace, signedIn: boolean) {
+function useReadingPreferences(workspace: LocalWorkspace, signedIn: boolean) {
   const t = useMessages("reader");
   const lifetime = useRef<AbortController | null>(null);
   const savedRows = useLiveQuery(() => readReadingPreferences(workspace), [workspace.scopeKey], []);
@@ -66,11 +66,13 @@ export function useReadingPreferences(workspace: LocalWorkspace, signedIn: boole
       if (signedIn) void captureLocalWorkspaceSession(workspace).then(current => flushReadingPreferences(current, undefined, lifetime.current?.signal, key)).catch(() => undefined);
     } } : null;
   };
-  return { save, feedback,
-    projectDriveLayers: (layers: DriveLayerPreferenceSummary[]) => projectDriveReadingPreferences(layers, rows),
-    projectLayers: (layers: AnnotationLayerSummary[]) =>
-      layers.map(layer => projectReadingPreferences(layer, rows.filter(row => !row.observed))),
-  };
+  return { rows, save, feedback };
+}
+
+export function useScoreReadingPreferences(workspace: LocalWorkspace, signedIn: boolean, layers: AnnotationLayerSummary[]) {
+  const { rows, save, feedback } = useReadingPreferences(workspace, signedIn);
+  const unobserved = rows.filter(row => !row.observed);
+  return { layers: layers.map(layer => projectReadingPreferences(layer, unobserved)), save, feedback };
 }
 
 // The page consumes display state and save intent; cache and reconciliation
@@ -79,8 +81,8 @@ export function useDriveReadingPreferences(workspace: LocalWorkspace, signedIn: 
   const resource = useReadResource({ owner: workspace.ownerKey, driveId: workspace.choirId, kind: "reading-defaults" },
     signal => loadDriveReadingPreferences(workspace, signal),
     () => restoreDriveReadingPreferences(workspace));
-  const preferences = useReadingPreferences(workspace, signedIn && resource.authority !== "revoked" && resource.authority !== "signed-out");
-  return { drive: resource.data?.drive ?? null, layers: preferences.projectDriveLayers(resource.data?.layers ?? []),
+  const { rows, save, feedback } = useReadingPreferences(workspace, signedIn && resource.authority !== "revoked" && resource.authority !== "signed-out");
+  return { drive: resource.data?.drive ?? null, layers: projectDriveReadingPreferences(resource.data?.layers ?? [], rows),
     loading: resource.loading, error: resource.error, authority: resource.authority, refresh: resource.refresh,
-    save: preferences.save, feedback: preferences.feedback };
+    save, feedback };
 }

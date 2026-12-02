@@ -1,6 +1,5 @@
 import { useMessages } from "../../i18n";
 import { GUEST_NOTE_LAYER_ID, isLocalExperience } from "../annotations/guest-notes";
-import { useReadingPreferenceProjection } from "./reading-preference-intents";
 import { loginHref } from "../auth/login-return";
 import { useId, useRef, useState } from "react";
 import { PersonalLayerCard } from "./personal-layer-card";
@@ -10,7 +9,7 @@ import { Button, Tabs, TabList, Tab, TabPanel } from "react-aria-components";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { usePersonalLayerManagement } from "./use-personal-layer-management";
-import { useReadingPreferences } from "./use-reading-preferences";
+import { useScoreReadingPreferences } from "./use-reading-preferences";
 import { type LocalWorkspace } from "../platform/local-workspace";
 import "./reader-ux.css";
 
@@ -38,9 +37,8 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
   const editing = panel === "manage";
   const [managing, setManaging] = useState(false);
   const [newName, setNewName] = useState("");
-  const preferences = useReadingPreferences(workspace, signedIn);
-  const projectedLayers = useReadingPreferenceProjection(workspace, storedLayers);
-  const layers = preferences.projectLayers(projectedLayers)
+  const preferences = useScoreReadingPreferences(workspace, signedIn, storedLayers);
+  const layers = preferences.layers
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer);
   const { shared: sharedLayers, personal: personalLayers, memberShares: publishedLayers } = groupReaderLayers(layers);
   const overriddenLayers = sharedLayers.filter((layer) => layer.scoreSubscriptionOverride !== null || layer.scoreColorOverride != null);
