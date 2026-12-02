@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowUp, File, FileText, Folder, Link2, ListOrdered } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ChevronRight, File, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, Upload,
+} from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { Link, useParams } from "react-router-dom";
@@ -27,7 +29,13 @@ import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
 const MaterialPdfPreview = lazy(() => import("./material-pdf-preview"));
-const kindOptions: MaterialKind[] = ["file", "folder", "text", "link", "score"];
+const kindOptions = [
+  { kind: "file", Icon: Upload },
+  { kind: "folder", Icon: FolderPlus },
+  { kind: "text", Icon: FileText },
+  { kind: "link", Icon: Link2 },
+  { kind: "score", Icon: FileStack },
+] as const;
 type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKind } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
@@ -148,12 +156,14 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
       {folderId && <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
         <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
         {directory?.ancestors.map(({ id, name }) => <span key={id}>
-          <span aria-hidden="true"> / </span>
+          <ChevronRight size={14} aria-hidden="true" />
           {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
         </span>)}
       </nav>}
       {directory && folderId && <div className="material-toolbar">
-        {pdfs.length > 0 && <Button className="secondary-button" isDisabled={busy} onPress={() => show({ action: "export" })}>{t("materials.export")}</Button>}
+        {pdfs.length > 0 && <Button className="primary-button" isDisabled={busy} onPress={() => show({ action: "export" })}>
+          <FileStack size={16} aria-hidden="true" />{t("materials.export")}
+        </Button>}
         {!query && canEdit && items.length > 1 && <Button className="secondary-button" aria-pressed={reordering} isDisabled={busy} onPress={() => setReordering(value => !value)}>
           <ListOrdered size={16} aria-hidden="true" />{t("materials.order")}
         </Button>}
@@ -164,7 +174,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
         {available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
       </div>}
       {!task && message && <p role="alert">{message}</p>}
-      {directory && (shownItems.length ? <ul className="file-list material-list" aria-label={t("materials.title")}>
+      {directory && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
         {shownItems.map(item => {
           const name = displayName(item, scoresById);
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
@@ -176,15 +186,17 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
               : item.kind === "file" ? formatBytes(item.sizeBytes) : detail}</small>
           </span></>;
           return <li className="file-row material-row" key={item.id}>
-            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
+            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>
+              {content}<ChevronRight className="material-folder-arrow" size={17} aria-hidden="true" />
+            </Link>
             : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
             : item.kind === "link" && item.url ? <a className="file-row__open" href={item.url} target="_blank" rel="noopener noreferrer">{content}</a>
             : item.kind === "file" && !isMaterialPdf(item) ? <a className="file-row__open" href={materialFilePath(choirId, item.id)} download={item.name}>{content}</a>
             : item.kind === "score" ? <div className="file-row__open">{content}</div>
             : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
             {reordering && !query && canEdit && folderId ? <div className="material-reorder">
-              <Button className="file-menu-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
-              <Button className="file-menu-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
+              <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
+              <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
             </div> : (canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>
               <Button className="file-menu-button" aria-label={t("materials.actions", { name })} isDisabled={busy}>···</Button>
               <Popover className="file-menu-popover"><Menu aria-label={t("materials.actions", { name })} onAction={action => {
@@ -200,7 +212,11 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
     </main>
     {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
     {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
-      <div className="material-create-options">{kindOptions.map(kind => <Button key={kind} className="secondary-button" onPress={() => show({ action: "add", kind })}>{t(`materials.add.${kind}`)}</Button>)}</div>
+      <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" onPress={() => show({ action: "add", kind })}>
+        <span className="material-icon" aria-hidden="true"><Icon size={19} /></span>
+        <span>{t(`materials.add.${kind}`)}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </Button>)}</div>
     </LibraryTaskDialog>}
     {task?.action === "add" && <MaterialEditor kind={task.kind} folderId={folderId} scores={scores} busy={busy}
       error={message} onSave={mutate} onClose={() => show(null)} />}
@@ -233,6 +249,7 @@ function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
 
 function MaterialIcon({ entry }: { entry: MaterialEntry }) {
   if (isMaterialPdf(entry)) return <span className="pdf-file-icon" aria-hidden="true">PDF</span>;
-  const Icon = entry.kind === "folder" ? Folder : entry.kind === "text" ? FileText : entry.kind === "link" ? Link2 : File;
-  return <span className="material-icon" aria-hidden="true"><Icon size={20} /></span>;
+  const isImage = entry.kind === "file" && /\.(avif|gif|heic|jpe?g|png|svg|webp)$/i.test(entry.name);
+  const Icon = entry.kind === "folder" ? Folder : entry.kind === "text" ? FileText : entry.kind === "link" ? Link2 : isImage ? Image : File;
+  return <span className={`material-icon material-icon--${entry.kind}`} aria-hidden="true"><Icon size={19} /></span>;
 }

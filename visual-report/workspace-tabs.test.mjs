@@ -40,7 +40,7 @@ for (const [name, engine, viewport] of [
   const navigation = page.getByRole("navigation", { name: "主导航" });
   const tab = label => navigation.getByRole("link", { name: label, exact: true });
   const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
-  await expect(tab("乐谱")).toHaveAttribute("aria-current", "page");
+  await expect(tab("云盘")).toHaveAttribute("aria-current", "page");
   await expect(switchDrive).toBeVisible();
   await tab("工具").click();
   await expect(page).toHaveURL(app.origin + primary + "/tools");
@@ -73,10 +73,10 @@ for (const [name, engine, viewport] of [
   await expect(settings.getByRole("link", { name: "使用手册" })).toHaveAttribute("href", "/help");
   await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
   await expect(settings.getByRole("link", { name: "视唱练习", exact: true })).toHaveCount(0);
-  await tab("乐谱").click();
+  await tab("云盘").click();
   await expect(page.getByRole("searchbox")).toHaveValue("排练曲目");
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
-  await expect(tab("乐谱")).toHaveAttribute("aria-current", "page");
+  await expect(tab("云盘")).toHaveAttribute("aria-current", "page");
 
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");

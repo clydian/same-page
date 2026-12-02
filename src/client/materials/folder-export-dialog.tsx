@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
+import { ChevronDown } from "lucide-react";
 import { useMessages } from "../../i18n";
 import type { MaterialEntry } from "../../shared/drive-materials";
 import { scoreDisplayName, scorePdfFileName } from "../../shared/score-display-name";
@@ -98,56 +99,62 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   }
 
   return <LibraryTaskDialog title={t("materials.export")} size="tall" onClose={onClose} busy={busy}>
-    <div className="folder-export">
-      <strong>{name}</strong>
-      <ol aria-label={t("materials.order")}>{sources.map(({ entry, name }) => <li key={entry.id}>{name}</li>)}</ol>
-      {hasScores && <fieldset className="export-mode" disabled={busy}><legend>{reader("shareContents")}</legend>
-        <label><input type="radio" name="folder-notes" checked={!includeNotes} onChange={() => { resetResult(); setIncludeNotes(false); }} />{reader("originalScoreOnly")}</label>
-        <label><input type="radio" name="folder-notes" checked={includeNotes} onChange={() => { resetResult(); setLayersFailed(false); setIncludeNotes(true); }} />{reader("containsNotes")}</label>
-      </fieldset>}
-      {includeNotes && !layers && (layersFailed ? <div role="alert">{t("materials.layersFailed")} <Button onPress={() => { setLayersFailed(false); setReadAttempt(value => value + 1); }}>{t("retry")}</Button></div>
-        : <LoadingStatus>{reader("preparingPdfAndNotes")}</LoadingStatus>)}
-      {includeNotes && layers && <div className="export-layers">
-        {(["shared", "personal"] as const).map(group => {
-          const choices = [...sharedChoice.values()].filter(choice => choice.group === group);
-          return choices.length > 0 && <fieldset key={group} disabled={busy}><legend>{reader(group === "shared" ? "sharedLayer" : "myPersonalLayers")}</legend>
-            {choices.map(choice => <label className="export-layer" key={choice.key}><input type="checkbox" checked={global.includes(choice.key)} onChange={event => {
-              resetResult();
-              setGlobal(event.target.checked ? [...global, choice.key] : global.filter(key => key !== choice.key));
-            }} />{choice.name}</label>)}
-          </fieldset>;
-        })}
-        {sharedChoice.size === 0 && <p>{reader("noShareableLayers")}</p>}
-        {sharedChoice.size > 0 && <details><summary>{t("materials.perScore")}</summary>
-          {sources.map(({ entry, score, name }) => {
-            const options = score && layers.get(score.id);
-            if (!options?.layers.length) return null;
-            const selected = layerIds(entry.id, options);
-            const customized = overrides[entry.id] !== undefined;
-            return <fieldset key={entry.id} disabled={busy}><legend>{name}</legend>
-              <label className="export-layer"><input type="checkbox" checked={customized} onChange={event => {
-                resetResult();
-                setOverrides(previous => {
-                  const next = { ...previous };
-                  if (event.target.checked) next[entry.id] = selected;
-                  else delete next[entry.id];
-                  return next;
-                });
-              }} />{t("materials.customLayers")}</label>
-              {customized && options.layers.map(layer => <label className="export-layer" key={layer.id}>
-                <input type="checkbox" checked={selected.includes(layer.id)} onChange={event => {
+    <div className={preview ? "export-dialog folder-export folder-export--preview" : "export-dialog folder-export"}>
+      {result && preview ? <AttachmentPdfPreview url={result} /> : <>
+        <div className="folder-export-contents">
+          <strong>{name}</strong>
+          <ol aria-label={t("materials.order")}>{sources.map(({ entry, name }) => <li key={entry.id}>{name}</li>)}</ol>
+        </div>
+        {hasScores && <fieldset className="export-mode" disabled={busy}><legend>{reader("shareContents")}</legend>
+          <label><input type="radio" name="folder-notes" checked={!includeNotes} onChange={() => { resetResult(); setIncludeNotes(false); }} />{reader("originalScoreOnly")}</label>
+          <label><input type="radio" name="folder-notes" checked={includeNotes} onChange={() => { resetResult(); setLayersFailed(false); setIncludeNotes(true); }} />{reader("containsNotes")}</label>
+        </fieldset>}
+        {includeNotes && !layers && (layersFailed ? <div role="alert">{t("materials.layersFailed")} <Button onPress={() => { setLayersFailed(false); setReadAttempt(value => value + 1); }}>{t("retry")}</Button></div>
+          : <LoadingStatus>{reader("preparingPdfAndNotes")}</LoadingStatus>)}
+        {includeNotes && layers && <div className="export-layers">
+          {(["shared", "personal"] as const).map(group => {
+            const choices = [...sharedChoice.values()].filter(choice => choice.group === group);
+            return choices.length > 0 && <fieldset key={group} disabled={busy}><legend>{reader(group === "shared" ? "sharedLayer" : "myPersonalLayers")}</legend>
+              <div className="folder-export-layer-choices">
+                {choices.map(choice => <label className="export-layer" key={choice.key}><input type="checkbox" checked={global.includes(choice.key)} onChange={event => {
                   resetResult();
-                  setOverrides({ ...overrides, [entry.id]: event.target.checked ? [...selected, layer.id] : selected.filter(id => id !== layer.id) });
-                }} />{layer.name}</label>)}
+                  setGlobal(event.target.checked ? [...global, choice.key] : global.filter(key => key !== choice.key));
+                }} /><span>{choice.name}</span></label>)}
+              </div>
             </fieldset>;
           })}
-        </details>}
-      </div>}
-      {unavailable && <p role="alert">{t("materials.exportFileFailed", { name: unavailable.name })}</p>}
-      {error && <p role="alert">{error}</p>}
-      {busy && <LoadingStatus>{t("materials.progress", { done: progress ?? 0, count: sources.length })}</LoadingStatus>}
-      {result && preview && <AttachmentPdfPreview url={result} />}
-      <div className="material-actions">
+          {sharedChoice.size === 0 && <p>{reader("noShareableLayers")}</p>}
+          {sharedChoice.size > 0 && <details className="folder-export-per-score">
+            <summary>{t("materials.perScore")}<ChevronDown size={16} aria-hidden="true" /></summary>
+            {sources.map(({ entry, score, name }) => {
+              const options = score && layers.get(score.id);
+              if (!options?.layers.length) return null;
+              const selected = layerIds(entry.id, options);
+              const customized = overrides[entry.id] !== undefined;
+              return <fieldset key={entry.id} disabled={busy}><legend>{name}</legend>
+                <label className="export-layer"><input type="checkbox" checked={customized} onChange={event => {
+                  resetResult();
+                  setOverrides(previous => {
+                    const next = { ...previous };
+                    if (event.target.checked) next[entry.id] = selected;
+                    else delete next[entry.id];
+                    return next;
+                  });
+                }} />{t("materials.customLayers")}</label>
+                {customized && options.layers.map(layer => <label className="export-layer" key={layer.id}>
+                  <input type="checkbox" checked={selected.includes(layer.id)} onChange={event => {
+                    resetResult();
+                    setOverrides({ ...overrides, [entry.id]: event.target.checked ? [...selected, layer.id] : selected.filter(id => id !== layer.id) });
+                  }} />{layer.name}</label>)}
+              </fieldset>;
+            })}
+          </details>}
+        </div>}
+        {unavailable && <p role="alert">{t("materials.exportFileFailed", { name: unavailable.name })}</p>}
+        {error && <p role="alert">{error}</p>}
+        {busy && <LoadingStatus>{t("materials.progress", { done: progress ?? 0, count: sources.length })}</LoadingStatus>}
+      </>}
+      <div className="material-actions folder-export-actions">
         {busy ? <Button className="secondary-button" onPress={() => exporting.current?.abort()}>{t("cancel")}</Button>
           : result ? <>
             <Button className="secondary-button" onPress={() => setPreview(value => !value)}>{t(preview ? "materials.closePreview" : "materials.openPdf")}</Button>

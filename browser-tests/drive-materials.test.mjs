@@ -170,6 +170,8 @@ test("drive materials persist, share references, and merge the ordered folder wi
   assert.deepEqual(overlayCount(original), [0, 0, 0]);
   await button("打开 PDF").click();
   await expect(dialog().locator(".attachment-pdf-toolbar")).toContainText("1 / 3");
+  await expect(dialog().locator(".attachment-pdf-toolbar")).toBeInViewport();
+  await expect(dialog().getByRole("link", { name: "下载 PDF" })).toBeInViewport();
   await button("收起预览").click();
 
   await dialog().getByRole("radio", { name: "包含笔记" }).check();
