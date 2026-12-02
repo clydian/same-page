@@ -1,11 +1,10 @@
 import { useMessages } from "../../../i18n";
-import { Component, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button } from "react-aria-components";
 import { ChevronRight, FileAudio, FileText, Link as LinkIcon } from "lucide-react";
 import { attachmentAccept } from "../../../shared/attachments";
 import { scoreDisplayName } from "../../../shared/score-display-name";
-import { diagnosticErrorType, recordFailure } from "../../diagnostics/diagnostics";
-import { AttachmentRecovery } from "./attachment-module";
+import { AttachmentErrorBoundary, AttachmentRecovery } from "./attachment-module";
 import AttachmentDialog from "./attachment-dialog";
 import { AttachmentShell } from "./attachment-shell";
 import type { AttachmentDialogProps, FileKind } from "./attachment-dialog";
@@ -36,18 +35,9 @@ export function AttachmentEntry(props: AttachmentDialogProps) {
     })}</div>
   </AttachmentShell>;
   const selection = adding ? { score: props.selection.score, action: composing ? "markdown" as const : kind === "link" ? "link" as const : "upload" as const } : props.selection;
-  return <AttachmentBoundary key={`${kind}:${composing}`} fallback={<AttachmentShell title={t("attachmentEntryOpenAttachment")} subtitle={scoreDisplayName(props.selection.score.fileName)} onClose={props.onClose} onBack={adding ? back : undefined}>
+  return <AttachmentErrorBoundary key={`${kind}:${composing}`} fallback={<AttachmentShell title={t("attachmentEntryOpenAttachment")} subtitle={scoreDisplayName(props.selection.score.fileName)} onClose={props.onClose} onBack={adding ? back : undefined}>
     <AttachmentRecovery />
   </AttachmentShell>}>
     <AttachmentDialog {...props} selection={selection} uploadKind={kind && kind !== "link" ? kind : undefined} onBack={adding ? back : undefined} onCompose={() => setComposing(true)} />
-  </AttachmentBoundary>;
-}
-
-class AttachmentBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: unknown) {
-    recordFailure({ operation: "drive", step: "attachment-entry", category: "internal", stage: "decode", errorType: diagnosticErrorType(error) });
-  }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+  </AttachmentErrorBoundary>;
 }
