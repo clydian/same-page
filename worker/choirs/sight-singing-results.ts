@@ -10,11 +10,10 @@ import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
 import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
+import { activeResultActor, prepareResultReceipt } from './result-receipts';
 
 const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
 const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
-export const activeResultActor = `EXISTS (SELECT 1 FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
-  WHERE actor.id = ? AND drive.purged_at IS NULL AND drive.is_preview_entry = 0)`;
 const exactVersion = `EXISTS (SELECT 1 FROM sight_singing_question_versions edition
   JOIN sight_singing_questions question ON question.choir_id = edition.choir_id AND question.id = edition.question_id
   WHERE edition.choir_id = ? AND edition.question_id = ? AND question.exercise_type = 'sight-singing'
@@ -123,36 +122,26 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
   const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-result', 30);
   if (limited) return limited;
 
-  const receiptFields = [version, score, voiceId, voiceName, speed, perfect, writtenOctave, ...(badge === undefined ? [] : [badge])];
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(receiptFields)));
-  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  const claim = crypto.randomUUID();
+  const receiptFields = [score, voiceId, voiceName, speed, perfect, writtenOctave, ...(badge === undefined ? [] : [badge])];
+  const { insert, promotion, verified } = await prepareResultReceipt(db, 'sight-singing', {
+    choirId, questionId: id.data, version, membershipId: member.id, resultId,
+  }, receiptFields, { sql: exactVersion, bindings: [choirId, id.data, version, version] });
   const hundredths = Math.round(score * 100);
-  // Only the request which inserts the receipt can change the best score.
-  // Keep the receipt when the public entry is removed, so retries stay harmless.
-  const receipt = db.prepare(`INSERT INTO sight_singing_result_receipts
-      (choir_id, question_id, version, membership_id, id, fingerprint, claim)
-    SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${activeResultActor} AND ${exactVersion}
-    ON CONFLICT(choir_id, question_id, id) DO NOTHING`).bind(choirId, id.data, version, member.id, resultId, fingerprint,
-    claim, member.id, choirId, id.data, version, version);
   const promote = db.prepare(`INSERT INTO sight_singing_best_results
       (choir_id, question_id, version, membership_id, id, score_hundredths, voice_id, voice_name, speed, perfect, written_octave, badge, achieved_order)
     SELECT choir_id, question_id, version, membership_id, id, ?, ?, ?, ?, ?, ?, ?, sequence
-    FROM sight_singing_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ? AND claim = ?
+    ${promotion.sql}
     ON CONFLICT(choir_id, question_id, version, membership_id, voice_id, speed) DO UPDATE SET id = excluded.id,
       score_hundredths = excluded.score_hundredths, voice_name = excluded.voice_name,
       perfect = excluded.perfect, written_octave = excluded.written_octave, badge = excluded.badge, achieved_order = excluded.achieved_order
     WHERE excluded.score_hundredths > sight_singing_best_results.score_hundredths`)
-    .bind(hundredths, voiceId, voiceName, speed, Number(perfect), Number(writtenOctave), badge ?? null, choirId, id.data, resultId, claim);
+    .bind(hundredths, voiceId, voiceName, speed, Number(perfect), Number(writtenOctave), badge ?? null, ...promotion.bindings);
   const verify = db.prepare(`SELECT singer.display_name AS displayName, EXISTS (
       SELECT 1 FROM sight_singing_best_results WHERE choir_id = ? AND question_id = ?
         AND version = ? AND membership_id = ? AND id = ?
     ) AS published
-    FROM membership_capabilities singer WHERE singer.id = ? AND ${activeResultActor}
-      AND EXISTS (SELECT 1 FROM sight_singing_result_receipts
-        WHERE choir_id = ? AND question_id = ? AND id = ? AND membership_id = ? AND fingerprint = ?)`)
-    .bind(choirId, id.data, version, member.id, resultId, member.id, member.id,
-      choirId, id.data, resultId, member.id, fingerprint);
+    FROM membership_capabilities singer WHERE singer.id = ? AND ${verified.sql}`)
+    .bind(choirId, id.data, version, member.id, resultId, member.id, ...verified.bindings);
   // Use the same best-per-member scope as the question card, before promoting this take.
   const rank = db.prepare(`WITH personal_bests AS (
       SELECT result.id, result.membership_id, singer.display_name, result.achieved_order, result.score_hundredths AS hundredths,
@@ -183,7 +172,7 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
         ORDER BY position
       )) AS nearby FROM standing`)
     .bind(choirId, id.data, member.id, member.id, hundredths, hundredths);
-  const [before, , , status] = await db.batch([rank, receipt, promote, verify]);
+  const [before, , , status] = await db.batch([rank, insert, promote, verify]);
   const row = status.results[0] as { displayName: string; published: number } | undefined;
   if (row) {
     const rankRow = before.results[0] as StandingRow;
