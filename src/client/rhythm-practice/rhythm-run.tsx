@@ -10,7 +10,7 @@ import { LatencyStepper } from '../playback/practice-delay-controls';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
-import { rhythmReviewPoints, rhythmTargetKey } from './review-points';
+import { buildRhythmReview } from './review-points';
 import { RhythmReviewTrack } from './review-track';
 import { audioClockOrigin, useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
@@ -87,8 +87,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
   const { time: replayTime, playing, stop: stopReplay, toggle: toggleReplay } = useRhythmReplay(() => setFailure(true));
-  const points = useMemo(() => review && take ? rhythmReviewPoints(review, timeline, take.timing.speed) : [], [review, take, timeline]);
-  const selectedPoint = points.find(point => point.key === reviewPick?.key) ?? points.find(point => point.status !== 'onTime') ?? points[0];
+  const reviewView = useMemo(() => review && take ? buildRhythmReview(review, timeline, take.timing.speed) : null, [review, take, timeline]);
+  const points = reviewView?.points;
+  const selectedPoint = points?.find(point => point.key === reviewPick?.key) ?? points?.find(point => point.status !== 'onTime') ?? points?.[0];
   const inspect = useCallback((key: string) => {
     stopReplay(true);
     setReviewPick(previous => ({ key, revision: (previous?.revision ?? 0) + 1 }));
@@ -233,13 +234,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     }
   };
 
-  const marks = useMemo<RhythmMark[] | undefined>(() => {
-    if (!review || !take) return;
-    return review.targets.map(({ status }, index) => {
-      const { visit, beatIndex } = timeline.targets[index];
-      return { visit, beatIndex, status, selected: selectedPoint?.key === rhythmTargetKey(index) };
-    });
-  }, [review, take, timeline.targets, selectedPoint?.key]);
+  const marks = useMemo<RhythmMark[] | undefined>(() => reviewView?.targets.map(({ key, visit, beatIndex, status }) => ({
+    visit, beatIndex, status, selected: selectedPoint?.key === key,
+  })), [reviewView, selectedPoint?.key]);
 
   const { phase, elapsed, count } = view;
   const displayedSpeed = take?.timing.speed ?? speed;
@@ -297,10 +294,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           <Drum size={22} aria-hidden="true" />{t('rhythm.tap')} <kbd>{t('rhythm.space')}</kbd>
         </button>
       </> : <>
-        {review && take && selectedPoint ? <>
-          <RhythmReviewTrack score={review} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
+        {review && take && reviewView && selectedPoint ? <>
+          <RhythmReviewTrack review={reviewView} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
             start={-Math.max(rhythmLatencyLimit / 1000, take.timing.opening?.window ?? 0)} end={take.timing.end}
-            points={points} selected={selectedPoint} onSelect={inspect} visitLabel={visitLabel} />
+            selected={selectedPoint} onSelect={inspect} visitLabel={visitLabel} />
           {adjusting && !settingsOpen && <div ref={focusAdjustment} className="rhythm-review-adjustment" tabIndex={-1}
             role="group" aria-label={t('sight.latency.adjust')}>
             <div className="challenge-latency-controls" data-show-direction dir="ltr">
