@@ -5,7 +5,7 @@ import { localDatabase } from "../platform/local-database";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
 import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
-import { readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, removeLocalDriveScore, renameLocalDriveScore } from "./local-drive-directory";
+import { readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, recordLocalDriveScoreChange } from "./local-drive-directory";
 import { noCapabilities, hasManagement } from "../../shared/drive-permissions";
 import type { ScoreSummary } from "../../shared/scores";
 import {
@@ -14,7 +14,8 @@ import {
   type DriveCacheOwnerKey,
 } from "./drive-library-cache";
 import { readLibraryView, rememberLibraryView, selectLibraryScores, librarySortDirection, type LibrarySort, type LibrarySortDirection, type LibraryView } from "./library-view-state";
-import { driveLibraryTransport, type DriveLibraryAccess, type DriveLibraryTransport, type ScoreFileChange } from "./drive-library-transport";
+import { driveLibraryTransport, type DriveLibraryAccess, type DriveLibraryTransport } from "./drive-library-transport";
+import { applyScoreFileChange, type ScoreFileChange } from "./score-file-change";
 
 export interface DriveLibrarySnapshot {
   reading: Pick<ReadState<never>, "request" | "authority">;
@@ -241,9 +242,7 @@ export class DriveLibrary {
     this.localController?.abort();
     const access = this.snapshot.access;
     if (access.kind !== "opened" || access.retained) return;
-    const scores = change.kind === "trash"
-      ? access.result.scores.filter(score => score.id !== change.scoreId)
-      : access.result.scores.map(score => score.id === change.scoreId ? { ...score, fileName: change.fileName } : score);
+    const scores = applyScoreFileChange(access.result.scores, change);
     const next = { ...access, result: { ...access.result, scores } };
     rememberDriveLibrary(this.ownerKey, this.choirId, next, this.confirmedAt);
     this.publish({ access: next });
@@ -253,8 +252,7 @@ export class DriveLibrary {
     const workspace = await this.workspace;
     signal.throwIfAborted();
     if (!workspace) throw new Error("local_directory_unavailable");
-    if (change.kind === "trash") await removeLocalDriveScore(workspace, change.scoreId, signal);
-    else await renameLocalDriveScore(workspace, change.scoreId, change.fileName, signal);
+    await recordLocalDriveScoreChange(workspace, change, signal);
   }
 
   confirmName = async (name: string) => {

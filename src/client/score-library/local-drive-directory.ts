@@ -5,6 +5,7 @@ import type { ChoirSummary } from "../../shared/choirs";
 import type { ScoreSummary } from "../../shared/scores";
 import { localDatabase } from "../platform/local-database";
 import { withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
+import { applyScoreFileChange, type ScoreFileChange } from "./score-file-change";
 
 export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, choir: ChoirSummary, scores: ScoreSummary[], signal: AbortSignal, membership = false, capabilities: DriveCapabilities = noCapabilities(), storage?: { usedBytes: number; limitBytes: number }) {
   // Capture the workspace epoch before fetching. Even A → B → A cannot commit an old directory.
@@ -34,12 +35,12 @@ export async function renameLocalDriveDirectory(workspace: LocalWorkspace, name:
   });
 }
 
-export async function removeLocalDriveScore(workspace: LocalWorkspace, scoreId: string, signal: AbortSignal) {
+export async function recordLocalDriveScoreChange(workspace: LocalWorkspace, change: ScoreFileChange, signal: AbortSignal) {
   await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
     signal.throwIfAborted();
     const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
     const directory = await localDatabase.driveDirectories.get(key);
-    if (directory) await localDatabase.driveDirectories.put({ ...directory, scores: directory.scores.filter(score => score.id !== scoreId) });
+    if (directory) await localDatabase.driveDirectories.put({ ...directory, scores: applyScoreFileChange(directory.scores, change) });
   });
 }
 
@@ -53,14 +54,5 @@ export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, sign
     await localDatabase.driveDirectories.put({ key, ownerKey: workspace.ownerKey, choirId: workspace.choirId,
       choir: directory?.choir ?? { id: workspace.choirId, name: "云盘", guestAdmissionMode: "invite" },
       scores: [], membership: false, capabilities: noCapabilities(), accessRevoked: true });
-  });
-}
-
-export async function renameLocalDriveScore(workspace: LocalWorkspace, scoreId: string, fileName: string, signal: AbortSignal) {
-  await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
-    signal.throwIfAborted();
-    const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
-    const directory = await localDatabase.driveDirectories.get(key);
-    if (directory) await localDatabase.driveDirectories.put({ ...directory, scores: directory.scores.map(score => score.id === scoreId ? { ...score, fileName } : score) });
   });
 }
