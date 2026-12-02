@@ -4,7 +4,7 @@ import test from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
-test("real Worker: create trial, upload, permanently clear trash and close drive", {timeout:90_000}, async t => {
+test("real Worker: create trial, upload and rename a score, clear trash and close drive", {timeout:90_000}, async t => {
   const fixture=await startStorageFixture({authenticated:true,previewEntry:false});
   t.after(()=>fixture.stop());
   const browser=await chromium.launch();t.after(()=>browser.close());
@@ -39,6 +39,15 @@ test("real Worker: create trial, upload, permanently clear trash and close drive
   assert.equal(list.scores[0].fileName, "试用乐谱.pdf");
   const scoreId=list.scores[0].id;
   await page.getByRole("button", { name: "试用乐谱 更多操作", exact: true }).click();
+  await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
+  const rename = page.getByRole("dialog", { name: "重命名", exact: true });
+  await rename.getByRole("textbox", { name: "文件名", exact: true }).fill("排练乐谱");
+  await rename.getByRole("button", { name: "确认", exact: true }).click();
+  await expect(rename).toHaveCount(0);
+  await expect(score).toHaveCount(0);
+  const renamed = page.getByRole("link", { name: "排练乐谱", exact: true });
+  await expect(renamed).toBeVisible();
+  await page.getByRole("button", { name: "排练乐谱 更多操作", exact: true }).click();
   await page.getByRole("menuitem", { name: "移到回收站", exact: true }).click();
   const trash = page.getByRole("dialog", { name: "移到回收站", exact: true });
   const [trashResponse] = await Promise.all([
@@ -46,7 +55,7 @@ test("real Worker: create trial, upload, permanently clear trash and close drive
     trash.getByRole("button", { name: "移到回收站", exact: true }).click(),
   ]);
   assert.equal(trashResponse.status(), 204);
-  await expect(score).toHaveCount(0);
+  await expect(renamed).toHaveCount(0);
   await expect(notices.getByRole("status")).toContainText("文件已移到回收站");
   await page.goto(`${fixture.origin}/choirs/${driveId}/settings/trash`);
   await page.getByRole("button",{name:"彻底删除",exact:true}).click();

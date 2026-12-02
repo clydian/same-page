@@ -4,7 +4,7 @@ import { scorePdfFileName } from "../../shared/score-display-name";
 import type { ScoreSummary } from "../../shared/scores";
 import { useSettingsMutation } from "../settings/settings-mutation";
 import type { DriveLibrary } from "./drive-library";
-import type { ScoreFileChange } from "./drive-library-transport";
+import type { ScoreFileChange } from "./score-file-change";
 import { uploadMessage } from "./library-format";
 
 // Mount inside the user/session/drive/selection-keyed dialog. Write

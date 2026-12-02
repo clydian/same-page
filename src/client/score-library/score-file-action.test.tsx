@@ -38,7 +38,7 @@ afterEach(() => { libraries.splice(0).forEach(library => library.stop()); vi.res
 
 it("recovers a confirmed deletion after local persistence and then reading fail without another DELETE", async () => {
   const { library, transport, request, complete } = await setup();
-  const remove = vi.spyOn(directories, "removeLocalDriveScore").mockRejectedValueOnce(new Error("disk unavailable"));
+  const persist = vi.spyOn(directories, "recordLocalDriveScoreChange").mockRejectedValueOnce(new Error("disk unavailable"));
   const { result } = renderHook(() => useScoreFileAction(library, score, "trash", complete));
   await act(async () => { await result.current.submit(""); });
   expect(library.getSnapshot().scores).toEqual([]);
@@ -53,12 +53,15 @@ it("recovers a confirmed deletion after local persistence and then reading fail 
   transport.load.mockResolvedValue(opened([]));
   await act(async () => { await Promise.all([result.current.retry(), result.current.retry()]); });
   expect(complete).toHaveBeenCalledExactlyOnceWith("文件已移到回收站，将在三十天后自动删除。");
-  expect(remove).toHaveBeenCalledTimes(3);
+  expect(persist).toHaveBeenCalledTimes(3);
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/choirs/drive/scores/score", expect.objectContaining({ method: "DELETE" }));
 });
 
 it("serializes rename submission and preserves the confirmed filename through failed reads", async () => {
   const { library, transport, request, complete } = await setup();
+  const [directory] = await directories.readLocalDriveDirectories("one");
+  const persistedOnly = { ...score, id: "persisted-only", fileName: "另一本.pdf" };
+  await localDatabase.driveDirectories.update(directory.key, { scores: [score, persistedOnly] });
   const response = deferred<Response>(); request.mockReturnValue(response.promise);
   transport.load.mockRejectedValueOnce(new Error("offline"));
   const { result } = renderHook(() => useScoreFileAction(library, score, "rename", complete));
@@ -66,9 +69,10 @@ it("serializes rename submission and preserves the confirmed filename through fa
   await act(async () => { submission = result.current.submit("  新谱  "); await result.current.submit("错误重放"); });
   expect(request).toHaveBeenCalledTimes(1);
   await act(async () => { response.resolve(Response.json({ score: { id: score.id, fileName: "新谱.pdf", trashed: false } })); await submission; });
-  expect(library.getSnapshot().scores[0]).toEqual({ ...score, fileName: "新谱.pdf" });
+  const renamed = { ...score, fileName: "新谱.pdf" };
+  expect(library.getSnapshot().scores).toEqual([renamed]);
   expect(readDriveLibrary("user:one", "drive")?.result.scores[0].fileName).toBe("新谱.pdf");
-  expect((await directories.readLocalDriveDirectories("one"))[0].scores[0].fileName).toBe("新谱.pdf");
+  expect((await directories.readLocalDriveDirectories("one"))[0].scores).toEqual([renamed, persistedOnly]);
   expect(result.current.message).toContain("已保存");
   transport.load.mockResolvedValue(opened([{ ...score, fileName: "新谱.pdf" }]));
   await act(async () => { await result.current.retry(); });
@@ -147,7 +151,7 @@ it("finishes a normal dialog action after the directory is persisted and refresh
 it.each(["unconfirmed", "saved"])("retains %s recovery across closing and reopening the real dialog", async outcome => {
   const { library, transport, request, complete } = await setup();
   if (outcome === "unconfirmed") request.mockRejectedValueOnce(new TypeError("connection lost"));
-  else vi.spyOn(directories, "renameLocalDriveScore").mockRejectedValueOnce(new Error("disk unavailable"));
+  else vi.spyOn(directories, "recordLocalDriveScoreChange").mockRejectedValueOnce(new Error("disk unavailable"));
   const close = vi.fn();
   const element = <ScoreActionDialog library={library} choirId="drive" selection={{ score, action: "rename" }} onClose={close} onComplete={complete} />;
   const first = render(element);

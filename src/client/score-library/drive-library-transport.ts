@@ -3,6 +3,7 @@ import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { type ChoirSummary } from "../../shared/choirs";
 import { driveBootstrapResponseSchema, type ScoreListResponse } from "../../shared/scores";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import type { ScoreFileChange } from "./score-file-change";
 
 export type DriveLibraryAccess =
   | { kind: "loading"; choir?: ChoirSummary }
@@ -13,10 +14,6 @@ export type DriveLibraryAccess =
   | { kind: "failed"; authenticationRequired?: boolean };
 
 type LoadedAccess = Exclude<DriveLibraryAccess, { kind: "loading" }>;
-
-export type ScoreFileChange =
-  | { kind: "trash"; scoreId: string }
-  | { kind: "rename"; scoreId: string; fileName: string };
 
 export interface DriveLibraryTransport {
   change(change: ScoreFileChange, signal: AbortSignal): Promise<Response>;
