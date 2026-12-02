@@ -46,7 +46,12 @@ async function upload(drive: string, index: number, bytes = 100) {
   const data = new Uint8Array(bytes).buffer;
   const digest = await crypto.subtle.digest("SHA-256", data);
   const sha256 = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
-  return createScoreVersion({ env, choirId: drive, membershipId: await owner(drive), fileName: `${index}.pdf`, fileNameKey: `${index}.pdf`, pdf: { data, sizeBytes: bytes, pageCount: 1, sha256 } });
+  const { score } = await createScoreVersion({
+    env, choirId: drive, membershipId: await owner(drive),
+    fileName: `${index}.pdf`, fileNameKey: `${index}.pdf`,
+    pdf: { data, sizeBytes: bytes, pageCount: 1, sha256 },
+  });
+  return score;
 }
 it("creates a verified invite-only trial with owner/default layers and rejects duplicate concurrent ownership", async () => {
   const { cookie } = await identity();
@@ -117,8 +122,8 @@ it("keeps configured drives intact and limits retained platform bytes independen
   expect(await env.DB.prepare("SELECT plan, storage_limit_bytes, score_limit FROM choirs WHERE id = ?").bind(existing.choirId).first()).toEqual({plan:"configured",storage_limit_bytes:1073741824,score_limit:null});
   const drive = await trial(a.cookie);
   const score = await upload(drive,1);
-  await call(`/choirs/${drive}/scores/${score.scoreId}`,{method:"DELETE",headers:{cookie:a.cookie}});
-  await call(`/choirs/${drive}/scores/${score.scoreId}/purge`,json(a.cookie,{confirm:true}));
+  await call(`/choirs/${drive}/scores/${score.id}`,{method:"DELETE",headers:{cookie:a.cookie}});
+  await call(`/choirs/${drive}/scores/${score.id}/purge`,json(a.cookie,{confirm:true}));
   await env.DB.prepare("UPDATE drive_platform_limits SET retained_pdf_limit_bytes = 100").run();
   await expect(upload(drive,2)).rejects.toThrow("platform_storage_limit_reached");
   expect((await env.DB.prepare("SELECT storage_used_bytes AS n FROM choirs WHERE id = ?").bind(drive).first())?.n).toBe(0);
@@ -143,14 +148,17 @@ it("only admits one concurrent join into the last member slot", async () => {
 });
 it("keeps purged historical PDF inaccessible to reads and publication while preserving current notes", async () => {
   const a=await identity();const drive=await trial(a.cookie);const score=await upload(drive,1);
-  const version=await stageScoreVersion({env,choirId:drive,scoreId:score.scoreId,membershipId:await owner(drive),currentVersionId:score.version.id,expectedRevision:1,
-    pdf:{data:new Uint8Array(100).buffer,sizeBytes:100,pageCount:1,sha256:score.version.sha256}});
-  const path=`/choirs/${drive}/scores/${score.scoreId}`;
+  const { version } = await stageScoreVersion({
+    env, choirId: drive, scoreId: score.id, membershipId: await owner(drive),
+    currentVersionId: score.currentVersion.id, expectedRevision: 1,
+    pdf: { data: new Uint8Array(100).buffer, sizeBytes: 100, pageCount: 1, sha256: score.currentVersion.sha256 },
+  });
+  const path=`/choirs/${drive}/scores/${score.id}`;
   expect((await call(`${path}/versions/${version.id}/publish`,json(a.cookie,{expectedRevision:1}))).status).toBe(204);
   expect((await call(`${path}/versions/${version.id}/purge`,json(a.cookie,{confirm:true}))).status).toBe(409);
-  expect((await call(`${path}/versions/${score.version.id}/purge`,json(a.cookie,{confirm:true}))).status).toBe(204);
-  expect((await call(`${path}/versions/${score.version.id}/pdf`,{headers:{cookie:a.cookie}})).status).toBe(404);
-  expect((await call(`${path}/versions/${score.version.id}/publish`,json(a.cookie,{expectedRevision:2}))).status).toBe(404);
+  expect((await call(`${path}/versions/${score.currentVersion.id}/purge`,json(a.cookie,{confirm:true}))).status).toBe(204);
+  expect((await call(`${path}/versions/${score.currentVersion.id}/pdf`,{headers:{cookie:a.cookie}})).status).toBe(404);
+  expect((await call(`${path}/versions/${score.currentVersion.id}/publish`,json(a.cookie,{expectedRevision:2}))).status).toBe(404);
   expect((await call(`${path}/layers`,{headers:{cookie:a.cookie}})).status).toBe(200);
   expect((await call(`${path}/pdf`,{headers:{cookie:a.cookie}})).status).toBe(200);
   const history=await (await call(`${path}/versions`,{headers:{cookie:a.cookie}})).json() as {versions:unknown[]};
@@ -165,11 +173,11 @@ it("deleting a populated drive retains its objects yet revokes guest entry and p
   expect((await call(`/choirs/${drive}/purge`,json(a.cookie,{confirm:true,name:"试用云盘"}))).status).toBe(204);
   expect((await call("/guest/session",{headers:{cookie}})).status).toBe(401);
   expect((await call("/guest/session",json("",{admission:"invite",joinCode}))).status).toBe(401);
-  expect((await call(`/choirs/${drive}/scores/${score.scoreId}/annotations/push`,json(a.cookie,{}))).status).toBe(404);
+  expect((await call(`/choirs/${drive}/scores/${score.id}/annotations/push`,json(a.cookie,{}))).status).toBe(404);
   await env.DB.prepare("INSERT INTO user_lifecycle(user_id,deletion_id,auth_method,deleted_at,expires_at) VALUES (?,?,'credential',?,?)").bind(a.userId,crypto.randomUUID(),Date.now(),Date.now()+30*86400000).run();
-  expect(await env.DB.prepare("SELECT id FROM score_versions WHERE id = ?").bind(score.version.id).first()).not.toBeNull();
+  expect(await env.DB.prepare("SELECT id FROM score_versions WHERE id = ?").bind(score.currentVersion.id).first()).not.toBeNull();
   await cleanupScoreStorage(env,Date.now()+31*86400000);
-  expect(await env.DB.prepare("SELECT id FROM score_versions WHERE id = ?").bind(score.version.id).first()).toBeNull();
+  expect(await env.DB.prepare("SELECT id FROM score_versions WHERE id = ?").bind(score.currentVersion.id).first()).toBeNull();
 });
 it("restores an identity without overfilling a drive whose member slot was reused", async () => {
   const a=await identity();const b=await identity();const c=await identity();const drive=await trial(a.cookie);
@@ -190,9 +198,9 @@ it("rejects a stale owner identity across permanent deletion routes before chang
   const score = await upload(drive, 1);
   const paths = [
     `/choirs/${drive}/purge`,
-    `/choirs/${drive}/scores/${score.scoreId}/purge`,
-    `/choirs/${drive}/scores/${score.scoreId}/versions/${score.version.id}/purge`,
-    `/choirs/${drive}/pdf-trash/${score.version.id}/purge`,
+    `/choirs/${drive}/scores/${score.id}/purge`,
+    `/choirs/${drive}/scores/${score.id}/versions/${score.currentVersion.id}/purge`,
+    `/choirs/${drive}/pdf-trash/${score.currentVersion.id}/purge`,
   ];
   for (const path of paths) {
     const init = json(a.cookie, { confirm: true, name: "试用云盘" });
@@ -200,6 +208,6 @@ it("rejects a stale owner identity across permanent deletion routes before chang
     expect((await call(path, init)).status, path).toBe(403);
   }
   expect(await env.DB.prepare("SELECT purged_at FROM choirs WHERE id = ?").bind(drive).first()).toEqual({ purged_at: null });
-  expect(await env.DB.prepare("SELECT purged_at FROM scores WHERE id = ?").bind(score.scoreId).first()).toEqual({ purged_at: null });
-  expect(await env.DB.prepare("SELECT purged_at FROM score_versions WHERE id = ?").bind(score.version.id).first()).toEqual({ purged_at: null });
+  expect(await env.DB.prepare("SELECT purged_at FROM scores WHERE id = ?").bind(score.id).first()).toEqual({ purged_at: null });
+  expect(await env.DB.prepare("SELECT purged_at FROM score_versions WHERE id = ?").bind(score.currentVersion.id).first()).toEqual({ purged_at: null });
 });

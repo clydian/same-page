@@ -93,7 +93,15 @@ export async function createScoreVersion(options: {
   try {
     const object = await putPdf(options.env.SCORES_BUCKET, objectKey, options.pdf);
     const readyAt = Date.now();
-    const version = versionSummary(versionId, 1, options.pdf, object.httpEtag, now);
+    const result = {
+      score: {
+        id: scoreId,
+        choirId: options.choirId,
+        fileName: options.fileName,
+        currentVersion: versionSummary(versionId, 1, options.pdf, object.httpEtag, now),
+        updatedAt: readyAt,
+      },
+    };
     const finalized = await options.env.DB.batch([
       options.env.DB.prepare(
         `UPDATE score_versions
@@ -109,14 +117,12 @@ export async function createScoreVersion(options: {
              WHERE id = ? AND state = 'ready'
            )`,
       ).bind(versionId, readyAt, scoreId, versionId),
-      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, {
-        score: { id: scoreId, choirId: options.choirId, fileName: options.fileName, currentVersion: version, updatedAt: readyAt },
-      })] : []),
+      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, result)] : []),
     ]);
     if (finalized[1].meta.changes !== 1) {
       throw new Error("PDF version finalization lost its reservation");
     }
-    return { scoreId, version, updatedAt: readyAt };
+    return result;
   } catch (error) {
     await releasePendingVersion(options.env, {
       scoreId,
@@ -199,7 +205,7 @@ export async function stageScoreVersion(options: {
   try {
     const object = await putPdf(options.env.SCORES_BUCKET, objectKey, options.pdf);
     const readyAt = Date.now();
-    const version = versionSummary(versionId, versionNumber, options.pdf, object.httpEtag, now);
+    const result = { version: versionSummary(versionId, versionNumber, options.pdf, object.httpEtag, now) };
     const [finalized] = await options.env.DB.batch([
       options.env.DB.prepare(
         `UPDATE score_versions SET state = 'ready', etag = ?, ready_at = ?
@@ -208,11 +214,11 @@ export async function stageScoreVersion(options: {
              AND replacement_lock_id = ? AND version_revision = ?)`,
       ).bind(object.httpEtag, readyAt, versionId, readyAt, options.scoreId,
         versionId, options.expectedRevision),
-      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, { version })] : []),
+      ...(options.operation ? [completePdfUpload(options.env.DB, versionId, result)] : []),
     ]);
     if (finalized.meta.changes !== 1) throw new ConcurrentReplacementError();
     await releaseReplacementLock(options.env.DB, options.scoreId, versionId);
-    return version;
+    return result;
   } catch (error) {
     await releasePendingVersion(options.env, {
       scoreId: options.scoreId,

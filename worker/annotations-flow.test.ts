@@ -346,7 +346,7 @@ describe("annotation layers and object synchronization", () => {
     const owner = await env.DB.prepare("SELECT id FROM memberships WHERE choir_id = ? AND user_id = ?")
       .bind(fixture.choirId, fixture.ownerUserId).first<{ id: string }>();
     const data = new Uint8Array(createMinimalPdf()).buffer;
-    const { scoreId } = await createScoreVersion({
+    const { score: { id: scoreId } } = await createScoreVersion({
       env, choirId: fixture.choirId, membershipId: owner!.id,
       fileName: "未分享.pdf", fileNameKey: "未分享.pdf",
       pdf: { data, sizeBytes: data.byteLength, pageCount: 1, sha256: await sha256(data) },
@@ -1157,7 +1157,7 @@ async function createFixture(onOwnerReady?: () => void) {
   const owner = await env.DB.prepare("SELECT id FROM memberships WHERE choir_id = ? AND user_id = ?")
     .bind(provisioned.choirId, admin.userId).first<{ id: string }>();
   const data = new Uint8Array(createMinimalPdf()).buffer;
-  const { scoreId } = await createScoreVersion({
+  const { score: { id: scoreId } } = await createScoreVersion({
     env, choirId: provisioned.choirId, membershipId: owner!.id,
     fileName: "排练曲.pdf", fileNameKey: "排练曲.pdf",
     pdf: { data, sizeBytes: data.byteLength, pageCount: 1, sha256: await sha256(data) },
