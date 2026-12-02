@@ -155,7 +155,9 @@ test("drive materials persist, share references, and merge the ordered folder wi
   assert.equal(stale.status(), 409);
 
   async function getMergedPdf() {
-    await button("生成 PDF").click();
+    const generate = button("生成 PDF");
+    await expect(generate).toBeInViewport({ ratio: .95 });
+    await generate.click();
     const download = page.getByRole("link", { name: "下载 PDF", exact: true });
     await expect(download).toBeVisible({ timeout: 30000 });
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);

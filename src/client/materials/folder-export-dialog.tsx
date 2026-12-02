@@ -99,8 +99,8 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   }
 
   return <LibraryTaskDialog title={t("materials.export")} size="tall" onClose={onClose} busy={busy}>
-    <div className={preview ? "export-dialog folder-export folder-export--preview" : "export-dialog folder-export"}>
-      {result && preview ? <AttachmentPdfPreview url={result} /> : <>
+    <div className="export-dialog folder-export">
+      {result && preview ? <AttachmentPdfPreview url={result} /> : <div className="folder-export-settings">
         <div className="folder-export-contents">
           <strong>{name}</strong>
           <ol aria-label={t("materials.order")}>{sources.map(({ entry, name }) => <li key={entry.id}>{name}</li>)}</ol>
@@ -153,7 +153,7 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
         {unavailable && <p role="alert">{t("materials.exportFileFailed", { name: unavailable.name })}</p>}
         {error && <p role="alert">{error}</p>}
         {busy && <LoadingStatus>{t("materials.progress", { done: progress ?? 0, count: sources.length })}</LoadingStatus>}
-      </>}
+      </div>}
       <div className="material-actions folder-export-actions">
         {busy ? <Button className="secondary-button" onPress={() => exporting.current?.abort()}>{t("cancel")}</Button>
           : result ? <>

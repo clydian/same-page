@@ -124,9 +124,10 @@
 .material-create-option[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: -2px; }
 .material-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.folder-export.export-dialog { max-height: none; gap: .875rem; }
+.folder-export.export-dialog { height: 100%; min-height: 0; max-height: none; gap: .75rem; }
+.folder-export-settings { flex: 1; min-height: 0; display: grid; align-content: start; gap: .65rem; overflow-y: auto; }
 .folder-export-contents {
-  padding: .75rem 1rem;
+  padding: .55rem .875rem;
   border: 1px solid var(--line);
   border-radius: .75rem;
   overflow-wrap: anywhere;
@@ -136,11 +137,12 @@
   padding-inline-start: 1.25rem;
   color: var(--muted);
   font-size: .875rem;
-  line-height: 1.55;
+  line-height: 1.4;
 }
-.folder-export .export-layers { overflow: visible; gap: .75rem; }
+.folder-export legend { margin-bottom: .3rem; }
+.folder-export .export-layers { overflow: visible; gap: .65rem; }
 .folder-export .export-mode { flex-wrap: wrap; }
-.folder-export .export-mode label { flex-basis: 8rem; min-height: 44px; }
+.folder-export .export-mode label { flex-basis: 8rem; min-height: 44px; padding-block: .5rem; }
 .folder-export .export-layer { padding-block: 0; font-size: .9375rem; }
 .folder-export-layer-choices {
   display: grid;
@@ -161,5 +163,4 @@
 .folder-export-per-score[open] summary svg { transform: rotate(180deg); }
 .folder-export .folder-export-per-score fieldset { margin-block: .5rem; }
 .folder-export-actions { flex: 0 0 auto; margin: 0; }
-.folder-export--preview { height: 100%; min-height: 0; }
-.folder-export--preview .attachment-pdf { height: auto; min-height: 0; flex: 1; }
+.folder-export .attachment-pdf { height: auto; min-height: 0; flex: 1; }
