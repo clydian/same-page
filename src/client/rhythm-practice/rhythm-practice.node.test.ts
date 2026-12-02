@@ -6,7 +6,7 @@ import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPart
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples, scheduleRhythmReplayTaps } from './replay-sound';
 import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
 import { alignRhythmTake } from './take-alignment';
-import { buildRhythmTimeline, rhythmVoices, type RhythmTimeline } from './timeline';
+import { buildRhythmTimeline, type RhythmTimeline } from './timeline';
 
 const note = (step: string, duration: number, type: string, flags = '') =>
   `<note>${flags}<pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><type>${type}</type></note>`;
@@ -27,7 +27,7 @@ const xml = `<score-partwise version="4.0">
 
 it('uses real pickup lengths, one attack per chord, selected lanes, tempo, meter and inclusive beat cuts', () => {
   const document = loadMelodyScore(new TextEncoder().encode(xml));
-  const [soprano, alto] = rhythmVoices(document);
+  const [soprano, alto] = document.rhythmVoices;
   const full = buildRhythmTimeline(document, soprano, 0, 2) as RhythmTimeline;
   expect(full.targets.map(({ time, visit }) => [time, visit])).toEqual([
     [0, 0], [.5, 1], [.625, 1], [.75, 1], [1.75, 2],
@@ -47,7 +47,7 @@ it('uses real pickup lengths, one attack per chord, selected lanes, tempo, meter
 
 it('starts the other voice at the scored cut, clips its ending, and follows the attempt speed', () => {
   const document = loadMelodyScore(new TextEncoder().encode(xml));
-  const [soprano] = rhythmVoices(document);
+  const [soprano] = document.rhythmVoices;
   const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
   const { otherParts, unavailable } = otherPartsPlayback(document, soprano, cut);
   expect(unavailable).toBe(false);
@@ -60,7 +60,7 @@ it('starts the other voice at the scored cut, clips its ending, and follows the 
 
 it('uses the local denominator beat through tempo changes and mixed meters', () => {
   const document = loadMelodyScore(new TextEncoder().encode(xml.replace('tempo="60"', 'tempo="80"')));
-  const [soprano] = rhythmVoices(document);
+  const [soprano] = document.rhythmVoices;
   const timeline = buildRhythmTimeline(document, soprano, 0, 2) as RhythmTimeline;
   expect(timeline.targets[0].beatSeconds).toBe(.5); // A quarter at 120 BPM.
   expect(timeline.targets.at(-1)?.beatSeconds).toBe(.375); // An eighth at 80 quarter-notes/minute.
@@ -256,7 +256,7 @@ it('projects the chosen part and keeps piano pitches and rests when replayed alo
     '<score-instrument id="A-I1"><instrument-name>Flute</instrument-name></score-instrument>' +
     '<midi-instrument id="A-I1"><midi-channel>2</midi-channel><midi-program>74</midi-program></midi-instrument>');
   const document = loadMelodyScore(new TextEncoder().encode(flute));
-  const [soprano, alto] = rhythmVoices(document);
+  const [soprano, alto] = document.rhythmVoices;
   expect(document.score.tracks[alto.track].playbackInfo.program).toBe(73);
   const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
   expect(selectedPartPlayback(document, soprano, cut)).toEqual([{ midi: 60, start: 0, end: 1 }]);

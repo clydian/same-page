@@ -35,7 +35,7 @@ import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
 import { PracticeHelp } from '../playback/practice-setting';
-import { buildRhythmTimeline, rhythmVoices } from '../rhythm-practice/timeline';
+import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { QuestionRangeEditor } from './question-range-editor';
 import { readQuestions, type SightSingingQuestion } from './questions';
@@ -679,7 +679,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   }, [loaded.document, first, last, beats, rhythm]);
   const rhythmOptions = useMemo(() => {
     const document = loaded.document;
-    return rhythm && document ? rhythmVoices(document).map(voice => ({
+    return rhythm && document ? document.rhythmVoices.map(voice => ({
       voice, timeline: buildRhythmTimeline(document, voice, first, last, beats),
     })) : [];
   }, [loaded.document, first, last, beats, rhythm]);
