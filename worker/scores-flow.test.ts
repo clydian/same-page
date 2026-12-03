@@ -67,20 +67,26 @@ describe("PDF file library and delivery", () => {
     expect(attempts.every(response => [200, 201, 202].includes(response.status))).toBe(true);
     const receipt = await callWorker(receiptPath, { headers });
     expect(receipt.status).toBe(200);
-    const { score } = await receipt.json() as { score: { id: string } };
-    expect(await (await create()).json()).toEqual({ score });
+    const recovered = await receipt.json() as { score: { id: string } };
+    expect(await attempts.find(response => response.status === 201)!.json()).toEqual(recovered);
+    expect(await (await create()).json()).toEqual(recovered);
     expect((await callWorker(scoresPath, uploadRequest(pdf, adminCookie, "不同动作.pdf", 1, uploadId))).status).toBe(409);
     const storage = () => env.DB.prepare("SELECT storage_used_bytes AS bytes FROM choirs WHERE id = ?").bind(choirId).first();
     expect(await storage()).toEqual({ bytes: pdf.byteLength });
 
     const replacementId = crypto.randomUUID();
-    const versions = `${scoresPath}/${score.id}/versions`;
+    const versions = `${scoresPath}/${recovered.score.id}/versions`;
     const replacementReceipt = `${versions}/uploads/${replacementId}`;
     const replacement = createMinimalPdf(500, 700);
     const stage = () => callWorker(versions, uploadRequest(replacement, adminCookie, "替换.pdf", 1, replacementId));
-    expect((await stage()).status).toBe(201);
-    const { version } = await (await callWorker(replacementReceipt, { headers })).json() as { version: { id: string } };
-    expect(await (await stage()).json()).toEqual({ version });
+    const staged = await stage();
+    expect(staged.status).toBe(201);
+    const candidateReceipt = await callWorker(replacementReceipt, { headers });
+    expect(candidateReceipt.status).toBe(200);
+    const candidate = await candidateReceipt.json() as { version: { id: string } };
+    const { version } = candidate;
+    expect(await staged.json()).toEqual(candidate);
+    expect(await (await stage()).json()).toEqual(candidate);
     const publish = (keepGeneratedXml = true) => callWorker(`${versions}/${version.id}/publish`, {
       method: "POST", headers: { ...headers, "content-type": "application/json" },
       body: JSON.stringify({ expectedRevision: 1, uploadId: replacementId, keepGeneratedXml }),

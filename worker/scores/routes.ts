@@ -324,18 +324,7 @@ scoreRoutes.post("/choirs/:choirId/scores", async (context) => {
         ...inspected,
       },
     });
-    return context.json(
-      {
-        score: {
-          id: created.scoreId,
-          choirId,
-          fileName: parsed.fileName,
-          currentVersion: created.version,
-          updatedAt: created.updatedAt,
-        },
-      },
-      201,
-    );
+    return context.json(created, 201);
   } catch (error) {
     if (operation) {
       const replay = await pdfUploadResponse(context, operation);
@@ -370,7 +359,7 @@ scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) =>
     });
     if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
     if (score.versionRevision !== parsed.expectedRevision) return context.json({ error: "version_conflict" }, 409);
-    const version = await stageScoreVersion({
+    const staged = await stageScoreVersion({
       env: context.env,
       choirId,
       scoreId,
@@ -384,7 +373,7 @@ scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) =>
         ...inspected,
       },
     });
-    return context.json({ version }, 201);
+    return context.json(staged, 201);
   } catch (error) {
     if (operation) {
       const replay = await pdfUploadResponse(context, operation);
