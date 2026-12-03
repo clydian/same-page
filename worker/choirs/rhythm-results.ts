@@ -7,7 +7,7 @@ import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
 import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { activeResultActor } from './sight-singing-results';
+import { activeResultActor, prepareResultReceipt } from './result-receipts';
 
 const path = '/choirs/:choirId/rhythm/questions/:questionId/results';
 const versionNumber = z.coerce.number().int().positive();
@@ -55,24 +55,18 @@ rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
   const limited = await limitDriveMutation(context, member.userId, 'publish-rhythm-result', 30);
   if (limited) return limited;
 
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([version, score, voiceId, voiceName, delay])));
-  const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  const claim = crypto.randomUUID();
-  const receipt = db.prepare(`INSERT INTO rhythm_result_receipts(choir_id, question_id, version, membership_id, id, fingerprint, claim)
-    SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${activeResultActor} AND ${rhythmEdition}
-    ON CONFLICT(choir_id, question_id, id) DO NOTHING`)
-    .bind(choirId, questionId, version, member.id, id, fingerprint, claim, member.id, choirId, questionId, version);
+  const { insert, promotion, verified } = await prepareResultReceipt(db, 'rhythm', {
+    choirId, questionId, version, membershipId: member.id, resultId: id,
+  }, [score, voiceId, voiceName, delay], { sql: rhythmEdition, bindings: [choirId, questionId, version] });
   const promote = db.prepare(`INSERT INTO rhythm_best_results(choir_id, question_id, version, membership_id, id, voice_id, voice_name, score_hundredths, achieved_order)
     SELECT choir_id, question_id, version, membership_id, id, ?, ?, ?, sequence
-    FROM rhythm_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ? AND claim = ?
+    ${promotion.sql}
     ON CONFLICT(choir_id, question_id, version, voice_id, membership_id) DO UPDATE SET
       id = excluded.id, voice_name = excluded.voice_name, score_hundredths = excluded.score_hundredths, achieved_order = excluded.achieved_order
     WHERE excluded.score_hundredths > rhythm_best_results.score_hundredths`)
-    .bind(voiceId, voiceName, Math.round(score * 100), choirId, questionId, id, claim);
-  const verify = db.prepare(`SELECT 1 FROM rhythm_result_receipts WHERE choir_id = ? AND question_id = ?
-    AND id = ? AND membership_id = ? AND fingerprint = ? AND ${activeResultActor}`)
-    .bind(choirId, questionId, id, member.id, fingerprint, member.id);
-  const [, , status] = await db.batch([receipt, promote, verify]);
+    .bind(voiceId, voiceName, Math.round(score * 100), ...promotion.bindings);
+  const verify = db.prepare(`SELECT 1 WHERE ${verified.sql}`).bind(...verified.bindings);
+  const [, , status] = await db.batch([insert, promote, verify]);
   if (status.results.length) return context.body(null, 204);
   if (!await hasRhythmEdition(db, member.id, choirId, questionId, version)) return context.json({ error: 'question_version_not_found' }, 404);
   return context.json({ error: 'result_conflict' }, 409);

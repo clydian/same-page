@@ -83,6 +83,9 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   const first = await send();
   expect(first.status, await first.clone().text()).toBe(200);
   expect(await first.json()).toMatchObject({ result: own, published: true });
+  // The original fingerprint omits the badge slot entirely.
+  expect(await env.DB.prepare('SELECT fingerprint FROM sight_singing_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ?')
+    .bind(choirId, questionId, result.id).first('fingerprint')).toBe('ada1163003a43a157c4617328505548a1019e9c49555c9a69a03f64c773e7855');
   expect(await (await send()).json()).toMatchObject({ result: own, published: true });
   expect((await send({ ...result, score: 99 })).status).toBe(409);
   expect((await send(result, owner)).status).toBe(409);
@@ -256,6 +259,8 @@ it('round-trips new badges without changing legacy responses and deletes an auth
   });
   expect((await send({ ...payload, score: 99.99 })).status).toBe(400);
   expect(await (await send(payload)).json()).toMatchObject({ result: { badge: 5 }, published: true });
+  expect(await env.DB.prepare('SELECT fingerprint FROM sight_singing_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ?')
+    .bind(choirId, questionId, payload.id).first('fingerprint')).toBe('85bcc214dd42b89974fde86848b3a905a3fbab739a692a22e5508aab1c134f82');
   expect(await (await send(payload)).json()).toMatchObject({ result: { badge: 5 }, published: true });
   const read = (path: string) => call(path, { headers: { cookie: member.cookie } });
   for (const path of [resultPath, `${base}/leaderboard`]) {
@@ -314,6 +319,8 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect((await write(a, `${base}/rhythm/questions/${singingId}/results`)).status).toBe(404);
   expect((await read(`${base}/sight-singing/questions/${rhythmId}/results?version=1`)).status).toBe(404);
   expect((await write(a)).status).toBe(204);
+  expect(await env.DB.prepare('SELECT fingerprint FROM rhythm_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ?')
+    .bind(choirId, rhythmId, a.id).first('fingerprint')).toBe('7b3df580b852936be0bb4c261acbe5f625803f43dfa0a028fcc539f852c5ee66');
   expect((await write(a)).status).toBe(204);
   expect((await write({ ...a, score: 99 })).status).toBe(409);
   expect((await write({ ...a, delay: 100 })).status).toBe(409);
