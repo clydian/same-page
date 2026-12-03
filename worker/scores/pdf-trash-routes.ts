@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { scoreFileNameKey, scoreFileNameSchema } from "../../src/shared/scores";
+import { createSharedLayerInstances } from "../annotations/shared-layer-instances";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { requireOperation, requireDriveOwner } from "../permissions/access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
@@ -61,14 +62,9 @@ pdfTrashRoutes.post(base + "/:versionId/restore", async context => {
       context.env.DB.prepare(`UPDATE scores SET current_version_id = ? WHERE id = ? AND choir_id = ?
         AND current_version_id IS NULL AND EXISTS (SELECT 1 FROM score_versions WHERE id = ? AND score_id = ?)`)
         .bind(versionId, targetId, choirId, versionId, targetId),
-      context.env.DB.prepare(`INSERT INTO annotation_layers
-        (id, choir_id, score_id, kind, default_slot, name, sort_order, default_color, created_by_membership_id, created_at, updated_at)
-        SELECT lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))),2) || '-8' || substr(lower(hex(randomblob(2))),2) || '-' || lower(hex(randomblob(6))), s.choir_id, s.id, 'shared', settings.slot,
-          settings.name, settings.sort_order, settings.default_color, ?, ?, ?
-        FROM scores s JOIN choir_shared_layer_settings settings ON settings.choir_id = s.choir_id
-        WHERE s.id = ? AND s.current_version_id = ?
-        ON CONFLICT(score_id, default_slot) WHERE default_slot IS NOT NULL DO NOTHING`)
-        .bind(member.id, now, now, targetId, versionId),
+      createSharedLayerInstances(context.env.DB, {
+        scoreId: targetId, restoredVersionId: versionId, membershipId: member.id, restoredAt: now,
+      }),
     ]);
     if (!result[0].results.length) {
       const restored = await context.env.DB.prepare("SELECT id FROM scores WHERE id = ? AND choir_id = ? AND current_version_id = ? AND purged_at IS NULL AND trashed_at IS NULL")
