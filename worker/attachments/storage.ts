@@ -2,6 +2,7 @@ import { validateMusicXmlSource } from "@same-page/player/format";
 import { attachmentFormat, attachmentSchema, type ScoreAttachment } from "../../src/shared/attachments";
 import type { Env } from "../env";
 import { operationPredicate } from "../permissions/access";
+import { putFixedLengthObject } from "../storage/put-fixed-length-object";
 
 export class AttachmentError extends Error {
   constructor(public code: string, public status: 400 | 403 | 404 | 409 | 413 | 415 | 422 = 409) { super(code); }
@@ -97,20 +98,12 @@ export async function saveAttachmentFile(options: {
     if (reservation.at(-1)?.results.length !== 1) throw new AttachmentError("attachment_conflict");
     reserved = true;
     platformBytes = Number(reservation.at(-1)!.results[0].platformBytes);
-    const fixed = new FixedLengthStream(size);
-    const transferAbort = new AbortController();
-    const transfer = body.pipeThrough(validateAttachmentStream(format.extension)).pipeTo(fixed.writable, { signal: transferAbort.signal });
-    // Observe both failures: aborted uploads must not leave unhandled stream work.
-    const [sent, stored] = await Promise.allSettled([
-      transfer,
-      env.SCORES_BUCKET.put(objectKey, fixed.readable, { httpMetadata: { contentType: format.contentType } }).catch(error => { transferAbort.abort(); throw error; }),
-    ]);
-    if (sent.status === "rejected") throw sent.reason;
-    if (stored.status === "rejected") throw stored.reason;
-    if (!stored.value) throw new Error("attachment_upload_failed");
+    const validated = body.pipeThrough(validateAttachmentStream(format.extension));
+    const stored = await putFixedLengthObject(env.SCORES_BUCKET, objectKey, validated, size, { contentType: format.contentType });
+    if (!stored) throw new Error("attachment_upload_failed");
     const committed = await env.DB.batch<Omit<ScoreAttachment, "sizeBytes">>([
       env.DB.prepare(`UPDATE score_attachment_files SET state = 'ready', etag = ? WHERE id = ? AND state = 'pending' AND purged_at IS NULL`)
-        .bind(stored.value.httpEtag, fileId),
+        .bind(stored.httpEtag, fileId),
       env.DB.prepare(`UPDATE score_attachments SET current_file_id = ?, name = ?, revision = revision + ?, updated_at = ?
         WHERE id = ? AND choir_id = ? AND score_id = ? AND revision = ? AND trashed_at IS NULL AND purged_at IS NULL
         AND EXISTS (SELECT 1 FROM score_attachment_files WHERE id = ? AND state = 'ready' AND purged_at IS NULL)
