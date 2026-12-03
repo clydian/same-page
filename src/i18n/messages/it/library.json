@@ -701,6 +701,7 @@
       "score": "Riferimento alla partitura"
     },
     "chooseFile": "Scegli un file",
+    "previewUnavailable": "Anteprima non disponibile per questo file.",
     "fileLimit": "Scegli un file da 1 byte a 20 MB.",
     "selectScore": "Scegli una partitura",
     "noScores": "In questo drive non ci sono ancora partiture da collegare.",

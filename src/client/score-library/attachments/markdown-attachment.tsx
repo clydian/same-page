@@ -3,10 +3,10 @@ import { AttachmentModule } from "./attachment-module";
 import { LoadingStatus } from "../../components/loading-status";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Label, MenuItem, MenuTrigger, Popover, TextField } from "react-aria-components";
-import Markdown from "react-markdown";
+import MarkdownPreview from "./markdown-preview";
 import { MoreHorizontal, Pencil } from "lucide-react";
 import { Menu } from "../../navigation/overlays";
-import { attachmentFormat, attachmentNameSchema, safeAttachmentUrl, type ScoreAttachment } from "../../../shared/attachments";
+import { attachmentFormat, attachmentNameSchema, type ScoreAttachment } from "../../../shared/attachments";
 import { scoreDisplayName } from "../../../shared/score-display-name";
 import { AttachmentConnectionFeedback, AttachmentShell } from "./attachment-shell";
 import type { AttachmentSelection } from "./attachment-list";
@@ -101,7 +101,7 @@ function MarkdownSession({ snapshot, selection: { score }, choirId, ownerKey, ca
       </div>
     </> : <>
       {canModify && <div className="attachment-actions attachment-read-actions"><Button className="secondary-button" onPress={() => { setInitial(text); setEditing(true); }}><Pencil size={15} />{t("membershipManagementEdit")}</Button></div>}
-      <div className="attachment-prose"><Markdown skipHtml urlTransform={safeAttachmentUrl} components={{ img: () => null, a: ({ href, children }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> }}>{text}</Markdown>{!text && <p className="attachment-help">{t("markdownAttachmentNoTextYet")}</p>}</div>
+      <MarkdownPreview text={text} />
       {mutation.needsRefresh && <Button className="secondary-button" onPress={() => void mutation.refresh().catch(() => {})}>{t("markdownAttachmentRefreshAttachmentList")}</Button>}
     </>}
   </AttachmentShell>;

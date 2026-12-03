@@ -7,7 +7,7 @@ import type { PDFViewer } from "pdfjs-dist/types/web/pdf_viewer";
 import "pdfjs-dist/web/pdf_viewer.css";
 
 // PDF.js owns rendering, text, paging and zoom. No main-score workspace is opened.
-export default function AttachmentPdfPreview({ url }: { url: string }) {
+export default function AttachmentPdfPreview({ url, errorMessage }: { url: string; errorMessage?: string }) {
   const t = useMessages("library");
   const container = useRef<HTMLDivElement>(null);
   const viewer = useRef<PDFViewer | null>(null);
@@ -45,7 +45,7 @@ export default function AttachmentPdfPreview({ url }: { url: string }) {
       <Button aria-label={t("pdfPreviewZoomOut")} isDisabled={!pages} onPress={() => { if (viewer.current) viewer.current.currentScale = Math.max(0.25, viewer.current.currentScale / 1.2); }}><Minus size={18} /></Button>
       <Button aria-label={t("pdfPreviewEnlarge")} isDisabled={!pages} onPress={() => { if (viewer.current) viewer.current.currentScale = Math.min(4, viewer.current.currentScale * 1.2); }}><Plus size={18} /></Button>
     </div>
-    {error && <p role="alert">{t("pdfPreviewPdfCannotPreviewedMoment")}</p>}
+    {error && <p role="alert">{errorMessage ?? t("pdfPreviewPdfCannotPreviewedMoment")}</p>}
     <div className="attachment-pdf-container" ref={container}><div className="pdfViewer" /></div>
   </div>;
 }

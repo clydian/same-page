@@ -701,6 +701,7 @@
       "score": "Referência à partitura"
     },
     "chooseFile": "Selecionar arquivo",
+    "previewUnavailable": "A prévia deste arquivo não está disponível.",
     "fileLimit": "Escolha um arquivo entre 1 byte e 20 MB.",
     "selectScore": "Selecionar partitura",
     "noScores": "Ainda não há partituras para referenciar neste drive.",

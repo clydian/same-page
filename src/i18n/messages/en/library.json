@@ -701,6 +701,7 @@
       "score": "Score reference"
     },
     "chooseFile": "Choose a file",
+    "previewUnavailable": "A preview is unavailable for this file.",
     "fileLimit": "Choose a file between 1 byte and 20 MB.",
     "selectScore": "Choose a score",
     "noScores": "This drive has no scores to reference yet.",

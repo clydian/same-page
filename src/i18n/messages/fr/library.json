@@ -701,6 +701,7 @@
       "score": "Référence à une partition"
     },
     "chooseFile": "Choisir un fichier",
+    "previewUnavailable": "Aucun aperçu disponible pour ce fichier.",
     "fileLimit": "Choisissez un fichier de 1 octet à 20 Mo.",
     "selectScore": "Choisir une partition",
     "noScores": "Ce drive ne contient pas encore de partition à référencer.",

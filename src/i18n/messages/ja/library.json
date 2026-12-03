@@ -701,6 +701,7 @@
       "score": "楽譜への参照"
     },
     "chooseFile": "ファイルを選択",
+    "previewUnavailable": "このファイルはプレビューできません。",
     "fileLimit": "1 バイト以上 20 MB 以下のファイルを選択してください。",
     "selectScore": "楽譜を選択",
     "noScores": "このドライブには参照できる楽譜がまだありません。",

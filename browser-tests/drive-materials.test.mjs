@@ -64,6 +64,8 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const tab = name => tabs.getByRole("link", { name, exact: true });
   const dialog = () => page.getByRole("dialog");
   const items = () => page.getByRole("list", { name: "资料" }).locator(".file-row__name");
+  const openFile = name => page.getByRole("list", { name: "资料" })
+    .getByRole("button").filter({ has: page.getByText(name, { exact: true }) }).click();
   const folderActions = button("文件夹操作");
   const folderAction = name => page.getByRole("menu", { name: "文件夹操作" }).getByRole("menuitem", { name, exact: true });
   const chooseAdd = async kind => {
@@ -74,6 +76,18 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const save = async () => {
     await button("保存").click();
     await expect(dialog()).toHaveCount(0);
+  };
+  const upload = async (name, mimeType, buffer) => {
+    await chooseAdd("上传文件");
+    await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+    await save();
+  };
+  const checkDownload = async (name, bytes) => {
+    const download = dialog().getByRole("link", { name: "下载", exact: true });
+    await expect(download).toBeInViewport();
+    const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+    assert.equal(file.suggestedFilename(), name);
+    assert.deepEqual(await readFile(await file.path()), bytes);
   };
 
   await page.goto(root);
@@ -100,14 +114,15 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await page.goBack();
   await expect(page).toHaveURL(folderUrl);
 
-  await chooseAdd("上传文件");
   const cover = await PDFDocument.create();
   cover.addPage([400, 500]);
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "封面.pdf", mimeType: "application/pdf", buffer: Buffer.from(await cover.save()),
-  });
-  await save();
+  const coverBytes = Buffer.from(await cover.save());
+  await upload("封面.pdf", "application/pdf", coverBytes);
   await expect(items()).toHaveText(["本地链路测试", "封面.pdf"]);
+  await openFile("封面.pdf");
+  await expect(dialog().locator(".attachment-pdf-toolbar")).toContainText("1 / 1");
+  await checkDownload("封面.pdf", coverBytes);
+  await button("关闭").click();
   await expect(button("调整顺序")).toHaveCount(0);
   await expect(button("合并导出 PDF")).toHaveCount(0);
   await expect(button("上移 封面.pdf")).toHaveCount(0);
@@ -134,11 +149,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await page.getByLabel("网址", { exact: true }).fill("https://example.org/venue");
   await save();
   await expect(page.getByRole("link", { name: /^会场地图/ })).toHaveAttribute("href", "https://example.org/venue");
-  await chooseAdd("上传文件");
-  await page.locator('input[type="file"]').setInputFiles({
-    name: "演出数据.json", mimeType: "application/json", buffer: Buffer.from("{}"),
-  });
-  await save();
+  await upload("演出数据.json", "application/json", Buffer.from("{}"));
 
   await tab("乐谱").click();
   await tab("资料").click();
@@ -201,7 +212,60 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const withPersonal = await getMergedPdf();
   assert.deepEqual(overlayCount(withPersonal), [0, 0, 1]);
   await button("关闭").click();
+
+  await openFile("演出数据.json");
+  await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
+  await checkDownload("演出数据.json", Buffer.from("{}"));
+  await button("关闭").click();
+  await page.getByRole("navigation", { name: "文件夹路径" }).getByRole("link", { name: "资料" }).click();
+
+  const imageData = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 20;
+    canvas.height = 30;
+    const drawing = canvas.getContext("2d");
+    drawing.fillStyle = "#124a54";
+    drawing.fillRect(0, 0, 20, 30);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const image = Buffer.from(imageData, "base64");
+  await upload("舞台座位图.PNG", "image/png", image);
+  await openFile("舞台座位图.PNG");
+  await expect.poll(() => dialog().getByRole("img", { name: "舞台座位图.PNG" }).evaluate(img => img.naturalHeight)).toBe(30);
+  await checkDownload("舞台座位图.PNG", image);
+  await button("关闭").click();
+
+  const audioBytes = await readFile(new URL("./fixtures/practice-tone.mp3", import.meta.url));
+  await upload("示范录音.mp3", "audio/mpeg", audioBytes);
+  await openFile("示范录音.mp3");
+  const audio = dialog().locator("audio[controls]");
+  await expect.poll(() => audio.evaluate(element => Number.isFinite(element.duration) && element.duration > 0)).toBe(true);
+  await audio.evaluate(async element => { element.muted = true; await element.play(); });
+  await expect.poll(() => audio.evaluate(element => element.currentTime)).toBeGreaterThan(0);
+  await checkDownload("示范录音.mp3", audioBytes);
+  await button("关闭").click();
+
+  const markdown = Buffer.from("# 排练清单\n\n- 带谱架\n- 带水\n\n<a href=\"https://example.org\">隐藏的 HTML</a>");
+  await upload("排练清单.md", "text/markdown", markdown);
+  await openFile("排练清单.md");
+  await expect(dialog().getByRole("heading", { name: "排练清单", exact: true })).toBeVisible();
+  await expect(dialog().getByRole("list").getByText("带谱架", { exact: true })).toBeVisible();
+  await expect(dialog().getByRole("link", { name: "隐藏的 HTML" })).toHaveCount(0);
+  await checkDownload("排练清单.md", markdown);
+  await button("关闭").click();
+
+  await upload("演出歌词.txt", "text/plain", Buffer.from("第一段\n第二段"));
+  await openFile("演出歌词.txt");
+  await expect(dialog().getByText(/第一段\s+第二段/)).toBeVisible();
+  await button("关闭").click();
+
   await page.setViewportSize({ width: 320, height: 680 });
+  const broken = Buffer.from("unreadable image");
+  await upload("损坏图片.jpg", "image/jpeg", broken);
+  await openFile("损坏图片.jpg");
+  await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
+  await checkDownload("损坏图片.jpg", broken);
+  await button("关闭").click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(pageErrors, []);
 });

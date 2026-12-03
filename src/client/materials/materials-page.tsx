@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, File, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Upload,
+  ArrowDown, ArrowUp, ChevronRight, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Upload,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -24,11 +24,12 @@ import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-
 import { useDriveLibraryResource } from "../score-library/use-drive-library";
 import { holdUpdate } from "../updates/update-safety";
 import { MaterialEditor, type MaterialKind } from "./material-editor";
+import { MaterialFileDialog } from "./material-file-dialog";
+import { materialFileFormat } from "./material-file-format";
 import { loadMaterials, materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
-const MaterialPdfPreview = lazy(() => import("./material-pdf-preview"));
 const kindOptions = [
   { kind: "file", Icon: Upload },
   { kind: "folder", Icon: FolderPlus },
@@ -220,7 +221,6 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
             </Link>
             : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
             : item.kind === "link" && item.url ? <a className="file-row__open" href={item.url} target="_blank" rel="noopener noreferrer">{content}</a>
-            : item.kind === "file" && !isMaterialPdf(item) ? <a className="file-row__open" href={materialFilePath(choirId, item.id)} download={item.name}>{content}</a>
             : item.kind === "score" ? <div className="file-row__open">{content}</div>
             : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
             {reordering && canReorder ? <div className="material-reorder">
@@ -259,11 +259,9 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
         <Button className="primary-button" isDisabled={busy} onPress={() => void mutate(`/${task.entry.id}`, "DELETE")}>{reader("delete")}</Button>
       </div>
     </LibraryTaskDialog>}
-    {task?.action === "view" && <LibraryTaskDialog title={task.entry.name} size={task.entry.kind === "file" ? "tall" : "regular"} onClose={() => show(null)}>
-      {task.entry.kind === "file" ? <Suspense fallback={<LoadingStatus>{t("pdfPreviewLoading")}</LoadingStatus>}>
-        <MaterialPdfPreview path={materialFilePath(choirId, task.entry.id)} />
-      </Suspense> : <p className="material-text">{task.entry.text}</p>}
-    </LibraryTaskDialog>}
+    {task?.action === "view" && (task.entry.kind === "file"
+      ? <MaterialFileDialog key={task.entry.id} entry={task.entry} path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
+      : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}><p className="material-text">{task.entry.text}</p></LibraryTaskDialog>)}
     {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
       <FolderExportDialog choirId={choirId} folderId={currentFolder.id} name={currentFolder.name} entries={pdfs}
         scores={scoresById} userId={userId} onClose={() => show(null)} />
@@ -278,7 +276,9 @@ function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
 
 function MaterialIcon({ entry }: { entry: MaterialEntry }) {
   if (isMaterialPdf(entry)) return <span className="pdf-file-icon" aria-hidden="true">PDF</span>;
-  const isImage = entry.kind === "file" && /\.(avif|gif|heic|jpe?g|png|svg|webp)$/i.test(entry.name);
-  const Icon = entry.kind === "folder" ? Folder : entry.kind === "text" ? FileText : entry.kind === "link" ? Link2 : isImage ? Image : File;
+  const format = entry.kind === "file" ? materialFileFormat(entry.name)?.kind : undefined;
+  const isImage = format === "image" || (entry.kind === "file" && /\.(heic|svg)$/i.test(entry.name));
+  const Icon = entry.kind === "folder" ? Folder : entry.kind === "link" ? Link2 :
+    entry.kind === "text" || format === "text" || format === "markdown" ? FileText : isImage ? Image : format === "audio" ? FileAudio : File;
   return <span className={`material-icon material-icon--${entry.kind}`} aria-hidden="true"><Icon size={19} /></span>;
 }

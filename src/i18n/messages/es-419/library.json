@@ -701,6 +701,7 @@
       "score": "Referencia a partitura"
     },
     "chooseFile": "Seleccionar archivo",
+    "previewUnavailable": "No hay vista previa disponible para este archivo.",
     "fileLimit": "Elige un archivo de entre 1 byte y 20 MB.",
     "selectScore": "Seleccionar partitura",
     "noScores": "Aún no hay partituras para referenciar en esta unidad.",

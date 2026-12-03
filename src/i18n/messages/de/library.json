@@ -701,6 +701,7 @@
       "score": "Notenverweis"
     },
     "chooseFile": "Datei auswählen",
+    "previewUnavailable": "Für diese Datei ist keine Vorschau verfügbar.",
     "fileLimit": "Wähle eine Datei zwischen 1 Byte und 20 MB.",
     "selectScore": "Noten auswählen",
     "noScores": "Dieses Drive enthält noch keine Noten zum Verweisen.",
