@@ -82,7 +82,6 @@
 }
 .material-open { border: 0; background: transparent; text-align: start; font: inherit; cursor: pointer; }
 .material-row .file-row__name { color: var(--ink); }
-.material-folder-arrow { flex-shrink: 0; color: var(--muted); }
 .material-row .material-order-button[data-disabled] { opacity: .38; cursor: default; }
 .material-row .material-order-button[data-disabled]:hover { background: transparent; color: var(--muted); }
 
@@ -99,6 +98,7 @@
 
 .material-icon--file,
 .material-icon--text { background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+.material-icon--folder svg { width: 21px; height: 21px; fill: currentColor; }
 .material-reorder { flex: 0 0 auto; gap: 0; flex-wrap: nowrap; }
 .material-actions { justify-content: flex-end; margin-top: .75rem; }
 

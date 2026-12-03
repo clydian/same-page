@@ -216,9 +216,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
               : item.kind === "file" ? formatBytes(item.sizeBytes) : detail}</small>
           </span></>;
           return <li className="file-row material-row" key={item.id}>
-            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>
-              {content}<ChevronRight className="material-folder-arrow" size={17} aria-hidden="true" />
-            </Link>
+            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
             : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
             : item.kind === "link" && item.url ? <a className="file-row__open" href={item.url} target="_blank" rel="noopener noreferrer">{content}</a>
             : item.kind === "score" ? <div className="file-row__open">{content}</div>
