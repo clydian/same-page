@@ -47,12 +47,13 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel, children }: TrackProps & {
+export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel, adjusting, children }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
   visitLabel: (visit: number) => string;
+  adjusting: boolean;
   children: ReactNode;
 }) {
   const t = useMessages('practice');
@@ -86,7 +87,7 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
         </div>
       </div>
     </div>
-    <div className="rhythm-review-dock">
+    <div className={`rhythm-review-dock${adjusting ? ' practice-review-panel' : ''}`}>
       <div className="rhythm-track-detail">
         <output>
           <span>{visitLabel(selected.visit)}</span>{' · '}

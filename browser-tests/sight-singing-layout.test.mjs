@@ -241,7 +241,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   const unalignedEnergy = await replayEnergy();
   await score.evaluate(el => { el.scrollTop = 0; });
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
-  const align = page.getByRole('button', { name: '有延迟？', exact: true });
+  const align = page.getByRole('button', { name: '调整延迟', exact: true });
   const listen = page.getByRole('button', { name: '回听', exact: true });
   await align.click();
   const panel = page.getByRole('group', { name: '调整延迟', exact: true });
@@ -278,6 +278,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   }
   await listen.click();
   await expect(run).toHaveAttribute('data-replaying', 'true');
+  await expect(slider).toBeDisabled();
   await panel.getByRole('button', { name: '取消' }).click();
   await expect(align).toBeFocused();
   await expect(rating).toHaveText(initialRating);
@@ -300,6 +301,17 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(settings.getByRole('slider', { name: '人声对齐' })).toHaveValue('200');
   if (evidence) await page.screenshot({ path: join(evidence, 'settings.png') });
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(align).toHaveAccessibleDescription('人声提前 200 毫秒');
+  const alignBox = () => run.locator('.challenge-latency-trigger').evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const idlePosition = await alignBox();
+  await listen.click();
+  await expect(align).toHaveCount(0);
+  assert.deepEqual(await alignBox(), idlePosition);
+  await page.getByRole('button', { name: '停止回听', exact: true }).click();
+  await expect(align).toBeVisible();
   await score.evaluate(el => { el.scrollTop = 0; });
   await expect.poll(() => score.locator('[data-challenge-feedback="inTune"]').count()).toBeGreaterThan(0);
   await expect.poll(() => score.locator('[data-challenge-feedback="wrongNote"]').count()).toBeGreaterThan(0);

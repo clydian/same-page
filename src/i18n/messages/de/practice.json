@@ -466,7 +466,6 @@
     "latency": {
       "title": "Stimme ausrichten",
       "listen": "Abspielen",
-      "problem": "Verzögerung bemerkt?",
       "adjust": "Verzögerung anpassen",
       "done": "Fertig",
       "help": "Erhöhe den Ausgleich, wenn deine Stimme zu spät klingt. Verringere ihn, wenn sie zu früh klingt. Bleib beim Test leise, damit das Mikrofon die Testtöne hört.",

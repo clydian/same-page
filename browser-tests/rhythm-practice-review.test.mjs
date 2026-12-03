@@ -302,6 +302,14 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await expect(adjustment).toHaveCount(0);
       await expect(retry).toBeInViewport();
       await expect(shiftTrigger).toBeFocused();
+      await expect(shiftTrigger).toHaveAccessibleDescription('10 ms');
+      await shiftTrigger.press('Enter');
+      await slider.press('ArrowRight');
+      await expect(slider).toHaveValue('11');
+      await slider.press('Escape');
+      await expect(adjustment).toHaveCount(0);
+      await expect(shiftTrigger).toBeFocused();
+      await expect(shiftTrigger).toHaveAccessibleDescription('10 ms');
     }
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');

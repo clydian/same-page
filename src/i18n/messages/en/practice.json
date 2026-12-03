@@ -466,7 +466,6 @@
     "latency": {
       "title": "Voice alignment",
       "listen": "Replay",
-      "problem": "Notice a delay?",
       "adjust": "Adjust delay",
       "done": "Done",
       "help": "Increase compensation if your voice comes in late, or decrease it if it comes in early. During the test, stay quiet and make sure the microphone can hear the tones.",

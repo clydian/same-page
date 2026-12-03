@@ -123,7 +123,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   };
   await enter();
   const run = page.locator('.rhythm-run'), headline = run.locator('.rhythm-result-heading');
-  const adjust = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+  const adjust = run.getByRole('button', { name: 'Adjust delay', exact: true });
   const shift = run.getByRole('slider', { name: 'Adjust delay' });
   const moveLater = run.getByRole('button', { name: 'Later', exact: true });
   const done = run.getByRole('button', { name: 'Done', exact: true });
