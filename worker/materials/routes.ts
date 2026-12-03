@@ -1,0 +1,197 @@
+import { Hono, type Context } from "hono";
+import { z } from "zod";
+import {
+  MAX_MATERIAL_ITEMS, materialCreateSchema, materialOrderSchema, materialUpdateSchema, materialUploadSchema,
+  type MaterialEntry,
+} from "../../src/shared/drive-materials";
+import { AuthorizationError } from "../auth/authorization";
+import { resolveContextPrincipal } from "../auth/context-principal";
+import type { AppEnvironment } from "../env";
+import { operationPredicate, readPermissionMember, requireOperation } from "../permissions/access";
+import type { Operation } from "../../src/shared/drive-permissions";
+import { limitDriveMutation } from "../security/drive-rate-limit";
+
+export const materialsRoutes = new Hono<AppEnvironment>();
+const root = "/choirs/:choirId/materials";
+const activeMember = "EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND status = 'active')";
+const entryColumns = "id, parent_id AS parentId, kind, name, score_id AS scoreId, body_text AS text, url, size_bytes AS sizeBytes, updated_at AS updatedAt";
+
+async function member(context: Context<AppEnvironment>, choirId: string, operation?: Operation) {
+  const principal = await resolveContextPrincipal(context);
+  const result = operation ? await requireOperation(context.env.DB, principal, choirId, operation)
+    : await readPermissionMember(context.env.DB, principal, choirId);
+  if (result.status !== "active" || (operation && context.req.header("X-Same-Page-Owner-User-Id") !== result.userId)) throw new AuthorizationError();
+  return result;
+}
+
+const insert = `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, body_text, url, object_key, size_bytes, ready, updated_at)
+  SELECT ?1, ?2, ?3, ?4, ?5,
+    COALESCE((SELECT MAX(position) + 1 FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3), 0),
+    ?6, ?7, ?8, ?9, ?10, ?11, ?12
+  WHERE (?3 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?3 AND kind = 'folder' AND ready = 1))
+    AND (SELECT COUNT(*) FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3) < ${MAX_MATERIAL_ITEMS}
+    AND (?6 IS NULL OR EXISTS (SELECT 1 FROM scores s JOIN score_versions v ON v.id = s.current_version_id
+      WHERE s.choir_id = ?1 AND s.id = ?6 AND s.trashed_at IS NULL AND s.purged_at IS NULL AND v.state = 'ready'))
+    AND ${operationPredicate("uploadFiles")} AND ${activeMember}
+  ON CONFLICT(choir_id, id) DO NOTHING RETURNING id,
+  CASE WHEN EXISTS (SELECT 1 FROM choirs WHERE id = ?1 AND plan = 'free') THEN size_bytes ELSE 0 END AS platformBytes`;
+
+for (const path of [root, `${root}/*`]) {
+  materialsRoutes.use(path, async (context, next) => {
+    context.header("Cache-Control", "private, no-store");
+    await next();
+  });
+}
+
+materialsRoutes.get(root, async context => {
+  const choirId = context.req.param("choirId");
+  const reader = await member(context, choirId);
+  const folder = z.uuid().safeParse(context.req.query("folder"));
+  if (context.req.query("folder") !== undefined && !folder.success) return context.json({ error: "invalid_material" }, 400);
+  const parentId = folder.success ? folder.data : null;
+  const db = context.env.DB;
+  const [directory, entries] = await db.batch([
+    db.prepare(`WITH RECURSIVE ancestors(id, name, parent_id, depth) AS (
+      SELECT id, name, parent_id, 0 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ${activeMember}
+      UNION ALL SELECT m.id, m.name, m.parent_id, a.depth + 1 FROM drive_materials m
+        JOIN ancestors a ON m.id = a.parent_id WHERE m.choir_id = ?1
+    ) SELECT id, name FROM ancestors ORDER BY depth DESC`).bind(choirId, parentId, reader.id),
+    db.prepare(`SELECT ${entryColumns} FROM drive_materials WHERE choir_id = ? AND parent_id IS ? AND ready = 1 AND ${activeMember}
+      ORDER BY position, id`).bind(choirId, parentId, reader.id),
+  ]);
+  if (parentId && directory.results.length === 0) return context.json({ error: "not_found" }, 404);
+  return context.json({ ancestors: directory.results, items: entries.results });
+});
+
+materialsRoutes.post(root, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "uploadFiles");
+  const limited = await limitDriveMutation(context, writer.userId, "materials-create", 90);
+  if (limited) return limited;
+  const data = materialCreateSchema.safeParse(await context.req.json().catch(() => null));
+  if (!data.success) return context.json({ error: "invalid_material" }, 400);
+  const value = data.data;
+  const scoreId = value.kind === "score" ? value.scoreId : null;
+  const name = value.kind === "score" ? (await context.env.DB.prepare(
+    "SELECT file_name FROM scores WHERE choir_id = ? AND id = ?",
+  ).bind(choirId, value.scoreId).first<string>("file_name")) : value.name;
+  if (!name) return context.json({ error: "not_found" }, 404);
+  const inserted = await context.env.DB.prepare(insert).bind(choirId, value.id, value.parentId, value.kind, name,
+    scoreId, value.kind === "text" ? value.text : null, value.kind === "link" ? value.url : null, null, 0, 1, Date.now(),
+    writer.id, writer.id).first();
+  if (inserted) return context.json({ id: value.id }, 201);
+  const existing = await context.env.DB.prepare(`SELECT id FROM drive_materials WHERE choir_id = ? AND id = ? AND parent_id IS ? AND kind = ? AND ${activeMember}`)
+    .bind(choirId, value.id, value.parentId, value.kind, writer.id).first();
+  return existing ? context.json({ id: value.id }) : context.json({ error: "material_conflict" }, 409);
+});
+
+materialsRoutes.put(`${root}/file/:id`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "uploadFiles");
+  const limited = await limitDriveMutation(context, writer.userId, "materials-upload", 30);
+  if (limited) return limited;
+  const value = materialUploadSchema.safeParse({
+    id: context.req.param("id"), parentId: context.req.query("folder") ?? null,
+    name: context.req.query("name"), size: Number(context.req.header("Content-Length")),
+  });
+  const body = context.req.raw.body;
+  if (!value.success || !body) return context.json({ error: "invalid_material" }, 400);
+  const { id, parentId, name, size } = value.data;
+  const { DB: db, SCORES_BUCKET: bucket } = context.env;
+  const key = `choirs/${choirId}/materials/${id}/${crypto.randomUUID()}`;
+  const reserved = await db.prepare(insert).bind(choirId, id, parentId, "file", name, null, null, null, key, size, 0, Date.now(),
+    writer.id, writer.id).first<{ id: string; platformBytes: number }>();
+  if (!reserved) {
+    const existing = await db.prepare(`SELECT ready FROM drive_materials WHERE choir_id = ? AND id = ? AND parent_id IS ?
+      AND kind = 'file' AND name = ? AND size_bytes = ? AND ${activeMember}`).bind(choirId, id, parentId, name, size, writer.id).first<number>("ready");
+    return existing === 1 ? context.json({ id }) : context.json({ error: "material_conflict" }, 409);
+  }
+  try {
+    const fixed = new FixedLengthStream(size);
+    const transfer = new AbortController();
+    const results = await Promise.allSettled([
+      body.pipeTo(fixed.writable, { signal: transfer.signal }),
+      bucket.put(key, fixed.readable).catch(error => { transfer.abort(); throw error; }),
+    ]);
+    if (results[0].status === "rejected" || results[1].status === "rejected" || !results[1].value) throw new Error("material_transfer_failed");
+    const published = await db.prepare(`UPDATE drive_materials SET ready = 1, updated_at = ?,
+      position = COALESCE((SELECT MAX(sibling.position) + 1 FROM drive_materials sibling
+        WHERE sibling.choir_id = drive_materials.choir_id AND sibling.parent_id IS drive_materials.parent_id AND sibling.ready = 1), 0)
+      WHERE choir_id = ? AND id = ?
+      AND object_key = ? AND ready = 0 AND ${operationPredicate("uploadFiles")} AND ${activeMember} RETURNING id`)
+      .bind(Date.now(), choirId, id, key, writer.id, writer.id).first();
+    if (!published) throw new AuthorizationError();
+    return context.json({ id }, 201);
+  } catch (error) {
+    await db.batch([
+      db.prepare(`INSERT INTO score_object_deletions (id, object_key, platform_bytes) VALUES (?, ?, ?)
+        ON CONFLICT(object_key) DO UPDATE SET id = excluded.id, platform_bytes = MAX(platform_bytes, excluded.platform_bytes)`)
+        .bind(crypto.randomUUID(), key, reserved.platformBytes),
+      db.prepare("DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND object_key = ? AND ready = 0").bind(choirId, id, key),
+    ]);
+    if (error instanceof AuthorizationError) throw error;
+    return context.json({ error: "material_upload_failed" }, 502);
+  }
+});
+
+materialsRoutes.get(`${root}/file/:id`, async context => {
+  const choirId = context.req.param("choirId");
+  const reader = await member(context, choirId);
+  const entry = await context.env.DB.prepare(`SELECT name, object_key FROM drive_materials
+    WHERE choir_id = ? AND id = ? AND kind = 'file' AND ready = 1 AND ${activeMember}`)
+    .bind(choirId, context.req.param("id"), reader.id).first<{ name: string; object_key: string }>();
+  const body = entry && await context.env.SCORES_BUCKET.get(entry.object_key);
+  if (!entry || !body) return context.json({ error: "not_found" }, 404);
+  return context.body(body.body, 200, {
+    "Content-Type": "application/octet-stream",
+    "Content-Length": String(body.size),
+    "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(entry.name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16))}`,
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "private, no-store",
+  });
+});
+
+materialsRoutes.put(`${root}/order`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "modifyFiles");
+  const value = materialOrderSchema.safeParse(await context.req.json().catch(() => null));
+  if (!value.success) return context.json({ error: "invalid_material" }, 400);
+  const { parentId, previous, order } = value.data;
+  const changed = await context.env.DB.prepare(`WITH current AS MATERIALIZED (
+    SELECT json_group_array(id) AS ids FROM (SELECT id FROM drive_materials
+      WHERE choir_id = ?1 AND parent_id IS ?2 AND ready = 1 ORDER BY position, id)
+  ) UPDATE drive_materials SET position = (SELECT CAST(key AS INTEGER) FROM json_each(?4) WHERE value = drive_materials.id)
+    WHERE choir_id = ?1 AND parent_id IS ?2 AND ready = 1 AND (SELECT ids FROM current) = ?3
+      AND ${operationPredicate("modifyFiles")} AND ${activeMember}`)
+    .bind(choirId, parentId, JSON.stringify(previous), JSON.stringify(order), writer.id, writer.id).run();
+  return changed.meta.changes === order.length ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
+});
+
+materialsRoutes.patch(`${root}/:id`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "modifyFiles");
+  const value = materialUpdateSchema.safeParse(await context.req.json().catch(() => null));
+  if (!value.success) return context.json({ error: "invalid_material" }, 400);
+  const { name, text, url } = value.data;
+  const changed = await context.env.DB.prepare(`UPDATE drive_materials SET name = ?, body_text = COALESCE(?, body_text),
+    url = COALESCE(?, url), updated_at = ? WHERE choir_id = ? AND id = ? AND ready = 1 AND kind <> 'score'
+    AND (? IS NULL OR kind = 'text') AND (? IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} AND ${activeMember} RETURNING id`)
+    .bind(name, text ?? null, url ?? null, Date.now(), choirId, context.req.param("id"), text ?? null, url ?? null, writer.id, writer.id).first();
+  return changed ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
+});
+
+materialsRoutes.delete(`${root}/:id`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "trashFiles");
+  const removed = await context.env.DB.prepare(`DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND ready = 1
+    AND NOT EXISTS (SELECT 1 FROM drive_materials child WHERE child.choir_id = drive_materials.choir_id AND child.parent_id = drive_materials.id)
+    AND ${operationPredicate("trashFiles")} AND ${activeMember} RETURNING id`)
+    .bind(choirId, context.req.param("id"), writer.id, writer.id).first<Pick<MaterialEntry, "id">>();
+  return removed ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
+});
+
+export async function cleanupPendingMaterials(db: D1Database) {
+  await db.prepare(`DELETE FROM drive_materials WHERE rowid IN (
+    SELECT rowid FROM drive_materials WHERE ready = 0 AND updated_at <= ? ORDER BY updated_at LIMIT 100
+  )`).bind(Date.now() - 3600000).run();
+}

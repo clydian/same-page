@@ -6,13 +6,15 @@ import { LoadingStatus } from "../components/loading-status";
 import { LibraryDialogHeading } from "./library-dialog-heading";
 import "./library-task-dialog.css";
 
-type TaskFrameProps = { title: string; onClose: () => void; size?: "regular" | "tall" };
+type TaskFrameProps = { title: string; onClose: () => void; size?: "compact" | "regular" | "tall" };
 
-export function LibraryTaskDialog({ title, onClose, busy = false, size = "regular", children }: TaskFrameProps & { busy?: boolean; children: ReactNode }) {
+export function LibraryTaskDialog({ title, onClose, busy = false, size = "regular", headerActions, children }: TaskFrameProps & {
+  busy?: boolean; headerActions?: ReactNode; children: ReactNode;
+}) {
   const close = () => { if (!busy) onClose(); };
   return <ModalOverlay className="modal-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy} onOpenChange={open => { if (!open) close(); }}>
     <Modal className="app-modal"><Dialog className={`app-dialog library-task-dialog library-task-dialog--${size}`} exitDisabled={busy}>
-      <LibraryDialogHeading title={title} close={close} />
+      <LibraryDialogHeading title={title} close={close} actions={headerActions} />
       <div className="library-task-dialog__body">{children}</div>
     </Dialog></Modal>
   </ModalOverlay>;

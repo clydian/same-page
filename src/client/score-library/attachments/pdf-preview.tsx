@@ -7,7 +7,7 @@ import type { PDFViewer } from "pdfjs-dist/types/web/pdf_viewer";
 import "pdfjs-dist/web/pdf_viewer.css";
 
 // PDF.js owns rendering, text, paging and zoom. No main-score workspace is opened.
-export default function AttachmentPdfPreview({ url }: { url: string }) {
+export default function AttachmentPdfPreview({ url, onError }: { url: string; onError?: () => void }) {
   const t = useMessages("library");
   const container = useRef<HTMLDivElement>(null);
   const viewer = useRef<PDFViewer | null>(null);
@@ -34,9 +34,14 @@ export default function AttachmentPdfPreview({ url }: { url: string }) {
       const { document } = await task.promise;
       if (disposed) return;
       setPages(document.numPages); instance.setDocument(document); linkService.setDocument(document);
-    })().catch(() => { if (!disposed) setError(true); });
+    })().catch(() => {
+      if (!disposed) {
+        if (onError) onError();
+        else setError(true);
+      }
+    });
     return () => { disposed = true; cleanup(); };
-  }, [url]);
+  }, [url, onError]);
   return <div className="attachment-pdf">
     <div className="attachment-pdf-toolbar">
       <Button aria-label={t("pdfPreviewPreviousPage")} isDisabled={page <= 1} onPress={() => { if (viewer.current) viewer.current.currentPageNumber--; }}><ChevronLeft size={18} /></Button>

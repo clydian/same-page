@@ -10,13 +10,18 @@ export function useAttachmentReveal(request: AttachmentRevealRequest | undefined
     if (!request) return;
     const frame = requestAnimationFrame(() => {
       const fab = document.querySelector<HTMLButtonElement>(".upload-fab");
-      if (list.current && fab && fab.dataset.visible !== "false" && Math.abs(window.scrollY - request.scrollY) < 1) {
-        const obstacle = fab.getBoundingClientRect();
+      const navigation = document.querySelector(".bottom-navigation");
+      if (list.current && Math.abs(window.scrollY - request.scrollY) < 1) {
+        const obstacles: DOMRect[] = [];
+        if (fab && fab.dataset.visible !== "false") obstacles.push(fab.getBoundingClientRect());
+        if (navigation) obstacles.push(navigation.getBoundingClientRect());
         let distance = 0;
         for (const action of list.current.querySelectorAll<HTMLElement>("button, a")) {
           const rect = action.getBoundingClientRect();
-          if (rect.right > obstacle.left && rect.left < obstacle.right && rect.bottom > obstacle.top && rect.top < obstacle.bottom) {
-            distance = Math.max(distance, rect.bottom - obstacle.top + 8);
+          for (const obstacle of obstacles) {
+            if (rect.right > obstacle.left && rect.left < obstacle.right && rect.bottom > obstacle.top && rect.top < obstacle.bottom) {
+              distance = Math.max(distance, rect.bottom - obstacle.top + 8);
+            }
           }
         }
         // Instant movement also respects reduced motion and avoids a moving
