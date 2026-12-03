@@ -128,7 +128,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   const moveLater = run.getByRole('button', { name: 'Later', exact: true });
   const done = run.getByRole('button', { name: 'Done', exact: true });
   const retry = run.getByRole('button', { name: 'Try again', exact: true });
-  const auto = headline.getByText('Aligned automatically');
+  const auto = run.getByText('Aligned automatically', { exact: true });
   const settings = page.getByRole('dialog', { name: 'Practice settings' });
   const openSettings = () => page.getByRole('button', { name: 'Practice settings', exact: true }).click();
   const mode = settings.getByRole('combobox', { name: 'Tap delay' });
