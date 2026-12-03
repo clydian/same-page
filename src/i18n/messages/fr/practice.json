@@ -296,7 +296,6 @@
     "shiftLater": "Plus tard",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} temps",
-    "practiceOnly": "Entraînement uniquement",
     "boardRules": "Le classement retient votre meilleur score pour cette version et cette voix au tempo d’origine, avec le métronome et sans les autres voix. Le classement utilise l’alignement automatique ou la compensation fixe. Les réglages manuels sont réservés au bilan.",
     "track": "Chronologie de la partition et des frappes",
     "scoreLane": "Partition",

@@ -296,7 +296,6 @@
     "shiftLater": "더 늦게",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats}박",
-    "practiceOnly": "연습 전용",
     "boardRules": "순위표는 문제 버전과 성부별로 원래 속도에서 메트로놈을 켜고 다른 성부를 끈 상태의 최고 점수를 기록합니다. 순위표에는 자동 정렬 또는 고정 보정 결과가 반영됩니다. 수동 이동은 복기에만 반영됩니다.",
     "track": "악보와 입력 타임라인",
     "scoreLane": "악보",

@@ -296,7 +296,6 @@
     "shiftLater": "更晚",
     "milliseconds": "{ms} 毫秒",
     "noteBeats": "{beats} 拍",
-    "practiceOnly": "仅练习",
     "boardRules": "排行按题目版本和声部收录最佳成绩，条件是原速、开启节拍器、关闭其他声部。排行使用本次自动对齐或固定补偿所得的分数。手动移动只影响复盘。",
     "track": "谱上与实敲的时间轨道",
     "scoreLane": "谱上",

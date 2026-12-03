@@ -203,7 +203,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     if (evidence) await page.screenshot({ path: `${evidence}/${name}.png`, animations: 'disabled' });
     const replay = run.getByRole('button', { name: 'Replay', exact: true });
     const stopReplay = run.getByRole('button', { name: 'Stop replay', exact: true });
-    const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+    const shiftTrigger = run.getByRole('button', { name: baseline ? 'Notice a delay?' : 'Adjust delay', exact: true });
     const noticeSlot = () => run.locator('.rhythm-adjust-button').evaluate(button => {
       const { x, y, width, height } = button.getBoundingClientRect();
       return { x, y, width, height };
@@ -278,6 +278,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         await replay.press('Enter');
         await expect(help).toBeHidden();
         await expect(adjustment).toBeVisible();
+        await expect(slider).toBeDisabled();
         await expect(slider).toHaveValue(value);
         const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
         await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
@@ -286,6 +287,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         assert.ok(Math.abs((click.when - piano.when - piano.onset) * 1000 - expected) < 5);
         await stopReplay.click();
         await expect(help).toBeVisible();
+        await expect(slider).toBeEnabled();
         await expect(slider).toHaveValue(value);
       };
       await replayAt(-85);
