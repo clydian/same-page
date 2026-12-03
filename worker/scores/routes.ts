@@ -40,7 +40,11 @@ import {
 } from "./storage";
 import { pdfUploadResponse, readPdfUpload, type PdfUploadOperation } from "./upload-operations";
 
-// All score reads expose the same protocol-aware directory and practice facts.
+const scoreSummaryColumns = `scores.id AS id, scores.choir_id, scores.file_name, scores.updated_at,
+  versions.id AS version_id, versions.version_number, versions.size_bytes, versions.sha256,
+  versions.etag, versions.page_count, versions.created_at AS version_created_at`;
+
+// Live score reads expose the same protocol-aware directory and practice facts.
 function scoreAttachmentProjection(context: Context<AppEnvironment>) {
   const musicXml = supportsMusicXml(context);
   const available = "a.score_id = scores.id AND a.trashed_at IS NULL AND a.purged_at IS NULL AND (a.kind = 'link' OR a.current_file_id IS NOT NULL)";
@@ -79,11 +83,7 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
               memberships.status AS membership_status,
               CASE WHEN choirs.id = ? AND choirs.guest_session_version = ?
                 THEN 1 ELSE 0 END AS guest_access,
-              scores.id AS score_id, scores.choir_id, scores.file_name,
-              scores.updated_at, ${scoreAttachmentProjection(context)}, versions.id AS version_id,
-              versions.version_number, versions.size_bytes, versions.sha256,
-              versions.etag, versions.page_count,
-              versions.created_at AS version_created_at
+              ${scoreSummaryColumns}, ${scoreAttachmentProjection(context)}
        FROM choirs
        LEFT JOIN memberships
          ON memberships.choir_id = choirs.id
@@ -131,24 +131,8 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
     ? "membership_requires_admin" : !userId && !candidates.guest ? "authentication_required" : "forbidden" }, 403);
   if (userId && access.kind !== "guest" && getCookie(context, GUEST_SESSION_COOKIE)) deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
   const serialized = rows.results
-    .filter((row): row is DriveBootstrapScoreRow =>
-      row.score_id !== null && row.version_id !== null)
-    .map((row) => serializeScoreRow({
-      id: row.score_id,
-      choir_id: row.choir_id,
-      file_name: row.file_name,
-      updated_at: row.updated_at,
-      attachment_count: row.attachment_count,
-      music_xml_count: row.music_xml_count,
-      has_generated_xml: row.has_generated_xml,
-      version_id: row.version_id,
-      version_number: row.version_number,
-      size_bytes: row.size_bytes,
-      sha256: row.sha256,
-      etag: row.etag,
-      page_count: row.page_count,
-      version_created_at: row.version_created_at,
-    }))
+    .filter((row) => row.version_id !== null)
+    .map(serializeScoreRow)
     .sort((left, right) => fileNameCollator.compare(left.fileName, right.fileName));
 
   return context.json({
@@ -175,10 +159,7 @@ scoreRoutes.get("/choirs/:choirId/scores", async (context) => {
   const access = await resolveChoirAccess(context, choirId);
   const search = scoreFileNameKey(context.req.query("q")?.trim() ?? "");
   const result = await measureServerTiming(context, "d1", () => context.env.DB.prepare(
-    `SELECT scores.id, scores.choir_id, scores.file_name, scores.updated_at, ${scoreAttachmentProjection(context)},
-            versions.id AS version_id, versions.version_number,
-            versions.size_bytes, versions.sha256, versions.etag,
-            versions.page_count, versions.created_at AS version_created_at
+    `SELECT ${scoreSummaryColumns}, ${scoreAttachmentProjection(context)}
      FROM scores
      INNER JOIN score_versions AS versions
        ON versions.id = scores.current_version_id AND versions.state = 'ready'
@@ -204,11 +185,7 @@ scoreRoutes.get("/choirs/:choirId/scores/trash", async (context) => {
   const choirId = context.req.param("choirId");
   await requireAction(context, choirId, "trashFiles");
   const result = await context.env.DB.prepare(
-    `SELECT scores.id, scores.choir_id, scores.file_name, scores.updated_at,
-            scores.trashed_at, scores.trash_expires_at,
-            versions.id AS version_id, versions.version_number,
-            versions.size_bytes, versions.sha256, versions.etag,
-            versions.page_count, versions.created_at AS version_created_at
+    `SELECT ${scoreSummaryColumns}, scores.trashed_at, scores.trash_expires_at
      FROM scores
      INNER JOIN score_versions AS versions
        ON versions.id = scores.current_version_id AND versions.state = 'ready'
@@ -249,12 +226,8 @@ scoreRoutes.get("/choirs/:choirId/scores/:scoreId/sync", async (context) => {
   if (!principal) return context.json({ error: "forbidden" }, 403);
   const row = await measureServerTiming(context, "d1", () =>
     context.env.DB.prepare(
-      `SELECT scores.id, scores.choir_id, scores.file_name, scores.updated_at,
-            ${scoreAttachmentProjection(context)},
-            scores.trashed_at, scores.trash_expires_at,
-            versions.id AS version_id, versions.version_number,
-            versions.size_bytes, versions.sha256, versions.etag,
-            versions.page_count, versions.created_at AS version_created_at
+      `SELECT ${scoreSummaryColumns}, ${scoreAttachmentProjection(context)},
+              scores.trashed_at, scores.trash_expires_at
      FROM scores
      INNER JOIN score_versions AS versions
        ON versions.id = scores.current_version_id AND versions.state = 'ready'
@@ -661,7 +634,8 @@ interface PdfRow {
   sha256: string;
 }
 
-interface DriveBootstrapRow {
+// The bootstrap LEFT JOIN can return a drive without a ready score version.
+type DriveBootstrapRow = {
   is_preview_entry: 0 | 1;
   drive_id: string;
   drive_name: string;
@@ -672,35 +646,4 @@ interface DriveBootstrapRow {
   permissions: string | null; management_scope: string | null; owner_membership_id: string;
   membership_status: "active" | "removed" | null;
   guest_access: 0 | 1;
-  score_id: string | null;
-  choir_id: string | null;
-  file_name: string | null;
-  updated_at: number | null;
-  attachment_count?: number;
-  music_xml_count?: number;
-  has_generated_xml?: number;
-  version_id: string | null;
-  version_number: number | null;
-  size_bytes: number | null;
-  sha256: string | null;
-  etag: string | null;
-  page_count: number | null;
-  version_created_at: number | null;
-}
-
-interface DriveBootstrapScoreRow extends DriveBootstrapRow {
-  score_id: string;
-  choir_id: string;
-  file_name: string;
-  updated_at: number;
-  attachment_count?: number;
-  music_xml_count?: number;
-  has_generated_xml?: number;
-  version_id: string;
-  version_number: number;
-  size_bytes: number;
-  sha256: string;
-  etag: string;
-  page_count: number;
-  version_created_at: number;
-}
+} & (ScoreRow | { version_id: null });
