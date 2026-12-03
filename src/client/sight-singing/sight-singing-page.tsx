@@ -812,6 +812,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
     (beats.firstBeat ?? null) !== (saved.firstBeat ?? null) || (beats.lastBeat ?? null) !== (saved.lastBeat ?? null)));
   const badUpload = invalidUpload || loaded.invalidUpload;
   const retryUpload = source?.kind === 'upload' && loaded.failed && !badUpload;
+  const readingSource = status === 'loading' || Boolean(source && !loaded.failed && !loaded.document);
+  const preview = readingSource || Boolean(loaded.document?.visits.length);
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
@@ -841,66 +843,76 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         event.preventDefault();
         void save();
       }}>
-        <label htmlFor={`${id}-source`}>{t('sight.questionSource')}</label>
-        <select id={`${id}-source`} name="source" value={sourceMode} disabled={saving} onChange={event => changeSourceMode(event.target.value as SourceMode)}>
-          {savedSource?.snapshot && <option value="saved">{t('sight.keepSnapshot')}</option>}
-          <option value="library">{t('sight.chooseLibrarySource')}</option>
-          <option value="upload">{t('sight.uploadSource')}</option>
-        </select>
-        {sourceMode === 'saved' && savedSource?.snapshot && <p className="challenge-source-file">
-          <span>{t('sight.savedSource')}{versionSuffix}</span><strong>{savedSource.snapshot.name}</strong>
-        </p>}
-        {sourceMode === 'upload' && <>
-          <label htmlFor={`${id}-upload`}>{t('sight.uploadSource')}</label>
-          <input id={`${id}-upload`} name="upload" type="file" accept={attachmentAccept('musicxml')} onChange={event => changeUpload(event.target.files?.[0] ?? null)}
-            disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload ? `${id}-upload-error` : undefined} />
-          {badUpload && <p id={`${id}-upload-error`} role="alert" className="challenge-error">{t('sight.invalidSourceFile')}</p>}
-          {retryUpload && <button type="button" className="secondary-button challenge-upload-retry" disabled={!online}
-            onClick={() => { feedback.dismiss(); loaded.retry(); }}>{t('sight.tryLoad')}</button>}
-        </>}
-        {sourceMode === 'library' && <>
-          <label htmlFor={`${id}-score`}>{t('sight.score')}</label>
-          <select id={`${id}-score`} name="score" value={score?.id ?? ''} disabled={saving} required onChange={event => { setScoreId(event.target.value); setFileChoice(''); resetRange(); }}>
-            <option value="">{t('sight.chooseScore')}</option>
-            {candidates.map(item => <option key={item.id} value={item.id}>{item.fileName}</option>)}
-          </select>
-          {!candidates.length && <small>{t('sight.noScores')}</small>}
-          {status === 'ready' && <>
-            <label htmlFor={`${id}-files`}>{t('musicXmlScore')}</label>
-            <select id={`${id}-files`} name="attachment" value={attachment ? fileKey(attachment) : ''} disabled={saving} required onChange={event => { setFileChoice(event.target.value); resetRange(); }}>
-              <option value="">{t(files.length ? 'sight.chooseFile' : 'sight.noFiles')}</option>
-              {files.map(file => <option key={file.id} value={fileKey(file)}>{file.source === 'generated' ? t('generatedBadge') : file.name}</option>)}
+        <div className="challenge-form-sources">
+          <div className="challenge-form-field">
+            <label htmlFor={`${id}-source`}>{t('sight.questionSource')}</label>
+            <select id={`${id}-source`} name="source" value={sourceMode} disabled={saving} onChange={event => changeSourceMode(event.target.value as SourceMode)}>
+              {savedSource?.snapshot && <option value="saved">{t('sight.keepSnapshot')}</option>}
+              <option value="library">{t('sight.chooseLibrarySource')}</option>
+              <option value="upload">{t('sight.uploadSource')}</option>
             </select>
+          </div>
+          {sourceMode === 'saved' && savedSource?.snapshot && <p className="challenge-source-file">
+            <span>{t('sight.savedSource')}{versionSuffix}</span><strong>{savedSource.snapshot.name}</strong>
+          </p>}
+          {sourceMode === 'upload' && <div className="challenge-form-field">
+            <label htmlFor={`${id}-upload`}>{t('sight.uploadSource')}</label>
+            <input id={`${id}-upload`} name="upload" type="file" accept={attachmentAccept('musicxml')} onChange={event => changeUpload(event.target.files?.[0] ?? null)}
+              disabled={saving} required aria-invalid={badUpload || undefined} aria-describedby={badUpload ? `${id}-upload-error` : undefined} />
+            {badUpload && <p id={`${id}-upload-error`} role="alert" className="challenge-error">{t('sight.invalidSourceFile')}</p>}
+            {retryUpload && <button type="button" className="secondary-button challenge-upload-retry" disabled={!online}
+              onClick={() => { feedback.dismiss(); loaded.retry(); }}>{t('sight.tryLoad')}</button>}
+          </div>}
+          {sourceMode === 'library' && <>
+            <div className="challenge-form-field">
+              <label htmlFor={`${id}-score`}>{t('sight.score')}</label>
+              <select id={`${id}-score`} name="score" value={score?.id ?? ''} disabled={saving} required onChange={event => { setScoreId(event.target.value); setFileChoice(''); resetRange(); }}>
+                <option value="">{t('sight.chooseScore')}</option>
+                {candidates.map(item => <option key={item.id} value={item.id}>{item.fileName}</option>)}
+              </select>
+              {!candidates.length && <small>{t('sight.noScores')}</small>}
+            </div>
+            {status === 'ready' && <div className="challenge-form-field">
+              <label htmlFor={`${id}-files`}>{t('musicXmlScore')}</label>
+              <select id={`${id}-files`} name="attachment" value={attachment ? fileKey(attachment) : ''} disabled={saving} required onChange={event => { setFileChoice(event.target.value); resetRange(); }}>
+                <option value="">{t(files.length ? 'sight.chooseFile' : 'sight.noFiles')}</option>
+                {files.map(file => <option key={file.id} value={fileKey(file)}>{file.source === 'generated' ? t('generatedBadge') : file.name}</option>)}
+              </select>
+            </div>}
           </>}
-        </>}
-        {loaded.document && loaded.document.visits.length > 0 && <QuestionRangeEditor document={loaded.document}
+        </div>
+        {preview && <QuestionRangeEditor document={loaded.document}
           first={first} last={last} beats={beats} disabled={saving} formatMeasure={visitLabel}
           onRangeChange={(start, end, nextBeats) => { setFirst(start); setLastChoice(end); setBeats(nextBeats); }} />}
-        {!saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
-          <legend>{t('sight.publishIdentity')}</legend>
-          <label><input type="radio" name="publication" value="member" checked={publication === 'member'}
-            onChange={() => setPublication('member')} />{t('sight.publishAsSelf')}</label>
-          <label><input type="radio" name="publication" value="official" checked={publication === 'official'}
-            onChange={() => setPublication('official')} />{t('sight.officialPublisher')}</label>
-        </fieldset>}
-        <label htmlFor={`${id}-name`}>{t('sight.name')}</label>
-        <input id={`${id}-name`} name="title" value={title} maxLength={SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH} disabled={saving} required
-          onChange={event => {
-            const value = event.target.value;
-            setTitleOverride(value);
-            event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
-          }} />
-        <div className="challenge-actions">
-          {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
-          <button type="submit" className="primary-button"
-            disabled={saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>
-          {saved?.snapshot.editToken && editable && <button type="button" className="secondary-button"
-            disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
-            {t('sight.deleteQuestion')}
-          </button>}
+        <div className="challenge-form-details">
+          {!saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
+            <legend>{t('sight.publishIdentity')}</legend>
+            <label><input type="radio" name="publication" value="member" checked={publication === 'member'}
+              onChange={() => setPublication('member')} />{t('sight.publishAsSelf')}</label>
+            <label><input type="radio" name="publication" value="official" checked={publication === 'official'}
+              onChange={() => setPublication('official')} />{t('sight.officialPublisher')}</label>
+          </fieldset>}
+          <div className="challenge-form-field">
+            <label htmlFor={`${id}-name`}>{t('sight.name')}</label>
+            <input id={`${id}-name`} name="title" value={title} maxLength={SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH} disabled={saving} required
+              onChange={event => {
+                const value = event.target.value;
+                setTitleOverride(value);
+                event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
+              }} />
+          </div>
+          <div className="challenge-actions">
+            {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
+            <button type="submit" className="primary-button"
+              disabled={saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>
+            {saved?.snapshot.editToken && editable && <button type="button" className="secondary-button"
+              disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
+              {t('sight.deleteQuestion')}
+            </button>}
+          </div>
         </div>
       </form>}
-      {(status === 'loading' || (source && !loaded.failed && !loaded.document)) && <LoadingStatus>{t('sight.loading')}</LoadingStatus>}
+      {!editing && readingSource && <LoadingStatus>{t('sight.loading')}</LoadingStatus>}
       {(status === 'error' || status === 'unavailable') && <div>
         <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>
         <button type="button" className="secondary-button" disabled={!online} onClick={canReadCloud ? attachments.retry : retryConnection}>{t('sight.tryLoad')}</button>

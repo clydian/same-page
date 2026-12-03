@@ -7,7 +7,7 @@ import { QuestionRangeScore } from './question-range-score';
 import './question-range-editor.css';
 
 type Props = {
-  document: MelodyScore;
+  document: MelodyScore | null;
   first: number;
   last: number;
   beats: QuestionBeats;
@@ -24,8 +24,11 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
   const [endpoint, setEndpoint] = useState(0);
   const drag = useRef<Drag | null>(null);
   const range = draft ?? [first, last];
-  const lastVisit = document.bars.length - 1;
-  const count = (visit: number) => document.bars[visit] ? Math.max(1, beatsInVisit(document.bars[visit])) : 1;
+  const lastVisit = (document?.bars.length ?? 1) - 1;
+  const count = (visit: number) => {
+    const bar = document?.bars[visit];
+    return bar ? Math.max(1, beatsInVisit(bar)) : 1;
+  };
   const fitBeats = ([start, end]: number[], moved: number): QuestionBeats => {
     let firstBeat = beats.firstBeat == null ? null : Math.min(beats.firstBeat, count(start));
     let lastBeat = beats.lastBeat == null ? null : Math.min(beats.lastBeat, count(end));
@@ -87,8 +90,8 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
 
   return <section className="challenge-range-editor" aria-labelledby={id}>
     <h2 id={id}>{t('sight.measureRange')}</h2>
-    <p className="challenge-range-summary" role="status">{summary}</p>
-    {document.visits.length > 1 && <div
+    {document && <p className="challenge-range-summary" role="status">{summary}</p>}
+    {document && document.visits.length > 1 && <div
       onPointerDownCapture={event => {
         if (disabled || !event.isPrimary || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey) return;
         const thumb = (event.target as Element).closest('[data-loop-endpoint]');
@@ -119,7 +122,7 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
         }} />
     </div>}
     <QuestionRangeScore document={document} first={range[0]} last={range[1]} active={range[endpoint]} beats={previewBeats} />
-    <details className="challenge-range-advanced">
+    {document && <details className="challenge-range-advanced">
       <summary>{t('sight.rangeAdvanced')}</summary>
       <div className="challenge-range-tune">
         <div className="challenge-range-endpoints" role="group" aria-label={t('adjustByMeasure')}>
@@ -132,6 +135,6 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
           <button type="button" aria-label={next} disabled={disabled || value >= limits[1]} onClick={() => step(1)}>+</button>
         </div>)}
       </div>
-    </details>
+    </details>}
   </section>;
 }
