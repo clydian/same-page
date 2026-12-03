@@ -147,19 +147,10 @@
 .material-file-preview {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  gap: .875rem;
 }
-.material-file-preview--tall { height: 100%; }
-.material-file-preview-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.material-file-preview-body .attachment-pdf { flex: 1; height: auto; min-height: 0; }
-.material-file-preview-body .attachment-prose { padding-inline: .125rem; }
+.library-task-dialog--tall .material-file-preview { height: 100%; }
+.material-file-preview .attachment-pdf { flex: 1; height: auto; min-height: 0; }
+.material-file-preview .attachment-prose { padding-inline: .125rem; }
 .material-file-text { margin-block: .5rem 0; }
 .material-file-image {
   position: relative;
@@ -178,7 +169,6 @@
 }
 .material-file-unavailable {
   display: grid;
-  flex: 1;
   min-height: 11rem;
   place-content: center;
   justify-items: center;
@@ -197,8 +187,23 @@
 }
 .material-file-unavailable p { margin: .3rem 0 0; }
 .material-file-unavailable small { color: var(--muted); }
-.material-file-actions { flex: 0 0 auto; margin: 0; }
-.material-file-download { display: inline-flex; gap: .45rem; align-items: center; }
+.material-file-download.icon-button {
+  width: 44px;
+  height: 44px;
+  margin-block: -2px;
+  color: var(--muted);
+  background: transparent;
+}
+.material-file-download:is(:hover, :focus-visible) { color: var(--brand); background: var(--brand-soft); }
+.material-file-download-fallback {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  margin-top: .45rem;
+  font-size: .875rem;
+  text-decoration: none;
+}
 
 .folder-export.export-dialog { height: 100%; min-height: 0; max-height: none; gap: .75rem; }
 .folder-export-settings { flex: 1; min-height: 0; display: grid; align-content: start; gap: .65rem; overflow-y: auto; }

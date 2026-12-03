@@ -1,5 +1,5 @@
 import { Download, File } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMessages } from "../../i18n";
 import { ATTACHMENT_LIMITS } from "../../shared/attachments";
 import type { MaterialEntry } from "../../shared/drive-materials";
@@ -22,9 +22,9 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   const { kind, contentType } = materialFileFormat(entry.name) ?? {};
   const isDocument = kind === "markdown" || kind === "text";
   const canPreview = Boolean(kind && (!isDocument || entry.sizeBytes <= ATTACHMENT_LIMITS.markdown));
-  const tall = canPreview && (isDocument || kind === "pdf" || kind === "image");
   const [content, setContent] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const reportFailure = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
     if (!canPreview || !contentType) return;
@@ -47,34 +47,36 @@ export function MaterialFileDialog({ entry, path, onClose }: {
     };
   }, [canPreview, contentType, isDocument, path]);
 
+  const cannotPreview = !canPreview || failed;
+  const size = !cannotPreview && (isDocument || kind === "pdf" || kind === "image") ? "tall" : "compact";
+  const downloadLabel = t("attachmentListDownload");
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
     <p role="status">{t("materials.previewUnavailable")}</p>
     <small>{formatBytes(entry.sizeBytes)}</small>
+    {cannotPreview && <a className="secondary-button material-file-download-fallback" href={path} download={entry.name}>
+      <Download size={16} aria-hidden="true" />{downloadLabel}
+    </a>}
   </div>;
   const loading = <LoadingStatus>{t("pdfPreviewLoading")}</LoadingStatus>;
   let preview = unavailable;
-  if (canPreview && !failed) {
+  if (!cannotPreview) {
     if (content === undefined) preview = loading;
     else if (kind === "image") preview = <div className="material-file-image">
-      <img src={content} alt={entry.name} onError={() => setFailed(true)} />
+      <img src={content} alt={entry.name} onError={reportFailure} />
     </div>;
-    else if (kind === "audio") preview = <AudioPreview url={content} sizeBytes={entry.sizeBytes} label={entry.name} onError={() => setFailed(true)} />;
+    else if (kind === "audio") preview = <AudioPreview url={content} sizeBytes={entry.sizeBytes} label={entry.name} onError={reportFailure} />;
     else if (kind === "text") preview = <p className="material-text material-file-text">{content}</p>;
     else if (kind === "markdown") preview = <AttachmentModule load={loadMarkdown} props={{ text: content }}
       fallback={loading} failure={unavailable} />;
-    else if (kind === "pdf") preview = <AttachmentModule load={loadPdf} props={{ url: content, errorMessage: t("materials.previewUnavailable") }}
+    else if (kind === "pdf") preview = <AttachmentModule load={loadPdf} props={{ url: content, onError: reportFailure }}
       fallback={loading} failure={unavailable} />;
   }
 
-  return <LibraryTaskDialog title={entry.name} size={tall ? "tall" : "regular"} onClose={onClose}>
-    <div className={tall ? "material-file-preview material-file-preview--tall" : "material-file-preview"}>
-      <div className="material-file-preview-body">{preview}</div>
-      <div className="material-actions material-file-actions">
-        <a className="primary-button material-file-download" href={path} download={entry.name}>
-          <Download size={17} aria-hidden="true" />{t("attachmentListDownload")}
-        </a>
-      </div>
-    </div>
+  return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview &&
+    <a className="icon-button material-file-download" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
+      <Download size={20} aria-hidden="true" />
+    </a>}>
+    <div className="material-file-preview">{preview}</div>
   </LibraryTaskDialog>;
 }

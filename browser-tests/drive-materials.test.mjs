@@ -82,8 +82,9 @@ test("drive materials persist, share references, and merge the ordered folder wi
     await page.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
     await save();
   };
-  const checkDownload = async (name, bytes) => {
-    const download = dialog().getByRole("link", { name: "下载", exact: true });
+  const checkDownload = async (name, bytes, region = ".dialog-heading") => {
+    await expect(dialog().getByRole("link", { name: "下载", exact: true })).toHaveCount(1);
+    const download = dialog().locator(region).getByRole("link", { name: "下载", exact: true });
     await expect(download).toBeInViewport();
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
     assert.equal(file.suggestedFilename(), name);
@@ -164,6 +165,18 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const downloaded = await viewer.request.get(api + "/materials/file/" + file.id);
   assert.equal(downloaded.headers()["content-type"], "application/octet-stream");
   assert.equal(await downloaded.text(), "{}");
+  const viewerPage = await viewer.newPage();
+  await viewerPage.goto(folderUrl);
+  await viewerPage.getByRole("button", { name: "演出数据.json 的操作", exact: true }).click();
+  const fileMenu = viewerPage.getByRole("menu", { name: "演出数据.json 的操作" });
+  await expect(fileMenu.getByRole("menuitem")).toHaveCount(1);
+  const [viewerDownload] = await Promise.all([
+    viewerPage.waitForEvent("download"),
+    fileMenu.getByRole("menuitem", { name: "下载", exact: true }).click(),
+  ]);
+  assert.equal(viewerDownload.suggestedFilename(), "演出数据.json");
+  assert.equal(await readFile(await viewerDownload.path(), "utf8"), "{}");
+  await viewerPage.close();
   const totalSize = async () => (await (await context.request.get(api + "/scores")).json()).storage.usedBytes;
   const beforeRetry = await totalSize();
   const retry = await context.request.put(api + "/materials/file/" + file.id + "?" + new URLSearchParams({ folder, name: file.name }), {
@@ -215,9 +228,10 @@ test("drive materials persist, share references, and merge the ordered folder wi
 
   await openFile("演出数据.json");
   await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
-  await checkDownload("演出数据.json", Buffer.from("{}"));
+  await checkDownload("演出数据.json", Buffer.from("{}"), ".material-file-unavailable");
   await button("关闭").click();
   await page.getByRole("navigation", { name: "文件夹路径" }).getByRole("link", { name: "资料" }).click();
+  await page.setViewportSize({ width: 320, height: 680 });
 
   const imageData = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -259,12 +273,16 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(dialog().getByText(/第一段\s+第二段/)).toBeVisible();
   await button("关闭").click();
 
-  await page.setViewportSize({ width: 320, height: 680 });
   const broken = Buffer.from("unreadable image");
   await upload("损坏图片.jpg", "image/jpeg", broken);
   await openFile("损坏图片.jpg");
   await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
-  await checkDownload("损坏图片.jpg", broken);
+  await checkDownload("损坏图片.jpg", broken, ".material-file-unavailable");
+  await button("关闭").click();
+  await upload("损坏谱面.pdf", "application/pdf", broken);
+  await openFile("损坏谱面.pdf");
+  await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
+  await checkDownload("损坏谱面.pdf", broken, ".material-file-unavailable");
   await button("关闭").click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(pageErrors, []);

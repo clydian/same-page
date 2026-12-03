@@ -226,11 +226,12 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
             {reordering && canReorder ? <div className="material-reorder">
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
-            </div> : (canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>
+            </div> : (item.kind === "file" || canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>
               <Button className="file-menu-button" aria-label={t("materials.actions", { name })} isDisabled={busy}>···</Button>
               <Popover className="file-menu-popover"><Menu aria-label={t("materials.actions", { name })} onAction={action => {
                 if (action === "edit" || action === "remove") show({ action, entry: item });
               }}>
+                {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}>{t("attachmentListDownload")}</MenuItem>}
                 {canEdit && item.kind !== "score" && <MenuItem id="edit">{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
                 {canDelete && <MenuItem id="remove">{reader("delete")}</MenuItem>}
               </Menu></Popover>
