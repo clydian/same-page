@@ -722,6 +722,7 @@
     "order": "Reihenfolge ändern",
     "moveUp": "{name} nach oben verschieben",
     "moveDown": "{name} nach unten verschieben",
+    "folderActions": "Ordneraktionen",
     "actions": "Aktionen für {name}",
     "edit": "Bearbeiten",
     "deleteEntry": "„{name}“ endgültig löschen?",

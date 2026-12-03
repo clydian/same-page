@@ -722,6 +722,7 @@
     "order": "並べ替え",
     "moveUp": "{name} を上へ移動",
     "moveDown": "{name} を下へ移動",
+    "folderActions": "フォルダーの操作",
     "actions": "{name} の操作",
     "edit": "編集",
     "deleteEntry": "「{name}」を完全に削除しますか？",

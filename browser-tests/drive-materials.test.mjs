@@ -64,6 +64,8 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const tab = name => tabs.getByRole("link", { name, exact: true });
   const dialog = () => page.getByRole("dialog");
   const items = () => page.getByRole("list", { name: "资料" }).locator(".file-row__name");
+  const folderActions = button("文件夹操作");
+  const folderAction = name => page.getByRole("menu", { name: "文件夹操作" }).getByRole("menuitem", { name, exact: true });
   const chooseAdd = async kind => {
     await button("新建资料").click();
     await button(kind).click();
@@ -85,6 +87,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await save();
   await page.getByRole("link", { name: /^周末演出/ }).click();
   await expect(page.getByRole("navigation", { name: "文件夹路径" })).toContainText("周末演出");
+  await expect(folderActions).toHaveCount(0);
   const folderUrl = page.url();
 
   await chooseAdd("添加乐谱引用");
@@ -105,10 +108,19 @@ test("drive materials persist, share references, and merge the ordered folder wi
   });
   await save();
   await expect(items()).toHaveText(["本地链路测试", "封面.pdf"]);
-  await button("调整顺序").click();
+  await expect(button("调整顺序")).toHaveCount(0);
+  await expect(button("合并导出 PDF")).toHaveCount(0);
+  await expect(button("上移 封面.pdf")).toHaveCount(0);
+  await folderActions.focus();
+  await page.keyboard.press("Enter");
+  await expect(folderAction("合并导出 PDF")).toBeVisible();
+  await folderAction("调整顺序").press("Enter");
+  await expect(button("完成")).toBeFocused();
   await button("上移 封面.pdf").click();
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
-  await button("调整顺序").click();
+  await button("完成").press("Enter");
+  await expect(folderActions).toBeFocused();
+  await expect(button("上移 封面.pdf")).toHaveCount(0);
 
   await chooseAdd("新建文字");
   await page.getByLabel("名称", { exact: true }).fill("排练通知");
@@ -166,7 +178,8 @@ test("drive materials persist, share references, and merge the ordered folder wi
   }
   const overlayCount = pdf => pdf.getPages().map(page => page.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict)?.keys().length ?? 0);
 
-  await button("合并导出 PDF").click();
+  await folderActions.click();
+  await folderAction("合并导出 PDF").click();
   const original = await getMergedPdf();
   assert.deepEqual(original.getPages().map(page => page.getWidth()), [400, 612, 612]);
   assert.deepEqual(overlayCount(original), [0, 0, 0]);

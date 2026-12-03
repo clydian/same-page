@@ -722,6 +722,7 @@
     "order": "Reorder",
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
+    "folderActions": "Folder actions",
     "actions": "Actions for {name}",
     "edit": "Edit",
     "deleteEntry": "Permanently delete “{name}”?",

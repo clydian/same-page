@@ -722,6 +722,7 @@
     "order": "Cambia ordine",
     "moveUp": "Sposta {name} in alto",
     "moveDown": "Sposta {name} in basso",
+    "folderActions": "Azioni della cartella",
     "actions": "Azioni per {name}",
     "edit": "Modifica",
     "deleteEntry": "Eliminare definitivamente «{name}»?",

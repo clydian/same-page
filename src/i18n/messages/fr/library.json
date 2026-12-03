@@ -722,6 +722,7 @@
     "order": "Modifier l’ordre",
     "moveUp": "Monter {name}",
     "moveDown": "Descendre {name}",
+    "folderActions": "Actions du dossier",
     "actions": "Actions pour {name}",
     "edit": "Modifier",
     "deleteEntry": "Supprimer définitivement « {name} » ?",

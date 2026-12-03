@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, File, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, Upload,
+  ArrowDown, ArrowUp, ChevronRight, File, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Upload,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -80,6 +80,8 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
   const [reordering, setReordering] = useState(false);
   const [search, setSearch] = useReturnState(`materials-search:${userId}`, "");
   const operation = useRef<AbortController | null>(null);
+  const folderControl = useRef<HTMLButtonElement>(null);
+  const restoreFolderFocus = useRef(false);
   const canAdd = capabilities.operations.operations.includes("uploadFiles");
   const canEdit = capabilities.operations.operations.includes("modifyFiles");
   const canDelete = capabilities.operations.operations.includes("trashFiles");
@@ -88,6 +90,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
   const query = search.trim().toLocaleLowerCase();
   const items = directory?.items ?? [];
   const pdfs = items.filter(isMaterialPdf);
+  const canReorder = !query && canEdit && items.length > 1;
   const errors = issue instanceof MaterialRequestError ? issue : null;
   const message = issue && t(errors?.code === "material_conflict" ? "materials.conflict" :
     errors?.code === "choir_storage_quota_exceeded" || errors?.code === "platform_storage_limit_reached" ? "materials.quota" : "materials.saveFailed");
@@ -107,13 +110,22 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
     return () => controller.abort();
   }, [choirId, folderId, attempt]);
   useEffect(() => () => operation.current?.abort(), []);
+  useEffect(() => {
+    if (!restoreFolderFocus.current) return;
+    // Wait for the menu overlay to release focus before focusing its replacement.
+    const frame = requestAnimationFrame(() => {
+      restoreFolderFocus.current = false;
+      folderControl.current?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reordering]);
 
   function show(next: Task | null) {
     setIssue(null);
     setTask(next);
   }
 
-  async function mutate(suffix: string, method: string, body?: BodyInit) {
+  async function mutate(suffix: string, method: string, body?: BodyInit, onSaved?: () => void) {
     if (operation.current) return;
     const controller = operation.current = new AbortController();
     const release = holdUpdate();
@@ -125,6 +137,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
         headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
       });
       if (controller.signal.aborted) return;
+      onSaved?.();
       setTask(null);
       setAttempt(value => value + 1);
     } catch (error) {
@@ -138,13 +151,19 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
     }
   }
 
+  function changeReordering(active: boolean) {
+    restoreFolderFocus.current = true;
+    setReordering(active);
+  }
+
   function move(index: number, delta: number) {
-    const previous = items.map(item => item.id);
-    const order = [...previous];
     const destination = index + delta;
-    if (destination < 0 || destination >= order.length) return;
-    [order[index], order[destination]] = [order[destination], order[index]];
-    void mutate("/order", "PUT", JSON.stringify({ parentId: folderId ?? null, previous, order }));
+    if (destination < 0 || destination >= items.length) return;
+    const ordered = [...items];
+    [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
+    void mutate("/order", "PUT", JSON.stringify({
+      parentId: folderId ?? null, previous: items.map(item => item.id), order: ordered.map(item => item.id),
+    }), () => setDirectory(current => current && { ...current, items: ordered }));
   }
 
   const currentFolder = directory?.ancestors.at(-1);
@@ -153,23 +172,33 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
   return <DrivePage choirId={choirId} header={<DriveHeader choirId={choirId} choirName={choirName} userId={userId}
     search={search} onSearch={setSearch} showMaterials section="materials" />}>
     <main className="page-shell file-library materials-library">
-      {folderId && <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
-        <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
-        {directory?.ancestors.map(({ id, name }) => <span key={id}>
-          <ChevronRight size={14} aria-hidden="true" />
-          {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
-        </span>)}
-      </nav>}
-      {directory && folderId && <div className="material-toolbar">
-        {pdfs.length > 0 && <Button className="primary-button" isDisabled={busy} onPress={() => show({ action: "export" })}>
-          <FileStack size={16} aria-hidden="true" />{t("materials.export")}
-        </Button>}
-        {!query && canEdit && items.length > 1 && <Button className="secondary-button" aria-pressed={reordering} isDisabled={busy} onPress={() => setReordering(value => !value)}>
-          <ListOrdered size={16} aria-hidden="true" />{t("materials.order")}
-        </Button>}
+      {folderId && <div className="material-folder-header">
+        <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
+          <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
+          {directory?.ancestors.map(({ id, name }) => <span key={id}>
+            <ChevronRight size={14} aria-hidden="true" />
+            {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
+          </span>)}
+        </nav>
+        {currentFolder && (reordering
+          ? <Button ref={folderControl} className="material-folder-done" isDisabled={busy} onPress={() => changeReordering(false)}>{reader("done")}</Button>
+          : (canReorder || pdfs.length > 0) && <MenuTrigger>
+            <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
+              <MoreHorizontal size={20} aria-hidden="true" />
+            </Button>
+            <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
+              <Menu aria-label={t("materials.folderActions")} onAction={action => {
+                if (action === "order") changeReordering(true);
+                if (action === "export") show({ action: "export" });
+              }}>
+                {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
+                {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
+              </Menu>
+            </Popover>
+          </MenuTrigger>)}
       </div>}
       {!directory && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
-      {loadIssue !== null && <div role="alert" className="material-toolbar">
+      {loadIssue !== null && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : "materials.loadFailed")}</p>
         {available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
       </div>}
@@ -194,7 +223,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
             : item.kind === "file" && !isMaterialPdf(item) ? <a className="file-row__open" href={materialFilePath(choirId, item.id)} download={item.name}>{content}</a>
             : item.kind === "score" ? <div className="file-row__open">{content}</div>
             : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
-            {reordering && !query && canEdit && folderId ? <div className="material-reorder">
+            {reordering && canReorder ? <div className="material-reorder">
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
             </div> : (canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>

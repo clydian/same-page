@@ -722,6 +722,7 @@
     "order": "调整顺序",
     "moveUp": "上移 {name}",
     "moveDown": "下移 {name}",
+    "folderActions": "文件夹操作",
     "actions": "{name} 的操作",
     "edit": "编辑",
     "deleteEntry": "永久删除「{name}」？",

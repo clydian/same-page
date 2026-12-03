@@ -722,6 +722,7 @@
     "order": "Reordenar",
     "moveUp": "Mover {name} para cima",
     "moveDown": "Mover {name} para baixo",
+    "folderActions": "Ações da pasta",
     "actions": "Ações para {name}",
     "edit": "Editar",
     "deleteEntry": "Excluir “{name}” permanentemente?",
