@@ -8,7 +8,7 @@ import { practiceMusicXml, practiceWave } from '../visual-report/practice-fixtur
 import { withBrowserEvidence } from './browser-evidence.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
-test('sight singing starts after a microphone-side audio suspension and mixes the replay channels independently', { timeout: 60_000 }, async t => {
+test('sight singing keeps the metronome on time during capture and mixes the replay channels independently', { timeout: 60_000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'sight-singing-audio-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const tone = join(directory, 'microphone.wav');
@@ -29,6 +29,12 @@ test('sight singing starts after a microphone-side audio suspension and mixes th
       output = { context: this, ready };
       return ready;
     };
+    window.sightSingingClicks = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, ...args) {
+      if (this.context === output?.context) window.sightSingingClicks.push({ when, queuedAt: this.context.currentTime });
+      return start.call(this, when, ...args);
+    };
     const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
       const initialOutput = output;
@@ -47,7 +53,7 @@ test('sight singing starts after a microphone-side audio suspension and mixes th
   const question = await context.request.put(`${origin}/api/choirs/${choirId}/sight-singing/questions/${crypto.randomUUID()}`, {
     headers: { 'x-same-page-owner-user-id': id },
     multipart: {
-      fields: JSON.stringify({ title, first: 0, last: 0, expectedVersion: null }),
+      fields: JSON.stringify({ title, first: 0, last: 1, expectedVersion: null }),
       file: { name: 'practice.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: Buffer.from(practiceMusicXml) },
     },
   });
@@ -69,7 +75,16 @@ test('sight singing starts after a microphone-side audio suspension and mixes th
   const run = page.locator('.challenge-run');
   await button('开始唱').click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 8_000 });
+  await expect(run).toHaveAttribute('data-phase', 'sing');
+  await page.evaluate(() => {
+    // Block the score UI across multiple beats while the audio clock keeps running.
+    const until = performance.now() + 1_800;
+    while (performance.now() < until) { /* keep the main thread busy */ }
+  });
   await expect(run).toHaveAttribute('data-phase', 'result', { timeout: 10_000 });
+  const clicks = await page.evaluate(() => window.sightSingingClicks);
+  assert.equal(clicks.length, 12, 'four count-in clicks and eight singing clicks');
+  assert.ok(clicks.every(({ when, queuedAt }) => queuedAt < when), `clicks must reach Web Audio before their beat: ${JSON.stringify(clicks)}`);
 
   const audio = run.locator('audio');
   const peak = () => audio.evaluate(async player => {

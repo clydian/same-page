@@ -1,6 +1,6 @@
 import workletUrl from './capture-processor.js?url&no-inline';
 import { pcm16, waveFile } from '../playback/pcm-audio';
-import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
+import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick } from '../playback/practice-metronome';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { createChoirBacking, scheduleChoirBacking } from './choir-backing';
 import { targetPitches, type Melody, type PlaybackNote } from './melody';
@@ -105,7 +105,6 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
   let active = true;
   let context = previewContext, stream: MediaStream | undefined;
   let input: MediaStreamAudioSourceNode | undefined, worklet: AudioWorkletNode | undefined;
-  let cancelMetronome: (() => void) | undefined;
   let cancelBacking: (() => void) | undefined;
   let backingGain: GainNode | undefined, clickGain: GainNode | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -113,7 +112,6 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     if (!active) return;
     active = false;
     clearTimeout(deadline);
-    cancelMetronome?.();
     cancelBacking?.();
     stream?.getTracks().forEach(track => track.stop());
     worklet?.port.close();
@@ -200,18 +198,17 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     input.connect(worklet);
     // No microphone samples are copied to the node output.
     worklet.connect(context.destination);
-    // Queue the full count-in and any lead-in on the audio clock before the score redraws.
+    // Queue the full metronome on the recording clock. Score redraws can delay
+    // main-thread timers across several beats while the audio clock keeps running.
+    clickGain = outputGain(context, Number(mix.metronome));
     for (let beat = 0; beat < melody.beats; beat++) {
       const accent = practiceBeatAccent(beat, melody.beats, melody.denominator);
       schedulePracticeClick(context, clickBuffers[accent], countStart + beat * countBeat);
     }
-    const singingClicks: typeof melody.clicks = [];
     for (const click of melody.clicks) {
-      if (click.time < melody.leadIn) schedulePracticeClick(context, clickBuffers[click.accent], start + click.time);
-      else singingClicks.push(click);
+      const output = click.time < melody.leadIn ? context.destination : clickGain;
+      schedulePracticeClick(context, clickBuffers[click.accent], start + click.time, output);
     }
-    clickGain = outputGain(context, Number(mix.metronome));
-    cancelMetronome = schedulePracticeClicks(context, clickBuffers, start, singingClicks, clickGain);
     deadline = setTimeout(() => fail('audioInterrupted'), 5000 + (beatFrames * melody.beats + durationFrames + margin) / sampleRate * 1000);
     if (choirBacking) {
       backingGain = outputGain(context, mix.backing);
