@@ -1,0 +1,918 @@
+[
+  {
+    "exercise": "sight-singing",
+    "kind": "cold",
+    "viewport": "ipad-landscape",
+    "elapsed": 7255,
+    "marks": {
+      "open": 623,
+      "access": 625,
+      "local": 843,
+      "download": 881,
+      "tier:network": 2082,
+      "raw": 2084,
+      "prepared": 2623,
+      "parsed": 2833,
+      "layout": 2986,
+      "rendered": 6903
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 342,
+        "elapsed": 1,
+        "hit": false
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 685,
+        "elapsed": 1,
+        "hit": true
+      },
+      {
+        "kind": "offline-musicxml",
+        "start": 869,
+        "elapsed": 1,
+        "hit": false
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 73
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        218,
+        2977,
+        313648,
+        313348
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        314,
+        6297,
+        1221461,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 94,
+        "ttfb": 6574,
+        "total": 6574,
+        "status": 200,
+        "body": 0
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 240,
+        "ttfb": 188,
+        "total": 2977,
+        "status": 200,
+        "body": 313348
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 402,
+        "ttfb": 193,
+        "total": 195,
+        "status": 200,
+        "body": 304
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 666,
+        "ttfb": 196,
+        "total": 203,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]/file",
+        "since": 907,
+        "ttfb": 195,
+        "total": 1164,
+        "status": 200,
+        "body": 82525
+      }
+    ]
+  },
+  {
+    "exercise": "sight-singing",
+    "kind": "player-warm",
+    "viewport": "ipad-landscape",
+    "elapsed": 1248,
+    "marks": {
+      "open": 215,
+      "access": 215,
+      "local": 450,
+      "tier:prepared": 490,
+      "raw": 491,
+      "prepared": 492,
+      "parsed": 555,
+      "layout": 684,
+      "rendered": 878
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 173,
+        "elapsed": 2,
+        "hit": true
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 752,
+        "elapsed": 15,
+        "hit": true
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 42
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        72,
+        189,
+        300,
+        0
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        106,
+        -59,
+        0,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 62,
+        "ttfb": 113,
+        "total": 113,
+        "status": 200,
+        "body": -584
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 94,
+        "ttfb": 187,
+        "total": 189,
+        "status": 304,
+        "body": 0
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 248,
+        "ttfb": 186,
+        "total": 191,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 273,
+        "ttfb": 182,
+        "total": 184,
+        "status": 200,
+        "body": 304
+      }
+    ]
+  },
+  {
+    "exercise": "rhythm",
+    "kind": "cold",
+    "viewport": "ipad-landscape",
+    "elapsed": 7199,
+    "marks": {
+      "open": 643,
+      "access": 647,
+      "local": 863,
+      "download": 925,
+      "tier:network": 2116,
+      "raw": 2117,
+      "prepared": 2570,
+      "parsed": 2757,
+      "layout": 2878,
+      "rendered": 6899
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 363,
+        "elapsed": 1,
+        "hit": false
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 686,
+        "elapsed": 3,
+        "hit": true
+      },
+      {
+        "kind": "offline-musicxml",
+        "start": 905,
+        "elapsed": 1,
+        "hit": false
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 89
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        236,
+        2996,
+        313648,
+        313348
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        299,
+        6344,
+        1221461,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 116,
+        "ttfb": 6594,
+        "total": 6594,
+        "status": 200,
+        "body": 0
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 263,
+        "ttfb": 186,
+        "total": 2997,
+        "status": 200,
+        "body": 313348
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 426,
+        "ttfb": 194,
+        "total": 196,
+        "status": 200,
+        "body": 304
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 690,
+        "ttfb": 195,
+        "total": 201,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]/file",
+        "since": 953,
+        "ttfb": 194,
+        "total": 1164,
+        "status": 200,
+        "body": 82525
+      }
+    ]
+  },
+  {
+    "exercise": "rhythm",
+    "kind": "player-warm",
+    "viewport": "ipad-landscape",
+    "elapsed": 1877,
+    "marks": {
+      "open": 260,
+      "access": 261,
+      "local": 460,
+      "tier:prepared": 471,
+      "raw": 471,
+      "prepared": 471,
+      "parsed": 598,
+      "layout": 1031,
+      "rendered": 1453
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 203,
+        "elapsed": 2,
+        "hit": true
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 1357,
+        "elapsed": 1,
+        "hit": true
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 43
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        86,
+        185,
+        300,
+        0
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        137,
+        -88,
+        0,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 66,
+        "ttfb": 169,
+        "total": 169,
+        "status": 200,
+        "body": -584
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 111,
+        "ttfb": 184,
+        "total": 186,
+        "status": 304,
+        "body": 0
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 302,
+        "ttfb": 184,
+        "total": 188,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 339,
+        "ttfb": 184,
+        "total": 186,
+        "status": 200,
+        "body": 304
+      }
+    ]
+  },
+  {
+    "exercise": "sight-singing",
+    "kind": "cold",
+    "viewport": "ipad-landscape",
+    "elapsed": 7543,
+    "marks": {
+      "open": 621,
+      "access": 623,
+      "local": 840,
+      "download": 872,
+      "tier:network": 2072,
+      "raw": 2074,
+      "prepared": 2383,
+      "parsed": 2564,
+      "layout": 2687,
+      "rendered": 6897
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 339,
+        "elapsed": 1,
+        "hit": false
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 663,
+        "elapsed": 1,
+        "hit": true
+      },
+      {
+        "kind": "offline-musicxml",
+        "start": 863,
+        "elapsed": 1,
+        "hit": false
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 73
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        203,
+        2983,
+        313648,
+        313348
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        276,
+        6343,
+        1221461,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 90,
+        "ttfb": 6596,
+        "total": 6596,
+        "status": 200,
+        "body": 0
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 223,
+        "ttfb": 189,
+        "total": 2984,
+        "status": 200,
+        "body": 313348
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 382,
+        "ttfb": 196,
+        "total": 198,
+        "status": 200,
+        "body": 304
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 655,
+        "ttfb": 198,
+        "total": 202,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]/file",
+        "since": 892,
+        "ttfb": 196,
+        "total": 1164,
+        "status": 200,
+        "body": 82525
+      }
+    ]
+  },
+  {
+    "exercise": "sight-singing",
+    "kind": "player-warm",
+    "viewport": "ipad-landscape",
+    "elapsed": 1286,
+    "marks": {
+      "open": 215,
+      "access": 215,
+      "local": 416,
+      "tier:prepared": 424,
+      "raw": 425,
+      "prepared": 425,
+      "parsed": 504,
+      "layout": 616,
+      "rendered": 857
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 186,
+        "elapsed": 1,
+        "hit": true
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 724,
+        "elapsed": 4,
+        "hit": true
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 42
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        90,
+        186,
+        300,
+        0
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        140,
+        -94,
+        0,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 66,
+        "ttfb": 179,
+        "total": 179,
+        "status": 200,
+        "body": -584
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 114,
+        "ttfb": 185,
+        "total": 186,
+        "status": 304,
+        "body": 0
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 252,
+        "ttfb": 183,
+        "total": 192,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 289,
+        "ttfb": 184,
+        "total": 186,
+        "status": 200,
+        "body": 304
+      }
+    ]
+  },
+  {
+    "exercise": "rhythm",
+    "kind": "cold",
+    "viewport": "ipad-landscape",
+    "elapsed": 7219,
+    "marks": {
+      "open": 753,
+      "access": 756,
+      "local": 969,
+      "download": 1009,
+      "tier:network": 2190,
+      "raw": 2192,
+      "prepared": 2610,
+      "parsed": 2810,
+      "layout": 2944,
+      "rendered": 6962
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 484,
+        "elapsed": 1,
+        "hit": false
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 797,
+        "elapsed": 1,
+        "hit": true
+      },
+      {
+        "kind": "offline-musicxml",
+        "start": 1000,
+        "elapsed": 1,
+        "hit": false
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 133
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        372,
+        2979,
+        313648,
+        313348
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        408,
+        6260,
+        1221461,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 151,
+        "ttfb": 6573,
+        "total": 6573,
+        "status": 200,
+        "body": 0
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 393,
+        "ttfb": 187,
+        "total": 2979,
+        "status": 200,
+        "body": 313348
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 522,
+        "ttfb": 192,
+        "total": 195,
+        "status": 200,
+        "body": 304
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 786,
+        "ttfb": 193,
+        "total": 199,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]/file",
+        "since": 1036,
+        "ttfb": 196,
+        "total": 1163,
+        "status": 200,
+        "body": 82525
+      }
+    ]
+  },
+  {
+    "exercise": "rhythm",
+    "kind": "player-warm",
+    "viewport": "ipad-landscape",
+    "elapsed": 1335,
+    "marks": {
+      "open": 238,
+      "access": 238,
+      "local": 440,
+      "tier:prepared": 480,
+      "raw": 481,
+      "prepared": 481,
+      "parsed": 552,
+      "layout": 628,
+      "rendered": 905
+    },
+    "queries": [
+      {
+        "kind": "attachment-directory",
+        "start": 204,
+        "elapsed": 2,
+        "hit": true
+      },
+      {
+        "kind": "attachment-directory",
+        "start": 825,
+        "elapsed": 1,
+        "hit": true
+      }
+    ],
+    "workers": [
+      {
+        "url": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "start": 36
+      }
+    ],
+    "resources": [
+      [
+        "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        66,
+        188,
+        300,
+        0
+      ],
+      [
+        "/assets/alphaTab.worker-C5sJ5R01.js",
+        104,
+        -61,
+        0,
+        1221161
+      ]
+    ],
+    "view": {
+      "w": 1180,
+      "h": 820,
+      "docW": 1180,
+      "docH": 844,
+      "preview": {
+        "x": 37,
+        "y": 260,
+        "width": 1106,
+        "height": 384,
+        "bottom": 644
+      },
+      "publish": {
+        "x": 828,
+        "y": 735,
+        "width": 114,
+        "height": 48,
+        "bottom": 783
+      }
+    },
+    "requests": [
+      {
+        "path": "/assets/alphaTab.worker-C5sJ5R01.js",
+        "since": 58,
+        "ttfb": 121,
+        "total": 121,
+        "status": 200,
+        "body": -584
+      },
+      {
+        "path": "/playback/82c1c417d830f9ae3bf7d527faf4ffb40b508088/font/Bravura.woff2",
+        "since": 89,
+        "ttfb": 187,
+        "total": 189,
+        "status": 304,
+        "body": 0
+      },
+      {
+        "path": "/api/choirs/[drive]/scores/[score]/attachments/[attachment]",
+        "since": 275,
+        "ttfb": 185,
+        "total": 188,
+        "status": 200,
+        "body": 301
+      },
+      {
+        "path": "/api/choirs/[drive]/attachments",
+        "since": 280,
+        "ttfb": 188,
+        "total": 190,
+        "status": 200,
+        "body": 304
+      }
+    ]
+  }
+]
