@@ -21,7 +21,8 @@
 .challenge-question:focus-visible { outline-offset: -3px; }
 .challenge-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; max-width: 36rem; }
 .challenge-form label { font-weight: 600; }
-.challenge-form > label:not(:first-child) { margin-block-start: .55rem; }
+.challenge-form-sources, .challenge-form-details { display: grid; gap: .75rem; }
+.challenge-form-field { display: grid; gap: .45rem; min-inline-size: 0; }
 .challenge-form input, .challenge-form select {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: .5rem .75rem;
   border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--ink);
@@ -36,12 +37,22 @@
 .challenge-workspace .task-header h1 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: -.018em; }
 .challenge-workspace .task-header h1 > span:focus { outline: none; }
 .challenge-workspace:has(.challenge-form) > :is(.challenge-page, .task-header) { max-width: 90rem; }
+.challenge-workspace:has(.challenge-form) > .task-header { inline-size: 100%; }
 .challenge-workspace:has(.challenge-form) > .challenge-page { width: calc(100% - 2rem); }
-.challenge-form:has(> .challenge-range-editor) {
-  max-width: none; grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+.challenge-form:has(> .challenge-range-editor) { max-width: none; }
+@media (min-width: 45rem) {
+  .challenge-workspace:has(.challenge-form) { display: flex; flex-direction: column; min-block-size: var(--safe-height); }
+  .challenge-workspace:has(.challenge-form) > .challenge-page {
+    display: flex; flex: 1; flex-direction: column; padding-block-end: 1rem;
+  }
+  .challenge-form { max-width: none; }
+  .challenge-form:has(> .challenge-range-editor) { display: flex; flex: 1; flex-direction: column; }
+  .challenge-form-sources, .challenge-form-details { display: flex; flex-wrap: wrap; align-items: end; }
+  .challenge-form-sources > * { flex: 1 1 12rem; max-inline-size: 26rem; }
+  .challenge-form-details > .challenge-form-field { flex: 1 1 14rem; max-inline-size: 34rem; }
+  .challenge-form-details > .challenge-actions { margin: 0; }
+  .challenge-form-details > .challenge-publish-role { margin-block-start: 0; }
 }
-.challenge-form:has(> .challenge-range-editor) > * { grid-column: 1; }
-.challenge-form > .challenge-range-editor { grid-column: 1 / -1; }
 
 /* The practice workspace and its controls already include the safe-area insets. */
 body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }

@@ -82,7 +82,19 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await create();
   await expect(editor).toHaveCount(0);
   assert.equal(fileReads.length, 0);
-  await page.locator('select[name="score"]').selectOption(scoreId);
+  const metadataGate = Promise.withResolvers();
+  await page.route(`${origin}/api/choirs/${choirId}/scores/${scoreId}/attachments/${attachment}`, async route => {
+    await metadataGate.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await Promise.all([
+      page.waitForEvent('worker', worker => worker.url().includes('alphaTab.worker-')),
+      page.locator('select[name="score"]').selectOption(scoreId),
+    ]);
+    await expect(marks).toHaveCount(0);
+    assert.equal(fileReads.length, 0);
+  } finally { metadataGate.resolve(); }
   await expect(marks).toHaveCount(24);
   await expect(notation.locator('.at-surface svg').first()).toBeVisible();
   await expect(from).toHaveValue('0');
@@ -194,6 +206,9 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const previousMetadataReads = metadataReads.length;
   await page.locator('select[name="score"]').selectOption(scoreId);
   await expect(marks).toHaveCount(24);
+  const tabletNotation = await notation.boundingBox();
+  assert.ok(tabletNotation.width > 920 && tabletNotation.height > 360, JSON.stringify(tabletNotation));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1040);
   assert.equal(metadataReads.length, previousMetadataReads + 1, 'reopening verifies this exact attachment again');
   assert.equal(fileReads.length, 1, 'reopening the authorized revision reuses its original bytes');
   await from.press('ArrowRight');

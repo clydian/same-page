@@ -5,6 +5,7 @@
 .challenge-range-editor .practice-range-thumb { inline-size: 36px; }
 .challenge-range-editor .practice-range-thumb[data-focus-visible] span { outline-color: var(--ink); }
 .challenge-range-notation {
+  position: relative;
   overflow: auto;
   overscroll-behavior: contain;
   max-block-size: clamp(8rem, 38svh, 20rem);
@@ -12,7 +13,16 @@
   border-radius: .65rem;
   background: var(--surface);
 }
+.challenge-range-notation .loading-status { position: absolute; inset: 0; padding: .5rem 1rem; }
 .challenge-range-sheet { position: relative; }
+.challenge-range-sheet[data-loading] { visibility: hidden; }
+@media (min-width: 45rem) {
+  .challenge-range-editor { display: flex; flex: 1; flex-direction: column; }
+  .challenge-range-notation { flex: 1; min-block-size: min(24rem, 50svh); max-block-size: none; contain: size; }
+}
+@media (width < 45rem) {
+  .challenge-range-notation:has(.challenge-range-sheet[data-loading]) { min-block-size: 8rem; }
+}
 [data-ui-theme="dark"] .challenge-range-sheet svg { filter: invert(.9) hue-rotate(180deg); }
 .challenge-range-highlight, .challenge-range-active {
   position: absolute;
