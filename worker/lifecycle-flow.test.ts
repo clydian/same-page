@@ -1,6 +1,6 @@
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import worker from "./index";
@@ -113,8 +113,13 @@ describe("user and membership lifecycle", () => {
     expect((await post(path, admin.cookie, { action: "restore", expectedRevision: 1 })).status).toBe(204);
     expect((await post(path, admin.cookie, { action: "remove", expectedRevision: 0 })).status).toBe(409);
     expect((await post(path, member.cookie, { action: "remove", expectedRevision: 2 })).status).toBe(204);
-    await cleanupLifecycles(env, Date.now() + RECOVERY_PERIOD_MS + 1);
-    await cleanupLifecycles(env, Date.now() + RECOVERY_PERIOD_MS + 1);
+    await env.DB.prepare("UPDATE memberships SET removed_at = ? WHERE id = ?")
+      .bind(Date.now() - RECOVERY_PERIOD_MS - 1, membership.id).run();
+    for (let run = 0; run < 2; run++) {
+      const context = createExecutionContext();
+      worker.scheduled(createScheduledController(), env, context);
+      await waitOnExecutionContext(context);
+    }
     expect((await post(path, admin.cookie, { action: "restore", expectedRevision: 3 })).status).toBe(404);
   });
 
