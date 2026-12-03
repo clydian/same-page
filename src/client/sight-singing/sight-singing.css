@@ -316,8 +316,18 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-latency-controls[data-show-direction] .challenge-latency-actions { gap: .15rem; }
 .challenge-latency-controls[data-show-direction] .challenge-latency-reset { margin-inline-start: auto; color: var(--muted); }
 @media (max-height: 440px) and (min-width: 480px) {
+  .challenge-run[data-phase='result'][data-adjusting] > .challenge-score-view {
+    --score-tools-height: 0px;
+    min-block-size: 5rem; max-block-size: 27dvh;
+  }
+  .challenge-run[data-phase='result'][data-adjusting] .challenge-notation-tools { display: none; }
+  .challenge-result-summary { padding-block: .2rem; }
   .challenge-result-dock.practice-review-panel {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 36%); align-items: end; gap: .45rem;
+    position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 36%); align-items: end; gap: .45rem;
+  }
+  .challenge-result-adjustment .challenge-latency-heading { min-block-size: 1.4rem; }
+  .challenge-result-adjustment .challenge-latency-heading .icon-button {
+    position: absolute; inset-block-start: .45rem; inset-inline-end: .6rem;
   }
   .challenge-result-dock.practice-review-panel .challenge-replay-controls button { gap: .3rem; padding-inline: .35rem; font-size: .85rem; }
 }

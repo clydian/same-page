@@ -269,13 +269,17 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(rating).not.toHaveText(initialRating);
   await expect(page.getByRole('button', { name: '回听' })).toBeEnabled();
   assert.ok(await replayEnergy() > unalignedEnergy * 2 + 1, 'the same recording moves earlier in the replay');
-  if (evidence) {
-    await page.screenshot({ path: join(evidence, 'adjust.png') });
-    await page.setViewportSize({ width: 568, height: 320 });
-    await score.evaluate(el => { el.scrollTop = 0; });
-    await page.screenshot({ path: join(evidence, 'adjust-landscape.png') });
-    await page.setViewportSize({ width: 320, height: 650 });
+  if (evidence) await page.screenshot({ path: join(evidence, 'adjust.png') });
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.locator('.challenge-workspace').evaluate(el => { el.scrollTop = 0; });
+  await score.evaluate(el => { el.scrollTop = 0; });
+  await expect(zoom).toBeHidden();
+  for (const action of [listen, page.getByRole('button', { name: '完成', exact: true })]) {
+    await expect(action).toBeInViewport({ ratio: 1 });
   }
+  if (evidence) await page.screenshot({ path: join(evidence, 'adjust-landscape.png') });
+  await page.setViewportSize({ width: 320, height: 650 });
+  await expect(zoom).toBeVisible();
   await listen.click();
   await expect(run).toHaveAttribute('data-replaying', 'true');
   await expect(slider).toBeDisabled();
