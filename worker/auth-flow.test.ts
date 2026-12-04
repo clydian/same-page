@@ -686,6 +686,28 @@ describe("authentication and choir boundaries", () => {
       "same_page_guest=",
     );
 
+    const repeatJoinHeaders = {
+      "content-type": "application/json",
+      cookie: `${memberCookie}; ${currentGuestCookie}`,
+    };
+    const repeatGuestJoin = await callWorker("/api/choirs/join-current-guest", {
+      method: "POST",
+      headers: repeatJoinHeaders,
+      body: JSON.stringify({ displayName: "勿覆盖原显示名" }),
+    });
+    expect(repeatGuestJoin.status).toBe(200);
+    expect(await repeatGuestJoin.json()).toEqual(joined);
+    expect(repeatGuestJoin.headers.get("set-cookie")).toMatch(/same_page_guest=;\s*Max-Age=0\b/);
+
+    const repeatDirectJoin = await callWorker("/api/choirs/join", {
+      method: "POST",
+      headers: { ...repeatJoinHeaders, "CF-Connecting-IP": "198.51.100.12" },
+      body: JSON.stringify({ admission: "invite", joinCode: rotated.joinCode, displayName: "勿覆盖原显示名" }),
+    });
+    expect(repeatDirectJoin.status).toBe(200);
+    expect(await repeatDirectJoin.json()).toEqual(joined);
+    expect(repeatDirectJoin.headers.get("set-cookie") ?? "").not.toContain("same_page_guest=");
+
     const choirListResponse = await callWorker("/api/choirs", {
       headers: { cookie: memberCookie },
     });
