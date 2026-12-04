@@ -1,4 +1,3 @@
-import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Drum, Play, RotateCcw, SlidersHorizontal, Square, Timer, UsersRound, X } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
@@ -10,10 +9,11 @@ import { LatencyStepper } from '../playback/practice-delay-controls';
 import { PracticeReviewPlay } from '../playback/practice-review-play';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
+import { RhythmAudioRun } from './audio-run';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { buildRhythmReview } from './review-points';
 import { RhythmReviewTrack } from './review-track';
-import { audioClockOrigin, useRhythmReplay } from './replay';
+import { useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
@@ -25,8 +25,8 @@ import './rhythm-run.css';
 
 export type RhythmOption = { voice: MelodyVoice; timeline: RhythmTimeline; label: string };
 type Run = {
-  context: AudioContext; timing: RhythmRunTiming; delay: number; targets: RhythmTargetTiming[]; taps: number[];
-  startStamp: number; countDuration: number; frame?: number; stopClicks?: () => void; stopBacking?: () => void;
+  audio: RhythmAudioRun; timing: RhythmRunTiming; delay: number; targets: RhythmTargetTiming[]; taps: number[];
+  startStamp: number; countDuration: number;
 };
 type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
@@ -86,7 +86,6 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
   const [backing, setBacking] = useState(false);
-  const [audioSession] = useState(() => playbackAudioSession());
   const accompaniment = useMemo(() => otherPartsPlayback(scoreDocument, voice, timeline), [scoreDocument, voice, timeline]);
   const hasBacking = !accompaniment.unavailable && accompaniment.otherParts.length > 0;
   const playingBacking = backing && hasBacking;
@@ -110,13 +109,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     const run = active.current;
     active.current = null;
     pulse.current?.cancel();
-    audioSession.release();
-    if (!run) return;
-    if (run.frame !== undefined) cancelAnimationFrame(run.frame);
-    run.stopClicks?.();
-    run.stopBacking?.();
-    if (run.context.state !== 'closed') void run.context.close().catch(() => undefined);
-  }, [audioSession]);
+    run?.audio.close();
+  }, []);
 
   const capture = (stamp: number) => {
     const run = active.current;
@@ -159,18 +153,22 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     const nextSpeed = speed;
     if (active.current) return;
     setFailure(false);
-    let run: Run | undefined;
+    let audio: RhythmAudioRun | undefined;
+    const interrupt = () => {
+      stop();
+      setView(ready);
+      setFailure(true);
+    };
     try {
-      audioSession.request();
-      const context = new AudioContext();
       const targets = timeline.targets.map(({ time, beatSeconds }) => ({ time: time / nextSpeed, beatSeconds: beatSeconds / nextSpeed }));
       const timing = lockRhythmTiming(nextSpeed, timeline.duration, targets);
       const period = timeline.countBeatSeconds / nextSpeed;
       const live = { timing, delay };
-      run = { context, ...live, targets,
+      audio = new RhythmAudioRun(interrupt);
+      const { context } = audio;
+      const run = { audio, ...live, targets,
         taps: [], startStamp: NaN, countDuration: timeline.countBeats * period };
       active.current = run;
-      const current = run;
       setTake(undefined);
       setManualShift(undefined);
       setReviewPick(undefined);
@@ -181,63 +179,49 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       const parts = playingBacking
         ? accompaniment.otherParts.map(notes => playbackNotesAtSpeed(notes, nextSpeed))
         : [];
-      const [, buffers, soundFont] = await Promise.all([
-        context.resume(), loadPracticeClicks(context), parts.length ? loadPracticeSoundFont() : null,
-      ]);
-      if (active.current !== run) return;
-      if (context.state !== 'running') throw new Error('rhythm_audio_unavailable');
-      const choir = soundFont ? createChoirBacking(parts, timeline.duration / nextSpeed, soundFont, context.sampleRate) : null;
-      const interrupt = () => {
-        if (active.current !== current) return;
-        stop();
-        setView(ready);
-        setFailure(true);
-      };
-      context.addEventListener('statechange', () => { if (context.state !== 'running') interrupt(); });
-      const countStart = context.currentTime + .12;
-      const startAt = countStart + run.countDuration;
-      run.startStamp = audioClockOrigin(context, startAt);
-      // The count-in is audible even when the practice click is turned off.
-      for (let beat = 0; beat < timeline.countBeats; beat++) {
-        const accent = practiceBeatAccent(beat, timeline.countBeats, timeline.denominator);
-        schedulePracticeClick(context, buffers[accent], countStart + beat * period);
-      }
-      if (metronome) run.stopClicks = schedulePracticeClicks(context, buffers, startAt,
-        timeline.clicks.map(click => ({ ...click, time: click.time / nextSpeed })));
-      if (choir) run.stopBacking = scheduleChoirBacking(context, choir, startAt, context.destination, interrupt);
-      if (active.current !== current) return;
-      const update = (now: number) => {
-        if (active.current !== current) return;
-        const time = rhythmElapsed(now, current.startStamp);
-        // Give an input already queued by the browser time to arrive. Its
-        // event timestamp, not the delivery time, determines eligibility.
-        if (time >= captureEnd(timing) + .05) {
-          stop();
-          const original = scoreRhythm(current.targets, current.taps, timing, startDelay);
-          const candidate = delayMode === 'auto' ? alignRhythmTake(current.targets, current.taps, timing, startDelay, original) : undefined;
-          const aligned = candidate?.kind === 'aligned' ? candidate : undefined;
-          setTake({ targets: current.targets, taps: current.taps, timing, delay: startDelay, original, aligned });
-          const result = aligned?.score ?? original;
-          if (ranked && result.points > 0) {
-            onScored({ id: crypto.randomUUID(), version: questionVersion, score: result.points, voiceId: voice.id,
-              voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false });
-          }
-          setView({ ...ready, phase: 'review' });
-          return;
+      await audio.prepare(() => Promise.all([
+        loadPracticeClicks(context), parts.length ? loadPracticeSoundFont() : null,
+      ]), ([buffers, soundFont]) => {
+        const choir = soundFont ? createChoirBacking(parts, timeline.duration / nextSpeed, soundFont, context.sampleRate) : null;
+        const countStart = context.currentTime + .12;
+        const startAt = countStart + run.countDuration;
+        run.startStamp = run.audio.clockOrigin(startAt);
+        // The count-in is audible even when the practice click is turned off.
+        for (let beat = 0; beat < timeline.countBeats; beat++) {
+          const accent = practiceBeatAccent(beat, timeline.countBeats, timeline.denominator);
+          schedulePracticeClick(context, buffers[accent], countStart + beat * period);
         }
-        const elapsed = Math.max(0, Math.min(timeline.duration, time * nextSpeed));
-        const count = Math.max(0, Math.floor((time + current.countDuration) / period) + 1);
-        liveTrack.current?.advance(time);
-        setView(previous => time >= 0 ? { phase: 'tap', elapsed, count: 0, live } :
-          previous.phase === 'count' && previous.count === count ? previous : { phase: 'count', elapsed: 0, count, live });
-        current.frame = requestAnimationFrame(update);
-      };
-      run.frame = requestAnimationFrame(update);
+        if (metronome) run.audio.own(schedulePracticeClicks(context, buffers, startAt,
+          timeline.clicks.map(click => ({ ...click, time: click.time / nextSpeed }))));
+        if (choir) run.audio.own(scheduleChoirBacking(context, choir, startAt, context.destination, run.audio.interrupt));
+        run.audio.animate(now => {
+          const time = rhythmElapsed(now, run.startStamp);
+          // Give an input already queued by the browser time to arrive. Its
+          // event timestamp, not the delivery time, determines eligibility.
+          if (time >= captureEnd(timing) + .05) {
+            stop();
+            const original = scoreRhythm(run.targets, run.taps, timing, startDelay);
+            const candidate = delayMode === 'auto' ? alignRhythmTake(run.targets, run.taps, timing, startDelay, original) : undefined;
+            const aligned = candidate?.kind === 'aligned' ? candidate : undefined;
+            setTake({ targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned });
+            const result = aligned?.score ?? original;
+            if (ranked && result.points > 0) {
+              onScored({ id: crypto.randomUUID(), version: questionVersion, score: result.points, voiceId: voice.id,
+                voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false });
+            }
+            setView({ ...ready, phase: 'review' });
+            return;
+          }
+          const elapsed = Math.max(0, Math.min(timeline.duration, time * nextSpeed));
+          const count = Math.max(0, Math.floor((time + run.countDuration) / period) + 1);
+          liveTrack.current?.advance(time);
+          setView(previous => time >= 0 ? { phase: 'tap', elapsed, count: 0, live } :
+            previous.phase === 'count' && previous.count === count ? previous : { phase: 'count', elapsed: 0, count, live });
+        });
+      });
     } catch {
-      if (run && active.current !== run) return;
-      stop();
-      setFailure(true);
-      setView(ready);
+      if (audio) audio.interrupt();
+      else interrupt();
     }
   };
 
