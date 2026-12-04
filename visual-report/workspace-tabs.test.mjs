@@ -9,7 +9,8 @@ after(async () => { await app?.stop(); });
 
 for (const [name, engine, viewport] of [
   ["chromium", chromium, { width: 320, height: 680 }],
-  ["webkit", webkit, { width: 1280, height: 860 }],
+  ["webkit iPad portrait", webkit, { width: 820, height: 1180 }],
+  ["webkit iPad landscape", webkit, { width: 1180, height: 820 }],
 ]) test(`${name}: workspace tabs keep tools visible and protect challenge content`, async t => {
   const browser = await engine.launch();
   t.after(() => browser.close());
@@ -39,6 +40,13 @@ for (const [name, engine, viewport] of [
 
   const navigation = page.getByRole("navigation", { name: "主导航" });
   const tab = label => navigation.getByRole("link", { name: label, exact: true });
+  const edges = locator => locator.evaluate(element => {
+    const { left, right } = element.getBoundingClientRect();
+    return { left, right };
+  });
+  const tablet = viewport.width >= 820;
+  const workspaceEdges = await edges(page.locator(".file-library"));
+  if (tablet) expect(await edges(navigation.locator(".bottom-navigation-items"))).toEqual(workspaceEdges);
   await expect(tab("文件")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "云盘设置" })).toHaveCount(0);
   await tab("首页").click();
@@ -48,6 +56,12 @@ for (const [name, engine, viewport] of [
   const home = page.getByRole("main", { name: "首页", exact: true });
   await expect(home.getByRole("heading", { name: "公告", exact: true })).toBeVisible();
   await expect(home.getByText("暂无公告", { exact: true })).toBeVisible();
+  const announcementEdges = await edges(home.locator(".drive-home-announcement"));
+  expect(announcementEdges).toEqual(await edges(home));
+  if (tablet) {
+    expect(announcementEdges).toEqual(workspaceEdges);
+    expect(await edges(page.locator(".drive-header"))).toEqual(workspaceEdges);
+  }
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".file-row")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /示例云盘.*当前云盘/ })).toHaveCount(0);
@@ -66,7 +80,15 @@ for (const [name, engine, viewport] of [
   const rhythm = page.getByRole("link", { name: "节奏练习", exact: true });
   await expect(rhythm).toHaveAttribute("href", primary + "/rhythm");
   const tools = page.locator(".workspace-tools");
-  await expect(tools).toHaveCSS("grid-template-columns", /^[\d.]+px [\d.]+px$/);
+  const pitch = page.getByRole("link", { name: "音高仪", exact: true });
+  const toolRowY = (await challenge.boundingBox()).y;
+  expect((await rhythm.boundingBox()).y).toBe(toolRowY);
+  if (tablet) {
+    expect((await pitch.boundingBox()).y).toBe(toolRowY);
+    expect(await edges(tools)).toEqual(workspaceEdges);
+  } else {
+    expect((await pitch.boundingBox()).y).toBeGreaterThan(toolRowY);
+  }
   const { y, height } = await tools.boundingBox();
   expect(Math.abs(y + height / 2 - (await navigation.boundingBox()).y / 2)).toBeLessThan(2);
   await challenge.click();
@@ -88,6 +110,7 @@ for (const [name, engine, viewport] of [
   await expect(settings.getByRole("link", { name: "使用手册" })).toHaveAttribute("href", "/help");
   await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
   await expect(settings.getByRole("link", { name: "视唱练习", exact: true })).toHaveCount(0);
+  if (tablet) expect(await edges(page.locator(".workspace-settings"))).toEqual(workspaceEdges);
   await tab("文件").click();
   await expect(page.getByRole("searchbox")).toHaveValue("排练曲目");
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
@@ -102,5 +125,12 @@ for (const [name, engine, viewport] of [
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools?experience=1");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
   await expect(challenge).toHaveCount(0);
+  if (tablet) {
+    expect(await edges(pitch)).toEqual(workspaceEdges);
+    await page.goto(app.origin + "/mine");
+    await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();
+    await expect(drive).toHaveCount(0);
+    expect(await edges(settings)).toEqual(workspaceEdges);
+  }
   expect(new Set(requestLog.filter(pathname => pathname.endsWith("/sight-singing/questions")))).toEqual(new Set([`/api${primary}/sight-singing/questions`]));
 });

@@ -35,12 +35,11 @@
 .installed-entry-actions > a { display: flex; align-items: center; justify-content: center; text-align: center; }
 .installed-entry-actions > .secondary-button { text-decoration: none; }
 
-.drive-home-main { width: min(calc(100% - 2rem), 72rem); margin: .75rem auto 0; }
+.drive-home-page .drive-home-main { margin-block-start: .75rem; padding: 0; }
 .drive-home-announcement {
   display: flex;
   align-items: center;
   gap: .875rem;
-  max-width: 42rem;
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: .875rem;

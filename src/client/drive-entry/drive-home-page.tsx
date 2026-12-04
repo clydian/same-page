@@ -61,7 +61,7 @@ function DriveHome({ choirId, identity }: { choirId: string; identity: Applicati
         </span>}
       </div>
     </header>
-    <main className="drive-home-main" aria-label={common("home")}>
+    <main className="page-shell drive-home-main" aria-label={common("home")}>
       <section className="drive-home-announcement">
         <span className="drive-home-announcement-icon" aria-hidden="true"><Megaphone size={19} /></span>
         <div>
