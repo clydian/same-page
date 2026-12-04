@@ -565,14 +565,17 @@ it("keeps a single exit while the PDF never settles", async () => {
           releaseRevalidation = resolve;
         }),
     );
-    void syncReader(localWorkspace).catch(() => undefined);
+    const revalidation = syncReader(localWorkspace, { fresh: true });
     await waitFor(() => {
       const syncCalls = vi.mocked(fetch).mock.calls.filter(([input]) =>
         String(input).includes("/scores/score-1/sync?"),
       );
       expect(syncCalls).toHaveLength(2);
     });
-    await act(async () => releaseRevalidation(activeSyncResponse()));
+    await act(async () => {
+      releaseRevalidation(activeSyncResponse());
+      await revalidation;
+    });
     expect(loadPdfDocument).toHaveBeenCalledTimes(loadCount);
     expect(screen.getByLabelText("翻页阅读")).toBeInTheDocument();
     expect(screen.queryByLabelText("正在加载乐谱")).not.toBeInTheDocument();
@@ -1544,13 +1547,14 @@ it("keeps a single exit while the PDF never settles", async () => {
     fireEvent.click(screen.getByRole("button", { name: "查看" }));
     const comparison = await screen.findByRole("dialog", { name: "比较冲突笔记" });
     expect(within(comparison).getByRole("button", { name: "本机修改 · 第 2 页" })).toBeInTheDocument();
-    expect(within(comparison).getByText("Ensemble")).toBeInTheDocument();
+    expect(await within(comparison).findByText("Ensemble")).toBeInTheDocument();
     expect(within(comparison).getByRole("button", { name: "第二页力度轻一些" })).toBeInTheDocument();
     expect(within(comparison).getByRole("button", { name: "确认选择" })).toBeDisabled();
     fireEvent.click(within(comparison).getByRole("button", { name: "关闭笔记比较" }));
 
     await toggleChrome();
     const edit = await screen.findByRole("button", { name: "编辑" });
+    await waitFor(() => expect(edit).toHaveAttribute("data-state", "ready"));
     fireEvent.click(edit);
     await screen.findByRole("button", { name: "完成编辑" });
     expect(screen.queryByLabelText("本机笔记冲突")).not.toBeInTheDocument();

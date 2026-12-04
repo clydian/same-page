@@ -38,6 +38,35 @@ it("uses the returned cursor and visible layer set for the next page", async () 
   expect(second.searchParams.get("cursor")).toBe("500");
   expect(JSON.parse(second.searchParams.get("layerIds")!)).toEqual([layer.id]);
 });
+it.each([503, 403])("handles a later annotation page returning %s after the score opens", async status => {
+  let releaseNextPage!: (response: Response) => void;
+  const nextPage = new Promise<Response>(resolve => { releaseNextPage = resolve; });
+  let reads = 0;
+  vi.mocked(fetch).mockImplementation(async input => {
+    if (!String(input).includes("/sync?")) return response();
+    return ++reads === 1 ? response(500, true) : reads === 2 ? nextPage : response(501);
+  });
+  const view = renderHook(() => useReaderSession(workspace, "reader", "session"));
+  try {
+    await waitFor(() => {
+      expect(reads).toBe(2);
+      expect(view.result.current.snapshot.document).not.toBeNull();
+      expect(view.result.current.snapshot.capability).toBe("preparing");
+    });
+    const document = view.result.current.snapshot.document;
+    await act(async () => releaseNextPage(new Response(null, { status })));
+    await waitFor(() => expect(view.result.current.snapshot.capability).toBe("failed"));
+    if (status === 403) {
+      expect(view.result.current.snapshot.accessDenied).toBe(true);
+      expect(view.result.current.snapshot.document).toBeNull();
+    } else {
+      expect(view.result.current.snapshot.document).toBe(document);
+      await act(async () => view.result.current.retryLayers());
+      await waitFor(() => expect(view.result.current.snapshot.capability).toBe("ready"));
+      expect(view.result.current.snapshot.document).toBe(document);
+    }
+  } finally { view.unmount(); }
+});
 it("does not apply a response from a previous owner session after an identity round trip", async () => {
   let release!: () => void;
   vi.mocked(fetch).mockImplementation(async () => { await new Promise<void>(resolve => { release = resolve; }); return response(); });

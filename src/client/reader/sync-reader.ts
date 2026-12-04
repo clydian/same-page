@@ -1,4 +1,5 @@
 import { readerSyncResponseSchema, type ReaderSyncResponse } from "../../shared/reader-sync";
+import type { ScoreSummary } from "../../shared/scores";
 import { applyPulledAnnotations, removeCachedPublications } from "../annotations/annotation-state";
 import { applyLayerCapabilities, syncAnnotations, withScoreSyncLock } from "../annotations/sync";
 import { DiagnosticResponseError, diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
@@ -15,18 +16,20 @@ export class ReaderSyncError extends Error {
   constructor(readonly status: number) { super("reader_sync_failed"); }
 }
 type ReaderSyncState = ReaderSyncResponse | { state: "experience-required" | "permission-denied" | "missing" | "network-unavailable" | "service-unavailable" };
-type Listener = (result: ReaderSyncState) => void | Promise<void>;
-const listeners = new Map<string, Set<(result: ReaderSyncState, workspace: LocalWorkspace) => Promise<void>>>();
+type ReaderSyncEvent = ReaderSyncState | { state: "score-confirmed"; score: ScoreSummary };
+const listeners = new Map<string, Set<(result: ReaderSyncEvent, workspace: LocalWorkspace) => Promise<void>>>();
 const tasks = new Map<string, { promise: Promise<ReaderSyncResponse>; controller: AbortController; observers: number }>();
 const keyFor = (workspace: LocalWorkspace) => JSON.stringify([workspace.scopeKey, workspace.sessionEpoch]);
-export function subscribeReaderSync(workspace: LocalWorkspace, listener: Listener) {
+export function subscribeReaderSync(workspace: LocalWorkspace, listener: (result: ReaderSyncState) => void | Promise<void>, onScoreConfirmed?: (score: ScoreSummary) => void | Promise<void>) {
   const identity = captureLocalWorkspaceSession(workspace);
   void identity.catch(() => undefined);
   const key = workspace.scopeKey, set = listeners.get(key) ?? new Set();
   let active = true;
-  const notify = async (result: ReaderSyncState, source: LocalWorkspace) => {
+  const notify = async (result: ReaderSyncEvent, source: LocalWorkspace) => {
     const captured = await identity;
-    if (active && captured.sessionEpoch === source.sessionEpoch) await listener(result);
+    if (!active || captured.sessionEpoch !== source.sessionEpoch) return;
+    if (result.state === "score-confirmed") await onScoreConfirmed?.(result.score);
+    else await listener(result);
   };
   set.add(notify); listeners.set(key, set);
   return () => { active = false; set.delete(notify); if (!set.size) listeners.delete(key); };
@@ -51,9 +54,9 @@ export async function syncReader(workspace: LocalWorkspace, options: { signal?: 
       let pushError: unknown;
       try { if (pending) await syncAnnotations(workspace, { pull: false, signal }); } catch (error) { pushError = error; }
       signal.throwIfAborted();
-      const notify = (result: ReaderSyncState) => Promise.all([...listeners.get(workspace.scopeKey) ?? []].map(listener => listener(result, workspace)));
+      const notify = (result: ReaderSyncEvent) => Promise.all([...listeners.get(workspace.scopeKey) ?? []].map(listener => listener(result, workspace)));
       let result: ReaderSyncResponse | undefined;
-      try { result = await withScoreSyncLock(workspace, locked => read(locked, signal), { signal }); }
+      try { result = await withScoreSyncLock(workspace, locked => read(locked, signal, score => notify({ state: "score-confirmed", score })), { signal }); }
       catch (error) {
         await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
         await notify({ state: error instanceof ReaderExperienceRequiredError ? "experience-required" : error instanceof ReaderSyncError
@@ -79,9 +82,10 @@ export async function syncReader(workspace: LocalWorkspace, options: { signal?: 
   finally { if (--observed.observers === 0) observed.controller.abort(); }
 }
 
-async function read(workspace: LocalWorkspace, signal: AbortSignal): Promise<ReaderSyncResponse> {
+async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore: (score: ScoreSummary) => Promise<unknown>): Promise<ReaderSyncResponse> {
   const checkpoint = await localDatabase.annotationSyncCursors.get(workspace.scopeKey);
   let cursor = checkpoint?.cursor ?? 0, layerIds = checkpoint?.layerIds ?? [];
+  let confirmedVersion: string | undefined;
   const base = `/api/choirs/${encodeURIComponent(workspace.choirId)}/scores/${encodeURIComponent(workspace.scoreId)}/sync`;
   while (true) {
     const preferenceVersion = await readingPreferenceVersion(workspace);
@@ -97,6 +101,13 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal): Promise<Rea
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (result.state === "active" && result.experience && !workspace.ownerKey.startsWith("experience:")) throw new ReaderExperienceRequiredError();
     if (result.state === "trashed") { await removeCachedPublications(workspace); return result; }
+    // The PDF can use this authorization and version while annotation pages are
+    // still being applied. Sync consumers still receive only the settled result.
+    if (confirmedVersion !== result.score.currentVersion.id) {
+      confirmedVersion = result.score.currentVersion.id;
+      await confirmScore(result.score);
+      signal.throwIfAborted();
+    }
     await applyLayerCapabilities(workspace, result.layers, preferenceVersion, signal);
     const previousLayerIds = layerIds;
     layerIds = result.layers.layers.map(layer => layer.id).sort();

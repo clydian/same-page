@@ -187,7 +187,9 @@ export class ReaderSession {
       this.resolveFailure();
       this.prepareAutomaticOfflineCopy();
     });
-    this.unsubscribeSync = subscribeReaderSync(this.workspace, result => this.applyCloud(result));
+    this.unsubscribeSync = subscribeReaderSync(this.workspace, result => this.applyCloud(result), score => {
+      if (this.state.cloudState === "checking" && this.source?.kind !== "offline") return this.applyCloud({ state: "active", score });
+    });
     if (navigator.onLine) void this.refresh();
     else void this.applyCloud({ state: "network-unavailable" });
   }
@@ -241,6 +243,17 @@ export class ReaderSession {
         : error instanceof DiagnosticResponseError ? "service-unavailable" : "network-unavailable" });
     }
   }
+  private discardCloudDisplay() {
+    if (this.source?.kind !== "cloud") return;
+    this.generation++;
+    this.lease?.release();
+    this.retained?.lease?.release();
+    this.lease = null;
+    this.retained = null;
+    this.source = null;
+    this.displayPrepared = false;
+    this.publish({ document: null, status: "loading" });
+  }
   private async applyCloud(lookup: CloudLookup | ReaderSyncResponse | { state: "experience-required" }) {
     const sequence = ++this.lookupSequence;
     if (!await this.current() || sequence < this.appliedLookup) return;
@@ -249,14 +262,25 @@ export class ReaderSession {
       return;
     }
     const unavailable = lookup.state === "network-unavailable" || lookup.state === "service-unavailable";
+    const scoreConfirmedWhileSyncing = this.lookup?.state === "active" && !("layers" in this.lookup);
+    if (unavailable && scoreConfirmedWhileSyncing) {
+      this.publish({ cloudState: "unavailable", capability: "failed" });
+      return;
+    }
     if (!unavailable) this.appliedLookup = sequence;
     this.cloudSettled = true;
     this.lookup = lookup;
     if (lookup.state === "active") {
-      if (this.confirmedVersion !== lookup.score.currentVersion.id) this.releasePreparation();
+      if (this.confirmedVersion !== lookup.score.currentVersion.id) {
+        this.releasePreparation();
+        if (scoreConfirmedWhileSyncing && this.source?.kind === "cloud") {
+          this.discardCloudDisplay();
+          this.armDeadline();
+        }
+      }
       this.confirmedVersion = lookup.score.currentVersion.id;
       rememberReaderScore(this.identity, lookup.score);
-      this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, cloudState: "active", ...(this.pdfFailed ? {} : { error: null }) });
+      this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, ...("layers" in lookup ? { cloudState: "active" as const } : {}), ...(this.pdfFailed ? {} : { error: null }) });
       if (this.state.document && this.opening.getSnapshot().phase === "score") this.loadingPhase("page");
       const confirmation = confirmReaderDocumentVersion({ ...this.workspace, sourceKind: "cloud", versionId: this.confirmedVersion });
       markLoadingJourneyMilestone("open-score", `pdf-score-confirmed:${confirmation}`);
@@ -277,6 +301,7 @@ export class ReaderSession {
         this.confirmedVersion = null;
         forgetReaderScore(this.identity, this.workspace.choirId, this.workspace.scoreId);
         invalidateReaderDocument({ ...this.workspace, sourceKind: "cloud" });
+        if (scoreConfirmedWhileSyncing) this.discardCloudDisplay();
       }
       this.publish({ cloudState: lookup.state === "trashed" ? "trashed" : "unavailable", ...(lookup.state === "trashed" ? { capability: "trashed" as const } : {}) });
       if (this.localMatches()) void this.openOffline(this.state.offline!);
