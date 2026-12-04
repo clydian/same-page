@@ -73,7 +73,7 @@ it.each(["drive denial", "attachment denial", "library attachment denial", "owne
 
 it("keeps offline attachment rows quiet and gives feedback only after clicking", () => {
   const open = vi.fn();
-  render(<AttachmentRows score={score} choirId="drive" items={[audio, { ...audio, id: "link", kind: "link", name: "参考网页", url: "https://example.test" }]} available={false} canModify={false} canTrash={false} onSelect={open} />);
+  render(<AttachmentRows score={score} choirId="drive" rows={[audio, { ...audio, id: "link", kind: "link", name: "参考网页", url: "https://example.test" }]} available={false} canModify={false} canTrash={false} onSelect={open} />);
   expect(screen.queryByText("连接网络后可打开此附件。")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "示范.mp3" }));
   expect(screen.getByRole("status")).toHaveTextContent("连接网络后可打开此附件。");

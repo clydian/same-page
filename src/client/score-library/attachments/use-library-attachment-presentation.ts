@@ -1,4 +1,5 @@
 import type { ScoreSummary } from '../../../shared/scores';
+import type { ScoreAttachment } from '../../../shared/attachments';
 import { visibleAttachmentCount } from '../../../shared/scores';
 import { useLibraryAttachments } from './use-library-attachments';
 
@@ -8,11 +9,22 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
   const requested = scores.filter(score => expanded.has(score.id) || score.hasGeneratedXml === undefined);
   const metadata = useLibraryAttachments(choirId, requested, active, generation, owner);
   return {
-    ...metadata,
+    retry: metadata.retry,
     forScore(score: ScoreSummary) {
-      if (metadata.statusFor(score.id) !== 'ready') return { count: visibleAttachmentCount(score), hasGeneratedXml: score.hasGeneratedXml ?? false };
-      const items = metadata.items.filter(item => item.scoreId === score.id && !item.trashExpiresAt);
-      return { count: items.filter(item => item.source !== 'generated').length, hasGeneratedXml: items.some(item => item.source === 'generated') };
+      const status = metadata.statusFor(score.id);
+      const rows: ScoreAttachment[] = [];
+      if (status !== 'ready') return { status, rows, count: visibleAttachmentCount(score), hasGeneratedXml: score.hasGeneratedXml ?? false };
+      let count = 0;
+      let hasGeneratedXml = false;
+      for (const item of metadata.itemsFor(score.id)) {
+        if (item.source === 'generated') {
+          if (!item.trashExpiresAt) hasGeneratedXml = true;
+        } else {
+          rows.push(item);
+          if (!item.trashExpiresAt) count++;
+        }
+      }
+      return { status, rows, count, hasGeneratedXml };
     },
   };
 }
