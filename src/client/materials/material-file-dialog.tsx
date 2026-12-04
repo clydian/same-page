@@ -9,6 +9,7 @@ import AudioPreview from "../score-library/attachments/audio-preview";
 import "../score-library/attachments/attachments.css";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
+import { MaterialImagePreview } from "./material-image-preview";
 import { materialFileFormat } from "./material-file-format";
 import { requestMaterial } from "./materials-api";
 
@@ -48,7 +49,9 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   }, [canPreview, contentType, isDocument, path]);
 
   const cannotPreview = !canPreview || failed;
-  const size = !cannotPreview && (isDocument || kind === "pdf" || kind === "image") ? "tall" : "compact";
+  const size = cannotPreview ? "compact"
+    : kind === "image" ? "fullscreen"
+    : isDocument || kind === "pdf" ? "tall" : "compact";
   const downloadLabel = t("attachmentListDownload");
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
@@ -62,9 +65,7 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   let preview = unavailable;
   if (!cannotPreview) {
     if (content === undefined) preview = loading;
-    else if (kind === "image") preview = <div className="material-file-image">
-      <img src={content} alt={entry.name} onError={reportFailure} />
-    </div>;
+    else if (kind === "image") preview = <MaterialImagePreview url={content} name={entry.name} onError={reportFailure} />;
     else if (kind === "audio") preview = <AudioPreview url={content} sizeBytes={entry.sizeBytes} label={entry.name} onError={reportFailure} />;
     else if (kind === "text") preview = <p className="material-text material-file-text">{content}</p>;
     else if (kind === "markdown") preview = <AttachmentModule load={loadMarkdown} props={{ text: content }}
@@ -74,9 +75,10 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   }
 
   return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview &&
-    <a className="icon-button material-file-download" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
+    <a className="icon-button material-file-action" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
       <Download size={20} aria-hidden="true" />
-    </a>}>
+    </a>
+  }>
     <div className="material-file-preview">{preview}</div>
   </LibraryTaskDialog>;
 }

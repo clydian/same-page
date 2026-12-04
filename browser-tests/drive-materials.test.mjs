@@ -247,8 +247,35 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const image = Buffer.from(imageData, "base64");
   await upload("舞台座位图.PNG", "image/png", image);
   await openFile("舞台座位图.PNG");
+  await expect(dialog()).toHaveClass(/library-task-dialog--fullscreen/);
   await expect.poll(() => dialog().getByRole("img", { name: "舞台座位图.PNG" }).evaluate(img => img.naturalHeight)).toBe(30);
   await checkDownload("舞台座位图.PNG", image);
+  const imageViewport = dialog().locator(".material-image-viewport");
+  await expect(imageViewport).toHaveCSS("touch-action", "none");
+  await expect(imageViewport).not.toHaveAttribute("data-zoomed", "true");
+  const pageScale = await page.evaluate(() => visualViewport.scale);
+  const box = await imageViewport.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await context.newCDPSession(page);
+  const touchPoints = gap => [{ x: x - gap, y, id: 1 }, { x: x + gap, y, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: touchPoints(32) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: touchPoints(78) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(imageViewport).toHaveAttribute("data-zoomed", "true");
+  await button("适合页面").press("Enter");
+  await expect(imageViewport).not.toHaveAttribute("data-zoomed", "true");
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  assert.equal(await page.evaluate(() => visualViewport.scale), pageScale);
+  await cdp.detach();
+
+  const damagedImage = Buffer.from("Invalid PNG bytes");
+  await upload("损坏的图片.png", "image/png", damagedImage);
+  await openFile("损坏的图片.png");
+  await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
+  await expect(dialog()).toHaveClass(/library-task-dialog--compact/);
+  await checkDownload("损坏的图片.png", damagedImage, ".material-file-unavailable");
   await button("关闭").click();
 
   const audioBytes = await readFile(new URL("./fixtures/practice-tone.mp3", import.meta.url));

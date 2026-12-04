@@ -152,25 +152,44 @@
   display: flex;
   flex-direction: column;
 }
-.library-task-dialog--tall .material-file-preview { height: 100%; }
+.library-task-dialog--tall .material-file-preview,
+.library-task-dialog--fullscreen .material-file-preview { height: 100%; }
 .material-file-preview .attachment-pdf { flex: 1; height: auto; min-height: 0; }
 .material-file-preview .attachment-prose { padding-inline: .125rem; }
 .material-file-text { margin-block: .5rem 0; }
 .material-file-image {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.material-image-viewport {
   position: relative;
   flex: 1;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: .75rem;
   background: var(--canvas);
+  touch-action: none;
+  user-select: none;
 }
-.material-file-image img {
+.material-image-viewport[data-zoomed] { cursor: grab; }
+.material-image-viewport[data-zoomed]:active { cursor: grabbing; }
+.material-image-viewport:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -3px;
+}
+.material-image-viewport img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
+  pointer-events: none;
 }
+.material-image-controls { display: flex; justify-content: center; gap: .5rem; padding-top: .5rem; }
+.material-image-controls > .icon-button { width: 44px; height: 44px; }
+.material-image-controls > .icon-button:disabled { opacity: .35; }
 .material-file-unavailable {
   display: grid;
   min-height: 11rem;
@@ -191,14 +210,14 @@
 }
 .material-file-unavailable p { margin: .3rem 0 0; }
 .material-file-unavailable small { color: var(--muted); }
-.material-file-download.icon-button {
+.material-file-action.icon-button {
   width: 44px;
   height: 44px;
   margin-block: -2px;
   color: var(--muted);
   background: transparent;
 }
-.material-file-download:is(:hover, :focus-visible) { color: var(--brand); background: var(--brand-soft); }
+.material-file-action:is(:hover, :focus-visible) { color: var(--brand); background: var(--brand-soft); }
 .material-file-download-fallback {
   display: inline-flex;
   align-items: center;
