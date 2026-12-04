@@ -17,7 +17,7 @@ import { hasManagement, type Operation } from "../../shared/drive-permissions";
 import { BackButton } from "../navigation/back-button";
 import { PreparedScoreLink } from "../score-library/prepared-score-link";
 import { useNetworkStatus } from "../platform/use-network-status";
-import { rememberLastDrive, forgetLastDrive } from "../score-library/last-drive";
+import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
 import { FileMusic, LoaderCircle } from "lucide-react";
@@ -159,11 +159,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     if (attachmentSelection) setAttachmentSelection(null);
   }
 
-  useEffect(() => {
-    if (!userId) return;
-    if (access.kind === "opened" && !access.choir.isPreviewEntry && (access.isMember || access.rememberedMembership)) rememberLastDrive(userId, choirId);
-    if (access.kind === "denied" || access.kind === "not-found" || (access.kind === "opened" && access.retained)) forgetLastDrive(userId, choirId);
-  }, [access, userId, choirId]);
+  useRememberOpenedDrive(userId, choirId, access);
 
   useEffect(() => {
     if (!isLoadingJourneyActive("exit-score")) {

@@ -22,7 +22,7 @@ import { HomePage } from "./routes/home-page";
 import { NotFoundPage } from "./routes/not-found-page";
 
 const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
-const DriveSelectionPage = lazy(() => import("./drive-entry/drive-selection-page"));
+const DriveHomePage = lazy(() => import("./drive-entry/drive-home-page"));
 const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
 const HelpPage = lazy(() => import("./routes/help-page"));
@@ -75,7 +75,7 @@ export function AppRoutes() {
             <Route path="/admin/scores/:scoreId" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/" element={<RouteContent><HomePage startup={startup} /></RouteContent>} />
             <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
-            <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveSelectionPage /></RouteContent>} />
+            <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
             {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
               key={`${scope}/${page}`} path={`${scope}/${page}`}
               element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}

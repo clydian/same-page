@@ -30,7 +30,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         await route.fulfill(fixture.resolve({ pathname, method: request.method(), identity: "admin", cookie: "" }));
       });
       await page.goto(`${app.origin}/choirs/visual-choir`);
-      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
       await page.getByRole("link", { name: "云盘设置" }).click();
       await page.getByRole("link", { name: "基本信息", exact: true }).waitFor();
       for (let i = 0; i < 2; i++) {
@@ -50,7 +50,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.equal(counts["/api/choirs/visual-choir/usage"], 1, JSON.stringify(usageRequests));
       assert.equal(counts["/api/choirs/visual-choir/memberships"] ?? 0, 0);
       await page.getByRole("button", { name: "返回", exact: true }).click();
-      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true })).toHaveAttribute("aria-current", "page");
       await page.clock.setFixedTime(new Date("2026-09-10T00:01:01Z"));
       await page.evaluate(() => { window.dispatchEvent(new Event("focus")); window.dispatchEvent(new Event("online")); });
       await expect.poll(() => counts["/api/choirs/visual-choir/bootstrap"]).toBe(2);

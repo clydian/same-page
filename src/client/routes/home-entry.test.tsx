@@ -312,6 +312,12 @@ it("keeps the confirmed picker through a transient reconnection failure", async 
 });
 
 
+async function openDrivePicker() {
+  const trigger = await screen.findByRole("button", { name: /^切换云盘/ });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  fireEvent.click(trigger);
+}
+
 it("joins from the drive page and can repeat admission to the current drive", async () => {
   const original = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation((input, init) => {
@@ -323,7 +329,8 @@ it("joins from the drive page and can repeat admission to the current drive", as
   render(tree(["/choirs/one"]));
   await screen.findByRole("heading", { name: /^云盘 one/ });
   for (let attempt = 0; attempt < 2; attempt++) {
-    fireEvent.click(await screen.findByRole("link", { name: "云盘" }));
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+    await openDrivePicker();
     fireEvent.click(await screen.findByRole("button", { name: "加入新云盘" }));
     expectPath("/choirs/one/drives");
     fireEvent.change(await screen.findByLabelText("邀请码"), { target: { value: "ABCDEFGH" } });
@@ -340,7 +347,8 @@ it("creates from the drive page and navigates only after its dialog closes", asy
     ? Promise.resolve(Response.json({ choirId: "new-drive" }, { status: 201 })) : original(input, init));
   render(tree(["/choirs/one"]));
   await screen.findByRole("heading", { name: /^云盘 one/ });
-  fireEvent.click(await screen.findByRole("link", { name: "云盘" }));
+  fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+  await openDrivePicker();
   fireEvent.click(await screen.findByRole("button", { name: "创建云盘" }));
   expectPath("/choirs/one/drives");
   fireEvent.change(screen.getByLabelText("云盘名称"), { target: { value: "新云盘" } });
@@ -356,11 +364,13 @@ it("keeps the active guest credential when cancelling an untouched inline invita
   session(null);
   render(tree(["/choirs/one"]));
   await screen.findByRole("heading", { name: /^云盘 one/ });
-  fireEvent.click(await screen.findByRole("link", { name: "云盘" }));
+  fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+  await openDrivePicker();
   fireEvent.click(await screen.findByRole("button", { name: "进入其他云盘" }));
   await screen.findByRole("dialog", { name: "进入云盘" });
   fireEvent.click(screen.getByRole("button", { name: "返回切换云盘" }));
-  await screen.findByRole("heading", { name: "云盘" });
+  await screen.findByRole("dialog", { name: "切换云盘" });
+  fireEvent.click(await screen.findByRole("button", { name: "关闭云盘选择" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expectPath("/choirs/one/drives");
   expect(fetch).not.toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({ method: "DELETE" }));
@@ -382,23 +392,27 @@ it.each(["success", "denied"])("preserves the guest credential after %s admissio
     return original(input, init);
   });
   render(tree(["/choirs/one"]));
-  fireEvent.click(await screen.findByRole("link", { name: "云盘" }));
+  fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+  await openDrivePicker();
   fireEvent.click(await screen.findByRole("button", { name: "进入其他云盘" }));
   fireEvent.change(await screen.findByLabelText("邀请码"), { target: { value: "ABCDEFGH" } });
   fireEvent.click(screen.getByRole("button", { name: "进入" }));
   if (outcome === "denied") {
     await screen.findByRole("alert");
     fireEvent.click(screen.getByRole("button", { name: "返回切换云盘" }));
-    await screen.findByRole("heading", { name: "云盘" });
+    await screen.findByRole("dialog", { name: "切换云盘" });
+    fireEvent.click(await screen.findByRole("button", { name: "关闭云盘选择" }));
   }
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   if (outcome === "success") {
     await waitFor(() => expectPath("/choirs/one"));
-    fireEvent.click(await screen.findByRole("link", { name: "云盘" }));
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
   }
+  await openDrivePicker();
   fireEvent.click(await screen.findByRole("button", { name: "进入其他云盘" }));
   fireEvent.click(await screen.findByRole("button", { name: "返回切换云盘" }));
-  await screen.findByRole("heading", { name: "云盘" });
+  await screen.findByRole("dialog", { name: "切换云盘" });
+  fireEvent.click(await screen.findByRole("button", { name: "关闭云盘选择" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(fetch).not.toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({ method: "DELETE" }));
   expectPath("/choirs/one/drives");

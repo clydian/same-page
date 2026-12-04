@@ -22,14 +22,13 @@ export function RouteContent({ children, showHeader = true }: { children: ReactN
 function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
-  const library = useMessages("library");
   const { pathname, state } = useLocation();
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
-  const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "drives" : undefined;
+  const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
   if (!failed && drive && pathname === `/choirs/${drive}`) return <DrivePage choirId={drive} />;
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
-  const title = tab === "drives" ? library("drive") : tab ? t(tab)
+  const title = tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
     : pathname.endsWith("/preferences") ? t("readingPreferences")

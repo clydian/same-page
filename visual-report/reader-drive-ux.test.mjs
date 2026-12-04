@@ -32,8 +32,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(
   });
   await page.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await page.goto(`${app.origin}/choirs/visual-choir`);
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
-  const picker = page.locator(".drive-selection-page main");
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
+  await page.getByRole("button", { name: /^切换云盘/ }).click();
+  const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
   const create = picker.getByRole('button', { name: '创建云盘', exact: true });
   const before = await create.boundingBox();
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
@@ -45,6 +46,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(
   await page.getByRole('dialog', { name: '创建云盘', exact: true }).getByRole('button', { name: '取消', exact: true }).click();
   await expect(picker).toBeVisible();
   await expect(create).toBeFocused();
+  await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
   const row = await picker.getByRole('link', { name: /示例云盘/ }).boundingBox();
   expect(row.height).toBeGreaterThanOrEqual(72);
   await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);

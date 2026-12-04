@@ -45,7 +45,8 @@ export function registerJoinKeyboardTests(cases) {
           });
           await page.evaluate(() => scrollTo(0, 350));
           await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
-          await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+          await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
+          await page.getByRole("button", { name: /^切换云盘/ }).click();
           await page.getByRole("button", { name: "加入新云盘", exact: true }).click();
         }
         const input = page.getByRole("textbox", { name: "邀请码", exact: true });
@@ -99,9 +100,11 @@ export function registerJoinKeyboardTests(cases) {
         await expect.poll(() => page.locator(selector).evaluate((element, key) => element.style.getPropertyValue(key), property)).toBe(inline ? "0px" : `${height}px`);
         if (entry === "library") {
           await page.getByRole("button", { name: "返回切换云盘", exact: true }).click();
+          await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
           await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true }).click();
           await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
-          await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+          await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
+          await page.getByRole("button", { name: /^切换云盘/ }).click();
           await page.getByRole("button", { name: "加入新云盘", exact: true }).click();
           await input.focus();
           await input.pressSequentially("EFGH");

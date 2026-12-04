@@ -43,7 +43,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
       const boxes = await Promise.all([
         page.getByRole("searchbox", { name: /搜索.*中的乐谱/ }),
         page.getByRole("button", { name: /^按.*排序/ }),
-        page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }),
+        page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }),
         page.getByRole("link", { name: "我的" }),
       ].map(control => control.boundingBox()));
       assert.ok(boxes.every(box => box && box.width > 0 && box.height > 0 && box.x >= 0 && box.x + box.width <= width), `${width}: library controls are reachable ${JSON.stringify(boxes)}`);

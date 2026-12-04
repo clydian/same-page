@@ -46,9 +46,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.goto("data:text/html,<h1>Previous document</h1>");
       await page.goto(`${app.origin}/choirs/visual-choir`);
       await page.getByRole("link", { name: "我的" }).waitFor();
-      await tab(page, "云盘").click();
+      await tab(page, "首页").click();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      await page.getByRole("button", { name: /^切换云盘/ }).click();
+      await expect(page.getByRole("dialog", { name: "切换云盘", exact: true })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole("dialog", { name: "切换云盘", exact: true })).toBeHidden();
+      await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeFocused();
       await page.goBack();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
@@ -74,8 +79,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(trigger).toHaveAttribute("aria-current", "page");
       await page.goBack();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
-      await tab(page, "云盘").click();
-      await expect(page.getByRole("link", { name: /示例云盘.*拥有者/ })).toBeVisible();
+      await tab(page, "首页").click();
+      await page.getByRole("button", { name: /^切换云盘/ }).click();
+      await expect(page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("link", { name: /示例云盘.*拥有者/ })).toBeVisible();
+      await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
       await tab(page, "文件").click();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       await trigger.click();
@@ -90,13 +97,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     });
     await scenario("drive-tab-and-admission-keyboard-focus", async page => {
       await page.goto(`${app.origin}/choirs/visual-choir`);
-      await tab(page, "云盘").press("Enter");
-      const join = page.getByRole("button", { name: "加入新云盘", exact: true });
+      await tab(page, "首页").press("Enter");
+      const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
+      await switchDrive.press("Enter");
+      const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
+      const join = picker.getByRole("button", { name: "加入新云盘", exact: true });
       await join.press("Enter");
       await expect(page.getByRole("dialog", { name: "加入新云盘", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(picker).toBeVisible();
       await expect(join).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(switchDrive).toBeFocused();
     });
     await scenario("scroll-upload", async page => {
       await page.goto(`${app.origin}/choirs/visual-choir`);

@@ -56,10 +56,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.getByRole("searchbox").fill("秋日");
     await page.evaluate(() => scrollTo(0, 350));
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
-    await tab(page, "云盘").click();
-    const picker = page.locator(".drive-selection-page main");
-    await expect(picker.getByRole("link", { name: /周末排练云盘/ })).toBeVisible();
-    await expect(picker.getByText("不应列出的公开体验")).toHaveCount(0);
+    await tab(page, "首页").click();
+    const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
+    const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
     // Check each dismissal behavior once, while exercising both admission
     // layouts and one complete close-and-restore cycle at each size.
     const cases = [
@@ -68,6 +67,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     ];
     for (const { width, height, flows } of cases) {
       await page.setViewportSize({ width, height });
+      await switchDrive.click();
+      await expect(picker.getByRole("link", { name: /周末排练云盘/ })).toBeVisible();
+      await expect(picker.getByText("不应列出的公开体验")).toHaveCount(0);
       for (const [action, dismissal] of flows) {
         const openAdmission = picker.getByRole("button", { name: action, exact: true });
         await openAdmission.click();
@@ -87,25 +89,34 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         await expect(picker).toBeVisible();
         await expect(openAdmission).toBeFocused();
       }
+      await picker.getByRole("button", { name: "关闭云盘选择", exact: true }).click();
+      await expect(switchDrive).toBeFocused();
       await tab(page, "文件").click();
       await expect(page.getByRole("searchbox")).toHaveValue("秋日");
       await expect.poll(() => page.evaluate(() => scrollY), { message: `${width}: preserve library position` }).toBe(350);
-      await tab(page, "云盘").click();
+      await tab(page, "首页").click();
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(picker).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await switchDrive.click();
+    await expect(picker).toBeVisible();
     await page.screenshot({ path: `artifacts/verification/issue-482/${name}-phone-switch.png` });
     await picker.getByRole("link", { name: /周末排练云盘/ }).click();
     await expect(page.getByRole("heading", { name: "周末排练云盘", exact: true })).toBeVisible();
+    await expect(page).toHaveURL(`${app.origin}/choirs/other-drive/drives`);
+    await expect(tab(page, "首页")).toHaveAttribute("aria-current", "page");
+    await tab(page, "文件").click();
     await expect(page.getByRole("searchbox")).toHaveValue("");
     await expect(page.getByRole("button", { name: "按名称排序，升序" })).toBeVisible();
-    await tab(page, "云盘").click();
+    await tab(page, "首页").click();
+    await switchDrive.click();
     await picker.getByRole("link", { name: /示例云盘/ }).click();
+    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
+    await tab(page, "文件").click();
     await expect(page.getByRole("searchbox")).toHaveValue("秋日");
     await expect(page.getByRole("button", { name: "按名称排序，降序" })).toBeVisible();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
-    await tab(page, "云盘").click();
+    await tab(page, "首页").click();
     await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("main").getByRole("navigation", { name: "云盘设置分类" })).toBeVisible();
@@ -136,12 +147,12 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     for (const width of [320, 680, 681, 834, 1112]) {
       await page.setViewportSize({ width, height: 1000 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${width}: no horizontal overflow`);
-      for (const control of [tab(page, "云盘"), tab(page, "文件"), page.getByRole("button", { name: /^按.*排序/ })]) {
+      for (const control of [tab(page, "首页"), tab(page, "文件"), page.getByRole("button", { name: /^按.*排序/ })]) {
         const box = await control.boundingBox(); assert.ok(box.width >= 44 && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
       }
     }
     await page.setViewportSize({ width: 834, height: 1112 });
-    await tab(page, "云盘").click();
+    await tab(page, "首页").click();
     await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     await expect(page.getByRole("main").getByRole("heading", { name: "基本信息", level: 2 })).toBeVisible();
     await page.getByRole("link", { name: "加入方式", exact: true }).click();
@@ -223,7 +234,7 @@ test("chromium: native downward touch refreshes only the library and cancelled g
   await expect(page.getByRole("button", { name: "按最近更新排序，最新在前" })).toBeVisible();
   assert.equal(await page.evaluate(() => window.__refreshDocumentMarker), "same-document");
   assert.equal(await page.evaluate(() => scrollY), 0);
-  await tab(page, "云盘").click();
+  await tab(page, "首页").click();
   await page.getByRole("link", { name: "云盘设置", exact: true }).click();
   await page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.style.overscrollBehaviorY), "", "Reader/settings retain their original document gesture policy");

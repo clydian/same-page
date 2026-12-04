@@ -62,7 +62,7 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
       setCreateOpen(open);
       if (!open && createRequested) void navigate("/drives", { replace: true });
     }} />}
-    {identity.localUserId && <BottomNavigation active="drives" />}
+    {identity.localUserId && <BottomNavigation active="home" />}
   </div>;
 }
 
@@ -83,12 +83,13 @@ function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {
   const missingLastDrive = location.state?.missingLastDrive === true || Boolean(lastDrive && membership.directory.data !== null && !membership.rows.some(row => row.choir.id === lastDrive && !row.unavailable));
   const available = membership.rows.filter(row => !row.unavailable);
   const target = missingLastDrive ? null : available.find(row => row.choir.id === lastDrive) ?? (available.length === 1 ? available[0] : null);
-  if (target && !admissionOpen && location.state?.driveDirectory !== true) return <Navigate to={`/choirs/${target.choir.id}`} replace />;
+  const openHome = location.state?.workspaceHome === true;
+  if (target && !admissionOpen) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}`} replace />;
   return <section className="drive-entry-chooser" aria-labelledby="drive-entry-title">
     <h1 id="drive-entry-title">{t("drive.choose")}</h1>
     <p className="drive-entry-copy">{t("drive.chooseHint")}</p>
     {missingLastDrive && <p className="drive-entry-notice" role="status">{t("drive.lastUnavailable")}</p>}
-    <MembershipDirectoryList membership={membership} localOnly={localOnly} replace />
+    <MembershipDirectoryList membership={membership} localOnly={localOnly} openHome={openHome} replace />
     <div className="drive-entry-actions"><Button className="text-button" isDisabled={!identity.authenticatedUserId} onPress={onJoin}><Plus size={16} aria-hidden="true" />{t("drive.join")}</Button>{create}</div>
   </section>;
 }

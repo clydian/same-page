@@ -33,7 +33,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await scenario("settings-return-and-member-filter", async (page, drive) => {
       await page.goto(drive);
       await page.getByRole("searchbox").fill("排练");
-      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
       await page.getByRole("link", { name: "云盘设置" }).click();
       await page.getByRole("link", { name: "成员与权限", exact: true }).click();
       await expect(page.getByRole("heading", { name: "成员与权限" })).toBeVisible();
@@ -56,12 +56,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
       await expect(page.getByRole("link", { name: "成员与权限", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "返回", exact: true }).click();
-      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true })).toHaveAttribute("aria-current", "page");
+      await page.getByRole("button", { name: /^切换云盘/ }).click();
       await page.getByRole("button", { name: "加入新云盘", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "加入新云盘", exact: true })).toBeVisible();
       await page.goBack();
       await expect(page.getByRole("dialog", { name: "加入新云盘", exact: true })).toBeHidden();
       await expect(page.getByRole("button", { name: "加入新云盘", exact: true })).toBeFocused();
+      await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
       await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true }).click();
       await expect(page.getByRole("searchbox")).toHaveValue("排练");
     });
