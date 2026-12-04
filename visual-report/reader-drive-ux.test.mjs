@@ -46,9 +46,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(
   await page.getByRole('dialog', { name: '创建云盘', exact: true }).getByRole('button', { name: '取消', exact: true }).click();
   await expect(picker).toBeVisible();
   await expect(create).toBeFocused();
-  await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
   const row = await picker.getByRole('link', { name: /示例云盘/ }).boundingBox();
   expect(row.height).toBeGreaterThanOrEqual(72);
+  await picker.getByRole('button', { name: '关闭云盘选择', exact: true }).click();
   await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
   await page.locator('[data-pdf-canvas-active]').first().waitFor();
   await page.locator('.page-reader__viewport').click();
