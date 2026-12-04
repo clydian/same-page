@@ -467,6 +467,24 @@ it('tries the backup when the successful response body breaks, then preserves it
   expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/bootstrap'))).toHaveLength(2);
 });
 
+it('keeps receiving a flowing body after the connection deadline has passed', async () => {
+  vi.useFakeTimers();
+  try {
+    let writer!: ReadableStreamDefaultController<Uint8Array>;
+    const send = vi.fn<typeof fetch>(async () => new Response(new ReadableStream({
+      start: controller => { writer = controller; },
+    })));
+    const reading = make(send).readText('/api/choirs/drive/bootstrap');
+    for (const chunk of ['{', '"ok"', ':', 'true}']) {
+      await vi.advanceTimersByTimeAsync(2600);
+      writer.enqueue(new TextEncoder().encode(chunk));
+    }
+    writer.close();
+    expect((await reading).body).toBe('{"ok":true}');
+    expect(send).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});
+
 it('tries the backup for failed upload verification before sending bytes', async () => {
   const send = vi.fn<typeof fetch>(async input => requestPath(input).pathname.includes('/direct/')
     ? new Response(null, { status: 502 })

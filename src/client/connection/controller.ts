@@ -1,4 +1,4 @@
-import { readAttempt, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
+import { readAttempt, readBody, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
 import { connectionPath, connectionRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
@@ -28,6 +28,7 @@ export interface ConnectionOptions {
 }
 const other = (route: ConnectionRoute): ConnectionRoute => route === "direct" ? "backup" : "direct";
 const entryVerificationMs = 3000;
+const readAttemptMs = 4000;
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
 const abortError = () => new DOMException("Connection identity changed", "AbortError");
 const routeFailure = (error: unknown) => networkFailure(error) ||
@@ -348,19 +349,19 @@ export class ConnectionController {
   async readText(path: string, init?: RequestInit) {
     let complete: { response: Response; body: string } | undefined;
     const response = await this.request(path, init, async (response, signal) => {
-      complete = { response, body: await untilAborted(response.text(), signal) };
+      complete = { response, body: new TextDecoder().decode(await readBody(response, signal, readAttemptMs)) };
     });
     return { response, body: complete?.response === response ? complete.body : undefined };
   }
 
-  private async request(input: RequestInfo | URL, init?: RequestInit, readBody?: (response: Response, signal: AbortSignal) => Promise<void>): Promise<Response> {
+  private async request(input: RequestInfo | URL, init?: RequestInit, consume?: (response: Response, signal: AbortSignal) => Promise<void>): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, this.options.pageOrigin);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const read = method === "GET" || method === "HEAD";
-    if (readBody && !read) throw new TypeError("connection_read_requires_get_or_head");
+    if (consume && !read) throw new TypeError("connection_read_requires_get_or_head");
     if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) {
       const response = await this.options.send(input, init);
-      if (readBody && response.ok) await readBody(response, init?.signal ?? new AbortController().signal);
+      if (consume && response.ok) await consume(response, init?.signal ?? new AbortController().signal);
       return response;
     }
     const admission = method === "POST" && url.pathname === "/api/guest/session";
@@ -397,7 +398,7 @@ export class ConnectionController {
       if (bounded) budget.signal.throwIfAborted();
       const chosen = choices[index];
       const attempt = new AbortController();
-      const attemptTimer = bounded ? setTimeout(() => attempt.abort(new DOMException("Connection timeout", "TimeoutError")), 4000) : undefined;
+      const attemptTimer = bounded ? setTimeout(() => attempt.abort(new DOMException("Connection timeout", "TimeoutError")), readAttemptMs) : undefined;
       const signal = bounded ? AbortSignal.any([budget.signal, attempt.signal, ...(callerSignal ? [callerSignal] : []), ...(admission ? [admissionSignal, this.preparationAbort.signal] : [])]) : callerSignal;
       const start = this.now();
       const token = this.beginAttempt(chosen);
@@ -428,12 +429,19 @@ export class ConnectionController {
         const sending = this.options.send(source, { ...init, headers, credentials: credentials === "omit" ? "omit" : "include", redirect: "error", ...(signal ? { signal } : {}) });
         let response = await (admission ? untilAborted(sending, signal!) : sending);
         if (admission && response.ok) response = await completeGuestAdmission(response, signal!);
-        if (readBody && response.ok) await readBody(response, signal!);
         // Reads bound connection setup, not an entire 20 MB file transfer.
         // Stateless admission also bounds its small, validated JSON body.
         clearTimeout(attemptTimer);
         if (bounded && generation !== this.generation) throw abortError();
         if (bounded) signal!.throwIfAborted();
+        if (consume && response.ok) {
+          // Receiving headers ends the setup deadline. An active body gets
+          // an idle deadline, and a fallback still has its own setup deadline.
+          clearTimeout(budgetTimer);
+          await consume(response, signal!);
+          if (generation !== this.generation) throw abortError();
+          signal!.throwIfAborted();
+        }
         // Only ordinary business reads gain HTTP failover. Auth/control work and
         // the existing stateless POST exception do not gain new replay behavior.
         if (read && this.snapshot.mode === "auto" && !url.pathname.startsWith("/api/auth/") && !isPublicConnectionPath(url.pathname) && gatewayFailure(response.status)) {
