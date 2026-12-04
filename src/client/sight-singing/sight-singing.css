@@ -226,11 +226,14 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-plot { min-width: 0; border-inline: 1px solid var(--pitch-grid-strong); }
 .challenge-plot canvas { position: sticky; inset-block-start: 0; display: block; width: 100%; height: var(--pitch-window-height); }
 .challenge-pitch-axis { position: relative; }
-.challenge-measure-axis {
-  display: grid; list-style: none; margin-block: 0; padding: 0;
+.challenge-measure-labels {
+  overflow: hidden;
   margin-inline: calc(var(--pitch-axis-width) + 1px + var(--pitch-inline-inset))
     calc(var(--solfege-axis-width) + var(--pitch-scrollbar, 0px) + 1px + var(--pitch-inline-inset));
-  border-block-start: 1px solid var(--pitch-grid-strong); text-align: center;
+  border-block-start: 1px solid var(--pitch-grid-strong);
+}
+.challenge-measure-axis {
+  display: grid; grid-auto-flow: column; list-style: none; margin: 0; padding: 0; text-align: center;
   color: var(--muted); font-size: .72rem; line-height: 1.35; font-variant-numeric: tabular-nums;
 }
 .challenge-measure-axis li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -352,7 +352,8 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
     {pitchTraceEnabled && <PitchGraph key={voice.id} melody={melody} visits={document.visits} measure={measure} attemptReset={attemptReset}
       measureSpan={pitchSpan} onMeasureSpanChange={setPitchSpan} rangeZoom={pitchRangeZoom} onRangeZoomChange={setPitchRangeZoom}
       frames={displayFrames ?? emptyFrames} elapsed={position}
-      following={recording || playing} reviewing={state.phase === 'result'} activeTarget={target ? targetPitches(target).map(pitchName).join(' / ') : undefined} />}
+      following={recording || playing} singing={state.phase === 'sing'} reviewing={state.phase === 'result'}
+      activeTarget={target ? targetPitches(target).map(pitchName).join(' / ') : undefined} />}
 
     {error && <p className="challenge-error" role="alert">{t(`sight.${error}`)}</p>}
     <div className="challenge-audio-notice">

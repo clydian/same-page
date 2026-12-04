@@ -15,13 +15,19 @@ const blockInset = 12;
 const chartGrowth = 1.2;
 const minRangeZoom = -2;
 const maxRangeZoom = 2;
+const playheadAnchor = .45;
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
 const solfege = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'];
 const naturalPitchClasses = keyPitchClasses(0);
 
-export function PitchGraph({ melody, visits, measure, frames, elapsed, following, reviewing, activeTarget, attemptReset,
+function measureFraction(bar: MelodyMeasure, time: number) {
+  return Math.max(0, Math.min(1, (time - bar.start) / (bar.end - bar.start)));
+}
+
+export function PitchGraph({ melody, visits, measure, frames, elapsed, following, singing, reviewing, activeTarget, attemptReset,
   measureSpan, onMeasureSpanChange, rangeZoom, onRangeZoomChange }: {
   melody: Melody; visits: MelodyScore['visits']; measure: MelodyMeasure; frames: PitchFrame[]; elapsed: number;
-  following: boolean; reviewing: boolean; activeTarget?: string; attemptReset: number;
+  following: boolean; singing: boolean; reviewing: boolean; activeTarget?: string; attemptReset: number;
   measureSpan: number; onMeasureSpanChange(count: number): void;
   rangeZoom: number; onRangeZoomChange(zoom: number): void;
 }) {
@@ -34,6 +40,15 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
   const zoomCenter = useRef<number | null>(null);
   const lastPaintTop = useRef(-1);
   const [follow] = useState(createPitchViewport);
+  const [reducedMotion, setReducedMotion] = useState(() => globalThis.matchMedia?.(reducedMotionQuery).matches ?? false);
+  useEffect(() => {
+    const motion = globalThis.matchMedia?.(reducedMotionQuery);
+    if (!motion) return;
+    const update = () => setReducedMotion(motion.matches);
+    motion.addEventListener('change', update);
+    update();
+    return () => motion.removeEventListener('change', update);
+  }, []);
   // Grow the row and plot by the same factor to preserve the default visible range.
   const semitoneHeight = 16 * chartGrowth * 1.2 ** rangeZoom;
   const holdFollow = useCallback(() => { manualUntil.current = performance.now() + 1100; follow.reset(); }, [follow]);
@@ -47,9 +62,17 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
   const maxSpan = Math.min(8, melody.measures.length);
   const count = Math.min(measureSpan, maxSpan);
   const currentMeasure = measure.visit - melody.measures[0].visit;
-  const first = Math.min(Math.floor(currentMeasure / count) * count, melody.measures.length - count);
-  const measures = melody.measures.slice(first, first + count);
-  const start = measures[0].start, end = measures[count - 1].end;
+  const lastStart = melody.measures.length - count;
+  // Use the playhead's position within a measure so even short measures
+  // occupy the same width. At the ends, keep the window within the real score.
+  const windowStart = singing
+    ? Math.max(0, Math.min(lastStart, currentMeasure + measureFraction(measure, elapsed) - count * playheadAnchor))
+    : Math.min(Math.floor(currentMeasure / count) * count, lastStart);
+  const first = Math.floor(windowStart);
+  const offset = reducedMotion ? 0 : windowStart - first;
+  const endIndex = first + count + (offset > 0 ? 1 : 0);
+  const measures = useMemo(() => melody.measures.slice(first, endIndex), [melody, first, endIndex]);
+  const start = measures[0].start, end = measures[measures.length - 1].end;
   const { low, high, midiRows, naturalRows } = useMemo(() => {
     const pitches = melody.notes.flatMap(targetPitches);
     // Cover the pitch reader's range and the whole written part.
@@ -122,14 +145,11 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
     const tone = (name: string) => styles.getPropertyValue(`--pitch-${name}`).trim();
     const inlineInset = parseFloat(styles.getPropertyValue('--pitch-inline-inset'));
     const plotWidth = width - 2 * inlineInset;
-    // Give each printed measure room even when a pickup or tempo change makes
-    // its duration shorter. Notes and sung samples use the same playback times.
+    const measureWidth = plotWidth / count;
+    const barX = (index: number) => inlineInset + (index - offset) * measureWidth;
     const x = (time: number) => {
       const index = measures.findIndex(bar => time < bar.end);
-      if (index < 0) return inlineInset + plotWidth;
-      const bar = measures[index];
-      const fraction = Math.max(0, (time - bar.start) / (bar.end - bar.start));
-      return inlineInset + (index + fraction) / count * plotWidth;
+      return index < 0 ? barX(measures.length) : barX(index + measureFraction(measures[index], time));
     };
     const top = view.scrollTop;
     lastPaintTop.current = top;
@@ -142,15 +162,26 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
       draw.fillRect(0, row, width, 1);
       for (const key of visibleKeys) {
         if (!key.scale.has(noteClass)) continue;
-        const left = key.start <= start ? 0 : x(key.start);
-        const right = key.end >= end ? width : x(key.end);
+        const left = key.start <= start ? 0 : Math.max(0, x(key.start));
+        const right = key.end >= end ? width : Math.min(width, x(key.end));
+        if (right <= left) continue;
         const tonic = key.tonic === noteClass;
         draw.fillStyle = tone(tonic ? 'grid-tonic' : 'grid-scale');
         draw.fillRect(left, row, right - left, tonic ? 2 : 1);
       }
     }
+    draw.save();
+    if (offset > 0) {
+      draw.beginPath();
+      draw.rect(inlineInset, 0, plotWidth + 1, height);
+      draw.clip();
+    }
     draw.fillStyle = tone('grid');
-    for (let index = 0; index <= count; index++) draw.fillRect(Math.round(inlineInset + index / count * plotWidth), 0, 1, height);
+    for (let index = 0; index <= measures.length; index++) draw.fillRect(Math.round(barX(index)), 0, 1, height);
+    if (singing) {
+      draw.fillStyle = styles.getPropertyValue('--score-cursor').trim();
+      draw.fillRect(x(elapsed) - .75, 0, 1.5, height);
+    }
     const drawTargets = (kind: 'written' | 'guides') => {
       draw.beginPath();
       for (const note of notes) for (const midi of note[kind]) {
@@ -193,6 +224,7 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
       draw.arc(x(active.time), y(active.midi), 3.5, 0, 2 * Math.PI);
       draw.fill();
     }
+    draw.restore();
   });
   useLayoutEffect(() => {
     const view = viewport.current, center = zoomCenter.current;
@@ -201,7 +233,7 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
     view.scrollTop = blockInset + center * semitoneHeight - view.clientHeight / 2;
     paint();
   }, [semitoneHeight]);
-  const advance = useEffectEvent((now: number, reducedMotion: boolean) => {
+  const advance = useEffectEvent((now: number) => {
     const view = viewport.current;
     if (!view?.clientHeight || now < manualUntil.current) return;
     const halfHeight = view.clientHeight / 2;
@@ -218,17 +250,16 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
 
   useEffect(() => {
     if (!following) { follow.reset(); return; }
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let request = 0;
     const animate = (now: number) => {
-      advance(now, motion.matches);
+      advance(now);
       request = requestAnimationFrame(animate);
     };
     request = requestAnimationFrame(animate);
     return () => { cancelAnimationFrame(request); follow.reset(); };
   }, [follow, following]);
 
-  useEffect(() => { paint(); });
+  useLayoutEffect(() => { paint(); });
   useEffect(() => {
     const view = viewport.current, container = body.current;
     if (!view || !container || !canvas.current) return;
@@ -305,15 +336,18 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
           </div>
         </div>
       </div>
-      <ol className="challenge-measure-axis" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
-        {measures.map(bar => {
-          const { number, visit } = visits[bar.visit];
-          const label = visit === undefined ? t('printedMeasure', { measure: number }) : t('repeatedMeasure', { measure: number, visit });
-          return <li key={bar.visit} aria-current={bar.visit === measure.visit ? 'step' : undefined} aria-label={label} title={label}>
-            {number}{visit !== undefined && <sup aria-hidden="true">{visit}</sup>}
-          </li>;
-        })}
-      </ol>
+      <div className="challenge-measure-labels">
+        <ol className="challenge-measure-axis" style={{ gridAutoColumns: `minmax(0, ${100 / count}%)`,
+          transform: offset > 0 ? `translateX(${-100 * offset / count}%)` : undefined }}>
+          {measures.map(bar => {
+            const { number, visit } = visits[bar.visit];
+            const label = visit === undefined ? t('printedMeasure', { measure: number }) : t('repeatedMeasure', { measure: number, visit });
+            return <li key={bar.visit} aria-current={bar.visit === measure.visit ? 'step' : undefined} aria-label={label} title={label}>
+              {number}{visit !== undefined && <sup aria-hidden="true">{visit}</sup>}
+            </li>;
+          })}
+        </ol>
+      </div>
     </div>
   </figure>;
 }
