@@ -39,15 +39,16 @@ export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSe
     {rows.map(attachment => {
       const Icon = attachment.kind === "audio" ? FileAudio : attachment.kind === "link" ? LinkIcon : FileText;
       const url = attachment.kind === "link" ? safeAttachmentUrl(attachment.url ?? "") : "";
+      const icon = <Icon size={16} aria-hidden="true" />;
       const name = <span className="attachment-name">{attachment.name}</span>;
-      const content = <><Icon size={16} aria-hidden="true" />{url && url !== attachment.name
-        ? <span className="attachment-link-label">{name}
-          <span className="attachment-link-url" aria-hidden="true"><span>{url}</span></span>
-        </span>
-        : name}</>;
       return <li className="attachment-row" key={attachment.id}>
-        {attachment.kind === "link" ? <FileOpenLink className="attachment-open" onClick={event => { if (!available) { event.preventDefault(); unavailable(); } }} href={url} target="_blank" rel="noopener noreferrer">{content}<ExternalLink size={13} aria-hidden="true" /></FileOpenLink>
-          : <Button className="attachment-open" onPress={() => { if (!available && attachment.kind !== "musicxml") unavailable(); else onSelect({ score, attachment, action: "open" }); }}>{content}</Button>}
+        {attachment.kind === "link" ? <FileOpenLink className="attachment-open" onClick={event => { if (!available) { event.preventDefault(); unavailable(); } }} href={url} target="_blank" rel="noopener noreferrer">
+          {icon}<span className="attachment-link-label">
+            <span className="attachment-link-title">{name}<ExternalLink size={13} aria-hidden="true" /></span>
+            {url && url !== attachment.name && <span className="attachment-link-url" aria-hidden="true"><span>{url}</span></span>}
+          </span>
+        </FileOpenLink>
+          : <Button className="attachment-open" onPress={() => { if (!available && attachment.kind !== "musicxml") unavailable(); else onSelect({ score, attachment, action: "open" }); }}>{icon}{name}</Button>}
         {(attachment.kind !== "link" || canModify || canTrash) && <MenuTrigger><Button className="attachment-menu" aria-label={t("choirMoreOperations", { name: attachment.name })}><MoreHorizontal size={18} /></Button>
           <Popover className="file-menu-popover"><Menu aria-label={t("choirOperation", { name: attachment.name })} onAction={key => { if (key === "rename" || key === "trash") onSelect({ score, attachment, action: key }); }}>
             {attachment.kind !== "link" && <MenuItem id="download" isDisabled={!available} href={available ? connectionUrl(attachmentFileUrl(choirId, attachment, true)) : undefined} download={attachment.name}>{t("attachmentListDownload")}</MenuItem>}
