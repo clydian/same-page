@@ -272,7 +272,8 @@ async function verifyAnimationCaching(browser, origin) {
   try {
     const page = await context.newPage();
     const requestStart = animationRequests.length;
-    await page.goto(origin, { waitUntil: "domcontentloaded" });
+    // An explicit landing-page visit skips drive restoration, which can remount the demos.
+    await page.goto(`${origin}/#home`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
