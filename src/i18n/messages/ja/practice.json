@@ -244,6 +244,7 @@
   "opusEmptyPiece": "曲集に再生できる小節のない曲が含まれています。",
   "lyricSize": "歌詞の文字サイズ",
   "advancedSettings": "詳細設定",
+  "practiceTrial": "開発中・お試し可・お手柔らかに",
   "sightPractice": "視唱練習",
   "rhythmPractice": "リズム練習",
   "pitchMode": {

@@ -244,6 +244,7 @@
   "opusEmptyPiece": "The collection contains a piece with no playable measures.",
   "lyricSize": "Lyric size",
   "advancedSettings": "Advanced settings",
+  "practiceTrial": "In development · Try it · Go easy",
   "sightPractice": "Sight-singing practice",
   "rhythmPractice": "Rhythm practice",
   "pitchMode": {
