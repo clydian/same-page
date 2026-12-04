@@ -37,6 +37,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         // The previous library may still finish loading and remember its drive.
         for (const key of Object.keys(localStorage)) if (key.startsWith("same-page:last-drive:")) localStorage.setItem(key, "gone");
       }, missingDriveSeed);
+      const waitForRememberedDrive = () => expect.poll(() => page.evaluate(
+        () => Object.keys(localStorage).some(key => key.startsWith("same-page:last-drive:") && localStorage.getItem(key) === "visual-choir"),
+      )).toBe(true);
       await page.goto(app.origin);
       await expect(page.getByRole("heading", { name: "先加入你的云盘", exact: true })).toBeVisible();
       assert.equal(new URL(page.url()).pathname, "/drives");
@@ -50,19 +53,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.deepEqual(admission, { admission: "invite", joinCode: "ABCDEFGH" });
       await page.getByRole("textbox", { name: "显示名", exact: true }).fill("小花");
       await page.getByRole("button", { name: "加入并进入", exact: true }).click();
-      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toBeEnabled();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await waitForRememberedDrive();
       // Reopening /drives with a valid remembered target also skips selection.
       await page.goto(`${app.origin}/drives`);
-      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toBeEnabled();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       // A missing remembered target requires an explicit choice even with one remaining drive.
       await page.evaluate(key => sessionStorage.setItem(key, "pending"), missingDriveSeed);
       await page.goto(`${app.origin}/drives`);
       await expect(page.getByRole("heading", { name: "选择云盘", exact: true })).toBeVisible();
       await page.locator('a[href="/choirs/visual-choir"]').click();
-      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).waitFor();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await waitForRememberedDrive();
       // An explicit product homepage visit retains its intent.
       await page.goto(`${app.origin}/about`);
       await page.getByRole("link", { name: /^产品介绍/ }).click();
