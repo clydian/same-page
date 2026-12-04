@@ -9,7 +9,6 @@ const DEGREE_SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
 const SHARP_KEY_SIGNATURE_ORDER = [3, 0, 4, 1, 5, 2, 6] as const;
 const FLAT_KEY_SIGNATURE_ORDER = [6, 2, 5, 1, 4, 0, 3] as const;
 const MAJOR_TONIC_DEGREES = [0, 4, 1, 5, 2, 6, 3, 0, 4, 1, 5, 2, 6, 3, 0] as const;
-const SOLFEGE_SYLLABLES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'] as const;
 
 const SHARP_PREFERRED_SPELLINGS: readonly Spelling[] = [
   { degree: 0, accidentalOffset: 0 },
@@ -131,12 +130,7 @@ export const solfegeDegreeLabel = (
   return `${accidentalPrefix(chromaticOffset)}${degree}`;
 };
 
-export function solfegeSyllable(degreeLabel: string): string {
-  return `${degreeLabel.slice(0, -1)}${SOLFEGE_SYLLABLES[Number(degreeLabel.at(-1)) - 1]}`;
-}
-
-export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number,
-  format: 'number' | 'syllable' = 'number') {
+export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number) {
   const overlay = document.createElement('div');
   overlay.className = 'solfege-overlay';
   overlay.setAttribute('aria-hidden', 'true');
@@ -151,7 +145,7 @@ export function createSolfegeOverlay(document: Document, heads: Iterable<renderi
     seen.add(key);
     const label = document.createElement('span');
     label.className = 'solfege-degree-label';
-    label.textContent = format === 'syllable' ? solfegeSyllable(degree) : degree;
+    label.textContent = degree;
     label.style.fontSize = fontSize;
     label.style.left = `${head.x + head.w + gap}px`;
     label.style.top = `${head.y - gap}px`;

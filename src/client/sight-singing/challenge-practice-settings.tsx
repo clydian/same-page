@@ -15,7 +15,7 @@ export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnab
   const metronomeTitle = t('metronome');
   return <>
     <Switch className="challenge-settings-switch" isSelected={showSolfege} onChange={setShowSolfege}>
-      <span>{t('sight.scoreSolfege')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />
+      <span>{t('scaleDegrees')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />
     </Switch>
     <Switch className="challenge-settings-switch" isSelected={pitchTraceEnabled} onChange={setPitchTraceEnabled}>
       <span>{t('sight.pitchMonitor')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />

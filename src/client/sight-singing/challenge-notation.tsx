@@ -239,7 +239,7 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
   useLayoutEffect(() => {
     const element = notation.current;
     if (!showSolfege || !element || !notes.length) return;
-    const overlay = createSolfegeOverlay(element.ownerDocument, notes.map(note => note.head), scale, 'syllable');
+    const overlay = createSolfegeOverlay(element.ownerDocument, notes.map(note => note.head), scale);
     element.append(overlay);
     return () => overlay.remove();
   }, [showSolfege, notes, scale]);

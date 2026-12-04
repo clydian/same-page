@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { musicXmlFixture } from './musicxml-fixture.mjs';
-import { expandPracticeTools } from './practice-controls.mjs';
+import { changeNotationSize, expandPracticeTools } from './practice-controls.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 function modulatingScore() {
@@ -17,7 +17,7 @@ function modulatingScore() {
   return Buffer.from(xml);
 }
 
-test('sight singing uses the MusicXML degrees for the notes in a modulating excerpt', { timeout: 90_000 }, async t => {
+test('sight singing shows the same scale degree numbers as MusicXML practice', { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
@@ -41,14 +41,25 @@ test('sight singing uses the MusicXML degrees for the notes in a modulating exce
   await player.getByRole('button', { name: file, exact: true }).click();
   await expect(player.getByTestId('musicxml-player').getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 30_000 });
   await expandPracticeTools(player);
+  await changeNotationSize(player, '放大谱面', 3);
+  await expect(player.getByRole('button', { name: '谱面大小' })).toHaveText('90%');
   await player.getByRole('button', { name: '练习设置' }).click();
   await player.getByRole('switch', { name: '首调数字' }).press('Space');
   const digits = player.locator('.solfege-degree-label');
   await expect(digits).toHaveCount(60);
-  const soprano = (await digits.allTextContents()).slice(0, 48);
+  const playerLabels = await digits.allTextContents();
+  const soprano = playerLabels.slice(0, 48);
+  const alto = playerLabels.slice(48);
   assert.deepEqual(soprano.slice(0, 4), ['6', '7', '♭7', '1']);
   assert.deepEqual(soprano.slice(12, 16), ['7', '♯1', '1', '2']);
   assert.deepEqual(soprano.slice(24, 28), ['6', '7', '♭7', '1']);
+  const sopranoExcerpt = soprano.slice(12);
+  const fullExcerpt = alto.slice(3).flatMap((degree, bar) => [...sopranoExcerpt.slice(bar * 4, bar * 4 + 4), degree]);
+  const degreeStyle = label => label.evaluate(element => {
+    const { color, fontSize, fontWeight, fontFamily, textShadow } = getComputedStyle(element);
+    return { color, fontSize, fontWeight, fontFamily, textShadow };
+  });
+  const playerStyle = await degreeStyle(digits.first());
 
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);
@@ -61,7 +72,7 @@ test('sight singing uses the MusicXML degrees for the notes in a modulating exce
   await expect(start).toHaveValue('0');
   for (let step = 0; step < 3; step++) await start.press('ArrowRight');
   await expect(start).toHaveValue('3'); // Start after the modulation at measure 3.
-  await page.locator('input[name=title]').fill('首调唱名合成谱例');
+  await page.locator('input[name=title]').fill('首调数字合成谱例');
   await page.getByRole('button', { name: '发布到云盘' }).click();
   const score = page.locator('.challenge-notation');
   const labels = score.locator('.solfege-degree-label');
@@ -69,22 +80,22 @@ test('sight singing uses the MusicXML degrees for the notes in a modulating exce
   await expect(labels).toHaveCount(0);
   const toggle = async () => {
     await page.getByRole('button', { name: '练习设置' }).tap();
-    await page.getByRole('switch', { name: '首调唱名' }).press('Space');
+    await page.getByRole('switch', { name: '首调数字' }).press('Space');
     await page.getByRole('button', { name: '关闭', exact: true }).tap();
   };
   await toggle();
-  await expect(labels).toHaveCount(45);
+  await expect(labels).toHaveText(fullExcerpt);
+  assert.deepEqual(await degreeStyle(labels.first()), playerStyle);
   const scope = page.getByRole('combobox', { name: '谱面范围' });
   await scope.selectOption('part');
-  const syllables = soprano.slice(12).map(digit => digit.replace(/[1-7]/, degree => ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'][Number(degree) - 1]));
-  await expect(labels).toHaveText(syllables);
+  await expect(labels).toHaveText(sopranoExcerpt);
   const direction = page.getByRole('combobox', { name: '滚动方向' });
   await direction.selectOption('horizontal');
-  await expect(labels).toHaveText(syllables);
+  await expect(labels).toHaveText(sopranoExcerpt);
   await score.evaluate(element => { element.scrollLeft = element.scrollWidth; });
   await expect(labels.last()).toBeInViewport();
   await scope.selectOption('full');
-  await expect(labels).toHaveCount(45);
+  await expect(labels).toHaveText(fullExcerpt);
   await expect(page.locator('.challenge-graph')).toHaveCount(0);
   await toggle();
   await expect(labels).toHaveCount(0);
