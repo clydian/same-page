@@ -117,7 +117,7 @@ a.workspace-tool:is(:hover, :focus-visible), .workspace-settings-row:is(:hover, 
 }
 
 @container (inline-size >= 40rem) {
-  .workspace-tools { grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+  .workspace-tools { grid-auto-rows: 1fr; }
   .workspace-tools > li:only-child { inline-size: 100%; }
 }
 

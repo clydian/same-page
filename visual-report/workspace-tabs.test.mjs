@@ -82,13 +82,15 @@ for (const [name, engine, viewport] of [
   await expect(rhythm).toHaveAttribute("href", primary + "/rhythm");
   const tools = page.locator(".workspace-tools");
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
-  const toolRowY = (await challenge.boundingBox()).y;
-  expect((await rhythm.boundingBox()).y).toBe(toolRowY);
+  const firstTool = await challenge.boundingBox();
+  const lastTool = await pitch.boundingBox();
+  expect((await rhythm.boundingBox()).y).toBe(firstTool.y);
+  expect(lastTool.y).toBeGreaterThan(firstTool.y);
+  expect(lastTool.x).toBe(firstTool.x);
   if (tablet) {
-    expect((await pitch.boundingBox()).y).toBe(toolRowY);
     expect(await edges(tools)).toEqual(workspaceEdges);
-  } else {
-    expect((await pitch.boundingBox()).y).toBeGreaterThan(toolRowY);
+    expect(lastTool.width).toBe(firstTool.width);
+    expect(lastTool.height).toBeCloseTo(firstTool.height, 0);
   }
   const { y, height } = await tools.boundingBox();
   expect(Math.abs(y + height / 2 - (await navigation.boundingBox()).y / 2)).toBeLessThan(2);
