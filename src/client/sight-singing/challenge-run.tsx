@@ -416,7 +416,7 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
         <div className="practice-review-summary">
           <div className="challenge-score">
             <strong>{corrected.score.percent === null ? t('sight.takeComplete') : t('sight.intonationScore', { score: formatScore(corrected.score.percent) })}</strong>
-            <ScoreBadges badge={corrected.badge} perfect={corrected.score.perfect} writtenOctave={corrected.score.writtenOctave} size={22} inResult />
+            <ScoreBadges badge={corrected.badge} perfect={corrected.score.perfect} writtenOctave={corrected.score.writtenOctave} size={22} />
             {corrected.score.total > 0 && !corrected.score.perfect && <span>{t('sight.matchedNotes', { matched: corrected.score.matched, total: corrected.score.total })}</span>}
           </div>
           {!adjusting && <button ref={latencyTrigger} className="practice-delay-trigger challenge-latency-trigger" type="button"

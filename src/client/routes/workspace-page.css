@@ -56,6 +56,21 @@
   display: block;
   font-weight: 650;
 }
+
+.workspace-tool-copy {
+  display: grid;
+  justify-items: center;
+  gap: .3rem;
+}
+
+.workspace-tool-trial {
+  padding: .15rem .4rem;
+  border-radius: .35rem;
+  background: var(--ui-soft, var(--canvas));
+  color: var(--muted);
+  font-size: .75rem;
+}
+
 .workspace-settings h2 {
   color: var(--muted);
   margin: 0 0 .55rem;
@@ -111,4 +126,5 @@ a.workspace-tool:is(:hover, :focus-visible), .workspace-settings-row:is(:hover, 
     padding: .625rem .875rem;
     text-align: start;
   }
+  .workspace-tool-copy { justify-items: start; }
 }
