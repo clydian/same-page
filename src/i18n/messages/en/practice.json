@@ -296,7 +296,6 @@
     "shiftLater": "Later",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} beats",
-    "practiceOnly": "Practice only",
     "boardRules": "Each board keeps your best score for this question version and voice at original speed, with the metronome on and other parts off. Ranking uses the result with automatic alignment or fixed compensation. Manual shifts affect review only.",
     "track": "Score and tap timeline",
     "scoreLane": "Score",
