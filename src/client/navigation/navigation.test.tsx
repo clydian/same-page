@@ -111,23 +111,6 @@ it("retries the original internal destination after a failed save", async () => 
   expect(save).toHaveBeenCalledTimes(2);
 });
 
-it("closes the transient picker before navigation and keeps it closed on return", async () => {
-  const { DriveHeader } = await import("../score-library/drive-header");
-  const router = createMemoryRouter([{ element: <NavigationProvider><Outlet /></NavigationProvider>, children: [
-    { path: "/choirs/one", element: <DriveHeader choirId="one" choirName="排练" search="" onSearch={() => {}} /> },
-    { path: "/drives", element: <h1>云盘列表内容</h1> },
-  ] }], { initialEntries: ["/choirs/one"] });
-  render(<RouterProvider router={router} />);
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /^切换云盘/ }));
-  await screen.findByRole("dialog", { name: "切换云盘" });
-  await act(() => router.navigate("/drives"));
-  await screen.findByRole("heading", { name: "云盘列表内容" });
-  await act(() => router.navigate(-1));
-  await screen.findByRole("button", { name: /^切换云盘/ });
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-});
-
 it("asks before losing a changed form, keeps failed saves and returns after confirmed save", async () => {
   const { useUnsavedChanges } = await import("../settings/use-unsaved-changes");
   let succeeds = false;

@@ -22,6 +22,21 @@
 
 .drive-entry-chooser .drive-entry-copy { margin-bottom: 12px; }
 
+.drive-selection-page .drive-entry-main {
+  padding-inline: max(1.25rem, var(--safe-left)) max(1.25rem, var(--safe-right));
+}
+.drive-selection-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.drive-selection-heading h1 { display: flex; align-items: center; gap: .65rem; }
+.drive-selection-heading h1 svg { flex: none; color: var(--brand); }
+.drive-selection-heading .drive-settings-entry, .drive-selection-login {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; text-decoration: none;
+}
+.drive-selection-heading .drive-settings-entry[aria-disabled="true"] { opacity: .55; cursor: default; }
+.drive-selection-page .membership-list { margin-top: 0; }
+.drive-selection-page .membership-row[aria-current="page"] { background: var(--brand-soft); }
+.drive-selection-page .drive-entry-actions { justify-content: flex-start; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .75rem; }
+.drive-selection-login { margin-top: .75rem; }
+
 .startup-entry .drive-entry-main { padding-block: clamp(1.5rem, 5svh, 3.5rem) 2rem; }
 .startup-entry h1 { font-size: clamp(1.875rem, 1.6rem + 1.5vw, 2.5rem); font-weight: 700; text-wrap: balance; }
 .startup-entry .drive-entry-copy { margin: .5rem 0 1rem; line-height: 1.65; }

@@ -24,7 +24,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const obsoleteDrive = history.obsolete(location.key, location.pathname, type);
   const latestIntent = useRef(0);
   const checkpointOriginal = useRef<string | null>(null);
-  const pendingFallback = useRef<string | null>(null);
+  const pendingFallback = useRef<{ path: string; state?: unknown } | null>(null);
   const dataRouter = useContext(UNSAFE_DataRouterContext);
   // A deep link has no same-document back entry. Give its first local exit
   // layer one temporary checkpoint; an unguarded back skips the duplicate.
@@ -39,7 +39,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     checkpointOriginal.current = null;
     const fallback = pendingFallback.current;
     pendingFallback.current = null;
-    if (fallback) void navigate(fallback, { replace: true });
+    if (fallback) void navigate(fallback.path, { replace: true, state: fallback.state });
     else void navigate(-1);
   }, [location, navigate, type]);
   useLayoutEffect(() => {
@@ -76,19 +76,19 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     }).finally(() => { running.current = null; releaseUpdate(); });
     return running.current;
   };
-  const leaveRoute = (fallback: string, destination?: "parent") => {
+  const leaveRoute = (fallback: string, destination?: "parent", state?: unknown) => {
     if (destination === "parent") {
       const delta = history.parent(fallback);
       if (delta !== null) { void navigate(delta); return; }
     }
-    if (location.state?.exitCheckpoint) { pendingFallback.current = fallback; void navigate(-1); return; }
+    if (location.state?.exitCheckpoint) { pendingFallback.current = { path: fallback, state }; void navigate(-1); return; }
     if (!destination && (history.index > 0 || (window.history.state?.idx ?? 0) > 0)) void navigate(-1);
-    else void navigate(fallback, { replace: true });
+    else void navigate(fallback, { replace: true, state });
   };
-  const back = (fallback: string, destination?: "parent") => {
-    if (!entries.current.length) { leaveRoute(fallback, destination); return; }
+  const back = (fallback: string, destination?: "parent", state?: unknown) => {
+    if (!entries.current.length) { leaveRoute(fallback, destination, state); return; }
     if (entries.current.every(entry => entry.kind === "form")) {
-      void consume(true).then(ok => { if (ok) leaveRoute(fallback, destination); });
+      void consume(true).then(ok => { if (ok) leaveRoute(fallback, destination, state); });
     } else void consume(false);
   };
   const afterEditing = (action: () => void) => {

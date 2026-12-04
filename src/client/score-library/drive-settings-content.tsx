@@ -1,8 +1,9 @@
 import { useMessages } from "../../i18n";
 import type { ReactNode } from "react";
 import { Info, UsersRound, Layers, KeyRound, Trash2, ChevronRight } from "lucide-react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { TaskHeader } from "../components/task-header";
+import { driveSettingsParent } from "../navigation/drive-history";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import "./drive-settings.css";
 
@@ -20,15 +21,19 @@ export function DriveSettingsContent({ choirId, name, section, index = false, ch
 }) {
   const t = useMessages("library");
   const compact = useCompactLayout();
+  const { state } = useLocation();
   const Layout = compact && index ? "main" : "div";
+  const inSection = compact && !index;
+  const driveSettingsReturn = driveSettingsParent(choirId, state?.driveSettingsReturn);
+  const returnState = driveSettingsReturn === state?.driveSettingsReturn ? { driveSettingsReturn } : undefined;
   const current = sections.find(item => item.id === section)!;
-  if (index && !compact) return <Navigate to={`/choirs/${choirId}/settings/info`} replace />;
+  if (index && !compact) return <Navigate to={`/choirs/${choirId}/settings/info`} state={returnState} replace />;
   return <div className={`app-page drive-settings-page${index ? " drive-settings-index" : ""}`}>
     <TaskHeader title={index || !compact ? t("driveSettings") : t(current.titleKey)} subtitle={name} backBehavior="parent"
-      backTo={index || !compact ? `/choirs/${choirId}` : `/choirs/${choirId}/settings`} />
+      backTo={inSection ? `/choirs/${choirId}/settings` : driveSettingsReturn} backState={inSection ? returnState : undefined} />
     <Layout className="drive-settings-layout page-shell">
       {(!compact || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
-        {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}
+        {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} state={returnState} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}
           aria-label={t(titleKey)} aria-description={t(descriptionKey)} aria-current={!index && section === id ? "page" : undefined}>
           <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong><small>{t(descriptionKey)}</small></span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
         </Link>)}

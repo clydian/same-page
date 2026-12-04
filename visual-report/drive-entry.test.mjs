@@ -50,18 +50,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.deepEqual(admission, { admission: "invite", joinCode: "ABCDEFGH" });
       await page.getByRole("textbox", { name: "显示名", exact: true }).fill("小花");
       await page.getByRole("button", { name: "加入并进入", exact: true }).click();
-      await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeEnabled();
+      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toBeEnabled();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       // Reopening /drives with a valid remembered target also skips selection.
       await page.goto(`${app.origin}/drives`);
-      await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeEnabled();
+      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true })).toBeEnabled();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       // A missing remembered target requires an explicit choice even with one remaining drive.
       await page.evaluate(key => sessionStorage.setItem(key, "pending"), missingDriveSeed);
       await page.goto(`${app.origin}/drives`);
       await expect(page.getByRole("heading", { name: "选择云盘", exact: true })).toBeVisible();
       await page.locator('a[href="/choirs/visual-choir"]').click();
-      await page.getByRole("button", { name: /^切换云盘/ }).waitFor();
+      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).waitFor();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       // An explicit product homepage visit retains its intent.
       await page.goto(`${app.origin}/about`);

@@ -9,7 +9,7 @@ const source = await PDFDocument.load(createSampleScorePdf());
 const document = await PDFDocument.create();
 for (let i = 0; i < 40; i++) document.addPage((await document.copyPages(source, [i % 2]))[0]);
 const pdf = Buffer.from(await document.save());
-for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(`${name}: cold pickers keep pressed actions stable, long-score controls stay separate and first-open layers own Escape`, async t => {
+for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(`${name}: a cold drive directory keeps pressed actions stable, long-score controls stay separate and first-open layers own Escape`, async t => {
   const app = await startVisualServer({ script: 'dev' });
   t.after(() => app.stop());
   const browser = await engine.launch();
@@ -32,8 +32,8 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(
   });
   await page.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await page.goto(`${app.origin}/choirs/visual-choir`);
-  await page.getByRole('button', { name: /^切换云盘/ }).click();
-  const picker = page.getByRole('dialog', { name: '切换云盘', exact: true });
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+  const picker = page.locator(".drive-selection-page main");
   const create = picker.getByRole('button', { name: '创建云盘', exact: true });
   const before = await create.boundingBox();
   await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
@@ -44,11 +44,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) test(
   await page.mouse.up();
   await page.getByRole('dialog', { name: '创建云盘', exact: true }).getByRole('button', { name: '取消', exact: true }).click();
   await expect(picker).toBeVisible();
-  // Reopening with the now-known single drive is compact and leaves the row intact.
-  expect((await picker.boundingBox()).height).toBeLessThan(300);
+  await expect(create).toBeFocused();
   const row = await picker.getByRole('link', { name: /示例云盘/ }).boundingBox();
   expect(row.height).toBeGreaterThanOrEqual(72);
-  await picker.getByRole('button', { name: '关闭云盘选择' }).click();
   await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
   await page.locator('[data-pdf-canvas-active]').first().waitFor();
   await page.locator('.page-reader__viewport').click();

@@ -39,9 +39,17 @@ for (const [name, engine, viewport] of [
 
   const navigation = page.getByRole("navigation", { name: "主导航" });
   const tab = label => navigation.getByRole("link", { name: label, exact: true });
-  const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
+  await expect(tab("文件")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "云盘设置" })).toHaveCount(0);
+  await tab("云盘").click();
+  await expect(page).toHaveURL(app.origin + primary + "/drives");
   await expect(tab("云盘")).toHaveAttribute("aria-current", "page");
-  await expect(switchDrive).toBeVisible();
+  await expect(page.getByRole("heading", { name: "云盘", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".file-row")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /示例云盘.*当前云盘/ })).toHaveAttribute("aria-current", "page");
+  await tab("文件").click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
   await tab("工具").click();
   await expect(page).toHaveURL(app.origin + primary + "/tools");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
@@ -65,7 +73,7 @@ for (const [name, engine, viewport] of [
   await tab("我的").click();
   await expect(page).toHaveURL(app.origin + primary + "/mine");
   await expect(tab("我的")).toHaveAttribute("aria-current", "page");
-  await expect(switchDrive).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "云盘设置" })).toHaveCount(0);
   await expect(page.getByRole("menu")).toHaveCount(0);
   const drive = page.getByRole("region", { name: "当前云盘" });
   const settings = page.getByRole("region", { name: "应用设置" });
@@ -73,10 +81,10 @@ for (const [name, engine, viewport] of [
   await expect(settings.getByRole("link", { name: "使用手册" })).toHaveAttribute("href", "/help");
   await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
   await expect(settings.getByRole("link", { name: "视唱练习", exact: true })).toHaveCount(0);
-  await tab("云盘").click();
+  await tab("文件").click();
   await expect(page.getByRole("searchbox")).toHaveValue("排练曲目");
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
-  await expect(tab("云盘")).toHaveAttribute("aria-current", "page");
+  await expect(tab("文件")).toHaveAttribute("aria-current", "page");
 
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");

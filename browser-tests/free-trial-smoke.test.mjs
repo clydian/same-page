@@ -14,7 +14,7 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   assert.equal(login.status(),200);
   const page=await context.newPage();
   await page.goto(`${fixture.origin}/drives`);
-  await page.getByRole("button", { name: /^切换云盘/ }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
   await page.getByRole("button",{name:"创建云盘",exact:true}).click();
   await page.getByLabel("云盘名称",{exact:true}).fill("周末排练");
   await page.getByLabel("你在云盘内的显示名").fill("指挥");

@@ -1,6 +1,7 @@
 import { useMessages } from "../../i18n";
 import { diagnosticErrorType, recordFailure } from "../diagnostics/diagnostics";
 import { ReaderLoading } from "../navigation/reader-loading";
+import { driveSettingsParent } from "../navigation/drive-history";
 import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell";
 import { Component, Suspense, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -21,13 +22,14 @@ export function RouteContent({ children, showHeader = true }: { children: ReactN
 function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
-  const { pathname } = useLocation();
+  const library = useMessages("library");
+  const { pathname, state } = useLocation();
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
-  const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : undefined;
+  const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "drives" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
   if (!failed && drive && pathname === `/choirs/${drive}`) return <DrivePage choirId={drive} />;
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
-  const title = tab ? t(tab)
+  const title = tab === "drives" ? library("drive") : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
     : pathname.endsWith("/preferences") ? t("readingPreferences")
@@ -47,7 +49,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === "/drives";
   return <div className="app-page">
-    {!home && !tab && showHeader && <TaskHeader title={title} backTo={drive ? `/choirs/${drive}` : "/drives"} />}
+    {!home && !tab && showHeader && <TaskHeader title={title} backTo={drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives"} />}
     <main className={`page-shell${home ? "" : " settings-page settings-ux"}`}>
     {home && <><AppHeader /><h1>{title}</h1></>}
     {tab && <h1 className="visually-hidden">{title}</h1>}

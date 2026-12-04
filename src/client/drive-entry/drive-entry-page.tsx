@@ -62,7 +62,7 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
       setCreateOpen(open);
       if (!open && createRequested) void navigate("/drives", { replace: true });
     }} />}
-    {identity.localUserId && <BottomNavigation active="scores" />}
+    {identity.localUserId && <BottomNavigation active="drives" />}
   </div>;
 }
 
@@ -83,7 +83,7 @@ function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {
   const missingLastDrive = location.state?.missingLastDrive === true || Boolean(lastDrive && membership.directory.data !== null && !membership.rows.some(row => row.choir.id === lastDrive && !row.unavailable));
   const available = membership.rows.filter(row => !row.unavailable);
   const target = missingLastDrive ? null : available.find(row => row.choir.id === lastDrive) ?? (available.length === 1 ? available[0] : null);
-  if (target && !admissionOpen) return <Navigate to={`/choirs/${target.choir.id}`} replace />;
+  if (target && !admissionOpen && location.state?.driveDirectory !== true) return <Navigate to={`/choirs/${target.choir.id}`} replace />;
   return <section className="drive-entry-chooser" aria-labelledby="drive-entry-title">
     <h1 id="drive-entry-title">{t("drive.choose")}</h1>
     <p className="drive-entry-copy">{t("drive.chooseHint")}</p>
