@@ -42,7 +42,8 @@ for (const [name, engine, viewport] of [
   const tab = label => navigation.getByRole("link", { name: label, exact: true });
   const edges = locator => locator.evaluate(element => {
     const { left, right } = element.getBoundingClientRect();
-    return { left, right };
+    // Grid track rounding can differ by a fraction of a CSS pixel in WebKit.
+    return { left: Math.round(left), right: Math.round(right) };
   });
   const tablet = viewport.width >= 820;
   const workspaceEdges = await edges(page.locator(".file-library"));
