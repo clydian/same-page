@@ -62,7 +62,7 @@
   border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); color: var(--ink);
   box-shadow: 0 .35rem 1.1rem rgb(0 45 52 / 18%); font-size: .83rem;
 }
-.challenge-badge-explanation { display: grid; gap: .15rem; outline: none; }
+.challenge-badge-explanation { outline: none; }
 .challenge-card-empty { color: var(--muted); font-size: .82rem; }
 .challenge-legacy-questions { margin-block: 1.6rem; }
 .challenge-legacy-questions summary { cursor: pointer; }

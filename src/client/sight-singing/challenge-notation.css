@@ -1,3 +1,5 @@
+@import '../playback/solfege-overlay.css';
+
 .challenge-score-view {
   position: relative; display: flex; flex-direction: column; flex: 1;
   /* Leave room for notation when the workspace itself needs to scroll. */
@@ -34,6 +36,11 @@
 .challenge-staff-trace-curve { stroke: var(--pitch-voice); stroke-width: 2.15; }
 .challenge-staff-trace circle { fill: var(--pitch-voice); stroke: var(--score-paper); stroke-width: 1.3; }
 .challenge-note-layer { z-index: 2; }
+.challenge-notation-sheet .solfege-overlay { z-index: 2; }
+[data-ui-theme="dark"] .challenge-notation-sheet .solfege-degree-label {
+  color: #86dbb3;
+  text-shadow: -1px -1px 0 var(--score-paper), 1px -1px 0 var(--score-paper), -1px 1px 0 var(--score-paper), 1px 1px 0 var(--score-paper);
+}
 .challenge-notation-note {
   position: absolute; transform: translate(-50%, -50%); box-sizing: border-box;
   inline-size: 25px; block-size: 25px; border: 0; border-radius: .45rem; padding: 0;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AudioLines, Drum, Mic } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -13,6 +13,10 @@ import { useDriveLibraryResource } from "../score-library/use-drive-library";
 import "./workspace-page.css";
 
 type Page = "tools" | "mine";
+const practiceTools = [
+  { path: "sight-singing", label: "sightPractice", Icon: Mic },
+  { path: "rhythm", label: "rhythmPractice", Icon: Drum },
+] as const;
 
 export default function WorkspacePage({ page }: { page: Page }) {
   const { choirId } = useParams();
@@ -22,6 +26,7 @@ export default function WorkspacePage({ page }: { page: Page }) {
 function ToolsWorkspace({ choirId }: { choirId?: string }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
+  const statusId = useId();
   const { search } = useLocation();
   const experience = new URLSearchParams(search).get("experience") === "1";
   const drive = choirId ? `/choirs/${choirId}` : "";
@@ -29,16 +34,17 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
     <main className="page-shell workspace-main">
       <h1 className="visually-hidden">{t("tools")}</h1>
       <ul className="workspace-tools" role="list">
-        {choirId && !experience && <>
-          <li><Link className="workspace-tool" to={`${drive}/sight-singing`}>
-            <Mic size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("sightPractice")}</strong>
-          </Link></li>
-          <li><Link className="workspace-tool" to={`${drive}/rhythm`}>
-            <Drum size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("rhythmPractice")}</strong>
-          </Link></li>
-        </>}
+        {choirId && !experience && practiceTools.map(({ path, label, Icon }) => (
+          <li key={path}>
+            <Link className="workspace-tool" to={`${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
+              <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
+              <span className="workspace-tool-copy">
+                <strong>{practice(label)}</strong>
+                <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
+              </span>
+            </Link>
+          </li>
+        ))}
         <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
           <AudioLines size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("pitchMonitor.title")}</strong>

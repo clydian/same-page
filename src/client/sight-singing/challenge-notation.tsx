@@ -1,5 +1,6 @@
 import { AlphaTabApi, LayoutMode, model, NotationElement, PlayerMode, StaveProfile, type rendering } from '@coderline/alphatab';
 import { isPointerDrag, ScoreFollowSession, type PointerPosition } from '@same-page/player/score-follow';
+import { createSolfegeOverlay } from '@same-page/player/solfege-degree';
 import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useMessages } from '../../i18n';
 import { notationFontDirectory } from '../../shared/asset-url';
@@ -18,7 +19,7 @@ import './challenge-notation.css';
 export type NotationNoteHit = { midi: number; track: number; staff: number; voice: number; bar: number; beatIndex: number };
 type Bounds = { x: number; y: number; w: number; h: number };
 type ScrollDirection = 'vertical' | 'horizontal';
-type NoteTarget = NotationNoteHit & { key: string; beatClass: string; bounds: Bounds; system: Bounds; label: string; singleStem: boolean; rhythmAttack: boolean };
+type NoteTarget = NotationNoteHit & { key: string; beatClass: string; head: rendering.NoteBounds; bounds: Bounds; system: Bounds; label: string; singleStem: boolean; rhythmAttack: boolean };
 type Geometry = {
   score: MelodyScore['score']; direction: ScrollDirection; scale: number; lookup: rendering.BoundsLookup; notes: NoteTarget[];
 };
@@ -40,9 +41,10 @@ function buildGeometry(api: AlphaTabApi, score: Geometry['score'], direction: Sc
       const part = { track: staff.track.index, staff: staff.index, voice: beat.voice.index };
       const singleStem = heads?.length === 1 && beat.voice.bar.voices.every(candidate =>
         candidate === beat.voice || candidate.beats.every(other => other.isRest));
-      for (const { note, noteHeadBounds: bounds } of heads ?? []) {
+      for (const head of heads ?? []) {
+        const { note, noteHeadBounds: bounds } = head;
         if (note.isCue || (!rhythm && (note.isPercussion || note.isDead)) || !note.isVisible || bounds.w <= 0 || bounds.h <= 0) continue;
-        notes.push({ ...part, key: `${system.index}:${note.id}`, beatClass: `b${beat.id}`, midi: note.realValue, bounds,
+        notes.push({ ...part, key: `${system.index}:${note.id}`, beatClass: `b${beat.id}`, midi: note.realValue, head, bounds,
           bar: master.index, beatIndex: beat.index, label: staff.track.name, singleStem, system: system.realBounds,
           rhythmAttack: !note.tieOrigin || note.tieOrigin.isCue });
       }
@@ -201,10 +203,11 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ score, voice, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
+export function ChallengeNotation({ score, voice, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
   attemptReset: number;
   onNote?: (note: NotationNoteHit) => void; onMeasure?: (bar: number) => void; feedback?: readonly NotationFeedback[];
+  showSolfege?: boolean;
   pitchFrames?: PitchFrame[]; traceMode?: 'recording' | 'replaying';
   traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: readonly RhythmMark[]; rhythmInspection?: string;
 }) {
@@ -233,6 +236,13 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
   }, [score, voice, scope, min, max, cropped, melody.measures]);
   const rendered = geometry?.score === display.score && geometry.direction === direction && geometry.scale === scale ? geometry : null;
   const notes = useMemo(() => rendered?.notes.filter(note => played.has(note.bar)) ?? [], [played, rendered]);
+  useLayoutEffect(() => {
+    const element = notation.current;
+    if (!showSolfege || !element || !notes.length) return;
+    const overlay = createSolfegeOverlay(element.ownerDocument, notes.map(note => note.head), scale);
+    element.append(overlay);
+    return () => overlay.remove();
+  }, [showSolfege, notes, scale]);
   const currentVisit = measure.visit;
   const rhythmVisits = useMemo(() => rhythmMarks && notationVisits(melody.measures, currentVisit), [melody.measures, rhythmMarks, currentVisit]);
   const [labels, setLabels] = useState<ReturnType<typeof placePitchLabels>>([]);
