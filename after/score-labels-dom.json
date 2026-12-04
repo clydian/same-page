@@ -1,0 +1,185 @@
+{
+  "browser": "webkit",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "scale": 0.9,
+  "source": "modulation.musicxml",
+  "scorePartOrder": [
+    "Soprano",
+    "Alto"
+  ],
+  "labelStyle": {
+    "MusicXML": {
+      "color": "rgb(7, 135, 91)",
+      "fontSize": "10.125px",
+      "fontWeight": "700",
+      "fontFamily": "ui-serif, Georgia, Songti SC, serif",
+      "textShadow": "rgb(255, 255, 255) -1px -1px 0px, rgb(255, 255, 255) 1px -1px 0px, rgb(255, 255, 255) -1px 1px 0px, rgb(255, 255, 255) 1px 1px 0px"
+    },
+    "sightSinging": {
+      "color": "rgb(7, 135, 91)",
+      "fontSize": "10.125px",
+      "fontWeight": "700",
+      "fontFamily": "ui-serif, Georgia, Songti SC, serif",
+      "textShadow": "rgb(255, 255, 255) -1px -1px 0px, rgb(255, 255, 255) 1px -1px 0px, rgb(255, 255, 255) -1px 1px 0px, rgb(255, 255, 255) 1px 1px 0px"
+    }
+  },
+  "labelOrder": "Soprano beats 1–4, then the Alto whole note",
+  "comparison": [
+    {
+      "measure": 4,
+      "MusicXML": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ],
+      "sightSinging": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ]
+    },
+    {
+      "measure": 5,
+      "MusicXML": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ],
+      "sightSinging": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ]
+    },
+    {
+      "measure": 6,
+      "MusicXML": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ],
+      "sightSinging": [
+        "7",
+        "♯1",
+        "1",
+        "2",
+        "5"
+      ]
+    },
+    {
+      "measure": 7,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    },
+    {
+      "measure": 8,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    },
+    {
+      "measure": 9,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    },
+    {
+      "measure": 10,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    },
+    {
+      "measure": 11,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    },
+    {
+      "measure": 12,
+      "MusicXML": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ],
+      "sightSinging": [
+        "6",
+        "7",
+        "♭7",
+        "1",
+        "4"
+      ]
+    }
+  ]
+}
