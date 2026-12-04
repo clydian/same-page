@@ -55,6 +55,7 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         await page.clock.setFixedTime(new Date("2026-10-21T16:00:00Z"));
         const tab = name => page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name, exact: true });
         await page.goto(`${server.origin}/mine`);
+        await page.locator(".workspace-main").waitFor();
         await tab("首页").click();
         await expect(page).toHaveURL(`${server.origin}/drives`);
         await page.getByRole("link", { name: /爱情.*拥有者/ }).click();
