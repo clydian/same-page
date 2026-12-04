@@ -247,13 +247,12 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const image = Buffer.from(imageData, "base64");
   await upload("舞台座位图.PNG", "image/png", image);
   await openFile("舞台座位图.PNG");
+  await expect(dialog()).toHaveClass(/library-task-dialog--fullscreen/);
   await expect.poll(() => dialog().getByRole("img", { name: "舞台座位图.PNG" }).evaluate(img => img.naturalHeight)).toBe(30);
   await checkDownload("舞台座位图.PNG", image);
   const imageViewport = dialog().locator(".material-image-viewport");
   await expect(imageViewport).toHaveCSS("touch-action", "none");
-  await dialog().getByRole("button", { name: "全屏 舞台座位图.PNG" }).press("Enter");
-  await expect(dialog()).toHaveClass(/library-task-dialog--fullscreen/);
-  await expect(button("退出全屏")).toBeFocused();
+  await expect(imageViewport).not.toHaveAttribute("data-zoomed", "true");
   const pageScale = await page.evaluate(() => visualViewport.scale);
   const box = await imageViewport.boundingBox();
   const x = box.x + box.width / 2;
@@ -270,6 +269,14 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(dialog()).toHaveCount(0);
   assert.equal(await page.evaluate(() => visualViewport.scale), pageScale);
   await cdp.detach();
+
+  const damagedImage = Buffer.from("Invalid PNG bytes");
+  await upload("损坏的图片.png", "image/png", damagedImage);
+  await openFile("损坏的图片.png");
+  await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
+  await expect(dialog()).toHaveClass(/library-task-dialog--compact/);
+  await checkDownload("损坏的图片.png", damagedImage, ".material-file-unavailable");
+  await button("关闭").click();
 
   const audioBytes = await readFile(new URL("./fixtures/practice-tone.mp3", import.meta.url));
   await upload("示范录音.mp3", "audio/mpeg", audioBytes);

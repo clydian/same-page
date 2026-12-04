@@ -14,14 +14,13 @@ const panKeys: Record<string, Point> = {
 const span = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const middle = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-export function MaterialImagePreview({ url, name, fullscreen, openLabel, onOpen, onError }: {
-  url: string; name: string; fullscreen: boolean; openLabel: string; onOpen(): void; onError(): void;
+export function MaterialImagePreview({ url, name, onError }: {
+  url: string; name: string; onError(): void;
 }) {
   const t = useMessages("reader");
   const stage = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, Point>());
-  const suppressTap = useRef(false);
   const current = useRef(fit);
   const [view, setView] = useState(fit);
 
@@ -101,12 +100,8 @@ export function MaterialImagePreview({ url, name, fullscreen, openLabel, onOpen,
   function start(event: PointerEvent<HTMLDivElement>) {
     const active = pointers.current;
     if (event.button !== 0 || active.size === 2) return;
-    suppressTap.current = active.size !== 0;
     active.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    // Capture on the original target so a clean tap still activates the button.
-    if (event.target instanceof Element) {
-      try { event.target.setPointerCapture(event.pointerId); } catch { /* The pointer may have been retired by the browser. */ }
-    }
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* The pointer may have been retired by the browser. */ }
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -114,9 +109,7 @@ export function MaterialImagePreview({ url, name, fullscreen, openLabel, onOpen,
     const previous = active.get(event.pointerId);
     if (!previous) return;
     const next = { x: event.clientX, y: event.clientY };
-    if (active.size === 1 && !suppressTap.current && span(previous, next) < 6) return;
     active.set(event.pointerId, next);
-    suppressTap.current = true;
     const other = Array.from(active).find(([id]) => id !== event.pointerId)?.[1];
     if (!other) {
       adjust(current.current.scale, previous, next);
@@ -135,26 +128,23 @@ export function MaterialImagePreview({ url, name, fullscreen, openLabel, onOpen,
     apply({ ...old, x: old.x + delta.x, y: old.y + delta.y });
   }
 
-  const image = <img ref={photo} src={url} alt={name} draggable={false} onError={onError}
-    style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />;
-
   return <div className="material-file-image">
     <div ref={stage} className="material-image-viewport" data-zoomed={view.scale > 1 || undefined}
-      tabIndex={fullscreen ? 0 : undefined} role={fullscreen ? "region" : undefined} aria-label={fullscreen ? name : undefined}
+      tabIndex={0} role="region" aria-label={name}
       onPointerDown={start} onPointerMove={move} onPointerUp={event => { pointers.current.delete(event.pointerId); }}
       onLostPointerCapture={event => { pointers.current.delete(event.pointerId); }}
-      onPointerCancel={event => { if (pointers.current.delete(event.pointerId)) suppressTap.current = true; }}
+      onPointerCancel={event => { pointers.current.delete(event.pointerId); }}
       onKeyDown={panWithKeys}>
-      {fullscreen ? image : <button className="material-image-open" type="button" aria-label={`${openLabel} ${name}`}
-        onClick={event => { if (event.detail === 0 || !suppressTap.current) onOpen(); }}>{image}</button>}
+      <img ref={photo} src={url} alt={name} draggable={false} onError={onError}
+        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
     </div>
-    {fullscreen && <div className="material-image-controls">
+    <div className="material-image-controls">
       <button type="button" className="icon-button" aria-label={t("zoomOut")} title={t("zoomOut")} disabled={view.scale <= 1}
         onClick={() => adjust(current.current.scale / 1.5)}><Minus size={20} aria-hidden="true" /></button>
       <button type="button" className="icon-button" aria-label={t("fitToPage")} title={t("fitToPage")}
         onClick={() => apply(fit)}><Scan size={20} aria-hidden="true" /></button>
       <button type="button" className="icon-button" aria-label={t("enlarge")} title={t("enlarge")} disabled={view.scale >= maxScale}
         onClick={() => adjust(current.current.scale * 1.5)}><Plus size={20} aria-hidden="true" /></button>
-    </div>}
+    </div>
   </div>;
 }

@@ -175,19 +175,7 @@
 }
 .material-image-viewport[data-zoomed] { cursor: grab; }
 .material-image-viewport[data-zoomed]:active { cursor: grabbing; }
-.material-image-open {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: zoom-in;
-  overflow: hidden;
-}
-.material-image-viewport[data-zoomed] .material-image-open { cursor: inherit; }
-.material-image-open:focus-visible, .material-image-viewport:focus-visible {
+.material-image-viewport:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: -3px;
 }
