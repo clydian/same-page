@@ -17,8 +17,8 @@ export function ChallengeLatencySetting({ value, onChange, audioBusy, onMeasure 
   </PracticeDisclosure></div>;
 }
 
-export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDirection }: {
-  value: number; onChange: (value: number) => void; audioBusy: boolean; onMeasure: (busy: boolean) => void; showDirection?: boolean;
+export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDirection, replaying }: {
+  value: number; onChange: (value: number) => void; audioBusy: boolean; onMeasure: (busy: boolean) => void; showDirection?: boolean; replaying?: boolean;
 }) {
   const t = useMessages('practice');
   const [status, setStatus] = useState<'idle' | 'measuring' | 'failed'>('idle');
@@ -62,12 +62,12 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
     : t(value > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(value) });
   return <div className="challenge-latency-controls" data-show-direction={showDirection || undefined}>
     <LatencyStepper value={value} onChange={set} min={-recordingMarginMs} max={recordingMarginMs} label={title} direction={direction}
-      disabled={measuring} showDirection={showDirection} />
+      disabled={measuring || replaying} showDirection={showDirection} />
     <div className="challenge-latency-actions">
       <button type="button" className="secondary-button" disabled={audioBusy || measuring} onClick={() => void measure()}>
         {t(measuring ? 'sight.latency.measuring' : 'sight.latency.measure')}</button>
       <PracticeHelp title={title}>{t('sight.latency.help')}</PracticeHelp>
-      <button type="button" className="secondary-button challenge-latency-reset" disabled={measuring || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
+      <button type="button" className="secondary-button challenge-latency-reset" disabled={measuring || replaying || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
     </div>
     {status === 'failed' && <small role="status">{t('sight.latency.failed')}</small>}
   </div>;

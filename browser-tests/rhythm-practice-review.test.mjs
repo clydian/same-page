@@ -210,7 +210,15 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     });
     const retry = run.getByRole('button', { name: 'Try again', exact: true });
     assert.ok((await retry.boundingBox()).y + (await retry.boundingBox()).height <= descriptor.viewport.height);
-    if (!baseline) await expect(shiftTrigger).toBeVisible();
+    if (!baseline) {
+      await expect(shiftTrigger).toBeVisible();
+      const actions = run.locator('.practice-review-actions');
+      await expect(actions.getByRole('button')).toHaveCount(2);
+      await expect(actions).toBeInViewport({ ratio: 1 });
+      const result = await run.locator('.rhythm-result-heading').boundingBox();
+      const timeline = await track.boundingBox();
+      assert.ok(timeline.y + timeline.height <= result.y);
+    }
     const idleSlot = baseline ? undefined : await noticeSlot();
     await replay.click();
     await expect(track.locator('.rhythm-track-cursor')).toBeVisible();
@@ -278,6 +286,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         await replay.press('Enter');
         await expect(help).toBeHidden();
         await expect(adjustment).toBeVisible();
+        await expect(slider).toBeDisabled();
         await expect(slider).toHaveValue(value);
         const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
         await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
@@ -286,6 +295,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
         assert.ok(Math.abs((click.when - piano.when - piano.onset) * 1000 - expected) < 5);
         await stopReplay.click();
         await expect(help).toBeVisible();
+        await expect(slider).toBeEnabled();
         await expect(slider).toHaveValue(value);
       };
       await replayAt(-85);
@@ -300,6 +310,14 @@ test('rhythm review links the pair and score, preserves input feedback and repla
       await expect(adjustment).toHaveCount(0);
       await expect(retry).toBeInViewport();
       await expect(shiftTrigger).toBeFocused();
+      await expect(shiftTrigger).toHaveAccessibleDescription('+10 ms');
+      await shiftTrigger.press('Enter');
+      await slider.press('ArrowRight');
+      await expect(slider).toHaveValue('11');
+      await slider.press('Escape');
+      await expect(adjustment).toHaveCount(0);
+      await expect(shiftTrigger).toBeFocused();
+      await expect(shiftTrigger).toHaveAccessibleDescription('+10 ms');
     }
     await retry.click();
     await expect(run).toHaveAttribute('data-phase', 'ready');

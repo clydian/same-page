@@ -1,9 +1,10 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Check, Headphones, Mic, Play, RotateCcw, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
+import { Headphones, Mic, RotateCcw, SlidersHorizontal, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
 import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
+import { PracticeReviewPlay } from '../playback/practice-review-play';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
@@ -76,15 +77,17 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
   const [latencyDraft, setLatencyDraft] = useState<number | null>(null);
   const adjusting = latencyDraft !== null;
   const latencyTitle = useId();
+  const latencyStatus = useId();
   const latencyTrigger = useRef<HTMLButtonElement>(null);
+  const replayControl = useRef<HTMLButtonElement>(null);
   const beforeAlignment = useRef(0);
   const latencyHeading = useRef<HTMLHeadingElement>(null);
   const wasAdjusting = useRef(false);
   useLayoutEffect(() => {
-    if (adjusting) latencyHeading.current?.focus({ preventScroll: true });
-    else if (wasAdjusting.current) latencyTrigger.current?.focus({ preventScroll: true });
+    if (adjusting && !wasAdjusting.current) latencyHeading.current?.focus({ preventScroll: true });
+    else if (!adjusting && wasAdjusting.current) (playing ? replayControl : latencyTrigger).current?.focus({ preventScroll: true });
     wasAdjusting.current = adjusting;
-  }, [adjusting]);
+  }, [adjusting, playing]);
   const [error, setError] = useState<CaptureError | null>(null);
   const [audioHint, setAudioHint] = useState(false);
   const [audioSession] = useState(() => playbackAudioSession());
@@ -336,7 +339,7 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
   const positioned = state.phase === 'count' && !cropped || state.phase === 'sing' || state.phase === 'result' && (playing || replayTime > 0);
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answer.status === 'ready'));
 
-  return <div className="challenge-run" data-phase={state.phase} data-replaying={playing}>
+  return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing}>
     <ChallengeNotation score={document.score} voice={voice} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       onNote={canTap ? hit => {
@@ -398,18 +401,6 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
       onKeyDown={event => {
         if (adjusting && event.key === 'Escape' && !event.defaultPrevented) cancelAlignment();
       }}>
-      <div className="challenge-result-summary">
-        <div className="challenge-score">
-          <strong>{corrected.score.percent === null ? t('sight.takeComplete') : t('sight.intonationScore', { score: formatScore(corrected.score.percent) })}</strong>
-          <ScoreBadges badge={corrected.badge} perfect={corrected.score.perfect} writtenOctave={corrected.score.writtenOctave} size={22} inResult />
-          {corrected.score.total > 0 && !corrected.score.perfect && <span>{t('sight.matchedNotes', { matched: corrected.score.matched, total: corrected.score.total })}</span>}
-        </div>
-        {!adjusting && <button ref={latencyTrigger} className="secondary-button challenge-latency-trigger" type="button"
-          onClick={() => {
-            beforeAlignment.current = replay.current?.currentTime ?? replayTime;
-            setLatencyDraft(mix.latency);
-          }}>{t('sight.latency.problem')}</button>}
-      </div>
       {answer.status === 'ready' && <audio ref={attachReplay} src={answer.url} preload="auto"
         onLoadedMetadata={event => { if (replayTime > 0) event.currentTarget.currentTime = replayTime; }}
         onPlay={() => setPlaying(true)} onPause={event => {
@@ -419,32 +410,50 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
         onTimeUpdate={event => setReplayTime(event.currentTarget.currentTime)}
         onEnded={() => { audioSession.release(); setPlaying(false); }}
         onError={() => { audioSession.release(); setError('audioFailure'); }} />}
-      {adjusting && <div className="challenge-result-adjustment" role="group" aria-labelledby={latencyTitle}>
-        <div className="challenge-latency-heading">
-          <h2 id={latencyTitle} tabIndex={-1} ref={latencyHeading}>{t('sight.latency.adjust')}</h2>
-          <button type="button" className="icon-button" aria-label={t('cancel')} onClick={cancelAlignment}><X size={18} aria-hidden="true" /></button>
+      <div className="practice-review-panel challenge-result-dock">
+        <div className="practice-review-summary">
+          <div className="challenge-score">
+            <strong>{corrected.score.percent === null ? t('sight.takeComplete') : t('sight.intonationScore', { score: formatScore(corrected.score.percent) })}</strong>
+            <ScoreBadges badge={corrected.badge} perfect={corrected.score.perfect} writtenOctave={corrected.score.writtenOctave} size={22} inResult />
+            {corrected.score.total > 0 && !corrected.score.perfect && <span>{t('sight.matchedNotes', { matched: corrected.score.matched, total: corrected.score.total })}</span>}
+          </div>
+          {!adjusting && <button ref={latencyTrigger} className="practice-delay-trigger challenge-latency-trigger" type="button"
+            aria-labelledby={`${latencyStatus}-label`} aria-describedby={mix.latency ? latencyStatus : undefined}
+            onClick={() => {
+              beforeAlignment.current = replay.current?.currentTime ?? replayTime;
+              setLatencyDraft(mix.latency);
+            }}><SlidersHorizontal size={15} aria-hidden="true" /><span>
+              <span id={`${latencyStatus}-label`}>{t('sight.latency.problem')}</span>
+              {mix.latency !== 0 && <small id={latencyStatus} className="practice-delay-status">
+                {t(mix.latency > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(mix.latency) })}
+              </small>}
+            </span></button>}
         </div>
-        <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={value => {
-          pauseForAlignment();
-          setLatencyDraft(value);
-        }} />
-      </div>}
-      <div className="challenge-replay-controls">
-        <button className={`${adjusting ? 'secondary-button' : 'primary-button'} challenge-review-play`} type="button" disabled={measuring || answer.status === 'preparing'}
-          aria-busy={answer.status === 'preparing' || undefined} onClick={() => {
-          if (answer.status === 'failed') retryAnswer();
-          else if (playing) replay.current?.pause();
-          else playFrom();
-        }}>{playing ? <Square size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
-          {t(playing ? 'sight.stopReplay' : 'sight.latency.listen')}
-        </button>
-        {adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
-          onLatency(latency);
-          setLatencyDraft(null);
-        }}><Check size={17} aria-hidden="true" />{t('sight.latency.done')}</button>
-          : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>
-            <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-          </button>}
+        {adjusting && <div className="challenge-result-adjustment" role="group" aria-labelledby={latencyTitle}>
+          <div className="challenge-latency-heading">
+            <h2 id={latencyTitle} tabIndex={-1} ref={latencyHeading}>{t('sight.latency.adjust')}</h2>
+            <button type="button" className="icon-button" aria-label={t('cancel')} onClick={cancelAlignment}><X size={18} aria-hidden="true" /></button>
+          </div>
+          <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} replaying={playing} onMeasure={onMeasure} onChange={value => {
+            pauseForAlignment();
+            setLatencyDraft(value);
+          }} />
+        </div>}
+        <div className="practice-review-actions">
+          <PracticeReviewPlay ref={replayControl} playing={playing} secondary={adjusting} disabled={measuring || answer.status === 'preparing'}
+            preparing={answer.status === 'preparing'} onClick={() => {
+            if (answer.status === 'failed') retryAnswer();
+            else if (playing) replay.current?.pause();
+            else playFrom();
+          }} />
+          {adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
+            onLatency(latency);
+            setLatencyDraft(null);
+          }}>{t('sight.latency.done')}</button>
+            : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>
+              <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
+            </button>}
+        </div>
       </div>
     </section>}
 
