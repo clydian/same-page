@@ -39,11 +39,12 @@ it("uses the returned cursor and visible layer set for the next page", async () 
   expect(JSON.parse(second.searchParams.get("layerIds")!)).toEqual([layer.id]);
 });
 it.each([503, 403])("handles a later annotation page returning %s after the score opens", async status => {
-  const nextPage = Promise.withResolvers<Response>();
+  let releaseNextPage!: (response: Response) => void;
+  const nextPage = new Promise<Response>(resolve => { releaseNextPage = resolve; });
   let reads = 0;
   vi.mocked(fetch).mockImplementation(async input => {
     if (!String(input).includes("/sync?")) return response();
-    return ++reads === 1 ? response(500, true) : reads === 2 ? nextPage.promise : response(501);
+    return ++reads === 1 ? response(500, true) : reads === 2 ? nextPage : response(501);
   });
   const view = renderHook(() => useReaderSession(workspace, "reader", "session"));
   try {
@@ -53,7 +54,7 @@ it.each([503, 403])("handles a later annotation page returning %s after the scor
       expect(view.result.current.snapshot.capability).toBe("preparing");
     });
     const document = view.result.current.snapshot.document;
-    await act(async () => nextPage.resolve(new Response(null, { status })));
+    await act(async () => releaseNextPage(new Response(null, { status })));
     await waitFor(() => expect(view.result.current.snapshot.capability).toBe("failed"));
     if (status === 403) {
       expect(view.result.current.snapshot.accessDenied).toBe(true);
