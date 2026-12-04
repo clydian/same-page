@@ -154,6 +154,15 @@ export async function updateCachedLayer(
   );
 }
 
+function planDeleteBeforeCreateConfirmation(operations: readonly AnnotationOutboxRecord[]) {
+  // An attempted create may already have reached the server. Replay it with the
+  // same opId before sending a delete against the confirmed version.
+  const attemptedCreate = operations.find(operation =>
+    operation.baseVersion === 0 && operation.type === "upsert" && operation.attemptedAt !== null);
+  const unattemptedIds = operations.filter(operation => operation.attemptedAt === null).map(operation => operation.opId);
+  return { attemptedCreate, unattemptedIds };
+}
+
 export async function saveAnnotationDraft(
   workspace: LocalWorkspace,
   input: DraftInput,
@@ -195,17 +204,8 @@ export async function saveAnnotationDraft(
           .where("[scopeKey+annotationId]")
           .equals([workspace.scopeKey, input.id])
           .toArray();
-        const attemptedCreate = operations.find(
-          (operation) =>
-            operation.baseVersion === 0 &&
-            operation.type === "upsert" &&
-            operation.attemptedAt !== null,
-        );
-        await localDatabase.annotationOutbox.bulkDelete(
-          operations
-            .filter((operation) => operation.attemptedAt === null)
-            .map((operation) => operation.opId),
-        );
+        const { attemptedCreate, unattemptedIds } = planDeleteBeforeCreateConfirmation(operations);
+        await localDatabase.annotationOutbox.bulkDelete(unattemptedIds);
         if (!existing || !attemptedCreate) {
           await localDatabase.annotations.delete(key);
           return;
@@ -310,17 +310,8 @@ export async function queueScoreDrafts(workspace: LocalWorkspace) {
           .equals([workspace.scopeKey, draft.id])
           .toArray();
         if (draft.deleted && draft.baseVersion === 0) {
-          const attemptedCreate = relatedOperations.find(
-            (operation) =>
-              operation.baseVersion === 0 &&
-              operation.type === "upsert" &&
-              operation.attemptedAt !== null,
-          );
-          await localDatabase.annotationOutbox.bulkDelete(
-            relatedOperations
-              .filter((operation) => operation.attemptedAt === null)
-              .map((operation) => operation.opId),
-          );
+          const { attemptedCreate, unattemptedIds } = planDeleteBeforeCreateConfirmation(relatedOperations);
+          await localDatabase.annotationOutbox.bulkDelete(unattemptedIds);
           if (!attemptedCreate) {
             await localDatabase.annotations.delete(draft.key);
             continue;
@@ -690,19 +681,10 @@ export async function prepareAnnotationPush(workspace: LocalWorkspace, maxOperat
             (operation) =>
               operation.annotationId === invalidDelete.annotationId,
           );
-          const attemptedCreate = related.find(
-            (operation) =>
-              operation.baseVersion === 0 &&
-              operation.type === "upsert" &&
-              operation.attemptedAt !== null,
-          );
+          const { attemptedCreate, unattemptedIds } = planDeleteBeforeCreateConfirmation(related);
           discardedOperationIds.add(invalidDelete.opId);
+          for (const opId of unattemptedIds) discardedOperationIds.add(opId);
           if (attemptedCreate) {
-            for (const operation of related) {
-              if (operation.attemptedAt === null) {
-                discardedOperationIds.add(operation.opId);
-              }
-            }
             const local = await localDatabase.annotations.get(
               annotationRecordKey(workspace.scopeKey, invalidDelete.annotationId),
             );
@@ -715,11 +697,6 @@ export async function prepareAnnotationPush(workspace: LocalWorkspace, maxOperat
               });
             }
             continue;
-          }
-          for (const operation of related) {
-            if (operation.attemptedAt === null) {
-              discardedOperationIds.add(operation.opId);
-            }
           }
           const key = annotationRecordKey(
             workspace.scopeKey,
