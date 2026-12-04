@@ -10,6 +10,7 @@ import type { AppEnvironment } from "../env";
 import { operationPredicate, readPermissionMember, requireOperation } from "../permissions/access";
 import type { Operation } from "../../src/shared/drive-permissions";
 import { limitDriveMutation } from "../security/drive-rate-limit";
+import { putFixedLengthObject } from "../storage/put-fixed-length-object";
 
 export const materialsRoutes = new Hono<AppEnvironment>();
 const root = "/choirs/:choirId/materials";
@@ -107,13 +108,8 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
     return existing === 1 ? context.json({ id }) : context.json({ error: "material_conflict" }, 409);
   }
   try {
-    const fixed = new FixedLengthStream(size);
-    const transfer = new AbortController();
-    const results = await Promise.allSettled([
-      body.pipeTo(fixed.writable, { signal: transfer.signal }),
-      bucket.put(key, fixed.readable).catch(error => { transfer.abort(); throw error; }),
-    ]);
-    if (results[0].status === "rejected" || results[1].status === "rejected" || !results[1].value) throw new Error("material_transfer_failed");
+    const stored = await putFixedLengthObject(bucket, key, body, size).catch(() => null);
+    if (!stored) throw new Error("material_transfer_failed");
     const published = await db.prepare(`UPDATE drive_materials SET ready = 1, updated_at = ?,
       position = COALESCE((SELECT MAX(sibling.position) + 1 FROM drive_materials sibling
         WHERE sibling.choir_id = drive_materials.choir_id AND sibling.parent_id IS drive_materials.parent_id AND sibling.ready = 1), 0)
