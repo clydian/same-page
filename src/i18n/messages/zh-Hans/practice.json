@@ -339,11 +339,11 @@
     "badges": {
       "near": {
         "title": "几乎全对",
-        "description": "至少 95% 的音符唱对了。"
+        "description": "至少 95% 唱对。"
       },
       "matched": {
         "title": "全部唱对",
-        "description": "每个音都唱对了。"
+        "description": "全部唱对。"
       },
       "original": {
         "title": "原八度全对",
@@ -351,7 +351,7 @@
       },
       "rainbow": {
         "title": "彩虹准星",
-        "description": "每个音都唱进了准星中心。"
+        "description": "每个音都正中准星，彩虹亮了！"
       },
       "revelation": {
         "title": "原谱显灵",
