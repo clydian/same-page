@@ -114,7 +114,14 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "继续编辑", exact: true }).click();
     await expect(page.getByLabel("网址", { exact: true })).toHaveValue("https://example.org/rehearsal");
     await page.getByRole("button", { name: "添加", exact: true }).click();
-    await expect(page.getByRole("link", { name: "example.org", exact: true })).toHaveAttribute("href", "https://example.org/rehearsal");
+    const referenceLink = page.getByRole("link", { name: "example.org", exact: true });
+    await expect(referenceLink).toHaveAttribute("href", "https://example.org/rehearsal");
+    const referenceUrl = referenceLink.getByText("https://example.org/rehearsal", { exact: true });
+    await expect(referenceUrl).toBeVisible();
+    const [jumpIcon, address] = await Promise.all([
+      referenceLink.locator(".lucide-external-link").boundingBox(), referenceUrl.boundingBox(),
+    ]);
+    assert.ok(jumpIcon && address && jumpIcon.x + jumpIcon.width <= address.x);
 
     await page.getByRole("button", { name: "歌词译文.pdf 更多操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "移到回收站", exact: true }).click();

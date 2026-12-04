@@ -1,3 +1,5 @@
+import type { rendering } from '@coderline/alphatab';
+
 interface Spelling {
   degree: number;
   accidentalOffset: number;
@@ -127,3 +129,27 @@ export const solfegeDegreeLabel = (
     spelling.accidentalOffset - keySignatureAccidentalOffset(safeKeySignature, spelling.degree);
   return `${accidentalPrefix(chromaticOffset)}${degree}`;
 };
+
+export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number) {
+  const overlay = document.createElement('div');
+  overlay.className = 'solfege-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  const seen = new Set<string>();
+  const gap = 2 * scale / .8;
+  const fontSize = `${Math.max(5, 11.25 * scale)}px`;
+  for (const { note, noteHeadBounds: head } of heads) {
+    if (!note.isVisible || note.isPercussion || note.isDead) continue;
+    const degree = solfegeDegreeLabel(note.displayValue, note.beat.voice.bar.keySignature, note.accidentalMode);
+    const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = document.createElement('span');
+    label.className = 'solfege-degree-label';
+    label.textContent = degree;
+    label.style.fontSize = fontSize;
+    label.style.left = `${head.x + head.w + gap}px`;
+    label.style.top = `${head.y - gap}px`;
+    overlay.append(label);
+  }
+  return overlay;
+}
