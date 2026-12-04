@@ -94,8 +94,11 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     if (cached?.revision === JSON.stringify(row)) visible.set(row[0], cached);
   }
   const statusFor = (scoreId: string) => visible.has(scoreId) ? "ready" : !active ? owner && restored?.key !== key ? "loading" : "unavailable" : current?.failed ? "error" : "loading";
+  let allItems: ScoreAttachment[] | undefined;
   return {
-    items: [...visible.values()].flatMap(entry => entry.items), statusFor,
+    get items() { return allItems ??= [...visible.values()].flatMap(entry => entry.items); },
+    itemsFor: (scoreId: string): readonly ScoreAttachment[] => visible.get(scoreId)?.items ?? [],
+    statusFor,
     loading: active && scores.some(score => (score.attachmentCount ?? 0) > 0 && statusFor(score.id) === "loading"),
     refreshing: current?.refreshing ?? false, error: current?.failed ?? false,
     retry: () => setAttempt(value => value + 1),

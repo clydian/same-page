@@ -24,22 +24,21 @@ export function AttachmentCount({ score, count, expanded, disabled, onToggle }: 
     aria-description={expanded ? t("attachmentListCloseAttachmentsSheetMusic") : t("attachmentListExpandAttachmentSheetMusic")}><Paperclip size={13} aria-hidden="true" /><span>{count}</span></Button> : null;
 }
 
-export function AttachmentRows({ score, choirId, items, canModify, canTrash, onSelect, available = true, revealRequest, onRevealHandled }: {
+export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSelect, available = true, revealRequest, onRevealHandled }: {
   revealRequest?: AttachmentRevealRequest; onRevealHandled?: (request: AttachmentRevealRequest) => void;
-  available?: boolean; score: ScoreSummary; choirId: string; items: ScoreAttachment[]; canModify: boolean; canTrash: boolean;
+  available?: boolean; score: ScoreSummary; choirId: string; rows: readonly ScoreAttachment[]; canModify: boolean; canTrash: boolean;
   onSelect: (selection: AttachmentSelection) => void;
 }) {
   const t = useMessages("library");
   const feedback = useFeedbackMessage();
   const unavailable = () => feedback.setMessage(t("attachmentListAttachmentOpenedAfterConnecting"), { duration: 5000 });
   useSyncExternalStore(connections.subscribe, connections.getSnapshot);
-  const rows = items.filter(item => item.scoreId === score.id && item.source !== "generated");
   const list = useAttachmentReveal(revealRequest, onRevealHandled);
   if (!rows.length) return null;
   return <><FeedbackMessage feedback={feedback} closeLabel={t("attachmentCloseFeedback")} /><ul ref={list} className="attachment-list" aria-label={t("attachmentListAttachment", { fileName: score.fileName })}>
     {rows.map(attachment => {
       const Icon = attachment.kind === "audio" ? FileAudio : attachment.kind === "link" ? LinkIcon : FileText;
-      const content = <><Icon size={16} aria-hidden="true" /><span>{attachment.name}{attachment.source === "generated" && <small> {t("attachmentListAutomaticallyGeneratedBeta")}</small>}</span></>;
+      const content = <><Icon size={16} aria-hidden="true" /><span>{attachment.name}</span></>;
       return <li className="attachment-row" key={attachment.id}>
         {attachment.kind === "link" ? <FileOpenLink className="attachment-open" onClick={event => { if (!available) { event.preventDefault(); unavailable(); } }} href={safeAttachmentUrl(attachment.url ?? "")} target="_blank" rel="noopener noreferrer">{content}<ExternalLink size={13} aria-hidden="true" /></FileOpenLink>
           : <Button className="attachment-open" onPress={() => { if (!available && attachment.kind !== "musicxml") unavailable(); else onSelect({ score, attachment, action: "open" }); }}>{content}</Button>}

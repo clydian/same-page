@@ -337,9 +337,9 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                 </ScoreFileRow>
                 <div id={`score-attachments-${score.id}`} hidden={!expandedScoreIds.has(score.id)}>
                   {/* Ready empty rows must also finish the explicit reveal request. */}
-                  {expandedScoreIds.has(score.id) && (presentation.count > 0 || attachments.statusFor(score.id) === "ready") && (attachments.statusFor(score.id) === "unavailable" ? <p className="attachment-pending attachment-help" role="status">{t("choirDeviceHasNotSaved")}</p>
-                    : attachments.statusFor(score.id) !== "ready" ? <AttachmentPending count={presentation.count} failed={attachments.statusFor(score.id) === "error"} retry={attachments.retry} />
-                    : <><AttachmentRows revealRequest={attachmentReveal?.scoreId === score.id && attachmentReveal.scope === revealScope ? attachmentReveal : undefined} onRevealHandled={finishAttachmentReveal} available={attachmentsEnabled} score={score} choirId={choirId} items={attachments.items} canModify={can("modifyFiles")} canTrash={can("trashFiles")} onSelect={selectAttachment} /></>)}
+                  {expandedScoreIds.has(score.id) && (presentation.count > 0 || presentation.status === "ready") && (presentation.status === "unavailable" ? <p className="attachment-pending attachment-help" role="status">{t("choirDeviceHasNotSaved")}</p>
+                    : presentation.status !== "ready" ? <AttachmentPending count={presentation.count} failed={presentation.status === "error"} retry={attachments.retry} />
+                    : <AttachmentRows revealRequest={attachmentReveal?.scoreId === score.id && attachmentReveal.scope === revealScope ? attachmentReveal : undefined} onRevealHandled={finishAttachmentReveal} available={attachmentsEnabled} score={score} choirId={choirId} rows={presentation.rows} canModify={can("modifyFiles")} canTrash={can("trashFiles")} onSelect={selectAttachment} />)}
                 </div>
                 </article>
               );
