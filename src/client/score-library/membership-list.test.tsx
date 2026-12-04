@@ -44,7 +44,7 @@ it('reopening picker reuses recently confirmed roles without another cloud read'
     { id: 'member-b', displayName: '歌者', isOwner: false, choir: { id: 'b', name: 'PPOE', guestAdmissionMode: 'invite' } },
   ] })));
   expect(await screen.findByRole('link', { name: /PPOE.*成员/ })).toBeInTheDocument();
-  // Unmount/reopen is the switcher's actual lifetime on dialog close/open.
+  // Navigating away unmounts the directory.
   cleanup();
   render(<MemoryRouter><MembershipList userId='singer' currentChoirId='a' /></MemoryRouter>);
   await screen.findByRole('link', { name: /PPOE.*成员/ });

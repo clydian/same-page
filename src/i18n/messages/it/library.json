@@ -13,6 +13,8 @@
   "choirJoining": "Partecipazione...",
   "choirJoinEnter": "Partecipa ed entra",
   "drive": "Drive",
+  "driveHomeAnnouncements": "Annunci",
+  "driveHomeNoAnnouncements": "Al momento non ci sono annunci",
   "choirCloudDiskCannotAccessed": "Impossibile accedere a questo drive. Il seguente contenuto è riservato a questa macchina.",
   "choirCurrentlyOfflineSavedScores": "Attualmente offline, i punteggi salvati possono continuare ad essere aperti.",
   "retry": "Riprova",

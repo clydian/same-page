@@ -21,11 +21,13 @@ it('switching from A to B should not make system back reopen A', async () => {
   }));
   const router = createMemoryRouter([{ path: '*', element: <AppRoutes /> }], { initialEntries: ['/privacy', '/choirs/a'], initialIndex: 1 });
   render(<RouterProvider router={router} />);
-  fireEvent.click(await screen.findByRole('button', { name: '切换云盘：爱情' }));
+  fireEvent.click(await screen.findByRole('link', { name: '首页' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^切换云盘/ }));
   fireEvent.click(await screen.findByRole('link', { name: /PPOE.*拥有者/ }));
-  await waitFor(() => expect(router.state.location.pathname).toBe('/choirs/b'));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/choirs/b/drives'));
   expect(router.state.historyAction).toBe('REPLACE');
   await screen.findByRole('heading', { name: 'PPOE' });
+  expect(screen.getByRole('link', { name: '文件' })).toHaveAttribute('href', '/choirs/b');
   await act(() => router.navigate(-1));
   expect(router.state.location.pathname).not.toBe('/choirs/a');
 });

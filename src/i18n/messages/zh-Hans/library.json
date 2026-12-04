@@ -13,6 +13,8 @@
   "choirJoining": "正在加入…",
   "choirJoinEnter": "加入并进入",
   "drive": "云盘",
+  "driveHomeAnnouncements": "公告",
+  "driveHomeNoAnnouncements": "暂无公告",
   "choirCloudDiskCannotAccessed": "已无法访问此云盘，以下为本机保留内容",
   "choirCurrentlyOfflineSavedScores": "当前离线，已保存的乐谱可以继续打开。",
   "retry": "重试",

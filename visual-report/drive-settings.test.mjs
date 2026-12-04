@@ -51,7 +51,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await expect(page.getByText("新名字", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘", exact: true }).click();
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
     await page.getByRole("link", { name: "云盘设置" }).click();
     await page.getByRole("link", { name: "基本信息", exact: true }).click();
     await page.getByRole("button", { name: "修改云盘名称", exact: true }).click();
@@ -61,13 +61,15 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.getByRole("button", { name: "修改云盘名称", exact: true }).waitFor();
     await page.getByRole("button", { name: "返回", exact: true }).click();
     await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: "上传 PDF（需联网）", exact: true }).waitFor();
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
     await expect(page.getByRole("link", { name: "云盘设置" })).toHaveAttribute("aria-disabled", "true");
     await expect(page.getByRole("button", { name: /^切换云盘/ })).toHaveAccessibleName("切换云盘：周末排练云盘");
-    assert.equal(await page.evaluate(() => navigator.onLine), true);
     await page.getByRole("button", { name: /^切换云盘/ }).click();
-    await expect(page.getByRole("dialog", { name: "切换云盘" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("link", { name: /周末排练云盘/ })).toHaveAttribute("aria-current", "page");
+    assert.equal(await page.evaluate(() => navigator.onLine), true);
     await page.screenshot({ path: `artifacts/verification/issue-170/${name}-renamed-drive.png` });
 
     await expect(page.getByRole("link", { name: /周末排练云盘/ })).toBeVisible();

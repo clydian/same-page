@@ -16,12 +16,15 @@
   box-shadow: 0 -1px var(--line);
 }
 
-.bottom-navigation-items {
+.bottom-navigation .bottom-navigation-items {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  max-inline-size: 26rem;
-  margin-inline: auto;
+  padding: 0;
+}
+
+@media (max-width: 600px) {
+  .bottom-navigation .bottom-navigation-items { width: 100%; }
 }
 
 .bottom-navigation-item {

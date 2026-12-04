@@ -106,6 +106,7 @@ for (const [engine, browserType, width] of [["chromium", chromium, 1280], ["webk
 
     const module = await hold(page, chunk("drive-management-page"));
     const data = await hold(page, "**/api/choirs/*/management");
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
     await page.getByRole("link", { name: "云盘设置", exact: true }).click(); await module.wait();
     const heading = page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 });
     await heading.waitFor();
@@ -114,7 +115,7 @@ for (const [engine, browserType, width] of [["chromium", chromium, 1280], ["webk
     await page.getByText("正在读取云盘设置…", { exact: true }).waitFor();
     await data.release(); await page.getByRole("button", { name: "修改云盘名称", exact: true }).waitFor();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    // Phone details return to the directory; the tablet task returns to its library.
+    // Phone details return to the directory; the tablet task returns to the drive page.
     if (width >= 681) await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     await page.getByRole("link", { name: "共享层", exact: true }).waitFor();
     const layers = await hold(page, "**/api/choirs/*/shared-layers?state=current");

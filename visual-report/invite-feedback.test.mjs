@@ -24,9 +24,9 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(page.getByRole("dialog", { name: "加入「受邀云盘」", exact: true })).toHaveCount(0);
       const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
       await expect(picker).toBeVisible();
-      await picker.getByRole("button", { name: "关闭云盘选择", exact: true }).click();
-      await expect(picker).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeFocused();
+      await expect(picker.getByRole("button", { name: "加入新云盘", exact: true })).toBeFocused();
+      await page.getByRole("dialog", { name: "切换云盘", exact: true }).getByRole("button", { name: "关闭云盘选择", exact: true }).click();
+      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true }).click();
     };
     await context.route("**/api/**", async route => {
       const request = route.request(), pathname = new URL(request.url()).pathname;
@@ -42,6 +42,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await expect(card).toBeVisible();
     const buffer = await card.screenshot();
     await page.goto(`${app.origin}/choirs/visual-choir`);
+    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
     await page.getByRole("button", { name: /^切换云盘/ }).click();
     await page.getByRole("button", { name: "加入新云盘", exact: true }).click();
     await page.screenshot({ path: `artifacts/verification/issue-485/${name}-invite.png` });
@@ -60,6 +61,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         for (const track of stream.getTracks()) { const stop = track.stop.bind(track); track.stop = () => { window.testCameraStops++; clearInterval(timer); stop(); }; }
         navigator.mediaDevices.getUserMedia = async () => stream;
       }, `data:image/png;base64,${buffer.toString("base64")}`);
+      await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
       await page.getByRole("button", { name: /^切换云盘/ }).click();
       await page.getByRole("button", { name: "加入新云盘", exact: true }).click();
       await page.getByRole("button", { name: "扫一扫", exact: true }).click();

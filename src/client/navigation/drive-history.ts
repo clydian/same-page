@@ -1,6 +1,12 @@
 type Entry = { key: string; path: string; context: number };
 export function driveForPath(path: string) { return /^\/choirs\/([^/?#]+)(?:[/?#]|$)/.exec(path)?.[1] ?? null; }
 
+export function driveSettingsParent(choirId: string, returnTo: unknown) {
+  const drive = `/choirs/${encodeURIComponent(choirId)}`;
+  const selection = `${drive}/drives`;
+  return returnTo === selection || returnTo === `${selection}?experience=1` ? returnTo : drive;
+}
+
 // Switching a drive retires its tasks, but keeps ordinary parent/forward history
 // inside the current drive. Unknown older entries fall back at that history slot
 // rather than pushing another redirect (which would trap the system Back key).

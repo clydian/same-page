@@ -20,6 +20,6 @@ export function DrivePage({ choirId, choirName, header, children, connectionHelp
     {children ?? <main className="page-shell file-library">
       <p className="route-loading" role="status">{t("driveLoadingSheetMusic")}</p>
     </main>}
-    <BottomNavigation choirId={choirId} active="scores" />
+    <BottomNavigation choirId={choirId} active="files" />
   </div>;
 }

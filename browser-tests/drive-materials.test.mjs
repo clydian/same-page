@@ -94,7 +94,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await page.goto(root);
   const widths = await Promise.all([tab("乐谱").boundingBox(), tab("资料").boundingBox()]);
   assert.ok(widths.every(Boolean) && Math.abs(widths[0].width - widths[1].width) <= 1);
-  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "云盘" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true })).toHaveAttribute("aria-current", "page");
   await tab("资料").click();
   await expect(page.getByText("这个文件夹还是空的。")).toBeVisible();
   await chooseAdd("新建文件夹");

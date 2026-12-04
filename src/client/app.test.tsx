@@ -688,8 +688,9 @@ describe("AppRoutes", () => {
       </MemoryRouter>,
     );
 
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
     fireEvent.click(await screen.findByRole("button", { name: /^切换云盘/ }));
-    fireEvent.click(screen.getByRole("button", { name: "加入新云盘" }));
+    fireEvent.click(await screen.findByRole("button", { name: "加入新云盘" }));
     fireEvent.change(await screen.findByLabelText("邀请码"), {
       target: { value: "ABCDEFGH" },
     });
@@ -700,7 +701,7 @@ describe("AppRoutes", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "返回切换云盘" }));
     await screen.findByRole("dialog", { name: "切换云盘" });
-    fireEvent.click(screen.getByRole("button", { name: "加入新云盘" }));
+    fireEvent.click(await screen.findByRole("button", { name: "加入新云盘" }));
     fireEvent.change(await screen.findByLabelText("邀请码"), {
       target: { value: "ABCDEFGH" },
     });
@@ -964,9 +965,10 @@ describe("AppRoutes", () => {
     expect(await screen.findByRole("heading", { name: "公开体验云盘" })).toBeInTheDocument();
     expect(screen.getByText("这个云盘还没有乐谱。")).toBeInTheDocument();
     expect(screen.queryByLabelText("显示名")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^切换云盘/ }));
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
     expect(screen.queryByRole("button", { name: "关闭" })).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "切换云盘" }), { key: "Escape" });
+    await screen.findByRole("button", { name: /^切换云盘/ });
+    fireEvent.click(screen.getByRole("link", { name: "文件" }));
     expect(fetchMock).not.toHaveBeenCalledWith("/api/choirs/join", expect.anything());
     expect(fetchMock).not.toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({ method: "POST" }));
   });
@@ -1014,6 +1016,7 @@ describe("AppRoutes", () => {
       </MemoryRouter>,
     );
 
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
     const settingsLink = await screen.findByRole("link", { name: "云盘设置" });
     await waitFor(() => expect(settingsLink).not.toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(settingsLink);
@@ -1118,7 +1121,8 @@ describe("AppRoutes", () => {
       await screen.findByRole("button", { name: "上传 PDF" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/云盘存储已使用 858\.3 MB/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "云盘设置" }));
+    fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+    fireEvent.click(await screen.findByRole("link", { name: "云盘设置" }));
     await screen.findByRole("link", { name: "回收站" });
     expect(screen.queryByText(/云盘存储：/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "回收站" })).toBeInTheDocument();

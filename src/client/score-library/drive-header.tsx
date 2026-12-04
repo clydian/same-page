@@ -1,10 +1,9 @@
 import { useMessages } from "../../i18n";
-import { useId, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Settings } from "lucide-react";
 import { Form, Input, TextField } from "react-aria-components";
-import { DriveSwitcher } from "./drive-switcher";
 import { LibrarySortControl } from "./library-sort-control";
+import "./library-ux.css";
 import "../materials/drive-sections.css";
 import type { LibrarySort, LibrarySortDirection, LibraryView } from "./library-view-state";
 
@@ -12,18 +11,16 @@ function preventReselect(event: MouseEvent<HTMLAnchorElement>) {
   if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
 }
 
-export function DriveHeader({ choirId, choirName, userId, search, onSearch,
-  localOnly = false, loading = false,
+export function DriveHeader({ choirId, choirName, search, onSearch, loading = false,
   view = { sort: "name" }, onSort, onDirection, showMaterials = false, section = "scores",
 }: {
-  choirId: string; choirName: string; userId?: string; search: string;
+  choirId: string; choirName: string; search: string;
   onSearch: (value: string) => void;
-  loading?: boolean; localOnly?: boolean; showMaterials?: boolean; section?: "scores" | "materials";
+  loading?: boolean; showMaterials?: boolean; section?: "scores" | "materials";
   view?: Pick<LibraryView, "sort" | "sortDirections">;
   onSort?: (value: LibrarySort) => void; onDirection?: (value: LibrarySortDirection) => void;
 }) {
   const t = useMessages("library");
-  const settingsHint = useId();
   const { pathname, state } = useLocation();
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const materials = `${drive}/materials`;
@@ -31,12 +28,7 @@ export function DriveHeader({ choirId, choirName, userId, search, onSearch,
   const materialsPath = typeof previousMaterials === "string" &&
     (previousMaterials === materials || previousMaterials.startsWith(`${materials}/`)) ? previousMaterials : materials;
   return <header className="drive-header">
-    <div className="drive-context-row">
-      <h1 aria-label={choirName}><DriveSwitcher key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} choirName={choirName} userId={userId} localOnly={localOnly} loading={loading} /></h1>
-      <span className="drive-settings-control"><Link className="icon-button drive-settings-entry" to={`/choirs/${choirId}/settings`} aria-label={t("driveSettings")} aria-describedby={settingsHint} aria-disabled={loading || localOnly || undefined} onClick={event => { if (loading || localOnly) event.preventDefault(); }}>
-        <Settings size={20} aria-hidden="true" />
-      </Link><span id={settingsHint} role="tooltip" className="drive-settings-hint">{localOnly ? t("driveHeaderUseCloudDiskSettings") : t("driveSettings")}</span></span>
-    </div>
+    <h1 className="visually-hidden">{choirName}</h1>
     {showMaterials && <nav className="drive-sections" aria-label={t("materials.sections")}>
       <Link to={drive} state={section === "materials" ? { materialsPath: pathname } : state}
         aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</Link>

@@ -13,6 +13,8 @@
   "choirJoining": "Rejoindre…",
   "choirJoinEnter": "Rejoignez-nous et entrez",
   "drive": "Espace",
+  "driveHomeAnnouncements": "Annonces",
+  "driveHomeNoAnnouncements": "Aucune annonce pour le moment",
   "choirCloudDiskCannotAccessed": "Vous n’avez plus accès à cet espace. Le contenu ci-dessous est enregistré sur votre appareil.",
   "choirCurrentlyOfflineSavedScores": "Vous êtes hors connexion. Vous pouvez toujours ouvrir les partitions enregistrées sur cet appareil.",
   "retry": "Réessayez",

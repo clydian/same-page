@@ -92,15 +92,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         await page.evaluate(() => window.scrollTo(0, 400));
         assert.ok(await page.evaluate(() => scrollY > 0), 'fixture actually scrolls');
         assert.equal((await control.boundingBox()).y, 32, 'sticky header stops at safe-area edge');
-        await page.getByRole('button', { name: /^切换云盘/, exact: true }).click();
-        const close = page.getByRole('button', { name: '关闭云盘选择', exact: true });
-        await close.waitFor();
-        assert.ok((await close.boundingBox()).y >= 32, 'real drawer header respects top inset');
-        const lastLink = page.locator('.drive-switch-content').getByRole('button', { name: /加入新云盘|进入其他云盘/, exact: true });
-        await lastLink.scrollIntoViewIfNeeded();
-        const lastBox = await lastLink.boundingBox();
-        assert.ok(lastBox.y + lastBox.height <= 976, 'real drawer footer remains reachable');
-        await close.click();
+        const tabs = page.getByRole('navigation', { name: '主导航' });
+        await tabs.getByRole('link', { name: '首页', exact: true }).click();
+        const title = page.getByRole('button', { name: /^切换云盘/ });
+        await title.waitFor();
+        assert.ok((await title.boundingBox()).y >= 32, 'drive page respects top inset');
+        await title.click();
+        const join = page.getByRole('button', { name: /加入新云盘|进入其他云盘/, exact: true });
+        await join.waitFor();
+        const joinBox = await join.boundingBox();
+        assert.ok(joinBox.x >= 18 && joinBox.y + joinBox.height <= 976, 'join remains reachable within safe bounds');
+        await page.getByRole('button', { name: '关闭云盘选择', exact: true }).click();
+        await tabs.getByRole('link', { name: '文件', exact: true }).click();
       }
     }
     // Exercise shared portal CSS with overflowing content, independent of permissions.

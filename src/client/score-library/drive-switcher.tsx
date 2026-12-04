@@ -9,31 +9,31 @@ import { MembershipDirectoryList } from "./membership-list";
 import { useMembershipDirectory } from "./use-membership-directory";
 import { CreateDriveDialog } from "../drives/create-drive";
 import { JoinDriveDialog } from "../drives/join-drive-dialog";
-import { useApplicationIdentity } from "../auth/application-identity";
+import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
 
-export function DriveSwitcher({ choirId, choirName, userId, localOnly, loading }: {
-  choirId: string; choirName: string; userId?: string; localOnly: boolean; loading: boolean;
+export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading }: {
+  choirId: string; choirName: string; identity: ApplicationIdentity; localOnly: boolean; loading: boolean;
 }) {
   const t = useMessages("library");
   const [open, setOpen] = useState(false);
   const [action, setAction] = useState<"join" | "create" | null>(null);
   const [returnAction, setReturnAction] = useState<"join" | "create" | null>(null);
-  const libraryPosition = useRef({ left: 0, top: 0 });
+  const pagePosition = useRef({ left: 0, top: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const identity = useApplicationIdentity();
+  const userId = identity.localUserId;
   const closeAction = () => {
     setAction(null);
     requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   };
-  const restoreLibraryPosition = () => {
-    if (triggerRef.current?.isConnected) window.scrollTo({ ...libraryPosition.current, behavior: "instant" });
+  const restorePagePosition = () => {
+    if (triggerRef.current?.isConnected) window.scrollTo({ ...pagePosition.current, behavior: "instant" });
   };
   const returnToPicker = () => {
     setReturnAction(action);
     setAction(null);
     setOpen(true);
-    requestAnimationFrame(restoreLibraryPosition);
+    requestAnimationFrame(restorePagePosition);
   };
   const narrow = useCompactLayout();
   const content = <Dialog className="drive-switch-content" aria-label={t("driveSwitcherSwitchCloudDisk")} data-no-native-selection>{({ close }) => <>
@@ -51,10 +51,10 @@ export function DriveSwitcher({ choirId, choirName, userId, localOnly, loading }
     setOpen(open);
     if (open) {
       setReturnAction(null);
-      libraryPosition.current = { left: window.scrollX, top: window.scrollY };
+      pagePosition.current = { left: window.scrollX, top: window.scrollY };
     } else requestAnimationFrame(() => {
       triggerRef.current?.focus({ preventScroll: true });
-      restoreLibraryPosition();
+      restorePagePosition();
     });
   }}>
     <Button ref={triggerRef} className="drive-switch-trigger" isDisabled={loading && !userId} aria-label={t("driveSwitcherSwitchCloudDisk2", { choirName: String(choirName) })}><span>{choirName}</span><ChevronDown size={17} aria-hidden="true" /></Button>
@@ -83,6 +83,6 @@ function PickerDirectory({ userId, currentChoirId, localOnly, onSelect }: {
     }
   }, [membership.directory.data, membership.rows.length]);
   return <div ref={container} className="drive-switch-directory" style={{ "--drive-picker-rows": slots } as CSSProperties}>
-    <MembershipDirectoryList membership={membership} currentChoirId={currentChoirId} localOnly={localOnly} onSelect={onSelect} />
+    <MembershipDirectoryList membership={membership} currentChoirId={currentChoirId} localOnly={localOnly} onSelect={onSelect} openHome />
   </div>;
 }
