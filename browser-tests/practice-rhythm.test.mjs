@@ -210,7 +210,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await page.keyboard.press('Escape');
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
   await expect(auto).toHaveCount(0); // A drifting take cannot be fixed by one shift.
-  await expect(headline).toContainText('0 of 8 on time');
+  await expect(headline).toContainText('1 of 8 on time'); // The first tap is at the 40 ms boundary.
   await expect.poll(() => writes.length).toBe(3);
   assert.equal(writes[2].delay, 80);
   assert.equal(new Set(writes.map(write => write.id)).size, 3);

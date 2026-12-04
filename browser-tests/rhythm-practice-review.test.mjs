@@ -339,3 +339,73 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await context.close();
   }
 });
+
+test('fast rhythm review scores sparse taps without marking a neighboring dense tap on time', { timeout: 90_000 }, async t => {
+  const { origin, choirId, accounts: [account], stop } = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await stop(); } });
+  browser = await chromium.launch();
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1100, height: 820 }, serviceWorkers: 'block' });
+  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', {
+    headers: { origin }, data: { email: account.email, password: account.password },
+  })).status(), 200);
+  const title = '240 BPM rhythm study', questionId = crypto.randomUUID();
+  const notes = ['G', 'A', 'B', 'C', 'D'].map((pitch, i) =>
+    i < 2 ? note(pitch).replace('<duration>1', '<duration>4') : note(pitch).replace('quarter', '16th'));
+  const scoreXml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list>
+<part id="P1"><measure number="1">${staff.replace('<divisions>1', '<divisions>4')}<direction><sound tempo="240"/></direction>
+${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><note><rest/><duration>4</duration><type>quarter</type></note></measure></part></score-partwise>`;
+  const response = await context.request.put(`${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}`, {
+    headers: { 'x-same-page-owner-user-id': account.id }, multipart: {
+      fields: JSON.stringify({ title, first: 0, last: 0, expectedVersion: null }),
+      file: { name: 'fast-rhythm.musicxml', mimeType: 'application/xml', buffer: Buffer.from(scoreXml) },
+    },
+  });
+  assert.equal(response.status(), 200, await response.text());
+  await context.addInitScript(observeRhythm);
+  const page = await context.newPage();
+  await page.goto(`${origin}/choirs/${choirId}`);
+  await page.getByRole('link', { name: 'Tools', exact: true }).click();
+  await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
+  await page.getByRole('button', { name: title }).click();
+  const run = page.locator('.rhythm-run');
+  const submitted = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/${questionId}/results`));
+  await run.getByRole('button', { name: 'Start tapping' }).click();
+  await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
+  // Pin real Space events to the same offsets using the observed count-in clock.
+  for (const offset of [35, 285, 500, 533.75, 625]) {
+    await page.evaluate(async offset => {
+      const [first, second] = window.rhythmEvidence.attacks;
+      const time = first.stamp + (second.when - first.when) * 4000 + offset;
+      await new Promise(resolve => setTimeout(resolve, time - performance.now()));
+      window.rhythmEvidence.nextInput = time;
+    }, offset);
+    await page.keyboard.press('Space');
+  }
+  const heading = run.locator('.rhythm-result-heading');
+  const track = run.getByRole('region', { name: 'Score and tap timeline' });
+  const scorePoints = track.locator('[data-lane=score]');
+  await expect(heading).toContainText('72.24');
+  await expect(heading).toContainText('4 of 5 on time');
+  assert.deepEqual(await scorePoints.evaluateAll(nodes => nodes.map(node => node.dataset.status)), ['onTime', 'onTime', 'onTime', 'early', 'onTime']);
+  const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
+  await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(4);
+  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(1);
+  const published = await submitted;
+  assert.equal(published.status(), 204);
+  const result = published.request().postDataJSON();
+  assert.equal(result.score, 72.24);
+  await scorePoints.first().focus();
+  if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });
+
+  await run.getByRole('button', { name: 'Notice a delay?', exact: true }).click();
+  await run.locator('.rhythm-review-adjustment').getByRole('button', { name: 'Later', exact: true }).click();
+  await expect(heading).toContainText('66.07');
+  await expect(heading).toContainText('3 of 5 on time');
+  await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(3);
+  const scope = new URLSearchParams({ version: String(result.version), voiceId: result.voiceId });
+  const board = await context.request.get(`${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results?${scope}`);
+  assert.equal(board.status(), 200);
+  assert.equal((await board.json()).results[0].score, 72.24);
+});
