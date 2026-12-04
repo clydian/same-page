@@ -37,17 +37,19 @@ test('sight singing preserves its layout preferences and clears a completed take
         }
         const margin = -options.processorOptions.recordFrom;
         const duration = options.processorOptions.durationFrames + margin;
+        let liveOffset = 0;
         window.sightSingingCaptures.push({
           count: () => port2.postMessage({ count: 4 }),
-          live: () => {
+          live: (seconds = 1) => {
             let lastTime = 0;
-            for (let offset = 0; offset < margin + audio.sampleRate; offset += frameSize) {
+            for (let offset = liveOffset; offset < margin + seconds * audio.sampleRate; offset += frameSize) {
               lastTime = (offset - margin) / audio.sampleRate;
               const samples = Float32Array.from({ length: frameSize }, (_, index) => {
                 const time = (offset + index - margin) / audio.sampleRate;
                 return time < .25 ? 0 : .2 * Math.sin(2 * Math.PI * 329.6276 * time);
               });
               port2.postMessage({ samples, done: false }, [samples.buffer]);
+              liveOffset = offset + frameSize;
             }
             return lastTime;
           },
@@ -368,4 +370,27 @@ test('sight singing preserves its layout preferences and clears a completed take
     const expectedTipX = measures.left - canvas.left + measures.width * time / 6;
     return Math.abs(window.sightSingingPitchTipX - expectedTipX);
   }, lastTime - .2)).toBeLessThan(1);
+
+  await pitchZoom.press('Enter');
+  await zoomDialog.getByRole('button', { name: '显示更多小节' }).click();
+  await page.keyboard.press('Escape');
+  const offsets = [];
+  for (const [seconds, activeBar] of [[8.9, '3'], [9.1, '4']]) {
+    await page.evaluate(seconds => window.sightSingingCaptures[1].live(seconds), seconds);
+    await expect(graph.locator('[aria-current=step]')).toHaveText(activeBar);
+    // The upcoming fourth measure is already in the window before the boundary.
+    await expect(measures).toHaveText(['2', '3', '4', '5']);
+    await expect.poll(() => graph.evaluate(figure => {
+      const axis = figure.querySelector('.challenge-measure-axis').parentElement.getBoundingClientRect();
+      const canvas = figure.querySelector('canvas').getBoundingClientRect();
+      const expectedTipX = axis.left - canvas.left + axis.width * (.45 - .2 / 9);
+      return Math.abs(window.sightSingingPitchTipX - expectedTipX);
+    })).toBeLessThan(1);
+    offsets.push(await graph.evaluate(figure => {
+      const axis = figure.querySelector('.challenge-measure-axis');
+      const window = axis.parentElement.getBoundingClientRect();
+      return (axis.getBoundingClientRect().left - window.left) / window.width;
+    }));
+  }
+  assert.ok(Math.abs(offsets[0] - offsets[1] - .2 / 9) < .003, 'the window advances only by the sung fraction of a measure');
 });
