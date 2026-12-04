@@ -28,15 +28,22 @@ export function ReloadPrompt() {
 function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistration(): void; schedule: UpdateCheckSchedule }) {
   const { pathname } = useLocation();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
-  const reloadPending = useRef(false);
+  const reloadState = useRef<"idle" | "pending" | "reloading">("idle");
   const requested = useRef(false);
   const [registrationError, setRegistrationError] = useState(false);
-  const onNeedReload = useCallback(() => {
-    if (reloadPending.current) return;
-    reloadPending.current = true;
-    // Activation may come from another window. Recheck after the worker's probe.
-    if (canApplyUpdate(requested.current)) window.location.reload();
+  const reloadWhenSafe = useCallback((manual = false) => {
+    if (reloadState.current !== "pending" || !canApplyUpdate(manual)) return;
+    // The old document can keep running while its replacement is in flight.
+    // Another reload would cancel that navigation in WebKit.
+    reloadState.current = "reloading";
+    window.location.reload();
   }, []);
+  const onNeedReload = useCallback(() => {
+    if (reloadState.current !== "idle") return;
+    reloadState.current = "pending";
+    // Activation may come from another window. Recheck after the worker's probe.
+    reloadWhenSafe(requested.current);
+  }, [reloadWhenSafe]);
   const onRegisteredSW = useCallback((_url: string, value?: ServiceWorkerRegistration) => setRegistration(value), []);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -75,11 +82,9 @@ function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistra
     };
     navigator.serviceWorker?.addEventListener("message", probe);
     // Only complete an already-authorized handover; idle time never starts one.
-    const timer = window.setInterval(() => {
-      if (reloadPending.current && canApplyUpdate()) window.location.reload();
-    }, updateTickMs);
+    const timer = window.setInterval(reloadWhenSafe, updateTickMs);
     return () => { clearInterval(timer); events.forEach(event => document.removeEventListener(event, noteUpdateInteraction, true)); navigator.serviceWorker?.removeEventListener("message", probe); };
-  }, []);
+  }, [reloadWhenSafe]);
   return <ReleaseChannelMonitor />;
 }
 

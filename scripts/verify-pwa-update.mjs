@@ -30,6 +30,9 @@ let preparationGate;
 let releasePreparation;
 let activationGate;
 let releaseActivation;
+let navigationGate;
+let releaseNavigation;
+let heldNavigations = 0;
 
 try {
   await buildVersion(buildIds.first, builds.first);
@@ -202,18 +205,19 @@ try {
   // Hold the browser's real activate event after skipWaiting has been accepted.
   // Slow storage/system scheduling must not turn a successful handover into an error.
   activationGate = new Promise(resolve => { releaseActivation = resolve; });
+  navigationGate = new Promise(resolve => { releaseNavigation = resolve; });
   const fastContext = await browser.newContext({ locale: "zh-CN", serviceWorkers: "allow" });
   await fastContext.addInitScript(() => {
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!window.holdUpdateReload) return;
       // Input can begin after the worker's last safety probe. The existing
       // reload guard must preserve it while native activation is delayed.
-      const input = document.createElement("input"); input.id = "handover-input";
+      const input = document.createElement("input"); input.id = "handover-input"; input.value = "synthetic draft";
       document.body.append(input); input.focus();
     });
   });
   const fast = await fastContext.newPage();
-  await fast.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await fast.goto(`${origin}/about?slow-handover`, { waitUntil: "domcontentloaded" });
   await waitForPage(fast, async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
   await fast.reload({ waitUntil: "domcontentloaded" });
   await fast.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -236,14 +240,25 @@ try {
   assert.equal(await fast.evaluate(async () => (await navigator.serviceWorker.getRegistration()).active.state), "activating");
   releaseActivation();
   await waitForPage(fast, async () => (await navigator.serviceWorker.getRegistration()).active.state === "activated");
+  assert.equal(await fast.locator("#handover-input").inputValue(), "synthetic draft");
+  assert.equal(heldNavigations, 0, "focused input must still veto reloading after activation");
+  const reload = fast.waitForRequest(request => request.isNavigationRequest() && request.url().endsWith("?slow-handover"));
   await fast.evaluate(() => document.getElementById("handover-input").remove());
+  await reload;
+  // Keep the new document in flight across several safety ticks. In WebKit
+  // another location.reload() cancels the original pending navigation.
+  await fast.waitForTimeout(1250);
+  assert.equal(heldNavigations, 1, "a slow update navigation must be requested exactly once");
+  releaseNavigation();
   await fast.waitForFunction(expected => document.documentElement.dataset.buildId === expected, buildIds.second);
+  assert.equal(heldNavigations, 1);
   await fastContext.close();
   process.stdout.write("Verified immediate manual handover before library waiting notification\n");
   process.stdout.write("Verified automatic restart updates and optional live-window handover\n");
 } finally {
   releasePreparation?.();
   releaseActivation?.();
+  releaseNavigation?.();
   await browser?.close();
   if (server) {
     await new Promise((resolve) => server.close(resolve));
@@ -369,11 +384,24 @@ async function serveRequest(request, response, root) {
     if (requestUrl.pathname === "/test-activation-gate") {
       await activationGate; response.end("ready"); return;
     }
+    if (requestUrl.pathname === "/test-navigation-gate") {
+      heldNavigations++;
+      response.setHeader("Cache-Control", "no-store");
+      await navigationGate; response.end("ready"); return;
+    }
     if (activationGate && root === builds.second && requestUrl.pathname === "/sw.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.setHeader("Cache-Control", "no-store");
       response.end(await readFile(path.join(root, "sw.js"), "utf8") +
-        '\nself.addEventListener("activate", event => event.waitUntil(fetch("/test-activation-gate")));');
+        `
+self.addEventListener("activate", event => event.waitUntil(fetch("/test-activation-gate")));
+const respondToFetch = FetchEvent.prototype.respondWith;
+FetchEvent.prototype.respondWith = function(response) {
+  if (this.request.mode === "navigate" && new URL(this.request.url).searchParams.has("slow-handover")) {
+    response = Promise.all([response, fetch("/test-navigation-gate")]).then(([shell]) => shell);
+  }
+  return respondToFetch.call(this, response);
+};`);
       return;
     }
     if (root === builds.second && requestUrl.pathname === "/") await preparationGate;
