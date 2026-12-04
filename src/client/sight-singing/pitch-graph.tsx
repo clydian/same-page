@@ -1,5 +1,5 @@
 import { model } from '@coderline/alphatab';
-import { solfegeDegreeLabel } from '@same-page/player/solfege-degree';
+import { solfegeDegreeLabel, solfegeSyllable } from '@same-page/player/solfege-degree';
 import { ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Button, DialogTrigger, Popover } from 'react-aria-components';
@@ -17,7 +17,6 @@ const minRangeZoom = -2;
 const maxRangeZoom = 2;
 const playheadAnchor = .45;
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
-const solfege = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'];
 const naturalPitchClasses = keyPitchClasses(0);
 
 function measureFraction(bar: MelodyMeasure, time: number) {
@@ -92,8 +91,8 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
     if (!currentKey || !Number.isInteger(currentKey.signature) || Math.abs(currentKey.signature) > 7) return labels;
     // Grid rows know pitch class, without a written accidental spelling.
     for (const pitch of currentKey.scale) {
-      const degree = Number(solfegeDegreeLabel(pitch, currentKey.signature, model.NoteAccidentalMode.Default));
-      if (solfege[degree - 1]) labels.set(pitch, solfege[degree - 1]);
+      const degree = solfegeDegreeLabel(pitch, currentKey.signature, model.NoteAccidentalMode.Default);
+      if (degree.length === 1) labels.set(pitch, solfegeSyllable(degree));
     }
     return labels;
   }, [currentKey]);

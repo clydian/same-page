@@ -1,3 +1,5 @@
+import type { rendering } from '@coderline/alphatab';
+
 interface Spelling {
   degree: number;
   accidentalOffset: number;
@@ -7,6 +9,7 @@ const DEGREE_SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
 const SHARP_KEY_SIGNATURE_ORDER = [3, 0, 4, 1, 5, 2, 6] as const;
 const FLAT_KEY_SIGNATURE_ORDER = [6, 2, 5, 1, 4, 0, 3] as const;
 const MAJOR_TONIC_DEGREES = [0, 4, 1, 5, 2, 6, 3, 0, 4, 1, 5, 2, 6, 3, 0] as const;
+const SOLFEGE_SYLLABLES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'] as const;
 
 const SHARP_PREFERRED_SPELLINGS: readonly Spelling[] = [
   { degree: 0, accidentalOffset: 0 },
@@ -127,3 +130,32 @@ export const solfegeDegreeLabel = (
     spelling.accidentalOffset - keySignatureAccidentalOffset(safeKeySignature, spelling.degree);
   return `${accidentalPrefix(chromaticOffset)}${degree}`;
 };
+
+export function solfegeSyllable(degreeLabel: string): string {
+  return `${degreeLabel.slice(0, -1)}${SOLFEGE_SYLLABLES[Number(degreeLabel.at(-1)) - 1]}`;
+}
+
+export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number,
+  format: 'number' | 'syllable' = 'number') {
+  const overlay = document.createElement('div');
+  overlay.className = 'solfege-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  const seen = new Set<string>();
+  const gap = 2 * scale / .8;
+  const fontSize = `${Math.max(5, 11.25 * scale)}px`;
+  for (const { note, noteHeadBounds: head } of heads) {
+    if (!note.isVisible || note.isPercussion || note.isDead) continue;
+    const degree = solfegeDegreeLabel(note.displayValue, note.beat.voice.bar.keySignature, note.accidentalMode);
+    const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label = document.createElement('span');
+    label.className = 'solfege-degree-label';
+    label.textContent = format === 'syllable' ? solfegeSyllable(degree) : degree;
+    label.style.fontSize = fontSize;
+    label.style.left = `${head.x + head.w + gap}px`;
+    label.style.top = `${head.y - gap}px`;
+    overlay.append(label);
+  }
+  return overlay;
+}

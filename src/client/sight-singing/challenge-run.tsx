@@ -51,10 +51,10 @@ function reviewRecording(melody: Melody, take: Extract<RunState, { phase: 'resul
   return { frames, review, score, badge: sightSingingExtraBadge(review, score) };
 }
 
-export function ChallengeRun({ document, selected, voices, selectVoice, questionVersion, pitchTraceEnabled, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
+export function ChallengeRun({ document, selected, voices, selectVoice, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
   document: MelodyScore; selected: VoiceOption; voices: VoiceOption[];
   selectVoice: (id: string) => void; questionVersion: number;
-  pitchTraceEnabled: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
+  pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; onLatency: (value: number) => void; onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
@@ -342,6 +342,7 @@ export function ChallengeRun({ document, selected, voices, selectVoice, question
   return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing}>
     <ChallengeNotation score={document.score} voice={voice} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
+      showSolfege={showSolfege}
       onNote={canTap ? hit => {
         const inside = !cropped || voices.some(({ voice: part, melody: phrase }) =>
           part.track === hit.track && part.staff === hit.staff && part.voice === hit.voice &&

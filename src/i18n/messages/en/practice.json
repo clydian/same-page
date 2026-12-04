@@ -398,6 +398,7 @@
     "wholePiece": "Full piece",
     "questionMeasureRange": "Measures {first}–{last}",
     "notation": "Practice score and current measure",
+    "scoreSolfege": "Movable-do syllables",
     "scoreScope": "Score scope",
     "scorePart": "Current part",
     "scoreFull": "Full score",

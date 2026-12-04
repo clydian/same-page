@@ -203,6 +203,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   const board = useChallengeRead(reads, { variant: 'leaderboard' }, signal => readSightSingingLeaderboard(props.choirId, signal), !rhythm && !denied);
   const [selection, setSelection] = useState<{ question?: PublishedQuestion; legacy?: SightSingingQuestion; fromCache?: boolean } | null>(null);
   const [pitchTraceEnabled, setPitchTraceEnabled] = useState(false);
+  const [showSolfege, setShowSolfege] = useState(false);
   const mix = useChallengeMix(props.userId);
   const [resultGeneration, setResultGeneration] = useState(0);
   const resultsChanged = (questionId: string) => {
@@ -279,6 +280,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   const activeQuestion = selectedQuestion ?? selection?.question;
   if (selection && !removed) return <QuestionWorkspace {...reads} legacy={selection.legacy}
     question={activeQuestion} pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+    showSolfege={showSolfege} setShowSolfege={setShowSolfege}
     audioMix={mix} canEditQuestion={selectedQuestion?.canEdit}
     offlineReady={available?.some(({ question }) => question.id === activeQuestion?.id && question.version === activeQuestion.version)}
     resultGeneration={resultGeneration} onResultsChanged={resultsChanged} onResult={recordResult} resultNotice={resultNotice}
@@ -580,12 +582,13 @@ function PublishedResults({ reads, questionId, version, generation, userId, onRe
 }
 
 function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, legacy, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
-  resultGeneration, onResultsChanged, onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, audioMix }: DriveContext & {
+  resultGeneration, onResultsChanged, onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
   question?: PublishedQuestion; legacy?: SightSingingQuestion; onBack: () => void; onMemberDenied: () => void;
   canEditQuestion?: boolean; offlineReady?: boolean; onCopySaved: () => void; revalidateAccess: () => void; onQuestionChange: (id: string, question: PublishedQuestion | null, signal: AbortSignal) => Promise<void>;
   resultGeneration: number; onResultsChanged: (questionId: string) => void;
   onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission) => void; resultNotice: ReactNode;
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
+  showSolfege: boolean; setShowSolfege: (enabled: boolean) => void;
   audioMix: ReturnType<typeof useChallengeMix>;
 }) {
   const t = useMessages('practice');
@@ -833,6 +836,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         </PracticePanel>}
         {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+            showSolfege={showSolfege} setShowSolfege={setShowSolfege}
             mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
         </PracticePanel>}
       </div>} />
@@ -934,7 +938,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         onScored={attempt => { if (saved) onResult(saved.id, attempt); }} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
         selectVoice={setVoiceChoice} questionVersion={version}
-        pitchTraceEnabled={pitchTraceEnabled} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
+        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
         measuring={measuring} onMeasure={setMeasuring} onLatency={latency => audioMix[1](current => ({ ...current, latency }))} />}
     </main>
   </div>;

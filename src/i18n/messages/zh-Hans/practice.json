@@ -398,6 +398,7 @@
     "wholePiece": "全曲",
     "questionMeasureRange": "{first}–{last} 小节",
     "notation": "练习乐谱及当前小节",
+    "scoreSolfege": "首调唱名",
     "scoreScope": "谱面范围",
     "scorePart": "当前声部",
     "scoreFull": "完整谱面",

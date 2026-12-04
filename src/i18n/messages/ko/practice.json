@@ -398,6 +398,7 @@
     "wholePiece": "전체 곡",
     "questionMeasureRange": "{first}–{last} 마디",
     "notation": "연습 악보와 현재 마디",
+    "scoreSolfege": "이동도 계이름",
     "scoreScope": "악보 표시 범위",
     "scorePart": "내 성부",
     "scoreFull": "전체 악보",
