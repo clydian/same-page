@@ -14,7 +14,7 @@ import {
   resolveContextGuestPrincipal,
   resolveContextPrincipal,
 } from "../auth/context-principal";
-import { createDatabase } from "../db/database";
+import { createDatabase, type Database } from "../db/database";
 import { choirs, memberships } from "../db/schema";
 import type { AppEnvironment } from "../env";
 import { measureServerTiming } from "../performance/server-timing";
@@ -251,35 +251,7 @@ choirRoutes.post("/choirs/join", async (context) => {
     return admissionDenied(context);
   }
 
-  const existing = await database.query.memberships.findFirst({
-    where: and(
-      eq(memberships.choirId, choir.id),
-      eq(memberships.userId, principal.userId),
-    ),
-  });
-  if (existing?.status === "removed") {
-    return context.json({ error: "membership_requires_admin" }, 403);
-  }
-  if (existing) {
-    return context.json({ membership: serializeMembership(existing, choir) });
-  }
-  if (choir.isPreviewEntry) {
-    return context.json({ error: "preview_membership_not_available" }, 403);
-  }
-
-  const membership = {
-    id: crypto.randomUUID(),
-    choirId: choir.id,
-    userId: principal.userId,
-    displayName: parsed.data.displayName,
-    status: "active" as const,
-  };
-  await database.insert(memberships).values(membership);
-
-  return context.json(
-    { membership: serializeMembership(membership, choir) },
-    201,
-  );
+  return completeMembershipJoin(context, database, choir, principal.userId, parsed.data.displayName);
 });
 
 choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
@@ -303,12 +275,7 @@ choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
     return context.json({ error: "preview_membership_not_available" }, 403);
   }
 
-  const existing = await database.query.memberships.findFirst({
-    where: and(
-      eq(memberships.choirId, choir.id),
-      eq(memberships.userId, principal.userId),
-    ),
-  });
+  const existing = await readJoinMembership(database, choir.id, principal.userId);
   if (existing?.status === "removed") {
     return context.json({ error: "membership_requires_admin" }, 403);
   }
@@ -344,38 +311,43 @@ choirRoutes.post("/choirs/join-current-guest", async (context) => {
     return context.json({ error: "guest_session_required" }, 401);
   }
 
-  const existing = await database.query.memberships.findFirst({
-    where: and(
-      eq(memberships.choirId, choir.id),
-      eq(memberships.userId, principal.userId),
-    ),
+  return completeMembershipJoin(context, database, choir, principal.userId, parsed.data.displayName, "guest-session");
+});
+
+function readJoinMembership(database: Database, choirId: string, userId: string) {
+  return database.query.memberships.findFirst({
+    where: and(eq(memberships.choirId, choirId), eq(memberships.userId, userId)),
   });
+}
+
+async function completeMembershipJoin(
+  context: Context<AppEnvironment>,
+  database: Database,
+  choir: Pick<typeof choirs.$inferSelect, "id" | "name" | "guestAdmissionMode" | "isPreviewEntry">,
+  userId: string,
+  displayName: string,
+  source: "direct" | "guest-session" = "direct",
+) {
+  const existing = await readJoinMembership(database, choir.id, userId);
   if (existing?.status === "removed") {
     return context.json({ error: "membership_requires_admin" }, 403);
   }
-  if (existing) {
-    deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
-    return context.json({ membership: serializeMembership(existing, choir) });
-  }
-  if (choir.isPreviewEntry) {
+  if (!existing && choir.isPreviewEntry) {
     return context.json({ error: "preview_membership_not_available" }, 403);
   }
 
-  const membership = {
+  const membership = existing ?? {
     id: crypto.randomUUID(),
     choirId: choir.id,
-    userId: principal.userId,
-    displayName: parsed.data.displayName,
+    userId,
+    displayName,
     status: "active" as const,
   };
-  await database.insert(memberships).values(membership);
-  deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
+  if (!existing) await database.insert(memberships).values(membership);
+  if (source === "guest-session") deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
 
-  return context.json(
-    { membership: serializeMembership(membership, choir) },
-    201,
-  );
-});
+  return context.json({ membership: serializeMembership(membership, choir) }, existing ? 200 : 201);
+}
 
 choirRoutes.get("/choirs/:choirId/join-code", async (context) => {
   const database = createDatabase(context.env.DB);
