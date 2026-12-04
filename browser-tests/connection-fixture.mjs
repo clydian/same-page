@@ -8,11 +8,11 @@ import { startStorageFixture } from './storage-fixture.mjs';
 
 // Real HTTPS sibling hosts: no browser cookie jars or CORS responses are mocked.
 // nip.io resolves these names to loopback; business data stays in local workerd.
-export async function startConnectionFixture({ invite = false, productAdmin = false, releaseChannels = false } = {}) {
+export async function startConnectionFixture({ invite = false, nonMember = false, productAdmin = false, releaseChannels = false } = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), 'same-page-connections-'));
   let fixture;
   const servers = [];
-  const network = { directBroken: false, backupBroken: false, loseUploadResponse: false, uploads: 0, traffic: [], admissionFaults: { direct: null, backup: null }, attachmentFault: null };
+  const network = { directBroken: false, backupBroken: false, loseUploadResponse: false, uploads: 0, traffic: [], admissionFaults: { direct: null, backup: null }, attachmentFault: null, readFault: null };
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(temporary, 'key.pem'), '-out', path.join(temporary, 'cert.pem'), '-days', '1', '-subj', '/CN=*.127.0.0.1.nip.io'], { stdio: 'ignore' });
     const tls = { key: await readFile(path.join(temporary, 'key.pem')), cert: await readFile(path.join(temporary, 'cert.pem')) };
@@ -56,6 +56,16 @@ export async function startConnectionFixture({ invite = false, productAdmin = fa
           }
           const cookies = upstream.headers.getSetCookie();
           if (cookies.length) resultHeaders['set-cookie'] = cookies;
+          const readFault = request.method === 'GET' && upstream.ok && network.readFault?.(entry, pathname);
+          if (readFault === 'truncate') {
+            const bytes = Buffer.from(await upstream.arrayBuffer());
+            response.writeHead(upstream.status, { ...resultHeaders, 'content-length': bytes.length });
+            response.write(bytes.subarray(0, Math.floor(bytes.length / 2)), () => response.destroy());
+            return;
+          }
+          if (typeof readFault === 'number') {
+            await upstream.body?.cancel(); response.writeHead(readFault, { ...resultHeaders, 'content-length': '0' }); response.end(); return;
+          }
           if (fault === 'body') {
             await upstream.arrayBuffer();
             resultHeaders['content-length'] = '1000';
@@ -71,7 +81,7 @@ export async function startConnectionFixture({ invite = false, productAdmin = fa
       const host = entry === 'direct' ? 'app' : 'alt';
       origins[entry] = `https://${host}.127.0.0.1.nip.io:${server.address().port}`;
     }
-    fixture = await startStorageFixture({ authenticated: true, previewEntry: false, invite, productAdmin, releaseChannels, script: 'dev', connectionOrigins: origins });
+    fixture = await startStorageFixture({ authenticated: true, previewEntry: false, invite, nonMember, productAdmin, releaseChannels, script: 'dev', connectionOrigins: origins });
     return { ...fixture, origins, network, stop: async () => {
       for (const server of servers) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
       await fixture.stop(); await rm(temporary, { recursive: true, force: true });

@@ -262,9 +262,10 @@ it('prepares a cold native file URL through bounded HEAD failover before exposin
     expect(init?.method).toBe('HEAD');
     return new Response(null, { headers: { 'Content-Length': '100' } });
   }, { sessionId: 'expected' });
-  const url = await controller.readEndpoint('/api/choirs/drive/versions/version/pdf', new AbortController().signal);
+  const { url, route } = await controller.readEndpoint('/api/choirs/drive/versions/version/pdf', new AbortController().signal);
   expect(url).toContain('/_entry/backup/choirs/drive/versions/version/pdf');
   expect(new URL(url).searchParams.get('_sp_session')).toBe('expected');
+  expect(route).toBe('backup');
 });
 
 it('rejects a late absent-session probe without clearing a newer identity', async () => {
@@ -447,6 +448,36 @@ it.each([502, 504])('fails over a business read once after gateway HTTP %s', asy
   expect((await controller.fetch('/api/choirs')).status).toBe(200);
   expect(controller.getSnapshot().active).toBe('backup');
   expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/choirs'))).toHaveLength(2);
+});
+
+it('tries the backup when the successful response body breaks, then preserves its permission decision', async () => {
+  const send = vi.fn<typeof fetch>(async input => {
+    const path = requestPath(input).pathname;
+    if (path.endsWith('/status')) return Response.json({ sessionId: 'same-session' });
+    if (path.includes('/direct/')) return new Response(new ReadableStream({
+      pull: stream => stream.error(new TypeError('stream disconnected')),
+    }));
+    return Response.json({ error: 'forbidden' }, { status: 403 });
+  });
+  const controller = make(send, { sessionId: 'same-session' });
+  const { response, body } = await controller.readText('/api/choirs/drive/bootstrap');
+  expect(response.status).toBe(403);
+  expect(body).toBeUndefined();
+  expect(await response.json()).toEqual({ error: 'forbidden' });
+  expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/bootstrap'))).toHaveLength(2);
+});
+
+it('tries the backup for failed upload verification before sending bytes', async () => {
+  const send = vi.fn<typeof fetch>(async input => requestPath(input).pathname.includes('/direct/')
+    ? new Response(null, { status: 502 })
+    : Response.json({ sessionId: 'same-session' }));
+  const controller = make(send, { sessionId: 'same-session' });
+  const { url, route } = await controller.writeEndpoint('/api/choirs/drive/scores', new AbortController().signal);
+  expect(route).toBe('backup');
+  expect(requestPath(url).pathname).toBe('/api/_entry/backup/choirs/drive/scores');
+  expect(send.mock.calls.map(([input]) => requestPath(input).pathname)).toEqual([
+    '/api/_entry/direct/connection/status', '/api/_entry/backup/connection/status',
+  ]);
 });
 
 it.each(['POST', 'PUT', 'DELETE'])('does not replay %s on gateway errors', async method => {

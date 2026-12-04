@@ -1,5 +1,5 @@
 import { pdfRenderFactsSchema, type PdfRenderFacts } from "../../shared/pdf-render-facts";
-import { connectionFetch } from "../connection/connection";
+import { connectionFetch, connectionReadText } from "../connection/connection";
 import { readerOpeningSchema, type ReaderOpeningFacts } from "../../shared/reader-opening";
 import { captureNavigationIdentity, observeNavigationResponse } from "../settings/navigation-events";
 import pdfPackage from "pdfjs-dist/package.json";
@@ -121,9 +121,9 @@ export class DiagnosticResponseError extends Error {
   constructor() { super("invalid_server_response"); }
 }
 
-export async function parseDiagnosticResponse<T>(response: Response, schema: { parse(value: unknown): T }): Promise<T> {
+export async function parseDiagnosticResponse<T>(response: Response, schema: { parse(value: unknown): T }, body?: string): Promise<T> {
   try {
-    return schema.parse(await response.json());
+    return schema.parse(body === undefined ? await response.json() : JSON.parse(body));
   } catch {
     const context = responses.get(response);
     if (context && context.generation === generation) {
@@ -210,6 +210,16 @@ function prune(now: number) {
 // Route transport owns bounded read failover; diagnostics records the final
 // outcome. Callers retain their existing write reconciliation/authorization flow.
 export const diagnosticFetch: typeof fetch = (...args) => diagnosticRequest(args[0], args[1], () => connectionFetch(...args));
+
+export async function diagnosticReadText(path: string, init?: RequestInit) {
+  let body: string | undefined;
+  const response = await diagnosticRequest(path, init, async () => {
+    const result = await connectionReadText(path, init);
+    body = result.body;
+    return result.response;
+  });
+  return { response, body };
+}
 
 export async function diagnosticRequest(input: RequestInfo | URL, init: RequestInit | undefined, send: () => Promise<Response>): Promise<Response> {
   const currentNavigation = captureNavigationIdentity();

@@ -1,6 +1,8 @@
 import { diagnosticRequest } from "../diagnostics/diagnostics";
-import { connections, connectionsEnabled, connectionUrl } from "../connection/connection";
+import { connections, connectionsEnabled } from "../connection/connection";
 import { EntryIdentityConflictError } from "../connection/controller";
+import type { ConnectionRoute } from "../../shared/connection";
+import { gatewayFailure } from "../../shared/read-transport";
 
 export const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 
@@ -15,8 +17,7 @@ export function uploadPdf(url: string, form: FormData, signal: AbortSignal, onPr
 }
 
 export function uploadBody(url: string, body: FormData | Blob, signal: AbortSignal, onProgress: (progress: UploadProgress) => void, method = "POST") {
-  const send = (endpoint: string) => diagnosticRequest(url, { method, signal }, () => new Promise<Response>((resolve, reject) => {
-    const route = connections.getSnapshot().active;
+  const send = ({ url: endpoint, route }: { url: string; route?: ConnectionRoute }) => diagnosticRequest(url, { method, signal }, () => new Promise<Response>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const started = performance.now();
     const abort = () => xhr.abort();
@@ -39,14 +40,19 @@ export function uploadBody(url: string, body: FormData | Blob, signal: AbortSign
         const index = line.indexOf(":");
         if (index > 0) headers.append(line.slice(0, index), line.slice(index + 1).trim());
       }
+      if (headers.get("X-Same-Page-Entry-Conflict") === "1") {
+        if (route) connections.reportIdentityConflict(route);
+        reject(new EntryIdentityConflictError());
+        return;
+      }
+      if (route && (xhr.status === 0 || gatewayFailure(xhr.status))) connections.reportFailure(route);
       if (xhr.status === 0) { reject(new TypeError("Upload failed")); return; }
-      if (headers.get("X-Same-Page-Entry-Conflict") === "1") { connections.reportIdentityConflict(route); reject(new EntryIdentityConflictError()); return; }
       resolve(new Response([204, 205, 304].includes(xhr.status) ? null : xhr.responseText, { status: xhr.status, headers }));
     };
-    xhr.onerror = () => { cleanup(); if (connectionsEnabled) connections.reportFailure(route); reject(new TypeError("Upload failed")); };
+    xhr.onerror = () => { cleanup(); if (route) connections.reportFailure(route); reject(new TypeError("Upload failed")); };
     xhr.onabort = () => { cleanup(); reject(new DOMException("Aborted", "AbortError")); };
     signal.addEventListener("abort", abort, { once: true });
-    try { xhr.open(method, endpoint); xhr.withCredentials = true; xhr.timeout = UPLOAD_TIMEOUT_MS; xhr.ontimeout = () => { cleanup(); if (connectionsEnabled) connections.reportFailure(route); reject(new TypeError("Upload timed out")); }; xhr.send(body); } catch (error) { cleanup(); reject(error); }
+    try { xhr.open(method, endpoint); xhr.withCredentials = true; xhr.timeout = UPLOAD_TIMEOUT_MS; xhr.ontimeout = () => { cleanup(); if (route) connections.reportFailure(route); reject(new TypeError("Upload timed out")); }; xhr.send(body); } catch (error) { cleanup(); reject(error); }
   }));
-  return connectionsEnabled ? connections.writeEndpoint(url, signal).then(send) : send(connectionUrl(url));
+  return connectionsEnabled ? connections.writeEndpoint(url, signal).then(send) : send({ url });
 }

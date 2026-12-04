@@ -5,6 +5,7 @@ import { markLoadingJourneyMilestone } from "../performance/loading-performance"
 import type { PDFDocumentProxy, getDocument as GetDocument } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.mjs?url";
 import { pdfJsWasmDirectory } from "../../shared/pdfjs-assets";
+import { gatewayFailure } from "../../shared/read-transport";
 
 export class PdfEngineUnavailableError extends Error {
   constructor() { super("pdf_engine_unavailable"); this.name = "PdfEngineUnavailableError"; }
@@ -84,14 +85,15 @@ export function loadPdfDocument(
       resolvedSource = versionedPdfUrl(input, actualVersionId);
     }
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
-    if (connectionsEnabled && typeof resolvedSource === "string") await connections.readEndpoint(resolvedSource, abortController.signal);
+    const endpoint = connectionsEnabled && typeof resolvedSource === "string"
+      ? await connections.readEndpoint(resolvedSource, abortController.signal) : null;
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
-    const startDocument = () => engine.getDocument({
+    const startDocument = (url?: string) => engine.getDocument({
       worker: worker ?? undefined,
       wasmUrl: new URL(assetUrl(pdfJsWasmDirectory), window.location.href).href,
       ...(typeof resolvedSource === "string"
         ? {
-            url: connectionUrl(resolvedSource),
+            url: url ?? resolvedSource,
             withCredentials: true,
             rangeChunkSize: 64 * 1024,
           }
@@ -102,16 +104,19 @@ export function loadPdfDocument(
       const loadedBytes = Number.isSafeInteger(loaded) && loaded >= 0 ? (totalBytes ? Math.min(loaded, totalBytes) : loaded) : null;
       report({ phase: totalBytes !== null && loadedBytes === totalBytes ? "document" : "file", loadedBytes, totalBytes });
     };
-    const route = connections.getSnapshot().active;
-    loadingTask = startDocument();
+    loadingTask = startDocument(endpoint?.url);
     loadingTask.onProgress = onProgress;
     let document: PDFDocumentProxy;
     try { document = await loadingTask.promise; }
     catch (error) {
-      if (destroyed || !connectionsEnabled || typeof resolvedSource !== "string" || pdfFailureCategory(error) !== "network" || !await connections.recoverMedia(route, abortController.signal)) throw error;
+      const gateway = typeof error === "object" && error !== null && "status" in error &&
+        typeof error.status === "number" && gatewayFailure(error.status);
+      if (destroyed || !endpoint || typeof resolvedSource !== "string" || !gateway && pdfFailureCategory(error) !== "network" ||
+        !await connections.recoverMedia(endpoint.route, abortController.signal)) throw error;
+      const retryUrl = connectionUrl(resolvedSource);
       await loadingTask.destroy();
       if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
-      loadingTask = startDocument();
+      loadingTask = startDocument(retryUrl);
       loadingTask.onProgress = onProgress;
       document = await loadingTask.promise;
     }

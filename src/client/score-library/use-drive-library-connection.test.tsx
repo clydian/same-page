@@ -22,8 +22,20 @@ vi.mock("../connection/connection", async importOriginal => {
 vi.mock("../diagnostics/diagnostics", async importOriginal => {
   const actual = await importOriginal<typeof import("../diagnostics/diagnostics")>();
   const { connections } = await import("../connection/connection");
-  return { ...actual, diagnosticFetch: (input: RequestInfo | URL, init?: RequestInit) =>
-    actual.diagnosticRequest(input, init, () => connections.fetch(input, init)) };
+  return {
+    ...actual,
+    diagnosticFetch: (input: RequestInfo | URL, init?: RequestInit) =>
+      actual.diagnosticRequest(input, init, () => connections.fetch(input, init)),
+    diagnosticReadText: async (path: string, init?: RequestInit) => {
+      let body: string | undefined;
+      const response = await actual.diagnosticRequest(path, init, async () => {
+        const result = await connections.readText(path, init);
+        body = result.body;
+        return result.response;
+      });
+      return { response, body };
+    },
+  };
 });
 
 const reads: Array<{ signal: AbortSignal | null | undefined; route: string; finish: (response: Response) => void }> = [];
