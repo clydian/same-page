@@ -82,6 +82,7 @@
 }
 .material-open { border: 0; background: transparent; text-align: start; font: inherit; cursor: pointer; }
 .material-row .file-row__name { color: var(--ink); }
+.material-link-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .material-row .material-order-button[data-disabled] { opacity: .38; cursor: default; }
 .material-row .material-order-button[data-disabled]:hover { background: transparent; color: var(--muted); }
 

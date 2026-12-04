@@ -209,16 +209,17 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
           const name = displayName(item, scoresById);
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
           const index = items.indexOf(item);
-          const detail = t(`materials.kind.${item.kind}`);
+          const linkUrl = item.kind === "link" ? item.url : null;
+          const detail = item.kind === "score" && !score ? t("materials.scoreMissing")
+            : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
           const content = <><MaterialIcon entry={item} /><span className="file-row__info">
             <span className="file-row__name">{name}</span>
-            <small className="file-row__size">{item.kind === "score" && !score ? t("materials.scoreMissing")
-              : item.kind === "file" ? formatBytes(item.sizeBytes) : detail}</small>
+            <small className={linkUrl ? "file-row__size material-link-url" : "file-row__size"}>{linkUrl || detail}</small>
           </span></>;
           return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
             : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
-            : item.kind === "link" && item.url ? <a className="file-row__open" href={item.url} target="_blank" rel="noopener noreferrer">{content}</a>
+            : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
             : item.kind === "score" ? <div className="file-row__open">{content}</div>
             : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
             {reordering && canReorder ? <div className="material-reorder">
