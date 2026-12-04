@@ -466,6 +466,7 @@
     "latency": {
       "title": "Allinea la voce",
       "listen": "Riascolta",
+      "problem": "Noti un ritardo?",
       "adjust": "Regola il ritardo",
       "done": "Fine",
       "help": "Aumenta la compensazione se la voce è in ritardo o riducila se è in anticipo. Durante il test resta in silenzio e assicurati che il microfono capti i suoni.",

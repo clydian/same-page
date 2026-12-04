@@ -241,8 +241,13 @@ test('sight singing preserves its layout preferences and clears a completed take
   const unalignedEnergy = await replayEnergy();
   await score.evaluate(el => { el.scrollTop = 0; });
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
-  const align = page.getByRole('button', { name: '调整延迟', exact: true });
+  const align = page.getByRole('button', { name: '有延迟？', exact: true });
   const listen = page.getByRole('button', { name: '回听', exact: true });
+  const actions = run.locator('.practice-review-actions');
+  await expect(actions.getByRole('button')).toHaveCount(2);
+  await expect(actions).toBeInViewport({ ratio: 1 });
+  const notation = await run.locator('.challenge-score-view').boundingBox();
+  assert.ok(notation.y + notation.height <= (await rating.boundingBox()).y);
   await align.click();
   const panel = page.getByRole('group', { name: '调整延迟', exact: true });
   await expect(panel.getByRole('heading')).toBeFocused();

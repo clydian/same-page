@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useAppLocale, useMessages } from '../../i18n';
 import type { RhythmReview, RhythmReviewPoint } from './review-points';
 import type { RhythmTimeline } from './timeline';
@@ -47,14 +47,12 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel, adjusting, children }: TrackProps & {
+export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
   visitLabel: (visit: number) => string;
-  adjusting: boolean;
-  children: ReactNode;
 }) {
   const t = useMessages('practice');
   const { locale } = useAppLocale();
@@ -87,22 +85,19 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
         </div>
       </div>
     </div>
-    <div className={`rhythm-review-dock${adjusting ? ' practice-review-panel' : ''}`}>
-      <div className="rhythm-track-detail">
-        <output>
-          <span>{visitLabel(selected.visit)}</span>{' · '}
-          {note?.errorBeats != null && note.errorMs !== null
-            ? <>{t(note.errorMs < 0 ? 'rhythm.early' : note.errorMs > 0 ? 'rhythm.late' : 'rhythm.onTime')}{' '}
-              <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
-              <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>
-            : t(`rhythm.${selected.status}`)}
-        </output>
-        <button type="button" className="icon-button" aria-label={t('rhythm.previousPoint')}
-          disabled={index === 0} onClick={() => onSelect(points[index - 1].key)}><ChevronLeft size={18} aria-hidden="true" /></button>
-        <button type="button" className="icon-button" aria-label={t('rhythm.nextPoint')}
-          disabled={index >= points.length - 1} onClick={() => onSelect(points[index + 1].key)}><ChevronRight size={18} aria-hidden="true" /></button>
-      </div>
-      {children}
+    <div className="rhythm-track-detail">
+      <output>
+        <span>{visitLabel(selected.visit)}</span>{' · '}
+        {note?.errorBeats != null && note.errorMs !== null
+          ? <>{t(note.errorMs < 0 ? 'rhythm.early' : note.errorMs > 0 ? 'rhythm.late' : 'rhythm.onTime')}{' '}
+            <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
+            <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>
+          : t(`rhythm.${selected.status}`)}
+      </output>
+      <button type="button" className="icon-button" aria-label={t('rhythm.previousPoint')}
+        disabled={index === 0} onClick={() => onSelect(points[index - 1].key)}><ChevronLeft size={18} aria-hidden="true" /></button>
+      <button type="button" className="icon-button" aria-label={t('rhythm.nextPoint')}
+        disabled={index >= points.length - 1} onClick={() => onSelect(points[index + 1].key)}><ChevronRight size={18} aria-hidden="true" /></button>
     </div>
   </div>;
 }

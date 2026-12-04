@@ -466,6 +466,7 @@
     "latency": {
       "title": "Alinhar a voz",
       "listen": "Ouvir",
+      "problem": "Percebeu um atraso?",
       "adjust": "Ajustar atraso",
       "done": "Concluir",
       "help": "Aumente a compensação se sua voz estiver atrasada ou diminua se estiver adiantada. Durante o teste, fique em silêncio e confira se o microfone capta os sons.",

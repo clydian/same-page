@@ -46,8 +46,7 @@
 @media (30rem <= width <= 46rem) and (max-height: 32rem) {
   .rhythm-setup .challenge-practice-controls { grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) repeat(2, 44px); }
 }
-.rhythm-transport, .rhythm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .45rem; }
-.rhythm-transport { min-block-size: 44px; }
+.rhythm-transport { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .45rem; min-block-size: 44px; }
 .rhythm-transport .icon-button { margin-inline-start: auto; }
 .rhythm-transport > span { font-weight: 650; }
 .rhythm-transport .challenge-count { flex-wrap: wrap; }
@@ -62,11 +61,9 @@
   box-shadow: inset 0 0 0 2px #fff8;
 }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
-.rhythm-actions button, .rhythm-review-adjustment .icon-button {
+.rhythm-review-adjustment .icon-button {
   min-block-size: 44px; min-inline-size: 44px;
 }
-.rhythm-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; padding-block: .35rem; }
-.rhythm-actions .challenge-review-play { flex: 1 1 0; }
 .rhythm-counts { display: flex; flex-wrap: wrap; gap: .15rem .75rem; list-style: none; padding: 0; margin: 0; }
 .rhythm-counts li { display: flex; align-items: center; gap: .24rem; color: var(--ink); }
 
@@ -78,10 +75,9 @@
 .rhythm-run[data-phase='review'] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
 .rhythm-result-heading {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem 1rem; flex: none;
-  font-size: .84rem; padding: .45rem .75rem; color: var(--muted);
+  font-size: .84rem; color: var(--muted);
 }
 .rhythm-result-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .65rem; }
-.rhythm-result-score strong { color: var(--ink); font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .rhythm-track-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
 .rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, 44px); align-items: center; padding-inline-end: .5rem; font-size: .82rem; }
 .rhythm-track-viewport { overflow-x: auto; overscroll-behavior-inline: contain; min-inline-size: 0; direction: ltr; }
@@ -113,15 +109,10 @@
   border-radius: 50%; background: var(--score-paper);
 }
 .rhythm-live-point[data-lane='you'] { top: 75%; background: var(--muted); }
-.rhythm-review-dock {
-  display: grid; gap: .3rem .9rem; align-items: center;
-  inline-size: min(100%, 57rem); margin-inline: auto;
+.rhythm-track-detail {
+  display: flex; align-items: center; gap: .24rem; inline-size: min(100%, 35rem);
+  margin-inline: auto; font-size: .84rem;
 }
-.rhythm-run[data-adjusting] .rhythm-review-dock {
-  inline-size: min(100%, 32rem); margin-block-start: .4rem;
-}
-.rhythm-track-detail { display: flex; align-items: center; gap: .24rem; min-inline-size: 0; font-size: .84rem; }
-.rhythm-run[data-adjusting] .rhythm-track-detail { border-block-end: 1px solid var(--line); }
 .rhythm-track-detail output { flex: 1 1 auto; min-inline-size: 0; font-variant-numeric: tabular-nums; }
 .rhythm-track-detail output span { font-weight: 650; }
 .rhythm-track-detail output strong { color: var(--ink); }
@@ -137,18 +128,10 @@
 .rhythm-shift-actions button { min-block-size: 44px; padding: .25rem .65rem; font-size: .85rem; }
 .rhythm-shift-preview { color: var(--muted); font-size: .78rem; text-align: center; }
 .rhythm-run[data-replay-active] .rhythm-delay-notice { visibility: hidden; }
-.rhythm-run[data-adjusting] .rhythm-actions > button { flex: 1 1 0; }
 .rhythm-delay-mode { display: grid; gap: .3rem; }
 .rhythm-delay-mode select { min-block-size: 44px; }
 
-@media (width >= 54rem) {
-  .rhythm-run:not([data-adjusting]) .rhythm-review-dock {
-    grid-template-columns: minmax(0, 22rem) max-content; justify-content: center;
-  }
-  .rhythm-run:not([data-adjusting]) .rhythm-actions .challenge-review-play { min-inline-size: 8rem; }
-}
 @media (width <= 30rem) {
-  .rhythm-actions button { padding-inline: .45rem; font-size: .84rem; }
   .rhythm-track-strip { --rhythm-track-density: 126px; }
 }
 @media (pointer: coarse) {

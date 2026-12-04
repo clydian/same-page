@@ -203,14 +203,22 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     if (evidence) await page.screenshot({ path: `${evidence}/${name}.png`, animations: 'disabled' });
     const replay = run.getByRole('button', { name: 'Replay', exact: true });
     const stopReplay = run.getByRole('button', { name: 'Stop replay', exact: true });
-    const shiftTrigger = run.getByRole('button', { name: baseline ? 'Notice a delay?' : 'Adjust delay', exact: true });
+    const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
     const noticeSlot = () => run.locator('.rhythm-adjust-button').evaluate(button => {
       const { x, y, width, height } = button.getBoundingClientRect();
       return { x, y, width, height };
     });
     const retry = run.getByRole('button', { name: 'Try again', exact: true });
     assert.ok((await retry.boundingBox()).y + (await retry.boundingBox()).height <= descriptor.viewport.height);
-    if (!baseline) await expect(shiftTrigger).toBeVisible();
+    if (!baseline) {
+      await expect(shiftTrigger).toBeVisible();
+      const actions = run.locator('.practice-review-actions');
+      await expect(actions.getByRole('button')).toHaveCount(2);
+      await expect(actions).toBeInViewport({ ratio: 1 });
+      const result = await run.locator('.rhythm-result-heading').boundingBox();
+      const timeline = await track.boundingBox();
+      assert.ok(timeline.y + timeline.height <= result.y);
+    }
     const idleSlot = baseline ? undefined : await noticeSlot();
     await replay.click();
     await expect(track.locator('.rhythm-track-cursor')).toBeVisible();

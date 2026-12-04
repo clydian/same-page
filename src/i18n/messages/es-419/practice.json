@@ -466,6 +466,7 @@
     "latency": {
       "title": "Alinear la voz",
       "listen": "Reproducir",
+      "problem": "¿Notas un retraso?",
       "adjust": "Ajustar retraso",
       "done": "Listo",
       "help": "Aumenta la compensación si tu voz suena tarde o redúcela si suena antes de tiempo. Durante la prueba, guarda silencio y verifica que el micrófono capte los tonos.",

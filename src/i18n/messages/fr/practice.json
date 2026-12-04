@@ -466,6 +466,7 @@
     "latency": {
       "title": "Aligner la voix",
       "listen": "Réécouter",
+      "problem": "Un décalage ?",
       "adjust": "Ajuster le décalage",
       "done": "Terminé",
       "help": "Augmentez la compensation si votre voix est en retard, ou réduisez-la si elle est en avance. Durant le test, restez silencieux et vérifiez que le micro capte les sons.",
