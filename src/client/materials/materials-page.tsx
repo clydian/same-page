@@ -214,7 +214,9 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
             : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
           const content = <><MaterialIcon entry={item} /><span className="file-row__info">
             <span className="file-row__name">{name}</span>
-            <small className={linkUrl ? "file-row__size material-link-url" : "file-row__size"}>{linkUrl || detail}</small>
+            <small className="file-row__size" data-link-kind={linkUrl ? detail : undefined}>
+              {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
+            </small>
           </span></>;
           return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>

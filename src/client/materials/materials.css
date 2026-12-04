@@ -82,7 +82,10 @@
 }
 .material-open { border: 0; background: transparent; text-align: start; font: inherit; cursor: pointer; }
 .material-row .file-row__name { color: var(--ink); }
-.material-link-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Keep the localized category's line height when the URL uses different glyphs. */
+.file-row__size[data-link-kind] { position: relative; }
+.file-row__size[data-link-kind]::before { content: attr(data-link-kind); visibility: hidden; }
+.material-link-url { position: absolute; inset: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .material-row .material-order-button[data-disabled] { opacity: .38; cursor: default; }
 .material-row .material-order-button[data-disabled]:hover { background: transparent; color: var(--muted); }
 
