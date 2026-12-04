@@ -1,5 +1,5 @@
-import { Download, File } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Download, File, Maximize, Minimize } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMessages } from "../../i18n";
 import { ATTACHMENT_LIMITS } from "../../shared/attachments";
 import type { MaterialEntry } from "../../shared/drive-materials";
@@ -9,6 +9,7 @@ import AudioPreview from "../score-library/attachments/audio-preview";
 import "../score-library/attachments/attachments.css";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
+import { MaterialImagePreview } from "./material-image-preview";
 import { materialFileFormat } from "./material-file-format";
 import { requestMaterial } from "./materials-api";
 
@@ -19,11 +20,15 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   entry: MaterialEntry; path: string; onClose: () => void;
 }) {
   const t = useMessages("library");
+  const practice = useMessages("practice");
+  const reader = useMessages("reader");
   const { kind, contentType } = materialFileFormat(entry.name) ?? {};
   const isDocument = kind === "markdown" || kind === "text";
   const canPreview = Boolean(kind && (!isDocument || entry.sizeBytes <= ATTACHMENT_LIMITS.markdown));
   const [content, setContent] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const fullscreenControl = useRef<HTMLButtonElement>(null);
   const reportFailure = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
@@ -48,7 +53,10 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   }, [canPreview, contentType, isDocument, path]);
 
   const cannotPreview = !canPreview || failed;
-  const size = !cannotPreview && (isDocument || kind === "pdf" || kind === "image") ? "tall" : "compact";
+  const hasImage = kind === "image" && !cannotPreview && content !== undefined;
+  const size = hasImage && fullscreen ? "fullscreen"
+    : !cannotPreview && (isDocument || kind === "pdf" || kind === "image") ? "tall" : "compact";
+  const fullscreenLabel = fullscreen ? reader("exitFullScreen") : practice("fullScreen");
   const downloadLabel = t("attachmentListDownload");
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
@@ -62,9 +70,11 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   let preview = unavailable;
   if (!cannotPreview) {
     if (content === undefined) preview = loading;
-    else if (kind === "image") preview = <div className="material-file-image">
-      <img src={content} alt={entry.name} onError={reportFailure} />
-    </div>;
+    else if (kind === "image") preview = <MaterialImagePreview key={String(fullscreen)} url={content} name={entry.name}
+      fullscreen={fullscreen} openLabel={fullscreenLabel} onError={reportFailure} onOpen={() => {
+        fullscreenControl.current?.focus({ preventScroll: true });
+        setFullscreen(true);
+      }} />;
     else if (kind === "audio") preview = <AudioPreview url={content} sizeBytes={entry.sizeBytes} label={entry.name} onError={reportFailure} />;
     else if (kind === "text") preview = <p className="material-text material-file-text">{content}</p>;
     else if (kind === "markdown") preview = <AttachmentModule load={loadMarkdown} props={{ text: content }}
@@ -73,10 +83,15 @@ export function MaterialFileDialog({ entry, path, onClose }: {
       fallback={loading} failure={unavailable} />;
   }
 
-  return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview &&
-    <a className="icon-button material-file-download" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
+  return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview && <>
+    {hasImage && <button type="button" className="icon-button material-file-action" ref={fullscreenControl}
+      aria-label={fullscreenLabel} title={fullscreenLabel} onClick={() => setFullscreen(value => !value)}>
+      {fullscreen ? <Minimize size={20} aria-hidden="true" /> : <Maximize size={20} aria-hidden="true" />}
+    </button>}
+    <a className="icon-button material-file-action" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
       <Download size={20} aria-hidden="true" />
-    </a>}>
+    </a>
+  </>}>
     <div className="material-file-preview">{preview}</div>
   </LibraryTaskDialog>;
 }

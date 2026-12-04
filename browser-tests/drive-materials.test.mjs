@@ -249,7 +249,27 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await openFile("舞台座位图.PNG");
   await expect.poll(() => dialog().getByRole("img", { name: "舞台座位图.PNG" }).evaluate(img => img.naturalHeight)).toBe(30);
   await checkDownload("舞台座位图.PNG", image);
-  await button("关闭").click();
+  const imageViewport = dialog().locator(".material-image-viewport");
+  await expect(imageViewport).toHaveCSS("touch-action", "none");
+  await dialog().getByRole("button", { name: "全屏 舞台座位图.PNG" }).press("Enter");
+  await expect(dialog()).toHaveClass(/library-task-dialog--fullscreen/);
+  await expect(button("退出全屏")).toBeFocused();
+  const pageScale = await page.evaluate(() => visualViewport.scale);
+  const box = await imageViewport.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const cdp = await context.newCDPSession(page);
+  const touchPoints = gap => [{ x: x - gap, y, id: 1 }, { x: x + gap, y, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: touchPoints(32) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: touchPoints(78) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(imageViewport).toHaveAttribute("data-zoomed", "true");
+  await button("适合页面").press("Enter");
+  await expect(imageViewport).not.toHaveAttribute("data-zoomed", "true");
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  assert.equal(await page.evaluate(() => visualViewport.scale), pageScale);
+  await cdp.detach();
 
   const audioBytes = await readFile(new URL("./fixtures/practice-tone.mp3", import.meta.url));
   await upload("示范录音.mp3", "audio/mpeg", audioBytes);
