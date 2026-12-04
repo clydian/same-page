@@ -149,7 +149,9 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await page.getByLabel("名称", { exact: true }).fill("会场地图");
   await page.getByLabel("网址", { exact: true }).fill("https://example.org/venue");
   await save();
-  await expect(page.getByRole("link", { name: /^会场地图/ })).toHaveAttribute("href", "https://example.org/venue");
+  const venue = page.getByRole("link", { name: "会场地图 链接", exact: true });
+  await expect(venue).toHaveAttribute("href", "https://example.org/venue");
+  await expect(venue.locator("small")).toHaveText("https://example.org/venue");
   await upload("演出数据.json", "application/json", Buffer.from("{}"));
 
   await tab("乐谱").click();
