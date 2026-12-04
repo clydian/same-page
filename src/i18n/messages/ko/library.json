@@ -13,6 +13,8 @@
   "choirJoining": "가입 중…",
   "choirJoinEnter": "가입하고 입장하세요",
   "drive": "드라이브",
+  "driveHomeAnnouncements": "공지사항",
+  "driveHomeNoAnnouncements": "등록된 공지가 없습니다",
   "choirCloudDiskCannotAccessed": "이 드라이브에 접근할 수 없습니다. 다음 콘텐츠는 이 기기용으로 예약되어 있습니다.",
   "choirCurrentlyOfflineSavedScores": "현재 오프라인 상태에서도 저장된 악보를 계속해서 열 수 있습니다.",
   "retry": "다시 시도해 보세요",

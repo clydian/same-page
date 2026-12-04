@@ -13,6 +13,8 @@
   "choirJoining": "参加中…",
   "choirJoinEnter": "参加してエントリー",
   "drive": "ドライブ",
+  "driveHomeAnnouncements": "お知らせ",
+  "driveHomeNoAnnouncements": "現在お知らせはありません",
   "choirCloudDiskCannotAccessed": "このクラウド ディスクにアクセスできません。以下のコンテンツは本機専用に予約されています。",
   "choirCurrentlyOfflineSavedScores": "現在オフラインですが、保存されたスコアは引き続き開くことができます。",
   "retry": "もう一度試してください",

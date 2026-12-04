@@ -13,6 +13,8 @@
   "choirJoining": "正在加入…",
   "choirJoinEnter": "加入並進入",
   "drive": "雲端硬碟",
+  "driveHomeAnnouncements": "公告",
+  "driveHomeNoAnnouncements": "目前沒有公告",
   "choirCloudDiskCannotAccessed": "已無法存取此雲端硬碟，以下為本機保留內容",
   "choirCurrentlyOfflineSavedScores": "目前離線，已儲存的樂譜可以繼續開啟。",
   "retry": "重試",

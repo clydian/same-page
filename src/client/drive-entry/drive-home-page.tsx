@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Megaphone, Settings } from "lucide-react";
 import { useId, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -10,6 +10,7 @@ import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { DriveSwitcher } from "../score-library/drive-switcher";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { useDriveLibraryResource } from "../score-library/use-drive-library";
+import "./drive-entry.css";
 
 export default function DriveHomePage() {
   const { choirId = "" } = useParams();
@@ -60,7 +61,15 @@ function DriveHome({ choirId, identity }: { choirId: string; identity: Applicati
         </span>}
       </div>
     </header>
-    <main aria-label={common("home")} />
+    <main className="drive-home-main" aria-label={common("home")}>
+      <section className="drive-home-announcement">
+        <span className="drive-home-announcement-icon" aria-hidden="true"><Megaphone size={19} /></span>
+        <div>
+          <h2>{t("driveHomeAnnouncements")}</h2>
+          <p>{t("driveHomeNoAnnouncements")}</p>
+        </div>
+      </section>
+    </main>
     <BottomNavigation choirId={choirId} active="home" />
   </div>;
 }

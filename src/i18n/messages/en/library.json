@@ -13,6 +13,8 @@
   "choirJoining": "Joining…",
   "choirJoinEnter": "Join and enter",
   "drive": "Drive",
+  "driveHomeAnnouncements": "Announcements",
+  "driveHomeNoAnnouncements": "No announcements yet",
   "choirCloudDiskCannotAccessed": "You no longer have access to this Drive. The content below is saved on this device.",
   "choirCurrentlyOfflineSavedScores": "You’re offline. You can still open scores saved on this device.",
   "retry": "Try again",

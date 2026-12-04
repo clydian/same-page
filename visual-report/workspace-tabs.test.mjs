@@ -45,7 +45,9 @@ for (const [name, engine, viewport] of [
   await expect(page).toHaveURL(app.origin + primary + "/drives");
   await expect(tab("首页")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeVisible();
-  await expect(page.getByRole("main", { name: "首页", exact: true })).toBeEmpty();
+  const home = page.getByRole("main", { name: "首页", exact: true });
+  await expect(home.getByRole("heading", { name: "公告", exact: true })).toBeVisible();
+  await expect(home.getByText("暂无公告", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".file-row")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /示例云盘.*当前云盘/ })).toHaveCount(0);

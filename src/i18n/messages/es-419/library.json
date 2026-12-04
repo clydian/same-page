@@ -13,6 +13,8 @@
   "choirJoining": "Unirse…",
   "choirJoinEnter": "Únete y entra",
   "drive": "Unidad",
+  "driveHomeAnnouncements": "Avisos",
+  "driveHomeNoAnnouncements": "Todavía no hay avisos",
   "choirCloudDiskCannotAccessed": "No se puede acceder a esta unidad. El siguiente contenido está reservado para esta máquina.",
   "choirCurrentlyOfflineSavedScores": "Actualmente sin conexión, las partituras guardadas se pueden seguir abriendo.",
   "retry": "Inténtalo de nuevo",
