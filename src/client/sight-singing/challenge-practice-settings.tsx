@@ -5,14 +5,18 @@ import { ChallengeLatencySetting } from './challenge-latency-setting';
 import type { ChallengeMix } from './use-challenge-mix';
 import '../playback/practice-player.css';
 
-export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnabled, mix, setMix, audioBusy, measuring, onMeasure }: {
+export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, mix, setMix, audioBusy, measuring, onMeasure }: {
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
+  showSolfege: boolean; setShowSolfege: (enabled: boolean) => void;
   audioBusy: boolean; measuring: boolean; onMeasure: (busy: boolean) => void;
   mix: ChallengeMix; setMix: (change: (current: ChallengeMix) => ChallengeMix) => void;
 }) {
   const t = useMessages('practice');
   const metronomeTitle = t('metronome');
   return <>
+    <Switch className="challenge-settings-switch" isSelected={showSolfege} onChange={setShowSolfege}>
+      <span>{t('scaleDegrees')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />
+    </Switch>
     <Switch className="challenge-settings-switch" isSelected={pitchTraceEnabled} onChange={setPitchTraceEnabled}>
       <span>{t('sight.pitchMonitor')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />
     </Switch>

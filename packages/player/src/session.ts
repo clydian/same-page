@@ -2,7 +2,7 @@ import { isPartTimbre, type PartTimbre, type DefaultPartTimbre } from './part-ti
 export type { PartTimbre } from './part-timbre.ts';
 import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
-import { solfegeDegreeLabel } from './solfege-degree.ts';
+import { createSolfegeOverlay } from './solfege-degree.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { applyTimbreProfile, classifyTimbreRoles } from './timbre-profile.ts';
 import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPointerDrag } from './score-follow.ts';
@@ -225,29 +225,17 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   notationObserver?.observe(element, { childList: true, subtree: true });
   let measureOverlay: HTMLDivElement | null = null;
   let degreeOverlay: HTMLDivElement | null = null;
+  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, scores: readonly alphaTab.model.Score[]) {
+    for (const score of scores) for (const track of score.tracks.filter(track => state.solfegePart === null || track.index === (state.solfegePart ?? 0))) for (const staff of track.staves) for (const bar of staff.bars)
+      for (const voice of bar.voices) for (const beat of voice.beats)
+        for (const bounds of lookup.findBeats(beat) ?? []) yield* bounds.notes ?? [];
+  }
   const renderDegrees = () => {
     degreeOverlay?.remove(); degreeOverlay = null;
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
-    const overlay = document.createElement('div');
-    overlay.className = 'solfege-overlay'; overlay.setAttribute('aria-hidden', 'true');
-    const seen = new Set<string>();
     const scores = api.isCollection && state.solfegePart === null ? api.renderedScores : [api.score];
-    for (const score of scores) for (const track of score.tracks.filter(track => state.solfegePart === null || track.index === (state.solfegePart ?? 0))) for (const staff of track.staves) for (const bar of staff.bars)
-      for (const voice of bar.voices) for (const beat of voice.beats)
-        for (const bounds of api.boundsLookup.findBeats(beat) ?? []) for (const item of bounds.notes ?? []) {
-          const note = item.note, head = item.noteHeadBounds;
-          if (!note.isVisible || note.isPercussion || note.isDead) continue;
-          const text = solfegeDegreeLabel(note.displayValue, bar.keySignature, note.accidentalMode);
-          const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${text}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          const label = document.createElement('span'); label.className = 'solfege-degree-label'; label.textContent = text;
-          const gap = 2 * state.notationScale / .8;
-          label.style.fontSize = `${Math.max(5, 11.25 * state.notationScale)}px`;
-          label.style.left = `${head.x + head.w + gap}px`; label.style.top = `${head.y - gap}px`;
-          overlay.append(label);
-        }
-    element.append(overlay); degreeOverlay = overlay;
+    degreeOverlay = createSolfegeOverlay(element.ownerDocument, renderedNoteHeads(api.boundsLookup, scores), state.notationScale);
+    element.append(degreeOverlay);
   };
   const renderMeasureLabels = () => {
     measureOverlay?.remove(); measureOverlay = null;
