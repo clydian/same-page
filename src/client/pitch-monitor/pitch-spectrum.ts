@@ -9,6 +9,9 @@ const highestMidi = 132;
 const rowsPerSemitone = 4;
 const rows = highestMidi * rowsPerSemitone;
 const waveHeaderBytes = 44;
+const silentDb = -100;
+const displayFloorDb = -62;
+const displayPeakDb = -18;
 
 export type SpectrumRecording = { blob: Blob; length: number; rate: number };
 
@@ -25,7 +28,7 @@ export function createPitchSpectrum(rate: number, seconds: number) {
   const transformed = new Float32Array(2 * windowSize);
   const input = new Float32Array(windowSize);
   const hann = Float32Array.from(input, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (windowSize - 1)));
-  const bins = new Uint8Array(halfWindow);
+  const bins = new Float32Array(halfWindow);
   const binAtRow = Float32Array.from({ length: rows }, (_, y) =>
     frequency(highestMidi - (y + .5) / rowsPerSemitone) * windowSize / rate);
   const ring = new Float32Array(windowSize + hop);
@@ -40,18 +43,20 @@ export function createPitchSpectrum(rate: number, seconds: number) {
     fft.realTransform(transformed, input);
     for (let bin = 0; bin < bins.length; bin++) {
       const power = transformed[2 * bin] ** 2 + transformed[2 * bin + 1] ** 2;
-      // One-sided amplitude for a Hann window. Faint energy stays transparent.
-      const db = 10 * Math.log10(power * (4 / windowSize) ** 2);
-      bins[bin] = Math.round(225 * Math.max(0, Math.min(1, (db + 80) / 62)) ** 1.4);
+      // One-sided amplitude for a Hann window, with finite values for silent bins.
+      bins[bin] = 10 * Math.log10(Math.max(1e-10, power * (4 / windowSize) ** 2));
     }
     const { data } = column;
     for (let y = 0; y < rows; y++) {
       const bin = binAtRow[y], floor = Math.floor(bin);
-      const a = bins[floor] ?? 0, b = bins[floor + 1] ?? 0;
-      data[4 * y] = 30;
-      data[4 * y + 1] = 121;
-      data[4 * y + 2] = 170;
-      data[4 * y + 3] = a + (b - a) * (bin - floor);
+      const a = bins[floor] ?? silentDb, b = bins[floor + 1] ?? silentDb;
+      // Resample levels onto the pitch axis before applying the display curve.
+      const db = a + (b - a) * (bin - floor);
+      const strength = Math.max(0, Math.min(1, (db - displayFloorDb) / (displayPeakDb - displayFloorDb)));
+      data[4 * y] = 62;
+      data[4 * y + 1] = 117;
+      data[4 * y + 2] = 145;
+      data[4 * y + 3] = 225 * strength * strength;
     }
     const slot = index % columns;
     // Erase skipped time in the ring so even sparse history can be drawn in two blits.

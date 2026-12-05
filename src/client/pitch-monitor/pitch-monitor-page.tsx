@@ -69,7 +69,8 @@ function PitchPlot({ frames, current, center, label, signature, tonic, beatBpm, 
     path += previous && pitchFramesConnect(previous, frame) ? `L${position} ` : `M${position}h.03 `;
     previous = frame;
   }
-  return <div className="pitch-monitor-plot" role="img" aria-label={label}>
+  return <div className="pitch-monitor-plot" role="img" aria-label={label}
+    data-spectrum={spectrum && (showPitchLine ? 'overlay' : 'only')}>
     <div className="pitch-monitor-axis" aria-hidden="true">
       {lines.filter(midi => scale.has(pitchClass(midi))).map(midi => <span key={midi}
         className={pitchClass(midi) === tonic ? 'pitch-monitor-tonic-label' : undefined}
