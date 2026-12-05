@@ -100,15 +100,31 @@
 .workspace-settings-row > span { flex: 1; overflow-wrap: anywhere; }
 .workspace-settings-row > svg { flex: none; color: var(--muted); }
 .workspace-settings-row.app-language-select[data-labeled] {
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, min(58%, 12rem));
-  padding-block: .25rem;
-  font: inherit;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) fit-content(55%) auto;
+}
+.workspace-settings-row.app-language-select > select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-width: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.workspace-settings-row.app-language-select:has(> select:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
 }
 .workspace-settings-row .app-language-error { grid-column: 2 / -1; }
-.workspace-settings-version {
+.workspace-settings-version, .workspace-settings-row .app-language-current {
   flex: none;
   color: var(--muted);
   font-size: .75rem;
+}
+.workspace-settings-row .app-language-current { overflow-wrap: anywhere; text-align: end; }
+.workspace-settings-version {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
