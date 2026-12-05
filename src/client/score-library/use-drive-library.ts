@@ -38,12 +38,13 @@ export function useDriveLibraryResource(ownerKey: DriveCacheOwnerKey, choirId: s
   return { library, snapshot };
 }
 
-export function useDriveLibrary(ownerKey: DriveCacheOwnerKey, choirId: string, signedIn: boolean, identityReady: boolean, sessionId: string | null = null) {
+export function useDriveLibrary(ownerKey: DriveCacheOwnerKey, choirId: string, signedIn: boolean, identityReady: boolean, sessionId: string | null = null, restoreScoreScroll = true) {
   const { library, snapshot } = useDriveLibraryResource(ownerKey, choirId, signedIn, identityReady, sessionId);
 
   // Detach before the next route resets scroll in its layout effects. Keep
   // network startup passive so identity observers clear the previous owner first.
   useLayoutEffect(() => {
+    if (!restoreScoreScroll) return;
     // A sibling tab can retain the same drive resource between library visits.
     library.requestScrollRestore();
     const save = () => library.rememberScroll(window.scrollY);
@@ -53,16 +54,16 @@ export function useDriveLibrary(ownerKey: DriveCacheOwnerKey, choirId: string, s
       window.removeEventListener("scroll", save);
       window.removeEventListener("pagehide", save);
     };
-  }, [library]);
+  }, [library, restoreScoreScroll]);
 
   useEffect(() => {
-    if (snapshot.access.kind !== "opened") return;
+    if (!restoreScoreScroll || snapshot.access.kind !== "opened") return;
     const frame = window.requestAnimationFrame(() => library.restoreScroll(scrollTop => {
       document.documentElement.scrollTop = scrollTop;
       document.body.scrollTop = scrollTop;
     }));
     return () => window.cancelAnimationFrame(frame);
-  }, [library, snapshot.access.kind]);
+  }, [library, snapshot.access.kind, restoreScoreScroll]);
 
   return { library, snapshot };
 }

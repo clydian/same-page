@@ -21,7 +21,7 @@ import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
 import { FileMusic, LoaderCircle } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Button,
   Form,
@@ -34,7 +34,7 @@ import {
   TextField,
 } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
-import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation, useMatch } from "react-router-dom";
 
 import type { ScoreSummary } from "../../shared/scores";
 import { AppHeader } from "../components/app-header";
@@ -63,6 +63,9 @@ import { UploadFab } from "../score-library/upload-fab";
 import type { LibrarySort, LibrarySortDirection } from "../score-library/library-view-state";
 import { PullToRefresh } from "../score-library/pull-to-refresh";
 import { OfflineScoreControl } from "../score-library/offline-score-control";
+import { MaterialsView } from "../materials/materials-page";
+import type { MaterialDirectory } from "../../shared/drive-materials";
+import { LoadingStatus } from "../components/loading-status";
 
 
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
@@ -78,14 +81,22 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [openedScoreId, setOpenedScoreId] = useReturnState<string | null>(`opened-score:${cacheOwner}:${choirId}`, null);
   const t = useMessages("library");
   const navigate = useNavigate(), location = useLocation();
+  const materials = useMatch("/choirs/:choirId/materials/:folderId?");
+  const folderId = materials?.params.folderId;
   const { session } = identity;
   // A remembered session scopes the mounted view; only authenticatedUserId grants authority.
   const [dialogSession, setDialogSession] = useState(session.data?.session?.id ?? null);
   const presentationSessionId = resolvePresentationSessionId(identity, dialogSession);
   const userId = identity.localUserId ?? undefined;
   const online = useNetworkStatus();
-  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId), !identity.restoring && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId);
+  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId), !identity.restoring && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
+  const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
+  const materialsBlocked = identity.onlineState === "signed-out" || snapshot.reading.authority === "signed-out" ||
+    (access.kind === "opened" && Boolean(access.retained || (!access.local && !access.isMember)));
+  // Keep warmed folders across sibling routes only within this drive and session.
+  const materialScope = materialsBlocked ? "blocked" : presentationSessionId;
+  const materialCache = useMemo(() => ({ scope: materialScope, directories: new Map<string | undefined, MaterialDirectory>() }), [materialScope]);
   const [openAdmissionDisplayName, setOpenAdmissionDisplayName] = useState("");
   const feedback = useFeedbackMessage();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -118,7 +129,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     window.addEventListener("scroll", cancelAfterScroll, { passive: true });
     return () => window.removeEventListener("scroll", cancelAfterScroll);
   }, [attachmentReveal, finishAttachmentReveal]);
-  const attachmentsEnabled = online && access.kind === "opened" && !access.local;
+  const attachmentsEnabled = !materials && online && access.kind === "opened" && !access.local;
   const scoresWithAttachments = visibleScores.filter(score => (score.attachmentCount ?? 0) > 0);
   const attachments = useLibraryAttachmentPresentation(choirId, scoresWithAttachments, expandedScoreIds, attachmentsEnabled, `${cacheOwner}:${presentationSessionId ?? "guest"}:${attachmentGeneration}:${access.kind === "opened" && access.retained ? "revoked" : "accessible"}`, access.kind === "opened" && !access.retained ? cacheOwner : undefined);
   const [scoreAction, setScoreAction] = useState<ScoreActionSelection | null>(null);
@@ -191,7 +202,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
 
   const headerActions = <Link className="header-action" to="/drives">{t("allDrives")}</Link>;
 
-  if (access.kind === "join-required") {
+  if (!materials && access.kind === "join-required") {
     return (
       <div className="app-page">
         <ConnectionHelp />
@@ -220,7 +231,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     );
   }
 
-  if (access.kind === "failed") {
+  if (!materials && access.kind === "failed") {
     const reading = snapshot.reading.request === "pending";
     return <div className="app-page">
       <ConnectionHelp />
@@ -233,14 +244,30 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     </div>;
   }
 
-  if (access.kind === "loading") {
-    return (
-      <><DrivePage choirId={choirId} header={<DriveHeader loading choirId={choirId} choirName={access.choir?.name ?? t("drive")} search={search} onSearch={updateSearch} />}
-      />{attachmentDialog}</>
-    );
+  const opened = access.kind === "opened" ? access : undefined;
+  const loading = identity.restoring || access.kind === "loading";
+  const member = Boolean(userId && opened && !materialsBlocked &&
+    (opened.isMember || (opened.local && opened.rememberedMembership)));
+  const writable = Boolean(member && online && identity.authenticatedUserId && opened?.isMember && !opened.local);
+  const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
+    showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
+    section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? setMaterialSearch : updateSearch}
+    view={snapshot.view} onSort={updateSort} onDirection={updateDirection} />;
+  const connectionHelp = <div className="drive-connection-help">
+    {!online && !materials && <p>{t("choirCurrentlyOfflineSavedScores")}</p>}
+    <IdentityNotice identity={identity} />
+    {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
+  </div>;
+  if (materials || access.kind !== "opened") {
+    const contents = materials && (member && userId && opened ? <MaterialsView key={JSON.stringify([folderId, materialCache.scope])}
+      choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
+      writable={writable} capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />
+      : <main className="page-shell file-library">{loading ? <LoadingStatus>{t("materials.loading")}</LoadingStatus>
+        : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main>);
+    return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={header}>
+      {contents || undefined}
+    </DrivePage>{!materials && attachmentDialog}</>;
   }
-
-  if (access.kind !== "opened") return null;
   const { choir, result } = access;
   const capabilities = result.permissions.capabilities;
   const visibleCapabilities = access.local ? access.rememberedCapabilities ?? capabilities : capabilities;
@@ -261,13 +288,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
 
-  const connectionHelp = <div className="drive-connection-help">
-    {!online && <p>{t("choirCurrentlyOfflineSavedScores")}</p>}
-    <IdentityNotice identity={identity} />
-    {searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
-  </div>;
   return (
-    <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={<DriveHeader choirId={choirId} choirName={choir.name} showMaterials={access.isMember || Boolean(access.rememberedMembership)} search={search} onSearch={updateSearch} view={snapshot.view} onSort={updateSort} onDirection={updateDirection} />}>
+    <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={header}>
       <PullToRefresh key={`${cacheOwner}:${choirId}`} onRefresh={async () => {
         await refresh();
         if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");

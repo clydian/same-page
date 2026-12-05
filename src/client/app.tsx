@@ -10,7 +10,7 @@ import { NavigationProvider } from "./navigation/navigation";
 import { RouteContent } from "./components/route-content";
 import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
-import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useMessages } from "../i18n";
 
 import { AppFooter } from "./components/app-footer";
@@ -37,7 +37,6 @@ const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
 const UserLifecyclePage = lazy(() => import("./routes/user-lifecycle-page"));
 const MembershipManagementPage = lazy(() => import("./routes/membership-management-page"));
 const AuthPage = lazy(() => import("./routes/auth-page"));
-const MaterialsPage = lazy(() => import("./materials/materials-page"));
 const ChoirPage = lazy(() => import("./routes/choir-page"));
 const DriveLayerPreferencesPage = lazy(
   () => import("./routes/drive-layer-preferences-page"),
@@ -100,8 +99,10 @@ export function AppRoutes() {
               <RouteContent showHeader={false}><PrivacyPage /></RouteContent>
             </div>} />
             <Route path="/diagnostics" element={<RouteContent><DiagnosticsPage /></RouteContent>} />
-            <Route path="/choirs/:choirId" element={<RouteContent><ChoirPage /></RouteContent>} />
-            <Route path="/choirs/:choirId/materials/:folderId?" element={<RouteContent><MaterialsPage /></RouteContent>} />
+            <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
+              <Route index element={<></>} />
+              <Route path="materials/:folderId?" element={<></>} />
+            </Route>
             <Route
               path="/choirs/:choirId/preferences"
               element={<RouteContent><DriveLayerPreferencesPage /></RouteContent>}
@@ -127,6 +128,11 @@ export function AppRoutes() {
 
     </>
   );
+}
+
+function DriveFilesRoute() {
+  const { choirId } = useParams();
+  return <RouteContent resetKey={choirId}><ChoirPage /></RouteContent>;
 }
 
 function PageWithFooter() {
