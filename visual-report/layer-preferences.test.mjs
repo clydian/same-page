@@ -92,11 +92,8 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.goto(`${origin}${drive}/preferences`);
     const checkbox = page.getByRole("checkbox", { name: "Ensemble 默认显示" });
     await checkbox.waitFor();
-    await geometry(".preference-display-toggle", "preferences");
-    await page.getByRole("link", { name: "笔记颜色", exact: true }).click();
-    await page.getByRole("heading", { name: "笔记颜色", exact: true }).waitFor();
-    await geometry(".settings-color-control input", "colors");
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await geometry(".preference-display-toggle, .settings-color-control input", "preferences");
+    assert.equal(await page.getByRole("link", { name: "笔记颜色", exact: true }).count(), 0);
     await page.goto(`${origin}${drive}/scores/visual-score`);
     await showReader(page);
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
@@ -115,6 +112,8 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.goto(`${origin}${drive}/preferences`);
     const display = page.getByRole("checkbox", { name: "Ensemble 默认显示" });
     await display.waitFor();
+    const color = page.getByLabel("Ensemble 笔记颜色", { exact: true });
+    const initialColor = await color.inputValue();
     failNext = true;
     await display.press("Space");
     await page.getByText("云端保存失败，本机选择已保留。", { exact: true }).waitFor();
@@ -122,18 +121,19 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await capture(page, `${engineName}-display-save-failure`);
     await confirmPreference(() => page.getByRole("button", { name: "重试 Ensemble" }).click(), "drive", "E", { subscribed: false });
     await page.waitForFunction(() => !document.querySelector('input[aria-label="Ensemble 默认显示"]').checked);
-    await page.getByRole("link", { name: "笔记颜色", exact: true }).click();
-    const color = page.getByLabel("Ensemble 笔记颜色", { exact: true });
+    assert.equal(await color.inputValue(), initialColor);
     failNext = true;
     await color.fill("#123456");
     await page.getByText("云端保存失败，本机选择已保留。", { exact: true }).waitFor();
     assert.equal(await color.inputValue(), "#123456");
+    assert.equal(await display.isChecked(), false);
     await capture(page, `${engineName}-color-save-failure`);
     await confirmPreference(() => page.getByRole("button", { name: "重试 Ensemble" }).click(), "drive", "E", { colorOverride: "#123456" });
     await page.waitForFunction(() => document.querySelector('input[type="color"]').value === "#123456");
     await capture(page, `${engineName}-color-custom`);
     await confirmPreference(() => page.getByRole("button", { name: "Ensemble 恢复默认颜色" }).click(), "drive", "E", { colorOverride: null });
     await page.getByRole("button", { name: "Ensemble 恢复默认颜色" }).waitFor({ state: "hidden" });
+    assert.equal(await color.evaluate(input => document.activeElement === input), true);
     await page.reload();
     assert.notEqual(await page.getByLabel("Ensemble 笔记颜色", { exact: true }).inputValue(), "#123456");
 

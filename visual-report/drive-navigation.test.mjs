@@ -104,7 +104,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.goto(`${app.origin}/drives`);
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
-      await page.goto(`${app.origin}/about`);
+      await tab(page, "我的").click();
       await page.getByRole("link", { name: /^产品介绍/ }).click();
       await page.getByRole("heading", { name: "同一份谱，一起排练", exact: true }).waitFor();
       assert.equal(new URL(page.url()).pathname, "/");
@@ -164,12 +164,41 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await tab(page, "文件").click();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       await trigger.click();
-      await page.getByRole("link", { name: /^关于与更新/ }).click();
-      await expect(page.getByRole("heading", { name: "关于合谱", exact: true })).toBeVisible();
-      const information = page.getByRole("navigation", { name: "帮助与产品信息" });
-      await expect(information.getByRole("link", { name: /^使用手册/ })).toHaveAttribute("href", "/help");
-      await expect(information.getByRole("link", { name: /^问题反馈/ })).toHaveAttribute("href", "/diagnostics");
-      await information.getByRole("link", { name: /^产品介绍/ }).click();
+      const settings = page.getByRole("region", { name: "应用设置" });
+      const language = settings.getByRole("combobox", { name: "语言" });
+      await expect(language).toHaveValue("zh-Hans");
+      await settings.getByRole("link", { name: "账户", exact: true }).press("Enter");
+      await expect(page.getByRole("heading", { name: "用户与数据", exact: true })).toBeVisible();
+      await expect(page.getByRole("combobox")).toHaveCount(0);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await language.selectOption("en");
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      await page.reload();
+      await expect(page.getByRole("combobox", { name: "Language", exact: true })).toHaveValue("en");
+      await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh-Hans");
+      await expect(language).toHaveValue("zh-Hans");
+
+      for (const [label, path, heading] of [
+        ["使用手册", "/help", "第一次使用：准备一场排练"],
+        ["问题反馈", "/diagnostics", "哪里不太顺利？"],
+        ["隐私政策", "/privacy", "我们处理的信息"],
+        ["服务条款", "/terms", "服务条款"],
+      ]) {
+        await settings.getByRole("link", { name: label, exact: true }).press("Enter");
+        await expect(page).toHaveURL(app.origin + path);
+        await expect(page.getByRole("main").getByRole("heading", { name: heading, exact: true })).toBeVisible();
+        await page.goBack();
+        await expect(trigger).toHaveAttribute("aria-current", "page");
+      }
+      await page.getByRole("link", { name: "阅读偏好", exact: true }).press("Enter");
+      await expect(page.getByRole("heading", { name: "默认显示的笔记" })).toBeVisible();
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await settings.getByRole("link", { name: /^关于与更新/ }).press("Enter");
+      await expect(page.getByRole("heading", { name: "关于与更新", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "应用版本", exact: true })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("link", { name: /使用手册|问题反馈|产品介绍|隐私政策|服务条款/ })).toHaveCount(0);
+      await page.getByRole("button", { name: "返回", exact: true }).click();
+      await settings.getByRole("link", { name: "产品介绍", exact: true }).press("Enter");
       await expect(page.getByRole("heading", { name: "同一份谱，一起排练", exact: true })).toBeVisible();
       assert.equal(new URL(page.url()).pathname, "/", "Explicit product introduction must not restore the last drive");
     });

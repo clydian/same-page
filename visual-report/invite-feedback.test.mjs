@@ -73,10 +73,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     // the picker/history checkpoint is returning is unrelated to invitation coverage.
     await page.getByRole("link", { name: "我的", exact: true }).click();
     await page.getByRole("link", { name: /关于与更新/ }).click();
-    await expect(page.getByRole("heading", { name: "关于合谱", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "关于与更新", exact: true })).toBeVisible();
     await expect(page.getByText(/^v\d{2}\.\d{2}\.\d{2}\.\d{4}$/, { exact: true })).toBeVisible();
-    await page.getByText("版本与技术信息", { exact: true }).click();
-    await expect(page.getByRole("button", { name: "复制版本信息" })).toBeVisible();
+    await page.getByText("更新帮助与详情", { exact: true }).click();
+    await expect(page.getByText(/^当前构建：/)).toBeVisible();
     await page.screenshot({ path: `artifacts/verification/issue-485/${name}-about.png`, fullPage: true });
     await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
     await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();

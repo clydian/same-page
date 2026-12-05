@@ -99,6 +99,12 @@
 .workspace-settings-row:last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .workspace-settings-row > span { flex: 1; overflow-wrap: anywhere; }
 .workspace-settings-row > svg { flex: none; color: var(--muted); }
+.workspace-settings-row.app-language-select[data-labeled] {
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, min(58%, 12rem));
+  padding-block: .25rem;
+  font: inherit;
+}
+.workspace-settings-row .app-language-error { grid-column: 2 / -1; }
 .workspace-settings-version {
   flex: none;
   color: var(--muted);
