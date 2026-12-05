@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "Reprodução do metrônomo",
+    "start": "Iniciar",
+    "stop": "Parar",
+    "slower": "Diminuir 1 BPM",
+    "faster": "Aumentar 1 BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Não foi possível tocar o clique. Pressione Iniciar para tentar novamente.",
+    "meter": "Fórmula de compasso",
+    "custom": "Compasso personalizado",
+    "numerator": "Numerador",
+    "denominator": "Denominador",
+    "grouping": "Agrupamento",
+    "applyMeter": "Aplicar compasso",
+    "subdivision": "Subdivisão",
+    "subdivisions": {
+      "off": "Desativada",
+      "binary": "Binária",
+      "triplet": "Tercinas",
+      "compound": "Três por pulso",
+      "written": "Notas escritas"
+    },
+    "units": {
+      "half": "mínima",
+      "quarter": "semínima",
+      "eighth": "colcheia",
+      "sixteenth": "semicolcheia",
+      "dottedQuarter": "semínima pontuada",
+      "dottedEighth": "colcheia pontuada"
+    },
+    "tapTitle": "Medir o andamento",
+    "tapHint": "Toque no ritmo da pulsação",
+    "tapHintUnit": "Um toque por {unit}",
+    "tap": "Tocar",
+    "applyTempo": "Aplicar andamento",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "Intervalos recentes em milissegundos, do mais antigo ao mais recente: {intervals}"
+  },
   "practiceScores": "Partituras de ensaio",
   "offlineAvailable": "Você pode abrir aqui as partituras preparadas para uso offline.",
   "listUnavailable": "Não foi possível carregar as partituras de ensaio no momento.",

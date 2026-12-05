@@ -31,6 +31,7 @@ export function selectBrowserTests({ suite, group = "all", shard = "1/1", entrie
 // Rounded CI file costs (seconds), refreshed for the heavy core files from
 // run 43882380232. Core smoke uses three shards to retain six-minute deadlines;
 // filename round-robin and unmeasured default costs can overload one shard.
+// Practice timings refreshed from run 47510122138 and the standalone smoke.
 const smokeCosts = {
   "access-smoke": 25,
   "admin-workbench": 35,
@@ -48,7 +49,7 @@ const smokeCosts = {
   "invite-connection-failover": 90,
   "loading-stability": 25,
   "musicxml-audio-startup": 40,
-  "musicxml-audio-session": 45,
+  "musicxml-audio-session": 50,
   "musicxml-cursor-overflow": 25,
   "musicxml-native-selection": 30,
   "musicxml-offline": 25,
@@ -71,6 +72,10 @@ const smokeCosts = {
   "practice-unified-controls": 30,
   "preview-notes-smoke": 75,
   "resilient-update": 130,
+  "rhythm-practice-review": 65,
+  "sight-singing-audio": 20,
+  "sight-singing-continuity": 70,
+  "standalone-metronome": 20,
   "storage-smoke": 15
 };
 

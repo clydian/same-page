@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "节拍播放",
+    "start": "开始",
+    "stop": "停止",
+    "slower": "减慢 1 BPM",
+    "faster": "加快 1 BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "无法播放节拍。请再次点击开始。",
+    "meter": "拍号",
+    "custom": "自定义拍号",
+    "numerator": "分子",
+    "denominator": "分母",
+    "grouping": "分组",
+    "applyMeter": "应用拍号",
+    "subdivision": "分拍",
+    "subdivisions": {
+      "off": "关闭",
+      "binary": "二分",
+      "triplet": "三连音",
+      "compound": "三分",
+      "written": "按谱面细分"
+    },
+    "units": {
+      "half": "二分音符",
+      "quarter": "四分音符",
+      "eighth": "八分音符",
+      "sixteenth": "十六分音符",
+      "dottedQuarter": "附点四分音符",
+      "dottedEighth": "附点八分音符"
+    },
+    "tapTitle": "敲击测速",
+    "tapHint": "跟着节奏敲击",
+    "tapHintUnit": "每个{unit}敲一下",
+    "tap": "敲击",
+    "applyTempo": "应用速度",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "最近的敲击间隔（毫秒），从早到晚：{intervals}"
+  },
   "practiceScores": "练习谱",
   "offlineAvailable": "已完成离线准备的练习谱可直接打开。",
   "listUnavailable": "暂时无法读取练习谱。",
