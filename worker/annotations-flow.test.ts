@@ -183,6 +183,11 @@ describe("annotation layers and object synchronization", () => {
     expect(await (await push(fixture, [operation(objectId, String(layer!.id), 1, "晚到保存")])).json()).toMatchObject({ results: [{ status: "permission_denied" }] });
     expect((await put(`/shared-layers/${slot}/settings`, { active: true })).status).toBe(404);
     expect((await put(`/shared-layers/${slot}/order`, { direction: "up" })).status).toBe(404);
+    for (const path of [`/shared-layers/${slot}/preference`, `/scores/${fixture.scoreId}/shared-layers/${slot}/preference`]) {
+      const rejected = await put(path, { subscribed: false, colorOverride: null });
+      expect(rejected.status).toBe(404);
+      expect(await rejected.json()).toEqual({ error: "layer_not_found" });
+    }
     const pullPath = `${base}/scores/${fixture.scoreId}/annotations`;
     expect(await (await callWorker(pullPath, { headers: { cookie: fixture.adminCookie } })).json()).toMatchObject({ objects: [] });
     stage("restore");
@@ -902,19 +907,20 @@ describe("annotation layers and object synchronization", () => {
     const member = await createMember(fixture.joinCode!, "preference@example.test", "小周");
     const drivePath = `/api/choirs/${fixture.choirId}/shared-layers/E/preference`;
     const scorePath = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/shared-layers/E/preference`;
+    const putPreference = async (path: string, change: unknown) => {
+      const response = await callWorker(path, { ...jsonRequest(member.cookie, change), method: "PUT" });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
 
-    expect((await callWorker(drivePath, {
-      ...jsonRequest(member.cookie, { subscribed: false, colorOverride: "#112233" }),
-      method: "PUT",
-    })).status).toBe(200);
-    expect((await callWorker(scorePath, {
-      ...jsonRequest(member.cookie, { colorOverride: "#445566" }),
-      method: "PUT",
-    })).status).toBe(200);
-    expect((await callWorker(scorePath, {
-      ...jsonRequest(member.cookie, { subscribed: true }),
-      method: "PUT",
-    })).status).toBe(200);
+    expect(await putPreference(drivePath, { colorOverride: "#AABBCC" }))
+      .toEqual({ preference: { subscribed: true, colorOverride: "#aabbcc" } });
+    expect(await putPreference(drivePath, { subscribed: false }))
+      .toEqual({ preference: { subscribed: false, colorOverride: "#aabbcc" } });
+    expect(await putPreference(scorePath, { colorOverride: "#445566" }))
+      .toEqual({ preference: { subscribed: null, colorOverride: "#445566" } });
+    expect(await putPreference(scorePath, { subscribed: true }))
+      .toEqual({ preference: { subscribed: true, colorOverride: "#445566" } });
 
     const customized = await layerBySlot(fixture, member.cookie, "E");
     expect(customized).toMatchObject({
@@ -928,19 +934,15 @@ describe("annotation layers and object synchronization", () => {
 
     const secondUpload = await callWorker(`/api/choirs/${fixture.choirId}/scores`, uploadRequest(fixture.adminCookie, "颜色隔离.pdf"));
     const secondScore = (await secondUpload.json() as { score: { id: string } }).score.id;
-    expect(await layerBySlot({ ...fixture, scoreId: secondScore }, member.cookie, "E")).toMatchObject({ displayColor: "#112233", subscribed: false, colorSource: "drive" });
+    expect(await layerBySlot({ ...fixture, scoreId: secondScore }, member.cookie, "E")).toMatchObject({ displayColor: "#aabbcc", subscribed: false, colorSource: "drive" });
     expect(await layerBySlot(fixture, fixture.adminCookie, "E")).toMatchObject({ displayColor: "#dc2626", subscribed: true });
     await callWorker(drivePath, { ...jsonRequest(member.cookie, { colorOverride: "#778899", subscribed: false }), method: "PUT" });
     expect(await layerBySlot(fixture, member.cookie, "E")).toMatchObject({ displayColor: "#445566", subscribed: true, colorSource: "score" });
 
-    expect((await callWorker(scorePath, {
-      ...jsonRequest(member.cookie, { subscribed: null, colorOverride: null }),
-      method: "PUT",
-    })).status).toBe(200);
-    expect((await callWorker(drivePath, {
-      ...jsonRequest(member.cookie, { colorOverride: null }),
-      method: "PUT",
-    })).status).toBe(200);
+    expect(await putPreference(scorePath, { subscribed: null, colorOverride: null }))
+      .toEqual({ preference: { subscribed: null, colorOverride: null } });
+    expect(await putPreference(drivePath, { colorOverride: null }))
+      .toEqual({ preference: { subscribed: false, colorOverride: null } });
     expect((await callWorker(
       `/api/choirs/${fixture.choirId}/shared-layers/E/settings`,
       {
