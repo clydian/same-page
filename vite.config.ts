@@ -166,7 +166,7 @@ export default defineConfig(({ isPreview, command }) => {
         // offline opens. Leave editors and unused originals on demand.
         // The validation helper is a static dependency of offline practice.
         // The separate validation worker remains on demand.
-        globIgnores: ["playback/**", "third-party/**","**/admin-*","assets/{shared-layers,personal-layer,replace-pdf,offline-sync}-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/attachment-dialog-*"],
+        globIgnores: ["playback/**", "third-party/**","**/admin-*","assets/*-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/attachment-dialog-*"],
         // PDF.js' worker is slightly larger than Workbox's 2 MiB default.
         // It is required to open a verified offline PDF, so keep it in the
         // application-shell precache rather than making offline claims depend

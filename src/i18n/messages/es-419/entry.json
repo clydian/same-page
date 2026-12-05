@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Notas en la partitura",
-      "description": "Lean la misma partitura y dejen indicaciones de ensayo justo donde corresponden."
+      "title": "Notas en la partitura"
     },
     "player": {
       "title": "Reproductor MusicXML",
-      "description": "Abre una partitura de práctica en MusicXML, escucha tu voz con claridad y repite los compases difíciles.",
-      "mixer": "Ajusta el volumen de cada voz",
-      "degrees": "Muestra los grados de la escala en la partitura",
-      "loop": "Repite en bucle los compases seleccionados"
+      "alt": "Controles de volumen por voz, grados de la escala y un tramo marcado para repetir en la partitura."
     },
     "practice": {
       "title": "Práctica",
-      "description": "Sigue la partitura al cantar o marcar el ritmo y comprueba la afinación y la precisión rítmica.",
       "singing": {
         "title": "Lectura cantada",
-        "description": "Canta siguiendo la partitura y compara tus notas con las esperadas en el gráfico de afinación."
+        "alt": "Debajo de la partitura, una curva de afinación sigue las notas esperadas."
       },
       "rhythm": {
         "title": "Práctica de ritmo",
-        "description": "Marca el ritmo y compara tus pulsaciones con los inicios de las notas en la línea de tiempo."
+        "alt": "Debajo de la partitura rítmica, dos filas comparan los inicios de las notas con las pulsaciones adelantadas, atrasadas o a tiempo."
       }
     },
-    "pauseDemo": "Pausar demostración: {label}",
     "stopDemo": "Detener demostración: {label}"
   },
   "scan": {

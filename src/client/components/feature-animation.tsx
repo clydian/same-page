@@ -5,10 +5,11 @@ import { useMessages } from "../../i18n";
 // The existing illustrations play for 4.8 seconds, then return to their cover.
 const DURATION_MS = 4_800;
 
-export function FeatureAnimation({ illustration, animation, label }: {
+export function FeatureAnimation({ illustration, animation, label, alt = "" }: {
   illustration: string;
   animation: string;
   label: string;
+  alt?: string;
 }) {
   const t = useMessages("entry");
   const common = useMessages("common");
@@ -68,7 +69,7 @@ export function FeatureAnimation({ illustration, animation, label }: {
       <img
         key={image}
         src={image}
-        alt=""
+        alt={alt}
         width={768}
         height={512}
         loading={source ? "eager" : "lazy"}

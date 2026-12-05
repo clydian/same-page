@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Annotazioni sullo spartito",
-      "description": "Leggete lo stesso spartito e scrivete le indicazioni di prova nel punto a cui si riferiscono."
+      "title": "Annotazioni sullo spartito"
     },
     "player": {
       "title": "Lettore MusicXML",
-      "description": "Apri uno spartito di studio MusicXML, ascolta la tua parte e ripeti le battute più difficili.",
-      "mixer": "Regola il volume di ogni voce",
-      "degrees": "Mostra i gradi della scala sullo spartito",
-      "loop": "Ripeti le battute selezionate"
+      "alt": "Cursori del volume delle singole voci, gradi della scala e battute da ripetere evidenziate sullo spartito."
     },
     "practice": {
       "title": "Esercizi",
-      "description": "Segui lo spartito mentre canti o batti il ritmo e controlla l’intonazione e il tempo.",
       "singing": {
         "title": "Canto a prima vista",
-        "description": "Canta dallo spartito e confronta le note cantate con quelle previste nel grafico delle altezze."
+        "alt": "Sotto lo spartito, la curva delle altezze cantate segue le note previste."
       },
       "rhythm": {
         "title": "Esercizio ritmico",
-        "description": "Batti il ritmo e confronta i tuoi tocchi con gli attacchi delle note nella traccia ritmica."
+        "alt": "Sotto lo spartito ritmico, due righe confrontano gli attacchi delle note con i tocchi in anticipo, in ritardo o a tempo."
       }
     },
-    "pauseDemo": "Metti in pausa la dimostrazione: {label}",
     "stopDemo": "Interrompi la dimostrazione: {label}"
   },
   "scan": {

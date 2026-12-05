@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "乐谱笔记",
-      "description": "在同一份乐谱上看谱、记笔记，把排练要求留在对应的位置。"
+      "title": "乐谱笔记"
     },
     "player": {
       "title": "MusicXML 播放器",
-      "description": "打开 MusicXML 练习谱，听清自己的声部，反复练难唱的小节。",
-      "mixer": "独立调节各声部音量",
-      "degrees": "在谱面显示首调数字",
-      "loop": "选定小节循环播放"
+      "alt": "各声部的音量推子、谱面上的首调数字和圈定的循环小节。"
     },
     "practice": {
       "title": "练习",
-      "description": "跟着谱面练视唱和节奏，看看音高和敲击落在哪里。",
       "singing": {
         "title": "视唱练习",
-        "description": "边唱边看谱，通过音高轨迹对照唱出的音与目标音。"
+        "alt": "乐谱下方，演唱的音高轨迹叠在目标音高上。"
       },
       "rhythm": {
         "title": "节奏练习",
-        "description": "跟着谱面敲击，在节奏轨迹上比较敲击和谱上的音头。"
+        "alt": "节奏谱下方，两行圆点对照音头和敲击的位置，连线显示敲得偏早、偏晚或对齐。"
       }
     },
-    "pauseDemo": "暂停演示：{label}",
     "stopDemo": "停止演示：{label}"
   },
   "scan": {

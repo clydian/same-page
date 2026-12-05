@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Notizen in der Partitur",
-      "description": "Lest dieselbe Partitur und hinterlasst Probennotizen direkt an der passenden Stelle."
+      "title": "Notizen in der Partitur"
     },
     "player": {
       "title": "MusicXML-Player",
-      "description": "Öffnet eine MusicXML-Übungspartitur, hört eure Stimme deutlich und wiederholt schwierige Takte.",
-      "mixer": "Lautstärke jeder Stimme einzeln einstellen",
-      "degrees": "Relative Tonstufen als Zahlen in der Partitur anzeigen",
-      "loop": "Ausgewählte Takte in Schleife abspielen"
+      "alt": "Lautstärkeregler für einzelne Stimmen, Tonstufenzahlen und eine markierte Taktschleife in der Partitur."
     },
     "practice": {
       "title": "Üben",
-      "description": "Folgt beim Singen oder Tippen der Partitur und seht, wie genau Tonhöhe und Timing passen.",
       "singing": {
         "title": "Blattsingen",
-        "description": "Singt vom Blatt und vergleicht eure Töne im Tonhöhenverlauf mit den vorgegebenen Tönen."
+        "alt": "Unter der Partitur folgt die gesungene Tonhöhenkurve den Zielnoten."
       },
       "rhythm": {
         "title": "Rhythmusübung",
-        "description": "Tippt mit und vergleicht eure Eingaben im Rhythmusverlauf mit den Noteneinsätzen."
+        "alt": "Unter der Rhythmuspartitur zeigen zwei Zeilen die Noteneinsätze und die zu frühen, zu späten oder pünktlichen Eingaben."
       }
     },
-    "pauseDemo": "Demo pausieren: {label}",
     "stopDemo": "Demo stoppen: {label}"
   },
   "scan": {

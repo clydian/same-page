@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Annotations de partition",
-      "description": "Lisez la même partition et placez vos notes de répétition au bon endroit."
+      "title": "Annotations de partition"
     },
     "player": {
       "title": "Lecteur MusicXML",
-      "description": "Ouvrez une partition de travail MusicXML, écoutez votre voix et répétez les mesures difficiles.",
-      "mixer": "Réglez le volume de chaque voix",
-      "degrees": "Affichez les degrés de la gamme sur la partition",
-      "loop": "Lisez les mesures choisies en boucle"
+      "alt": "Curseurs de volume par voix, degrés de la gamme et mesures à répéter encadrées sur la partition."
     },
     "practice": {
       "title": "Exercices",
-      "description": "Suivez la partition en chantant ou en tapant et visualisez la justesse et le rythme.",
       "singing": {
         "title": "Chant à vue",
-        "description": "Chantez en lisant la partition et comparez les notes chantées aux notes attendues sur la courbe de hauteur."
+        "alt": "Sous la partition, la courbe de hauteur des notes chantées suit les notes attendues."
       },
       "rhythm": {
         "title": "Exercice de rythme",
-        "description": "Tapez le rythme et comparez vos frappes aux attaques des notes sur la piste rythmique."
+        "alt": "Sous la partition rythmique, deux rangées comparent les attaques des notes aux frappes en avance, en retard ou à temps."
       }
     },
-    "pauseDemo": "Mettre la démonstration en pause : {label}",
     "stopDemo": "Arrêter la démonstration : {label}"
   },
   "scan": {

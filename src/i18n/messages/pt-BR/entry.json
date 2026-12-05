@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Anotações na partitura",
-      "description": "Leiam a mesma partitura e deixem as orientações do ensaio no lugar certo."
+      "title": "Anotações na partitura"
     },
     "player": {
       "title": "Reprodutor MusicXML",
-      "description": "Abra uma partitura de estudo em MusicXML, ouça sua voz com clareza e repita os compassos difíceis.",
-      "mixer": "Ajuste o volume de cada voz",
-      "degrees": "Mostre os graus da escala na partitura",
-      "loop": "Repita os compassos selecionados"
+      "alt": "Controles de volume por voz, graus da escala e compassos marcados para repetir na partitura."
     },
     "practice": {
       "title": "Prática",
-      "description": "Siga a partitura ao cantar ou marcar o ritmo e confira a afinação e a precisão rítmica.",
       "singing": {
         "title": "Solfejo",
-        "description": "Cante seguindo a partitura e use o gráfico de altura para comparar as notas cantadas com as esperadas."
+        "alt": "Abaixo da partitura, a curva de afinação acompanha as notas esperadas."
       },
       "rhythm": {
         "title": "Prática de ritmo",
-        "description": "Marque o ritmo e compare seus toques com os ataques das notas na linha do tempo."
+        "alt": "Abaixo da partitura rítmica, duas linhas comparam os ataques das notas com os toques adiantados, atrasados ou no tempo certo."
       }
     },
-    "pauseDemo": "Pausar demonstração: {label}",
     "stopDemo": "Parar demonstração: {label}"
   },
   "scan": {

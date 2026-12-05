@@ -106,29 +106,23 @@
   },
   "showcase": {
     "notes": {
-      "title": "Score notes",
-      "description": "Read the same score together and leave rehearsal notes right where they belong."
+      "title": "Score notes"
     },
     "player": {
       "title": "MusicXML player",
-      "description": "Open a MusicXML practice score, hear your part clearly, and repeat the trickiest measures.",
-      "mixer": "Adjust each voice part’s volume",
-      "degrees": "Show movable-do scale degrees on the score",
-      "loop": "Loop a range of measures"
+      "alt": "Voice-part faders, movable-do scale degrees, and a loop marked on the score."
     },
     "practice": {
       "title": "Practice",
-      "description": "Follow the score as you sing or tap, and see how your pitch and timing line up.",
       "singing": {
         "title": "Sight-singing",
-        "description": "Sing from the score and use the pitch trace to compare your notes with the target pitches."
+        "alt": "Beneath the score, a sung pitch trace follows the target notes."
       },
       "rhythm": {
         "title": "Rhythm practice",
-        "description": "Tap along and compare your taps with the score’s note onsets on the rhythm timeline."
+        "alt": "Beneath the rhythm score, two rows compare note onsets with taps that land early, late, or on time."
       }
     },
-    "pauseDemo": "Pause demo: {label}",
     "stopDemo": "Stop demo: {label}"
   },
   "scan": {
