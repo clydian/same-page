@@ -59,10 +59,11 @@ export class DriveHistory {
     }
     return null;
   }
-  parent(path: string) {
+  parent(path: string, pathnameOnly = false) {
     for (let index = this.index - 1; index >= 0; index--) {
       const entry = this.entries[index];
-      if (entry.path === path && (!driveForPath(path) || entry.context === this.context)) return index - this.index;
+      const entryPath = pathnameOnly ? entry.path.split(/[?#]/)[0].replace(/\/+$/, "") : entry.path;
+      if (entryPath === path && (!driveForPath(path) || entry.context === this.context)) return { key: entry.key, delta: index - this.index };
     }
     return null;
   }

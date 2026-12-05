@@ -159,7 +159,7 @@ it("restores the visit's actual position after delayed geometry without initial 
   const source = pdf([1, 0.5, 1], true);
   const returnState = new Map<string, unknown>([["default:/:viewport:continuous", { top: 950, left: 35 }]]);
   render(<MemoryRouter><Context.Provider value={{ returnState,
-    register: () => () => {}, back: () => {}, afterEditing: action => action() }}>
+    register: () => () => {}, back: () => {}, replaceRoot: () => {}, afterEditing: action => action() }}>
     <Harness document={source.document} initialPage={2} />
   </Context.Provider></MemoryRouter>);
   expect(screen.getByTestId("viewport").scrollTop).toBe(0);

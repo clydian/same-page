@@ -1,11 +1,13 @@
 import { holdUpdate } from "../updates/update-safety";
 import { RouterProvider as AriaRouterProvider } from "react-aria-components";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useCallback, type ReactNode } from "react";
-import { UNSAFE_DataRouterContext, useBlocker, useLocation, useNavigate, useNavigationType, useHref } from "react-router-dom";
+import { UNSAFE_DataRouterContext, useBlocker, useLocation, useNavigate, useNavigationType, useHref, type Location } from "react-router-dom";
 import { useMessages } from "../../i18n";
 
 import { DriveHistory } from "./drive-history";
-import { Context, type Exit } from "./navigation-context";
+import { Context, type Exit, type RootOptions } from "./navigation-context";
+
+type HistoryTarget = { key: string; delta: number };
 
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const t = useMessages("common");
@@ -24,8 +26,27 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   const obsoleteDrive = history.obsolete(location.key, location.pathname, type);
   const latestIntent = useRef(0);
   const checkpointOriginal = useRef<string | null>(null);
-  const pendingFallback = useRef<{ path: string; state?: unknown } | null>(null);
+  const pendingReplace = useRef<{ key: string; path: string; state?: unknown } | null>(null);
+  const replaceAt = ({ key, delta }: HistoryTarget, path: string, state?: unknown) => {
+    const alreadyMoving = pendingReplace.current?.key === key;
+    pendingReplace.current = { key, path, state };
+    if (!alreadyMoving) void navigate(delta);
+  };
   const dataRouter = useContext(UNSAFE_DataRouterContext);
+  const completeReplacement = useCallback((target: Location) => {
+    const replacement = pendingReplace.current;
+    if (replacement?.key !== target.key) return false;
+    pendingReplace.current = null;
+    if (checkpointOriginal.current === target.key) checkpointOriginal.current = null;
+    history.observe(target.key, target.pathname + target.search + target.hash, "POP");
+    queueMicrotask(() => { void navigate(replacement.path, { replace: true, state: replacement.state }); });
+    return true;
+  }, [history, navigate]);
+  // A return to the original entry can leave React on the same rendered
+  // location. Complete the move when the router observes the browser POP.
+  useLayoutEffect(() => dataRouter?.router.subscribe(state => {
+    if (state.historyAction === "POP") completeReplacement(state.location);
+  }), [dataRouter, completeReplacement]);
   // A deep link has no same-document back entry. Give its first local exit
   // layer one temporary checkpoint; an unguarded back skips the duplicate.
   useEffect(() => {
@@ -35,15 +56,18 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   }, [activeCount, dataRouter, location, navigate]);
   useLayoutEffect(() => {
     if (location.state?.exitCheckpoint) checkpointOriginal.current = location.state.exitCheckpoint;
-    if (type !== "POP" || location.key !== checkpointOriginal.current) return;
-    checkpointOriginal.current = null;
-    const fallback = pendingFallback.current;
-    pendingFallback.current = null;
-    if (fallback) void navigate(fallback.path, { replace: true, state: fallback.state });
-    else void navigate(-1);
-  }, [location, navigate, type]);
+    if (type !== "POP") return;
+    if (!dataRouter && completeReplacement(location)) return;
+    pendingReplace.current = null;
+    if (location.key === checkpointOriginal.current) {
+      checkpointOriginal.current = null;
+      void navigate(-1);
+    }
+  }, [dataRouter, completeReplacement, location, navigate, type]);
+  const exitCheckpoint = location.state?.exitCheckpoint;
   useLayoutEffect(() => {
-    latestIntent.current++;
+    // Opening the exit layer preserves the current visit and its active intent.
+    if (type !== "PUSH" || !exitCheckpoint) latestIntent.current++;
     if (obsoleteDrive) {
       const delta = history.skip(location.key);
       if (delta !== null) void navigate(delta);
@@ -51,7 +75,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       return;
     }
     history.observe(location.key, location.pathname + location.search + location.hash, type);
-  }, [history, obsoleteDrive, location.key, location.pathname, location.search, location.hash, navigate, type]);
+  }, [history, obsoleteDrive, location.key, location.pathname, location.search, location.hash, navigate, type, exitCheckpoint]);
   const register = useCallback((exit: Exit) => {
     const releaseUpdate = holdUpdate();
     entries.current.push(exit); update(entries.current.length); setFormsOnly(entries.current.every(item => item.kind === "form"));
@@ -78,10 +102,10 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   };
   const leaveRoute = (fallback: string, destination?: "parent", state?: unknown) => {
     if (destination === "parent") {
-      const delta = history.parent(fallback);
-      if (delta !== null) { void navigate(delta); return; }
+      const parent = history.parent(fallback);
+      if (parent) { void navigate(parent.delta); return; }
     }
-    if (location.state?.exitCheckpoint) { pendingFallback.current = { path: fallback, state }; void navigate(-1); return; }
+    if (location.state?.exitCheckpoint) { replaceAt({ key: location.state.exitCheckpoint, delta: -1 }, fallback, state); return; }
     if (!destination && (history.index > 0 || (window.history.state?.idx ?? 0) > 0)) void navigate(-1);
     else void navigate(fallback, { replace: true, state });
   };
@@ -95,19 +119,33 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     const intent = ++latestIntent.current;
     void consume(true).then(ok => { if (ok && intent === latestIntent.current) action(); });
   };
-  return <AriaRouterProvider navigate={(to, options) => { void navigate(to, options); }} useHref={useHref}><Context value={{ register, back, afterEditing, returnState }}>
-    {dataRouter && <HistoryExit routeExit={formsOnly} active={activeCount > 0} consume={consume} setRetry={setRetry} />}
+  const replaceRoot = (path: string, { parent, state }: RootOptions = {}) => {
+    // A tab visit and its temporary exit layer share the same root entry.
+    const checkpoint = (dataRouter?.router.state.location ?? location).state?.exitCheckpoint;
+    const target = (parent ? history.parent(parent, true) : null) ?? (checkpoint ? { key: checkpoint, delta: -1 } : null);
+    if (!target) void navigate(path, { replace: true, state });
+    else if (entries.current.length) afterEditing(() => replaceAt(target, path, state));
+    else replaceAt(target, path, state);
+  };
+  return <AriaRouterProvider navigate={(to, options) => { void navigate(to, options); }} useHref={useHref}><Context value={{ register, back, afterEditing, returnState, replaceRoot }}>
+    {dataRouter && <HistoryExit routeExit={formsOnly} active={activeCount > 0} consume={consume} setRetry={setRetry}
+      isReplacementTarget={key => pendingReplace.current?.key === key} />}
     {!obsoleteDrive && children}
     {message && <aside className="navigation-error" role="alert">{t(message)}<button onClick={() => { if (retryAction.current) retryAction.current(); else void consume(false); }}>{t("retry")}</button></aside>}
   </Context></AriaRouterProvider>;
 }
 
-function HistoryExit({ active, consume, setRetry, routeExit }: { routeExit: boolean; active: boolean; consume(all: boolean): Promise<boolean>; setRetry(retry: (() => void) | null): void }) {
+function HistoryExit({ active, consume, setRetry, routeExit, isReplacementTarget }: {
+  routeExit: boolean; active: boolean; consume(all: boolean): Promise<boolean>; setRetry(retry: (() => void) | null): void;
+  isReplacementTarget(key: string): boolean;
+}) {
   const navigate = useNavigate();
   const action = useRef<"POP" | "PUSH" | "REPLACE">("POP");
   const blocker = useBlocker(({ historyAction, currentLocation, nextLocation }) => {
     if (historyAction === "PUSH" && nextLocation.state?.exitCheckpoint === currentLocation.key && nextLocation.pathname === currentLocation.pathname && nextLocation.search === currentLocation.search && nextLocation.hash === currentLocation.hash) return false;
-    action.current = historyAction; return active;
+    if (historyAction === "POP" && isReplacementTarget(nextLocation.key)) return false;
+    action.current = historyAction;
+    return active;
   });
   const processing = useRef(false);
   const latest = useRef(blocker);

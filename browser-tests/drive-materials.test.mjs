@@ -315,4 +315,28 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await button("关闭").click();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(pageErrors, []);
+
+  const navigationPage = await context.newPage();
+  const previous = navigationPage.getByRole("heading", { name: "Previous document" });
+  const browserEntry = fixture.origin.replace("127.0.0.1", "localhost") + "/browser-entry";
+  await navigationPage.route(browserEntry, route => route.fulfill({ contentType: "text/html", body: "<h1>Previous document</h1>" }));
+  await navigationPage.goto(browserEntry);
+  await navigationPage.goto(folderUrl);
+  await expect(navigationPage.getByRole("navigation", { name: "文件夹路径" })).toContainText("周末演出");
+  await navigationPage.evaluate(() => history.back());
+  await expect(previous).toBeVisible();
+
+  await navigationPage.goto(root);
+  await navigationPage.getByRole("navigation", { name: "云盘栏目" }).getByRole("link", { name: "资料", exact: true }).click();
+  const folderLink = navigationPage.getByRole("link", { name: /^周末演出/ });
+  await folderLink.click();
+  await expect(navigationPage).toHaveURL(folderUrl);
+  await navigationPage.goBack();
+  await expect(navigationPage).toHaveURL(root + "/materials");
+  await folderLink.click();
+  const bottom = navigationPage.getByRole("navigation", { name: "主导航" });
+  await bottom.getByRole("link", { name: "工具", exact: true }).click();
+  await expect(navigationPage).toHaveURL(root + "/tools");
+  await navigationPage.evaluate(() => history.back());
+  await expect(previous).toBeVisible();
 });

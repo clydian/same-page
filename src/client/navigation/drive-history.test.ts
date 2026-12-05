@@ -14,7 +14,7 @@ it("skips retired drive tasks in both directions but retains current-drive paren
   expect(history.skip("a")).toBe(2);
   history.observe("b", "/choirs/b", "POP");
   history.observe("bs", "/choirs/b/settings", "PUSH");
-  expect(history.parent("/choirs/b")).toBe(-1);
+  expect(history.parent("/choirs/b")).toEqual({ key: "b", delta: -1 });
   expect(history.obsolete("b", "/choirs/b", "POP")).toBe(false);
 });
 

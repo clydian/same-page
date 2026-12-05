@@ -1,9 +1,10 @@
 import { useMessages } from "../../i18n";
 import { ArrowLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, Form, Heading, Input, Label, Modal, ModalOverlay, TextField } from "react-aria-components";
 import { useNavigate } from "react-router-dom";
 import { Dialog } from "../navigation/overlays";
+import { useAppNavigation } from "../navigation/navigation-context";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { trialMessage } from "./trial-messages";
@@ -16,7 +17,9 @@ export function CreateDrive({ userId }: { userId: string }) {
   </>;
 }
 
-export function CreateDriveDialog({ userId, open, onOpenChange, onBack }: { userId: string; open: boolean; onOpenChange(open: boolean): void; onBack?(): void }) {
+export function CreateDriveDialog({ userId, open, onOpenChange, onBack, replaceEntry = false }: {
+  userId: string; open: boolean; onOpenChange(open: boolean): void; onBack?(): void; replaceEntry?: boolean;
+}) {
   const t = useMessages("entry");
   const gate = useRef(false);
   const [uncertain, setUncertain] = useState(false);
@@ -27,11 +30,14 @@ export function CreateDriveDialog({ userId, open, onOpenChange, onBack }: { user
   const [error, setError] = useState<string | null>(null);
   const lifetime = useSettingsLifetime();
   const navigate = useNavigate();
+  const { replaceRoot } = useAppNavigation();
+  const openDrive = useEffectEvent((path: string) => {
+    if (replaceEntry) replaceRoot(path);
+    else void navigate(path);
+  });
   useEffect(() => {
-    if (destination && !open && !busy) {
-      void navigate(destination);
-    }
-  }, [destination, open, busy, navigate]);
+    if (destination && !open && !busy) openDrive(destination);
+  }, [destination, open, busy]);
   async function create() {
     if (gate.current || uncertain) return;
     gate.current = true;
