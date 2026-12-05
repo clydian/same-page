@@ -9,7 +9,7 @@ export type AppearancePreferences = {
   lyricSize?: number;
   solfegeSize?: number;
 };
-export const solfegeSizeRange = { minValue: .8, maxValue: 1.4, step: .1 };
+export const solfegeSizeRange = { minValue: .5, maxValue: 1.5, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
   interfaceTheme: "system", lightPaper: "original", darkPaper: "soft", invertAnnotations: false,
   lyricSize: 16, solfegeSize: 1,

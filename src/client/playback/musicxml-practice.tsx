@@ -38,6 +38,7 @@ const preparing: PlayerState = {
 };
 const noSubscribe = () => () => {};
 const initialSnapshot = () => preparing;
+const defaultSolfegeMagnification = 1.2;
 // Both the reader and the product review page use this exact notation/control UI.
 // Source authorization, fetching, cache ownership and disposal remain with callers.
 export function MusicXmlPractice({
@@ -136,7 +137,7 @@ export function MusicXmlPractice({
           tabIndex={0}
         >
           <div className="practice-notation-extent"><div className="practice-notation-paper">
-            <div ref={container} style={{ "--solfege-size": solfegeSize } as CSSProperties} />
+            <div ref={container} style={{ "--solfege-size": solfegeSize * defaultSolfegeMagnification } as CSSProperties} />
           </div></div>
         </div>
       </section>
