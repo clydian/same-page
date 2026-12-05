@@ -291,7 +291,6 @@ async function verifyAnimationCaching(browser, origin) {
     assert.equal(animationRequests.length, requestStart, "install and reduced motion must not fetch animations");
 
     // Entering the viewport with motion enabled loads exactly the viewed demo.
-    // Remount the home route with motion enabled to exercise automatic playback.
     await page.getByRole("link", { name: "关于与更新", exact: true }).click();
     await page.getByRole("heading", { name: "关于合谱", exact: true }).waitFor();
     await page.setViewportSize({ width: 320, height: 640 });
@@ -306,9 +305,14 @@ async function verifyAnimationCaching(browser, origin) {
     await mkdir("artifacts/verification/update-feedback", { recursive: true });
     await page.screenshot({ path: `artifacts/verification/update-feedback/${browser.browserType().name()}-mobile.png`, fullPage: true });
 
-    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.getByRole("button", { name: "返回", exact: true }).click();
     await shared.waitFor();
+    // Back navigation can restore the footer with the practice animations in view.
+    // Return to the top while motion is reduced before testing one visible WebP.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(shared).not.toBeInViewport();
+    assert.equal(animationRequests.length, requestStart, "returning with reduced motion must not fetch animations");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     // Keep the next illustration below the viewport while the first plays.
     await shared.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
     await waitForImage(shared, true);
