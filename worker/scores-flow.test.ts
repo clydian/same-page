@@ -2,7 +2,7 @@ import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/
 import { scoreVersionHistorySchema } from "../src/shared/scores";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { eq } from "drizzle-orm";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -140,6 +140,44 @@ describe("PDF file library and delivery", () => {
     expect(await env.SCORES_BUCKET.head(pdfKey)).not.toBeNull();
     expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM score_object_deletions").first()).toEqual({ count: 0 });
     expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}/pdf`, { headers: { cookie: adminCookie } })).status).toBe(200);
+  });
+
+  it("preserves a referenced drive material while draining queued object cleanup", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?")
+      .bind(choirId).first<string>("user_id");
+    if (!owner) throw new Error("Missing test drive owner");
+    const id = crypto.randomUUID();
+    const directory = `/api/choirs/${choirId}/materials`;
+    const file = `${directory}/file/${id}`;
+    const contents = new TextEncoder().encode("Synthetic rehearsal material");
+    const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner };
+    const uploaded = await callWorker(`${file}?name=rehearsal.txt`, {
+      method: "PUT",
+      headers: { ...headers, "content-length": String(contents.byteLength), "content-type": "application/octet-stream" },
+      body: contents,
+    });
+    expect(uploaded.status).toBe(201);
+    const key = await env.DB.prepare("SELECT object_key FROM drive_materials WHERE choir_id = ? AND id = ?")
+      .bind(choirId, id).first<string>("object_key");
+    if (!key) throw new Error("Missing test material object key");
+    await env.DB.prepare("INSERT INTO score_object_deletions (id, object_key) VALUES (?, ?)")
+      .bind(crypto.randomUUID(), key).run();
+
+    const runScheduledCleanup = async () => {
+      const context = createExecutionContext();
+      worker.scheduled(createScheduledController(), env, context);
+      await waitOnExecutionContext(context);
+    };
+    await runScheduledCleanup();
+    const retained = await callWorker(file, { headers });
+    expect(retained.status).toBe(200);
+    expect(new Uint8Array(await retained.arrayBuffer())).toEqual(contents);
+    expect(await env.DB.prepare("SELECT id FROM score_object_deletions WHERE object_key = ?").bind(key).first()).toBeNull();
+
+    expect((await callWorker(`${directory}/${id}`, { method: "DELETE", headers })).status).toBe(204);
+    await runScheduledCleanup();
+    expect(await env.SCORES_BUCKET.head(key)).toBeNull();
   });
 
   it("does not truncate literal long filename searches on either library endpoint", async () => {

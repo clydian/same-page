@@ -117,9 +117,10 @@ export async function cleanupScoreStorage(
     "SELECT id, object_key FROM score_object_deletions ORDER BY created_at LIMIT 100",
   ).all<{ id: string; object_key: string }>();
   for (const item of queued.results) {
-    const referenced = await env.DB.prepare(`SELECT object_key FROM score_versions WHERE object_key = ?
-      UNION ALL SELECT object_key FROM score_attachment_files WHERE object_key = ?
-      UNION ALL SELECT object_key FROM sight_singing_score_snapshots WHERE object_key = ? LIMIT 1`).bind(item.object_key, item.object_key, item.object_key).first();
+    const referenced = await env.DB.prepare(`SELECT object_key FROM score_versions WHERE object_key = ?1
+      UNION ALL SELECT object_key FROM score_attachment_files WHERE object_key = ?1
+      UNION ALL SELECT object_key FROM sight_singing_score_snapshots WHERE object_key = ?1
+      UNION ALL SELECT object_key FROM drive_materials WHERE object_key = ?1 LIMIT 1`).bind(item.object_key).first();
     if (!referenced) await env.SCORES_BUCKET.delete(item.object_key);
     await env.DB.prepare("DELETE FROM score_object_deletions WHERE id = ?")
       .bind(item.id)
