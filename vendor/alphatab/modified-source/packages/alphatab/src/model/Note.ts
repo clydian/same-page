@@ -188,6 +188,12 @@ export class Note {
     public isSourceFalloff: boolean = false;
 
     /**
+     * Whether to engrave the MusicXML scoop articulation before this note.
+     * This is notation metadata and does not specify a pitch bend.
+     */
+    public isSourceScoop: boolean = false;
+
+    /**
      * Gets or sets the bend type for this note.
      */
     public bendType: BendType = BendType.None;

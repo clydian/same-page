@@ -6,6 +6,7 @@ import { BendType } from '@coderline/alphatab/model/BendType';
 import { BrushType } from '@coderline/alphatab/model/BrushType';
 import { GraceType } from '@coderline/alphatab/model/GraceType';
 import { HarmonicType } from '@coderline/alphatab/model/HarmonicType';
+import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
 import { type Note, NoteSubElement } from '@coderline/alphatab/model/Note';
 import { SlideInType } from '@coderline/alphatab/model/SlideInType';
 import { WhammyType } from '@coderline/alphatab/model/WhammyType';
@@ -15,6 +16,8 @@ import { BeatGlyphBase } from '@coderline/alphatab/rendering/glyphs/BeatGlyphBas
 import { BendNoteHeadGroupGlyph } from '@coderline/alphatab/rendering/glyphs/BendNoteHeadGroupGlyph';
 import { FingeringGroupGlyph } from '@coderline/alphatab/rendering/glyphs/FingeringGroupGlyph';
 import { GhostNoteContainerGlyph } from '@coderline/alphatab/rendering/glyphs/GhostNoteContainerGlyph';
+import { GlyphGroup } from '@coderline/alphatab/rendering/glyphs/GlyphGroup';
+import { MusicFontGlyph } from '@coderline/alphatab/rendering/glyphs/MusicFontGlyph';
 import { ScoreBrushGlyph } from '@coderline/alphatab/rendering/glyphs/ScoreBrushGlyph';
 import { SpacingGlyph } from '@coderline/alphatab/rendering/glyphs/SpacingGlyph';
 import type { ScoreBarRenderer } from '@coderline/alphatab/rendering/ScoreBarRenderer';
@@ -47,6 +50,7 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
     }
 
     private _createGlyphs() {
+        const scoreRenderer = this.renderer as ScoreBarRenderer;
         const accidentals: AccidentalGroupGlyph = new AccidentalGroupGlyph();
         accidentals.renderer = this.renderer;
 
@@ -57,6 +61,8 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
         ghost.renderer = this.renderer;
 
         let preBends: BendNoteHeadGroupGlyph | null = null;
+        let scoops: GlyphGroup | undefined;
+        const hasScoopGlyph = this.renderer.smuflMetrics.hasSymbol(MusicFontSymbol.BrassScoop);
 
         let hasSimpleSlideIn = false;
 
@@ -98,6 +104,18 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
                 this._createAccidentalGlyph(note, accidentals);
                 ghost.addParenthesis(note);
                 fingering.addFingers(note);
+                if (note.isSourceScoop && hasScoopGlyph && !note.beat.slashed) {
+                    const scale = note.beat.graceType !== GraceType.None || note.isSmall ? EngravingSettings.GraceScale : 1;
+                    const glyph = new MusicFontGlyph(
+                        0,
+                        scoreRenderer.getScoreY(scoreRenderer.getNoteSteps(note)),
+                        scale,
+                        MusicFontSymbol.BrassScoop
+                    );
+                    glyph.colorOverride = color;
+                    scoops ??= new GlyphGroup(0, 0);
+                    scoops.addGlyph(glyph);
+                }
 
                 switch (note.slideInType) {
                     case SlideInType.IntoFromBelow:
@@ -200,6 +218,10 @@ export class ScoreBeatPreNotesGlyph extends BeatGlyphBase {
                         (this.container.beat.graceType !== GraceType.None ? EngravingSettings.GraceScale : 1)
                 )
             );
+        }
+        if (scoops) {
+            this.addEffect(scoops);
+            this.addNormal(new SpacingGlyph(0, 0, this.renderer.smuflMetrics.preNoteEffectPadding));
         }
     }
 

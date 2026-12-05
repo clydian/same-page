@@ -12,7 +12,7 @@ import { Settings } from '@coderline/alphatab/Settings';
 import { StaveProfile } from '@coderline/alphatab/StaveProfile';
 import { expect, it } from 'vitest';
 
-const mark = '<notations><articulations><falloff/></articulations></notations>';
+const mark = '<notations><articulations><scoop/><falloff/></articulations></notations>';
 const xml = `<score-partwise version="4.0">
 <part-list><score-part id="P"><part-name>Piano</part-name></score-part></part-list>
 <part id="P"><measure number="1">
@@ -51,23 +51,31 @@ function render(score: Score, layoutMode: LayoutMode): string {
     }
 }
 
-it.each([LayoutMode.Page, LayoutMode.Horizontal])('draws only the authored visible falloff in layout %s', layout => {
+it.each([LayoutMode.Page, LayoutMode.Horizontal])('draws the authored scoop and falloff only on the visible head in layout %s', layout => {
     const marked = JsonConverter.jsonToScore(JsonConverter.scoreToJson(load(xml)));
     const unmarked = load(xml.replaceAll(mark, ''));
-    const glyph = `&#${MusicFontSymbol.BrassFallLipShort};`;
-    expect(render(marked, layout).split(glyph)).toHaveLength(2);
-    expect(render(unmarked, layout)).not.toContain(glyph);
+    const markedSvg = render(marked, layout);
+    const unmarkedSvg = render(unmarked, layout);
+    for (const symbol of [MusicFontSymbol.BrassScoop, MusicFontSymbol.BrassFallLipShort]) {
+        const glyph = `&#${symbol};`;
+        expect(markedSvg.split(glyph)).toHaveLength(2);
+        expect(unmarkedSvg).not.toContain(glyph);
+    }
 });
 
 it('preserves per-head display metadata and the entire synth MIDI sequence', () => {
     const score = load(xml);
     expect(chord(score).map(note => note.isSourceFalloff)).toEqual([true, false, true]);
+    expect(chord(score).map(note => note.isSourceScoop)).toEqual([true, false, true]);
     expect(NoteCloner.clone(chord(score)[0]).isSourceFalloff).toBe(true);
+    expect(NoteCloner.clone(chord(score)[0]).isSourceScoop).toBe(true);
 
     const legacy = JSON.parse(JsonConverter.scoreToJson(score), (key, value) =>
-        key === 'issourcefalloff' ? undefined : value
+        key === 'issourcefalloff' || key === 'issourcescoop' ? undefined : value
     );
-    expect(chord(JsonConverter.jsObjectToScore(legacy)).map(note => note.isSourceFalloff)).toEqual([false, false, false]);
+    const legacyChord = chord(JsonConverter.jsObjectToScore(legacy));
+    expect(legacyChord.map(note => note.isSourceFalloff)).toEqual([false, false, false]);
+    expect(legacyChord.map(note => note.isSourceScoop)).toEqual([false, false, false]);
 
     const synthEvents = (input: Score) => {
         const file = new MidiFile();

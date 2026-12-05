@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@coderline/alphatab",
+  "packageVersion": "1.8.4-samepage.30",
+  "upstreamUrl": "https://github.com/CoderLine/alphaTab.git",
+  "upstreamCommit": "022a45c8e42370f9e12e68949d11eada370da83d",
+  "sourceCommit": "ebffb2f474771ba16567184e99a8100ee3a6c5b1",
+  "sourceTree": "89c6fea0aeff64a8aae18bb7504850fa277801c7",
+  "archive": "ebffb2f474771ba16567184e99a8100ee3a6c5b1-185fbcf8aa8807364c5c89c4f3f4541d4970f1f6cff467362cb9083fe5f56ccd.tgz",
+  "sha256": "185fbcf8aa8807364c5c89c4f3f4541d4970f1f6cff467362cb9083fe5f56ccd",
+  "license": "ebffb2f474771ba16567184e99a8100ee3a6c5b1-185fbcf8aa8807364c5c89c4f3f4541d4970f1f6cff467362cb9083fe5f56ccd-LICENSE.txt",
+  "notices": "ebffb2f474771ba16567184e99a8100ee3a6c5b1-185fbcf8aa8807364c5c89c4f3f4541d4970f1f6cff467362cb9083fe5f56ccd-LICENSE.header.txt"
+}
