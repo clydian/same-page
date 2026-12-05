@@ -271,25 +271,22 @@ annotationRoutes.put("/choirs/:choirId/shared-layers/:slot/preference", async (c
   if (!slot.success || !parsed.success || Object.keys(parsed.data).length === 0) {
     return context.json({ error: "invalid_preference" }, 400);
   }
-  if (!await hasSharedLayer(context, choirId, slot.data)) return context.json({ error: "layer_not_found" }, 404);
-  const existing = await context.env.DB.prepare(
-    "SELECT subscribed, color_override FROM user_drive_layer_preferences WHERE user_id = ? AND choir_id = ? AND slot = ?",
-  ).bind(principal.userId, choirId, slot.data).first<{ subscribed: number; color_override: string | null }>();
-  const subscribed = parsed.data.subscribed ?? existing?.subscribed !== 0;
-  const colorOverride = parsed.data.colorOverride === undefined
-    ? existing?.color_override ?? null
-    : parsed.data.colorOverride?.toLowerCase() ?? null;
-  const result = await context.env.DB.prepare(
+  const { subscribed, colorOverride } = parsed.data;
+  const preference = await context.env.DB.prepare(
     `INSERT INTO user_drive_layer_preferences
        (user_id, choir_id, slot, subscribed, color_override, updated_at)
-     SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM choir_shared_layer_settings WHERE choir_id = ? AND slot = ? AND deleted_at IS NULL)
+     SELECT ?1, ?2, ?3, COALESCE(?4, 1), ?5, ?6
+     WHERE EXISTS (SELECT 1 FROM choir_shared_layer_settings WHERE choir_id = ?2 AND slot = ?3 AND deleted_at IS NULL)
      ON CONFLICT(user_id, choir_id, slot) DO UPDATE SET
-       subscribed = excluded.subscribed,
-       color_override = excluded.color_override,
-       updated_at = excluded.updated_at`,
-  ).bind(principal.userId, choirId, slot.data, subscribed ? 1 : 0, colorOverride, Date.now(), choirId, slot.data).run();
-  if (!result.meta.changes) return context.json({ error: "layer_not_found" }, 404);
-  return context.json({ preference: { subscribed, colorOverride } });
+       subscribed = COALESCE(?4, subscribed),
+       color_override = CASE WHEN ?7 THEN excluded.color_override ELSE color_override END,
+       updated_at = excluded.updated_at
+     RETURNING subscribed, color_override`,
+  ).bind(principal.userId, choirId, slot.data, subscribed === undefined ? null : Number(subscribed),
+    colorOverride?.toLowerCase() ?? null, Date.now(), colorOverride !== undefined)
+    .first<{ subscribed: number; color_override: string | null }>();
+  if (!preference) return context.json({ error: "layer_not_found" }, 404);
+  return context.json({ preference: { subscribed: preference.subscribed === 1, colorOverride: preference.color_override } });
 });
 
 annotationRoutes.put("/choirs/:choirId/scores/:scoreId/shared-layers/:slot/preference", async (context) => {
@@ -303,29 +300,27 @@ annotationRoutes.put("/choirs/:choirId/scores/:scoreId/shared-layers/:slot/prefe
   if (!slot.success || !parsed.success || Object.keys(parsed.data).length === 0) {
     return context.json({ error: "invalid_preference" }, 400);
   }
-  if (!await hasSharedLayer(context, access.choirId, slot.data)) return context.json({ error: "layer_not_found" }, 404);
-  const existing = await context.env.DB.prepare(
-    "SELECT subscribed_override, color_override FROM user_score_layer_preferences WHERE user_id = ? AND score_id = ? AND slot = ?",
-  ).bind(access.principal.userId, access.scoreId, slot.data).first<{
-    subscribed_override: number | null;
-    color_override: string | null;
-  }>();
-  const subscribed = parsed.data.subscribed === undefined
-    ? existing?.subscribed_override == null ? null : existing.subscribed_override === 1
-    : parsed.data.subscribed;
-  const colorOverride = parsed.data.colorOverride === undefined ? existing?.color_override ?? null : parsed.data.colorOverride?.toLowerCase() ?? null;
-  const result = await context.env.DB.prepare(
+  const { subscribed, colorOverride } = parsed.data;
+  // A null score override restores inheritance. Only an omitted field preserves its old value.
+  const preference = await context.env.DB.prepare(
     `INSERT INTO user_score_layer_preferences
        (user_id, choir_id, score_id, slot, subscribed_override, color_override, updated_at)
-     SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM choir_shared_layer_settings WHERE choir_id = ? AND slot = ? AND deleted_at IS NULL)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+     WHERE EXISTS (SELECT 1 FROM choir_shared_layer_settings WHERE choir_id = ?2 AND slot = ?4 AND deleted_at IS NULL)
      ON CONFLICT(user_id, score_id, slot) DO UPDATE SET
-       subscribed_override = excluded.subscribed_override,
-       color_override = excluded.color_override,
-       updated_at = excluded.updated_at`,
+       subscribed_override = CASE WHEN ?8 THEN excluded.subscribed_override ELSE subscribed_override END,
+       color_override = CASE WHEN ?9 THEN excluded.color_override ELSE color_override END,
+       updated_at = excluded.updated_at
+     RETURNING subscribed_override, color_override`,
   ).bind(access.principal.userId, access.choirId, access.scoreId, slot.data,
-    subscribed === null ? null : subscribed ? 1 : 0, colorOverride, Date.now(), access.choirId, slot.data).run();
-  if (!result.meta.changes) return context.json({ error: "layer_not_found" }, 404);
-  return context.json({ preference: { subscribed, colorOverride } });
+    subscribed == null ? null : Number(subscribed), colorOverride?.toLowerCase() ?? null, Date.now(),
+    subscribed !== undefined, colorOverride !== undefined)
+    .first<{ subscribed_override: number | null; color_override: string | null }>();
+  if (!preference) return context.json({ error: "layer_not_found" }, 404);
+  return context.json({ preference: {
+    subscribed: preference.subscribed_override === null ? null : preference.subscribed_override === 1,
+    colorOverride: preference.color_override,
+  } });
 });
 
 const personalLayerNameSchema = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(60) }).strict();
@@ -657,9 +652,4 @@ interface ObjectRow {
 
 interface PullRow extends ObjectRow {
   sequence: number;
-}
-
-async function hasSharedLayer(context: Context<AppEnvironment>, choirId: string, slot: string) {
-  return context.env.DB.prepare("SELECT 1 FROM choir_shared_layer_settings WHERE choir_id = ? AND slot = ? AND deleted_at IS NULL")
-    .bind(choirId, slot).first();
 }
