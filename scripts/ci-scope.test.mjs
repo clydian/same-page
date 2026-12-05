@@ -193,7 +193,8 @@ test("the workflow entrypoint emits scope and rejects whitespace errors in docs"
   assert.equal(run().status, 0);
   assert.equal(
     readFileSync(output, "utf8"),
-    "full=false\nclient=false\nworker=false\nvisual=false\npwa=false\nperformance=false\nmigration=false\nbuild=false\ndeploy=false\nsmoke=false\nbrowserGroup=all\n" + `base=${repo.base}\n`,
+    "full=false\nclient=false\nworker=false\nvisual=false\npwa=false\nperformance=false\nmigration=false\nbuild=false\ndeploy=false\nsmoke=false\nbrowserGroup=all\n" +
+    `base=${repo.base}\nvisualShards=[1,2]\nsmokeShards=[1,2,3,4]\n`,
   );
   rmSync(output);
   repo.put("docs/change.md", "bad whitespace \t\n");
@@ -201,6 +202,11 @@ test("the workflow entrypoint emits scope and rejects whitespace errors in docs"
   const result = run();
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /trailing whitespace/);
+  repo.git("reset", "--hard", repo.base);
+  repo.put("src/client/score-library/drive-header.tsx");
+  repo.commit();
+  assert.equal(run().status, 0);
+  assert.match(readFileSync(output, "utf8"), /browserGroup=library\n.+\nvisualShards=\[1,2\]\nsmokeShards=\[1,2\]\n$/);
 });
 
 test("shared test infrastructure selects its actual browser, PWA, performance and artifact consumers without deployment", (t) => {

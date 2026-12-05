@@ -31,6 +31,8 @@ jobs:
       smoke: ${{ steps.scope.outputs.smoke }}
       browserGroup: ${{ steps.scope.outputs.browserGroup }}
       base: ${{ steps.scope.outputs.base }}
+      visualShards: ${{ steps.scope.outputs.visualShards }}
+      smokeShards: ${{ steps.scope.outputs.smokeShards }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,7 +101,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        shard: [1, 2]
+        shard: ${{ fromJSON(needs.scope.outputs.visualShards) }}
     needs: scope
     if: needs.scope.outputs.visual == 'true'
     runs-on: ubuntu-latest
@@ -126,7 +128,7 @@ jobs:
         run: node .github/scripts/verify-browsers.mjs
       - name: Browser layout and interaction regressions
         timeout-minutes: 12
-        run: node scripts/run-browser-tests.mjs visual "$BROWSER_GROUP" "${{ matrix.shard }}/2" "$TEST_BASE"
+        run: node scripts/run-browser-tests.mjs visual "$BROWSER_GROUP" "${{ matrix.shard }}/${{ strategy.job-total }}" "$TEST_BASE"
         env:
           BROWSER_GROUP: ${{ needs.scope.outputs.browserGroup == 'library' && 'library' || 'gate' }}
           TEST_BASE: ${{ needs.scope.outputs.base }}
@@ -265,10 +267,10 @@ jobs:
     if: needs.scope.outputs.smoke == 'true'
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix:
         # Core policy is independent of whether the change publishes product code.
-        shard: ${{ fromJSON(needs.scope.outputs.browserGroup == 'library' && '[1,2]' || '[1,2,3]') }}
+        shard: ${{ fromJSON(needs.scope.outputs.smokeShards) }}
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
