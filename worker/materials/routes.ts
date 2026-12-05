@@ -21,7 +21,8 @@ async function member(context: Context<AppEnvironment>, choirId: string, operati
   const principal = await resolveContextPrincipal(context);
   const result = operation ? await requireOperation(context.env.DB, principal, choirId, operation)
     : await readPermissionMember(context.env.DB, principal, choirId);
-  if (result.status !== "active" || (operation && context.req.header("X-Same-Page-Owner-User-Id") !== result.userId)) throw new AuthorizationError();
+  const owner = context.req.header("X-Same-Page-Owner-User-Id");
+  if (result.status !== "active" || ((operation || owner !== undefined) && owner !== result.userId)) throw new AuthorizationError();
   return result;
 }
 
@@ -133,9 +134,9 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
 materialsRoutes.get(`${root}/file/:id`, async context => {
   const choirId = context.req.param("choirId");
   const reader = await member(context, choirId);
-  const entry = await context.env.DB.prepare(`SELECT name, object_key FROM drive_materials
+  const entry = await context.env.DB.prepare(`SELECT name, object_key, updated_at FROM drive_materials
     WHERE choir_id = ? AND id = ? AND kind = 'file' AND ready = 1 AND ${activeMember}`)
-    .bind(choirId, context.req.param("id"), reader.id).first<{ name: string; object_key: string }>();
+    .bind(choirId, context.req.param("id"), reader.id).first<{ name: string; object_key: string; updated_at: number }>();
   const body = entry && await context.env.SCORES_BUCKET.get(entry.object_key);
   if (!entry || !body) return context.json({ error: "not_found" }, 404);
   return context.body(body.body, 200, {
@@ -143,6 +144,7 @@ materialsRoutes.get(`${root}/file/:id`, async context => {
     "Content-Length": String(body.size),
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(entry.name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16))}`,
     "X-Content-Type-Options": "nosniff",
+    "X-Same-Page-Material-Revision": String(entry.updated_at),
     "Cache-Control": "private, no-store",
   });
 });

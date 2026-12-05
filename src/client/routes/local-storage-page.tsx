@@ -18,6 +18,7 @@ import { TaskHeader } from "../components/task-header";
 import { Dialog } from "../navigation/overlays";
 import { clearLocalFiles, listLocalFiles, type LocalFileScope } from "../offline/local-files";
 import { formatBytes } from "../score-library/library-format";
+import { listLocalMaterials } from "../materials/materials-cache";
 
 export default function LocalStoragePage() {
   const { locale } = useAppLocale();
@@ -41,14 +42,21 @@ export default function LocalStoragePage() {
     key: copy.key, name: copy.question.title, size: copy.blob.size,
     scope: { ownerKey: directory.ownerKey, choirId, scoreId: publishedQuestionStorageId(copy.question.id) },
   })) : [];
+  const materials = useLiveQuery(async () => {
+    if (!userId || identity.onlineState === "signed-out") return null;
+    try { return { userId, choirId, files: await listLocalMaterials(userId, choirId) }; }
+    catch { return null; }
+  }, [userId, choirId, identity.onlineState, revision]);
+  const materialFiles = materials?.userId === userId && materials?.choirId === choirId ? materials.files : [];
   const [selection, setSelection] = useState<{ label: string; scopes: LocalFileScope[] } | null>(null);
   const [retrySelection, setRetrySelection] = useState<typeof selection>(null);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedbackMessage();
   const { setMessage } = feedback;
-  const totalBytes = (files?.reduce((sum, file) => sum + file.blob.size, 0) ?? 0) + questionFiles.reduce((sum, file) => sum + file.size, 0);
-  const scopes = [...new Map(files?.map(file => [JSON.stringify([file.ownerKey, file.choirId, file.scoreId]), { ownerKey: file.ownerKey, choirId: file.choirId, scoreId: file.scoreId }])).values(),
+  const totalBytes = (files?.reduce((sum, file) => sum + file.blob.size, 0) ?? 0) + [...questionFiles, ...materialFiles].reduce((sum, file) => sum + file.size, 0);
+  const scoreScopes = [...new Map(files?.map(file => [JSON.stringify([file.ownerKey, file.choirId, file.scoreId]), { ownerKey: file.ownerKey, choirId: file.choirId, scoreId: file.scoreId }])).values(),
     ...questionFiles.map(file => file.scope)];
+  const scopes = [...scoreScopes, ...materialFiles.map(file => file.scope)];
   const clear = async () => {
     if (!selection || busy) return;
     setBusy(true);
@@ -63,13 +71,13 @@ export default function LocalStoragePage() {
   };
   return <div className="app-page"><TaskHeader title={t("localStorageLocalStorage")} backTo={`/choirs/${choirId}`} /><main className="page-shell settings-page settings-ux">
     <header className="settings-heading"><p>{t("localStorageDriveOnDevice", { name: files?.[0]?.driveName ?? directory?.choir.name ?? t("localStorageCurrentCloudDisk") })}</p></header>
-    <p>{t("localStorageCleaningOnlyRemoveMusic")}</p>
+    <p>{t(materialFiles.length ? "localStorageOnlyCleanDownloadedPdfs" : "localStorageCleaningOnlyRemoveMusic")}</p>
     {files === null ? <p role="alert">{t("localStorageUnableReadLocalFile")}<Button onPress={() => refresh(value => value + 1)}>{t("retry")}</Button></p> : files === undefined ? <p role="status">{t("localStorageCountingLocalFiles")}</p> : <>
       {scopes.length === 0 && <p className="library-empty-state">{t("localStorageThereNoLocalMusic")}</p>}
-      <p className="local-storage-summary">{formatBytes(totalBytes)} <small>{t("localStorageScoreCount", { count: new Set(scopes.map(file => file.scoreId)).size })}</small></p>
-      {scopes.length > 0 && <Button className="secondary-button" onPress={() => setSelection({ label: t("localStorageAllLocalBeatFiles"), scopes })}>{t("localStorageCleanAllCapacity", { bytes: formatBytes(totalBytes) })}</Button>}
+      <p className="local-storage-summary">{formatBytes(totalBytes)} {scoreScopes.length > 0 && <small>{t("localStorageScoreCount", { count: new Set(scoreScopes.map(file => file.scoreId)).size })}</small>}</p>
+      {scopes.length > 0 && <Button className="secondary-button" onPress={() => setSelection({ label: t(materialFiles.length ? "localStorageCleanUpLocalFiles" : "localStorageAllLocalBeatFiles"), scopes })}>{t("localStorageCleanAllCapacity", { bytes: formatBytes(totalBytes) })}</Button>}
       <ul className="local-file-list">{files.map(file => <LocalFileRow key={file.key} file={file} currentVersionId={directory?.scores.find(score => score.id === file.scoreId)?.currentVersion.id} onClear={() => setSelection({ label: file.fileName, scopes: [{ ownerKey: file.ownerKey, choirId: file.choirId, scoreId: file.scoreId }] })} />)}
-        {questionFiles.map(file => <li key={file.key} className="local-file-row">
+        {[...questionFiles, ...materialFiles.map(file => ({ ...file, name: file.entry.name }))].map(file => <li key={file.key} className="local-file-row">
           <div>{file.name}<p>{formatBytes(file.size)}</p></div>
           <Button className="text-button" onPress={() => setSelection({ label: file.name, scopes: [file.scope] })}
             aria-label={t("localStorageRemoveOfflineCopy", { name: file.name })}>{t("localStorageCleanup")}</Button>

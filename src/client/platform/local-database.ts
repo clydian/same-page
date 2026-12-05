@@ -27,6 +27,7 @@ export interface SystemRecord {
   key: string;
   value: string;
   blob?: Blob;
+  materialBytes?: ArrayBuffer;
 }
 
 export interface OfflineScoreRecord {

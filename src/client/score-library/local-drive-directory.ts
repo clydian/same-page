@@ -1,5 +1,6 @@
 import { publishedQuestionFiles } from "../platform/published-question-files";
 import { clearAttachmentDirectories } from "./attachments/attachment-directory";
+import { clearDriveMaterialCache } from "../platform/material-files";
 import { noCapabilities, type DriveCapabilities } from "../../shared/drive-permissions";
 import type { ChoirSummary } from "../../shared/choirs";
 import type { ScoreSummary } from "../../shared/scores";
@@ -11,7 +12,10 @@ export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, cho
   // Capture the workspace epoch before fetching. Even A → B → A cannot commit an old directory.
   await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
     signal.throwIfAborted();
-    if (!membership) await publishedQuestionFiles(workspace.ownerKey, choir.id).delete();
+    if (!membership) {
+      await publishedQuestionFiles(workspace.ownerKey, choir.id).delete();
+      if (workspace.ownerKey.startsWith("user:")) await clearDriveMaterialCache(workspace.ownerKey, choir.id);
+    }
     await localDatabase.driveDirectories.put({ key: JSON.stringify([workspace.ownerKey, choir.id]), ownerKey: workspace.ownerKey, choirId: choir.id, choir, scores, membership, capabilities, storage });
   });
 }
@@ -50,9 +54,17 @@ export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, sign
     const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
     const directory = await localDatabase.driveDirectories.get(key);
     await clearAttachmentDirectories(workspace);
+    await clearDriveMaterialCache(workspace.ownerKey, workspace.choirId);
     await publishedQuestionFiles(workspace.ownerKey, workspace.choirId).delete();
     await localDatabase.driveDirectories.put({ key, ownerKey: workspace.ownerKey, choirId: workspace.choirId,
       choir: directory?.choir ?? { id: workspace.choirId, name: "云盘", guestAdmissionMode: "invite" },
       scores: [], membership: false, capabilities: noCapabilities(), accessRevoked: true });
+  });
+}
+
+export async function clearLocalDriveMaterials(workspace: LocalWorkspace, signal: AbortSignal) {
+  await withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
+    signal.throwIfAborted();
+    await clearDriveMaterialCache(workspace.ownerKey, workspace.choirId);
   });
 }

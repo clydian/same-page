@@ -5,7 +5,7 @@ import { localDatabase } from "../platform/local-database";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
 import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
-import { readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, recordLocalDriveScoreChange } from "./local-drive-directory";
+import { clearLocalDriveMaterials, readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, recordLocalDriveScoreChange } from "./local-drive-directory";
 import { noCapabilities, hasManagement } from "../../shared/drive-permissions";
 import type { ScoreSummary } from "../../shared/scores";
 import {
@@ -431,18 +431,22 @@ export class DriveLibrary {
     this.confirmedAt = -Infinity;
     const current = this.snapshot.access;
     if (current.kind === "opened") {
-      if (authenticationRequired) {
-        invalidateDriveLibrary(this.ownerKey, this.choirId);
-        this.publish({ access: localAccess(current), reading: { request: "pending", authority: "signed-out" }, refreshMessage: t("driveLibraryLoginHasExpiredLog") });
-      } else {
+      if (!authenticationRequired) {
         if (!current.local) rememberDriveLibrary(this.ownerKey, this.choirId, current, -Infinity);
         this.publish({ refreshMessage: t(refreshFailed) });
+        return;
       }
+      invalidateDriveLibrary(this.ownerKey, this.choirId);
+      this.publish({ access: localAccess(current), reading: { request: "pending", authority: "signed-out" }, refreshMessage: t("driveLibraryLoginHasExpiredLog") });
+      const workspace = await this.workspace;
+      if (workspace) await clearLocalDriveMaterials(workspace, signal).catch(() => undefined);
       return;
     }
     if (authenticationRequired) {
       invalidateDriveLibrary(this.ownerKey, this.choirId);
       this.publish({ reading: { request: "pending", authority: "signed-out" } });
+      const workspace = await this.workspace;
+      if (workspace) await clearLocalDriveMaterials(workspace, signal).catch(() => undefined);
     }
     let local: OpenedAccess | null;
     try { local = await this.readLocal(signal); }
