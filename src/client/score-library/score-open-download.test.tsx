@@ -14,34 +14,54 @@ import { OfflineScoreControl } from "./offline-score-control";
 // downloads, cancellation, hashing and offline activation run their real code.
 const engine = vi.hoisted(() => ({ getDocument: vi.fn(), GlobalWorkerOptions: { workerSrc: "" } }));
 vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ ...engine, PDFWorker: class { promise = Promise.resolve(); destroy() {} } }));
-const connection = vi.hoisted(() => ({ recoverMedia: vi.fn(), getSnapshot: () => ({ active: "direct" }) }));
-vi.mock("../connection/connection", () => ({ connections: connection, connectionsEnabled: true, connectionFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args), connectionUrl: (path: string) => path }));
+vi.mock("../connection/connection", async () => {
+  const { ConnectionController } = await import("../connection/controller");
+  return {
+    connectionsEnabled: true,
+    connectionFetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+    connectionRead: <T,>(path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<T>) =>
+      new ConnectionController({ pageOrigin: location.origin, origins: { direct: location.origin, backup: "https://backup.test" },
+        send: (...args) => globalThis.fetch(...args) }).read(path, init, consume),
+    connectionUrl: (path: string) => path,
+  };
+});
+vi.mock("../diagnostics/diagnostics", async importOriginal => {
+  const actual = await importOriginal<typeof import("../diagnostics/diagnostics")>();
+  const { connectionRead } = await import("../connection/connection");
+  return { ...actual, diagnosticRead: connectionRead };
+});
 const bytes = new TextEncoder().encode("%PDF-1.7 shared fixture!");
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("user"), "drive", "score");
 const score = { id: "score", choirId: "drive", fileName: "排练.pdf", updatedAt: 1,
   currentVersion: { id: "v1", versionNumber: 1, sizeBytes: bytes.byteLength, sha256: "", etag: "v1", pageCount: 1, createdAt: 1 } };
 let finish: () => void, requestSignal: AbortSignal | null | undefined, requests: number, networkFailed: boolean, streamFailedOnce: boolean;
+let routes: string[];
 beforeEach(async () => {
   vi.stubGlobal("Blob", NodeBlob);
   vi.stubGlobal("navigator", { onLine: true, serviceWorker: { getRegistration: async () => ({ active: {} }) } });
   await storage.localDatabase.open(); await activateAuthenticatedLocalOwner("user");
   score.currentVersion.sha256 = await sha256Hex(bytes.buffer);
   requests = 0; networkFailed = false; streamFailedOnce = false; requestSignal = undefined;
-  connection.recoverMedia.mockReset().mockResolvedValue(false);
+  routes = [];
   engine.getDocument.mockReset().mockImplementation(({ data }: { data: Uint8Array }) => {
     expect(Array.from(data)).toEqual(Array.from(bytes));
     return { promise: Promise.resolve({ numPages: 1 }), destroy: vi.fn().mockResolvedValue(undefined) };
   });
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    if (input.endsWith("/connection/status")) return Response.json({ sessionId: null });
     if (input.endsWith("/pdf")) {
+      routes.push(new URL(input, location.origin).hostname);
       requests++; requestSignal = init?.signal;
       if (networkFailed) throw new TypeError("Failed to fetch");
       if (streamFailedOnce && requests === 1) return new Response(new ReadableStream({ start(controller) { controller.error(new TypeError("Failed to fetch")); } }));
-      return new Response(new ReadableStream({ start(controller) {
-        const half = Math.floor(bytes.length / 2);
-        controller.enqueue(bytes.slice(0, half));
-        finish = () => { controller.enqueue(bytes.slice(half)); controller.close(); };
-      } }));
+      return new Response(new ReadableStream({
+        start(controller) {
+          const half = Math.floor(bytes.length / 2);
+          controller.enqueue(bytes.slice(0, half));
+          finish = () => { controller.enqueue(bytes.slice(half)); controller.close(); };
+        },
+        cancel() { finish = () => {}; },
+      }));
     }
     if (input.endsWith("/layers")) return Response.json({ layers: [{ id: "00000000-0000-4000-8000-000000000001", kind: "personal", sharedSlot: null, name: "我的笔记", sortOrder: 0, subscribed: true, subscriptionSource: "product", displayColor: "#a12652", colorSource: "product", adminDefaultColor: "#a12652", driveSubscribed: null, driveColorOverride: null, scoreSubscriptionOverride: null, canEdit: true }], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
     if (input.includes("/annotations?")) return Response.json({ cursor: 0, objects: [] });
@@ -101,7 +121,7 @@ it("decodes only after the full download and reopens the retained document witho
 it("keeps a network failure in the list and retries with a fresh download", async () => {
   networkFailed = true; view(); open();
   await screen.findByText("乐谱未能打开，请检查网络后重试。"); stays();
-  networkFailed = false; open(); await waitFor(() => expect(requests).toBe(2));
+  networkFailed = false; open(); await waitFor(() => expect(requests).toBe(3));
   await act(async () => finish());
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/scores/score"));
 });
@@ -114,9 +134,9 @@ it("opens online without an offline shell", async () => {
 });
 
 it("preserves the reader's one-time route recovery when a connected PDF stream fails", async () => {
-  streamFailedOnce = true; connection.recoverMedia.mockResolvedValueOnce(true);
+  streamFailedOnce = true;
   view(); open(); await waitFor(() => expect(requests).toBe(2));
-  expect(connection.recoverMedia).toHaveBeenCalledTimes(1);
+  expect(routes).toEqual([location.hostname, "backup.test"]);
   expect(engine.getDocument).not.toHaveBeenCalled(); stays();
   await act(async () => finish());
   await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/scores/score"));

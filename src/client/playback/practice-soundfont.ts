@@ -1,6 +1,8 @@
 import { midi, synth } from '@coderline/alphatab';
 import { assetUrl } from '../../shared/asset-url';
 import { buildId } from '../../shared/build';
+import { assetValid, parsePlaybackManifest, playbackManifestUrl } from '../../shared/playback-assets';
+import { connectionsEnabled, readPublicAsset } from '../connection/connection';
 
 const ignore = () => {};
 const unusedEvent = { on: () => ignore, off: ignore };
@@ -22,11 +24,23 @@ export function exportPracticeAudio(file: midi.MidiFile, soundFont: Uint8Array, 
 
 let pendingSoundFont: Promise<Uint8Array> | undefined;
 
-export function loadPracticeSoundFont() {
+async function readPracticeSoundFont() {
   const soundfont = assetUrl(import.meta.env.DEV ? 'soundfont/sonivox.sf2' : `playback/${encodeURIComponent(buildId)}/soundfont/sonivox.sf2`);
-  pendingSoundFont ??= fetch(soundfont).then(async response => {
-    if (!response.ok) throw new Error('practice_soundfont_unavailable');
-    return new Uint8Array(await response.arrayBuffer());
-  }).catch(error => { pendingSoundFont = undefined; throw error; });
+  if (connectionsEnabled && soundfont.startsWith(`/_releases/${buildId}/`) && !navigator.serviceWorker?.controller) {
+    // An installed worker already verifies and repairs these exact assets.
+    // Before it takes control, use the same sealed release manifest and reader.
+    const manifest = await readPublicAsset(playbackManifestUrl(buildId), async response =>
+      parsePlaybackManifest(await response.json(), buildId).entries.some(entry => entry.url === soundfont), undefined, 'manifest');
+    const entry = parsePlaybackManifest(await manifest.json(), buildId).entries.find(entry => entry.url === soundfont);
+    if (!entry) throw new Error('practice_soundfont_unavailable');
+    return new Uint8Array(await (await readPublicAsset(soundfont, response => assetValid(response, entry))).arrayBuffer());
+  }
+  const response = await fetch(soundfont);
+  if (!response.ok) throw new Error('practice_soundfont_unavailable');
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+export function loadPracticeSoundFont() {
+  pendingSoundFont ??= readPracticeSoundFont().catch(error => { pendingSoundFont = undefined; throw error; });
   return pendingSoundFont;
 }

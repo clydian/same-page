@@ -41,7 +41,7 @@ import { QuestionRangeEditor } from './question-range-editor';
 import { readQuestions, type SightSingingQuestion } from './questions';
 import { ScoreBadges } from './score-badge';
 import { sightSingingAccess } from './access';
-import { publishRhythmResult, readRhythmResults, publishSightSingingResult, readSightSingingLeaderboard, readSightSingingResults, withdrawSightSingingResult,
+import { readRhythmResults, readSightSingingLeaderboard, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
   type SightSingingResultFilters } from './result-publication';
 import type { RhythmResultSubmission } from '../../shared/rhythm-results';
 import type { PublishedSightSingingResult, SightSingingLeaderboard, SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -228,12 +228,12 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     resultFeedback.dismiss();
     const controller = new AbortController(), current = captureNavigationIdentity();
     resultLifetimes.current.add(controller);
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
-    const publish = 'delay' in attempt
-      ? publishRhythmResult(props.choirId, questionId, props.userId, attempt, signal)
-      : publishSightSingingResult(props.choirId, questionId, props.userId, attempt, signal);
-    void publish
-      .then(() => { if (!signal.aborted && current()) resultsChanged(questionId); })
+    void savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal)
+      .then(confirmed => {
+        if (controller.signal.aborted || !current()) return;
+        if (confirmed) resultsChanged(questionId);
+        else resultFeedback.setMessage(libraryMessages("settingsMutationOperationResultNotConfirmed"), { duration: 8000 });
+      })
       .catch(error => {
         if (controller.signal.aborted || !current()) return;
         if (isSightSingingMemberDenied(error)) memberDenied();

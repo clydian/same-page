@@ -456,15 +456,14 @@ it('tries the backup when the successful response body breaks, then preserves it
     if (path.endsWith('/status')) return Response.json({ sessionId: 'same-session' });
     if (path.includes('/direct/')) return new Response(new ReadableStream({
       pull: stream => stream.error(new TypeError('stream disconnected')),
-    }));
+    }), { headers: { 'Content-Type': 'application/json' } });
     return Response.json({ error: 'forbidden' }, { status: 403 });
   });
   const controller = make(send, { sessionId: 'same-session' });
-  const { response, body } = await controller.readText('/api/choirs/drive/bootstrap');
+  const response = await controller.fetch('/api/user/lifecycle');
   expect(response.status).toBe(403);
-  expect(body).toBeUndefined();
   expect(await response.json()).toEqual({ error: 'forbidden' });
-  expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/bootstrap'))).toHaveLength(2);
+  expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/lifecycle'))).toHaveLength(2);
 });
 
 it('keeps receiving a flowing body after the connection deadline has passed', async () => {
@@ -473,14 +472,14 @@ it('keeps receiving a flowing body after the connection deadline has passed', as
     let writer!: ReadableStreamDefaultController<Uint8Array>;
     const send = vi.fn<typeof fetch>(async () => new Response(new ReadableStream({
       start: controller => { writer = controller; },
-    })));
-    const reading = make(send).readText('/api/choirs/drive/bootstrap');
+    }), { headers: { 'Content-Type': 'application/json' } }));
+    const reading = make(send).fetch('/api/choirs/drive/rhythm/questions');
     for (const chunk of ['{', '"ok"', ':', 'true}']) {
       await vi.advanceTimersByTimeAsync(2600);
       writer.enqueue(new TextEncoder().encode(chunk));
     }
     writer.close();
-    expect((await reading).body).toBe('{"ok":true}');
+    expect(await (await reading).json()).toEqual({ ok: true });
     expect(send).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
 });

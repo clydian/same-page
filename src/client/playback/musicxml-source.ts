@@ -1,6 +1,7 @@
 import { PracticeOpeningError } from "./practice-error";
 import { readAttachment, attachmentFileUrl } from '../score-library/attachments/api';
-import { attachmentFetch } from '../score-library/attachments/request';
+import { attachmentRead } from '../score-library/attachments/request';
+import { readBody } from '../../shared/read-transport';
 import { captureNavigationIdentity } from '../settings/navigation-events';
 import { SettingsRequestError } from '../settings/settings-request';
 import { captureMusicXmlAccess, readOfflineMusicXml, readStoredMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
@@ -162,32 +163,13 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
     }
   };
 }
-async function readOriginal(response: Response, total: number, signal: AbortSignal, report: (progress: MusicXmlReadProgress) => void) {
-  if (!response.body) return new Uint8Array(await response.arrayBuffer());
-  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-  let loaded = 0, lastPercent = -1;
-  const cancel = () => { void reader.cancel().catch(() => undefined); };
-  signal.addEventListener('abort', cancel, { once: true });
-  try {
-    while (true) {
-      signal.throwIfAborted();
-      const result = await reader.read();
-      signal.throwIfAborted();
-      if (result.done) break;
-      loaded += result.value.byteLength;
-      if (loaded > total) throw new Error('musicxml_size_mismatch');
-      chunks.push(result.value);
-      const percent = Math.floor(loaded / total * 100);
-      if (percent !== lastPercent) { report({ phase: 'download', loaded, total }); lastPercent = percent; }
-    }
-    const bytes = new Uint8Array(loaded); let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    return bytes;
-  } finally {
-    signal.removeEventListener('abort', cancel);
-    void reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
+function readOriginal(response: Response, total: number, signal: AbortSignal, report: (progress: MusicXmlReadProgress) => void) {
+  let lastPercent = 0;
+  return readBody(response, signal, undefined, loaded => {
+    if (loaded > total) throw new Error('musicxml_size_mismatch');
+    const percent = Math.floor(loaded / total * 100);
+    if (percent !== lastPercent) { report({ phase: 'download', loaded, total }); lastPercent = percent; }
+  });
 }
 
 export async function resolveMusicXmlSource(source: PlaybackSource, signal: AbortSignal, preparation: ReturnType<typeof acquirePlaybackPreparation>, onAuthorized?: () => void, onProgress?: (progress: MusicXmlReadProgress) => void) {
@@ -237,16 +219,16 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
   try {
     const url = attachmentFileUrl(source.choirId, fresh);
     report({ phase: 'download', loaded: 0, total: fresh.sizeBytes });
-    const response = await attachmentFetch(`${url}${url.includes('?') ? '&' : '?'}revision=${fresh.revision}`, { signal });
+    const { response, body: bytes } = await attachmentRead(`${url}${url.includes('?') ? '&' : '?'}revision=${fresh.revision}`, { signal }, (response, attempt) => {
+      const revision = response.headers.get('X-Attachment-Revision');
+      // Missing or hidden revision headers cannot authorize accepting bytes.
+      if (!revision || !/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))) throw new PracticeOpeningError("attachmentRevisionMissing");
+      if (revision !== String(fresh.revision)) throw new PracticeOpeningError("attachmentUpdated");
+      return readOriginal(response, fresh.sizeBytes, attempt, report);
+    });
     signal.throwIfAborted();
     if (!response.ok) throw new SettingsRequestError(response.status);
-    const revision = response.headers.get('X-Attachment-Revision');
-    // A missing/hidden or malformed header cannot prove that the attachment changed.
-    // It also cannot authorize accepting bytes or falling back to an old original.
-    if (!revision || !/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))) throw new PracticeOpeningError("attachmentRevisionMissing");
-    if (revision !== String(fresh.revision)) throw new PracticeOpeningError("attachmentUpdated");
-    const bytes = await readOriginal(response, fresh.sizeBytes, signal, report);
-    if (bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
+    if (!bytes || bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
     if (access) await boundedFinalAccessGuard(access, signal, localAbort);
     assertNavigation();
     return { bytes, prepared: undefined, tier: 'network' as const, canSaveAutomatically: Boolean(access), save: access?.save ?? lazyOriginalSave(source, signal, current), cacheIdentity: access?.cacheIdentity, assertCurrent: access?.assertCurrent };

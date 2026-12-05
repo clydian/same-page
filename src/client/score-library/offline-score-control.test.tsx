@@ -67,11 +67,10 @@ it("downloads once and does not claim offline availability before verified data 
   fireEvent.click(screen.getByRole("button", { name: /离线副本：.*正在准备/ }));
   expect(downloadPdf).toHaveBeenCalledTimes(1);
   await act(async () => finish());
-  await waitFor(() => expect(screen.getByRole("status")).not.toHaveTextContent("正在准备"));
-  expect(screen.getByRole("status")).not.toHaveTextContent("可离线使用");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^尚未保存供离线使用$/));
   state(verified());
   view.rerender(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
-  expect(screen.getByRole("status")).toHaveTextContent("可离线使用");
+  expect(screen.getByRole("status")).toHaveTextContent(/^可离线使用$/);
 });
 
 it("opens ready details on tap without downloading again", async () => {

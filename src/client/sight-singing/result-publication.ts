@@ -11,16 +11,32 @@ import { readSightSinging } from './read';
 const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
   `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
 
-export async function publishSightSingingResult(choirId: string, questionId: string, userId: string,
-  result: SightSingingResultSubmission, signal?: AbortSignal) {
-  const response = await diagnosticFetch(resultPath(choirId, questionId), {
-    method: 'POST', signal,
-    headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
-    body: JSON.stringify(result),
-  });
-  if (!response.ok) throw new SettingsRequestError(response.status);
-  const { published, standing } = await parseDiagnosticResponse(response, sightSingingResultResponseSchema);
-  return { published, standing };
+export async function savePracticeResult(choirId: string, questionId: string, userId: string,
+  result: SightSingingResultSubmission | RhythmResultSubmission, lifetime: AbortSignal) {
+  const rhythm = 'delay' in result;
+  const path = resultPath(choirId, questionId, rhythm ? 'rhythm' : 'sight-singing');
+  const owner = { 'x-same-page-owner-user-id': userId };
+  try {
+    const response = await diagnosticFetch(path, {
+      method: 'POST', signal: AbortSignal.any([lifetime, AbortSignal.timeout(30_000)]), keepalive: rhythm,
+      headers: { ...owner, 'content-type': 'application/json' }, body: JSON.stringify(result),
+    });
+    if (!response.ok) throw new SettingsRequestError(response.status);
+    if (!rhythm) await parseDiagnosticResponse(response, sightSingingResultResponseSchema);
+    return true;
+  } catch (error) {
+    lifetime.throwIfAborted();
+    if (error instanceof SettingsRequestError && error.status < 500) throw error;
+  }
+  // Only this attempt's receipt proves the save. A ranking may omit it even
+  // when the server accepted it, and neither case warrants posting again.
+  const query = new URLSearchParams({ version: String(result.version) });
+  const receipt = await diagnosticFetch(`${path}/${encodeURIComponent(result.id)}?${query}`, {
+    headers: owner, cache: 'no-store', signal: AbortSignal.any([lifetime, AbortSignal.timeout(9_000)]),
+  }).catch(() => null);
+  lifetime.throwIfAborted();
+  if (receipt?.status === 401 || receipt?.status === 403) throw new SettingsRequestError(receipt.status);
+  return receipt?.status === 204;
 }
 
 export type SightSingingResultFilters = { version?: number; voice?: string; speed?: SightSingingResultSubmission['speed'] };
@@ -42,15 +58,6 @@ export async function withdrawSightSingingResult(choirId: string, questionId: st
   const query = new URLSearchParams({ version: String(version) });
   const response = await diagnosticFetch(`${resultPath(choirId, questionId, kind)}/${encodeURIComponent(id)}?${query}`, {
     method: 'DELETE', headers: { 'x-same-page-owner-user-id': userId },
-  });
-  if (!response.ok) throw new SettingsRequestError(response.status);
-}
-
-export async function publishRhythmResult(choirId: string, questionId: string, userId: string, result: RhythmResultSubmission, signal: AbortSignal) {
-  const response = await diagnosticFetch(resultPath(choirId, questionId, 'rhythm'), {
-    method: 'POST', signal, keepalive: true,
-    headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
-    body: JSON.stringify(result),
   });
   if (!response.ok) throw new SettingsRequestError(response.status);
 }

@@ -117,3 +117,90 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
     assert.equal(used('backup', '/sync'), false);
   });
 });
+
+test('chromium: identity and practice share entry recovery through to the saved result', { timeout: 120_000 }, async t => {
+  const { origins, network, choirId, accounts: [owner], stop } = await startConnectionFixture();
+  t.after(stop);
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  const drive = `${origins.direct}/choirs/${choirId}`;
+  await page.goto(origins.direct + '/login');
+  assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
+  })).status, owner), 200);
+  const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Alto</part-name></score-part></part-list>
+    <part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time>
+    <clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch>
+    <duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
+  async function seed(kind, title) {
+    const id = crypto.randomUUID();
+    const response = await page.evaluate(async ({ choirId, kind, ownerId, id, title, xml }) => {
+      const { sessionId } = await (await fetch('/api/_entry/direct/connection/status')).json();
+      const body = new FormData();
+      body.set('fields', JSON.stringify({ title, first: 0, last: 0, expectedVersion: null }));
+      body.set('file', new File([xml], 'fixture.musicxml', { type: 'application/vnd.recordare.musicxml+xml' }));
+      const response = await fetch(`/api/_entry/direct/choirs/${choirId}/${kind}/questions/${id}`, {
+        method: 'PUT', headers: { 'x-same-page-owner-user-id': ownerId, 'x-same-page-session': sessionId }, body,
+      });
+      return { status: response.status, text: await response.text() };
+    }, { choirId, kind, ownerId: owner.id, id, title, xml });
+    assert.equal(response.status, 200, response.text);
+    return id;
+  }
+  const rhythm = await seed('rhythm', '合成节奏题');
+  await seed('sight-singing', '合成视唱题');
+  const attempts = (suffix, method = 'GET') => network.traffic.filter(event =>
+    event.method === method && event.path.split('?')[0].endsWith(suffix)).map(event => event.path.split('/')[3]);
+  const entries = suffix => [...new Set(attempts(suffix))];
+  const truncate = suffix => { network.readFault = (entry, path) => entry === 'direct' && path.endsWith(suffix) && 'truncate'; };
+
+  await page.goto(drive);
+  const nav = page.getByRole('navigation', { name: '主导航' });
+  await nav.getByRole('link', { name: '我的', exact: true }).click();
+  truncate('/user/lifecycle');
+  await page.getByRole('link', { name: '云盘内身份', exact: true }).click();
+  await expect(page.getByText('本地测试成员', { exact: true })).toBeVisible({ timeout: 15_000 });
+  assert.deepEqual(entries('/user/lifecycle'), ['direct', 'backup']);
+  await page.getByRole('button', { name: '返回', exact: true }).click();
+  await nav.getByRole('link', { name: '文件', exact: true }).click();
+  await page.getByRole('button', { name: /^连接线路/ }).click();
+  await expect(page.getByText('当前线路：备用')).toBeVisible();
+
+  truncate('/sight-singing/questions');
+  await page.goto(`${drive}/sight-singing`);
+  await expect(page.getByRole('button', { name: /合成视唱题/ })).toBeVisible({ timeout: 15_000 });
+  assert.deepEqual(entries('/sight-singing/questions'), ['direct', 'backup']);
+
+  const score = `/rhythm/questions/${rhythm}/score`, results = `/rhythm/questions/${rhythm}/results`;
+  truncate(score);
+  await page.goto(`${drive}/rhythm`);
+  await page.getByRole('button', { name: /合成节奏题/ }).click();
+  const run = page.locator('.rhythm-run');
+  const start = run.getByRole('button', { name: '开始跟敲' });
+  await expect(start).toBeVisible({ timeout: 15_000 });
+  assert.deepEqual(entries(score), ['direct', 'backup']);
+  await run.evaluate(element => {
+    const observer = new MutationObserver(() => {
+      if (element.dataset.phase !== 'tap') return;
+      observer.disconnect();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', cancelable: true }));
+    });
+    observer.observe(element, { attributeFilter: ['data-phase'] });
+  });
+  network.loseRhythmReceipt = true;
+  const [posted, confirmed] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(results)),
+    page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname.includes(`${results}/`)),
+    start.click(),
+  ]);
+  assert.equal(posted.status(), 502);
+  const { id } = posted.request().postDataJSON();
+  await expect(run).toHaveAttribute('data-phase', 'review');
+  assert.equal(confirmed.status(), 204);
+  assert.equal(attempts(`${results}/${id}`).length, 1);
+  assert.equal(attempts(results, 'POST').length, 1);
+  assert.equal(network.loseRhythmReceipt, false);
+  t.diagnostic('Identity, sight-singing catalog and rhythm score recovered through backup. A committed rhythm result used one POST and one confirmation read.');
+});

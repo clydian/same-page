@@ -1,5 +1,6 @@
 import { pdfRenderFactsSchema, type PdfRenderFacts } from "../../shared/pdf-render-facts";
-import { connectionFetch, connectionReadText } from "../connection/connection";
+import { connectionFetch, connectionRead } from "../connection/connection";
+import { networkFailure } from "../../shared/read-transport";
 import { readerOpeningSchema, type ReaderOpeningFacts } from "../../shared/reader-opening";
 import { captureNavigationIdentity, observeNavigationResponse } from "../settings/navigation-events";
 import pdfPackage from "pdfjs-dist/package.json";
@@ -121,9 +122,9 @@ export class DiagnosticResponseError extends Error {
   constructor() { super("invalid_server_response"); }
 }
 
-export async function parseDiagnosticResponse<T>(response: Response, schema: { parse(value: unknown): T }, body?: string): Promise<T> {
+export async function parseDiagnosticResponse<T>(response: Response, schema: { parse(value: unknown): T }): Promise<T> {
   try {
-    return schema.parse(body === undefined ? await response.json() : JSON.parse(body));
+    return schema.parse(await response.json());
   } catch {
     const context = responses.get(response);
     if (context && context.generation === generation) {
@@ -211,10 +212,10 @@ function prune(now: number) {
 // outcome. Callers retain their existing write reconciliation/authorization flow.
 export const diagnosticFetch: typeof fetch = (...args) => diagnosticRequest(args[0], args[1], () => connectionFetch(...args));
 
-export async function diagnosticReadText(path: string, init?: RequestInit) {
-  let body: string | undefined;
+export async function diagnosticRead<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {
+  let body: T | undefined;
   const response = await diagnosticRequest(path, init, async () => {
-    const result = await connectionReadText(path, init);
+    const result = await connectionRead(path, init, consume);
     body = result.body;
     return result.response;
   });
@@ -238,7 +239,7 @@ export async function diagnosticRequest(input: RequestInfo | URL, init: RequestI
     return response;
   } catch (error) {
     if (startedGeneration === generation && !(error instanceof DOMException && error.name === "AbortError")) {
-      recordFailure({ operation, category: "network" });
+      recordFailure({ operation, category: networkFailure(error) ? "network" : "internal" });
     }
     throw error;
   }

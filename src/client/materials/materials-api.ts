@@ -1,5 +1,6 @@
 import { materialDirectorySchema } from "../../shared/drive-materials";
-import { diagnosticFetch } from "../diagnostics/diagnostics";
+import { readBody } from "../../shared/read-transport";
+import { diagnosticFetch, diagnosticRead } from "../diagnostics/diagnostics";
 
 export function materialsPath(choirId: string, folderId?: string) {
   const base = `/choirs/${encodeURIComponent(choirId)}/materials`;
@@ -14,13 +15,23 @@ export class MaterialRequestError extends Error {
   constructor(readonly status: number, readonly code?: string) { super("material_request_failed"); }
 }
 
-export async function requestMaterial(path: string, options?: RequestInit) {
-  const response = await diagnosticFetch(path, { credentials: "include", ...options });
+async function requireMaterialResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string } | null;
     throw new MaterialRequestError(response.status, body?.error);
   }
   return response;
+}
+
+export async function requestMaterial(path: string, options?: RequestInit) {
+  return requireMaterialResponse(await diagnosticFetch(path, { credentials: "include", ...options }));
+}
+
+export async function readMaterialFile(path: string, signal: AbortSignal) {
+  const { response, body } = await diagnosticRead(path, { credentials: "include", signal }, readBody);
+  await requireMaterialResponse(response);
+  if (!body) throw new Error("material_file_unavailable");
+  return body;
 }
 
 export function loadMaterials(choirId: string, folderId: string | undefined, signal: AbortSignal) {

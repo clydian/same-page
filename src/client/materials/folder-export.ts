@@ -8,7 +8,7 @@ import { refreshLayerCapabilities, syncAnnotations } from "../annotations/sync";
 import { assertLocalWorkspaceActive, resolveLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
 import { exportScore } from "../reader/export-score";
 import { prepareExport } from "../reader/prepare-export";
-import { loadMaterials, materialFilePath, requestMaterial } from "./materials-api";
+import { loadMaterials, materialFilePath, readMaterialFile, requestMaterial } from "./materials-api";
 
 export type FolderPdf = { entry: MaterialEntry; score?: ScoreSummary; name: string };
 export type FolderLayer = { key: string; name: string; group: "shared" | "personal" };
@@ -78,8 +78,7 @@ export async function mergeFolderPdfs({
       } else {
         const path = score ? `/api/choirs/${encodeURIComponent(choirId)}/scores/${encodeURIComponent(score.id)}/versions/${encodeURIComponent(score.currentVersion.id)}/pdf`
           : materialFilePath(choirId, entry.id);
-        const response = await requestMaterial(path, { signal });
-        bytes = await response.arrayBuffer();
+        bytes = (await readMaterialFile(path, signal)).buffer;
       }
       signal.throwIfAborted();
       const pdf = await PDFDocument.load(bytes);

@@ -1,6 +1,7 @@
 import { getCurrentLocale, getMessages } from "../../../i18n";
 import { attachmentRecoverySchema, attachmentSchema, type ScoreAttachment } from "../../../shared/attachments";
-import { attachmentFetch as diagnosticFetch } from "./request";
+import { readBody } from "../../../shared/read-transport";
+import { attachmentFetch as diagnosticFetch, attachmentRead } from "./request";
 import { SettingsRequestError } from "../../settings/settings-request";
 
 export const attachmentPath = (choirId: string, scoreId: string, id: string) => `/api/choirs/${encodeURIComponent(choirId)}/scores/${encodeURIComponent(scoreId)}/attachments/${encodeURIComponent(id)}`;
@@ -44,7 +45,7 @@ export function attachmentMessage(status: number, body: unknown) {
 
 export async function readMarkdown(choirId: string, scoreId: string, id: string, signal?: AbortSignal) {
   const attachment = await readAttachment(choirId, scoreId, id, signal);
-  const response = await diagnosticFetch(attachmentFileUrl(choirId, attachment), { signal });
+  const { response, body } = await attachmentRead(attachmentFileUrl(choirId, attachment), { signal }, readBody);
   if (!response.ok) throw new SettingsRequestError(response.status);
-  return { attachment, text: await response.text() };
+  return { attachment, text: new TextDecoder().decode(body) };
 }

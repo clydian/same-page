@@ -1,10 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { diagnosticFetch } from "../../diagnostics/diagnostics";
+import { diagnosticFetch, diagnosticRead } from "../../diagnostics/diagnostics";
 import { uploadBody } from "../upload-transport";
 import { useAttachmentMutation } from "./use-attachment-mutation";
 
-vi.mock("../../diagnostics/diagnostics", () => ({ diagnosticFetch: vi.fn() }));
+vi.mock("../../diagnostics/diagnostics", () => ({ diagnosticFetch: vi.fn(), diagnosticRead: vi.fn() }));
 vi.mock("../upload-transport", () => ({ uploadBody: vi.fn() }));
 
 it("automatically recovers a committed deletion without sending it twice", async () => {
@@ -45,8 +45,10 @@ it.each([true, false])("adopts a recovered Markdown save only when the saved con
   fetch.mockReset();
   vi.mocked(uploadBody).mockReset().mockRejectedValueOnce(new TypeError("response lost"));
   fetch.mockResolvedValueOnce(Response.json({ state: "available", attachment: markdown }))
-    .mockResolvedValueOnce(Response.json({ attachment: markdown }))
-    .mockResolvedValueOnce(new Response(matches ? "my draft" : "another editor's text"));
+    .mockResolvedValueOnce(Response.json({ attachment: markdown }));
+  vi.mocked(diagnosticRead).mockResolvedValueOnce({
+    response: new Response(), body: new TextEncoder().encode(matches ? "my draft" : "another editor's text"),
+  });
   const onSaved = vi.fn(), onChanged = vi.fn().mockResolvedValue(undefined);
   const { result } = renderHook(() => useAttachmentMutation({ choirId: "drive", scoreId: "score", id: "attachment", enabled: true, onChanged, onSaved }));
   await act(async () => { expect(await result.current.save({ kind: "markdown", name: "notes.md", text: "my draft", revision: 1 })).toBe(matches); });

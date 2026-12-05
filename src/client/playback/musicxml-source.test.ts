@@ -9,7 +9,13 @@ import { readPlaybackAttachment, resolveMusicXmlSource } from './musicxml-source
 import type { PlaybackSource } from './playback-store';
 
 vi.mock('../score-library/attachments/api', () => ({ readAttachment: vi.fn(), attachmentFileUrl: () => '/file?' }));
-vi.mock('../score-library/attachments/request', () => ({ attachmentFetch: vi.fn() }));
+vi.mock('../score-library/attachments/request', () => ({
+  attachmentFetch: vi.fn(),
+  attachmentRead: async (path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<unknown>) => {
+    const response = await attachmentFetch(path, init);
+    return { response, body: response.ok ? await consume(response, init.signal!) : undefined };
+  },
+}));
 vi.mock('./offline-musicxml', () => ({ captureMusicXmlAccess: vi.fn(), readStoredMusicXml: vi.fn(), readOfflineMusicXml: vi.fn(), revokeOfflineMusicXml: vi.fn() }));
 const original: PlaybackSource = { ownerKey: 'user:one', sessionId: 'one', choirId: 'drive', score: { id: 'score', choirId: 'drive', fileName: 'a.pdf', updatedAt: 1, currentVersion: { id: 'v', versionNumber: 1, sizeBytes: 1, sha256: 'hash', etag: 'etag', pageCount: 1, createdAt: 1 } }, attachment: { id: 'a', scoreId: 'score', kind: 'musicxml', name: 'a.xml', url: null, revision: 1, sizeBytes: 4, updatedAt: 1, trashExpiresAt: null } };
 const bytes = new Uint8Array([1, 2, 3, 4]);
