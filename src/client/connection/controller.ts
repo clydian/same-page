@@ -548,7 +548,10 @@ export class ConnectionController {
         const ownTimeout = attempt.signal.aborted || budget.signal.aborted;
         if (!ownTimeout && !routeFailure(error)) throw error;
         this.reportFailure(chosen);
-        if (index + 1 === choices.length || budget.signal.aborted) throw error;
+        if (index + 1 === choices.length || budget.signal.aborted) {
+          // Some browsers reject fetch with AbortError even when our deadline supplies a reason.
+          throw ownTimeout && signal ? signal.reason : error;
+        }
       } finally {
         this.endAttempt(token);
         clearTimeout(attemptTimer);
