@@ -72,10 +72,28 @@ function circularPitchMedian(pitches: number[], note: MelodyNote) {
   return { median, sung: writtenAtHalf[0]?.sung ?? null };
 }
 
-export function assessNotes(notes: MelodyNote[], frames: PitchFrame[]) {
+// Leave the detector and normal attack/release grace period out of a sustained mismatch.
+const sustainedSeconds = .12;
+const maxFrameGap = .04;
+const noteEdge = (duration: number) => Math.min(.065, duration * .2);
+
+function persistentFrame<T>(frames: PitchFrame[], first: number, end: number, read: (frame: PitchFrame) => T | undefined) {
+  let duration = 0, previous = -Infinity;
+  for (let index = first; index < end; index++) {
+    const frame = frames[index];
+    const value = read(frame);
+    if (value === undefined) { previous = -Infinity; continue; }
+    const gap = frame.time - previous;
+    if (gap <= maxFrameGap) duration += gap;
+    if (duration >= sustainedSeconds) return value;
+    previous = frame.time;
+  }
+}
+
+export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLines = false) {
   let cursor = 0;
   return notes.map(note => {
-    const edge = Math.min(.065, (note.end - note.start) * .2);
+    const edge = noteEdge(note.end - note.start);
     const insideStart = note.start + edge, insideEnd = note.end - edge;
     const pitches: number[] = [];
     while (cursor < frames.length && frames[cursor].time < insideStart) cursor++;
@@ -101,21 +119,52 @@ export function assessNotes(notes: MelodyNote[], frames: PitchFrame[]) {
     const cents = Math.round(match.error * 1000) / 10;
     const status = Math.abs(cents) > maxMatchedCents ? 'wrongNote'
       : cents > fullCreditCents ? 'sharp' : cents < -fullCreditCents ? 'flat' : 'inTune';
+    // With several legal lines, a long note's median can hide a sung detour
+    // into a different line. Check its interior against the same pitch options.
+    if (compareLines && status !== 'wrongNote') {
+      const mismatch = persistentFrame(frames, first, cursor, ({ midi }) => {
+        if (midi === null) return { missed: true } as const;
+        const observed = matchTargetPitch(note, midi);
+        const observedCents = Math.round(observed.error * 1000) / 10;
+        return Math.abs(observedCents) > maxMatchedCents ? { missed: false, midi, observed, cents: observedCents } as const : undefined;
+      });
+      if (mismatch?.missed) return { note, target: null, octave: null, sung: null, cents: null, status: 'missed' } as const;
+      if (mismatch) return { note, target: mismatch.observed.midi, octave: mismatch.observed.octave,
+        sung: mismatch.midi, cents: mismatch.cents, status: 'wrongNote' } as const;
+    }
     return { note, target: match.midi, octave: pitch.sung === null ? null : match.octave, sung: pitch.sung, cents, status } as const;
   });
 }
 
-export function takeScore(review: ReturnType<typeof assessNotes>) {
-  let total = 0, matched = 0, points = 0;
+/** Count gaps with a sustained extra vocal event, allowing room for note transitions. */
+export function sungRests(notes: readonly { start: number; end: number }[], frames: PitchFrame[], start: number, end: number) {
+  let cursor = 0, extra = 0;
+  const checkGap = (until: number) => {
+    const edge = noteEdge(until - start);
+    while (cursor < frames.length && frames[cursor].time < start + edge) cursor++;
+    const first = cursor;
+    while (cursor < frames.length && frames[cursor].time < until - edge) cursor++;
+    if (persistentFrame(frames, first, cursor, frame => frame.midi ?? undefined) !== undefined) extra++;
+  };
+  for (const note of notes) {
+    if (note.start > start) checkGap(note.start);
+    start = Math.max(start, note.end);
+  }
+  if (end > start) checkGap(end);
+  return extra;
+}
+
+export function takeScore(review: ReturnType<typeof assessNotes>, extraMisses = 0, requireCoverage = false) {
+  let total = extraMisses, matched = 0, points = 0;
   for (const { cents, status } of review) {
-    if (status === 'insufficientData') continue;
+    if (status === 'insufficientData' && !requireCoverage) continue;
     total++;
     if (cents === null || status === 'wrongNote') continue;
     matched++;
     const excessCents = Math.max(0, Math.abs(cents) - fullCreditCents);
     points += 100 - 50 * excessCents / (maxMatchedCents - fullCreditCents);
   }
-  const perfect = matched > 0 && matched === review.length;
+  const perfect = extraMisses === 0 && matched > 0 && matched === review.length;
   return { total, matched, perfect, writtenOctave: perfect && review.every(row => row.octave === 0),
     percent: total ? Math.round(points * 100 / total) / 100 : null };
 }
@@ -123,5 +172,6 @@ export function takeScore(review: ReturnType<typeof assessNotes>) {
 /** Extra evidence for badges that the original publication flags cannot establish. */
 export function sightSingingExtraBadge(review: ReturnType<typeof assessNotes>, score: ReturnType<typeof takeScore>): SightSingingExtraBadge | undefined {
   if (score.perfect && review.every(({ status }) => status === 'inTune')) return score.writtenOctave ? 5 : 4;
-  if (!score.perfect && review.length > 0 && score.matched * 20 >= review.length * 19) return 1;
+  const total = Math.max(review.length, score.total);
+  if (!score.perfect && total > 0 && score.matched * 20 >= total * 19) return 1;
 }

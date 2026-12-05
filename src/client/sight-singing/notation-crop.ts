@@ -1,5 +1,6 @@
 import { model } from '@coderline/alphatab';
-import type { MelodyMeasure, MelodyVoice } from './melody';
+import type { MelodyMeasure } from './melody';
+import type { PartFocus } from './notation-score';
 
 const contextInk = new model.Color(0, 0, 0, 145);
 
@@ -9,7 +10,7 @@ function dim<T extends number>(style: { colors: Map<T, model.Color | null> }, el
   }
 }
 
-export function shadeContext(score: model.Score, focused: Pick<MelodyVoice, 'track' | 'staff' | 'voice'>,
+export function shadeContext(score: model.Score, focused: PartFocus,
   measures: readonly MelodyMeasure[], firstBar: number, lastBar: number, staffLine?: model.Color) {
   const visits = new Map<number, MelodyMeasure[]>();
   for (const measure of measures) {
@@ -24,7 +25,7 @@ export function shadeContext(score: model.Score, focused: Pick<MelodyVoice, 'tra
   for (const track of score.tracks) {
     if (staffLine && track.index !== focused.track) dim(track.style ??= new model.TrackStyle(), model.TrackSubElement);
     for (const staff of track.staves) {
-      const focusedStaff = track.index === focused.track && staff.index === focused.staff;
+      const focusedStaff = track.index === focused.track && (focused.staff === undefined || staff.index === focused.staff);
       for (const bar of staff.bars.slice(firstBar, lastBar + 1)) {
         if (staffLine && !focusedStaff) {
           const style = bar.style ??= new model.BarStyle();
@@ -32,7 +33,7 @@ export function shadeContext(score: model.Score, focused: Pick<MelodyVoice, 'tra
           style.colors.set(model.BarSubElement.StandardNotationStaffLine, new model.Color(staffLine.r, staffLine.g, staffLine.b, contextInk.a));
         }
         for (const voice of bar.voices) {
-          const focusedVoice = focusedStaff && voice.index === focused.voice;
+          const focusedVoice = focusedStaff && (focused.voice === undefined || voice.index === focused.voice);
           if (staffLine && !focusedVoice) dim(voice.style ??= new model.VoiceStyle(), model.VoiceSubElement);
           for (const beat of voice.beats) {
             visibleBeats.push(beat);
