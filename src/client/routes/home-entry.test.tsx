@@ -313,9 +313,13 @@ it("keeps the confirmed picker through a transient reconnection failure", async 
 
 
 async function openDrivePicker() {
-  const trigger = await screen.findByRole("button", { name: /^切换云盘/ });
-  await waitFor(() => expect(trigger).toBeEnabled());
-  fireEvent.click(trigger);
+  // Guest hydration can restart loading before waitFor returns. Check and click in one turn.
+  await waitFor(() => {
+    const trigger = screen.getByRole("button", { name: /^切换云盘/ });
+    expect(trigger).toBeEnabled();
+    fireEvent.click(trigger);
+  });
+  await screen.findByRole("dialog", { name: "切换云盘" });
 }
 
 it("joins from the drive page and can repeat admission to the current drive", async () => {
