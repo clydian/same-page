@@ -22,6 +22,65 @@ before(async () => {
 });
 after(async () => server?.stop());
 
+test("a painted destination stays selected when resizing delays its redraw during a swipe", async t => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 780 },
+    hasTouch: true, isMobile: true, serviceWorkers: "block", reducedMotion: "no-preference" });
+  await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
+    pathname: new URL(route.request().url()).pathname, method: route.request().method(),
+    identity: "member", scenarioId: "reader-controls-narrow", cookie: "",
+  })));
+  await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
+  const page = await context.newPage();
+  await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
+  const viewport = page.locator(".page-reader__viewport");
+  const track = viewport.locator(".page-reader__pager-track");
+  const secondPage = viewport.locator('.page-reader__sheet[data-page-number="2"]');
+  const canvas = secondPage.locator("[data-pdf-canvas-active]");
+  await canvas.waitFor({ state: "attached" });
+
+  const redraw = await track.evaluateHandle(async node => {
+    const { acquireReaderDocument } = await import("/src/client/reader/reader-document-cache.ts");
+    const lease = acquireReaderDocument({ ownerKey: "user:visual-user-member", choirId: "visual-choir", scoreId: "visual-score",
+      versionId: "visual-version-1", sourceKind: "cloud", source: () => { throw new Error("Reader document was not cached"); } });
+    const destination = await (await lease.promise).getPage(2);
+    lease.release();
+
+    // Resize as the admitted turn starts and delay publication of its replacement
+    // bitmap. PDF.js still paints both buffers through the actual reader.
+    const { promise, resolve } = Promise.withResolvers();
+    const gate = { started: false, release: resolve };
+    const observer = new MutationObserver(() => {
+      if (node.dataset.pageTurnPhase !== "settling" || node.dataset.pageTurnProgress !== "-1") return;
+      observer.disconnect();
+      const render = destination.render.bind(destination);
+      destination.render = (...args) => {
+        const task = render(...args);
+        gate.started = true;
+        return { cancel: () => task.cancel(), promise: task.promise.then(() => promise) };
+      };
+      node.closest(".page-reader__viewport").style.width = "340px";
+    });
+    observer.observe(node, { attributes: true, attributeFilter: ["data-page-turn-phase"] });
+    return gate;
+  });
+  const originalWidth = await canvas.evaluate(node => node.width);
+  try {
+    await send(viewport, "down", [320]);
+    await send(viewport, "move", [90]);
+    await send(viewport, "up", [90]);
+    await expect.poll(() => redraw.evaluate(gate => gate.started)).toBe(true);
+    await expect(track).toHaveAttribute("data-page-turn-phase", "idle");
+    assert.equal(await canvas.evaluate(node => node.width), originalWidth);
+    await expect(secondPage).toHaveAttribute("data-page-turn-current", "true");
+  } finally {
+    await redraw.evaluate(gate => gate.release());
+  }
+  await expect.poll(() => canvas.evaluate(node => node.width)).not.toBe(originalWidth);
+  await expect(secondPage).toHaveAttribute("data-page-turn-current", "true");
+});
+
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
   test(`${name}: paged navigation preserves pan and cancellation in reading and editing`, async t => {
     const browser = await engine.launch({ headless: true });
