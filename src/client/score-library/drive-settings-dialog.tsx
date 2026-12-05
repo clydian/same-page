@@ -22,9 +22,9 @@ export function DriveSettingsDialog({ choirId, userId, field, onClose, onSaved }
   };
   const resource = useReadResource({ owner: userId, driveId: choirId, kind: "settings" }, load, undefined, NAVIGATION_FRESH_MS);
   const fieldValue = (settings: Settings) => field === "name" ? settings.name : settings.displayName;
-  const [value, setValue] = useState(() => resource.data ? fieldValue(resource.data) : "");
-  const dirty = useRef(false);
-  const base = useRef<Settings | null>(resource.data);
+  const [draft, setDraft] = useState<string | null>(null);
+  const value = draft ?? (resource.data ? fieldValue(resource.data) : "");
+  const base = useRef<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -44,7 +44,6 @@ export function DriveSettingsDialog({ choirId, userId, field, onClose, onSaved }
       recovering.current = false; base.current = resource.data; setNeedsRead(false);
       setMessage(t("driveSettingsCurrentValueInputHas", { value1: String(field === "name" ? resource.data.name : resource.data.displayName) }));
     }
-    if (!dirty.current && resource.data) { base.current = resource.data; setValue(field === "name" ? resource.data.name : resource.data.displayName); }
   }, [resource.data, resource.authority, resource.request, resource.error, field, t]);
   const title = field === "name" ? t("driveManagementCloudDiskName") : t("driveSettingsMyDisplayNameCloud");
   const finish = async () => {
@@ -52,7 +51,7 @@ export function DriveSettingsDialog({ choirId, userId, field, onClose, onSaved }
     if (active.current) onClose();
   };
   const save = async () => {
-    const settings = base.current;
+    const settings = draft === null ? resource.data : base.current;
     if (!settings || busy || saving.current || !resource.canMutate || saved || needsRead) return;
     const parsed = (field === "name" ? driveNameSchema : displayNameSchema).safeParse(value);
     if (!parsed.success) { setMessage(t("driveSettingsEnterCharactersNotJust", { value1: String(field === "name" ? 100 : 40) })); return; }
@@ -98,7 +97,10 @@ export function DriveSettingsDialog({ choirId, userId, field, onClose, onSaved }
     <Modal className="app-modal"><Dialog className="app-dialog" aria-label={title}>
       <Heading slot="title">{title}</Heading>
       <Form className="entry-form" onSubmit={event => { event.preventDefault(); void save(); }}>
-        <TextField value={value} onChange={next => { dirty.current = true; setValue(next); }} isDisabled={!resource.data || busy || saved} maxLength={field === "name" ? 100 : 40} isRequired><Label>{title}</Label><Input autoFocus /></TextField>
+        <TextField value={value} onChange={next => {
+          if (draft === null) base.current = resource.data;
+          setDraft(next);
+        }} isDisabled={!resource.data || busy || saved} maxLength={field === "name" ? 100 : 40} isRequired><Label>{title}</Label><Input autoFocus /></TextField>
         {(message || Boolean(resource.error)) && <p role="status">{message ?? settingsError(resource.error, t("driveSettingsTemporarilyUnableUpdateExisting"))}</p>}
         {resource.loading && <p role="status">{t("driveSettingsReadingCurrentSettings")}</p>}
         {!message && !resource.error && resource.data && !resource.canMutate && !resource.loading && <p role="status">{t("driveSettingsConnectionOperationPermissionHas")}</p>}
