@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { PDF_UPLOAD_RECOVERY_MS, pdfPublicationRequestSchema } from "../../src/shared/pdf-uploads";
+import type { ScoreVersionHistory } from "../../src/shared/scores";
 import { requireOperation, memberCapabilities } from "../permissions/access";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
@@ -7,27 +8,47 @@ import type { AppEnvironment } from "../env";
 export const versionRoutes = new Hono<AppEnvironment>();
 const path = "/choirs/:choirId/scores/:scoreId/versions";
 
+type VersionHistoryRow = {
+  currentVersionId: string | null;
+  revision: number;
+  hasGeneratedXml: number;
+} & (
+  | { id: null }
+  | (Omit<ScoreVersionHistory["versions"][number], "etag"> & { etag: string | null })
+);
+
 versionRoutes.get(path, async (context) => {
   const { choirId, scoreId } = context.req.param();
   const member = await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "modifyFiles");
-  const score = await context.env.DB.prepare(
-    `SELECT current_version_id AS currentVersionId, version_revision AS revision
-     FROM scores WHERE id = ? AND choir_id = ? AND trashed_at IS NULL`,
-  ).bind(scoreId, choirId).first();
+  const { results } = await context.env.DB.prepare(`SELECT
+    s.current_version_id AS currentVersionId, s.version_revision AS revision,
+    EXISTS (SELECT 1 FROM score_attachments a WHERE a.score_id = s.id AND a.source = 'generated'
+      AND a.trashed_at IS NULL AND a.purged_at IS NULL AND a.current_file_id IS NOT NULL) AS hasGeneratedXml,
+    v.id, v.version_number AS versionNumber, v.size_bytes AS sizeBytes, v.sha256, v.etag,
+    v.page_count AS pageCount, v.created_at AS createdAt, v.retention_expires_at AS retentionExpiresAt
+    FROM scores s
+    LEFT JOIN score_versions v ON v.score_id = s.id AND v.choir_id = s.choir_id
+      AND v.purged_at IS NULL AND v.state = 'ready' AND v.candidate_expires_at IS NULL
+      AND (v.retention_expires_at IS NULL OR v.retention_expires_at > ?)
+    WHERE s.id = ? AND s.choir_id = ? AND s.trashed_at IS NULL
+    ORDER BY v.version_number DESC`)
+    .bind(Date.now(), scoreId, choirId)
+    .all<VersionHistoryRow>();
+  const [score] = results;
   if (!score) return context.json({ error: "score_not_found" }, 404);
-  const versions = await context.env.DB.prepare(
-    `SELECT id, version_number AS versionNumber, size_bytes AS sizeBytes, sha256, etag,
-       page_count AS pageCount, created_at AS createdAt, retention_expires_at AS retentionExpiresAt
-     FROM score_versions WHERE purged_at IS NULL AND score_id = ? AND choir_id = ? AND state = 'ready'
-       AND candidate_expires_at IS NULL
-       AND (retention_expires_at IS NULL OR retention_expires_at > ?)
-     ORDER BY version_number DESC`,
-  ).bind(scoreId, choirId, Date.now()).all();
+  const versions = results.flatMap(row => {
+    if (row.id === null) return [];
+    const { id, versionNumber, sizeBytes, sha256, etag, pageCount, createdAt, retentionExpiresAt } = row;
+    return [{ id, versionNumber, sizeBytes, sha256, etag, pageCount, createdAt, retentionExpiresAt }];
+  });
   context.header("Cache-Control", "no-store");
-  const generated = await context.env.DB.prepare(`SELECT id FROM score_attachments WHERE score_id = ?
-    AND source = 'generated' AND trashed_at IS NULL AND purged_at IS NULL AND current_file_id IS NOT NULL`).bind(scoreId).first();
-  return context.json({ ...score, versions: versions.results, hasGeneratedXml: !!generated,
-    canTrashFiles: memberCapabilities(member).operations.operations.includes("trashFiles") });
+  return context.json({
+    currentVersionId: score.currentVersionId,
+    revision: score.revision,
+    versions,
+    hasGeneratedXml: score.hasGeneratedXml === 1,
+    canTrashFiles: memberCapabilities(member).operations.operations.includes("trashFiles"),
+  });
 });
 
 // Both publishing a candidate and selecting a retained version use the same CAS.
