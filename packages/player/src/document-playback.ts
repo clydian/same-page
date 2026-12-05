@@ -49,10 +49,63 @@ export class CollectionPlaybackError extends Error {
   }
 }
 
+function bindCursorToAudioClock(root: HTMLElement, audio: AudioContext) {
+  const selector = '.at-cursor-beat';
+  const paused = new Set<Animation>();
+  const hold = (cursor: Element) => {
+    for (const animation of cursor.getAnimations?.() ?? []) {
+      if ('transitionProperty' in animation && animation.transitionProperty === 'transform' && animation.playState === 'running') {
+        animation.pause();
+        paused.add(animation);
+      }
+    }
+  };
+  const onTransition = (event: TransitionEvent) => {
+    if (audio.state !== 'running' && event.propertyName === 'transform' && event.target instanceof Element && event.target.matches(selector)) {
+      hold(event.target);
+    }
+  };
+  const resume = () => {
+    for (const animation of paused) {
+      const target = (animation.effect as KeyframeEffect | null)?.target;
+      // A seek or explicit pause may have replaced the transition.
+      if (target && root.contains(target) && animation.playState === 'paused') animation.play();
+    }
+    paused.clear();
+  };
+  const sync = () => {
+    if (audio.state === 'running') {
+      root.removeEventListener('transitionrun', onTransition);
+      resume();
+    } else {
+      root.addEventListener('transitionrun', onTransition);
+      root.querySelectorAll(selector).forEach(hold);
+    }
+  };
+  audio.addEventListener('statechange', sync);
+  sync();
+  return () => {
+    audio.removeEventListener('statechange', sync);
+    root.removeEventListener('transitionrun', onTransition);
+    resume();
+  };
+}
+
 /** One native resource owner and one transport. A normal score keeps native rendering;
  * an opus supplies independent notation views and offsets into that same transport. */
 export function createDocumentPlaybackApi(element: HTMLElement, settings: ConstructorParameters<typeof at.AlphaTabApi>[1]): DocumentPlaybackApi {
   const native = createPlaybackApi(element, settings);
+  let cursorAudio: AudioContext | undefined;
+  let detachCursorClock: (() => void) | undefined;
+  const watchCursorClock = () => {
+    // The pinned native Web Audio adapters keep their context on the synth output.
+    const output = native.player?.output as { context?: AudioContext | null } | undefined;
+    const audio = output?.context ?? undefined;
+    if (cursorAudio === audio) return;
+    detachCursorClock?.();
+    cursorAudio = audio;
+    detachCursorClock = audio && bindCursorToAudioClock(element, audio);
+  };
   const timbres = new WeakMap<at.model.Score, PartTimbres>();
   let timbreReplyTick: number | null = null;
   let singleMidi: at.midi.MidiFile | undefined;
@@ -378,7 +431,14 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
     set isLooping(value: boolean) { if (!collection) native.isLooping = value; else { looping = value; configureRange(); } },
     get playbackRange() { return collection ? range : native.playbackRange; },
     set playbackRange(value: at.synth.PlaybackRange | null) { if (!collection) native.playbackRange = value; else { range = value; configureRange(); } },
-    play() { if (!collection) return native.play(); wantedPlaying = true; if (pending) pending.resume = true; if (!switching) return player().play(); return true; },
+    play() {
+      watchCursorClock();
+      if (!collection) return native.play();
+      wantedPlaying = true;
+      if (pending) pending.resume = true;
+      if (!switching) return player().play();
+      return true;
+    },
     pause() { if (!collection) { native.pause(); return; } wantedPlaying = false; if (pending) pending.resume = false; player().pause(); },
     render() { if (!collection) native.render(); else invalidateLayout(); },
     partTimbre(id: number) { const score = collection ? pieces[active]?.score : native.score; return score ? timbres.get(score)?.get(id) ?? 'score' : 'score'; },
@@ -436,7 +496,7 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
         if (!disposed) { pending = { tick: 0, resume: false }; void switchPending(); }
       })().catch(fail);
     },
-    destroy() { disposed = true; cancelMidiLoad?.(); pending = null; wantedPlaying = false; resize.disconnect(); viewport.removeEventListener('scroll', scheduleViews); cancelAnimationFrame(viewFrame); cancelAnimationFrame(animation); clearHighlights(); renderer?.destroy(); native.destroy(); for (const piece of pieces) piece.element.remove(); barCursor.remove(); beatCursor.remove(); element.style.height = initialStyle.height; element.style.position = initialStyle.position; element.style.overflowAnchor = initialStyle.overflowAnchor; },
+    destroy() { disposed = true; detachCursorClock?.(); cancelMidiLoad?.(); pending = null; wantedPlaying = false; resize.disconnect(); viewport.removeEventListener('scroll', scheduleViews); cancelAnimationFrame(viewFrame); cancelAnimationFrame(animation); clearHighlights(); renderer?.destroy(); native.destroy(); for (const piece of pieces) piece.element.remove(); barCursor.remove(); beatCursor.remove(); element.style.height = initialStyle.height; element.style.position = initialStyle.position; element.style.overflowAnchor = initialStyle.overflowAnchor; },
   };
   return new Proxy(native, {
     get(target, key) { if (key in custom) return Reflect.get(custom, key); const value = Reflect.get(target, key, target); return typeof value === 'function' ? value.bind(target) : value; },
