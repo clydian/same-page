@@ -28,13 +28,19 @@ export async function requestMaterial(path: string, options?: RequestInit) {
 }
 
 export async function readMaterialFile(path: string, signal: AbortSignal) {
-  const { response, body } = await diagnosticRead(path, { credentials: "include", signal }, readBody);
-  await requireMaterialResponse(response);
-  if (!body) throw new Error("material_file_unavailable");
-  return body;
+  return (await readMaterialContent(path, signal)).body;
 }
 
-export function loadMaterials(choirId: string, folderId: string | undefined, signal: AbortSignal) {
+export async function readMaterialContent(path: string, signal: AbortSignal, owner?: string) {
+  const { response, body } = await diagnosticRead(path, { credentials: "include", signal, headers: materialOwnerHeader(owner) }, readBody);
+  await requireMaterialResponse(response);
+  if (!body) throw new Error("material_file_unavailable");
+  return { response, body };
+}
+
+export function materialOwnerHeader(owner?: string) { return owner ? { "X-Same-Page-Owner-User-Id": owner } : undefined; }
+
+export function loadMaterials(choirId: string, folderId: string | undefined, signal: AbortSignal, owner?: string) {
   const path = `/api${materialsPath(choirId)}${folderId ? `?folder=${encodeURIComponent(folderId)}` : ""}`;
-  return requestMaterial(path, { signal }).then(async response => materialDirectorySchema.parse(await response.json()));
+  return requestMaterial(path, { signal, headers: materialOwnerHeader(owner) }).then(async response => materialDirectorySchema.parse(await response.json()));
 }

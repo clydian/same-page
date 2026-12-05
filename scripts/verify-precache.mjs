@@ -34,6 +34,9 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   assert.ok(entries.length > 0, "Generated precache manifest not found");
   for (const required of ["index.html", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"]) assert.ok(entries.includes(required), `Missing offline dependency: ${required}`);
   assert.ok(entries.some((file) => /pdf\.worker.*\.mjs$/.test(file)), "PDF worker not precached");
+  for (const viewer of [/pdf-preview-.*\.js$/, /pdf-preview-.*\.css$/, /pdf_viewer-.*\.js$/]) {
+    assert.ok(entries.some(file => viewer.test(file)), `Offline PDF material viewer not precached: ${viewer}`);
+  }
   for (const name of pdfJsDecoderFiles) {
     assert.ok(entries.includes(pdfJsWasmDirectory + name), `PDF decoder not precached: ${name}`);
   }

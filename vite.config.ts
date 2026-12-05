@@ -162,11 +162,11 @@ export default defineConfig(({ isPreview, command }) => {
         manifestTransforms: [entries => shellManifest(entries, undefined, buildId, assetBase)],
         globPatterns: ["**/*.{js,mjs,wasm,css,html,ico,png,webp,woff2,webmanifest}"],
         // shellManifest explicitly adds the complete playback closure, including
-        // versioned fonts/soundfont. Keep unused originals and other optional
-        // viewers/editors out of the glob; caching does not execute the players.
+        // versioned fonts/soundfont. Cache the PDF material viewer for cold
+        // offline opens. Leave editors and unused originals on demand.
         // The validation helper is a static dependency of offline practice.
         // The separate validation worker remains on demand.
-        globIgnores: ["playback/**", "third-party/**","**/admin-*","assets/{shared-layers,personal-layer,replace-pdf,offline-sync}-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/pdf-preview-*", "**/pdf_viewer-*", "**/attachment-dialog-*"],
+        globIgnores: ["playback/**", "third-party/**","**/admin-*","assets/{shared-layers,personal-layer,replace-pdf,offline-sync}-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/attachment-dialog-*"],
         // PDF.js' worker is slightly larger than Workbox's 2 MiB default.
         // It is required to open a verified offline PDF, so keep it in the
         // application-shell precache rather than making offline claims depend

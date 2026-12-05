@@ -11,42 +11,52 @@ import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 import { MaterialImagePreview } from "./material-image-preview";
 import { materialFileFormat } from "./material-file-format";
-import { readMaterialFile } from "./materials-api";
+import { MaterialRequestError } from "./materials-api";
+import { readMaterialPreview } from "./materials-cache";
 import { connections, connectionUrl } from "../connection/connection";
 
 const loadPdf = () => import("../score-library/attachments/pdf-preview");
 const loadMarkdown = () => import("../score-library/attachments/markdown-preview");
 
-export function MaterialFileDialog({ entry, path, onClose }: {
-  entry: MaterialEntry; path: string; onClose: () => void;
+export function MaterialFileDialog({ entry, path, choirId, userId, online, onClose }: {
+  entry: MaterialEntry; path: string; choirId: string; userId: string; online: boolean; onClose: () => void;
 }) {
   const t = useMessages("library");
   const { kind, contentType } = materialFileFormat(entry.name) ?? {};
   const isDocument = kind === "markdown" || kind === "text";
   const canPreview = Boolean(kind && (!isDocument || entry.sizeBytes <= ATTACHMENT_LIMITS.markdown));
   const [content, setContent] = useState<string>();
+  const [blobUrl, setBlobUrl] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [preferNetwork] = useState(online);
   const reportFailure = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
     if (!canPreview || !contentType) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    void readMaterialFile(path, controller.signal).then(bytes => {
+    void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal).then(async blob => {
       if (controller.signal.aborted) return;
+      if (!blob) { setFailed(true); return; }
+      objectUrl = URL.createObjectURL(blob.slice(0, blob.size, contentType));
+      setBlobUrl(objectUrl);
       if (isDocument) {
-        setContent(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        const bytes = await blob.arrayBuffer();
+        if (!controller.signal.aborted) setContent(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
       } else {
-        // The authenticated file endpoint serves downloads as octet streams.
-        objectUrl = URL.createObjectURL(new Blob([bytes], { type: contentType }));
         setContent(objectUrl);
       }
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    }).catch(error => {
+      if (controller.signal.aborted) return;
+      setDenied(error instanceof MaterialRequestError && [401, 403, 404].includes(error.status));
+      setFailed(true);
+    });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [canPreview, contentType, isDocument, path]);
+  }, [canPreview, choirId, contentType, entry, isDocument, path, preferNetwork, userId]);
 
   const cannotPreview = !canPreview || failed;
   const size = cannotPreview ? "compact"
@@ -54,12 +64,12 @@ export function MaterialFileDialog({ entry, path, onClose }: {
     : isDocument || kind === "pdf" ? "tall" : "compact";
   const downloadLabel = t("attachmentListDownload");
   useSyncExternalStore(connections.subscribe, connections.getSnapshot);
-  const downloadUrl = connectionUrl(path);
+  const downloadUrl = denied ? undefined : online ? connectionUrl(path) : blobUrl;
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
     <p role="status">{t("materials.previewUnavailable")}</p>
     <small>{formatBytes(entry.sizeBytes)}</small>
-    {cannotPreview && <a className="secondary-button material-file-download-fallback" href={downloadUrl} download={entry.name}>
+    {cannotPreview && downloadUrl && <a className="secondary-button material-file-download-fallback" href={downloadUrl} download={entry.name}>
       <Download size={16} aria-hidden="true" />{downloadLabel}
     </a>}
   </div>;
@@ -76,7 +86,7 @@ export function MaterialFileDialog({ entry, path, onClose }: {
       fallback={loading} failure={unavailable} />;
   }
 
-  return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview &&
+  return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview && downloadUrl &&
     <a className="icon-button material-file-action" href={downloadUrl} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
       <Download size={20} aria-hidden="true" />
     </a>

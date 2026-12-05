@@ -12,9 +12,9 @@ import { TaskHeader } from "./task-header";
 import { LoadingStatus } from "./loading-status";
 import { driveSettingsTitleKey } from "./route-titles";
 
-export function RouteContent({ children, showHeader = true }: { children: ReactNode; showHeader?: boolean }) {
+export function RouteContent({ children, showHeader = true, resetKey }: { children: ReactNode; showHeader?: boolean; resetKey?: string }) {
   const { pathname } = useLocation();
-  return <RouteErrorBoundary key={pathname} fallback={<RouteFeedback failed showHeader={showHeader} />}>
+  return <RouteErrorBoundary key={resetKey ?? pathname} fallback={<RouteFeedback failed showHeader={showHeader} />}>
     <Suspense fallback={<RouteFeedback showHeader={showHeader} />}>{children}</Suspense>
   </RouteErrorBoundary>;
 }
@@ -26,7 +26,9 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
-  if (!failed && drive && pathname === `/choirs/${drive}`) return <DrivePage choirId={drive} />;
+  if (!failed && drive && (pathname === `/choirs/${drive}` || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
+    return <DrivePage choirId={drive} insideFiles={pathname !== `/choirs/${drive}`} />;
+  }
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
   const title = metronome ? practice("metronome")

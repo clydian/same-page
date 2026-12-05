@@ -11,7 +11,9 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
   try {
     await mkdir(output); await mkdir(design);
     await writeFile(path.join(design, "original.png"), "design pixels");
-    const required = ["index.html", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "pdf.worker-current.mjs", "playback/test/manifest.json", "assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/soundfont/sonivox.sf2"];
+    const viewer = ["assets/pdf-preview-test.js", "assets/pdf-preview-test.css", "assets/pdf_viewer-test.js"];
+    const player = ["assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/soundfont/sonivox.sf2"];
+    const required = ["index.html", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "pdf.worker-current.mjs", "playback/test/manifest.json", ...player, ...viewer];
     const decoders = pdfJsDecoderFiles.map(name => pdfJsWasmDirectory + name);
     await mkdir(path.join(output, pdfJsWasmDirectory), { recursive: true });
     for (const name of [...decoders, ...pdfJsLicenseFiles.map(name => pdfJsWasmDirectory + name)]) await writeFile(path.join(output, name), "decoder asset");
@@ -19,11 +21,15 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await mkdir(path.join(output, 'playback/test/soundfont'), { recursive: true });
     for (const file of required) await writeFile(path.join(output, file), "runtime asset");
     const { createHash } = await import('node:crypto');
-    const playerEntries = required.filter(file => /(?:assets|soundfont)\//.test(file)).map(url => ({url:'/'+url,bytes:13,integrity:'sha256-'+createHash('sha256').update('runtime asset').digest('base64')}));
+    const playerEntries = player.map(url => ({url:'/'+url,bytes:13,integrity:'sha256-'+createHash('sha256').update('runtime asset').digest('base64')}));
     await writeFile(path.join(output, 'playback/test/manifest.json'), JSON.stringify({buildId:'test',entries:playerEntries}));
     const manifest = files => `precacheAndRoute([${files.map(url => `{url:"${url}",revision:null}`).join(",")}])`;
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     await expect(verifyPrecache(output, design)).resolves.toMatchObject({ entries: required.length + decoders.length });
+    for (const asset of viewer) {
+      await writeFile(path.join(output, "sw.js"), manifest([...required.filter(file => file !== asset), ...decoders]));
+      await expect(verifyPrecache(output, design)).rejects.toThrow("Offline PDF material viewer not precached");
+    }
     await mkdir(path.join(output, "third-party/alphatab"), { recursive: true });
     await writeFile(path.join(output, "third-party/alphatab/source.json"), "source manifest");
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, "third-party/alphatab/source.json"]));

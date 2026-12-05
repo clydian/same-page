@@ -14,12 +14,13 @@ type Props = {
   folderId?: string;
   scores: ScoreSummary[];
   busy: boolean;
+  writable: boolean;
   error: string | null;
   onClose(): void;
   onSave(suffix: string, method: string, body: BodyInit): Promise<void>;
 };
 
-export function MaterialEditor({ kind, edit, folderId, scores, busy, error, onSave, onClose }: Props) {
+export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, error, onSave, onClose }: Props) {
   const t = useMessages("library");
   const [id, setId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState(edit?.name ?? "");
@@ -31,6 +32,7 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, error, onSa
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!writable) return;
     setInvalid(false);
     const values = { id, parentId: folderId ?? null, kind, name, text, url, scoreId };
     if (edit) {
@@ -71,7 +73,7 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, error, onSa
       {(invalid || error) && <p role="alert">{invalid ? t(kind === "file" && (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES) ? "materials.fileLimit" : "materials.invalid") : error}</p>}
       <div className="material-actions">
         <Button className="secondary-button" onPress={onClose} isDisabled={busy}>{t("cancel")}</Button>
-        <Button className="primary-button" type="submit" isDisabled={busy || kind === "score" && selectScores.length === 0}>{t(busy ? "materials.saving" : "save")}</Button>
+        <Button className="primary-button" type="submit" isDisabled={!writable || busy || kind === "score" && selectScores.length === 0}>{t(busy ? "materials.saving" : "save")}</Button>
       </div>
     </form>
   </LibraryTaskDialog>;
