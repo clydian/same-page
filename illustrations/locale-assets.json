@@ -1,0 +1,164 @@
+{
+  "zh-desktop": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "各声部的音量推子、谱面上的首调数字和圈定的循环小节。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "乐谱下方，演唱的音高轨迹叠在目标音高上。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "节奏谱下方，两行圆点对照音头和敲击的位置，连线显示敲得偏早、偏晚或对齐。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  },
+  "zh-mobile": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "各声部的音量推子、谱面上的首调数字和圈定的循环小节。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "乐谱下方，演唱的音高轨迹叠在目标音高上。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "节奏谱下方，两行圆点对照音头和敲击的位置，连线显示敲得偏早、偏晚或对齐。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  },
+  "zh-tablet": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "各声部的音量推子、谱面上的首调数字和圈定的循环小节。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "乐谱下方，演唱的音高轨迹叠在目标音高上。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "节奏谱下方，两行圆点对照音头和敲击的位置，连线显示敲得偏早、偏晚或对齐。",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  },
+  "en-desktop": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "Voice-part faders, movable-do scale degrees, and a loop marked on the score.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "Beneath the score, a sung pitch trace follows the target notes.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "Beneath the rhythm score, two rows compare note onsets with taps that land early, late, or on time.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  },
+  "en-mobile": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "Voice-part faders, movable-do scale degrees, and a loop marked on the score.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "Beneath the score, a sung pitch trace follows the target notes.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "Beneath the rhythm score, two rows compare note onsets with taps that land early, late, or on time.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  },
+  "en-tablet": {
+    "sources": [
+      {
+        "path": "/assets/player-overview-iyhaF2Bh.webp",
+        "alt": "Voice-part faders, movable-do scale degrees, and a loop marked on the score.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/singing-practice-Dwp9eJhE.webp",
+        "alt": "Beneath the score, a sung pitch trace follows the target notes.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      },
+      {
+        "path": "/assets/rhythm-practice-esLAI7s6.webp",
+        "alt": "Beneath the rhythm score, two rows compare note onsets with taps that land early, late, or on time.",
+        "naturalWidth": 768,
+        "naturalHeight": 512
+      }
+    ],
+    "animations": [
+      "/assets/player-overview-animation-D-MJ-LC_.webp",
+      "/assets/singing-practice-animation-D7vWcfmJ.webp",
+      "/assets/rhythm-practice-animation-B1AeAJiP.webp"
+    ]
+  }
+}
