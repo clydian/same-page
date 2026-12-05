@@ -338,6 +338,20 @@
     "shiftLater": "更晚",
     "milliseconds": "{ms} 毫秒",
     "noteBeats": "{beats} 拍",
+    "badges": {
+      "near": {
+        "title": "95% 准确",
+        "description": "准时敲击占目标节奏事件与多敲次数之和的 95% 或以上。"
+      },
+      "all": {
+        "title": "全部准确",
+        "description": "每个节奏事件都敲准了，一次也没多敲。"
+      },
+      "perfect": {
+        "title": "满分",
+        "description": "每次敲击都拿到满分，一次也没多敲。连节拍器都想跟你学。"
+      }
+    },
     "boardRules": "排行按题目版本和声部收录最佳成绩，条件是原速、开启节拍器、关闭其他声部。排行使用本次自动对齐或固定补偿所得的分数。手动移动只影响复盘。",
     "track": "谱上与实敲的时间轨道",
     "scoreLane": "谱上",

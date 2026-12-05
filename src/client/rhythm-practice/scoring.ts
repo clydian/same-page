@@ -1,4 +1,4 @@
-import { rhythmLatencyLimit } from '../../shared/rhythm-results';
+import { rhythmLatencyLimit, type RhythmBadge } from '../../shared/rhythm-results';
 
 export type RhythmStatus = 'onTime' | 'early' | 'late' | 'missed' | 'extra';
 export type RhythmTargetTiming = { time: number; beatSeconds: number };
@@ -119,4 +119,11 @@ export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: re
   counts.extra = scoredTaps.filter(mark => mark.status === 'extra').length;
   const points = Math.round((best?.sum ?? 0) * 100 / (targets.length + counts.extra)) / 100;
   return { targets: notes, taps: scoredTaps, counts, points };
+}
+
+export function rhythmBadgeForScore({ targets, counts }: RhythmScore): RhythmBadge | undefined {
+  if (!targets.length) return;
+  if (counts.extra === 0 && targets.every(note => note.points === 100)) return 'perfect';
+  if (counts.extra === 0 && counts.onTime === targets.length) return 'all';
+  if (counts.onTime * 100 >= (targets.length + counts.extra) * 95) return 'near';
 }

@@ -9,6 +9,7 @@ import { LatencyStepper } from '../playback/practice-delay-controls';
 import { PracticeReviewPlay } from '../playback/practice-review-play';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
+import { ScoreBadges } from '../sight-singing/score-badge';
 import { RhythmAudioRun } from './audio-run';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { buildRhythmReview } from './review-points';
@@ -17,7 +18,7 @@ import { useRhythmReplay } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
-import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetTiming } from './scoring';
+import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmBadgeForScore, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetTiming } from './scoring';
 import type { RhythmDelayMode } from './latency';
 import { alignRhythmTake, type TakeAlignment } from './take-alignment';
 import type { RhythmTimeline } from './timeline';
@@ -207,7 +208,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             const result = aligned?.score ?? original;
             if (ranked && result.points > 0) {
               onScored({ id: crypto.randomUUID(), version: questionVersion, score: result.points, voiceId: voice.id,
-                voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false });
+                voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false,
+                rhythmBadge: rhythmBadgeForScore(result) });
             }
             setView({ ...ready, phase: 'review' });
             return;
@@ -293,7 +295,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             <div className="practice-review-summary">
               <div className="rhythm-result-heading">
                 <div className="rhythm-result-score">
-                  <strong>{t('sight.takeScore', { score: formatScore(review.points) })}</strong>
+                  <strong className="challenge-marked-score">
+                    {t('sight.takeScore', { score: formatScore(review.points) })}
+                    {shift === defaultShift && <ScoreBadges rhythmBadge={rhythmBadgeForScore(review)} size={22} />}
+                  </strong>
                   <span>{t('rhythm.result', { hits: review.counts.onTime, total: timeline.targets.length })}</span>
                 </div>
                 {deviations.some(status => review.counts[status] > 0) && <ul className="rhythm-counts" role="list">

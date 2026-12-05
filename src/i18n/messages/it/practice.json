@@ -338,6 +338,20 @@
     "shiftLater": "Dopo",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} battiti",
+    "badges": {
+      "near": {
+        "title": "95% di precisione",
+        "description": "I tocchi a tempo sono almeno il 95% del totale degli obiettivi e dei tocchi in più."
+      },
+      "all": {
+        "title": "Tutto a tempo",
+        "description": "Hai toccato ogni obiettivo a tempo, senza tocchi in più."
+      },
+      "perfect": {
+        "title": "Punteggio perfetto",
+        "description": "Punteggio pieno per ogni obiettivo, senza tocchi in più. Persino il metronomo prende appunti."
+      }
+    },
     "boardRules": "La classifica conserva il tuo miglior punteggio per questa versione e voce alla velocità originale, con il metronomo attivo e le altre voci disattivate. La classifica usa l’allineamento automatico o la compensazione fissa. Gli spostamenti manuali valgono solo per il riepilogo.",
     "track": "Cronologia di partitura e tocchi",
     "scoreLane": "Partitura",

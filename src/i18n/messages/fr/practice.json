@@ -338,6 +338,20 @@
     "shiftLater": "Plus tard",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} temps",
+    "badges": {
+      "near": {
+        "title": "95 % de précision",
+        "description": "Les frappes dans le temps représentent au moins 95 % du total des cibles et des frappes en trop."
+      },
+      "all": {
+        "title": "Tout dans le temps",
+        "description": "Toutes les cibles ont été frappées dans le temps, sans frappe en trop."
+      },
+      "perfect": {
+        "title": "Score parfait",
+        "description": "Tous les points pour chaque cible, sans frappe en trop. Même le métronome prend des notes."
+      }
+    },
     "boardRules": "Le classement retient votre meilleur score pour cette version et cette voix au tempo d’origine, avec le métronome et sans les autres voix. Le classement utilise l’alignement automatique ou la compensation fixe. Les réglages manuels sont réservés au bilan.",
     "track": "Chronologie de la partition et des frappes",
     "scoreLane": "Partition",

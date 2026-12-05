@@ -338,6 +338,20 @@
     "shiftLater": "Después",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} tiempos",
+    "badges": {
+      "near": {
+        "title": "95 % de precisión",
+        "description": "Los toques a tiempo representan al menos el 95 % de los objetivos más los toques extra."
+      },
+      "all": {
+        "title": "Todo a tiempo",
+        "description": "Tocaste a tiempo todos los objetivos, sin toques extra."
+      },
+      "perfect": {
+        "title": "Puntaje perfecto",
+        "description": "Lograste el puntaje máximo en cada objetivo, sin toques extra. Hasta el metrónomo toma apuntes."
+      }
+    },
     "boardRules": "La clasificación guarda tu mejor resultado para esta versión y voz a la velocidad original, con el metrónomo activado y las otras voces desactivadas. La clasificación usa la alineación automática o la compensación fija. Los desplazamientos manuales solo afectan la revisión.",
     "track": "Línea de tiempo de la partitura y los toques",
     "scoreLane": "Partitura",
