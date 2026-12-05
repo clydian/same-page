@@ -1,7 +1,7 @@
 import { PracticeOpeningError } from "./practice-error";
 import { readAttachment, attachmentFileUrl } from '../score-library/attachments/api';
 import { attachmentRead } from '../score-library/attachments/request';
-import { readBody } from '../../shared/read-transport';
+import { networkFailure, readBody } from '../../shared/read-transport';
 import { captureNavigationIdentity } from '../settings/navigation-events';
 import { SettingsRequestError } from '../settings/settings-request';
 import { captureMusicXmlAccess, readOfflineMusicXml, readStoredMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
@@ -56,7 +56,7 @@ export function readPlaybackAttachment(source: PlaybackSource, signal: AbortSign
   });
 }
 const denied = (reason: unknown) => reason instanceof SettingsRequestError && [401, 403, 404].includes(reason.status);
-const temporary = (reason: unknown) => reason instanceof TypeError || reason instanceof SettingsRequestError && reason.status >= 500;
+const temporary = (reason: unknown) => networkFailure(reason) || reason instanceof SettingsRequestError && reason.status >= 500;
 const identityChanged = (reason: unknown) => reason instanceof Error && ['offline_identity_changed', 'local_workspace_owner_changed'].includes(reason.message);
 // An initial guardrail, to be tuned with device Blob+SHA measurements. A stalled
 // local store must not keep a working network request behind an unbounded read.
@@ -120,7 +120,18 @@ async function boundedFinalAccessGuard(access: MusicXmlAccess, signal: AbortSign
   }
 }
 export function validateMusicXmlAttachment(source: PlaybackSource, fresh: Metadata) {
-  if (fresh.id !== source.attachment.id || fresh.scoreId !== source.score.id || fresh.kind !== 'musicxml' || fresh.revision !== source.attachment.revision || fresh.sizeBytes !== source.attachment.sizeBytes || fresh.trashExpiresAt) throw new PracticeOpeningError("attachmentUpdated");
+  const selected = source.attachment;
+  if (fresh.id !== selected.id || fresh.scoreId !== source.score.id || fresh.kind !== 'musicxml' || fresh.trashExpiresAt !== null) {
+    throw new PracticeOpeningError("attachmentRevisionMissing");
+  }
+  if (fresh.revision > selected.revision) throw new PracticeOpeningError("attachmentUpdated");
+  if (fresh.revision !== selected.revision || fresh.sizeBytes !== selected.sizeBytes) throw new PracticeOpeningError("attachmentRevisionMissing");
+}
+function responseRevision(response: Response) {
+  const revision = response.headers.get('X-Attachment-Revision');
+  if (!revision || !/^[1-9]\d*$/.test(revision)) return undefined;
+  const number = Number(revision);
+  return Number.isSafeInteger(number) ? number : undefined;
 }
 function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, current: () => boolean) {
   return async (bytes: Uint8Array, taskSignal?: AbortSignal) => {
@@ -191,6 +202,16 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     signal.throwIfAborted();
     if (!current()) throw new Error('offline_identity_changed');
   };
+  const recoverOffline = async (reason: unknown) => {
+    if (!temporary(reason)) throw reason;
+    const bytes = await readOfflineMusicXml(source, signal);
+    assertNavigation();
+    if (!bytes) {
+      const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
+      throw new PracticeOpeningError(timedOut ? "attachmentTimeout" : "offlineNotReady", { cause: reason });
+    }
+    return { bytes, prepared: undefined, tier: 'offline' as const, canSaveAutomatically: false, save: null, cacheIdentity: undefined, assertCurrent: undefined };
+  };
   let fresh: Metadata;
   try { fresh = await freshRead; }
   catch (reason) {
@@ -198,12 +219,7 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     if (!current()) throw new Error('offline_identity_changed', { cause: reason });
     localAbort.abort();
     if (denied(reason)) { await revokeOfflineMusicXml(source).catch(() => undefined); throw reason; }
-    if (!temporary(reason)) throw reason;
-    const bytes = await readOfflineMusicXml(source, signal);
-    signal.throwIfAborted();
-    if (!current()) throw new Error('offline_identity_changed', { cause: reason });
-    if (!bytes) throw new PracticeOpeningError("offlineNotReady", { cause: reason });
-    return { bytes, prepared: undefined, tier: 'offline' as const, canSaveAutomatically: false, save: null, cacheIdentity: undefined, assertCurrent: undefined };
+    return recoverOffline(reason);
   }
   signal.throwIfAborted();
   if (!current()) throw new Error('offline_identity_changed');
@@ -220,14 +236,16 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     const url = attachmentFileUrl(source.choirId, fresh);
     report({ phase: 'download', loaded: 0, total: fresh.sizeBytes });
     const { response, body: bytes } = await attachmentRead(`${url}${url.includes('?') ? '&' : '?'}revision=${fresh.revision}`, { signal }, (response, attempt) => {
-      const revision = response.headers.get('X-Attachment-Revision');
-      // Missing or hidden revision headers cannot authorize accepting bytes.
-      if (!revision || !/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))) throw new PracticeOpeningError("attachmentRevisionMissing");
-      if (revision !== String(fresh.revision)) throw new PracticeOpeningError("attachmentUpdated");
+      // A successful version-pinned response must identify the exact requested version.
+      if (responseRevision(response) !== fresh.revision) throw new PracticeOpeningError("attachmentRevisionMissing");
       return readOriginal(response, fresh.sizeBytes, attempt, report);
     });
     signal.throwIfAborted();
-    if (!response.ok) throw new SettingsRequestError(response.status);
+    if (!response.ok) {
+      const revision = response.status === 409 ? responseRevision(response) : undefined;
+      if (revision !== undefined) throw new PracticeOpeningError(revision > fresh.revision ? "attachmentUpdated" : "attachmentRevisionMissing");
+      throw new SettingsRequestError(response.status);
+    }
     if (!bytes || bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
     if (access) await boundedFinalAccessGuard(access, signal, localAbort);
     assertNavigation();
@@ -236,10 +254,6 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     signal.throwIfAborted();
     if (!current()) throw new Error('offline_identity_changed', { cause: reason });
     if (denied(reason)) { await revokeOfflineMusicXml(source).catch(() => undefined); throw reason; }
-    if (!temporary(reason)) throw reason;
-    const bytes = await readOfflineMusicXml(source, signal);
-    if (!current()) throw new Error('offline_identity_changed', { cause: reason });
-    if (!bytes) throw new PracticeOpeningError("offlineNotReady", { cause: reason });
-    return { bytes, prepared: undefined, tier: 'offline' as const, canSaveAutomatically: false, save: null, cacheIdentity: undefined, assertCurrent: undefined };
+    return recoverOffline(reason);
   }
 }
