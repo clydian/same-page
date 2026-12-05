@@ -93,7 +93,7 @@ it.each(["interrupt", "pointercancel"] as const)("%s restores eraser targets and
   expect(notes.getSnapshot().erased.has(target.id)).toBe(true);
   await notes.end(reason, 2);
   expect(notes.getSnapshot().erased.size).toBe(0);
-  notes.begin(3, layerId, { kind: "shape", shape: "rectangle", pageNumber: 1, x: .1, y: .1, width: 0, height: 0, strokeWidth: .003 }, 0);
+  notes.beginShape(3, layerId, { tool: "rectangle", start: { x: .1, y: .1 }, ratio: .75, style: { pageNumber: 1, strokeWidth: .003 } }, editor.persist.bind(editor));
   notes.move(3, { x: .5, y: .6 }, 50);
   expect(notes.getSnapshot().shape?.width).toBeCloseTo(.4);
   await notes.end(reason, 3);
@@ -178,7 +178,8 @@ it("commits complete compatible ink for a directed arrow and treats breath as a 
   const end = { x: .3, y: .5 };
   const gesture = { start, ratio: .75, style: { pageNumber: 1, strokeWidth: .003 } };
   const persist = vi.spyOn(editor, "persist");
-  notes.beginSymbol(1, layerId, { ...gesture, tool: "arrow" });
+  const commit = editor.persist.bind(editor);
+  notes.beginShape(1, layerId, { ...gesture, tool: "arrow" }, commit);
   notes.move(1, end, 150);
   const preview = notes.getSnapshot().stroke;
   expect(preview?.points[0]).toEqual(start);
@@ -188,14 +189,23 @@ it("commits complete compatible ink for a directed arrow and treats breath as a 
   expect(persist).toHaveBeenCalledTimes(1);
   expect((await saved())[0]?.payload).toEqual(preview);
 
-  notes.beginSymbol(2, layerId, { ...gesture, tool: "breath" });
-  await notes.end("release", 2, end);
-  expect(persist).toHaveBeenCalledTimes(1);
-  notes.beginSymbol(3, layerId, { ...gesture, tool: "breath" });
-  await notes.end("release", 3, start);
+  notes.beginShape(2, layerId, { ...gesture, tool: "breath" }, commit);
+  await notes.end("release", 2, start);
   expect(persist).toHaveBeenCalledTimes(2);
   await editor.undo(layerId);
   expect(await saved()).toHaveLength(1);
+});
+
+it.each(["slur", "breath"] as const)("keeps %s upright across all four diagonal drags", tool => {
+  const topLeft = { x: .2, y: .4 }, bottomRight = { x: .7, y: .48 };
+  const topRight = { x: .7, y: .4 }, bottomLeft = { x: .2, y: .48 };
+  const points = symbolPoints(tool, topLeft, bottomRight, .75);
+  for (const [start, end] of [[bottomRight, topLeft], [topRight, bottomLeft], [bottomLeft, topRight]] as const) {
+    expect(symbolPoints(tool, start, end, .75)).toEqual(points);
+  }
+  expect(points[0]).toEqual({ x: .2, y: expect.closeTo(tool === "slur" ? .48 : .4) });
+  expect(points.at(-1)).toEqual({ x: .7, y: expect.closeTo(tool === "slur" ? .48 : .4) });
+  expect(points).toContainEqual({ x: expect.closeTo(.45), y: expect.closeTo(tool === "slur" ? .4 : .48) });
 });
 
 it("keeps the two hairpin meanings independent of drag direction", () => {

@@ -2698,7 +2698,7 @@ h1 {
   pointer-events: none;
 }
 
-.annotation-overlay svg {
+.annotation-overlay > svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -2707,8 +2707,8 @@ h1 {
   touch-action: none;
 }
 
-.annotation-overlay[data-pencil-entry] svg,
-.annotation-overlay[data-editing] svg {
+.annotation-overlay[data-pencil-entry] > svg,
+.annotation-overlay[data-editing] > svg {
   pointer-events: auto;
 }
 
@@ -2716,7 +2716,7 @@ h1 {
   pointer-events: none;
 }
 
-.annotation-overlay[data-tool="eraser"] svg {
+.annotation-overlay[data-tool="eraser"] > svg {
   cursor: crosshair;
 }
 
@@ -2807,8 +2807,8 @@ h1 {
 .annotation-composer-hint { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 3px 9px; border-radius: 6px; background: rgb(var(--ui-surface-rgb, 253 253 250) / 92%); color: var(--ui-muted, #62716b); font-size: 11px; font-weight: 400; white-space: nowrap; pointer-events: none; }
 .annotation-composer-layer-color { width: 12px; height: 12px; flex-shrink: 0; border: 1px solid rgb(0 0 0 / 12%); border-radius: 3px; }
 .annotation-composer-styles { position: absolute; z-index: 2; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; max-width: calc(100% - 24px); border: 1px solid rgb(34 65 63 / 14%); border-radius: 16px; background: rgb(var(--ui-surface-rgb, 253 253 250) / 98%); box-shadow: 0 4px 18px rgb(28 49 43 / 10%); font-size: 13px; }
-.annotation-text-composer button:not(.annotation-text-move) { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; color: inherit; background: transparent; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.annotation-text-composer button:not(.annotation-text-move):hover { background: var(--ui-soft, #eaf0ec); }
+.annotation-text-composer button:not(.annotation-move-handle) { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; color: inherit; background: transparent; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.annotation-text-composer button:not(.annotation-move-handle):hover { background: var(--ui-soft, #eaf0ec); }
 .annotation-text-composer button:disabled { opacity: .4; cursor: default; }
 .annotation-composer-size { display: flex; align-items: center; background: var(--ui-surface, #eff2ee); border-radius: 10px; }
 .annotation-font-scale__value { width: 36px; min-width: 0; height: 36px; padding: 0; border: 0; background: transparent; color: inherit; text-align: center; font: inherit; font-variant-numeric: tabular-nums; appearance: textfield; }
@@ -2826,8 +2826,8 @@ h1 {
   font-family: inherit; font-weight: 700; line-height: 1.25;
   caret-color: currentColor; resize: none; border-radius: 0;
 }
-.annotation-text-move { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--ui-line, #d2dfd9); border-radius: 50%; color: var(--ui-accent, #164c50); background: var(--ui-surface, #fdfdfa); box-shadow: 0 2px 7px #173c401a; touch-action: none; cursor: grab; }
-.annotation-text-move:active { cursor: grabbing; background: var(--ui-soft, #e7eeea); }
+.annotation-move-handle { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--ui-line, #d2dfd9); border-radius: 50%; color: var(--ui-accent, #164c50); background: var(--ui-surface, #fdfdfa); box-shadow: 0 2px 7px #173c401a; touch-action: none; cursor: grab; }
+.annotation-move-handle:active { cursor: grabbing; background: var(--ui-soft, #e7eeea); }
 
 .annotation-delete-zone {
   position: fixed;

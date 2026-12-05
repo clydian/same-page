@@ -37,6 +37,7 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await context.setOffline(true);
   const menu = page.getByRole("menu", { name: "形状", exact: true });
   const svg = paper().locator(".annotation-overlay > svg");
+  const handle = button("移动标注", paper());
   const shapes = button("形状");
   await shapes.press("Enter");
   await expect(menu.getByRole("menuitemradio")).toHaveCount(8);
@@ -57,20 +58,39 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   };
   await choose("矩形");
   await page.getByLabel("工具颜色").fill("#175f78");
-  await draw(.15, .2, .32, .27);
-  await choose("椭圆");
-  await draw(.52, .2, .68, .28);
   for (const [name, ...positions] of [
-    ["直线", .18, .35, .33, .35], ["连唱弧线", .55, .42, .77, .42], ["换气", .22, .54],
-    ["箭头", .79, .55, .6, .52], ["渐强", .40, .64, .17, .64], ["渐弱", .84, .68, .57, .68],
+    ["矩形", .15, .2, .32, .27], ["椭圆", .52, .2, .68, .28],
+    ["连唱弧线", .55, .42, .77, .48], ["换气", .25, .57, .20, .53],
+    ["箭头", .79, .55, .6, .52], ["渐强", .40, .64, .17, .64], ["直线", .18, .35, .33, .38],
   ]) {
-    await choose(name);
+    if (name !== "矩形") await choose(name);
+    await expect(handle).toHaveCount(0);
     await draw(...positions);
+    await expect(handle).toBeVisible();
   }
+  const ink = (tab = page) => paper(tab).locator("[data-ink-stroke]");
+  await expect(ink()).toHaveCount(5);
+  const paths = () => ink().evaluateAll(strokes => strokes.map(stroke => stroke.getAttribute("d")).sort());
+  const original = await paths();
+  const position = await handle.boundingBox();
+  const bounds = await svg.boundingBox();
+  const x = position.x + position.width / 2, y = position.y + position.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + bounds.width * .05, y + bounds.height * .05, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await paths()).filter(path => !original.includes(path)).length).toBe(1);
+  const moved = await paths();
+  await button("撤销").click();
+  await expect.poll(paths).toEqual(original);
+  await button("重做").click();
+  await expect.poll(paths).toEqual(moved);
+
+  await choose("渐弱");
+  await draw(.84, .68, .57, .68);
+  await expect(handle).toBeVisible();
   await expect(svg.locator("g > rect")).toHaveCount(1);
   await expect(svg.locator("g > ellipse")).toHaveCount(1);
-  const ink = (tab = page) => paper(tab).locator("[data-ink-stroke]");
-  await expect(ink()).toHaveCount(6);
   await shapes.click();
   await expect(menu.getByRole("menuitemradio", { name: "渐弱", exact: true })).toHaveAttribute("aria-checked", "true");
   await menu.getByRole("menuitemradio", { name: "渐弱", exact: true }).click();
@@ -80,17 +100,6 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await expect(ink()).toHaveCount(5);
   await button("重做").click();
   await expect(ink()).toHaveCount(6);
-
-  await button("选择").click();
-  const paths = () => ink().evaluateAll(strokes => strokes.map(stroke => stroke.getAttribute("d")).sort());
-  const original = await paths();
-  await draw(.25, .35, .30, .40);
-  await expect.poll(async () => (await paths()).filter(path => !original.includes(path)).length).toBe(1);
-  const moved = await paths();
-  await button("撤销").click();
-  await expect.poll(paths).toEqual(original);
-  await button("重做").click();
-  await expect.poll(paths).toEqual(moved);
   await button("完成编辑").click();
 
   const offline = await context.newPage();
@@ -109,8 +118,9 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await expect.poll(async () => (await cloud()).length, { timeout: 15_000 }).toBe(8);
   const payloads = (await cloud()).map(note => note.payload);
   assert.ok(payloads.every(payload => payload.color === "#175f78"));
-  const line = payloads.find(payload => payload.kind === "ink" && payload.points.every(point => point.y === payload.points[0].y));
-  assert.ok(line && Math.abs(line.points[0].x - .23) < .005 && Math.abs(line.points[0].y - .40) < .005);
+  const near = (point, x, y) => Math.abs(point.x - x) < .005 && Math.abs(point.y - y) < .005;
+  const line = payloads.find(payload => payload.kind === "ink" && near(payload.points[0], .23, .40));
+  assert.ok(line && near(line.points.at(-1), .38, .43), "translated line keeps its diagonal endpoints");
   await offline.close();
 
   if (!await button("分享 PDF").isVisible()) await paper().click();
@@ -135,4 +145,26 @@ test("reader shapes are single movable notes that survive offline editing, sync 
       assert.ok(data.some((red, i) => i % 4 === 0 && red < 70 && data[i + 1] >= 70 && data[i + 1] <= 130 && data[i + 2] >= 95 && data[i + 2] <= 160), `PDF includes the colored stroke at ${sample.x}, ${sample.y}`);
     }
   } finally { await document.destroy(); }
+
+  // Old slurs can have endpoints at different heights. Read one through a
+  // fresh browser cache and check the ink still reaches its old left endpoint.
+  const [existing] = await cloud();
+  const legacy = {
+    kind: "ink", pageNumber: 1, brush: "pen", nib: "round", pressureMode: "uniform", strokeWidth: .005, color: "#a12652",
+    points: [{ x: .2, y: .77 }, { x: .24, y: .77 }, { x: .28, y: .79 }, { x: .32, y: .82 }, { x: .36, y: .86 }],
+  };
+  const pushed = await context.request.post(cloudUrl + "/push", {
+    headers: { origin: fixture.origin, "x-same-page-owner-user-id": fixture.accounts[0].id },
+    data: { operations: [{
+      opId: crypto.randomUUID(), annotationId: crypto.randomUUID(), layerId: existing.layerId, baseVersion: 0, type: "upsert", payload: legacy,
+    }] },
+  });
+  assert.equal(pushed.status(), 200, await pushed.text());
+  assert.equal((await pushed.json()).results[0].status, "accepted");
+  const fresh = await browser.newContext({ locale: "zh-CN", storageState: await context.storageState() });
+  const reopened = await fresh.newPage();
+  await reopened.goto(readerUrl);
+  const oldStroke = ink(reopened).and(reopened.locator('[fill="#a12652"]'));
+  await expect(oldStroke).toHaveCount(1);
+  assert.equal(await oldStroke.evaluate(path => path.isPointInFill(new DOMPoint(220, 770))), true);
 });
