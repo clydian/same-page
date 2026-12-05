@@ -15,17 +15,20 @@ export function FeatureAnimation({ illustration, animation, label }: {
   const container = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tried = useRef(false);
-  const [requested, setRequested] = useState(false);
-  const [source, setSource] = useState<string | null>(null);
+  const [playback, setPlayback] = useState<{ url?: string } | null>(null);
+  const requested = playback !== null;
+  const source = playback?.url;
 
   useEffect(() => {
     if (!container.current) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) setRequested(false);
-      if (entry.intersectionRatio >= .5 && !motion.matches && !tried.current) setRequested(true);
+      if (!entry.isIntersecting) setPlayback(null);
+      if (entry.intersectionRatio >= .5 && !motion.matches && !tried.current) {
+        setPlayback(current => current ?? {});
+      }
     }, { threshold: [0, .5] });
-    const onMotionChange = () => { if (motion.matches) setRequested(false); };
+    const onMotionChange = () => { if (motion.matches) setPlayback(null); };
     observer.observe(container.current);
     motion.addEventListener("change", onMotionChange);
     return () => {
@@ -47,10 +50,10 @@ export function FeatureAnimation({ illustration, animation, label }: {
       .then(blob => {
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(blob);
-        setSource(url);
+        setPlayback({ url });
       })
       .catch(() => {
-        if (!controller.signal.aborted) setRequested(false);
+        if (!controller.signal.aborted) setPlayback(null);
       });
     return () => {
       controller.abort();
@@ -59,7 +62,7 @@ export function FeatureAnimation({ illustration, animation, label }: {
     };
   }, [animation, requested]);
 
-  const image = requested ? source ?? illustration : illustration;
+  const image = source ?? illustration;
   return (
     <div ref={container} className="home-demo home-demo--illustration">
       <img
@@ -68,17 +71,17 @@ export function FeatureAnimation({ illustration, animation, label }: {
         alt=""
         width={768}
         height={512}
-        loading="lazy"
+        loading={source ? "eager" : "lazy"}
         decoding="async"
         onLoad={() => {
           if (!requested || !source) return;
           clearTimeout(timer.current);
           timer.current = setTimeout(() => {
             tried.current = true;
-            setRequested(false);
+            setPlayback(null);
           }, DURATION_MS);
         }}
-        onError={() => setRequested(false)}
+        onError={() => setPlayback(null)}
       />
       <button
         className="home-demo__control"
@@ -86,8 +89,7 @@ export function FeatureAnimation({ illustration, animation, label }: {
         aria-label={requested ? t("showcase.stopDemo", { label }) : common("demoPlay", { label })}
         onClick={() => {
           tried.current = true;
-          setSource(null);
-          setRequested(!requested);
+          setPlayback(current => current ? null : {});
         }}
       >
         {requested ? <Square size={16} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
