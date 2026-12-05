@@ -5,7 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { Button, DialogTrigger, Popover } from 'react-aria-components';
 import { useMessages } from '../../i18n';
 import { Dialog } from '../navigation/overlays';
-import { targetPitches, type Melody, type MelodyMeasure, type MelodyScore } from './melody';
+import { targetPitches, type Melody, type MelodyMeasure, type MelodyNote, type MelodyScore } from './melody';
 import { pitchName, sightSingingMaxMidi, type PitchFrame } from './pitch-feedback';
 import { firstFrameAt, lastFrameThrough, octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { createPitchViewport } from './pitch-viewport';
@@ -24,9 +24,10 @@ function measureFraction(bar: MelodyMeasure, time: number) {
   return Math.max(0, Math.min(1, (time - bar.start) / (bar.end - bar.start)));
 }
 
-export function PitchGraph({ melody, visits, measure, frames, elapsed, following, singing, reviewing, activeTarget, attemptReset,
+export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure, frames, elapsed, following, singing, reviewing, activeTarget, attemptReset,
   measureSpan, onMeasureSpanChange, rangeZoom, onRangeZoomChange }: {
   melody: Melody; visits: MelodyScore['visits']; measure: MelodyMeasure; frames: PitchFrame[]; elapsed: number;
+  guideNotes?: MelodyNote[];
   following: boolean; singing: boolean; reviewing: boolean; activeTarget?: string; attemptReset: number;
   measureSpan: number; onMeasureSpanChange(count: number): void;
   rangeZoom: number; onRangeZoomChange(zoom: number): void;
@@ -74,12 +75,12 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
   const measures = useMemo(() => melody.measures.slice(first, endIndex), [melody, first, endIndex]);
   const start = measures[0].start, end = measures[measures.length - 1].end;
   const { low, high, midiRows, naturalRows } = useMemo(() => {
-    const pitches = melody.notes.flatMap(targetPitches);
+    const pitches = guideNotes.flatMap(targetPitches);
     // Cover the pitch reader's range and the whole written part.
     const low = Math.min(33, ...pitches) - 1, high = Math.ceil(Math.max(sightSingingMaxMidi, ...pitches)) + 1;
     const midiRows = Array.from({ length: high - low + 1 }, (_, index) => high - index);
     return { low, high, midiRows, naturalRows: midiRows.filter(midi => naturalPitchClasses.has(pitchClass(midi))) };
-  }, [melody]);
+  }, [guideNotes]);
   const noteY = (midi: number) => blockInset + (high - midi) * semitoneHeight;
   const keys = useMemo(() => melody.keyChanges.map((key, index) => ({
     ...key, end: melody.keyChanges[index + 1]?.start ?? melody.duration,
@@ -98,12 +99,12 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
     return labels;
   }, [currentKey]);
   const { notes, targets, alternates } = useMemo(() => {
-    const notes = melody.notes.filter(note => note.start < end && note.end > start).map(note => {
+    const notes = guideNotes.filter(note => note.start < end && note.end > start).map(note => {
       const written = targetPitches(note);
       return { ...note, written, guides: octaveGuides(written, low, high) };
     });
     return { notes, targets: new Set(notes.flatMap(note => note.written)), alternates: new Set(notes.flatMap(note => note.guides)) };
-  }, [melody, start, end, low, high]);
+  }, [guideNotes, start, end, low, high]);
   const recording = following && !reviewing;
   // Calibrated voice frames may trail the live playhead. In review the
   // playhead determines which part of the finished recording is current.
@@ -118,7 +119,7 @@ export function PitchGraph({ melody, visits, measure, frames, elapsed, following
     if (trace[cursor].midi !== null) { current = trace[cursor]; break; }
   }
   const active = current && through - current.time <= (recording ? .025 : .065) ? current : undefined;
-  const anchor = notes[0]?.midi ?? melody.notes[0]?.midi;
+  const anchor = notes[0]?.midi ?? guideNotes[0]?.midi;
   useLayoutEffect(() => {
     const view = viewport.current;
     if (!view?.clientHeight || centeredAttempt.current === attemptReset || anchor === undefined) return;

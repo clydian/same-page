@@ -7,7 +7,7 @@ import { notationFontDirectory } from '../../shared/asset-url';
 import { NotationZoom } from '../playback/notation-zoom';
 import type { Melody, MelodyMeasure, MelodyScore, MelodyVoice } from './melody';
 import { shadeContext } from './notation-crop';
-import { notationScore, samePart, type Part } from './notation-score';
+import { notationScore, samePart, type PartFocus } from './notation-score';
 import { matchesNotationResult, notationFeedbackAtVisit, notationVisits, type NotationFeedback, type NotationResult } from './notation-feedback';
 import { tintBeams } from './notation-beams';
 import { measureAnchors, positionAt } from './notation-timing';
@@ -54,7 +54,7 @@ function buildGeometry(api: AlphaTabApi, score: Geometry['score'], direction: Sc
 }
 
 const NotationButtons = memo(function NotationButtons({ notes, voice, results, onNote }: {
-  notes: readonly NoteTarget[]; voice: Part; results: ReadonlyMap<string, NotationFeedback>;
+  notes: readonly NoteTarget[]; voice: PartFocus; results: ReadonlyMap<string, NotationFeedback>;
   onNote(hit: NoteTarget): void;
 }) {
   const t = useMessages('practice');
@@ -203,8 +203,9 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ score, voice, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
+export function ChallengeNotation({ score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
+  partView?: 'part' | 'unmatched';
   attemptReset: number;
   onNote?: (note: NotationNoteHit) => void; onMeasure?: (bar: number) => void; feedback?: readonly NotationFeedback[];
   showSolfege?: boolean;
@@ -230,10 +231,10 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
   const min = Math.min(...played), max = Math.max(...played);
   const cropped = useMemo(() => melody.measures.some(bar => bar.clip), [melody.measures]);
   const display = useMemo(() => {
-    const layout = notationScore(score, voice, scope === 'full', min, max);
-    if (cropped) shadeContext(layout.score, layout.part, melody.measures, min, max);
+    const layout = notationScore(score, voice, scope === 'full', min, max, partView);
+    if (cropped) shadeContext(layout.score, layout.focus, melody.measures, min, max);
     return layout;
-  }, [score, voice, scope, min, max, cropped, melody.measures]);
+  }, [score, voice, partView, scope, min, max, cropped, melody.measures]);
   const rendered = geometry?.score === display.score && geometry.direction === direction && geometry.scale === scale ? geometry : null;
   const notes = useMemo(() => rendered?.notes.filter(note => played.has(note.bar)) ?? [], [played, rendered]);
   useLayoutEffect(() => {
@@ -505,10 +506,10 @@ export function ChallengeNotation({ score, voice, melody, measure, elapsed, posi
         score={display.score} voice={display.part} measures={melody.measures} />}
       {rendered && pitchFrames?.length ? <ScorePitchTrace lookup={rendered.lookup} score={display.score} voice={display.part}
         beats={melody.staffBeats} measures={melody.measures} frames={pitchFrames} currentVisit={currentVisit} mode={traceMode} through={traceThrough} viewport={viewport} /> : null}
-      {onNote && <NotationButtons notes={notes} voice={display.part} results={results}
+      {onNote && <NotationButtons notes={notes} voice={display.focus} results={results}
         onNote={hit => {
           select(feedback && results.has(hit.key) ? { note: hit, attempt: attemptReset, voice: voice.id, visit: currentVisit } : undefined);
-          onNote(scope === 'part' ? { ...hit, voice: voice.voice } : hit);
+          onNote(scope === 'part' && !partView ? { ...hit, voice: voice.voice } : hit);
         }} />}
       {labels.length > 0 && <div className="challenge-pitch-labels" aria-hidden="true">
         {labels.map(({ key, position, status, text }) => <span key={key} data-status={status}

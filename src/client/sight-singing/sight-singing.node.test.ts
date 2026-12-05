@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { renderPracticeClicks } from '../playback/practice-metronome';
 import { exportPracticeAudio } from '../playback/practice-soundfont';
 import { createChoirBacking } from './choir-backing';
-import { buildMelody, loadMelodyScore, melodyAtSpeed, targetPitches, voicePlayback, type Melody } from './melody';
+import { buildMelody, loadMelodyScore, melodyAtSpeed, otherPartsPlayback, targetPitches, voicePlayback, type Melody } from './melody';
 import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
 import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, takeScore } from './pitch-feedback';
@@ -15,6 +15,7 @@ import { createLivePitch } from './live-pitch';
 import { octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { calibrationTimes, calibrationTone, estimateRecordingLatency, recordingOffsetFrames } from './recording-latency';
 import { keyPitchClasses, staffPitchY } from './staff-pitch';
+import { groupSingingParts, reviewSingingPart, selectSingingPart } from './singing-part';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const pitch = (step: string, octave = 4) => `<pitch><step>${step}</step><octave>${octave}</octave></pitch>`;
@@ -126,7 +127,7 @@ it('keeps playable lanes independent of scoring and includes a before-beat grace
   expect(voicePlayback(document, alto, opening)).toEqual([{ midi: 65, start: .0625, end: 1.0625 }]);
 });
 
-it('keeps the distinct voice choices and lane labels for sight singing and rhythm practice', () => {
+it('keeps the distinct source lanes and preserves rhythm practice choices', () => {
   const backup = '<backup><duration>32</duration></backup>';
   const unpitched = spoken.replace('<duration>8</duration><type>eighth</type>', '<duration>32</duration><voice>2</voice><type>half</type>');
   const cue = timed('D', 32, 'half', '<voice>3</voice>').replace('<note>', '<note><cue/>');
@@ -143,6 +144,44 @@ it('keeps the distinct voice choices and lane labels for sight singing and rhyth
   expect(labels(document.voices)).toEqual([['0:0:0', false], ['1:0:0', false]]);
   expect(labels(document.singingVoices)).toEqual([['0:0:0', false]]);
   expect(labels(document.rhythmVoices)).toEqual([['0:0:0', true], ['0:0:1', true], ['1:0:0', false], ['2:0:1', false]]);
+});
+
+it('scores a whole line within the selected part, keeping line identity for old questions and results', () => {
+  const input = readFileSync(new URL('../../../browser-tests/fixtures/sight-singing-lines.musicxml', import.meta.url));
+  const document = loadMelodyScore(input);
+  const partsFor = (bar: number) => groupSingingParts(document.singingVoices.flatMap(voice => {
+    const melody = buildMelody(document, voice, bar, bar);
+    return typeof melody === 'string' ? [] : [{ voice, melody }];
+  }), voice => voice.name);
+  const parts = partsFor(0);
+  expect(parts.map(part => [part.label, part.lines.length])).toEqual([['Tenor', 2], ['Alto', 1]]);
+  const [tenor] = parts;
+  const [long, short] = tenor.lines;
+  expect(partsFor(1).map(part => [part.label, part.lines.length])).toEqual([['Tenor', 1], ['Alto', 1]]);
+  expect(selectSingingPart(partsFor(1), short.voice.id)?.id).toBe(tenor.id);
+  expect(selectSingingPart(parts, parts[1].lines[0].voice.id)).toBe(parts[1]);
+  expect(otherPartsPlayback(document, long.voice, long.melody, true).otherParts.flat().flatMap(targetPitches)).toEqual([65]);
+  const withAnswer = (line: typeof long) => ({ ...line, answer: voicePlayback(document, line.voice, line.melody, 'answer') ?? [] });
+  const candidates = [withAnswer(long), withAnswer(short)] as const;
+  const take = (pitchAt: (time: number) => number | null, delay = 0) =>
+    Array.from({ length: 200 }, (_, index) => ({ time: index / 100 + delay, midi: pitchAt(index / 100) }));
+  for (const midi of [60, 64]) {
+    const result = reviewSingingPart(candidates, take(() => midi), 0);
+    expect(result.line.voice.id).toBe(long.voice.id);
+    expect(result.score).toMatchObject({ percent: 100, writtenOctave: true });
+    expect(result.review[0].target).toBe(midi);
+  }
+  const shortLine = (time: number) => time < .5 ? 67 : time < 1 ? null : time < 1.5 ? 59 : 69;
+  const aligned = reviewSingingPart(candidates, take(shortLine, .26), .26);
+  expect(aligned.line.voice.id).toBe(short.voice.id);
+  expect(aligned.score).toMatchObject({ percent: 100, writtenOctave: true });
+  expect(reviewSingingPart(candidates, take(shortLine, .26), 0).score.percent).toBeLessThan(100);
+  expect(reviewSingingPart(candidates, take(() => 65), 0).score.percent).toBe(0);
+  expect(reviewSingingPart(candidates, take(time => time < 1.5 ? 60 : 69), 0).score.percent).toBeLessThan(100);
+  expect(reviewSingingPart(candidates, take(time => shortLine(time) ?? 60), 0).score.percent).toBeLessThan(100);
+  const sharp = reviewSingingPart(candidates, take(time => time < .5 ? 67.25 : shortLine(time)), 0);
+  expect(sharp.line.voice.id).toBe(short.voice.id);
+  expect(sharp.review[0]).toMatchObject({ target: 67, cents: 25, status: 'sharp', octave: 0 });
 });
 
 it('plays the first scored note’s before-beat grace in a cropped answer while omitting the ordinary lead-in note', () => {

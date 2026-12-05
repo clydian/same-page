@@ -29,7 +29,7 @@ import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings } from './challenge-practice-settings';
-import { ChallengeRun, type ChallengeResult, type VoiceOption } from './challenge-run';
+import { ChallengeRun, type ChallengeResult } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
@@ -37,6 +37,7 @@ import { useRhythmLatency } from '../rhythm-practice/latency';
 import { PracticeHelp } from '../playback/practice-setting';
 import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
+import { groupSingingParts, selectSingingPart } from './singing-part';
 import { QuestionRangeEditor } from './question-range-editor';
 import { readQuestions, type SightSingingQuestion } from './questions';
 import { ScoreBadges } from './score-badge';
@@ -690,11 +691,12 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
     const name = voice.name || t('sight.part', { number: voice.track + 1 });
     return voice.multiple ? t('sight.voiceDetail', { name, staff: voice.staff + 1, voice: voice.voice + 1 }) : name;
   };
-  const voices: VoiceOption[] = options.flatMap(({ voice, melody }) =>
-    typeof melody === 'string' ? [] : [{ voice, melody, label: voiceLabel(voice) }]);
+  const parts = useMemo(() => groupSingingParts(options.flatMap(({ voice, melody }) =>
+    typeof melody === 'string' ? [] : [{ voice, melody }]),
+  voice => voice.name || t('sight.part', { number: voice.track + 1 })), [options, t]);
   const tapVoices: RhythmOption[] = rhythmOptions.flatMap(({ voice, timeline }) =>
     typeof timeline === 'string' ? [] : [{ voice, timeline, label: voiceLabel(voice) }]);
-  const selected = voices.find(option => option.voice.id === voiceChoice) ?? voices[0];
+  const selected = selectSingingPart(parts, voiceChoice);
   const selectedRhythm = tapVoices.find(option => option.voice.id === voiceChoice) ?? tapVoices[0];
   const playable = Boolean(selected || selectedRhythm);
   const visitLabel = (index: number) => {
@@ -936,8 +938,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
         onScored={attempt => { if (saved) onResult(saved.id, attempt); }} />}
-      {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} voices={voices}
-        selectVoice={setVoiceChoice} questionVersion={version}
+      {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
+        selectPart={setVoiceChoice} questionVersion={version}
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
         measuring={measuring} onMeasure={setMeasuring} onLatency={latency => audioMix[1](current => ({ ...current, latency }))} />}
     </main>

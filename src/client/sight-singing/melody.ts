@@ -257,8 +257,9 @@ export function voicePlayback(document: MelodyScore, voice: MelodyVoice, melody:
   return projectVoicePlayback(document, voice, melody, purpose === 'answer' ? melody : undefined);
 }
 
-export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, range: PlaybackRange) {
-  const lanes = document.voices.filter(part => part.id !== target.id).map(part => projectVoicePlayback(document, part, range));
+export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, range: PlaybackRange, omitWholePart = false) {
+  const lanes = document.voices.filter(part => omitWholePart ? part.track !== target.track : part.id !== target.id)
+    .map(part => projectVoicePlayback(document, part, range));
   return {
     otherParts: lanes.flatMap(notes => notes?.length ? [notes] : []),
     unavailable: lanes.includes(null),
