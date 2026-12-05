@@ -1,0 +1,155 @@
+{
+  "version": "159.0.8154.6",
+  "sampleRate": 44100,
+  "buildId": "3d52a8b738395945507cb5c275613b2238c12fe0",
+  "table": [
+    {
+      "throttle": 1,
+      "mode": "line",
+      "pitchDomMs": {
+        "n": 962,
+        "p50": 5.8,
+        "p95": 10.1,
+        "max": 40.3
+      },
+      "inputCallbackMs": {
+        "n": 1848,
+        "p50": 1.4,
+        "p95": 1.9,
+        "max": 6.5
+      },
+      "frameGapMs": {
+        "n": 962,
+        "p50": 16.7,
+        "p95": 16.7,
+        "max": 33.4
+      },
+      "over32Ms": 2,
+      "fftMs": null,
+      "blitMs": null,
+      "columnsPerSecond": 0,
+      "glideEndToLabelMs": {
+        "n": 6,
+        "p50": 38.44,
+        "p95": 48.44,
+        "max": 48.44
+      }
+    },
+    {
+      "throttle": 1,
+      "mode": "overlay",
+      "pitchDomMs": {
+        "n": 961,
+        "p50": 6.6,
+        "p95": 10.8,
+        "max": 28.9
+      },
+      "inputCallbackMs": {
+        "n": 1848,
+        "p50": 1.5,
+        "p95": 2.4,
+        "max": 17.7
+      },
+      "frameGapMs": {
+        "n": 962,
+        "p50": 16.7,
+        "p95": 16.7,
+        "max": 83.3
+      },
+      "over32Ms": 3,
+      "fftMs": {
+        "n": 401,
+        "p50": 0.1,
+        "p95": 0.2,
+        "max": 7.2
+      },
+      "blitMs": {
+        "n": 961,
+        "p50": 0,
+        "p95": 0.1,
+        "max": 0.3
+      },
+      "columnsPerSecond": 24.9,
+      "glideEndToLabelMs": {
+        "n": 6,
+        "p50": 38.44,
+        "p95": 40.24,
+        "max": 40.24
+      }
+    },
+    {
+      "throttle": 4,
+      "mode": "line",
+      "pitchDomMs": {
+        "n": 305,
+        "p50": 13.7,
+        "p95": 20.6,
+        "max": 91.5
+      },
+      "inputCallbackMs": {
+        "n": 1848,
+        "p50": 6.4,
+        "p95": 8.2,
+        "max": 38.2
+      },
+      "frameGapMs": {
+        "n": 307,
+        "p50": 50,
+        "p95": 100,
+        "max": 133.4
+      },
+      "over32Ms": 276,
+      "fftMs": null,
+      "blitMs": null,
+      "columnsPerSecond": 0,
+      "glideEndToLabelMs": {
+        "n": 6,
+        "p50": 84.56,
+        "p95": 137.31,
+        "max": 137.31
+      }
+    },
+    {
+      "throttle": 4,
+      "mode": "overlay",
+      "pitchDomMs": {
+        "n": 304,
+        "p50": 14.1,
+        "p95": 18.3,
+        "max": 31.4
+      },
+      "inputCallbackMs": {
+        "n": 1848,
+        "p50": 6.3,
+        "p95": 8,
+        "max": 23.1
+      },
+      "frameGapMs": {
+        "n": 304,
+        "p50": 50,
+        "p95": 83.4,
+        "max": 116.7
+      },
+      "over32Ms": 255,
+      "fftMs": {
+        "n": 122,
+        "p50": 0.6,
+        "p95": 1.1,
+        "max": 4.9
+      },
+      "blitMs": {
+        "n": 304,
+        "p50": 0,
+        "p95": 0.7,
+        "max": 1
+      },
+      "columnsPerSecond": 7.6,
+      "glideEndToLabelMs": {
+        "n": 6,
+        "p50": 118.29,
+        "p95": 142.61,
+        "max": 142.61
+      }
+    }
+  ]
+}
