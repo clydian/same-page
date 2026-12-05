@@ -82,7 +82,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
         const forEnd = this.isForEnd;
         this._shouldPaint = false;
 
-        if (!forEnd) {
+        if (!forEnd && startNoteRenderer) {
             if (startNoteRenderer !== endNoteRenderer) {
                 this._startX = this.calculateStartX();
                 this._startY = this.calculateStartY();
@@ -106,22 +106,20 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
                 this._endY = this.caclculateEndY();
             }
             this._shouldPaint = true;
-        } else if (this.isAcrossSystems(startNoteRenderer, endNoteRenderer!)) {
-            const firstRendererInStaff = startNoteRenderer.staff!.barRenderers[0];
+        } else if (forEnd && endNoteRenderer && (!startNoteRenderer || this.isAcrossSystems(startNoteRenderer, endNoteRenderer))) {
+            // An excerpt can start inside a tie or slur. Continue it from the
+            // first visible staff even though its origin has no bar renderer.
+            const firstRendererInStaff = (startNoteRenderer ?? endNoteRenderer).staff!.barRenderers[0];
             this._startX = firstRendererInStaff!.x;
-
             this._endX = this.calculateEndX();
-
-            const startGlyph = startNoteRenderer.scoreRenderer.layout!.slurRegistry.completeMultiSystemSlur(this);
-            if (startGlyph) {
-                this._startY = startGlyph.calculateMultiSystemSlurY(endNoteRenderer!);
-            } else {
-                this._startY = this.caclculateEndY();
+            if (!startNoteRenderer) {
+                this._startX += Math.min(firstRendererInStaff!.beatGlyphsStart,
+                    Math.max(0, this._endX - this._startX - this.renderer.smuflMetrics.leftHandTabTieWidth));
             }
-
+            const startGlyph = startNoteRenderer?.scoreRenderer.layout!.slurRegistry.completeMultiSystemSlur(this);
             this._endY = this.caclculateEndY();
-
-            this._shouldPaint = this.isAcrossSystems(startNoteRenderer, endNoteRenderer!);
+            this._startY = startGlyph?.calculateMultiSystemSlurY(endNoteRenderer) ?? this._endY;
+            this._shouldPaint = true;
         }
 
         this._boundingBox = undefined;
@@ -362,7 +360,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
 
     protected abstract calculateTieDirection(): BeamDirection;
 
-    protected abstract lookupStartBeatRenderer(): LineBarRenderer;
+    protected abstract lookupStartBeatRenderer(): LineBarRenderer | null;
     protected abstract lookupEndBeatRenderer(): LineBarRenderer | null;
 
     protected abstract calculateStartY(): number;
@@ -374,7 +372,7 @@ export abstract class TieGlyph extends Glyph implements ITieGlyph {
     protected abstract calculateEndX(): number;
 
     public calculateMultiSystemSlurY(renderer: BarRendererBase) {
-        const startRenderer = this.lookupStartBeatRenderer();
+        const startRenderer = this.lookupStartBeatRenderer()!;
         const startY = this.calculateStartY();
         const relY = startY - startRenderer.y;
         return renderer.y + relY;
@@ -708,7 +706,11 @@ export abstract class NoteTieGlyph extends TieGlyph {
 
     protected override calculateTieDirection(): BeamDirection {
         // invert direction (if stems go up, ties go down to not cross them)
-        switch (this.lookupStartBeatRenderer().getBeatDirection(this.startNote.beat)) {
+        const startRenderer = this.lookupStartBeatRenderer();
+        const direction = startRenderer
+            ? startRenderer.getBeatDirection(this.startNote.beat)
+            : this.lookupEndBeatRenderer()?.getBeatDirection(this.endNote.beat);
+        switch (direction) {
             case BeamDirection.Up:
                 return BeamDirection.Down;
             default:
@@ -717,7 +719,7 @@ export abstract class NoteTieGlyph extends TieGlyph {
     }
 
     protected override calculateStartX(): number {
-        const startNoteRenderer = this.lookupStartBeatRenderer();
+        const startNoteRenderer = this.lookupStartBeatRenderer()!;
         if (this.isLeftHandTap) {
             return this.calculateEndX() - startNoteRenderer.smuflMetrics.leftHandTabTieWidth;
         }
@@ -729,7 +731,7 @@ export abstract class NoteTieGlyph extends TieGlyph {
     }
 
     protected override calculateStartY(): number {
-        const startNoteRenderer = this.lookupStartBeatRenderer();
+        const startNoteRenderer = this.lookupStartBeatRenderer()!;
         if (this.isLeftHandTap) {
             return startNoteRenderer.y + startNoteRenderer.getNoteY(this.startNote, NoteYPosition.Center);
         }
@@ -790,7 +792,7 @@ export abstract class NoteTieGlyph extends TieGlyph {
             this.startNoteRenderer = this.renderer.scoreRenderer.layout!.getRendererForBar(
                 this.renderer.staff!.staffId,
                 this.startNote.beat.voice.bar
-            )! as LineBarRenderer;
+            ) as LineBarRenderer | null;
         }
         return this.startNoteRenderer;
     }
