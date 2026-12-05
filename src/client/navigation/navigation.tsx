@@ -47,7 +47,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     if (obsoleteDrive) {
       const delta = history.skip(location.key);
       if (delta !== null) void navigate(delta);
-      else void navigate("/drives", { replace: true });
+      else void navigate("/drives", { replace: true, state: { chooseDrive: true } });
       return;
     }
     history.observe(location.key, location.pathname + location.search + location.hash, type);
