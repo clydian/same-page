@@ -10,8 +10,19 @@ import { practiceWave } from '../visual-report/practice-fixture.mjs';
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`generated practice marker, attachment counts and XML-only reader (${engine})`, { timeout: 180000 }, async t => {
     const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
-    let browser;
-    t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+    let browser, page;
+    t.after(async () => {
+      try {
+        // Cached rows can be visible while the bootstrap route still fetches.
+        await page?.unrouteAll({ behavior: 'wait' });
+      } finally {
+        try {
+          await browser?.close();
+        } finally {
+          await fixture.stop();
+        }
+      }
+    });
     browser = await type.launch();
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1024, height: 768 }, serviceWorkers: 'block' });
     const signedIn = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
@@ -27,7 +38,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
       return id;
     };
     const generated = await upload('后台文件名.musicxml', musicXmlFixture(), true);
-    const page = await context.newPage();
+    page = await context.newPage();
     await page.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
     const library = `${fixture.origin}/choirs/${fixture.choirId}`;
     const reader = `${library}/scores/${fixture.scoreId}`;
