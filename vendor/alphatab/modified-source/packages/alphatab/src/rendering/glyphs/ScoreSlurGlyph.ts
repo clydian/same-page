@@ -196,7 +196,10 @@ export class ScoreSlurGlyph extends ScoreTieGlyph {
     }
 
     private _isEndOnStem() {
-        const startBeamDirection = this.lookupStartBeatRenderer().getBeatDirection(this.startNote.beat);
+        const startBeamDirection = this.lookupStartBeatRenderer()?.getBeatDirection(this.startNote.beat);
+        if (startBeamDirection === undefined) {
+            return false;
+        }
         const endBeatRenderer = this.lookupEndBeatRenderer();
         const endBeamDirection = endBeatRenderer
             ? endBeatRenderer.getBeatDirection(this.endNote.beat)
