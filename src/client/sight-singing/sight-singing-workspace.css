@@ -23,8 +23,6 @@
 }
 .challenge-card-participants { display: inline-flex; align-items: center; gap: .35rem; }
 .challenge-card-participants svg { flex: none; }
-.challenge-card-summary-info { display: grid; justify-items: start; min-inline-size: 0; gap: .2rem; }
-.challenge-card-voice { overflow-wrap: anywhere; }
 .challenge-card-detail-button {
   display: grid; place-items: center; flex: none; margin-inline-start: auto;
   inline-size: 44px; block-size: 44px; border: 0; border-radius: .6rem; background: transparent; color: var(--ink); cursor: pointer;
