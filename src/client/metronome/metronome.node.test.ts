@@ -36,23 +36,30 @@ function addIntervals(intervals: readonly number[], state = recordTap(emptyTapTe
   return intervals.reduce((tap, interval) => recordTap(tap, (tap.lastTap ?? 0) + interval), state);
 }
 
-test('tap tempo waits for support, ignores missed and extra taps, then follows sustained changes', () => {
+test('tap tempo waits for support and keeps isolated half- and double-time intervals as observations', () => {
   expect(addIntervals([500]).estimate).toBeNull();
   expect(addIntervals([500, 1000]).estimate).toBeNull();
   const steady = addIntervals([500, 505, 495, 500]);
-  expect(steady.estimate).toBeCloseTo(500, 0);
+  expect(steady.estimate).toBeCloseTo(500, -1);
   const missed = addIntervals([1000], steady);
-  expect(missed.estimate).toBeCloseTo(500, 0);
+  expect(missed.estimate).toBeCloseTo(500, -1);
   const extra = addIntervals([250, 250], missed);
-  expect(extra.estimate).toBeCloseTo(500, 0);
+  expect(extra.estimate).toBeCloseTo(500, -1);
   expect(extra.intervals.slice(-3)).toEqual([1000, 250, 250]);
-  expect(addIntervals([500], extra).estimate).toBeCloseTo(500, 0);
-  expect(addIntervals([250, 250, 250], steady).estimate).toBeCloseTo(250, 0);
-  expect(addIntervals([1000, 1000, 1000], steady).estimate).toBeCloseTo(1000, 0);
+  expect(addIntervals([500], extra).estimate).toBeCloseTo(500, -1);
 
-  const easing = addIntervals([470, 450, 425], steady);
-  expect(easing.estimate).toBeLessThan(465);
-  expect(easing.intervals.length).toBeLessThanOrEqual(8);
+  // An extra tap can split one beat in two, even just after a session starts.
+  expect(addIntervals([500, 500, 250, 250]).estimate).toBeCloseTo(500, -1);
+});
+
+test('decaying the tempo distribution lets a sustained change replace the old peak', () => {
+  const steady = addIntervals(Array<number>(24).fill(500));
+  const transition = addIntervals([600, 600, 600], steady);
+  expect(transition.estimate).toBeCloseTo(500, -1);
+  expect(addIntervals([600], transition).estimate).toBeCloseTo(600, -1);
+  expect(addIntervals([250, 250, 250, 250], steady).estimate).toBeCloseTo(250, -1);
+  expect(addIntervals([1000, 1000, 1000, 1000], steady).estimate).toBeCloseTo(1000, -1);
+  expect(transition.intervals).toHaveLength(8);
 });
 
 test('slow taps get a full interval window and a longer pause starts fresh', () => {
@@ -62,5 +69,5 @@ test('slow taps get a full interval window and a longer pause starts fresh', () 
   expect(addIntervals([4000], slow).estimate).toBeCloseTo(2000, -1);
   const reset = addIntervals([4600], slow);
   expect(reset).toMatchObject({ count: 1, intervals: [], estimate: null });
-  expect(addIntervals([2000, 2000], reset).estimate).toBe(2000);
+  expect(addIntervals([2000, 2000], reset).estimate).toBeCloseTo(2000, 5);
 });

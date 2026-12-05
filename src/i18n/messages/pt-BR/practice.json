@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "Avançado",
     "playback": "Reprodução do metrônomo",
     "start": "Iniciar",
     "stop": "Parar",
-    "slower": "Diminuir 1 BPM",
-    "faster": "Aumentar 1 BPM",
+    "slower": "Diminuir {amount} BPM",
+    "faster": "Aumentar {amount} BPM",
     "bpmUnit": "BPM · {unit}",
     "audioError": "Não foi possível tocar o clique. Pressione Iniciar para tentar novamente.",
     "meter": "Fórmula de compasso",
     "custom": "Compasso personalizado",
+    "customShort": "Personalizar",
     "numerator": "Numerador",
     "denominator": "Denominador",
     "grouping": "Agrupamento",
@@ -31,13 +31,13 @@
       "dottedEighth": "colcheia pontuada"
     },
     "tapTitle": "Medir o andamento",
-    "tapHint": "Toque no ritmo da pulsação",
     "tapHintUnit": "Um toque por {unit}",
     "tap": "Tocar",
-    "applyTempo": "Aplicar andamento",
+    "latestTempo": "Último andamento",
+    "stableTempo": "Andamento estável",
+    "applyTempo": "Usar este andamento",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "Intervalos recentes em milissegundos, do mais antigo ao mais recente: {intervals}"
+    "tempoChart": "Últimos andamentos medidos em BPM, do mais antigo ao mais recente: {readings}"
   },
   "practiceScores": "Partituras de ensaio",
   "offlineAvailable": "Você pode abrir aqui as partituras preparadas para uso offline.",

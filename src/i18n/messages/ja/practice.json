@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "詳細",
     "playback": "メトロノーム再生",
     "start": "開始",
     "stop": "停止",
-    "slower": "1 BPM 遅くする",
-    "faster": "1 BPM 速くする",
+    "slower": "{amount} BPM 遅くする",
+    "faster": "{amount} BPM 速くする",
     "bpmUnit": "BPM · {unit}",
     "audioError": "クリック音を再生できません。もう一度「開始」を押してください。",
     "meter": "拍子",
     "custom": "カスタム拍子",
+    "customShort": "カスタム",
     "numerator": "分子",
     "denominator": "分母",
     "grouping": "グループ分け",
@@ -31,13 +31,13 @@
       "dottedEighth": "付点 8 分音符"
     },
     "tapTitle": "タップテンポ",
-    "tapHint": "拍に合わせてタップ",
     "tapHintUnit": "{unit}ごとにタップ",
     "tap": "タップ",
-    "applyTempo": "テンポを適用",
+    "latestTempo": "直近のテンポ",
+    "stableTempo": "安定したテンポ",
+    "applyTempo": "このテンポを使う",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "最近のタップ間隔（ミリ秒）、古い順：{intervals}"
+    "tempoChart": "直近のタップテンポ（BPM）、古い順：{readings}"
   },
   "practiceScores": "練習用楽譜",
   "offlineAvailable": "オフライン用に準備済みの練習用楽譜をここから開けます。",

@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "Erweitert",
     "playback": "Metronomwiedergabe",
     "start": "Starten",
     "stop": "Stoppen",
-    "slower": "Um 1 BPM langsamer",
-    "faster": "Um 1 BPM schneller",
+    "slower": "Um {amount} BPM langsamer",
+    "faster": "Um {amount} BPM schneller",
     "bpmUnit": "BPM · {unit}",
     "audioError": "Der Klick konnte nicht abgespielt werden. Drücke erneut auf Starten.",
     "meter": "Taktart",
     "custom": "Eigene Taktart",
+    "customShort": "Eigene",
     "numerator": "Zähler",
     "denominator": "Nenner",
     "grouping": "Gruppierung",
@@ -31,13 +31,13 @@
       "dottedEighth": "Punktierte Achtelnote"
     },
     "tapTitle": "Tempo tippen",
-    "tapHint": "Tippe im Takt",
     "tapHintUnit": "Einmal pro {unit} tippen",
     "tap": "Tippen",
-    "applyTempo": "Tempo übernehmen",
+    "latestTempo": "Letztes Tempo",
+    "stableTempo": "Stabiles Tempo",
+    "applyTempo": "Dieses Tempo verwenden",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "Letzte Tippabstände in Millisekunden, ältester zuerst: {intervals}"
+    "tempoChart": "Letzte gemessene Tempi in BPM, vom ältesten zum neuesten: {readings}"
   },
   "practiceScores": "Übungspartituren",
   "offlineAvailable": "Bereits für die Offline-Nutzung vorbereitete Übungspartituren lassen sich hier öffnen.",

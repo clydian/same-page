@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "Avanzate",
     "playback": "Riproduzione del metronomo",
     "start": "Avvia",
     "stop": "Ferma",
-    "slower": "Rallenta di 1 BPM",
-    "faster": "Accelera di 1 BPM",
+    "slower": "Rallenta di {amount} BPM",
+    "faster": "Accelera di {amount} BPM",
     "bpmUnit": "BPM · {unit}",
     "audioError": "Impossibile riprodurre il clic. Premi di nuovo Avvia.",
     "meter": "Indicazione di tempo",
     "custom": "Indicazione personalizzata",
+    "customShort": "Personalizza",
     "numerator": "Numeratore",
     "denominator": "Denominatore",
     "grouping": "Raggruppamento",
@@ -31,13 +31,13 @@
       "dottedEighth": "croma puntata"
     },
     "tapTitle": "Misura il tempo",
-    "tapHint": "Tocca a ritmo",
     "tapHintUnit": "Tocca una volta per ogni {unit}",
     "tap": "Tocca",
-    "applyTempo": "Applica tempo",
+    "latestTempo": "Ultimo tempo",
+    "stableTempo": "Tempo stabile",
+    "applyTempo": "Usa questo tempo",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "Intervalli recenti in millisecondi, dal meno recente: {intervals}"
+    "tempoChart": "Ultimi tempi misurati in BPM, dal meno recente: {readings}"
   },
   "practiceScores": "Partiture di prova",
   "offlineAvailable": "Qui puoi aprire le partiture già preparate per l’uso offline.",

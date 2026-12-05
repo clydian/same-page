@@ -34,20 +34,23 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   const entry = page.getByRole('link', { name: '节拍器', exact: true });
   await entry.tap();
 
-  const advanced = page.getByRole('button', { name: '进阶', exact: true });
   const tapOption = page.getByRole('button', { name: '敲击测速', exact: true });
   const custom = page.getByRole('button', { name: '自定义拍号', exact: true });
   const subdivision = page.getByRole('button', { name: '分拍', exact: true });
   const bpm = page.getByRole('textbox', { name: 'BPM', exact: true });
-  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
-  await expect(tapOption).toHaveCount(0);
-  await expect(custom).toHaveCount(0);
-  await expect(subdivision).toHaveCount(0);
+  await expect(page.getByRole('group', { name: '拍号', exact: true }).getByRole('button', { name: '自定义拍号' })).toBeVisible();
+  await expect(custom).toHaveAttribute('aria-expanded', 'false');
+  await expect(subdivision).toHaveAttribute('aria-expanded', 'false');
+  await expect(tapOption).toBeVisible();
   await expect(bpm).toHaveValue('120');
   assert.deepEqual(await page.evaluate(() => window.clickStarts), []);
   await bpm.fill('96');
   await bpm.press('Enter');
   await page.getByRole('button', { name: '加快 1 BPM' }).tap();
+  await expect(bpm).toHaveValue('97');
+  await page.getByRole('button', { name: '加快 10 BPM' }).tap();
+  await expect(bpm).toHaveValue('107');
+  await page.getByRole('button', { name: '减慢 10 BPM' }).tap();
   await expect(bpm).toHaveValue('97');
   await bpm.fill('120');
   await bpm.press('Enter');
@@ -62,7 +65,7 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await page.getByRole('button', { name: '6/8', exact: true }).tap();
   await expect(bpm).toHaveAccessibleDescription('BPM · 附点四分音符');
   await expect(page.locator('.metronome-pulse')).toHaveCount(2);
-  await advanced.tap();
+  await subdivision.tap();
   await page.getByRole('button', { name: '三分', exact: true }).tap();
   await expect(page.locator('.metronome-pulse-parts i')).toHaveCount(6);
   await page.evaluate(() => {
@@ -86,42 +89,63 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await page.getByRole('button', { name: '按谱面细分' }).tap();
   await expect(page.locator('.metronome-pulse-parts i')).toHaveCount(7);
   await page.getByRole('button', { name: '4/4', exact: true }).tap();
-  await expect(advanced).toHaveAttribute('aria-expanded', 'false');
-  await expect(custom).toHaveCount(0);
+  await expect(subdivision).toHaveAttribute('aria-expanded', 'false');
+  await expect(custom).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.metronome-pulse')).toHaveCount(4);
 
-  await advanced.tap();
+  await start.tap();
+  await expect(stop).toBeVisible();
   await tapOption.tap();
-  await expect(page.getByRole('button', { name: '按谱面细分' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '敲击测速', exact: true })).toBeVisible();
+  await expect(bpm).toHaveCount(0);
+  await expect(stop).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.lastContext.state)).toBe('closed');
+
   const tap = page.getByRole('button', { name: '敲击', exact: true });
-  const apply = page.getByRole('button', { name: '应用速度' });
-  await expect(apply).toBeDisabled();
-  await tap.focus();
+  const apply = page.getByRole('button', { name: '使用这个速度' });
+  const latest = page.locator('[data-tap-reading="latest"]');
+  const stable = page.locator('[data-tap-reading="stable"]');
+  await expect(tap).toBeFocused();
   await tap.press('Space');
   await expect(tap.locator('.metronome-tap-count')).toHaveText('1');
-  await page.reload();
-  await start.tap();
-  await advanced.tap();
+  await expect(latest).toHaveText('—');
+  await tap.press('Escape');
+  await expect(tapOption).toBeFocused();
+  await expect(bpm).toHaveValue('120');
+
   await tapOption.tap();
-  await tap.scrollIntoViewIfNeeded();
   const tapBefore = await tap.boundingBox();
   // Send deterministic intervals through the same button handler as touch and keyboard.
-  await tap.evaluate(button => {
-    let timestamp = 100;
-    for (const interval of [0, 600, 600, 600, 1200, 300, 300, 600]) {
+  const sendIntervals = gaps => tap.evaluate((button, intervals) => {
+    let timestamp = Number(button.dataset.testTime ?? 100);
+    for (const interval of intervals) {
       timestamp += interval;
       const event = new MouseEvent('click', { bubbles: true });
       Object.defineProperty(event, 'timeStamp', { value: timestamp });
       button.dispatchEvent(event);
     }
-  });
-  await expect(page.getByRole('status').filter({ hasText: '100 BPM' })).toBeVisible();
-  await expect(page.getByRole('img', { name: /600, 600, 600, 1200, 300, 300, 600/ })).toBeVisible();
+    button.dataset.testTime = String(timestamp);
+  }, gaps);
+  await sendIntervals([0, 600]);
+  await expect(latest).toHaveText('100 BPM');
+  await expect(stable).toHaveText('—');
+  await expect(apply).toBeDisabled();
+  await sendIntervals([600, 600]);
+  await expect(stable).toHaveText('100 BPM');
+  await sendIntervals([1200]);
+  await expect(latest).toHaveText('50 BPM');
+  await expect(stable).toHaveText('100 BPM');
+  await sendIntervals([300, 300]);
+  await expect(latest).toHaveText('200 BPM');
+  await expect(stable).toHaveText('100 BPM');
+  await expect(page.getByRole('img', { name: /100, 100, 100, 50, 200, 200/ })).toBeVisible();
   assert.deepEqual(await tap.boundingBox(), tapBefore, 'the plot must not move the active touch target');
-  await expect(bpm).toHaveValue('120');
   await apply.tap();
   await expect(bpm).toHaveValue('100');
-  await expect(stop).toBeVisible();
+  await expect(start).toBeVisible();
+  await expect(tapOption).toBeFocused();
+  await start.tap();
+  await expect(page.locator('.metronome-pulse[data-active]')).toHaveCount(1);
   await page.getByRole('button', { name: '返回' }).tap();
   await expect(entry).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.lastContext.state)).toBe('closed');

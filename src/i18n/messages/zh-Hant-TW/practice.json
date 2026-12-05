@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "進階",
     "playback": "節拍播放",
     "start": "開始",
     "stop": "停止",
-    "slower": "減慢 1 BPM",
-    "faster": "加快 1 BPM",
+    "slower": "減慢 {amount} BPM",
+    "faster": "加快 {amount} BPM",
     "bpmUnit": "BPM · {unit}",
     "audioError": "無法播放節拍。請再次點擊開始。",
     "meter": "拍號",
     "custom": "自訂拍號",
+    "customShort": "自訂",
     "numerator": "分子",
     "denominator": "分母",
     "grouping": "分組",
@@ -31,13 +31,13 @@
       "dottedEighth": "附點八分音符"
     },
     "tapTitle": "敲擊測速",
-    "tapHint": "跟著節奏敲擊",
     "tapHintUnit": "每個{unit}敲一下",
     "tap": "敲擊",
-    "applyTempo": "套用速度",
+    "latestTempo": "最新速度",
+    "stableTempo": "穩定速度",
+    "applyTempo": "使用這個速度",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "最近的敲擊間隔（毫秒），從早到晚：{intervals}"
+    "tempoChart": "最近的實測速度（BPM），由早到晚：{readings}"
   },
   "practiceScores": "練習譜",
   "offlineAvailable": "已完成離線準備的練習譜可直接開啟。",

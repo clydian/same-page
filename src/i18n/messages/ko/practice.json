@@ -1,15 +1,15 @@
 {
   "standaloneMetronome": {
-    "advanced": "고급",
     "playback": "메트로놈 재생",
     "start": "시작",
     "stop": "정지",
-    "slower": "1 BPM 느리게",
-    "faster": "1 BPM 빠르게",
+    "slower": "{amount} BPM 느리게",
+    "faster": "{amount} BPM 빠르게",
     "bpmUnit": "BPM · {unit}",
     "audioError": "클릭음을 재생할 수 없습니다. 시작을 다시 누르세요.",
     "meter": "박자표",
     "custom": "사용자 지정 박자표",
+    "customShort": "사용자 지정",
     "numerator": "분자",
     "denominator": "분모",
     "grouping": "박자 묶음",
@@ -31,13 +31,13 @@
       "dottedEighth": "점8분음표"
     },
     "tapTitle": "탭 템포",
-    "tapHint": "박자에 맞춰 탭하세요",
     "tapHintUnit": "{unit}마다 한 번씩 탭하세요",
     "tap": "탭",
-    "applyTempo": "템포 적용",
+    "latestTempo": "최근 템포",
+    "stableTempo": "안정된 템포",
+    "applyTempo": "이 템포 사용",
     "tapBpm": "{bpm} BPM",
-    "tapMillis": "{ms} ms",
-    "intervalChart": "최근 탭 간격(밀리초), 오래된 순서: {intervals}"
+    "tempoChart": "최근 측정한 템포(BPM), 오래된 순서: {readings}"
   },
   "practiceScores": "연습 악보",
   "offlineAvailable": "오프라인 사용을 위해 준비된 연습 악보를 여기서 열 수 있습니다.",
