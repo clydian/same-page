@@ -84,7 +84,8 @@ function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {
   const available = membership.rows.filter(row => !row.unavailable);
   const target = missingLastDrive ? null : available.find(row => row.choir.id === lastDrive) ?? (available.length === 1 ? available[0] : null);
   const openHome = location.state?.workspaceHome === true;
-  if (target && !admissionOpen) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}`} replace />;
+  // Back can retire the last confirmed drive before the new one finishes opening.
+  if (target && !admissionOpen && location.state?.chooseDrive !== true) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}`} replace />;
   return <section className="drive-entry-chooser" aria-labelledby="drive-entry-title">
     <h1 id="drive-entry-title">{t("drive.choose")}</h1>
     <p className="drive-entry-copy">{t("drive.chooseHint")}</p>
