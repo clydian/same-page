@@ -4,7 +4,7 @@
   /* Keep larger labels below the same upper edge to leave room for beams. */
   transform: translateY(max(-100%, calc(-1 * var(--solfege-base-size, 9px))));
   color: #07875b;
-  font: 700 calc(var(--solfege-base-size, 9px) * var(--solfege-size, 1))/1 ui-serif,Georgia,"Songti SC",serif;
+  font: 700 min(var(--solfege-max-size, 100px), calc(var(--solfege-base-size, 9px) * var(--solfege-size, 1)))/1 ui-serif,Georgia,"Songti SC",serif;
   white-space: nowrap;
   text-shadow: -1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;
 }
