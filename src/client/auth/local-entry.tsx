@@ -1,5 +1,4 @@
 import { useMessages } from "../../i18n";
-import "./local-entry.css";
 import { Link } from "react-router-dom";
 import type { ApplicationIdentity } from "./application-identity";
 

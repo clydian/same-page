@@ -1,30 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { CreateDrive } from "./create-drive";
 import { PurgeDialog } from "./purge-dialog";
 import { TrashContents } from "../score-library/trash-contents";
 afterEach(() => vi.unstubAllGlobals());
-it("creates a drive with the verified identity fence and enters the returned drive", async () => {
-  const fetch = vi.fn().mockResolvedValue(Response.json({ choirId: "new-drive" }, { status: 201 }));
-  vi.stubGlobal("fetch",fetch);
-  render(<MemoryRouter><Routes><Route path="/" element={<CreateDrive userId="user" />} /><Route path="/choirs/new-drive" element={<h1>新云盘</h1>} /></Routes></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button",{name:"创建云盘"}));
-  fireEvent.change(screen.getByLabelText("云盘名称"),{target:{value:"排练"}});
-  fireEvent.change(screen.getByLabelText("你在云盘内的显示名"),{target:{value:"指挥"}});
-  fireEvent.click(screen.getByRole("button",{name:"免费创建"}));
-  expect(await screen.findByRole("heading",{name:"新云盘"})).toBeVisible();
-  expect(fetch).toHaveBeenCalledWith("/api/choirs",expect.objectContaining({body:JSON.stringify({name:"排练",displayName:"指挥"}),headers:expect.objectContaining({"x-same-page-owner-user-id":"user"})}));
-});
-it("explains a full global trial allocation without blocking joining elsewhere", async () => {
-  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({error:"free_drive_limit_reached"},{status:409})));
-  render(<MemoryRouter><CreateDrive userId="user" /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button",{name:"创建云盘"}));
-  fireEvent.change(screen.getByLabelText("云盘名称"),{target:{value:"排练"}});
-  fireEvent.change(screen.getByLabelText("你在云盘内的显示名"),{target:{value:"指挥"}});
-  fireEvent.click(screen.getByRole("button",{name:"免费创建"}));
-  expect(await screen.findByRole("alert")).toHaveTextContent("你仍可以加入其他云盘");
-});
 it("requires the current drive name and explicit confirmation before destructive submission", async () => {
   const fetch = vi.fn().mockResolvedValue(new Response(null,{status:204}));const done=vi.fn();
   vi.stubGlobal("fetch",fetch);

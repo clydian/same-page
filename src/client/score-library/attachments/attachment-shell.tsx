@@ -5,11 +5,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { useExitLayer } from "../../navigation/navigation-context";
 import { useUnsavedChangesGuard } from "../../settings/use-unsaved-changes";
 import { FeedbackMessage } from "../../components/feedback-message";
-import { LoadingStatus } from "../../components/loading-status";
 import { useFeedbackMessage } from "../../components/use-feedback-message";
-import { scoreDisplayName } from "../../../shared/score-display-name";
-import type { AttachmentSelection } from "./attachment-list";
-import { attachmentActionTitle } from "./attachment-presentation";
 import "./attachments.css";
 
 export function AttachmentShell({ title, subtitle, wide = false, document = false, picker = false, dirty = false, busy = false, save = async () => false, discard = () => {}, blocked = false, message = null, onClose, onBack, children }: {
@@ -46,14 +42,4 @@ export function AttachmentConnectionFeedback({ writable }: { writable: boolean }
     else setMessage(t("attachmentConnectionHasNotBeen"), { duration: 5000 });
   }, [writable, dismiss, setMessage, t]);
   return <FeedbackMessage feedback={feedback} closeLabel={t("attachmentCloseFeedback")} />;
-}
-
-export function AttachmentLoading({ selection, onClose }: { selection: AttachmentSelection; onClose: () => void }) {
-  const t = useMessages("library");
-  const document = selection.action === "markdown" || (selection.action === "open" && selection.attachment?.kind === "markdown");
-  const pdf = selection.action === "open" && selection.attachment?.kind === "pdf";
-  return <AttachmentShell title={attachmentActionTitle(selection.action, selection.attachment)} subtitle={scoreDisplayName(selection.score.fileName)}
-    wide={document || pdf} document={document} picker={selection.action === "add"} onClose={onClose}>
-    <LoadingStatus className={pdf ? "attachment-pdf" : ""}>{t("attachmentShellOpeningAttachment")}</LoadingStatus>
-  </AttachmentShell>;
 }
