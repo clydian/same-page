@@ -63,12 +63,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.getByRole("link", { name: "云盘内身份", exact: true }).click();
       await page.getByRole("button", { name: "修改显示名", exact: true }).click();
       const input = page.getByRole("textbox", { name: "我在此云盘的显示名", exact: true });
-      await input.fill("尚未保存的排练名字");
+      const draft = "尚未保存的排练名字";
+      await input.fill(draft);
+      await expect(input).toHaveValue(draft);
       await input.evaluate(element => { element.dataset.continuityObserved = "true"; });
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
       await expect(page.getByRole("button", { name: "保存", exact: true })).toBeDisabled();
-      await expect(input).toHaveValue("尚未保存的排练名字");
+      await expect(input).toHaveValue(draft);
       await expect(input).toHaveAttribute("data-continuity-observed", "true");
       await page.screenshot({ path: `${evidence}/paused-display-name.png` });
       await page.getByRole("dialog").locator(".dialog-actions").getByRole("button", { name: "取消", exact: true }).click();

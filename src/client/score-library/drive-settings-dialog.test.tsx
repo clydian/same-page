@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { observeNavigationSession } from "../settings/navigation-events";
 import { DriveSettingsDialog } from "./drive-settings-dialog";
@@ -16,8 +17,15 @@ it("retains the draft after a revision conflict and requires a deliberate resave
   }));
   const onSaved = vi.fn(async () => {});
   const onClose = vi.fn();
-  render(<DriveSettingsDialog choirId="drive" userId="reader" field="display-name" onSaved={onSaved} onClose={onClose} />);
+  let firstEditableValue: string | undefined;
+  render(<Profiler id="drive-settings" onRender={() => {
+    const input = document.querySelector<HTMLInputElement>('[role="dialog"] input:enabled');
+    if (input) firstEditableValue ??= input.value;
+  }}>
+    <DriveSettingsDialog choirId="drive" userId="reader" field="display-name" onSaved={onSaved} onClose={onClose} />
+  </Profiler>);
   const input = await screen.findByDisplayValue("旧名");
+  expect(firstEditableValue).toBe("旧名");
   fireEvent.change(input, { target: { value: "我的新名" } });
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   await screen.findByText(/其他设备的新名/);
