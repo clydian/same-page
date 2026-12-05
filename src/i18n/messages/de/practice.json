@@ -108,6 +108,7 @@
   "countInAfterSeek": "Einen Takt nach dem Springen einzählen",
   "countInHelp": "Zählt nach dem Springen einen Takt im Zielmetrum ein. Beim Fortsetzen oder Wiederholen einer Schleife wird nicht eingezählt.",
   "scaleDegrees": "Tonstufen",
+  "scaleDegreeSize": "Größe der Stufenziffern",
   "scaleDegreesHelp": "Zeigt die Tonstufen der aktuellen Tonart an. Audio und Mischung bleiben gleich. Alle oder eine Stimme auswählen.",
   "annotationRange": "Anzeigen für",
   "allParts": "Alle Stimmen",

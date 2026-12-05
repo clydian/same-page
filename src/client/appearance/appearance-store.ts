@@ -7,10 +7,12 @@ export type AppearancePreferences = {
   invertAnnotations: boolean;
   /** Native lyric font units; standard remains 16 for older saved preferences. */
   lyricSize?: number;
+  solfegeSize?: number;
 };
+export const solfegeSizeRange = { minValue: .8, maxValue: 1.4, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
   interfaceTheme: "system", lightPaper: "original", darkPaper: "soft", invertAnnotations: false,
-  lyricSize: 16,
+  lyricSize: 16, solfegeSize: 1,
 };
 const prefix = "same-page:appearance:";
 export const appearanceOwnerKey = "same-page:appearance-owner";
@@ -29,6 +31,8 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
       lightPaper: paper(value.lightPaper, "original"), darkPaper: paper(value.darkPaper, "soft"),
       invertAnnotations: value.invertAnnotations === true,
       lyricSize: typeof value.lyricSize === 'number' && Number.isFinite(value.lyricSize) && value.lyricSize >= 12 && value.lyricSize <= 18 ? Math.round(value.lyricSize * 2) / 2 : 16,
+      solfegeSize: typeof value.solfegeSize === 'number' && value.solfegeSize >= solfegeSizeRange.minValue && value.solfegeSize <= solfegeSizeRange.maxValue
+        ? Math.round(value.solfegeSize * 10) / 10 : 1,
     };
   } catch { return defaultAppearance; }
 }
