@@ -108,6 +108,7 @@
   "countInAfterSeek": "Décompte d’une mesure après un saut",
   "countInHelp": "Compte une mesure dans la métrique de destination après un saut. La reprise et le retour de boucle se font sans décompte.",
   "scaleDegrees": "Degrés de la gamme",
+  "scaleDegreeSize": "Taille des degrés de la gamme",
   "scaleDegreesHelp": "Affiche les degrés selon la tonalité actuelle. La lecture et le mixage sont conservés. Sélectionnez tous les pupitres ou un seul.",
   "annotationRange": "Afficher sur",
   "allParts": "Tous les pupitres",

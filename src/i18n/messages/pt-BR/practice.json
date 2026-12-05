@@ -108,6 +108,7 @@
   "countInAfterSeek": "Contagem de um compasso após um salto",
   "countInHelp": "Conta um compasso na fórmula de destino após um salto. Retomar a reprodução ou repetir um trecho não adiciona contagem.",
   "scaleDegrees": "Graus da escala",
+  "scaleDegreeSize": "Tamanho dos graus da escala",
   "scaleDegreesHelp": "Mostra os graus relativos à tonalidade atual. O áudio e a mixagem são mantidos. Selecione todas as vozes ou uma só.",
   "annotationRange": "Mostrar em",
   "allParts": "Todas as vozes",
