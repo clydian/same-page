@@ -25,7 +25,7 @@ export function useMonitorAppearance() {
   return [appearance, setAppearance] as const;
 }
 
-export function monitorColors(appearance: MonitorAppearance): CSSProperties | undefined {
+export function customMonitorColors(appearance: MonitorAppearance) {
   if (appearance.mode !== 'custom') return undefined;
   const { background, trace } = appearance;
   const channels = background.slice(1).match(/../g)?.map(hex => {
@@ -33,11 +33,12 @@ export function monitorColors(appearance: MonitorAppearance): CSSProperties | un
     return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
   }) ?? [0, 0, 0];
   const light = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722 > .179;
-  return {
+  const style = {
     '--pitch-plot-background': background,
     '--pitch-plot-ink': light ? '#000' : '#fff',
     '--pitch-plot-trace': trace,
     '--pitch-plot-chromatic-opacity': .15,
     '--pitch-plot-scale-opacity': .34,
   } as CSSProperties;
+  return { dark: !light, style };
 }

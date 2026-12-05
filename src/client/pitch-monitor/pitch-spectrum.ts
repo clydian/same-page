@@ -12,6 +12,23 @@ const waveHeaderBytes = 44;
 const silentDb = -100;
 const displayFloorDb = -62;
 const displayPeakDb = -18;
+const peakAlpha = 225;
+
+const lightStops = [[175, 190, 221], [122, 132, 179], [107, 94, 151], [136, 69, 108], [118, 42, 59]];
+const darkStops = [[34, 53, 89], [52, 71, 130], [86, 81, 159], [171, 92, 135], [236, 166, 95]];
+
+function spectrumPalette(stops: number[][]) {
+  const table = new Uint8ClampedArray(3 * (peakAlpha + 1));
+  for (let alpha = 0; alpha <= peakAlpha; alpha++) {
+    const position = Math.sqrt(alpha / peakAlpha) * (stops.length - 1);
+    const stop = Math.min(stops.length - 2, Math.floor(position));
+    for (let channel = 0; channel < 3; channel++) {
+      const from = stops[stop][channel], to = stops[stop + 1][channel];
+      table[3 * alpha + channel] = from + (to - from) * (position - stop);
+    }
+  }
+  return table;
+}
 
 export type SpectrumRecording = { blob: Blob; length: number; rate: number };
 
@@ -23,6 +40,8 @@ export function createPitchSpectrum(rate: number, seconds: number) {
   atlas.height = rows;
   const texture = atlas.getContext('2d');
   const column = texture?.createImageData(1, rows);
+  const lightPalette = spectrumPalette(lightStops), darkPalette = spectrumPalette(darkStops);
+  let palette = lightPalette;
 
   const fft = new FFT(windowSize);
   const transformed = new Float32Array(2 * windowSize);
@@ -37,6 +56,13 @@ export function createPitchSpectrum(rate: number, seconds: number) {
   let recording: SpectrumRecording | undefined;
   let cancel: (() => void) | undefined;
   let reading = false, stopped = false;
+
+  function paintColor(data: Uint8ClampedArray, offset: number) {
+    const color = 3 * data[offset + 3];
+    data[offset] = palette[color];
+    data[offset + 1] = palette[color + 1];
+    data[offset + 2] = palette[color + 2];
+  }
 
   function write(index: number) {
     if (!texture || !column) return;
@@ -53,10 +79,8 @@ export function createPitchSpectrum(rate: number, seconds: number) {
       // Resample levels onto the pitch axis before applying the display curve.
       const db = a + (b - a) * (bin - floor);
       const strength = Math.max(0, Math.min(1, (db - displayFloorDb) / (displayPeakDb - displayFloorDb)));
-      data[4 * y] = 62;
-      data[4 * y + 1] = 117;
-      data[4 * y + 2] = 145;
-      data[4 * y + 3] = 225 * strength * strength;
+      data[4 * y + 3] = peakAlpha * strength * strength;
+      paintColor(data, 4 * y);
     }
     const slot = index % columns;
     // Erase skipped time in the ring so even sparse history can be drawn in two blits.
@@ -138,9 +162,19 @@ export function createPitchSpectrum(rate: number, seconds: number) {
       cancel?.();
       stopped = true;
     },
-    draw(canvas: HTMLCanvasElement, right: number, center: number, span: number) {
+    draw(canvas: HTMLCanvasElement, right: number, center: number, span: number, dark: boolean) {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      const nextPalette = dark ? darkPalette : lightPalette;
+      if (palette !== nextPalette) {
+        palette = nextPalette;
+        if (texture && written >= 0) {
+          // Alpha retains intensity, so a theme change can recolor the existing history.
+          const pixels = texture.getImageData(0, 0, columns, rows);
+          for (let offset = 0; offset < pixels.data.length; offset += 4) paintColor(pixels.data, offset);
+          texture.putImageData(pixels, 0, 0);
+        }
+      }
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
       const left = (right - seconds) * rate / hop;

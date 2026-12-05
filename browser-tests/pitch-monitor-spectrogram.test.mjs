@@ -73,6 +73,14 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await page.waitForTimeout(180);
   assert.equal(await snapshot(), held);
   assert.equal(await columnCount(), heldCount);
+
+  await appearance.click();
+  await page.getByRole('radio', { name: '深色', exact: true }).check();
+  await closeAppearance();
+  await expect.poll(snapshot).not.toBe(held);
+  assert.equal(await hasSpectrum(), true);
+  assert.equal(await columnCount(), heldCount);
+
   await hold.click();
   await expect.poll(columnCount).toBeGreaterThan(heldCount);
 
