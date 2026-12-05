@@ -47,6 +47,23 @@ it("serializes consecutive writes and history operations before allowing complet
   expect(await editor.undo("personal")).toBe(false);
 });
 
+it("rolls back a partial group write, then retries and undoes the complete group", async () => {
+  await editor.persist(text("A", "a"));
+  await editor.persist(text("B", "b"));
+  const original = localDatabase.annotations.put.bind(localDatabase.annotations);
+  const write = vi.spyOn(localDatabase.annotations, "put").mockImplementation(record =>
+    record.id === "b" ? Dexie.Promise.reject(new Error("storage failed")) : original(record));
+  const read = async () => (await readScoreAnnotationState(workspace)).annotations.map(note =>
+    note.payload?.kind === "text" ? note.payload.text : null).sort();
+  expect(await editor.persistBatch([text("A edited", "a"), text("B edited", "b")])).toBe(false);
+  expect(await read()).toEqual(["A", "B"]);
+  write.mockRestore();
+  expect(await editor.retry()).toBe(true);
+  expect(await read()).toEqual(["A edited", "B edited"]);
+  expect(await editor.undo("personal")).toBe(true);
+  expect(await read()).toEqual(["A", "B"]);
+});
+
 it("retains failed redo and queued writes in order, advancing history only after retry succeeds", async () => {
   await editor.persist(text("A"));
   await editor.persist(text("B"));

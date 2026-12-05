@@ -456,5 +456,9 @@
   "moveNoteNeedsConnection": "移動には接続が必要です",
   "movingNote": "移動中…",
   "moveNoteFailed": "移動を確認できませんでした。接続して再試行してください。",
-  "movedNoteToLayer": "{name}に移動しました"
+  "movedNoteToLayer": "{name}に移動しました",
+  "alignTextBaselines": "文字のベースラインを揃える",
+  "mixedFontSizes": "文字サイズが混在",
+  "moveSelectedNotes": "選択した注釈を移動",
+  "selectedNotesCount": "{count} 件の注釈を選択中"
 }
