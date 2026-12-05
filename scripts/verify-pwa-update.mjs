@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-import { chromium, webkit } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
 import { observeInitialUpdateCheck, waitForInitialUpdateCheck } from "./pwa-update-readiness.mjs";
 
 const repositoryRoot = process.cwd();
@@ -277,16 +277,21 @@ async function verifyAnimationCaching(browser, origin) {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    const buttons = page.locator(".marketing-animation");
-    await buttons.first().waitFor();
-    assert.equal(await buttons.count(), 4);
-    await buttons.first().scrollIntoViewIfNeeded();
-    await waitForImage(page, 0, false);
+    const illustrations = page.locator("#feature-notes .home-demo--illustration");
+    const shared = illustrations.nth(0);
+    const personal = illustrations.nth(1);
+    const playControl = { name: /^播放演示：/ };
+    const playShared = shared.getByRole("button", playControl);
+    const playPersonal = personal.getByRole("button", playControl);
+    await playShared.waitFor();
+    assert.equal(await illustrations.count(), 4);
+    assert.equal(await illustrations.getByRole("button", playControl).count(), 4);
+    await shared.scrollIntoViewIfNeeded();
+    await waitForImage(shared, false);
     assert.equal(animationRequests.length, requestStart, "install and reduced motion must not fetch animations");
 
     // Entering the viewport with motion enabled loads exactly the viewed demo.
-    // Reduced-motion visibility already consumes the one-shot observer, so
-    // remount the home route to exercise its ordinary automatic playback.
+    // Remount the home route with motion enabled to exercise automatic playback.
     await page.getByRole("link", { name: "关于与更新", exact: true }).click();
     await page.getByRole("heading", { name: "关于合谱", exact: true }).waitFor();
     await page.setViewportSize({ width: 320, height: 640 });
@@ -303,31 +308,32 @@ async function verifyAnimationCaching(browser, origin) {
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await buttons.first().waitFor();
-    await buttons.first().scrollIntoViewIfNeeded();
-    await waitForImage(page, 0, true);
+    await shared.waitFor();
+    // Keep the next illustration below the viewport while the first plays.
+    await shared.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
+    await waitForImage(shared, true);
     await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 1);
     assert.equal(animationRequests.length, requestStart + 1, "only the visible animation should download");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await waitForImage(page, 0, false);
+    await waitForImage(shared, false);
 
     // Use a stopped source for WebKit, matching the offline PDF smoke contract.
     // Stop it in both engines; Chromium additionally uses its offline flag.
     await new Promise(resolve => server.close(resolve));
     sourceStopped = true;
     if (browser.browserType().name() === "chromium") await context.setOffline(true);
-    await buttons.first().click();
-    await waitForImage(page, 0, true);
+    await playShared.click();
+    await waitForImage(shared, true);
     assert.equal(animationRequests.length, requestStart + 1, "offline replay must use the runtime cache");
-    await waitForImage(page, 0, false);
+    await waitForImage(shared, false);
 
-    await buttons.nth(1).scrollIntoViewIfNeeded();
+    await personal.scrollIntoViewIfNeeded();
     const offlineFailure = page.waitForEvent("requestfailed", {
       predicate: request => request.url().includes("personal-layer-animation-"),
     });
-    await buttons.nth(1).click();
+    await playPersonal.click();
     await offlineFailure;
-    await waitForImage(page, 1, false);
+    await waitForImage(personal, false);
     assert.equal(await page.evaluate(async () => (await (await caches.open("same-page-home-animations")).keys()).length), 1);
 
     await context.setOffline(false);
@@ -335,12 +341,12 @@ async function verifyAnimationCaching(browser, origin) {
     sourceStopped = false;
     failAnimationRequests = true;
     const failedResponse = page.waitForResponse(response => response.url().includes("personal-layer-animation-") && response.status() === 503);
-    await buttons.nth(1).click();
+    await playPersonal.click();
     await failedResponse;
-    await waitForImage(page, 1, false);
+    await waitForImage(personal, false);
     failAnimationRequests = false;
-    await buttons.nth(1).click();
-    await waitForImage(page, 1, true);
+    await playPersonal.click();
+    await waitForImage(personal, true);
     await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 2);
     process.stdout.write(`Verified on-demand animation cache and static offline fallback (${browser.browserType().name()})\n`);
   } finally {
@@ -360,11 +366,11 @@ async function restartSource(origin) {
   });
 }
 
-async function waitForImage(page, index, animated) {
-  await page.waitForFunction(({ index, animated }) => {
-    const image = document.querySelectorAll(".marketing-animation img")[index];
-    return image?.src.startsWith("blob:") === animated && image.complete && image.naturalWidth > 0;
-  }, { index, animated });
+async function waitForImage(illustration, animated) {
+  const image = illustration.locator("img");
+  await expect.poll(() => image.evaluate((element, animated) => (
+    element.src.startsWith("blob:") === animated && element.complete && element.naturalWidth > 0
+  ), animated), { timeout: 30_000, message: animated ? "Animated WebP should load" : "Static WebP should load" }).toBe(true);
 }
 
 async function buildVersion(buildId, destination) {
