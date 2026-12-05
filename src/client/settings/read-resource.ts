@@ -78,7 +78,6 @@ export function revokeDriveReadResources(driveId: string) {
   for (const { identity, resource } of resources.values()) if (identity.driveId === driveId) resource.clear();
 }
 export function readResource<T>(key: DriveReadIdentity): T | null { return getReadResource<T>(key).getSnapshot().data; }
-export function rememberResource<T>(key: DriveReadIdentity, data: T) { getReadResource<T>(key).restore(data); }
 export function failedRead<T>(previous: ReadState<T>, error: unknown): ReadState<T> {
   const status = error instanceof SettingsRequestError ? error.status : null;
   const authority = status === 401 ? "signed-out" : status === 403 || status === 404 ? "revoked" : previous.authority;

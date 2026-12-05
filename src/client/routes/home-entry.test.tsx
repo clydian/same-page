@@ -341,24 +341,45 @@ it("joins from the drive page and can repeat admission to the current drive", as
   expect(vi.mocked(fetch).mock.calls.filter(([input, init]) => input === "/api/guest/session" && init?.method === "POST")).toHaveLength(2);
 });
 
-it("creates from the drive page and navigates only after its dialog closes", async () => {
-  const original = vi.mocked(fetch).getMockImplementation()!;
-  vi.mocked(fetch).mockImplementation((input, init) => input === "/api/choirs" && init?.method === "POST"
-    ? Promise.resolve(Response.json({ choirId: "new-drive" }, { status: 201 })) : original(input, init));
+async function openDriveCreation() {
   render(tree(["/choirs/one"]));
   await screen.findByRole("heading", { name: /^云盘 one/ });
-  fireEvent.click(await screen.findByRole("link", { name: "首页" }));
+  fireEvent.click(screen.getByRole("link", { name: "首页" }));
   await openDrivePicker();
   fireEvent.click(await screen.findByRole("button", { name: "创建云盘" }));
   expectPath("/choirs/one/drives");
   fireEvent.change(screen.getByLabelText("云盘名称"), { target: { value: "新云盘" } });
   fireEvent.change(screen.getByLabelText("你在云盘内的显示名"), { target: { value: "指挥" } });
   fireEvent.click(screen.getByRole("button", { name: "免费创建" }));
+}
+
+it("creates from the drive page with the current identity and navigates after closing", async () => {
+  const fetchDrive = vi.mocked(fetch);
+  const original = fetchDrive.getMockImplementation()!;
+  fetchDrive.mockImplementation((input, init) => input === "/api/choirs" && init?.method === "POST"
+    ? Promise.resolve(Response.json({ choirId: "new-drive" }, { status: 201 })) : original(input, init));
+  await openDriveCreation();
   await screen.findByRole("heading", { name: "云盘 new-drive" });
   expectPath("/choirs/new-drive");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(fetchDrive).toHaveBeenCalledWith("/api/choirs", expect.objectContaining({
+    method: "POST",
+    body: JSON.stringify({ name: "新云盘", displayName: "指挥" }),
+    headers: expect.objectContaining({ "x-same-page-owner-user-id": "user-a" }),
+  }));
 });
 
+it("keeps joining available when the trial allocation is full", async () => {
+  const fetchDrive = vi.mocked(fetch);
+  const original = fetchDrive.getMockImplementation()!;
+  fetchDrive.mockImplementation((input, init) => input === "/api/choirs" && init?.method === "POST"
+    ? Promise.resolve(Response.json({ error: "free_drive_limit_reached" }, { status: 409 })) : original(input, init));
+  await openDriveCreation();
+  expect(await screen.findByRole("alert")).toHaveTextContent("你仍可以加入其他云盘");
+  expectPath("/choirs/one/drives");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(await screen.findByRole("button", { name: "加入新云盘" })).toBeEnabled();
+});
 
 it("keeps the active guest credential when cancelling an untouched inline invitation", async () => {
   session(null);

@@ -119,14 +119,43 @@ it("shares drafts and revision checks across member and permission views", async
   await waitFor(() => expect(writes).toEqual([{ expectedRevision: 1, operations: { operations: ["uploadFiles"], sharedLayers: ["S"] }, management: emptyPermissions() }]));
 });
 
-it("explains an out-of-scope permission to a delegated manager without offering an empty save", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json(overview) : url.endsWith("/permission-layers") ? Response.json({ layers: [] }) : Response.json({ ...state, capabilities: effectiveCapabilities(false, emptyPermissions(), { operations: ["uploadFiles"], sharedLayers: [] }) })));
+it("limits a delegated manager in both permission views", async () => {
+  const capabilities = effectiveCapabilities(false, emptyPermissions(), { operations: ["uploadFiles"], sharedLayers: [] });
+  const driveOwner = { ...member, id: "drive-owner", displayName: "团长", isOwner: 1 };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json({ ...overview, capabilities })
+    : url.endsWith("/permission-layers") ? Response.json({ layers: [] })
+    : Response.json({ capabilities, actorId: "owner", memberships: [member, driveOwner] })));
   render(page());
-  await screen.findByRole("heading", { name: "小花" });
+  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(screen.getByText("编辑权限"));
+  expect(screen.getByRole("checkbox", { name: "上传文件：可以操作" })).toBeVisible();
+  expect(screen.queryByRole("checkbox", { name: /可以授权他人|修改文件/ })).not.toBeInTheDocument();
+  const ownerHeading = screen.getByRole("heading", { name: "团长" });
+  fireEvent.click(ownerHeading);
+  expect(within(ownerHeading.closest("details")!).queryByText("编辑权限")).not.toBeInTheDocument();
+
   fireEvent.click(screen.getByRole("radio", { name: "按权限" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "modifyFiles" } });
   expect(screen.getByText(/这项权限不在你的授权管理范围内/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
+});
+
+it("keeps membership unchanged when removal is cancelled", async () => {
+  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async url => {
+    if (url.endsWith("/management")) return Response.json(overview);
+    if (url.endsWith("/permission-layers")) return Response.json({ layers: [] });
+    if (url.endsWith("/permission-changes")) return Response.json({ changes: [] });
+    return Response.json(state);
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(page());
+  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(screen.getByText("成员操作"));
+  fireEvent.click(screen.getByRole("button", { name: "移除 小花" }));
+  const dialog = await screen.findByRole("dialog", { name: "移除成员" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+  await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
 });
 
 it("shows nonmember feature guidance without requesting the member list", async () => {

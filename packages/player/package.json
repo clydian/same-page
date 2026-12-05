@@ -37,10 +37,6 @@
       "types": "./dist/timbre-profile.d.ts",
       "import": "./dist/timbre-profile.js"
     },
-    "./practice-mix": {
-      "types": "./dist/practice-mix.d.ts",
-      "import": "./dist/practice-mix.js"
-    },
     "./playback-measures": {
       "types": "./dist/playback-measures.d.ts",
       "import": "./dist/playback-measures.js"
@@ -56,10 +52,6 @@
     "./solfege-degree": {
       "types": "./dist/solfege-degree.d.ts",
       "import": "./dist/solfege-degree.js"
-    },
-    "./musicxml-major-validation": {
-      "types": "./dist/musicxml-major-validation.d.ts",
-      "import": "./dist/musicxml-major-validation.js"
     }
   },
   "dependencies": {

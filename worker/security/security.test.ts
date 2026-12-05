@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { joinCodeSchema } from "../../src/shared/choirs";
 
 import {
   createGuestSessionToken,
@@ -7,7 +8,6 @@ import {
 import {
   generateJoinCode,
   JOIN_CODE_ALPHABET,
-  normalizeJoinCode,
 } from "./join-code";
 
 describe("invite credentials", () => {
@@ -19,8 +19,8 @@ describe("invite credentials", () => {
     });
 
     expect(code).toBe("ABCD6789");
-    expect(normalizeJoinCode(` ${code.toLowerCase()} `)).toBe(code);
-    expect(normalizeJoinCode("O0I1ABCD")).toBeNull();
+    expect(joinCodeSchema.parse(` ${code.toLowerCase()} `)).toBe(code);
+    expect(joinCodeSchema.safeParse("O0I1ABCD").success).toBe(false);
   });
 
   it("rejects tampered and expired guest sessions", async () => {

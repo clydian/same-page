@@ -1,11 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { MembershipList } from './membership-list';
+import { MembershipDirectoryList } from './membership-list';
+import { useMembershipDirectory } from './use-membership-directory';
 import { observeNavigationResponse } from '../settings/navigation-events';
 import { localDatabase } from '../platform/local-database';
 import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey } from '../platform/local-workspace';
 import { effectiveCapabilities, emptyPermissions } from '../../shared/drive-permissions';
+
+function CurrentDriveDirectory() {
+  const membership = useMembershipDirectory('singer', false);
+  return <MembershipDirectoryList membership={membership} currentChoirId="a" />;
+}
 
 async function setup() {
   await localDatabase.open();
@@ -16,19 +22,15 @@ async function setup() {
   let finish!: (r: Response) => void;
   const fetch = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
   vi.stubGlobal('fetch', fetch);
-  render(<MemoryRouter><MembershipList userId='singer' currentChoirId='a' /></MemoryRouter>);
+  render(<MemoryRouter><CurrentDriveDirectory /></MemoryRouter>);
   await screen.findByRole('link', { name: /^爱情/ });
   await waitFor(() => expect(finish).toBeDefined());
   return { finish, fetch };
 }
 
-it('cached ownership label is visible before cloud response', async () => {
-  await setup();
-  expect(screen.getByRole('link', { name: /PPOE.*拥有者/ })).toBeInTheDocument();
-});
-
-it('pending cloud response does not change the row at the first click position', async () => {
+it('shows cached ownership and keeps the row order when cloud permissions arrive', async () => {
   const { finish } = await setup();
+  expect(screen.getByRole('link', { name: /PPOE.*拥有者/ })).toBeInTheDocument();
   const initial = screen.getAllByRole('link').map(row => row.getAttribute('href'));
   await act(async () => finish(Response.json({ memberships: [
     { id: 'member-b', displayName: '歌者', isOwner: false, choir: { id: 'b', name: 'PPOE', guestAdmissionMode: 'invite' } },
@@ -46,7 +48,7 @@ it('reopening picker reuses recently confirmed roles without another cloud read'
   expect(await screen.findByRole('link', { name: /PPOE.*成员/ })).toBeInTheDocument();
   // Navigating away unmounts the directory.
   cleanup();
-  render(<MemoryRouter><MembershipList userId='singer' currentChoirId='a' /></MemoryRouter>);
+  render(<MemoryRouter><CurrentDriveDirectory /></MemoryRouter>);
   await screen.findByRole('link', { name: /PPOE.*成员/ });
   expect(screen.getByRole('link', { name: /PPOE.*成员/ })).toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
@@ -60,7 +62,7 @@ it('keeps a revoked cached drive disabled when reopening while the next read is 
   ] })));
   cleanup();
   act(() => observeNavigationResponse('/api/choirs/a/bootstrap', undefined, new Response(null, { status: 403 })));
-  render(<MemoryRouter><MembershipList userId='singer' currentChoirId='a' /></MemoryRouter>);
+  render(<MemoryRouter><CurrentDriveDirectory /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: /爱情.*已不可用/ })).toHaveAttribute('aria-disabled', 'true');
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   expect(screen.getByRole('link', { name: /爱情.*已不可用/ })).not.toHaveAttribute('href');

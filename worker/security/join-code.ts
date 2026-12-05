@@ -1,7 +1,7 @@
 import { encodeBase64Url, signHmac } from "./crypto";
 
 export const JOIN_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const JOIN_CODE_LENGTH = 8;
+const JOIN_CODE_LENGTH = 8;
 
 export function generateJoinCode(
   getRandomValues: (array: Uint8Array) => Uint8Array = (array) =>
@@ -12,17 +12,6 @@ export function generateJoinCode(
     random,
     (value) => JOIN_CODE_ALPHABET[value & (JOIN_CODE_ALPHABET.length - 1)],
   ).join("");
-}
-
-export function normalizeJoinCode(value: string): string | null {
-  const normalized = value.trim().toUpperCase();
-  if (
-    normalized.length !== JOIN_CODE_LENGTH ||
-    [...normalized].some((character) => !JOIN_CODE_ALPHABET.includes(character))
-  ) {
-    return null;
-  }
-  return normalized;
 }
 
 export async function hashJoinCode(
