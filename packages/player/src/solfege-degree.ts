@@ -134,9 +134,9 @@ export function createSolfegeOverlay(document: Document, heads: Iterable<renderi
   const overlay = document.createElement('div');
   overlay.className = 'solfege-overlay';
   overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.setProperty('--solfege-base-size', `${Math.max(5, 11.25 * scale)}px`);
   const seen = new Set<string>();
   const gap = 2 * scale / .8;
-  const fontSize = `${Math.max(5, 11.25 * scale)}px`;
   for (const { note, noteHeadBounds: head } of heads) {
     if (!note.isVisible || note.isPercussion || note.isDead) continue;
     const degree = solfegeDegreeLabel(note.displayValue, note.beat.voice.bar.keySignature, note.accidentalMode);
@@ -146,7 +146,6 @@ export function createSolfegeOverlay(document: Document, heads: Iterable<renderi
     const label = document.createElement('span');
     label.className = 'solfege-degree-label';
     label.textContent = degree;
-    label.style.fontSize = fontSize;
     label.style.left = `${head.x + head.w + gap}px`;
     label.style.top = `${head.y - gap}px`;
     overlay.append(label);

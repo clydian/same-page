@@ -108,6 +108,7 @@
   "countInAfterSeek": "跳轉後預備一小節",
   "countInHelp": "跳轉後依目標小節的拍號預備一小節；繼續播放或循環銜接時不加預備拍。",
   "scaleDegrees": "首調音級數字",
+  "scaleDegreeSize": "首調數字字級",
   "scaleDegreesHelp": "依目前調號標示音級數字，保留聲音和混音設定。可選擇全部或指定聲部。",
   "annotationRange": "標示範圍",
   "allParts": "全部聲部",

@@ -108,6 +108,7 @@
   "countInAfterSeek": "跳转后预备一小节",
   "countInHelp": "跳转后按目标小节的拍号预备一小节；普通暂停继续和循环衔接不加预备拍。",
   "scaleDegrees": "首调数字",
+  "scaleDegreeSize": "首调数字字号",
   "scaleDegreesHelp": "按当前调号标注首调数字，不改变声音或混音。可选择全部声部或指定声部。",
   "annotationRange": "标注范围",
   "allParts": "全部声部",

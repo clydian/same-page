@@ -108,6 +108,7 @@
   "countInAfterSeek": "One-measure count-in after seeking",
   "countInHelp": "Count in for one measure in the destination time signature after seeking. Resuming or repeating a loop adds no count-in.",
   "scaleDegrees": "Scale degree numbers",
+  "scaleDegreeSize": "Scale degree size",
   "scaleDegreesHelp": "Show scale degrees relative to the current key. Audio and mix stay as set. Choose all parts or one part.",
   "annotationRange": "Show on",
   "allParts": "All parts",

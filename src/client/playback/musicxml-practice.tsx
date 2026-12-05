@@ -1,5 +1,5 @@
 import { useAppLocale, useMessages } from "../../i18n";
-import { readAppearance, saveAppearance } from "../appearance/appearance-store";
+import { readAppearance, saveAppearance, solfegeSizeRange } from "../appearance/appearance-store";
 import { useAppearance } from "../appearance/appearance-context";
 import {
   useEffect,
@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import { Button } from "react-aria-components";
@@ -19,7 +20,7 @@ import type { PlaybackPreparationProgress } from './playback-preparation-notice'
 import { PracticePlayerShell } from "./practice-player-shell";
 import { usePracticeFocus } from "./use-practice-focus";
 import { PracticeDisclosure, PracticeSetting, PracticeVolume } from "./practice-setting";
-import { LyricSizeControl } from "./lyric-size-control";
+import { PracticeSizeControl } from "./practice-size-control";
 import { LoopRangeEditor } from "./loop-range-editor";
 import { PlaybackAudioHint } from './playback-audio-hint';
 import { useMeasureLabel } from "./measure-label";
@@ -68,7 +69,11 @@ export function MusicXmlPractice({
   const t = useMessages("practice");
   const { preferences, owner, dark } = useAppearance();
   const lyricSize = preferences.lyricSize ?? 16;
-  const [lyricSaveFailed, setLyricSaveFailed] = useState(false);
+  const solfegeSize = preferences.solfegeSize ?? 1;
+  const [sizeSaveFailed, setSizeSaveFailed] = useState<"lyricSize" | "solfegeSize" | null>(null);
+  const saveSize = (field: "lyricSize" | "solfegeSize", size: number) => {
+    setSizeSaveFailed(saveAppearance(owner, { ...readAppearance(owner), [field]: size }) ? null : field);
+  };
   const systemMessages = useMessages("system");
   const { locale } = useAppLocale();
   const paper = dark ? preferences.darkPaper : preferences.lightPaper;
@@ -131,7 +136,7 @@ export function MusicXmlPractice({
           tabIndex={0}
         >
           <div className="practice-notation-extent"><div className="practice-notation-paper">
-            <div ref={container} />
+            <div ref={container} style={{ "--solfege-size": solfegeSize } as CSSProperties} />
           </div></div>
         </div>
       </section>
@@ -284,7 +289,7 @@ export function MusicXmlPractice({
         <LoopRangeEditor rememberedRange={savedLoop?.session === session ? savedLoop?.range : null} onRememberRange={range => setSavedLoop({ session, range })} session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
         <div className="practice-flat-settings">
           <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={!ready || view === 'pdf'} onChange={visible => session?.solfege(visible)} />
-          {state.solfege && (
+          {state.solfege && <>
             <label className="practice-field practice-inline-field">
               <span>{t("annotationRange")}</span>
               <select
@@ -310,18 +315,21 @@ export function MusicXmlPractice({
                 ))}
               </select>
             </label>
-          )}
+            <PracticeSizeControl key={owner} label={t("scaleDegreeSize")} value={solfegeSize} {...solfegeSizeRange}
+              formatOptions={{ style: 'percent' }} disabled={!ready || view === 'pdf'} onChange={size => saveSize("solfegeSize", size)} />
+            {sizeSaveFailed === "solfegeSize" && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
+          </>}
           {view === "pdf" && <p className="practice-hint">{t("scaleDegreesReflowHint")}</p>}
         </div>
         <PracticeDisclosure title={t("advancedSettings")}>
           <PracticeSetting title={t("metronome")} help={t("metronomeHelp")} selected={Boolean(state.metronome)} disabled={!ready} onChange={metronome => session?.rhythm({ metronome })} />
           <PracticeSetting title={t("countInAfterSeek")} help={t("countInHelp")} selected={Boolean(state.countIn)} disabled={!ready} onChange={countIn => session?.rhythm({ countIn })} />
 
-          <LyricSizeControl key={owner} value={lyricSize} disabled={!ready || view === 'pdf'} onChange={size => {
+          <PracticeSizeControl key={owner} label={t("lyricSize")} minValue={12} maxValue={18} step={.5} value={lyricSize} disabled={!ready || view === 'pdf'} onChange={size => {
             session?.lyricSize?.(size);
-            setLyricSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), lyricSize: size }));
+            saveSize("lyricSize", size);
           }} />
-          {lyricSaveFailed && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
+          {sizeSaveFailed === "lyricSize" && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
           {offlineStatus && <p className="practice-hint" role="status">{offlineStatus === 'ready' ? t("offlineReady") : offlineStatus === 'preparing' ? t("offlinePreparing") : <>{t("offlineIncomplete")}<Button className="practice-inline-action" onPress={retryOffline}>{t("retryOffline")}</Button></>}</p>}
         </PracticeDisclosure>
       </PracticePlayerShell>
