@@ -160,14 +160,19 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   expect(await (await read(listing + '?voice=Tenor&version=1')).json()).toMatchObject({
     results: [{ id: tenorV1.id, score: 78 }], voices: ['Alto', 'Tenor'],
   });
-  const topIds = async () => {
+  const readOverview = async () => {
     const response = await read(overview);
     expect(response.headers.get('cache-control')).toBe('no-store');
-    const { results } = await response.json<{ results: { id: string }[] }>();
-    return results.map(row => row.id);
+    const { results, participants } = await response.json<{
+      results: { id: string }[];
+      participants: { questionId: string; count: number }[];
+    }>();
+    return { topIds: results.map(row => row.id), participants };
   };
-  expect(await topIds()).toEqual([altoV1.id, ownerV2.id, otherV2.id]);
-  expect(await (await read(overview)).json()).toMatchObject({ participants: [{ questionId, count: 4 }] });
+  expect(await readOverview()).toEqual({
+    topIds: [altoV1.id, ownerV2.id, otherV2.id],
+    participants: [{ questionId, count: 4 }],
+  });
   const withdrawnPart = await call(`${resultPath}/${tenorV1.id}?version=1`, {
     method: 'DELETE', headers: { cookie: singer.cookie, 'x-same-page-owner-user-id': singer.id },
   });
@@ -205,7 +210,10 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   const fourthTie = partTake(81, 2);
   expect(await (await send(fourthTie, fourth, fourth.id, bestPath)).json()).toMatchObject({ published: true });
   // Both singers at the cutoff share third place.
-  expect(await topIds()).toEqual([replacement.id, ownerPrecise.id, otherV2.id, fourthTie.id]);
+  expect(await readOverview()).toEqual({
+    topIds: [replacement.id, ownerPrecise.id, otherV2.id, fourthTie.id],
+    participants: [{ questionId, count: 4 }],
+  });
   const withdrawal = await call(`${resultPath}/${fourthTie.id}?version=2`, {
     method: 'DELETE', headers: { cookie: fourth.cookie, 'x-same-page-owner-user-id': fourth.id },
   });
