@@ -54,6 +54,9 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         page = await context.newPage();
         await page.clock.setFixedTime(new Date("2026-10-21T16:00:00Z"));
         const tab = name => page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name, exact: true });
+        const previousDocument = `${server.origin.replace("127.0.0.1", "localhost")}/before-drive-context`;
+        await context.route(previousDocument, route => route.fulfill({ contentType: "text/html", body: "<h1>Previous document</h1>" }));
+        await page.goto(previousDocument);
         await page.goto(`${server.origin}/mine`);
         await page.locator(".workspace-main").waitFor();
         await tab("首页").click();
@@ -92,10 +95,10 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
         await tab("文件").click();
         await expect(page).toHaveURL(/\/choirs\/practice-drive$/);
+        // Switching peer roots shares one browser-history slot (#830).
         await page.goBack();
-        await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
-        await page.goBack();
-        await expect(page).toHaveURL(`${server.origin}/mine`);
+        await expect(page).toHaveURL(previousDocument);
+        await expect(page.getByRole("heading", { name: "Previous document" })).toBeVisible();
         // A fresh explicit deep link must not inherit the old document's default key.
         await page.goto(`${server.origin}/choirs/flower-drive`);
         await expect(page.getByRole("heading", { name: "小红花", exact: true })).toBeVisible();
