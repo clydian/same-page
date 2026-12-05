@@ -455,5 +455,9 @@
   "moveNoteNeedsConnection": "Connect to move a note",
   "movingNote": "Moving note…",
   "moveNoteFailed": "Could not confirm the move. Reconnect and try again.",
-  "movedNoteToLayer": "Moved to {name}"
+  "movedNoteToLayer": "Moved to {name}",
+  "alignTextBaselines": "Align text baselines",
+  "mixedFontSizes": "Mixed font sizes",
+  "moveSelectedNotes": "Move selected annotations",
+  "selectedNotesCount": "{count, plural, one {# annotation selected} other {# annotations selected}}"
 }

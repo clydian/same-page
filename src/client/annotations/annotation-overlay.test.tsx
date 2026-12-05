@@ -1229,6 +1229,38 @@ describe("AnnotationOverlay", () => {
     expect(container.querySelector('[stroke-dasharray="4 3"]')).toBeNull();
   });
 
+  it("lassos only notes on the active editable layer and current page", () => {
+    const left = annotation("left", activeLayerId, textPayload("左", .3, .4));
+    const right = annotation("right", activeLayerId, textPayload("右", .6, .4));
+    const reference = annotation("reference", otherLayerId, textPayload("参考", .5, .4));
+    const hidden = annotation("hidden", "hidden-layer", textPayload("隐藏", .5, .4));
+    const nextPage = annotation("next", activeLayerId, { ...textPayload("下一页", .5, .4), pageNumber: 2 });
+    const view = renderOverlay([left, right, reference, hidden, nextPage], "select");
+    const overlay = screen.getByLabelText("第 1 页笔记层");
+    mockBounds(overlay);
+    fireEvent.pointerDown(overlay, { pointerId: 4, clientX: 22, clientY: 40 });
+    fireEvent.pointerMove(overlay, { pointerId: 4, clientX: 50, clientY: 40 });
+    fireEvent.pointerUp(overlay, { pointerId: 4, clientX: 74, clientY: 40 });
+    expect(screen.getByRole("button", { name: "左" })).not.toHaveAttribute("data-selected");
+
+    fireEvent.pointerDown(overlay, { pointerId: 4, clientX: 22, clientY: 32 });
+    for (const [clientX, clientY] of [[74, 32], [74, 64], [22, 64]]) {
+      fireEvent.pointerMove(overlay, { pointerId: 4, clientX, clientY });
+    }
+    fireEvent.pointerUp(overlay, { pointerId: 4, clientX: 22, clientY: 32 });
+    expect(screen.getByRole("button", { name: "左" })).toHaveAttribute("data-selected");
+    expect(screen.getByRole("button", { name: "右" })).toHaveAttribute("data-selected");
+    expect(screen.getByRole("button", { name: "参考" })).not.toHaveAttribute("data-selected");
+    expect(screen.queryByRole("button", { name: "隐藏" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
+
+    view.rerender(<AnnotationOverlay editor={editor} pageNumber={1}
+      layers={layers.map(layer => ({ ...layer, canEdit: false }))} annotations={[left, right, reference]}
+      editing tool="select" activeLayerId={activeLayerId} />);
+    expect(screen.queryByRole("button", { name: "对齐文字基线" })).toBeNull();
+    expect(screen.getByRole("button", { name: "左" })).not.toHaveAttribute("data-selected");
+  });
+
   it("keeps subscribed reference layers dimmed and read-only while editing an unsubscribed layer", () => {
     const active = annotation("active", activeLayerId, textPayload("E 内容", 0.2, 0.2));
     const other = annotation("other", otherLayerId, textPayload("B 内容", 0.4, 0.4));

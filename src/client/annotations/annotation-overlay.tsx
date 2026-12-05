@@ -4,6 +4,7 @@ import { useMessages } from "../../i18n";
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useEffectEvent,
   useContext,
   useId,
   useImperativeHandle,
@@ -23,7 +24,7 @@ import {
 } from "../../shared/annotations";
 import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { AnnotationEditor } from "./annotation-editor";
-import { ObjectMovement } from "./object-movement";
+import { ObjectMovement, type ObjectTarget } from "./object-movement";
 import { type ShapeTool } from "./shape-tools";
 import { NoteInteraction } from "./note-interaction";
 import { useEditorPersistence } from "./use-annotation-editor";
@@ -35,7 +36,10 @@ import { highlighterNibPath } from "./highlighter-geometry";
 import { useSelectionKeyboard } from "./use-selection-keyboard";
 import { useSelectedObjectAdjustment } from "./use-selected-object-adjustment";
 import { AnnotationPagesContext, emptyAnnotationPages, type AnnotationPageHandle } from "./annotation-pages";
-import { ObjectProperties } from "./object-properties";
+import { GroupProperties, ObjectProperties } from "./object-properties";
+import { AnnotationLasso } from "./annotation-lasso";
+import { GroupSelection } from "./group-selection";
+import { isTextTarget } from "./selected-object-adjustment";
 
 export type AnnotationTool = "select" | "text" | "ink" | "highlighter" | ShapeTool | "eraser";
 export type AnnotationOverlayInteraction =
@@ -93,8 +97,10 @@ export function AnnotationOverlay({
   const aspectRatio = pageAspectRatio ?? measuredAspectRatio;
   const [hover, setHover] = useState<Extract<AnnotationPayload, { kind: "ink" }>["points"][number] | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const lasso = useRef<AnnotationLasso | null>(null);
+  const [lassoOutline, setLassoOutline] = useState<string | null>(null);
   const movement = useMemo(() => new ObjectMovement(editor), [editor]);
-  const { annotations: projectedAnnotations, preview: objectTransformPreview, transforming: transformingObject, deleteActive } = useSyncExternalStore(movement.subscribe, movement.getSnapshot);
+  const { annotations: projectedAnnotations, preview: objectTransformPreview, groupPreview, transforming: transformingObject, deleteActive } = useSyncExternalStore(movement.subscribe, movement.getSnapshot);
   useLayoutEffect(() => {
     movement.reconcile(annotations);
     notes.reconcile(annotations);
@@ -103,8 +109,10 @@ export function AnnotationOverlay({
   const deleteTargetRef = useRef<HTMLDivElement>(null);
   const moveFeedback = useFeedbackMessage();
   const finishing = persistence === "finishing";
-  const canStartEdit = editing && !finishing && layers.some(layer => layer.id === activeLayerId && layer.canEdit);
-  const canMoveObjects = canStartEdit && !editor?.isMoving() && ["select", "text", "rectangle", "ellipse"].includes(tool);
+  const canEditLayer = layers.some(layer => layer.id === activeLayerId && layer.canEdit);
+  const canStartEdit = editing && !finishing && canEditLayer;
+  const canMove = canStartEdit && !editor?.isMoving();
+  const canMoveObjects = canMove && ["select", "text", "rectangle", "ellipse"].includes(tool);
   const visibleLayerIds = new Set(
     layers
       .filter((layer) => (layer.subscribed || (editing && layer.id === activeLayerId)))
@@ -120,9 +128,13 @@ export function AnnotationOverlay({
       visibleLayerIds.has(annotation.layerId),
   );
 
-  const { adjustment, selected, preview: propertyPreview } = useSelectedObjectAdjustment(editor, movement,
-    pageNumber, activeLayerId, editing && tool === "select" && layers.some(layer => layer.id === activeLayerId && layer.canEdit));
+  const { adjustment, selected, selection, preview: propertyPreview } = useSelectedObjectAdjustment(editor, movement,
+    pageNumber, activeLayerId, editing && tool === "select" && canEditLayer);
   const selectedId = selected?.id ?? null;
+  const group = selection.length > 1 ? selection : null;
+  const selectedIds = new Set(selection.map(note => note.id));
+  const focusedSelection = group?.[0].id ?? selectedId;
+  const movingPayload = (id: string) => groupPreview?.get(id) ?? (objectTransformPreview?.id === id ? objectTransformPreview.payload : null);
 
   useEffect(() => {
     const element = overlayRef.current;
@@ -161,9 +173,27 @@ export function AnnotationOverlay({
   const editSelectedText = () => adjustment.editText(({ id, payload }) => {
     text.openExisting({ id, x: payload.x, y: payload.y, initial: payload.text, fontScale: payload.fontScale, textAlign: payload.textAlign, pageWidth, color: payload.color });
   });
-  useSelectionKeyboard({ editor, adjustment, root: overlayRef, enabled: editing && activePage && layers.some(layer => layer.id === activeLayerId && layer.canEdit), layerId: activeLayerId,
-    busy: () => !!editor?.isMoving() || interactionRef.current !== "idle" || movement.engaged, editText: editSelectedText });
-  useEffect(() => { if (selectedId && tool === "select") overlayRef.current?.focus({ preventScroll: true }); }, [selectedId, tool]);
+  const alignBaselines = () => {
+    if (!group || !group.every(isTextTarget) || !overlayRef.current) return;
+    const baselines = textBaselines(overlayRef.current);
+    const offsets = new Map<string, number>();
+    const anchor = [...group].sort((a, b) => a.payload.x - b.payload.x || a.id.localeCompare(b.id))[0];
+    for (const { id, payload } of group) {
+      const baseline = baselines.get(id);
+      if (baseline === undefined) return;
+      offsets.set(id, baseline - payload.y);
+    }
+    const positions = [...offsets.values()];
+    const baseline = clampRange(baselines.get(anchor.id)!, Math.max(...positions), 1 + Math.min(...positions));
+    adjustment.changeTextGroup(({ id, payload }) => {
+      const y = clamp(baseline - offsets.get(id)!);
+      return Math.abs(y - payload.y) < 1e-6 ? payload : { ...payload, y };
+    });
+  };
+
+  useSelectionKeyboard({ editor, adjustment, root: overlayRef, enabled: editing && activePage && canEditLayer, layerId: activeLayerId,
+    busy: () => !!editor?.isMoving() || interactionRef.current !== "idle" || movement.engaged || !!lasso.current, editText: editSelectedText });
+  useEffect(() => { if (focusedSelection && tool === "select") overlayRef.current?.focus({ preventScroll: true }); }, [focusedSelection, tool]);
 
   useEffect(
     () => () => {
@@ -209,14 +239,13 @@ export function AnnotationOverlay({
 
   const beginObjectTransform = (
     event: ReactPointerEvent<HTMLButtonElement>,
-    annotation: LocalAnnotationRecord,
-    payload: AnnotationPayload,
+    target: ObjectTarget,
   ) => {
     if (pages?.forwardObjectPointer(pageNumber, "down", event)) return;
-    if (!canMoveObjects || editor?.getSnapshot() === "finishing" || annotation.layerId !== activeLayerId) return;
+    if (!canMove || editor?.getSnapshot() === "finishing" || target.layerId !== activeLayerId) return;
     event.stopPropagation();
-    if (text.active) return;
-    movement.begin(event, { id: annotation.id, layerId: annotation.layerId, payload });
+    if (text.active || lasso.current || event.button !== 0 || (group && persistence === "failed")) return;
+    if (!movement.begin(event, target, group && selectedIds.has(target.id) ? group : undefined)) return;
     event.preventDefault();
     capturePointer(event.currentTarget, event.pointerId);
   };
@@ -229,13 +258,13 @@ export function AnnotationOverlay({
     if (movement.getSnapshot().transforming) updateInteraction("transforming-object");
   };
 
-  const finishObjectTransform = (event: ReactPointerEvent<Element>) => {
+  const finishObjectTransform = (event: ReactPointerEvent<Element>, keepGroupOnTap = false) => {
     if (pages?.forwardObjectPointer(pageNumber, "up", event)) return;
     if (!movement.owns(event.pointerId)) return;
     const tapped = movement.release(event.pointerId);
     if (movement.engaged) return;
     updateInteraction("idle");
-    if (!tapped) return;
+    if (!tapped || keepGroupOnTap) return;
     if (tool === "select") { adjustment.select(tapped.id); return; }
     if (tapped.payload.kind !== "text") return;
     const bounds = overlayRef.current?.getBoundingClientRect();
@@ -257,6 +286,25 @@ export function AnnotationOverlay({
     updateInteraction("idle");
   };
 
+  const cancelLasso = () => {
+    lasso.current = null;
+    setLassoOutline(null);
+  };
+  const cancelPointer = (event: ReactPointerEvent<Element>) => {
+    if (lasso.current?.pointerId === event.pointerId) cancelLasso();
+    if (movement.owns(event.pointerId)) cancelObjectTransform();
+  };
+  const blurSelection = useEffectEvent(() => {
+    if (lasso.current) cancelLasso();
+    if (!group) return;
+    if (movement.engaged) cancelObjectTransform();
+    adjustment.select(null);
+  });
+  useEffect(() => {
+    window.addEventListener("blur", blurSelection);
+    return () => window.removeEventListener("blur", blurSelection);
+  }, []);
+
   const pointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (pages?.forwardObjectPointer(pageNumber, "down", event)) return;
     if (!canStartEdit || editor?.isMoving() || editor?.getSnapshot() === "finishing" || !activeLayerId) return;
@@ -266,14 +314,18 @@ export function AnnotationOverlay({
       return;
     }
     if (tool === "select") {
+      if (lasso.current || text.active || event.button !== 0 || persistence === "failed") return;
       const bounds = event.currentTarget.getBoundingClientRect();
       const found = [...pageAnnotations].reverse().find(annotation => annotation.layerId === activeLayerId && annotation.payload?.kind === "ink" && inkHit(annotation.payload, bounds.width, bounds.height, event.clientX - bounds.left, event.clientY - bounds.top, 8));
       if (found?.payload) {
-        movement.begin(event, { id: found.id, layerId: found.layerId, payload: found.payload });
-        event.preventDefault();
-        overlayRef.current?.focus({ preventScroll: true });
-        capturePointer(event.currentTarget, event.pointerId);
-      } else adjustment.select(null);
+        movement.begin(event, { id: found.id, layerId: found.layerId, payload: found.payload },
+          group && selectedIds.has(found.id) ? group : undefined);
+      } else if (bounds.width && bounds.height) {
+        lasso.current = new AnnotationLasso(event.pointerId, { clientX: event.clientX, clientY: event.clientY }, bounds);
+      }
+      event.preventDefault();
+      overlayRef.current?.focus({ preventScroll: true });
+      capturePointer(event.currentTarget, event.pointerId);
       return;
     }
     if (tool === "text") {
@@ -321,6 +373,12 @@ export function AnnotationOverlay({
   const pointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (pages?.forwardObjectPointer(pageNumber, "move", event)) return;
     if (editor?.getSnapshot() === "finishing") return;
+    const region = lasso.current;
+    if (region?.pointerId === event.pointerId) {
+      region.track(event, event.currentTarget.getBoundingClientRect());
+      setLassoOutline(region.outline());
+      return;
+    }
     if (canStartEdit && event.pointerType === "pen" && event.buttons === 0 && !notes.drawing && !text.isPlacing() && !movement.engaged) {
       setHover(point(event)); return;
     }
@@ -360,6 +418,15 @@ export function AnnotationOverlay({
   const pointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (pages?.forwardObjectPointer(pageNumber, "up", event)) return;
     if (editor?.getSnapshot() === "finishing") return;
+    const region = lasso.current;
+    if (region?.pointerId === event.pointerId) {
+      region.track(event, event.currentTarget.getBoundingClientRect());
+      cancelLasso();
+      if (canStartEdit && tool === "select") adjustment.selectMany(region.enclosesRegion()
+        ? pageAnnotations.flatMap(note => note.layerId === activeLayerId && !note.deleted && note.payload && region.contains(note.payload) ? [note.id] : [])
+        : []);
+      return;
+    }
     if (text.endPlacement(event)) return;
     if (movement.owns(event.pointerId)) {
       finishObjectTransform(event);
@@ -372,6 +439,7 @@ export function AnnotationOverlay({
 
   const interrupt = () => {
     setHover(null);
+    cancelLasso();
     text.interruptPlacement();
     cancelObjectTransform();
     void notes.end("interrupt");
@@ -387,7 +455,7 @@ export function AnnotationOverlay({
   const pageHandle = useRef<AnnotationPageHandle | null>(null);
   useLayoutEffect(() => {
     pageHandle.current = { interrupt, ownsObjectGesture: () => movement.blocksPageGestures,
-      canYield: () => !notes.drawing && !movement.engaged && !text.active && !text.isPlacing(),
+      canYield: () => !notes.drawing && !movement.engaged && !lasso.current && !text.active && !text.isPlacing(),
       deactivate: () => adjustment.select(null),
       objectPointer: (phase, event) => {
         if (!movement.engaged || (phase !== "down" && !movement.owns(event.pointerId))) return false;
@@ -412,11 +480,11 @@ export function AnnotationOverlay({
   }, [editing, pages, pageNumber]);
 
   // Keep the input node across mode changes; retire its previous target first.
-  const previousTarget = useRef({ editing, activeLayerId });
+  const previousTarget = useRef({ editing, activeLayerId, canEditLayer });
   useLayoutEffect(() => {
     const previous = previousTarget.current;
-    previousTarget.current = { editing, activeLayerId };
-    if (previous.editing === editing && previous.activeLayerId === activeLayerId) return;
+    previousTarget.current = { editing, activeLayerId, canEditLayer };
+    if (previous.editing === editing && previous.activeLayerId === activeLayerId && previous.canEditLayer === canEditLayer) return;
     interrupt();
     adjustment.select(null);
   });
@@ -456,14 +524,15 @@ export function AnnotationOverlay({
         onPointerCancel={(event) => {
           if (pages?.forwardObjectPointer(pageNumber, "cancel", event)) return;
           if (text.endPlacement(event)) return;
-          if (movement.owns(event.pointerId)) cancelObjectTransform();
+          if (lasso.current?.pointerId === event.pointerId || movement.owns(event.pointerId)) cancelPointer(event);
           else pointerUp(event);
         }}
+        onLostPointerCapture={cancelPointer}
       >
         {pageAnnotations.map((annotation) => {
           if (erasedPreview.has(annotation.id)) return null;
-          const payload = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload
-            : tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
+          const payload = movingPayload(annotation.id)
+            ?? (tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload);
           const color = layerColors.get(annotation.layerId) ?? payload?.color ?? "#dc2626";
           const reference = editing && annotation.layerId !== activeLayerId;
           const selectable = canStartEdit && !reference && tool === "select";
@@ -488,7 +557,7 @@ export function AnnotationOverlay({
               ) : null}
               {inkSvgPaths(payload, aspectRatio).map((path, index) => <path key={index} data-ink-stroke d={path} fill={color} fillRule={inkFillRule(payload, aspectRatio)} opacity={payload.opacity ?? 1} />)}
               {inkRenderingDegraded(payload, aspectRatio) && <text x={payload.points[0]!.x * 1000} y={payload.points[0]!.y * 1000 - 12} fontSize="14" fill="#92400e" role="status">{t("simplifiedInk")}</text>}
-              {selectedId === annotation.id && tool === "select" && <path data-ink-selection d={inkSvgPaths(payload, aspectRatio).join("")} fill="none" stroke="#014653" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeDasharray="4 3" />}
+              {selectedIds.has(annotation.id) && tool === "select" && <path data-ink-selection d={inkSvgPaths(payload, aspectRatio).join("")} fill="none" stroke="#014653" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeDasharray="4 3" />}
 
             </g>
           );
@@ -500,6 +569,7 @@ export function AnnotationOverlay({
         {editing && draftStroke ? (
           <g>{inkSvgPaths(draftStroke, aspectRatio).map((path, index) => <path key={index} data-ink-draft d={path} fill={activeLayerColor} fillRule={inkFillRule(draftStroke, aspectRatio)} opacity={draftStroke.opacity ?? 1} />)}</g>
         ) : null}
+        {lassoOutline && <path className="annotation-lasso" d={lassoOutline} vectorEffect="non-scaling-stroke" />}
         {hover && canStartEdit && <g pointerEvents="none" aria-label={t("penTipPreview")}>
           {tool === "eraser" && <defs>
             <radialGradient id={eraserGradientId}>
@@ -522,7 +592,7 @@ export function AnnotationOverlay({
       {pageAnnotations.map((annotation) => {
         const payload = tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
         if (payload?.kind !== "text" && payload?.kind !== "shape") return null;
-        const moving = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload : null;
+        const moving = movingPayload(annotation.id);
         const position = moving && moving.kind !== "ink" ? moving : payload;
         return (
           <button
@@ -539,28 +609,42 @@ export function AnnotationOverlay({
                 width: `${position.width * 100}%`, height: `${position.height * 100}%`,
               }),
             }}
-            data-transforming={objectTransformPreview?.id === annotation.id || undefined}
-            data-selected={selectedId === annotation.id && tool === "select" || undefined}
+            data-annotation-id={annotation.id}
+            data-transforming={!!moving || undefined}
+            data-selected={selectedIds.has(annotation.id) && tool === "select" || undefined}
             key={annotation.id}
             disabled={!canMoveObjects || annotation.layerId !== activeLayerId}
-            onPointerDown={(event) => beginObjectTransform(event, annotation, payload)}
+            onPointerDown={event => beginObjectTransform(event, { id: annotation.id, layerId: annotation.layerId, payload })}
             onPointerMove={updateObjectTransform}
             onPointerUp={finishObjectTransform}
-            onPointerCancel={event => { if (!pages?.forwardObjectPointer(pageNumber, "cancel", event)) cancelObjectTransform(); }}
+            onPointerCancel={event => { if (!pages?.forwardObjectPointer(pageNumber, "cancel", event)) cancelPointer(event); }}
+            onLostPointerCapture={cancelPointer}
             onKeyDown={(event) => {
               if (tool === "select" && selectedId !== annotation.id && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); adjustment.select(annotation.id); }
 
             }}
           >
-            {payload.kind === "text" ? payload.text : null}
+            {payload.kind === "text" && <><span data-text-baseline aria-hidden="true" />{payload.text}</>}
           </button>
         );
       })}
 
+      {group && activePage && tool === "select" && <GroupSelection root={overlayRef} pageHeight={pageWidth / aspectRatio}
+        selection={groupPreview ? group.map(note => ({ ...note, payload: groupPreview.get(note.id) ?? note.payload })) : group}
+        disabled={!canMove || persistence === "failed"}
+        onPointerDown={event => beginObjectTransform(event, group[0])}
+        onPointerMove={updateObjectTransform}
+        onPointerUp={event => finishObjectTransform(event, true)}
+        onPointerCancel={cancelPointer}
+        onLostPointerCapture={cancelPointer}
+      />}
       </div>
       {editing ? createPortal(
         <>
           {activePage && (canStartEdit || finishing) && tool === "select" && selected?.payload && editor && <ObjectProperties layers={layers} onMoved={name => moveFeedback.setMessage(t("movedNoteToLayer", { name }), { duration: 5000 })} editor={editor} layerId={selected.layerId} key={selected.id} payload={selected.payload} adjustment={adjustment} disabled={finishing || persistence === "failed"} personal={!layerColors.has(selected.layerId)} onEditText={editSelectedText} />}
+          {activePage && group && tool === "select" && editor && <GroupProperties
+            selection={group} adjustment={adjustment} editor={editor}
+            disabled={!canMove || persistence === "failed" || transformingObject} alignBaselines={alignBaselines} />}
           <FeedbackMessage feedback={moveFeedback} />
           {activePage && !canStartEdit && !finishing && <aside className="annotation-storage-error" role="status">
             <strong>{t("layerEditingUnavailable")}</strong>
@@ -572,11 +656,11 @@ export function AnnotationOverlay({
             <button type="button" onClick={() => void editor?.retry()}>{t("retryLocalSave")}</button>
           </aside>}
           <div
-            aria-hidden={transformingObject ? undefined : "true"}
+            aria-hidden={transformingObject && !groupPreview ? undefined : "true"}
             aria-label={t("dragHereToDelete")}
             className="annotation-delete-zone"
             data-active={deleteActive || undefined}
-            data-visible={transformingObject || undefined}
+            data-visible={transformingObject && !groupPreview || undefined}
             ref={deleteTargetRef}
             role="status"
           >
@@ -589,6 +673,14 @@ export function AnnotationOverlay({
       ) : null}
     </>
   );
+}
+
+function textBaselines(root: HTMLDivElement) {
+  const page = root.getBoundingClientRect();
+  return new Map([...root.querySelectorAll<HTMLElement>(".annotation-text[data-annotation-id]")].flatMap(note => {
+    const baseline = note.querySelector("[data-text-baseline]");
+    return page.height && baseline ? [[note.dataset.annotationId, (baseline.getBoundingClientRect().top - page.top) / page.height] as const] : [];
+  }));
 }
 
 function capturePointer(element: Element, pointerId: number) {
