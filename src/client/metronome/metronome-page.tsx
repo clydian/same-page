@@ -7,7 +7,6 @@ import { RhythmAudioRun } from '../rhythm-practice/audio-run';
 import { MeterControls } from './meter-controls';
 import { playMetronome } from './metronome-audio';
 import { commonMeters, maxBpm, metronomePattern, minBpm, type Meter, type Pulse, type Subdivision } from './pattern';
-import { TapTempoPanel } from './tap-tempo-panel';
 import './metronome.css';
 
 const boundBpm = (value: number) => Math.max(minBpm, Math.min(maxBpm, value));
@@ -16,6 +15,14 @@ export default function MetronomePage() {
   const t = useMessages('practice');
   const { choirId } = useParams();
   const { search } = useLocation();
+  return <div className="app-page metronome-page" data-no-native-selection>
+    <TaskHeader title={t('metronome')} backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`} />
+    <Metronome />
+  </div>;
+}
+
+export function Metronome() {
+  const t = useMessages('practice');
   const [bpm, setBpm] = useState(120);
   const [entry, setEntry] = useState<string | null>(null);
   const [meter, setMeter] = useState<Meter>(commonMeters[2]);
@@ -90,51 +97,47 @@ export default function MetronomePage() {
   const unit = t(`standaloneMetronome.units.${pattern.unit}`);
   const activePulse = pulse && pattern.pulses.includes(pulse) ? pulse : null;
   const TransportIcon = running ? Square : Play;
-  return <div className="app-page metronome-page" data-no-native-selection>
-    <TaskHeader title={t('metronome')} backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`} />
-    <main className="page-shell metronome-layout">
-      <section className="metronome-card metronome-player" aria-label={t('standaloneMetronome.playback')}>
-        <div className="metronome-speed">
-          <button type="button" className="secondary-button metronome-step" aria-label={t('standaloneMetronome.slower')}
-            disabled={bpm <= minBpm} onClick={() => setBpm(value => boundBpm(value - 1))}>
-            <Minus size={21} aria-hidden="true" />
-          </button>
-          <div className="metronome-bpm">
-            <label htmlFor="metronome-bpm" className="visually-hidden">BPM</label>
-            <input id="metronome-bpm" type="text" inputMode="numeric" maxLength={3} value={entry ?? bpm}
-              aria-describedby="metronome-unit" onChange={event => setEntry(event.target.value)} onBlur={commitBpm}
-              onFocus={event => event.currentTarget.select()}
-              onKeyDown={event => {
-                if (event.key === 'Enter') event.currentTarget.blur();
-                if (event.key === 'Escape') setEntry(null);
-              }} />
-            <span id="metronome-unit">{t('standaloneMetronome.bpmUnit', { unit })}</span>
-          </div>
-          <button type="button" className="secondary-button metronome-step" aria-label={t('standaloneMetronome.faster')}
-            disabled={bpm >= maxBpm} onClick={() => setBpm(value => boundBpm(value + 1))}>
-            <Plus size={21} aria-hidden="true" />
-          </button>
-        </div>
-        <div className="metronome-pulses" aria-hidden="true"
-          style={{ gridTemplateColumns: pattern.unequal ? pattern.groups.map(group => `${group}fr`).join(' ')
-            : `repeat(${Math.min(8, pattern.groups.length)}, minmax(0, 1fr))` }}>
-          {pattern.counts.map((count, beat) => <div key={beat} className="metronome-pulse"
-            data-downbeat={beat === 0 || undefined} data-active={activePulse?.beat === beat || undefined}>
-            <span>{beat + 1}</span>
-            {count > 1 && <div className="metronome-pulse-parts">
-              {Array.from({ length: count }, (_, part) => <i key={part}
-                data-active={activePulse?.beat === beat && activePulse.part === part || undefined} />)}
-            </div>}
-          </div>)}
-        </div>
-        <button type="button" className="primary-button metronome-transport" onClick={() => { void toggle(); }}>
-          <TransportIcon size={19} fill="currentColor" aria-hidden="true" />{t(running ? 'standaloneMetronome.stop' : 'standaloneMetronome.start')}
+  return <main className="page-shell metronome-layout">
+    <section className="metronome-player" aria-label={t('standaloneMetronome.playback')}>
+      <div className="metronome-speed">
+        <button type="button" className="metronome-step" aria-label={t('standaloneMetronome.slower')}
+          disabled={bpm <= minBpm} onClick={() => setBpm(value => boundBpm(value - 1))}>
+          <Minus size={21} aria-hidden="true" />
         </button>
-        {audioError && <p className="metronome-error" role="alert">{t('standaloneMetronome.audioError')}</p>}
-      </section>
-      <MeterControls meter={meter} groups={pattern.groups} subdivision={subdivision} subdivisions={pattern.subdivisions}
-        onMeter={selectMeter} onSubdivision={setSubdivision} />
-      <TapTempoPanel tapUnit={pattern.unequal ? unit : undefined} onApply={setBpm} />
-    </main>
-  </div>;
+        <div className="metronome-bpm">
+          <label htmlFor="metronome-bpm" className="visually-hidden">BPM</label>
+          <input id="metronome-bpm" type="text" inputMode="numeric" maxLength={3} value={entry ?? bpm}
+            aria-describedby="metronome-unit" onChange={event => setEntry(event.target.value)} onBlur={commitBpm}
+            onFocus={event => event.currentTarget.select()}
+            onKeyDown={event => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+              if (event.key === 'Escape') setEntry(null);
+            }} />
+          <span id="metronome-unit">{t('standaloneMetronome.bpmUnit', { unit })}</span>
+        </div>
+        <button type="button" className="metronome-step" aria-label={t('standaloneMetronome.faster')}
+          disabled={bpm >= maxBpm} onClick={() => setBpm(value => boundBpm(value + 1))}>
+          <Plus size={21} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="metronome-pulses" aria-hidden="true" data-grouped={pattern.unequal || undefined}
+        style={{ gridTemplateColumns: pattern.unequal ? pattern.groups.map(group => `minmax(0, ${group}fr)`).join(' ')
+          : `repeat(${Math.min(8, pattern.groups.length)}, auto)` }}>
+        {pattern.counts.map((count, beat) => <div key={beat} className="metronome-pulse"
+          data-downbeat={beat === 0 || undefined} data-active={activePulse?.beat === beat || undefined}>
+          <span className="metronome-pulse-mark" />
+          {count > 1 && <div className="metronome-pulse-parts">
+            {Array.from({ length: count }, (_, part) => <i key={part}
+              data-active={activePulse?.beat === beat && activePulse.part === part || undefined} />)}
+          </div>}
+        </div>)}
+      </div>
+      <button type="button" className="primary-button metronome-transport" onClick={() => { void toggle(); }}>
+        <TransportIcon size={19} fill="currentColor" aria-hidden="true" />{t(running ? 'standaloneMetronome.stop' : 'standaloneMetronome.start')}
+      </button>
+      {audioError && <p className="metronome-error" role="alert">{t('standaloneMetronome.audioError')}</p>}
+    </section>
+    <MeterControls meter={meter} groups={pattern.groups} subdivision={subdivision} subdivisions={pattern.subdivisions}
+      onMeter={selectMeter} onSubdivision={setSubdivision} tapUnit={pattern.unequal ? unit : undefined} onTempo={setBpm} />
+  </main>;
 }

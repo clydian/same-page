@@ -1,5 +1,6 @@
 {
   "standaloneMetronome": {
+    "advanced": "Avanzate",
     "playback": "Riproduzione del metronomo",
     "start": "Avvia",
     "stop": "Ferma",

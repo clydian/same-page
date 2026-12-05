@@ -1,5 +1,6 @@
 {
   "standaloneMetronome": {
+    "advanced": "고급",
     "playback": "메트로놈 재생",
     "start": "시작",
     "stop": "정지",

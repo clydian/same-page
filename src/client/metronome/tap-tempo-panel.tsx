@@ -27,8 +27,7 @@ export function TapTempoPanel({ tapUnit, onApply }: { tapUnit?: string; onApply:
   const { estimate } = tap;
   const bpm = estimate === null ? null : Math.round(60_000 / estimate);
 
-  return <section className="metronome-card metronome-tap" aria-labelledby="metronome-tap">
-    <h2 id="metronome-tap">{t('standaloneMetronome.tapTitle')}</h2>
+  return <section className="metronome-tap" aria-label={t('standaloneMetronome.tapTitle')}>
     <div className="metronome-tap-actions">
       <button type="button" className="secondary-button metronome-tap-button" onClick={event => {
         const time = event.timeStamp;

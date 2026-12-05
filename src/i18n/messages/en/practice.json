@@ -1,5 +1,6 @@
 {
   "standaloneMetronome": {
+    "advanced": "Advanced",
     "playback": "Metronome playback",
     "start": "Start",
     "stop": "Stop",

@@ -1,5 +1,6 @@
 {
   "standaloneMetronome": {
+    "advanced": "Avancé",
     "playback": "Lecture du métronome",
     "start": "Démarrer",
     "stop": "Arrêter",

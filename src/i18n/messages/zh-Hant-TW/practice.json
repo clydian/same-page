@@ -1,5 +1,6 @@
 {
   "standaloneMetronome": {
+    "advanced": "進階",
     "playback": "節拍播放",
     "start": "開始",
     "stop": "停止",
