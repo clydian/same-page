@@ -51,8 +51,15 @@ export function playMetronome(run: RhythmAudioRun, initial: Settings, show: (pul
   });
   schedule();
   run.animate(now => {
+    const { performanceTime, contextTime } = context.getOutputTimestamp?.() ?? {};
+    // Some WebKit configurations report output timestamps in the future.
+    // Keep the display on the scheduling clock when that estimate is unusable.
+    const current = context.currentTime;
+    const heardThrough = performanceTime && contextTime !== undefined && performanceTime <= performance.now()
+      ? Math.min(current, contextTime + (now - performanceTime) / 1000)
+      : current;
     let audible: Pulse | undefined;
-    while (upcoming[0] && run.clockOrigin(upcoming[0].when) <= now) audible = upcoming.shift()?.pulse;
+    while (upcoming[0] && upcoming[0].when <= heardThrough) audible = upcoming.shift()?.pulse;
     if (audible) show(audible);
   });
 

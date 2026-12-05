@@ -12,6 +12,11 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await context.addInitScript(() => {
     window.clickStarts = [];
     window.lastContext = null;
+    const outputTimestamp = AudioContext.prototype.getOutputTimestamp;
+    AudioContext.prototype.getOutputTimestamp = function () {
+      if (!window.futureOutputClock) return outputTimestamp.call(this);
+      return { contextTime: this.currentTime, performanceTime: performance.now() + 3000 };
+    };
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (at, ...args) {
       window.lastContext = this.context;
@@ -51,9 +56,13 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect(page.locator('.metronome-pulse')).toHaveCount(2);
   await page.getByRole('button', { name: '三分', exact: true }).tap();
   await expect(page.locator('.metronome-pulse-parts i')).toHaveCount(6);
-  await page.evaluate(() => { window.clickStarts = []; });
+  await page.evaluate(() => {
+    window.clickStarts = [];
+    window.futureOutputClock = true;
+  });
   await start.tap();
   await expect.poll(() => page.evaluate(() => window.clickStarts.length)).toBeGreaterThanOrEqual(4);
+  await expect(page.locator('.metronome-pulse-parts [data-active]')).toHaveCount(1);
   const clicks = await page.evaluate(() => window.clickStarts.slice(0, 4));
   assert.ok(Math.abs(clicks[3] - clicks[0] - .5) < .001, 'three divisions fit one 120 BPM pulse');
   await stop.tap();
