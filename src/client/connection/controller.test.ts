@@ -143,6 +143,21 @@ it('fails over a stalled connection but disarms setup timers after headers for a
   } finally { vi.useRealTimers(); }
 });
 
+it('preserves the connection deadline when fetch rejects with a generic abort', async () => {
+  vi.useFakeTimers();
+  try {
+    const send = vi.fn<typeof fetch>(async (_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    }));
+    const controller = make(send);
+    controller.setMode('direct');
+    const result = controller.read('/api/file', undefined, async response => response.text()).catch(error => error);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await result).toMatchObject({ name: 'TimeoutError' });
+    expect(send).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
+});
+
 it('carries an exact-session guard even after cached readiness, and surfaces a changed target cookie', async () => {
   const send = vi.fn<typeof fetch>(async (input, init) => {
     if (requestPath(input).pathname.endsWith('/status')) return Response.json({ sessionId: 'expected' });
