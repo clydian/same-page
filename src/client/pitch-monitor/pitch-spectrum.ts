@@ -4,6 +4,7 @@ import { frequency } from '../sight-singing/pitch-feedback';
 const windowSize = 2048;
 const halfWindow = windowSize / 2;
 const columnsPerSecond = 25;
+const idleTimeout = 1_000 / columnsPerSecond;
 const highestMidi = 132;
 const rowsPerSemitone = 4;
 const rows = highestMidi * rowsPerSemitone;
@@ -93,8 +94,8 @@ export function createPitchSpectrum(rate: number, seconds: number) {
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(deadline => {
         cancel = undefined;
-        if (deadline.timeRemaining() >= 3) update();
-      });
+        if (deadline.didTimeout || deadline.timeRemaining() >= 1) update();
+      }, { timeout: idleTimeout });
       cancel = () => window.cancelIdleCallback(id);
     } else {
       const id = window.setTimeout(() => { cancel = undefined; update(); }, 0);

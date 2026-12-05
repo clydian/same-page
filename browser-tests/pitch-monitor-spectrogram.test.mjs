@@ -99,6 +99,9 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect.poll(() => page.locator('audio').evaluate(player => !player.paused && player.currentTime > .1)).toBe(true);
   await expect.poll(hasSpectrum).toBe(true);
 
+  await expect(hold).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.spectrumProbe.tracks.some(track => track.readyState === 'live'))).toBe(true);
+  await expect.poll(hasSpectrum).toBe(true);
   await page.locator('.pitch-monitor-back').click();
   await expect(canvas).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.spectrumProbe.tracks.every(track => track.readyState === 'ended'))).toBe(true);
