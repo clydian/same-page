@@ -1,4 +1,4 @@
-import { readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
+import { readAttempt, readBody, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
 import { connectionPath, connectionRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
@@ -27,8 +27,15 @@ export interface ConnectionOptions {
   sessionId?: string | null;
 }
 const other = (route: ConnectionRoute): ConnectionRoute => route === "direct" ? "backup" : "direct";
+const entryVerificationMs = 3000;
+const readAttemptMs = 4000;
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
 const abortError = () => new DOMException("Connection identity changed", "AbortError");
+const routeFailure = (error: unknown) => networkFailure(error) ||
+  error instanceof EntryStatusError && gatewayFailure(error.status);
+class EntryStatusError extends Error {
+  constructor(readonly status: number) { super("entry_status_unavailable"); }
+}
 export class EntryIdentityConflictError extends Error {
   constructor() { super("entry_identity_conflict"); this.name = "EntryIdentityConflictError"; }
 }
@@ -109,12 +116,14 @@ export class ConnectionController {
     if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) return path;
     return `${this.options.origins[route]}${connectionPath(route, url.pathname)}${url.search}`;
   }
-  nativeEndpoint(path: string) {
-    if (isPublicConnectionPath(new URL(path, this.options.pageOrigin).pathname)) return this.endpoint(path);
+  nativeEndpoint(path: string, route = this.snapshot.active) {
+    const source = new URL(path, this.options.pageOrigin);
+    if (source.origin !== this.options.pageOrigin || !source.pathname.startsWith("/api/") || source.pathname.startsWith("/api/_entry/")) return path;
+    if (isPublicConnectionPath(source.pathname)) return this.endpoint(path, route);
     // Native media/download requests cannot inspect a credential response. Do
     // not send them to an unverified identity while manual preparation runs.
-    if (this.snapshot.identity[this.snapshot.active] !== "ready") return this.endpoint("/api/connection/unprepared");
-    const url = new URL(this.endpoint(path), this.options.pageOrigin);
+    if (this.snapshot.identity[route] !== "ready") return this.endpoint("/api/connection/unprepared", route);
+    const url = new URL(this.endpoint(path, route), this.options.pageOrigin);
     if (!url.pathname.startsWith("/api/_entry/")) return path;
     url.searchParams.set("_sp_session", this.sessionId ?? "none");
     return url.href;
@@ -122,32 +131,43 @@ export class ConnectionController {
   async writeEndpoint(path: string, signal: AbortSignal) {
     const generation = this.generation;
     const revision = this.routeRevision;
-    const route = this.preferredRoute();
-    const token = this.beginAttempt(route);
-    try {
-      await this.authorize(route, AbortSignal.any([signal, AbortSignal.timeout(3000)]));
-      if (generation !== this.generation || revision !== this.routeRevision || signal.aborted) throw abortError();
-      if (this.snapshot.mode === "auto" && route !== this.snapshot.active) this.update({ active: route });
-      return this.nativeEndpoint(path);
-    } finally { this.endAttempt(token); }
+    const choices = this.readRoutes();
+    // Only entry verification may be repeated here. The caller starts its
+    // upload once it receives the selected endpoint.
+    for (const [index, route] of choices.entries()) {
+      const token = this.beginAttempt(route);
+      try {
+        await readAttempt(attempt => this.authorize(route, attempt), signal, entryVerificationMs);
+        if (generation !== this.generation || revision !== this.routeRevision || signal.aborted) throw abortError();
+        if (this.snapshot.mode === "auto" && route !== this.snapshot.active) this.update({ active: route });
+        return { url: this.nativeEndpoint(path, route), route };
+      } catch (error) {
+        if (generation !== this.generation || revision !== this.routeRevision || signal.aborted || !routeFailure(error)) throw error;
+        this.reportFailure(route);
+        if (index + 1 === choices.length) throw error;
+      } finally { this.endAttempt(token); }
+    }
+    throw new Error("connection_unavailable");
   }
   async readEndpoint(path: string, signal: AbortSignal) {
     const url = new URL(path, this.options.pageOrigin);
-    if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/")) return path;
+    if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/")) return { url: path, route: this.snapshot.active };
     if (this.snapshot.identity[this.snapshot.active] !== "ready") {
       const response = await this.fetch(path, { method: "HEAD", signal });
       if (!response.ok) throw Object.assign(new Error("native_file_unavailable"), { status: response.status });
     }
-    return this.nativeEndpoint(path);
+    const route = this.snapshot.active;
+    return { url: this.nativeEndpoint(path, route), route };
   }
   async recoverMedia(route: ConnectionRoute, signal?: AbortSignal) {
+    if (signal?.aborted) return false;
     this.reportFailure(route);
     const generation = this.generation;
     if (this.snapshot.mode !== "auto") return false;
     const target = other(route), revision = this.routeRevision;
     const token = this.beginAttempt(target);
     try {
-      await this.authorize(target, AbortSignal.any([AbortSignal.timeout(3000), ...(signal ? [signal] : [])]), true);
+      await readAttempt(attempt => this.authorize(target, attempt, true), signal, entryVerificationMs);
       if (generation !== this.generation || revision !== this.routeRevision || signal?.aborted || this.snapshot.mode !== "auto") return false;
       this.update({ active: target });
       return true;
@@ -188,15 +208,17 @@ export class ConnectionController {
   });
   private async status(route: ConnectionRoute, signal: AbortSignal) {
     const response = await this.raw(route, "/api/connection/status", { signal });
-    if (!response.ok) throw new Error("entry_status_unavailable");
+    if (!response.ok) throw new EntryStatusError(response.status);
     const body: unknown = await response.json();
     if (!body || typeof body !== "object" || !("sessionId" in body) || body.sessionId !== null && typeof body.sessionId !== "string") throw new Error("invalid_entry_status");
     return body.sessionId;
   }
   private async authorize(route: ConnectionRoute, signal: AbortSignal, fresh = false) {
+    signal.throwIfAborted();
     if (!fresh && this.snapshot.identity[route] === "ready") return;
     const expected = this.sessionId, started = this.generation;
     const actual = await this.status(route, signal);
+    signal.throwIfAborted();
     if (started !== this.generation) throw abortError();
     this.update({ identity: { ...this.snapshot.identity, [route]: actual === expected ? "ready" : actual ? "conflict" : "unprepared" } });
     if (actual !== expected) throw new EntryIdentityConflictError();
@@ -320,11 +342,28 @@ export class ConnectionController {
     return readRoutes(route, fallback && this.snapshot.mode === "auto" && this.cooldown[other(route)] <= this.now());
   };
 
-  fetch: typeof fetch = async (input, init) => {
+  fetch: typeof fetch = (input, init) => this.request(input, init);
+
+  // Keep short JSON reads on the same attempt until the body reaches EOF.
+  // Parsing and business validation happen afterward, outside the replay path.
+  async readText(path: string, init?: RequestInit) {
+    let complete: { response: Response; body: string } | undefined;
+    const response = await this.request(path, init, async (response, signal) => {
+      complete = { response, body: new TextDecoder().decode(await readBody(response, signal, readAttemptMs)) };
+    });
+    return { response, body: complete?.response === response ? complete.body : undefined };
+  }
+
+  private async request(input: RequestInfo | URL, init?: RequestInit, consume?: (response: Response, signal: AbortSignal) => Promise<void>): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, this.options.pageOrigin);
-    if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) return this.options.send(input, init);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const read = method === "GET" || method === "HEAD";
+    if (consume && !read) throw new TypeError("connection_read_requires_get_or_head");
+    if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) {
+      const response = await this.options.send(input, init);
+      if (consume && response.ok) await consume(response, init?.signal ?? new AbortController().signal);
+      return response;
+    }
     const admission = method === "POST" && url.pathname === "/api/guest/session";
     const bounded = read || admission;
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
@@ -359,7 +398,7 @@ export class ConnectionController {
       if (bounded) budget.signal.throwIfAborted();
       const chosen = choices[index];
       const attempt = new AbortController();
-      const attemptTimer = bounded ? setTimeout(() => attempt.abort(new DOMException("Connection timeout", "TimeoutError")), 4000) : undefined;
+      const attemptTimer = bounded ? setTimeout(() => attempt.abort(new DOMException("Connection timeout", "TimeoutError")), readAttemptMs) : undefined;
       const signal = bounded ? AbortSignal.any([budget.signal, attempt.signal, ...(callerSignal ? [callerSignal] : []), ...(admission ? [admissionSignal, this.preparationAbort.signal] : [])]) : callerSignal;
       const start = this.now();
       const token = this.beginAttempt(chosen);
@@ -374,7 +413,7 @@ export class ConnectionController {
           if (credential) this.sessionId = credential;
         }
         if (chosen !== this.snapshot.active || this.snapshot.identity[chosen] !== "ready") {
-          if (!isPublicConnectionPath(url.pathname) && (this.sessionId || chosen !== "direct")) await this.authorize(chosen, signal ?? AbortSignal.timeout(3000));
+          if (!isPublicConnectionPath(url.pathname) && (this.sessionId || chosen !== "direct")) await this.authorize(chosen, signal ?? AbortSignal.timeout(entryVerificationMs));
         }
         if (generation !== this.generation) throw abortError();
         const endpoint = this.endpoint(`${url.pathname}${url.search}`, chosen);
@@ -395,6 +434,14 @@ export class ConnectionController {
         clearTimeout(attemptTimer);
         if (bounded && generation !== this.generation) throw abortError();
         if (bounded) signal!.throwIfAborted();
+        if (consume && response.ok) {
+          // Receiving headers ends the setup deadline. An active body gets
+          // an idle deadline, and a fallback still has its own setup deadline.
+          clearTimeout(budgetTimer);
+          await consume(response, signal!);
+          if (generation !== this.generation) throw abortError();
+          signal!.throwIfAborted();
+        }
         // Only ordinary business reads gain HTTP failover. Auth/control work and
         // the existing stateless POST exception do not gain new replay behavior.
         if (read && this.snapshot.mode === "auto" && !url.pathname.startsWith("/api/auth/") && !isPublicConnectionPath(url.pathname) && gatewayFailure(response.status)) {
@@ -483,7 +530,7 @@ export class ConnectionController {
       } catch (error) {
         if (callerSignal?.aborted || generation !== this.generation || error instanceof EntryIdentityConflictError || error instanceof DOMException && error.name === "AbortError" && !signal?.aborted) throw error;
         const ownTimeout = attempt.signal.aborted || budget.signal.aborted;
-        if (!ownTimeout && !networkFailure(error)) throw error;
+        if (!ownTimeout && !routeFailure(error)) throw error;
         this.reportFailure(chosen);
         if (index + 1 === choices.length || budget.signal.aborted) throw error;
       } finally {
@@ -493,5 +540,5 @@ export class ConnectionController {
     }
     throw new Error("connection_unavailable");
     } finally { clearTimeout(budgetTimer); }
-  };
+  }
 }

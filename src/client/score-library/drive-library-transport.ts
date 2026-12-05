@@ -2,7 +2,7 @@ import { joinDrive, openDriveAdmission } from "../auth/drive-entry";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { type ChoirSummary } from "../../shared/choirs";
 import { driveBootstrapResponseSchema, type ScoreListResponse } from "../../shared/scores";
-import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import { diagnosticFetch, diagnosticReadText, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import type { ScoreFileChange } from "./score-file-change";
 
 export type DriveLibraryAccess =
@@ -23,7 +23,7 @@ export interface DriveLibraryTransport {
 
 export function driveLibraryTransport(choirId: string): DriveLibraryTransport {
   const bootstrap = async (signal: AbortSignal, authenticated: boolean): Promise<LoadedAccess> => {
-    const response = await diagnosticFetch(`/api/choirs/${choirId}/bootstrap`, { signal, headers: { "X-Same-Page-Attachments": "2" } });
+    const { response, body } = await diagnosticReadText(`/api/choirs/${choirId}/bootstrap`, { signal, headers: { "X-Same-Page-Attachments": "2" } });
     if (response.status === 401 && authenticated) return { kind: "failed", authenticationRequired: true };
     if ([401, 403].includes(response.status)) {
       const body = await response.json().catch(() => null);
@@ -32,7 +32,7 @@ export function driveLibraryTransport(choirId: string): DriveLibraryTransport {
     }
     if (response.status === 404) return { kind: "not-found" };
     if (!response.ok) return { kind: "failed" };
-    const payload = await parseDiagnosticResponse(response, driveBootstrapResponseSchema);
+    const payload = await parseDiagnosticResponse(response, driveBootstrapResponseSchema, body);
     signal.throwIfAborted();
     return {
       kind: "opened", choir: payload.choir, isMember: payload.permissions.access === "membership",

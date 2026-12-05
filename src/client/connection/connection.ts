@@ -23,6 +23,11 @@ if (connectionsEnabled) {
   });
 }
 export const connectionFetch: typeof fetch = (...args) => connectionsEnabled ? connections.fetch(...args) : globalThis.fetch(...args);
+export async function connectionReadText(path: string, init?: RequestInit) {
+  if (connectionsEnabled) return connections.readText(path, init);
+  const response = await connectionFetch(path, init);
+  return { response, body: response.ok ? await response.text() : undefined };
+}
 export const connectionUrl = (path: string) => connectionsEnabled ? connections.nativeEndpoint(path) : path;
 
 export const readPublicAsset = configuredAssetReader(typeof location !== "undefined" ? location.origin : primary, () => connections.readRoutes());

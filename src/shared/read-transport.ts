@@ -85,7 +85,7 @@ async function readManifestWithBackup<T>(
 
 // Read the body with a progress deadline, releasing the old stream on every exit.
 // A failed attempt is discarded; bytes from different routes are never joined.
-async function readBody(response: Response, signal: AbortSignal, idleMs: number, onProgress?: (receivedBytes: number) => void) {
+export async function readBody(response: Response, signal: AbortSignal, idleMs: number, onProgress?: (receivedBytes: number) => void) {
   onProgress?.(0);
   const reader = response.body?.getReader();
   if (!reader) return new Uint8Array();

@@ -2,7 +2,7 @@ import { readerSyncResponseSchema, type ReaderSyncResponse } from "../../shared/
 import type { ScoreSummary } from "../../shared/scores";
 import { applyPulledAnnotations, removeCachedPublications } from "../annotations/annotation-state";
 import { applyLayerCapabilities, syncAnnotations, withScoreSyncLock } from "../annotations/sync";
-import { DiagnosticResponseError, diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import { DiagnosticResponseError, diagnosticReadText, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { untilAborted } from "../platform/abortable";
 import { localDatabase } from "../platform/local-database";
 import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, type LocalWorkspace } from "../platform/local-workspace";
@@ -91,13 +91,13 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore
     const preferenceVersion = await readingPreferenceVersion(workspace);
     const query = new URLSearchParams({ cursor: String(cursor), layerIds: JSON.stringify(layerIds) });
     if (workspace.ownerKey.startsWith("experience:")) query.set("experience", "1");
-    const response = await untilAborted(diagnosticFetch(`${base}?${query}`, { signal, headers: { "X-Same-Page-Attachments": "2" } }), signal);
+    const { response, body } = await untilAborted(diagnosticReadText(`${base}?${query}`, { signal, headers: { "X-Same-Page-Attachments": "2" } }), signal);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (!response.ok) {
       if ([401, 403, 404].includes(response.status)) await removeCachedPublications(workspace);
       throw new ReaderSyncError(response.status);
     }
-    const result = await parseDiagnosticResponse(response, readerSyncResponseSchema);
+    const result = await parseDiagnosticResponse(response, readerSyncResponseSchema, body);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (result.state === "active" && result.experience && !workspace.ownerKey.startsWith("experience:")) throw new ReaderExperienceRequiredError();
     if (result.state === "trashed") { await removeCachedPublications(workspace); return result; }
