@@ -1,4 +1,5 @@
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/shared/drive-permissions";
+import { scoreVersionHistorySchema } from "../src/shared/scores";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -441,7 +442,7 @@ describe("PDF file library and delivery", () => {
     const original = await upload(choirId, adminCookie, "原版.pdf", createMinimalPdf(400, 400));
     const path = `/api/choirs/${choirId}/scores/${original.id}`;
     const headers = { cookie: adminCookie };
-    const history = async () => (await callWorker(`${path}/versions`, { headers })).json();
+    const history = async () => scoreVersionHistorySchema.parse(await (await callWorker(`${path}/versions`, { headers })).json());
     const current = async () => (await callWorker(`${path}/pdf`, { headers })).headers.get("X-Score-Version");
     const stage = async (revision: number) => {
       const response = await callWorker(`${path}/versions`, uploadRequest(createMinimalPdf(500, 600), adminCookie, "候选.pdf", revision));
@@ -468,7 +469,14 @@ describe("PDF file library and delivery", () => {
     expect(race.map((response) => response.status).sort()).toEqual([204, 409]);
     const winner = race[0].status === 204 ? second : competing;
     expect((await publishVersion(choirId, original.id, winner.id, adminCookie, 1)).status).toBe(204);
-    expect(await history()).toMatchObject({ revision: 2, currentVersionId: winner.id });
+    expect(await history()).toMatchObject({
+      revision: 2,
+      currentVersionId: winner.id,
+      versions: [
+        { id: winner.id, retentionExpiresAt: null },
+        { id: original.versionId, retentionExpiresAt: expect.any(Number) },
+      ],
+    });
     expect((await publishVersion(choirId, original.id, original.versionId, adminCookie, 2)).status).toBe(204);
     expect(await history()).toMatchObject({ revision: 3, currentVersionId: original.versionId });
     // ABA: returning to the original PDF cannot make an old publication valid again.
