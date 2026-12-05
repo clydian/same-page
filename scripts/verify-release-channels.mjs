@@ -75,39 +75,19 @@ async function verifyRetiredBeta(browser) {
     data.delete(B);
     await context.setOffline(false);
     assert.equal(await oldPage.evaluate(async id => (await fetch(`/_releases/${id}/lazy.js`)).status, B), 404);
+    const removed = await oldPage.evaluate(async id => {
+      // Simulate an evicted shell while retaining the origin's business IndexedDB.
+      const shells = (await caches.keys()).filter(name => name.startsWith('same-page-shell-v2:') && name.includes(id));
+      return (await Promise.all(shells.map(name => caches.delete(name)))).some(Boolean);
+    }, B);
+    assert.equal(removed, true);
     await oldPage.close();
     const reopened = await context.newPage();
     await reopened.goto(origin + '/drives');
     const retry = reopened.getByRole('button', { name: '重试' });
     const newShell = reopened.getByRole('heading', { name: C });
-    const cachedShell = reopened.getByRole('heading', { name: B });
-    await retry.or(newShell).or(cachedShell).waitFor();
+    await retry.or(newShell).waitFor();
     if (await retry.isVisible()) await retry.click();
-    else if (await cachedShell.isVisible()) {
-      // The retained local shell can still open. Accept the current Beta
-      // through the same safe handoff used by the update prompt.
-      await reopened.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-      await reopened.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state === 'installed');
-      const accepted = await reopened.evaluate(async () => {
-        const waiting = (await navigator.serviceWorker.getRegistration()).waiting;
-        return new Promise(resolve => {
-          const message = new MessageChannel();
-          message.port1.onmessage = event => resolve(event.data.safe);
-          waiting.postMessage({ type: 'SAME_PAGE_SAFE_UPDATE', requested: true }, [message.port2]);
-        });
-      });
-      assert.equal(accepted, true);
-      await reopened.waitForFunction(async id => {
-        const controller = navigator.serviceWorker.controller;
-        if (!controller) return false;
-        return new Promise(resolve => {
-          const message = new MessageChannel();
-          message.port1.onmessage = event => resolve(event.data.buildId === id);
-          controller.postMessage({ type: 'SAME_PAGE_SHELL_IDENTITY' }, [message.port2]);
-        });
-      }, C);
-      await reopened.reload();
-    }
     await reopened.waitForFunction(id => navigator.serviceWorker.controller && window.fixtureBuild === id, C);
     assert.deepEqual(await draft(reopened, false), { state: 'draft', text: 'offline draft' });
   } finally {

@@ -68,3 +68,5 @@ flowchart LR
 GitHub 发布、D1 登记及 Stable 提升审计。 [#609 治理讨论](https://github.com/clydian/same-page/issues/609)
 
 隔离回归运行 `npm run test:unit -- scripts/frontend-cleanup.test.js`。
+`npm run test:release-channels` 在 Chromium 和 WebKit 上模拟旧 Beta 源文件与浏览器
+版本缓存都已缺失，验证重新联网打开、切到新 Beta，及业务 IndexedDB 里的离线批注草稿。

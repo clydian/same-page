@@ -237,6 +237,22 @@ describe('frontend release cleanup', () => {
     f.catalog.promotions[0].previous_stable = other;
     await expect(previewCleanup(f.store, source)).rejects.toThrow('Stable promotion chain is incomplete');
   });
+  it('stops on an unexplained revision even when both live targets match', async () => {
+    const f = fixture();
+    f.catalog.channels.revision++;
+    await expect(previewCleanup(f.store, source)).rejects.toThrow('Channel state does not match');
+  });
+  it('reports previously recorded missing Stable resources and stops for an unknown missing Stable', async () => {
+    const f = fixture();
+    const setRoot = build => {
+      f.catalog.audit.root.build = build;
+      f.catalog.promotions[0].previous_stable = build;
+    };
+    setRoot(snapshotProtected[0]);
+    expect((await previewCleanup(f.store, source)).missingHistory).toEqual([snapshotProtected[0]]);
+    setRoot('7'.repeat(40));
+    await expect(previewCleanup(f.store, source)).rejects.toThrow('Unexpected missing historical Stable');
+  });
   it('reads both promotion endpoints and the exact eligible registrations from D1 schema', async () => {
     const db = new DatabaseSync(':memory:');
     try {
