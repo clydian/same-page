@@ -101,8 +101,35 @@
     "preview": "開啟示範樂譜",
     "more": "探索更多功能",
     "features": "產品特點",
-    "summary": "合譜是給合唱團用的樂譜雲端硬碟。團裡一起看譜、分享聲部筆記。有練習譜的曲目，還能聽自己的聲部、放慢速度、反覆練難唱的小節。",
+    "summary": "合譜是給合唱團用的樂譜雲端硬碟。一起看譜、分享筆記，依聲部聽 MusicXML，也能練習視唱和節奏。",
     "title": "同一份譜，一起排練"
+  },
+  "showcase": {
+    "notes": {
+      "title": "樂譜筆記",
+      "description": "在同一份樂譜上看譜、記筆記，把排練要求留在對應的位置。"
+    },
+    "player": {
+      "title": "MusicXML 播放器",
+      "description": "開啟 MusicXML 練習譜，聽清楚自己的聲部，反覆練習難唱的小節。",
+      "mixer": "分別調整各聲部音量",
+      "degrees": "在譜面顯示首調數字",
+      "loop": "選取小節循環播放"
+    },
+    "practice": {
+      "title": "練習",
+      "description": "跟著譜面練習視唱和節奏，查看音高和敲擊落在哪裡。",
+      "singing": {
+        "title": "視唱練習",
+        "description": "邊唱邊看譜，從音高軌跡比對唱出的音與目標音。"
+      },
+      "rhythm": {
+        "title": "節奏練習",
+        "description": "跟著譜面敲擊，在節奏軌跡上比對敲擊和譜上的音頭。"
+      }
+    },
+    "pauseDemo": "暫停示範：{label}",
+    "stopDemo": "停止示範：{label}"
   },
   "scan": {
     "unrecognized": "未辨識到合譜邀請卡，請對準本站邀請卡QR 碼，或輸入邀請碼。",

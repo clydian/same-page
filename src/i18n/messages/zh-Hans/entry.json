@@ -101,8 +101,35 @@
     "preview": "打开示例乐谱",
     "more": "了解更多功能",
     "features": "产品特点",
-    "summary": "合谱是给合唱团用的乐谱云盘。团里一起看谱、共享声部笔记。有练习谱的曲目，还能听自己的声部、放慢速度、反复练难唱的小节。",
+    "summary": "合谱是给合唱团用的乐谱云盘。一起看谱、共享笔记，按声部听 MusicXML，也可以练视唱和节奏。",
     "title": "同一份谱，一起排练"
+  },
+  "showcase": {
+    "notes": {
+      "title": "乐谱笔记",
+      "description": "在同一份乐谱上看谱、记笔记，把排练要求留在对应的位置。"
+    },
+    "player": {
+      "title": "MusicXML 播放器",
+      "description": "打开 MusicXML 练习谱，听清自己的声部，反复练难唱的小节。",
+      "mixer": "独立调节各声部音量",
+      "degrees": "在谱面显示首调数字",
+      "loop": "选定小节循环播放"
+    },
+    "practice": {
+      "title": "练习",
+      "description": "跟着谱面练视唱和节奏，看看音高和敲击落在哪里。",
+      "singing": {
+        "title": "视唱练习",
+        "description": "边唱边看谱，通过音高轨迹对照唱出的音与目标音。"
+      },
+      "rhythm": {
+        "title": "节奏练习",
+        "description": "跟着谱面敲击，在节奏轨迹上比较敲击和谱上的音头。"
+      }
+    },
+    "pauseDemo": "暂停演示：{label}",
+    "stopDemo": "停止演示：{label}"
   },
   "scan": {
     "unrecognized": "未识别到合谱邀请卡，请对准本站邀请卡二维码，或输入邀请码。",

@@ -1,7 +1,8 @@
-import { useMessages } from "../../i18n";
+import { Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useMessages } from "../../i18n";
 
-// Kept in sync with the 4,800 ms timelines in scripts/artwork/*.py.
+// The existing illustrations play for 4.8 seconds, then return to their cover.
 const DURATION_MS = 4_800;
 
 export function FeatureAnimation({ illustration, animation, label }: {
@@ -9,26 +10,32 @@ export function FeatureAnimation({ illustration, animation, label }: {
   animation: string;
   label: string;
 }) {
-  const t = useMessages("common");
-  const button = useRef<HTMLButtonElement>(null);
+  const t = useMessages("entry");
+  const common = useMessages("common");
+  const container = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [run, setRun] = useState(0);
-  const [completed, setCompleted] = useState(false);
+  const tried = useRef(false);
+  const [requested, setRequested] = useState(false);
   const [source, setSource] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!container.current) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= .5)) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) setRequested(false);
+      if (entry.intersectionRatio >= .5 && !motion.matches && !tried.current) setRequested(true);
+    }, { threshold: [0, .5] });
+    const onMotionChange = () => { if (motion.matches) setRequested(false); };
+    observer.observe(container.current);
+    motion.addEventListener("change", onMotionChange);
+    return () => {
       observer.disconnect();
-      if (!motion.matches) setRun(value => value || 1);
-    }, { threshold: .5 });
-    if (button.current) observer.observe(button.current);
-    return () => observer.disconnect();
+      motion.removeEventListener("change", onMotionChange);
+    };
   }, []);
 
   useEffect(() => {
-    if (!run) return;
+    if (!requested) return;
     const controller = new AbortController();
     let url: string | undefined;
     // A fresh object URL restarts cached WebP animations reliably on replay.
@@ -43,48 +50,48 @@ export function FeatureAnimation({ illustration, animation, label }: {
         setSource(url);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setSource(null);
+        if (!controller.signal.aborted) setRequested(false);
       });
     return () => {
       controller.abort();
       clearTimeout(timer.current);
       if (url) URL.revokeObjectURL(url);
     };
-  }, [animation, run]);
+  }, [animation, requested]);
 
+  const image = requested ? source ?? illustration : illustration;
   return (
-    <button
-      ref={button}
-      type="button"
-      className="marketing-feature__illustration marketing-animation"
-      aria-label={t(source ? "demoPlaying" : run ? "demoReplay" : "demoPlay", { label })}
-      onClick={() => {
-        if (!source) {
-          setCompleted(false);
-          setRun(value => value + 1);
-        }
-      }}
-    >
+    <div ref={container} className="home-demo home-demo--illustration">
       <img
-        src={source ?? illustration}
-        alt={label}
+        key={image}
+        src={image}
+        alt=""
         width={768}
         height={512}
         loading="lazy"
         decoding="async"
         onLoad={() => {
-          if (!source) return;
+          if (!requested || !source) return;
           clearTimeout(timer.current);
           timer.current = setTimeout(() => {
-            setSource(null);
-            setCompleted(true);
+            tried.current = true;
+            setRequested(false);
           }, DURATION_MS);
         }}
-        onError={() => { if (source) setSource(null); }}
+        onError={() => setRequested(false)}
       />
-      {completed && !source && (
-        <span className="marketing-animation__replay" aria-hidden="true">↻ {t("demoReplayShort")}</span>
-      )}
-    </button>
+      <button
+        className="home-demo__control"
+        type="button"
+        aria-label={requested ? t("showcase.stopDemo", { label }) : common("demoPlay", { label })}
+        onClick={() => {
+          tried.current = true;
+          setSource(null);
+          setRequested(!requested);
+        }}
+      >
+        {requested ? <Square size={16} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+      </button>
+    </div>
   );
 }

@@ -117,7 +117,7 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("heading", { name: "页面不存在" })).not.toBeInTheDocument();
   });
 
-  it("explains sharing and practicing from scores and keeps invitation admission focused", async () => {
+  it("introduces the three public features and keeps invitation admission focused", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
         <AppRoutes />
@@ -125,7 +125,11 @@ describe("AppRoutes", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeVisible();
-    expect(screen.getByText("合谱是给合唱团用的乐谱云盘。团里一起看谱、共享声部笔记。有练习谱的曲目，还能听自己的声部、放慢速度、反复练难唱的小节。")).toBeVisible();
+    const features = screen.getByRole("navigation", { name: "产品特点" });
+    for (const [name, section] of [["乐谱笔记", "notes"], ["MusicXML 播放器", "player"], ["练习", "practice"]]) {
+      expect(within(features).getByRole("link", { name })).toHaveAttribute("href", `#feature-${section}`);
+      expect(screen.getByRole("heading", { level: 2, name })).toBeVisible();
+    }
     expect(screen.getByRole("link", { name: "创建免费云盘" })).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
     expect(screen.getByRole("link", { name: "登录" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute(

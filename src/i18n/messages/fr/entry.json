@@ -101,8 +101,35 @@
     "preview": "Ouvrir une partition d’exemple",
     "more": "Découvrir les fonctionnalités",
     "features": "Caractéristiques du produit",
-    "summary": "Same Page est une bibliothèque de partitions pour les chœurs. Lisez la même partition et partagez vos annotations par pupitre. Avec une partition de travail, écoutez votre partie, ralentissez le tempo et répétez les mesures difficiles.",
+    "summary": "Un espace de partitions pour les chorales. Lisez et annotez ensemble, écoutez votre voix en MusicXML et travaillez le chant à vue et le rythme.",
     "title": "Répétez sur la même partition"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Annotations de partition",
+      "description": "Lisez la même partition et placez vos notes de répétition au bon endroit."
+    },
+    "player": {
+      "title": "Lecteur MusicXML",
+      "description": "Ouvrez une partition de travail MusicXML, écoutez votre voix et répétez les mesures difficiles.",
+      "mixer": "Réglez le volume de chaque voix",
+      "degrees": "Affichez les degrés de la gamme sur la partition",
+      "loop": "Lisez les mesures choisies en boucle"
+    },
+    "practice": {
+      "title": "Exercices",
+      "description": "Suivez la partition en chantant ou en tapant et visualisez la justesse et le rythme.",
+      "singing": {
+        "title": "Chant à vue",
+        "description": "Chantez en lisant la partition et comparez les notes chantées aux notes attendues sur la courbe de hauteur."
+      },
+      "rhythm": {
+        "title": "Exercice de rythme",
+        "description": "Tapez le rythme et comparez vos frappes aux attaques des notes sur la piste rythmique."
+      }
+    },
+    "pauseDemo": "Mettre la démonstration en pause : {label}",
+    "stopDemo": "Arrêter la démonstration : {label}"
   },
   "scan": {
     "unrecognized": "La carte d'invitation Same Page n'est pas reconnue. Veuillez pointer le code QR du carton d'invitation sur ce site ou saisir le code d'invitation.",

@@ -101,8 +101,35 @@
     "preview": "Abrir partitura de exemplo",
     "more": "Explorar recursos",
     "features": "Recursos do produto",
-    "summary": "O Same Page é uma biblioteca de partituras para coros. Leiam a mesma partitura e compartilhem anotações por naipe. Com uma partitura de estudo, vocês podem ouvir seu naipe, reduzir o andamento e repetir os compassos difíceis.",
+    "summary": "Um espaço de partituras para corais. Leiam e anotem juntos, ouçam sua voz em MusicXML e pratiquem solfejo e ritmo.",
     "title": "Ensaie com todos na mesma partitura"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Anotações na partitura",
+      "description": "Leiam a mesma partitura e deixem as orientações do ensaio no lugar certo."
+    },
+    "player": {
+      "title": "Reprodutor MusicXML",
+      "description": "Abra uma partitura de estudo em MusicXML, ouça sua voz com clareza e repita os compassos difíceis.",
+      "mixer": "Ajuste o volume de cada voz",
+      "degrees": "Mostre os graus da escala na partitura",
+      "loop": "Repita os compassos selecionados"
+    },
+    "practice": {
+      "title": "Prática",
+      "description": "Siga a partitura ao cantar ou marcar o ritmo e confira a afinação e a precisão rítmica.",
+      "singing": {
+        "title": "Solfejo",
+        "description": "Cante seguindo a partitura e use o gráfico de altura para comparar as notas cantadas com as esperadas."
+      },
+      "rhythm": {
+        "title": "Prática de ritmo",
+        "description": "Marque o ritmo e compare seus toques com os ataques das notas na linha do tempo."
+      }
+    },
+    "pauseDemo": "Pausar demonstração: {label}",
+    "stopDemo": "Parar demonstração: {label}"
   },
   "scan": {
     "unrecognized": "O cartão de convite Same Page não é reconhecido. Aponte para o código QR do cartão de convite neste site ou insira o código do convite.",
