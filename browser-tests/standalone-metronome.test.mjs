@@ -156,6 +156,7 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect(plot).toBeVisible();
   const plotBounds = await plot.boundingBox();
   assert.ok(plotBounds.y + plotBounds.height <= exitBefore.y, 'tempo history belongs above the controls');
+  assert.ok(exitBefore.y - plotBounds.y - plotBounds.height <= 24, 'the controls stay close to the tempo history');
   assert.deepEqual(await tap.boundingBox(), tapBefore, 'the plot must not move the active touch target');
   assert.deepEqual(await exit.boundingBox(), exitBefore, 'the plot must not move the exit button');
   await expect(apply).toBeEnabled();

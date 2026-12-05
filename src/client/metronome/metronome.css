@@ -208,10 +208,17 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding-block: clamp(1rem, 4dvh, 2rem) 1rem;
+  justify-content: center;
+  padding-block: clamp(1rem, 6dvh, 2rem);
 }
 
-.metronome-tap { flex: 1; display: flex; flex-direction: column; gap: .75rem; }
+.metronome-tap { display: flex; flex-direction: column; gap: .75rem; }
+
+@media (max-width: 36rem) {
+  .metronome-tap-page .metronome-layout {
+    padding-block: clamp(1rem, 11dvh, 4rem) 1rem;
+  }
+}
 
 .metronome-tap-readings {
   display: grid;
@@ -269,7 +276,6 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: .5rem;
-  margin-block-start: auto;
 }
 
 .metronome-tap-chart {
@@ -282,7 +288,7 @@
   border-radius: .6rem;
 }
 
-.metronome-tap-chart:empty { visibility: hidden; }
+.metronome-tap-chart[aria-hidden='true'] { grid-template-columns: 1fr; }
 .metronome-tap-scale { display: flex; flex-direction: column; justify-content: space-between; text-align: end; font-size: .75rem; color: var(--muted); }
 .metronome-tap-plot { position: relative; margin-block: .4rem; border-block: 1px solid var(--line); }
 .metronome-tap-line { position: absolute; inset-inline: 0; border-block-start: 1px dashed var(--brand); }

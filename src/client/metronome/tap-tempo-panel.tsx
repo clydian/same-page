@@ -6,8 +6,10 @@ const toBpm = (interval: number) => Math.round(60_000 / interval);
 
 function TempoPlot({ readings, stable }: { readings: readonly number[]; stable: number | null }) {
   const t = useMessages('practice');
-  // Reserve the plot's space from the start so the tap target stays put.
-  if (readings.length === 0) return <div className="metronome-tap-chart" aria-hidden="true" />;
+  // Keep the guide visible before the first reading, with the same footprint as the plot.
+  if (readings.length === 0) return <div className="metronome-tap-chart" aria-hidden="true">
+    <div className="metronome-tap-plot" />
+  </div>;
 
   const values = stable === null ? readings : [...readings, stable];
   const low = Math.max(0, Math.floor((Math.min(...values) - 5) / 5) * 5);
