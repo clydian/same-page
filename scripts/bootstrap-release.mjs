@@ -8,10 +8,13 @@ import { verifyRelease } from "./release-artifact.mjs";
 import { assertStorageCompatibility } from "./release-contract.mjs";
 import { admitRelease, recordReleaseStatus } from "./release-admission.mjs";
 import { verifyCompatibilityReport } from "./frontend-release.mjs";
+import { coreBrowserShards } from "./ci-scope.mjs";
 
 const repository = "clydian/same-page", repositoryId = 1351049987, workflowId = 345732692;
 const origin = "https://samepage.clyapps.com";
-const jobsRequired = ["scope", "checks", "backend", "build", "platform", "verify", "visual (1)", "visual (2)", "visual (3)", "visual (4)", "smoke (1)", "smoke (2)", "smoke (3)", "deploy"];
+const baseJobs = ["scope", "checks", "backend", "build", "platform", "verify", "deploy"];
+// The legacy artifact predates the current workflow and keeps its original job set.
+const legacyBrowserShards = { visual: [1, 2, 3, 4], smoke: [1, 2, 3] };
 const shaPattern = /^[a-f0-9]{40}$/;
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 function positiveId(value) { assert.match(String(value ?? ""), /^[1-9]\d*$/); assert.ok(Number.isSafeInteger(Number(value))); return Number(value); }
@@ -36,6 +39,9 @@ export function validateCiEvidence({ run, jobs, artifact }, { sha, runId, bridge
   assert.equal(run.workflow_id, workflowId); assert.equal(run.path, ".github/workflows/ci.yml");
   assert.equal(run.event, "push"); assert.equal(run.head_branch, "main"); assert.equal(run.head_sha, sha);
   assert.equal(run.status, "completed"); assert.equal(run.conclusion, "success");
+  const browserShards = bridge ? coreBrowserShards : legacyBrowserShards;
+  const jobsRequired = [...baseJobs, ...Object.entries(browserShards).flatMap(([name, shards]) =>
+    shards.map(shard => `${name} (${shard})`))];
   assert.equal(jobs.total_count, jobsRequired.length); assert.equal(jobs.jobs?.length, jobsRequired.length);
   assert.deepEqual(jobs.jobs.map(job => job.name).sort(), [...jobsRequired].sort());
   for (const job of jobs.jobs) {

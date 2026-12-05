@@ -17,6 +17,8 @@ const checkNames = [
   "smoke",
 ];
 
+export const coreBrowserShards = { visual: [1, 2], smoke: [1, 2, 3, 4] };
+
 function isDocumentation(file) {
   return rootDocuments.has(file)
     || (file.startsWith("docs/") && file.endsWith(".md"))
@@ -212,8 +214,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   };
   console.log(`Verification identity: ${JSON.stringify(identity)}`);
   if (process.env.GITHUB_OUTPUT) {
-    const output = ["full", ...checkNames, "browserGroup", "base"]
-      .map((name) => `${name}=${scope[name] ?? ""}`)
+    const outputs = {
+      ...scope,
+      visualShards: JSON.stringify(coreBrowserShards.visual),
+      smokeShards: JSON.stringify(scope.browserGroup === "library" ? [1, 2] : coreBrowserShards.smoke),
+    };
+    const output = ["full", ...checkNames, "browserGroup", "base", "visualShards", "smokeShards"]
+      .map((name) => `${name}=${outputs[name] ?? ""}`)
       .join("\n");
     appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
   }
