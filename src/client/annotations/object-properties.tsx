@@ -1,14 +1,15 @@
 import { useMessages } from "../../i18n";
-import { ArrowLeft, Layers, TextCursorInput, Trash2, Undo2, Redo2 } from "lucide-react";
+import { ArrowLeft, Baseline, Layers, TextCursorInput, Trash2, Undo2, Redo2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { AnnotationEditor } from "./annotation-editor";
 import { Button, Header, MenuItem, MenuSection, MenuTrigger, Popover } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
 import { useNetworkStatus } from "../platform/use-network-status";
 import type { AnnotationLayerSummary, AnnotationPayload } from "../../shared/annotations";
-import type { SelectedObjectAdjustment } from "./selected-object-adjustment";
+import { isTextTarget, type SelectedObjectAdjustment } from "./selected-object-adjustment";
+import type { ObjectTarget } from "./object-movement";
 import { LayerChoiceContent } from "../reader/layer-choice";
-import { StyleFields } from "./style-fields";
+import { StyleFields, TextSizeField } from "./style-fields";
 import { defaultToolStyle, type ToolStyle } from "./tool-style";
 
 export function ObjectProperties({ payload, personal, adjustment, disabled = false, editor, layerId, layers, onMoved, onEditText }: {
@@ -107,5 +108,30 @@ export function ObjectProperties({ payload, personal, adjustment, disabled = fal
       </div>
     </fieldset>
     {(moveFailed || moving) && <p className="annotation-move-status" role="status">{t(moving ? "movingNote" : "moveNoteFailed")}</p>}
+  </aside>;
+}
+
+export function GroupProperties({ selection, editor, adjustment, disabled, alignBaselines }: {
+  selection: ObjectTarget[]; editor: AnnotationEditor; adjustment: SelectedObjectAdjustment;
+  disabled: boolean; alignBaselines(): void;
+}) {
+  const t = useMessages("reader");
+  const layerId = selection[0].layerId;
+  const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(layerId));
+  const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(layerId));
+  const text = selection.every(isTextTarget)
+    ? [...selection].sort((a, b) => a.payload.x - b.payload.x || a.id.localeCompare(b.id)) : null;
+  const baseSize = text?.[0].payload.fontScale;
+  const uniformSize = text?.every(note => note.payload.fontScale === baseSize) ? baseSize : null;
+  return <aside className="annotation-object-properties annotation-group-properties" aria-label={t("selectedNotesCount", { count: selection.length })}>
+    <button type="button" className="annotation-property-back" aria-label={t("returnToNoteTakingTools")} onClick={() => adjustment.select(null)}><ArrowLeft size={17} aria-hidden="true" /></button>
+    {text ? <fieldset className="annotation-object-controls" disabled={disabled}>
+      <TextSizeField value={uniformSize ?? null} mixedBase={baseSize} onCommit={fontScale => adjustment.changeTextGroup(({ payload }) => ({ ...payload, fontScale }))} />
+      <button type="button" aria-label={t("alignTextBaselines")} title={t("alignTextBaselines")} onClick={alignBaselines}><Baseline size={19} aria-hidden="true" /></button>
+    </fieldset> : <span className="annotation-object-caption">{t("selectedNotesCount", { count: selection.length })}</span>}
+    <div className="annotation-property-history">
+      <button type="button" aria-label={t("undoSelectedLayerModifications")} disabled={disabled || !canUndo} onClick={() => void editor.undo(layerId)}><Undo2 size={18} aria-hidden="true" /></button>
+      <button type="button" aria-label={t("redoSelectedLayerChanges")} disabled={disabled || !canRedo} onClick={() => void editor.redo(layerId)}><Redo2 size={18} aria-hidden="true" /></button>
+    </div>
   </aside>;
 }

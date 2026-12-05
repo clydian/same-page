@@ -8,8 +8,10 @@ import { requestOutboxRecovery } from "./outbox-recovery";
 
 export type EditingCompletion = "local-saved" | "failed" | null;
 export type PersistenceState = "idle" | "saving" | "failed" | "finishing";
-type HistoryEntry = { before: DraftInput; after: DraftInput };
+type HistoryChange = { before: DraftInput; after: DraftInput };
+type HistoryEntry = HistoryChange[];
 type Edit = { kind: "write"; input: DraftInput; replaceHistory: boolean }
+  | { kind: "batch"; inputs: DraftInput[]; layerId: string }
   | { kind: "undo" | "redo"; layerId: string };
 type PendingEdit = { revision: number; edit: Edit; complete: (saved: boolean) => void };
 
@@ -51,7 +53,7 @@ export class AnnotationEditor {
   private historyAvailable(history: Map<string, HistoryEntry[]>, layerId: string | null) {
     return !!layerId && this.active && !this.completion && this.state !== "failed" &&
       !!history.get(layerId)?.length &&
-      !this.pending.some(task => task.edit.kind !== "write" && task.edit.layerId === layerId);
+      !this.pending.some(task => (task.edit.kind === "undo" || task.edit.kind === "redo") && task.edit.layerId === layerId);
   }
 
   begin() {
@@ -178,6 +180,11 @@ export class AnnotationEditor {
   persist(input: DraftInput, replaceHistory = false) {
     return this.enqueue({ kind: "write", input: structuredClone(input), replaceHistory });
   }
+  persistBatch(inputs: DraftInput[]) {
+    const layerId = inputs[0]?.layerId;
+    if (!layerId || inputs.some(input => input.layerId !== layerId)) return Promise.resolve(false);
+    return this.enqueue({ kind: "batch", inputs: structuredClone(inputs), layerId });
+  }
   undo(layerId: string) { return this.enqueue({ kind: "undo", layerId }); }
   redo(layerId: string) { return this.enqueue({ kind: "redo", layerId }); }
 
@@ -193,7 +200,7 @@ export class AnnotationEditor {
       // Older property/drag history belongs to the old layer and cannot move
       // this object back implicitly through an ordinary undo.
       for (const history of [this.undoByLayer, this.redoByLayer]) {
-        for (const [id, entries] of history) history.set(id, entries.filter(entry => entry.after.id !== target.id));
+        for (const [id, entries] of history) history.set(id, entries.filter(entry => !entry.some(change => change.after.id === target.id)));
       }
       this.committedObjects.delete(target.id);
       this.editRevision++;
@@ -273,25 +280,35 @@ export class AnnotationEditor {
   private async apply(edit: Edit, generation: number, revision: number) {
     const workspace = await this.workspace;
     if (generation !== this.generation) return false;
-    if (edit.kind === "write") {
-      const input = edit.input;
-      const before = await withLocalWorkspaceTransaction(workspace, "rw",
-        [localDatabase.annotations, localDatabase.annotationOutbox, localDatabase.annotationConflicts], async () => {
-          const previous = await localDatabase.annotations.get(annotationRecordKey(workspace.scopeKey, input.id));
+    if (edit.kind === "write" || edit.kind === "batch") {
+      const inputs = edit.kind === "write" ? [edit.input] : edit.inputs;
+      const layerId = inputs[0].layerId;
+      const entry = await this.writeDrafts(workspace, async () => {
+        const previous = await localDatabase.annotations.bulkGet(inputs.map(input => annotationRecordKey(workspace.scopeKey, input.id)));
+        // A group operates on the whole selection. If a member disappeared or
+        // moved while a save was queued, do not recreate it or save a subset.
+        if (edit.kind === "batch" && previous.some((note, index) =>
+          !note?.payload || note.deleted || note.layerId !== layerId || note.payload.pageNumber !== inputs[index].payload?.pageNumber)) return null;
+        const changes: HistoryEntry = [];
+        for (const [index, input] of inputs.entries()) {
+          const before = { id: input.id, layerId, payload: previous[index]?.payload ?? null, deleted: previous[index]?.deleted ?? true };
           await saveAnnotationDraft(workspace, input);
-          return { id: input.id, layerId: input.layerId, payload: previous?.payload ?? null, deleted: previous?.deleted ?? true };
-        });
-      if (generation !== this.generation) return false;
-      const stack = this.undoByLayer.get(input.layerId) ?? [];
+          changes.push({ before, after: input });
+        }
+        return changes;
+      });
+      if (!entry || generation !== this.generation) return false;
+      const stack = this.undoByLayer.get(layerId) ?? [];
       const latest = stack.at(-1);
-      if (edit.replaceHistory && latest?.after.id === input.id) {
+      const [change] = entry;
+      if (edit.kind === "write" && edit.replaceHistory && latest?.length === 1 && latest[0].after.id === change.after.id) {
         // A canceled new stroke returns to absence, so it is no longer an edit.
-        if (latest.before.deleted && input.deleted) stack.pop();
-        else latest.after = input;
-      } else if (!(before.deleted && input.deleted)) stack.push({ before, after: input });
-      this.undoByLayer.set(input.layerId, stack);
-      this.redoByLayer.delete(input.layerId);
-      this.committedObjects.set(input.id, { revision, input });
+        if (latest[0].before.deleted && change.after.deleted) stack.pop();
+        else latest[0].after = change.after;
+      } else if (entry.length > 1 || !(change.before.deleted && change.after.deleted)) stack.push(entry);
+      this.undoByLayer.set(layerId, stack);
+      this.redoByLayer.delete(layerId);
+      for (const input of inputs) this.committedObjects.set(input.id, { revision, input });
       return true;
     }
     const source = edit.kind === "undo" ? this.undoByLayer : this.redoByLayer;
@@ -299,15 +316,22 @@ export class AnnotationEditor {
     const stack = source.get(edit.layerId) ?? [];
     const entry = stack.at(-1);
     if (!entry) return false;
-    await saveAnnotationDraft(workspace, edit.kind === "undo" ? entry.before : entry.after);
+    const inputs = entry.map(change => edit.kind === "undo" ? change.before : change.after);
+    await this.writeDrafts(workspace, async () => {
+      for (const input of inputs) await saveAnnotationDraft(workspace, input);
+    });
     if (generation !== this.generation) return false;
-    const input = edit.kind === "undo" ? entry.before : entry.after;
-    this.committedObjects.set(input.id, { revision, input });
+    for (const input of inputs) this.committedObjects.set(input.id, { revision, input });
     stack.pop();
     const target = destination.get(edit.layerId) ?? [];
     target.push(entry);
     destination.set(edit.layerId, target);
     return true;
+  }
+
+  private writeDrafts<T>(workspace: LocalWorkspace, write: () => Promise<T>) {
+    return withLocalWorkspaceTransaction(workspace, "rw",
+      [localDatabase.annotations, localDatabase.annotationOutbox, localDatabase.annotationConflicts], write);
   }
 
   private publish(state: Exclude<PersistenceState, "finishing">) {

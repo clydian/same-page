@@ -34,7 +34,12 @@ export function useSelectionKeyboard(options: {
         return;
       }
       if (command || event.altKey) return;
-      const note = adjustment.getSnapshot().selected;
+      const { selected: note, selection } = adjustment.getSnapshot();
+      if (event.key === "Escape" && selection.length > 1) {
+        event.preventDefault();
+        adjustment.select(null);
+        return;
+      }
       if (!note?.payload) return;
       if (event.key.startsWith("Arrow") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         const bounds = root.current?.getBoundingClientRect();
