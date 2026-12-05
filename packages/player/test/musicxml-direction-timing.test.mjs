@@ -3,11 +3,9 @@ import { test } from "node:test";
 
 import * as alphaTab from "@coderline/alphatab";
 
-import {
-  normalizeMusicXmlDirectionTiming,
-  normalizeMusicXmlDirectionTimingBytes,
-  prepareMusicXmlForAlphaTabBytes,
-} from "../src/musicxml-direction-timing.ts";
+import { prepareMusicXmlForAlphaTabBytes } from "@same-page/player/musicxml-direction-timing";
+
+const prepare = (xml) => prepareMusicXmlForAlphaTabBytes(new TextEncoder().encode(xml));
 
 const fixture = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
@@ -45,7 +43,7 @@ test("raw alphaTab import applies offset dynamics at the bar start", () => {
 });
 
 test("direction normalization attaches dynamics and wedges to their intended beats", () => {
-  const score = load(normalizeMusicXmlDirectionTimingBytes(new TextEncoder().encode(fixture)));
+  const score = load(prepare(fixture).bytes);
   assert.deepEqual(
     beats(score).map((beat) => alphaTab.model.DynamicValue[beat.dynamics]),
     ["P", "P", "MF", "MF"],
@@ -80,7 +78,7 @@ test("negative offsets move a dynamic back to the intended earlier onset", () =>
     ["P", "P", "MF", "MF"],
   );
   const normalized = load(
-    normalizeMusicXmlDirectionTimingBytes(new TextEncoder().encode(negativeOffsetFixture)),
+    prepare(negativeOffsetFixture).bytes,
   );
   assert.deepEqual(
     beats(normalized).map((beat) => alphaTab.model.DynamicValue[beat.dynamics]),
@@ -93,7 +91,7 @@ test("tempo-only offsets remain on alphaTab's dedicated automation path", () => 
     '<direction><direction-type><dynamics><p/></dynamics></direction-type></direction>',
     '<direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>80</per-minute></metronome></direction-type><offset>6</offset><sound tempo="80"/></direction>',
   );
-  const normalized = normalizeMusicXmlDirectionTiming(tempoFixture);
+  const normalized = new TextDecoder().decode(prepare(tempoFixture).bytes);
   assert.match(normalized, /<offset>6<\/offset>/);
 });
 
@@ -119,7 +117,7 @@ test("visual offsets inside a sustained note are preserved instead of quantized"
       /<note><pitch><step>C<\/step>[\s\S]*?<\/note>\s*<note><pitch><step>D<\/step>[\s\S]*?<\/note>\s*<note><pitch><step>E<\/step>[\s\S]*?<\/note>\s*<note><pitch><step>F<\/step>[\s\S]*?<\/note>/u,
       '<note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration><voice>1</voice><type>whole</type></note>',
     );
-  const normalized = normalizeMusicXmlDirectionTiming(sustainedFixture);
+  const normalized = new TextDecoder().decode(prepare(sustainedFixture).bytes);
   assert.match(normalized, /<words>rit\.<\/words>[\s\S]*?<offset>12<\/offset>/u);
 });
 
@@ -140,7 +138,7 @@ test("voice-scoped offsets anchor inside the matching MusicXML lane", () => {
   </measure></part>
 </score-partwise>`;
   const score = load(
-    normalizeMusicXmlDirectionTimingBytes(new TextEncoder().encode(twoVoiceFixture)),
+    prepare(twoVoiceFixture).bytes,
   );
   const secondVoice = score.tracks[0].staves[0].bars[0].voices[1].beats;
   assert.deepEqual(

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as at from '@coderline/alphatab';
-import {loadMusicXml} from '../src/engine.ts';
-import {prepareMusicXmlForAlphaTabBytes} from '../src/musicxml-direction-timing.ts';
+import {loadMusicXml,loadPreparedMusicXml} from '@same-page/player/engine';
+import {prepareMusicXmlForAlphaTabBytes} from '@same-page/player/musicxml-direction-timing';
 import {readMusicXmlTempoMeasures} from '../src/musicxml-metronome.ts';
 const note='<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type></note>';
 const relation='<direction><direction-type><metronome><beat-unit>half</beat-unit><beat-unit-dot/><beat-unit>whole</beat-unit></metronome></direction-type></direction>';
 export function fixture(before='') {return `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${before}${note.repeat(4)}</measure><measure number="2">${relation}${note.repeat(4)}</measure></part></score-partwise>`;}
-function tempos(xml){const out=[],s=loadMusicXml(new TextEncoder().encode(xml),new at.Settings());const h=new Proxy({addTempo:(tick,bpm)=>out.push([tick,bpm])},{get:(t,k)=>t[k]??(()=>{})});new at.midi.MidiFileGenerator(s,new at.Settings(),h).generate();return out;}
+function tempos(xml){return scoreTempos(loadMusicXml(new TextEncoder().encode(xml),new at.Settings()));}
+function scoreTempos(score){const out=[];const h=new Proxy({addTempo:(tick,bpm)=>out.push([tick,bpm])},{get:(t,k)=>t[k]??(()=>{})});new at.midi.MidiFileGenerator(score,new at.Settings(),h).generate();return out;}
 test('source dotted-half equals whole changes existing default120 to160 without inventing source BPM',()=>{
  const xml=fixture();assert.deepEqual(tempos(xml),[[0,120],[3840,160]]);assert.equal(readMusicXmlTempoMeasures(new TextEncoder().encode(xml))[1].complete,true);
 });
@@ -51,8 +52,16 @@ test('fractional divisions offset places relative change at actual MIDI onset',(
  assert.deepEqual(tempos(xml),[[0,90],[4320,120]]);
 });
 test('relative numeric playback value is hidden instead of inventing printed160',()=>{
- const bytes=new TextEncoder().encode(fixture()),copy=bytes.slice();const score=loadMusicXml(bytes,new at.Settings());
- assert.equal(score.masterBars[1].tempoAutomations[0].value,160);assert.equal(score.masterBars[1].tempoAutomations[0].isVisible,false);assert.deepEqual(bytes,copy);
+ const xml=fixture()
+   .replace('<beats>4</beats>', '<beats>3</beats>')
+   .replace(note.repeat(4), note.repeat(3))
+   .replace(relation, '<attributes><time><beats>2</beats><beat-type>2</beat-type></time></attributes>'+relation);
+ const bytes=new TextEncoder().encode(xml), copy=bytes.slice();
+ for (const score of [loadMusicXml(bytes,new at.Settings()), loadPreparedMusicXml(structuredClone(prepareMusicXmlForAlphaTabBytes(bytes)),new at.Settings())]) {
+   assert.deepEqual(scoreTempos(score),[[0,120],[2880,160]]);
+   assert.equal(score.masterBars[1].tempoAutomations[0].isVisible,false);
+ }
+ assert.deepEqual(bytes,copy);
 });
 test('conflicting simultaneous ratios explicitly fall back instead of compounding or choosing a part',()=>{
  const xml=duplicatePart(fixture(),part=>part.replace(relation,equality(unit('whole'),unit('half',1))));
@@ -83,9 +92,10 @@ test('unsupported measure retains supported native absolutes and unknown carry k
 test('explicit sound90 never masquerades as source printedquarter56 in actual native SVG',()=>{
  const xml=fixture(absolute(56).replace('</direction>','<sound tempo="90"/></direction>')).replace(relation,'');
  const settings=new at.Settings();settings.core.engine='svg';settings.core.enableLazyLoading=false;settings.display.staveProfile=at.StaveProfile.Score;
- const score=loadMusicXml(new TextEncoder().encode(xml),settings),renderer=new at.rendering.ScoreRenderer(settings),pieces=[];
+ const prepared=structuredClone(prepareMusicXmlForAlphaTabBytes(new TextEncoder().encode(xml)));
+ const score=loadPreparedMusicXml(prepared,settings),renderer=new at.rendering.ScoreRenderer(settings),pieces=[];
  renderer.width=1000;renderer.partialRenderFinished.on(e=>{if(typeof e.renderResult==='string')pieces.push(e.renderResult)});renderer.renderScore(score,[0]);renderer.destroy();
- assert.deepEqual(tempos(xml),[[0,90]]);assert.equal(score.masterBars[0].tempoAutomations[0].isVisible,false);
+ assert.deepEqual(scoreTempos(score),[[0,90]]);assert.equal(score.masterBars[0].tempoAutomations[0].isVisible,false);
  assert.ok(pieces.length>0);assert.ok(!pieces.join('\n').includes(' = 90'),'playback90 must not be printed as source56');
  assert.ok(!pieces.join('\n').includes(' = 56'),'bounded fix hides conflicting numeric automation; independent originalmark display is explicitly unfinished');
 });

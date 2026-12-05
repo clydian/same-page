@@ -3,19 +3,17 @@ import test from 'node:test';
 import { mkdir } from 'node:fs/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 import { expandPracticeTools, selectPracticeView } from './practice-controls.mjs';
 
-const baseline = process.env.SCRUB_BASELINE === '1';
 for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['chromium','webkit'])) test(`score scrub previews, cancellation and tap follow (${engine})`, {timeout:120000}, async t => {
  const fixture=await startStorageFixture({authenticated:true,previewEntry:false});let browser;
  t.after(async()=>{try{await browser?.close();}finally{await fixture.stop();}});
  browser=await ({chromium,webkit})[engine].launch(engine==='chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{});
  const context=await browser.newContext({ locale: "zh-CN", viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'});
  await context.addInitScript(()=>{localStorage.setItem('reader-gesture-hint-seen','true');window.__seeks=[];const post=Worker.prototype.postMessage;Worker.prototype.postMessage=function(value,...args){if(value?.cmd==='alphaSynth.setTickPosition')window.__seeks.push(value.value);return post.call(this,value,...args);};});
- await context.request.post(fixture.origin+'/api/auth/sign-in/email',{headers:{origin:fixture.origin},data:{email:fixture.accounts[0].email,password:fixture.accounts[0].password}});
- const bytes=musicXmlFixture(48),id=crypto.randomUUID();
- assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${id}/file?name=scrub.xml&size=${bytes.length}`,{data:bytes,headers:{'content-length':String(bytes.length)}})).status(),201);
+ await signInPracticeFixture(fixture, context.request);
+ await seedPracticeMusicXml(fixture, context.request, 'scrub.xml', musicXmlFixture(48));
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
  await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});
@@ -29,9 +27,11 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  const box=await slider.boundingBox(),y=box.y+box.height/2,x=box.x+10,target=box.x+box.width*.8;
  const start=()=>page.mouse.move(x,y).then(()=>page.mouse.down());
  await start();await page.mouse.move(target,y,{steps:12});
- if(!baseline){await expect(page.locator('.practice-measure-preview')).toHaveCount(1);await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBeGreaterThan(200);const marker=await page.locator('.practice-measure-preview').boundingBox(),region=await viewport.boundingBox();assert.ok(marker.y>=region.y && marker.y+marker.height<=region.y+region.height,'target measure is visible inside the score viewport');}
- await page.screenshot({path:`${output}/${baseline?'before':'after'}-${engine}-preview.png`});
- if(baseline){await page.mouse.up();return;}
+ await expect(page.locator('.practice-measure-preview')).toHaveCount(1);
+ await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
+ const marker = await page.locator('.practice-measure-preview').boundingBox(), region = await viewport.boundingBox();
+ assert.ok(marker.y >= region.y && marker.y + marker.height <= region.y + region.height, 'target measure is visible inside the score viewport');
+ await page.screenshot({ path: `${output}/after-${engine}-preview.png` });
  await page.mouse.move(target,y-100,{steps:8});await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'已取消跳转，播放位置未改变'})).toBeVisible();await expect(page.locator('.practice-measure-preview')).toHaveCount(0);
  await expect(page.locator('.feedback-toast')).toHaveCSS('opacity','1');await page.screenshot({path:`${output}/after-${engine}-cancel.png`});
  await page.mouse.move(target,y,{steps:8});await page.mouse.up();await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(slider).toHaveValue('0');await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(0);

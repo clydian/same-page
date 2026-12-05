@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as at from '@coderline/alphatab';
-import {loadMusicXml,loadPreparedMusicXml} from '../src/engine.ts';
+import {loadMusicXml,loadPreparedMusicXml} from '@same-page/player/engine';
 import {restoreSourceTextDeclarations} from '../src/source-text-declarations.ts';
-import {prepareMusicXmlForAlphaTabBytes} from '../src/musicxml-direction-timing.ts';
+import {prepareMusicXmlForAlphaTabBytes} from '@same-page/player/musicxml-direction-timing';
 const note='<note><pitch><step>A</step><alter>-1</alter><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type></note>';
 const direction=(text,family='serif',offset=0)=>`<direction placement="above"><direction-type><words${family===null?'':` font-family="${family}"`}>${text}</words></direction-type><offset>${offset}</offset><voice>1</voice></direction>`;
 const source=(directions)=>new TextEncoder().encode(`<score-partwise version="4.0"><part-list><score-part id="P"><part-name>Soprano</part-name></score-part></part-list><part id="P"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>${directions}${note.repeat(4)}</measure></part></score-partwise>`);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
 // Protect visible position, target scrubbing, and shared PDF/XML navigation on touch layouts.
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(`practice reader position, reflow and PDF controls (${engine})`, {timeout:120000}, async t => {
@@ -12,9 +12,9 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
   const context = await browser.newContext({ locale: "zh-CN", viewport:{width:390,height:844},serviceWorkers:'block',hasTouch:true,isMobile:engine === 'chromium'});
   await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen','true'));
-  await context.request.post(fixture.origin+'/api/auth/sign-in/email',{headers:{origin:fixture.origin},data:{email:fixture.accounts[0].email,password:fixture.accounts[0].password}});
-  const bytes = Buffer.from(musicXmlFixture(128).toString().replaceAll('<measure number="1">','<measure number="0" implicit="yes">').replaceAll('<measure number="2">','<measure number="25">').replaceAll(/(<measure[^>]*>)/g,'$1<print new-system="yes"/>')), id = crypto.randomUUID();
-  assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${id}/file?name=layout.xml&size=${bytes.length}`,{data:bytes,headers:{'content-length':String(bytes.length)}})).status(),201);
+  await signInPracticeFixture(fixture, context.request);
+  const bytes = Buffer.from(musicXmlFixture(128).toString().replaceAll('<measure number="1">','<measure number="0" implicit="yes">').replaceAll('<measure number="2">','<measure number="25">').replaceAll(/(<measure[^>]*>)/g,'$1<print new-system="yes"/>'));
+  await seedPracticeMusicXml(fixture, context.request, 'layout.xml', bytes);
   const page = await context.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});

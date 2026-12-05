@@ -3,8 +3,8 @@ import { readAttachment } from '../score-library/attachments/api';
 import { attachmentFetch } from '../score-library/attachments/request';
 import { SettingsRequestError } from '../settings/settings-request';
 import { resetNavigation } from '../settings/navigation-events';
-import { captureMusicXmlAccess, readOfflineMusicXml, readStoredMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
-import { acquirePlaybackPreparation, clearPlaybackPreparations, savePlaybackPreparation } from './playback-preparation';
+import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
+import { acquirePlaybackPreparation, clearPlaybackPreparations } from './playback-preparation';
 import { readPlaybackAttachment, resolveMusicXmlSource } from './musicxml-source';
 import type { PlaybackSource } from './playback-store';
 
@@ -16,54 +16,59 @@ vi.mock('../score-library/attachments/request', () => ({
     return { response, body: response.ok ? await consume(response, init.signal!) : undefined };
   },
 }));
-vi.mock('./offline-musicxml', () => ({ captureMusicXmlAccess: vi.fn(), readStoredMusicXml: vi.fn(), readOfflineMusicXml: vi.fn(), revokeOfflineMusicXml: vi.fn() }));
+vi.mock('./offline-musicxml', () => ({ captureMusicXmlAccess: vi.fn(), readOfflineMusicXml: vi.fn(), revokeOfflineMusicXml: vi.fn() }));
 const original: PlaybackSource = { ownerKey: 'user:one', sessionId: 'one', choirId: 'drive', score: { id: 'score', choirId: 'drive', fileName: 'a.pdf', updatedAt: 1, currentVersion: { id: 'v', versionNumber: 1, sizeBytes: 1, sha256: 'hash', etag: 'etag', pageCount: 1, createdAt: 1 } }, attachment: { id: 'a', scoreId: 'score', kind: 'musicxml', name: 'a.xml', url: null, revision: 1, sizeBytes: 4, updatedAt: 1, trashExpiresAt: null } };
 const bytes = new Uint8Array([1, 2, 3, 4]);
 const access = { cacheIdentity: 'fence', assertCurrent: vi.fn(async () => {}), read: vi.fn(), save: vi.fn(async () => {}) };
 let source: PlaybackSource;
 let leases: ReturnType<typeof acquirePlaybackPreparation>[];
 const signal = () => new AbortController().signal;
+function primePreparation(bytes: Uint8Array) {
+  const lease = acquirePlaybackPreparation(source);
+  lease.save(access.cacheIdentity, bytes);
+  lease.release();
+}
 function resolve(input = source, abort = signal()) { const lease = acquirePlaybackPreparation(input); leases.push(lease); return resolveMusicXmlSource(input, abort, lease); }
 beforeEach(() => {
   vi.clearAllMocks(); source = { ...original }; leases = [];
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   vi.mocked(readAttachment).mockResolvedValue(source.attachment);
   vi.mocked(captureMusicXmlAccess).mockResolvedValue(access);
-  vi.mocked(readStoredMusicXml).mockResolvedValue(null);
+  access.read.mockResolvedValue(null);
   vi.mocked(readOfflineMusicXml).mockResolvedValue(null);
   vi.mocked(revokeOfflineMusicXml).mockResolvedValue(undefined);
   vi.mocked(attachmentFetch).mockImplementation(async () => new Response(bytes.slice(), { headers: { 'X-Attachment-Revision': '1' } }));
 });
 afterEach(() => { for (const lease of leases) lease.release(); clearPlaybackPreparations(); vi.useRealTimers(); vi.restoreAllMocks(); });
 it('authorizes before choosing prepared input and never reads raw storage on a prepared hit', async () => {
-  savePlaybackPreparation(source, bytes, undefined, access.cacheIdentity);
+  primePreparation(bytes);
   const result = await resolve();
   expect(result.tier).toBe('prepared'); expect(result.bytes).toBe(bytes);
-  expect(readAttachment).toHaveBeenCalledOnce(); expect(readStoredMusicXml).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
+  expect(readAttachment).toHaveBeenCalledOnce(); expect(access.read).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
 });
 it('reuses a validated stored original online without requiring offline eligibility', async () => {
-  vi.mocked(readStoredMusicXml).mockResolvedValue(bytes);
+  access.read.mockResolvedValue(bytes);
   const result = await resolve();
   expect(result.tier).toBe('local'); expect(result.bytes).toEqual(bytes);
   expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
 });
 it.each([null, 'corrupt'])('misses unavailable or damaged local input (%s) and locks network revision', async value => {
-  if (value) vi.mocked(readStoredMusicXml).mockRejectedValue(new Error('corrupt'));
+  if (value) access.read.mockRejectedValue(new Error('corrupt'));
   const result = await resolve(); expect(result.tier).toBe('network');
   expect(attachmentFetch).toHaveBeenCalledWith('/file?&revision=1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
 });
 it('bounds a hung local read and ignores its result after the network source wins', async () => {
   vi.useFakeTimers(); let finishLocal!: (value: Uint8Array<ArrayBuffer>) => void;
-  vi.mocked(readStoredMusicXml).mockImplementation(() => new Promise(done => { finishLocal = done; }));
+  access.read.mockImplementation(() => new Promise(done => { finishLocal = done; }));
   const result = resolve(); await vi.advanceTimersByTimeAsync(249); expect(attachmentFetch).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1); expect((await result).tier).toBe('network');
   finishLocal(new Uint8Array([9, 9, 9, 9])); await Promise.resolve();
   expect((await result).bytes).toEqual(bytes); expect(attachmentFetch).toHaveBeenCalledOnce();
 });
 it.each([401, 403, 404])('a metadata denial %s never chooses cached or offline input', async status => {
-  savePlaybackPreparation(source, bytes, undefined, access.cacheIdentity); vi.mocked(readAttachment).mockRejectedValue(new SettingsRequestError(status));
+  primePreparation(bytes); vi.mocked(readAttachment).mockRejectedValue(new SettingsRequestError(status));
   await expect(resolve()).rejects.toBeInstanceOf(SettingsRequestError);
-  expect(revokeOfflineMusicXml).toHaveBeenCalledWith(source); expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(readStoredMusicXml).not.toHaveBeenCalled();
+  expect(revokeOfflineMusicXml).toHaveBeenCalledWith(source); expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(access.read).not.toHaveBeenCalled();
 });
 it('reports a newer revision of the selected attachment and never falls back to old bytes', async () => {
   vi.mocked(readAttachment).mockResolvedValue({ ...source.attachment, revision: 2 });
@@ -120,8 +125,8 @@ it('keeps the retryable timeout message when no eligible offline original exists
 });
 it('rejects a late local result after navigation changes, and never falls through to network', async () => {
   let complete!: (value: Uint8Array<ArrayBuffer>) => void;
-  vi.mocked(readStoredMusicXml).mockImplementation(() => new Promise(done => { complete = done; }));
-  const result = resolve(); await vi.waitFor(() => expect(readStoredMusicXml).toHaveBeenCalledOnce());
+  access.read.mockImplementation(() => new Promise(done => { complete = done; }));
+  const result = resolve(); await vi.waitFor(() => expect(access.read).toHaveBeenCalledOnce());
   resetNavigation(); complete(bytes);
   await expect(result).rejects.toThrow('offline_identity_changed'); expect(attachmentFetch).not.toHaveBeenCalled();
 });
@@ -165,7 +170,7 @@ it.each(['capture','first-fence','final-fence'])('bounds the entire local prepar
  const pending=resolve();
  await vi.advanceTimersByTimeAsync(250);
  const result=await pending;
- expect(result.tier).toBe('network');expect(result.save).toBeTypeOf('function');expect(result.prepared).toBeUndefined();expect(result.assertCurrent).toBeUndefined();
+ expect(result.tier).toBe('network');expect(result.save).toBeTypeOf('function');expect(result.prepared).toBeUndefined();expect(result.retainPreparation).toBeUndefined();
  expect(attachmentFetch).toHaveBeenCalledOnce();
  expect(vi.mocked(captureMusicXmlAccess).mock.calls[0][1].aborted).toBe(true);
  complete();await Promise.resolve();await Promise.resolve();
@@ -179,7 +184,7 @@ it('retries saving downloaded bytes with fresh authorization and a new bounded w
  await result.save!(result.bytes,signal());
  expect(access.save).toHaveBeenCalledWith(bytes,expect.any(AbortSignal));
  expect(readAttachment).toHaveBeenCalledTimes(2);expect(attachmentFetch).toHaveBeenCalledOnce();
- expect(result.assertCurrent).toBeUndefined();expect(result.cacheIdentity).toBeUndefined();
+ expect(result.retainPreparation).toBeUndefined();
 });
 it.each(['revision','identity'])('does not save network bytes on a later %s change after the original local timeout',async change=>{
  vi.useFakeTimers();vi.mocked(captureMusicXmlAccess).mockImplementationOnce(()=>new Promise(()=>{}));

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import test from 'node:test';
 import * as alphaTab from '@coderline/alphatab';
 import { assignPlaybackChannels, loadMusicXml, loadPreparedMusicXml, preparePianoPlaybackMidi } from '@same-page/player/engine';
 import { prepareMusicXmlForAlphaTabBytes } from '@same-page/player/musicxml-direction-timing';
 
-function source(parentheses?: 'yes' | 'no', chord = false) {
+function source(parentheses, chord = false) {
   const head = parentheses === undefined ? '' : `<notehead parentheses="${parentheses}">normal</notehead>`;
   const lower = chord ? '<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><type>half</type><stem>down</stem></note>' : '';
   return new TextEncoder().encode(`<score-partwise version="4.0"><part-list><score-part id="S"><part-name>Soprano</part-name></score-part></part-list><part id="S"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><direction-type><dynamics><mf/></dynamics></direction-type></direction>${lower}<note>${chord ? '<chord/>' : ''}<pitch><step>A</step><alter>-1</alter><octave>5</octave></pitch><duration>${chord ? 2 : 4}</duration><type>${chord ? 'half' : 'whole'}</type>${chord ? '<stem>down</stem>' : ''}${head}</note>${chord ? '<note><rest/><duration>2</duration><type>half</type></note>' : ''}</measure></part></score-partwise>`);
 }
 
-function load(bytes: Uint8Array, prepared: boolean) {
+function load(bytes, prepared) {
   const settings = new alphaTab.Settings();
   const score = prepared
     ? loadPreparedMusicXml(structuredClone(prepareMusicXmlForAlphaTabBytes(bytes)), settings)
@@ -19,7 +19,7 @@ function load(bytes: Uint8Array, prepared: boolean) {
   return score;
 }
 
-function midi(score: alphaTab.model.Score, ghostVelocity?: number) {
+function midi(score, ghostVelocity) {
   const settings = new alphaTab.Settings();
   assignPlaybackChannels(score.tracks);
   const file = new alphaTab.midi.MidiFile();
@@ -81,7 +81,7 @@ test('legacy JSON without the new field retains ghost mf velocity and complete M
 });
 
 test('legacy AlphaTex ghost still attenuates complete mf MIDI', () => {
-  const read = (ghost: boolean) => {
+  const read = (ghost) => {
     const importer = new alphaTab.importer.AlphaTexImporter();
     importer.initFromString(`. :1 3.3${ghost ? '{g}' : ''}`, new alphaTab.Settings());
     const score = importer.readScore();

@@ -1,10 +1,11 @@
+import type { PreparedMusicXmlDocument } from '@same-page/player/musicxml-direction-timing';
 import { PracticeOpeningError } from "./practice-error";
 import { readAttachment, attachmentFileUrl } from '../score-library/attachments/api';
 import { attachmentRead } from '../score-library/attachments/request';
 import { networkFailure, readBody } from '../../shared/read-transport';
 import { captureNavigationIdentity } from '../settings/navigation-events';
-import { SettingsRequestError } from '../settings/settings-request';
-import { captureMusicXmlAccess, readOfflineMusicXml, readStoredMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
+import { isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
+import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 import type { acquirePlaybackPreparation } from './playback-preparation';
 import type { PlaybackSource } from './playback-store';
 
@@ -55,70 +56,73 @@ export function readPlaybackAttachment(source: PlaybackSource, signal: AbortSign
     void task.promise.then(value => finish(() => resolve(value)), reason => finish(() => reject(reason)));
   });
 }
-const denied = (reason: unknown) => reason instanceof SettingsRequestError && [401, 403, 404].includes(reason.status);
 const temporary = (reason: unknown) => networkFailure(reason) || reason instanceof SettingsRequestError && reason.status >= 500;
 const identityChanged = (reason: unknown) => reason instanceof Error && ['offline_identity_changed', 'local_workspace_owner_changed'].includes(reason.message);
 // An initial guardrail, to be tuned with device Blob+SHA measurements. A stalled
 // local store must not keep a working network request behind an unbounded read.
 const LOCAL_READ_BUDGET_MS = 250;
 type MusicXmlAccess = Awaited<ReturnType<typeof captureMusicXmlAccess>>;
-async function boundedLocalPreparation(accessRead: Promise<{ access: MusicXmlAccess } | { reason: unknown }>, preparation: ReturnType<typeof acquirePlaybackPreparation>, signal: AbortSignal, localAbort: AbortController) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let aborted: (() => void) | undefined;
-  const local = async () => {
-    const captured = await accessRead;
-    signal.throwIfAborted(); localAbort.signal.throwIfAborted();
-    if ('reason' in captured) {
-      if (identityChanged(captured.reason)) throw captured.reason;
-      return null;
-    }
-    const access = captured.access;
-    await access.assertCurrent(); localAbort.signal.throwIfAborted();
-    const cached = preparation.read(access.cacheIdentity);
-    if (cached) return { access, cached, bytes: cached.bytes };
-    let bytes: Uint8Array<ArrayBuffer> | null;
-    try { bytes = await readStoredMusicXml(access); }
-    catch (reason) { if (identityChanged(reason)) throw reason; bytes = null; }
-    localAbort.signal.throwIfAborted();
-    await access.assertCurrent(); localAbort.signal.throwIfAborted();
-    return { access, cached: undefined, bytes };
-  };
+const localStorageTimeout = new Error('musicxml_local_storage_timeout');
+
+async function withLocalReadBudget<T>(signal: AbortSignal, localAbort: AbortController, read: (signal: AbortSignal) => Promise<T>) {
+  const attempt = AbortSignal.any([signal, localAbort.signal]);
+  attempt.throwIfAborted();
+  let onAbort!: () => void;
+  const interrupted = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(attempt.reason);
+    attempt.addEventListener('abort', onAbort, { once: true });
+  });
+  const timer = setTimeout(() => localAbort.abort(localStorageTimeout), LOCAL_READ_BUDGET_MS);
   try {
-    return await Promise.race([
-      local(),
-      new Promise<null>((resolve, reject) => {
-        timer = setTimeout(() => { localAbort.abort(); resolve(null); }, LOCAL_READ_BUDGET_MS);
-        aborted = () => reject(signal.reason);
-        signal.addEventListener('abort', aborted, { once: true });
-      }),
-    ]);
+    return await Promise.race([interrupted, read(attempt)]);
   } finally {
     clearTimeout(timer);
-    if (aborted) signal.removeEventListener('abort', aborted);
+    attempt.removeEventListener('abort', onAbort);
   }
 }
-async function boundedFinalAccessGuard(access: MusicXmlAccess, signal: AbortSignal, localAbort: AbortController) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let aborted: (() => void) | undefined;
+
+async function boundedLocalPreparation(accessRead: Promise<{ access: MusicXmlAccess } | { reason: unknown }>, preparation: ReturnType<typeof acquirePlaybackPreparation>, signal: AbortSignal, localAbort: AbortController) {
   try {
-    await Promise.race([
-      access.assertCurrent(),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => { localAbort.abort(); reject(new Error('musicxml_local_storage_timeout')); }, LOCAL_READ_BUDGET_MS);
-        aborted = () => reject(signal.reason);
-        signal.addEventListener('abort', aborted, { once: true });
-      }),
-    ]);
+    return await withLocalReadBudget(signal, localAbort, async attempt => {
+      const captured = await accessRead;
+      attempt.throwIfAborted();
+      if ('reason' in captured) {
+        if (identityChanged(captured.reason)) throw captured.reason;
+        return null;
+      }
+      const access = captured.access;
+      await access.assertCurrent();
+      attempt.throwIfAborted();
+      const cached = preparation.read(access.cacheIdentity);
+      if (cached) return { access, cached, bytes: cached.bytes };
+      let bytes: Uint8Array<ArrayBuffer> | null;
+      try { bytes = await access.read(); }
+      catch (reason) { if (identityChanged(reason)) throw reason; bytes = null; }
+      attempt.throwIfAborted();
+      await access.assertCurrent();
+      attempt.throwIfAborted();
+      return { access, cached: undefined, bytes };
+    });
+  } catch (reason) {
+    signal.throwIfAborted();
+    if (reason === localStorageTimeout) return null;
+    throw reason;
+  }
+}
+
+async function boundedFinalAccessGuard(access: MusicXmlAccess, signal: AbortSignal, localAbort: AbortController) {
+  try {
+    await withLocalReadBudget(signal, localAbort, () => access.assertCurrent());
     signal.throwIfAborted();
   } catch (reason) {
-    if (signal.aborted || identityChanged(reason)) throw reason;
-    // A failed workspace guard is not a network failure and cannot authorize an
-    // offline fallback or silently bypass a previously captured identity fence.
+    signal.throwIfAborted();
+    if (identityChanged(reason)) throw reason;
+    // A failed workspace guard cannot authorize an offline fallback or bypass
+    // a previously captured identity fence.
     throw new PracticeOpeningError("localVerificationInterrupted", { cause: reason });
-  } finally {
-    clearTimeout(timer); if (aborted) signal.removeEventListener('abort', aborted);
   }
 }
+
 export function validateMusicXmlAttachment(source: PlaybackSource, fresh: Metadata) {
   const selected = source.attachment;
   if (fresh.id !== selected.id || fresh.scoreId !== source.score.id || fresh.kind !== 'musicxml' || fresh.trashExpiresAt !== null) {
@@ -136,28 +140,17 @@ function responseRevision(response: Response) {
 function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, current: () => boolean) {
   return async (bytes: Uint8Array, taskSignal?: AbortSignal) => {
     const localAbort = new AbortController();
-    const signal = AbortSignal.any([openingSignal, localAbort.signal, ...(taskSignal ? [taskSignal] : [])]);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let aborted: (() => void) | undefined;
+    const signal = taskSignal ? AbortSignal.any([openingSignal, taskSignal]) : openingSignal;
     try {
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
-      // This is a new, explicit offline-preparation intent. Capture its cleanup
-      // and identity fences before waiting for fresh server authorization.
-      const capture = async () => {
-        const access = await captureMusicXmlAccess(source, signal);
-        await access.assertCurrent(); signal.throwIfAborted();
+      // Capture the new explicit save's fences before fresh server authorization.
+      const access = await withLocalReadBudget(signal, localAbort, async attempt => {
+        const access = await captureMusicXmlAccess(source, attempt);
+        await access.assertCurrent();
+        attempt.throwIfAborted();
         return access;
-      };
-      const access = await Promise.race([
-        capture(),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(() => localAbort.abort(new Error('musicxml_local_storage_timeout')), LOCAL_READ_BUDGET_MS);
-          aborted = () => reject(signal.reason);
-          signal.addEventListener('abort', aborted, { once: true });
-        }),
-      ]);
-      clearTimeout(timer); if (aborted) signal.removeEventListener('abort', aborted);
+      });
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       validateMusicXmlAttachment(source, await readPlaybackAttachment(source, signal));
@@ -166,10 +159,9 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
       if (!current()) throw new Error('offline_identity_changed');
       await access.save(bytes, signal);
     } catch (reason) {
-      if (!openingSignal.aborted && current() && denied(reason)) await revokeOfflineMusicXml(source).catch(() => undefined);
+      if (!openingSignal.aborted && current() && isSettingsReadDenied(reason)) await revokeOfflineMusicXml(source).catch(() => undefined);
       throw reason;
     } finally {
-      clearTimeout(timer); if (aborted) signal.removeEventListener('abort', aborted);
       localAbort.abort();
     }
   };
@@ -210,19 +202,24 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
       const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
       throw new PracticeOpeningError(timedOut ? "attachmentTimeout" : "offlineNotReady", { cause: reason });
     }
-    return { bytes, prepared: undefined, tier: 'offline' as const, canSaveAutomatically: false, save: null, cacheIdentity: undefined, assertCurrent: undefined };
+    return { bytes, prepared: undefined, tier: 'offline' as const, save: null, retainPreparation: undefined };
+  };
+  const readFailed = async (reason: unknown) => {
+    signal.throwIfAborted();
+    if (!current()) throw new Error('offline_identity_changed', { cause: reason });
+    if (isSettingsReadDenied(reason)) {
+      await revokeOfflineMusicXml(source).catch(() => undefined);
+      throw reason;
+    }
+    return recoverOffline(reason);
   };
   let fresh: Metadata;
   try { fresh = await freshRead; }
   catch (reason) {
-    signal.throwIfAborted();
-    if (!current()) throw new Error('offline_identity_changed', { cause: reason });
     localAbort.abort();
-    if (denied(reason)) { await revokeOfflineMusicXml(source).catch(() => undefined); throw reason; }
-    return recoverOffline(reason);
+    return readFailed(reason);
   }
-  signal.throwIfAborted();
-  if (!current()) throw new Error('offline_identity_changed');
+  assertNavigation();
   try { validateMusicXmlAttachment(source, fresh); }
   catch (reason) { localAbort.abort(); throw reason; }
   onAuthorized?.();
@@ -230,8 +227,20 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
   const local = await boundedLocalPreparation(accessResult, preparation, signal, localAbort);
   assertNavigation();
   const access = local?.access;
-  if (local?.cached) return { bytes: local.cached.bytes, prepared: local.cached.prepared, tier: 'prepared' as const, canSaveAutomatically: true, save: access?.save ?? null, cacheIdentity: access?.cacheIdentity, assertCurrent: access?.assertCurrent };
-  if (local?.bytes) return { bytes: local.bytes, prepared: undefined, tier: 'local' as const, canSaveAutomatically: true, save: access?.save ?? null, cacheIdentity: access?.cacheIdentity, assertCurrent: access?.assertCurrent };
+  const result = (bytes: Uint8Array, tier: 'prepared' | 'local' | 'network', prepared?: PreparedMusicXmlDocument) => ({
+    bytes,
+    prepared,
+    tier,
+    save: access?.save ?? lazyOriginalSave(source, signal, current),
+    retainPreparation: access && ((prepared: PreparedMusicXmlDocument) => {
+      if (signal.aborted) return;
+      void access.assertCurrent().then(() => {
+        if (!signal.aborted) preparation.save(access.cacheIdentity, bytes, prepared);
+      }).catch(() => undefined);
+    }),
+  });
+  if (local?.cached) return result(local.cached.bytes, 'prepared', local.cached.prepared);
+  if (local?.bytes) return result(local.bytes, 'local');
   try {
     const url = attachmentFileUrl(source.choirId, fresh);
     report({ phase: 'download', loaded: 0, total: fresh.sizeBytes });
@@ -249,11 +258,8 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     if (!bytes || bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
     if (access) await boundedFinalAccessGuard(access, signal, localAbort);
     assertNavigation();
-    return { bytes, prepared: undefined, tier: 'network' as const, canSaveAutomatically: Boolean(access), save: access?.save ?? lazyOriginalSave(source, signal, current), cacheIdentity: access?.cacheIdentity, assertCurrent: access?.assertCurrent };
+    return result(bytes, 'network');
   } catch (reason) {
-    signal.throwIfAborted();
-    if (!current()) throw new Error('offline_identity_changed', { cause: reason });
-    if (denied(reason)) { await revokeOfflineMusicXml(source).catch(() => undefined); throw reason; }
-    return recoverOffline(reason);
+    return readFailed(reason);
   }
 }

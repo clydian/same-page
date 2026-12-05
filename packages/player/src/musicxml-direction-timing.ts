@@ -326,6 +326,17 @@ const chooseAnchor = (
   return null;
 };
 
+/**
+ * alphaTab 1.8 reads MusicXML direction offsets for tempo and pedals, but not
+ * for dynamics, words, or wedges. Reordering only those unsupported visual
+ * directions that land on an exact note/rest onset (or the measure end)
+ * creates an equivalent in-memory document whose directions occur at the
+ * intended musical cursor, so notation and note velocities attach to the right
+ * beat without changing the source MusicXML. Offsets inside a sustained note
+ * are preserved instead of being moved to a wrong later note. Tempo- and
+ * pedal-only offsets are left untouched because alphaTab handles them on a
+ * separate path.
+ */
 const normalizeMeasure = (children: OrderedNode[]): OrderedNode[] => {
   let cursor = 0;
   let measureEnd = 0;
@@ -481,35 +492,6 @@ const normalizeForwardsForAlphaTab = (children: OrderedNode[]): OrderedNode[] =>
   });
 };
 
-/**
- * alphaTab 1.8 reads MusicXML direction offsets for tempo and pedals, but not
- * for dynamics, words, or wedges. Reordering only those unsupported visual
- * directions that land on an exact note/rest onset (or the measure end)
- * creates an equivalent in-memory document whose directions occur at the
- * intended musical cursor, so notation and note velocities attach to the right
- * beat without changing the source MusicXML. Offsets inside a sustained note
- * are preserved instead of being moved to a wrong later note. Tempo- and
- * pedal-only offsets are left untouched because alphaTab handles them on a
- * separate path.
- */
-export const normalizeMusicXmlDirectionTiming = (xml: string): string => {
-  const document = parser.parse(xml) as OrderedNode[];
-  for (const rootNode of document) {
-    const scoreChildren = childNodes(rootNode, "score-partwise");
-    if (scoreChildren.length === 0) {
-      continue;
-    }
-    for (const partNode of scoreChildren.filter((node) => tagName(node) === "part")) {
-      for (const measureNode of childNodes(partNode, "part").filter(
-        (node) => tagName(node) === "measure",
-      )) {
-        measureNode.measure = normalizeMeasure(childNodes(measureNode, "measure"));
-      }
-    }
-  }
-  return builder.build(document);
-};
-
 const genericFontFamilies = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
 /** A narrow generic CSS family list; named/custom fonts still need an explicit support contract. */
 const readGenericFontFamilies = (value: string): string[] | null => {
@@ -608,8 +590,4 @@ export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusi
     partsWithExplicitDynamics,
     partsWithVoiceScopedDynamics,
   };
-};
-
-export const normalizeMusicXmlDirectionTimingBytes = (bytes: Uint8Array): Uint8Array => {
-  return prepareMusicXmlForAlphaTabBytes(bytes).bytes;
 };

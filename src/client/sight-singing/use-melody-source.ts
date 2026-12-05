@@ -146,11 +146,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       setLoaded({ key, attempt, document, bytes, name });
       if (save) void prepareOfflinePlayerAssets(lifetime.signal).then(() => save(bytes, lifetime.signal))
         .then(() => { if (!lifetime.signal.aborted) copySaved(); }).catch(() => undefined);
-      if (cached !== prepared && lease && library?.assertCurrent) {
-        void library.assertCurrent().then(() => {
-          if (!signal.aborted) lease.save(raw, prepared, library.cacheIdentity);
-        }).catch(() => undefined);
-      }
+      if (cached !== prepared) library?.retainPreparation?.(prepared);
     }).catch(error => {
       if (lifetime.signal.aborted) return;
       if (playback && navigationCurrent() && (isSettingsReadDenied(error) || attachmentChanged(error))) clearPlaybackPreparation(playback);
