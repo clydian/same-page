@@ -1,6 +1,7 @@
 import { useMessages } from "../../i18n";
+import { RotateCcw } from "lucide-react";
 import { useParams, Link } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { DriveLayerPreferenceSummary } from "../../shared/annotations";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
@@ -58,25 +59,27 @@ function DrivePreferenceRow({ layer, onChange, feedback }: {
 }) {
   const t = useMessages("library");
   const color = useRef<HTMLInputElement>(null);
+  const visibilityId = useId();
   const name = { name: layer.name };
   return <article className="preference-row">
     <div className="preference-row-controls">
+      <label className="preference-display-name" htmlFor={visibilityId}>{layer.name}</label>
       <div className="settings-color-control">
+        {layer.colorOverride && <button type="button" className="icon-button preference-color-reset"
+          aria-label={t("driveLayerPreferencesRestoreDefaultColor", name)}
+          title={t("driveLayerPreferencesRestoreDefaultColor2")} onClick={() => {
+            color.current?.focus();
+            onChange({ colorOverride: null });
+          }}><RotateCcw size={17} aria-hidden="true" /></button>}
         <input ref={color} type="color" aria-label={t("driveLayerPreferencesNoteColor2", name)}
           aria-description={t(layer.colorOverride ? "driveLayerPreferencesCustomization" : "driveLayerPreferencesCloudDiskDefault")}
           value={layer.displayColor} onChange={event => onChange({ colorOverride: event.currentTarget.value })} />
       </div>
       <label className="preference-display-toggle">
-        <strong>{layer.name}</strong>
-        <input type="checkbox" aria-label={t("driveLayerPreferencesDisplayedDefault", name)}
+        <input id={visibilityId} type="checkbox" aria-label={t("driveLayerPreferencesDisplayedDefault", name)}
           checked={layer.subscribed} onChange={event => onChange({ subscribed: event.currentTarget.checked })} />
       </label>
     </div>
-    {layer.colorOverride && <button type="button" className="text-button preference-color-reset"
-      aria-label={t("driveLayerPreferencesRestoreDefaultColor", name)} onClick={() => {
-        color.current?.focus();
-        onChange({ colorOverride: null });
-      }}>{t("driveLayerPreferencesRestoreDefaultColor2")}</button>}
     {feedback && <div className="settings-row-feedback">
       <span role="status">{feedback.message}</span>
       {feedback.retry && <button type="button" className="text-button"

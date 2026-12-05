@@ -92,7 +92,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.goto(`${origin}${drive}/preferences`);
     const checkbox = page.getByRole("checkbox", { name: "Ensemble 默认显示" });
     await checkbox.waitFor();
-    await geometry(".preference-display-toggle, .settings-color-control input", "preferences");
+    await geometry(".preference-display-toggle, .settings-color-control input, .preference-color-reset", "preferences");
     assert.equal(await page.getByRole("link", { name: "笔记颜色", exact: true }).count(), 0);
     await page.goto(`${origin}${drive}/scores/visual-score`);
     await showReader(page);
@@ -131,9 +131,15 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await confirmPreference(() => page.getByRole("button", { name: "重试 Ensemble" }).click(), "drive", "E", { colorOverride: "#123456" });
     await page.waitForFunction(() => document.querySelector('input[type="color"]').value === "#123456");
     await capture(page, `${engineName}-color-custom`);
-    await confirmPreference(() => page.getByRole("button", { name: "Ensemble 恢复默认颜色" }).click(), "drive", "E", { colorOverride: null });
-    await page.getByRole("button", { name: "Ensemble 恢复默认颜色" }).waitFor({ state: "hidden" });
+    const reset = page.getByRole("button", { name: "Ensemble 恢复默认颜色" });
+    const row = page.locator(".preference-row").filter({ has: display });
+    await row.locator(".settings-row-feedback").waitFor({ state: "hidden" });
+    const customHeight = await row.evaluate(element => element.getBoundingClientRect().height);
+    await confirmPreference(() => reset.press("Enter"), "drive", "E", { colorOverride: null });
+    await reset.waitFor({ state: "hidden" });
+    assert.equal(await row.evaluate(element => element.getBoundingClientRect().height), customHeight);
     assert.equal(await color.evaluate(input => document.activeElement === input), true);
+    assert.equal(await display.isChecked(), false);
     await page.reload();
     assert.notEqual(await page.getByLabel("Ensemble 笔记颜色", { exact: true }).inputValue(), "#123456");
 
