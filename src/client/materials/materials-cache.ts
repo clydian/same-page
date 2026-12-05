@@ -4,7 +4,7 @@ import { readAvailableOfflineSession } from "../auth/offline-session";
 import { offlineFileFenceKeys } from "../offline/offline-file-fence";
 import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
-import { clearDriveMaterialCache, deleteMaterialFiles, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
+import { clearDriveMaterialCache, deleteMaterialFiles, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
 import { captureNavigationIdentity } from "../settings/navigation-events";
 import { loadMaterials, MaterialRequestError, readMaterialContent } from "./materials-api";
 
@@ -111,7 +111,7 @@ export async function readMaterialPreview(userId: string, choirId: string, entry
   const readLocal = () => cache && key ? cache.read(async () => {
     const directory = parseDirectory((await localDatabase.system.get(materialDirectoryKey(cache.owner, choirId, entry.parentId)))?.value);
     if (!directory?.items.some(item => item.id === entry.id && revision(item) === revision(entry))) return null;
-    const saved = await localDatabase.system.get(key);
+    const saved = await materialFileRecords().get(key);
     return saved?.materialBytes?.byteLength === entry.sizeBytes && saved.value === revision(entry)
       ? new Blob([saved.materialBytes]) : null;
   }).catch(() => null) : null;
@@ -135,7 +135,7 @@ export async function readMaterialPreview(userId: string, choirId: string, entry
         }
         await localDatabase.system.bulkDelete([...evicted]);
         // Some WebKit stores reject Blob records but support structured-cloned buffers.
-        await localDatabase.system.put({ key, value: revision(entry), materialBytes: body.buffer });
+        await materialFileRecords().put({ key, value: revision(entry), materialBytes: body.buffer });
         await writeMaterialCatalog(cache.owner, [...other.filter(file => !evicted.has(file.key)), { key, choirId, entry, savedAt: Date.now() }]);
       }).catch(() => {});
     }

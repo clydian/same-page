@@ -1,4 +1,4 @@
-import { localDatabase } from "./local-database";
+import { localDatabase, type SystemRecord } from "./local-database";
 import type { MaterialEntry } from "../../shared/drive-materials";
 
 const prefix = (kind: string, owner: string, choirId?: string) =>
@@ -6,6 +6,9 @@ const prefix = (kind: string, owner: string, choirId?: string) =>
 
 export const materialStorageId = (id: string) => `material:${id}`;
 export type StoredMaterial = { key: string; choirId: string; entry: MaterialEntry; savedAt: number };
+type MaterialFileRecord = SystemRecord & { materialBytes: ArrayBuffer };
+// These extra values belong only to our keys in the existing system store.
+export const materialFileRecords = () => localDatabase.table<MaterialFileRecord, string>("system");
 const catalogKey = (owner: string) => JSON.stringify(["material-catalog", owner]);
 
 export async function readMaterialCatalog(owner: string): Promise<StoredMaterial[]> {
