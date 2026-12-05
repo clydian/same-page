@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Trash2 } from "lucide-react";
+import { GripHorizontal, Trash2 } from "lucide-react";
 
 import {
   type AnnotationLayerSummary,
@@ -24,7 +24,7 @@ import {
 import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { AnnotationEditor } from "./annotation-editor";
 import { ObjectMovement } from "./object-movement";
-import { type ShapeTool } from "./shape-tools";
+import { isShapeTool, shapeBounds, type ShapeTool } from "./shape-tools";
 import { NoteInteraction } from "./note-interaction";
 import { useEditorPersistence } from "./use-annotation-editor";
 import { useTextComposition } from "./use-text-composition";
@@ -104,7 +104,9 @@ export function AnnotationOverlay({
   const moveFeedback = useFeedbackMessage();
   const finishing = persistence === "finishing";
   const canStartEdit = editing && !finishing && layers.some(layer => layer.id === activeLayerId && layer.canEdit);
-  const canMoveObjects = canStartEdit && !editor?.isMoving() && ["select", "text", "rectangle", "ellipse"].includes(tool);
+  const canMove = canStartEdit && !editor?.isMoving();
+  const canMoveObjects = canMove && ["select", "text", "rectangle", "ellipse"].includes(tool);
+  const drawingShape = isShapeTool(tool);
   const visibleLayerIds = new Set(
     layers
       .filter((layer) => (layer.subscribed || (editing && layer.id === activeLayerId)))
@@ -121,8 +123,12 @@ export function AnnotationOverlay({
   );
 
   const { adjustment, selected, preview: propertyPreview } = useSelectedObjectAdjustment(editor, movement,
-    pageNumber, activeLayerId, editing && tool === "select" && layers.some(layer => layer.id === activeLayerId && layer.canEdit));
+    pageNumber, activeLayerId, editing && (tool === "select" || drawingShape) && layers.some(layer => layer.id === activeLayerId && layer.canEdit));
   const selectedId = selected?.id ?? null;
+  const selectedPreview = objectTransformPreview?.id === selectedId ? objectTransformPreview.payload : selected?.payload;
+  const selection = drawingShape && activePage && selectedPreview && selectedPreview.kind !== "text" ? shapeBounds(selectedPreview) : null;
+  const selectionBottom = selection ? selection.y + selection.height : 0;
+  const handleAbove = selection && (1 - selectionBottom) * pageWidth / aspectRatio < 48;
 
   useEffect(() => {
     const element = overlayRef.current;
@@ -162,8 +168,8 @@ export function AnnotationOverlay({
     text.openExisting({ id, x: payload.x, y: payload.y, initial: payload.text, fontScale: payload.fontScale, textAlign: payload.textAlign, pageWidth, color: payload.color });
   });
   useSelectionKeyboard({ editor, adjustment, root: overlayRef, enabled: editing && activePage && layers.some(layer => layer.id === activeLayerId && layer.canEdit), layerId: activeLayerId,
-    busy: () => !!editor?.isMoving() || interactionRef.current !== "idle" || movement.engaged, editText: editSelectedText });
-  useEffect(() => { if (selectedId && tool === "select") overlayRef.current?.focus({ preventScroll: true }); }, [selectedId, tool]);
+    busy: () => !!editor?.isMoving() || interactionRef.current !== "idle" || movement.engaged || notes.drawing, editText: editSelectedText });
+  useEffect(() => { if (selectedId) overlayRef.current?.focus({ preventScroll: true }); }, [selectedId]);
 
   useEffect(
     () => () => {
@@ -209,14 +215,13 @@ export function AnnotationOverlay({
 
   const beginObjectTransform = (
     event: ReactPointerEvent<HTMLButtonElement>,
-    annotation: LocalAnnotationRecord,
-    payload: AnnotationPayload,
+    target: { id: string; layerId: string; payload: AnnotationPayload },
   ) => {
     if (pages?.forwardObjectPointer(pageNumber, "down", event)) return;
-    if (!canMoveObjects || editor?.getSnapshot() === "finishing" || annotation.layerId !== activeLayerId) return;
+    if (!canMove || editor?.getSnapshot() === "finishing" || target.layerId !== activeLayerId) return;
     event.stopPropagation();
-    if (text.active) return;
-    movement.begin(event, { id: annotation.id, layerId: annotation.layerId, payload });
+    if (text.active || notes.drawing) return;
+    movement.begin(event, target);
     event.preventDefault();
     capturePointer(event.currentTarget, event.pointerId);
   };
@@ -288,16 +293,16 @@ export function AnnotationOverlay({
       return;
     }
     if (notes.drawing) return;
-    if (tool === "rectangle" || tool === "ellipse") {
-      capturePointer(event.currentTarget, event.pointerId);
-      notes.begin(event.pointerId, activeLayerId, { kind: "shape", shape: tool, pageNumber, ...point(event), width: 0, height: 0, strokeWidth: toolStyle.strokeWidth, color: toolColor }, event.timeStamp);
-      return;
-    }
     if (tool !== "ink" && tool !== "highlighter") {
       capturePointer(event.currentTarget, event.pointerId);
-      notes.beginSymbol(event.pointerId, activeLayerId, {
+      adjustment.select(null);
+      notes.beginShape(event.pointerId, activeLayerId, {
         tool, start: point(event), ratio: aspectRatio,
         style: { pageNumber, strokeWidth: toolStyle.strokeWidth, color: toolColor },
+      }, target => {
+        const saved = movement.persist(target);
+        adjustment.select(target.id);
+        return saved;
       });
       return;
     }
@@ -427,6 +432,7 @@ export function AnnotationOverlay({
     previousTool.current = tool;
     // Retire the previous pointer interaction before the new tool can paint.
     interrupt();
+    adjustment.select(null);
   });
 
   return (
@@ -463,7 +469,7 @@ export function AnnotationOverlay({
         {pageAnnotations.map((annotation) => {
           if (erasedPreview.has(annotation.id)) return null;
           const payload = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload
-            : tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
+            : propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
           const color = layerColors.get(annotation.layerId) ?? payload?.color ?? "#dc2626";
           const reference = editing && annotation.layerId !== activeLayerId;
           const selectable = canStartEdit && !reference && tool === "select";
@@ -520,7 +526,7 @@ export function AnnotationOverlay({
       </svg>
 
       {pageAnnotations.map((annotation) => {
-        const payload = tool === "select" && propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
+        const payload = propertyPreview?.id === annotation.id && selectedId === annotation.id ? propertyPreview.payload : annotation.payload;
         if (payload?.kind !== "text" && payload?.kind !== "shape") return null;
         const moving = objectTransformPreview?.id === annotation.id ? objectTransformPreview.payload : null;
         const position = moving && moving.kind !== "ink" ? moving : payload;
@@ -543,7 +549,7 @@ export function AnnotationOverlay({
             data-selected={selectedId === annotation.id && tool === "select" || undefined}
             key={annotation.id}
             disabled={!canMoveObjects || annotation.layerId !== activeLayerId}
-            onPointerDown={(event) => beginObjectTransform(event, annotation, payload)}
+            onPointerDown={(event) => beginObjectTransform(event, { id: annotation.id, layerId: annotation.layerId, payload })}
             onPointerMove={updateObjectTransform}
             onPointerUp={finishObjectTransform}
             onPointerCancel={event => { if (!pages?.forwardObjectPointer(pageNumber, "cancel", event)) cancelObjectTransform(); }}
@@ -556,6 +562,23 @@ export function AnnotationOverlay({
           </button>
         );
       })}
+      {selection && selected && <>
+        <div aria-hidden="true" className="annotation-shape-selection" data-selected style={{
+          left: `${selection.x * 100}%`, top: `${selection.y * 100}%`,
+          width: `${selection.width * 100}%`, height: `${selection.height * 100}%`,
+        }} />
+        <button type="button" className="annotation-move-handle annotation-shape-move" aria-label={t("moveNote")}
+          disabled={!canMove}
+          style={{
+            left: `clamp(22px, ${(selection.x + selection.width / 2) * 100}%, calc(100% - 22px))`,
+            top: `max(0px, calc(${(handleAbove ? selection.y : selectionBottom) * 100}% ${handleAbove ? "- 48px" : "+ 4px"}))`,
+          }}
+          onPointerDown={event => beginObjectTransform(event, selected)}
+          onPointerMove={updateObjectTransform}
+          onPointerUp={finishObjectTransform}
+          onPointerCancel={event => { if (!pages?.forwardObjectPointer(pageNumber, "cancel", event)) cancelObjectTransform(); }}
+        ><GripHorizontal size={18} aria-hidden="true" /></button>
+      </>}
 
       </div>
       {editing ? createPortal(
