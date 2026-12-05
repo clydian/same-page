@@ -88,14 +88,6 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         }
         await closePractice(page);
       }
-      network.attachmentFault = 'timeout';
-      await page.goto(library);
-      await page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true }).click();
-      await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
-      const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
-      await expect(timeout).toBeVisible({ timeout: 12_000 });
-      await page.screenshot({ path: `${directory}/timeout-mobile.png` });
-      await closePractice(page);
       network.attachmentFault = null;
       await page.goto(library);
       await mode('direct'); await mode('auto');
@@ -127,7 +119,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       await page.goto(`${origins.backup}/choirs/${fixture.choirId}`);
       await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
       await page.getByRole('button', { name: '跨域录音.mp3', exact: true }).click();
-      await expect.poll(() => page.locator('audio').evaluate(audio => audio.readyState)).toBeGreaterThanOrEqual(1);
+      await expect.poll(() => page.locator('audio').evaluate(audio => audio.readyState), { timeout: 12_000 }).toBeGreaterThanOrEqual(1);
       assert.equal(await page.locator('audio').evaluate(audio => new URL(audio.src).origin), origins.direct);
       const range = await page.locator('audio').evaluate(async audio => {
         const response = await fetch(audio.src, { credentials: 'include', headers: { Range: 'bytes=0-127' } });
@@ -159,6 +151,17 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
       await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
       await page.screenshot({ path: `${directory}/confirmed-conflict-mobile.png` });
+      await closePractice(page);
+
+      // Leave the deliberately stalled socket for fixture teardown.
+      network.attachmentFault = 'timeout';
+      await page.goto(library);
+      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
+      await page.getByRole('button', { name: '跨域练习（改名）.xml', exact: true }).click();
+      const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
+      await expect(timeout).toBeVisible({ timeout: 12_000 });
+      await page.screenshot({ path: `${directory}/timeout-mobile.png` });
+      await closePractice(page);
     });
   });
 }
