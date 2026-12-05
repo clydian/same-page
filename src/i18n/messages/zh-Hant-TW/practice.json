@@ -31,6 +31,7 @@
       "dottedEighth": "附點八分音符"
     },
     "tapTitle": "敲擊測速",
+    "exitTapTempo": "退出測速",
     "tapHintUnit": "每個{unit}敲一下",
     "tap": "敲擊",
     "latestTempo": "最新速度",

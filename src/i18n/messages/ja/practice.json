@@ -31,6 +31,7 @@
       "dottedEighth": "付点 8 分音符"
     },
     "tapTitle": "タップテンポ",
+    "exitTapTempo": "測定を終了",
     "tapHintUnit": "{unit}ごとにタップ",
     "tap": "タップ",
     "latestTempo": "直近のテンポ",

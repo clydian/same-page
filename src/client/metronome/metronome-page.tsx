@@ -126,7 +126,8 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
     }}>
       {renderHeader(t('standaloneMetronome.tapTitle'), leaveTapTempo)}
       <main className="page-shell metronome-layout">
-        <TapTempoPanel tapUnit={unit} onApply={next => { setBpm(next); leaveTapTempo(); }} />
+        <TapTempoPanel tapUnit={unit} onExit={leaveTapTempo}
+          onApply={next => { setBpm(next); leaveTapTempo(); }} />
       </main>
     </div>;
   }

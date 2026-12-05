@@ -25,7 +25,7 @@ function TempoPlot({ readings, stable }: { readings: readonly number[]; stable: 
   </div>;
 }
 
-export function TapTempoPanel({ tapUnit, onApply }: { tapUnit: string; onApply: (bpm: number) => void }) {
+export function TapTempoPanel({ tapUnit, onExit, onApply }: { tapUnit: string; onExit: () => void; onApply: (bpm: number) => void }) {
   const t = useMessages('practice');
   const [tap, setTap] = useState(emptyTapTempo);
   const pad = useRef<HTMLButtonElement>(null);
@@ -56,8 +56,11 @@ export function TapTempoPanel({ tapUnit, onApply }: { tapUnit: string; onApply: 
       {t('standaloneMetronome.tap')}{tap.count > 0 && <span aria-hidden="true" className="metronome-tap-count">{tap.count}</span>}
     </button>
     <p className="metronome-tap-hint" id="metronome-tap-hint">{t('standaloneMetronome.tapHintUnit', { unit: tapUnit })}</p>
+    <div className="metronome-tap-actions">
+      <button type="button" className="secondary-button" onClick={onExit}>{t('standaloneMetronome.exitTapTempo')}</button>
+      <button type="button" className="primary-button" disabled={stable === null}
+        onClick={() => { if (stable !== null) onApply(stable); }}>{t('standaloneMetronome.applyTempo')}</button>
+    </div>
     {readings.length > 0 && <TempoPlot readings={readings} stable={stable} />}
-    <button type="button" className="secondary-button metronome-apply-tempo" disabled={stable === null}
-      onClick={() => { if (stable !== null) onApply(stable); }}>{t('standaloneMetronome.applyTempo')}</button>
   </section>;
 }

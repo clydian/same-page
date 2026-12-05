@@ -102,9 +102,19 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect.poll(() => page.evaluate(() => window.lastContext.state)).toBe('closed');
 
   const tap = page.getByRole('button', { name: '敲击', exact: true });
+  const exit = page.getByRole('button', { name: '退出测速', exact: true });
   const apply = page.getByRole('button', { name: '使用这个速度' });
   const latest = page.locator('[data-tap-reading="latest"]');
   const stable = page.locator('[data-tap-reading="stable"]');
+  await expect(exit).toBeInViewport();
+  await expect(exit).toBeEnabled();
+  await expect(apply).toBeDisabled();
+  await exit.tap();
+  await expect(bpm).toHaveValue('120');
+  await expect(start).toBeVisible();
+  await expect(tapOption).toBeFocused();
+
+  await tapOption.tap();
   await expect(tap).toBeFocused();
   await tap.press('Space');
   await expect(tap.locator('.metronome-tap-count')).toHaveText('1');
@@ -115,6 +125,7 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
 
   await tapOption.tap();
   const tapBefore = await tap.boundingBox();
+  const exitBefore = await exit.boundingBox();
   // Send deterministic intervals through the same button handler as touch and keyboard.
   const sendIntervals = gaps => tap.evaluate((button, intervals) => {
     let timestamp = Number(button.dataset.testTime ?? 100);
@@ -140,6 +151,15 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect(stable).toHaveText('100 BPM');
   await expect(page.getByRole('img', { name: /100, 100, 100, 50, 200, 200/ })).toBeVisible();
   assert.deepEqual(await tap.boundingBox(), tapBefore, 'the plot must not move the active touch target');
+  assert.deepEqual(await exit.boundingBox(), exitBefore, 'the plot must not move the exit button');
+  await expect(apply).toBeEnabled();
+  await exit.tap();
+  await expect(bpm).toHaveValue('120');
+  await expect(start).toBeVisible();
+
+  await tapOption.tap();
+  await expect(stable).toHaveText('—');
+  await sendIntervals([0, 600, 600]);
   await apply.tap();
   await expect(bpm).toHaveValue('100');
   await expect(start).toBeVisible();

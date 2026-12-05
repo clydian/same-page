@@ -255,7 +255,13 @@
 }
 
 .metronome-tap-hint { margin: 0; color: var(--muted); font-size: .875rem; text-align: center; }
-.metronome-apply-tempo { justify-self: center; }
+.metronome-tap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+}
+
 .metronome-tap-chart {
   display: grid;
   grid-template-columns: auto 1fr;
