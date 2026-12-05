@@ -14,6 +14,7 @@ const drives = [
 for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]]) {
   test(`${engineName}: stable drive targets, context Back and attachment recovery`, { timeout: 150_000 }, async t => {
     const server = await startVisualServer({ script: "preview" }); t.after(() => server.stop());
+    const browserEntry = `${server.origin}/browser-entry`;
     const browser = await engine.launch(); t.after(() => browser.close());
     await mkdir(evidence, { recursive: true });
     const results = [];
@@ -51,12 +52,14 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
           }
           return route.fulfill(result);
         });
+        await context.route(browserEntry, route => route.fulfill({
+          contentType: "text/html",
+          body: "<h1>Previous document</h1>",
+        }));
         page = await context.newPage();
         await page.clock.setFixedTime(new Date("2026-10-21T16:00:00Z"));
         const tab = name => page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name, exact: true });
-        const previousDocument = `${server.origin.replace("127.0.0.1", "localhost")}/before-drive-context`;
-        await context.route(previousDocument, route => route.fulfill({ contentType: "text/html", body: "<h1>Previous document</h1>" }));
-        await page.goto(previousDocument);
+        await page.goto(browserEntry);
         await page.goto(`${server.origin}/mine`);
         await page.locator(".workspace-main").waitFor();
         await tab("首页").click();
@@ -91,13 +94,15 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         await page.mouse.up();
         await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
         await page.getByRole("link", { name: "云盘设置", exact: true }).click();
-        await page.getByRole("button", { name: "返回", exact: true }).click();
+        await expect(page).toHaveURL(/\/choirs\/practice-drive\/settings$/);
+        await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
+        await page.goBack();
         await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
         await tab("文件").click();
         await expect(page).toHaveURL(/\/choirs\/practice-drive$/);
-        // Switching peer roots shares one browser-history slot (#830).
-        await page.goBack();
-        await expect(page).toHaveURL(previousDocument);
+        await expect(page.getByRole("heading", { name: "PPOE", exact: true })).toBeVisible();
+        await page.evaluate(() => history.back());
+        await expect(page).toHaveURL(browserEntry);
         await expect(page.getByRole("heading", { name: "Previous document" })).toBeVisible();
         // A fresh explicit deep link must not inherit the old document's default key.
         await page.goto(`${server.origin}/choirs/flower-drive`);
