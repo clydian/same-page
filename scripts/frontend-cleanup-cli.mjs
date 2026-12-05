@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { createAdmissionAudit } from './frontend-cleanup-audit.mjs';
 import { releaseOperation, releaseRequest, readReleaseObject } from './release-request.mjs';
 
 const workflow = '.github/workflows/frontend-cleanup.yml';
@@ -16,36 +18,57 @@ export function assertApplyEnvironment(env) {
   assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch');
   assert.equal(env.GITHUB_REF, 'refs/heads/main');
   assert.equal(env.GITHUB_WORKFLOW_REF, `${repository}/${workflow}@refs/heads/main`);
+  assert.equal(env.WRITERS_PAUSED, 'true', 'Confirm the out-of-lock writer pause before manual apply');
+}
+
+export function readReviewedPlan(bytes, sha256) {
+  assert.match(sha256 ?? '', /^[a-f0-9]{64}$/, 'Reviewed plan SHA256 required');
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256, 'Reviewed plan digest mismatch; generate a new preview');
+  return JSON.parse(bytes);
 }
 
 export function validatePreviewRun(run, artifacts, source) {
-  assert.equal(run.repository?.full_name, repository);
-  assert.equal(run.head_repository?.full_name, repository);
-  assert.equal(run.path, workflow);
-  assert.equal(run.event, 'workflow_dispatch');
-  assert.equal(run.head_branch, 'main');
-  assert.equal(run.head_sha, source, 'Preview controls differ from this main revision');
-  assert.equal(run.status, 'completed');
-  assert.equal(run.conclusion, 'success');
-  const matches = artifacts.filter(item => item.name === `frontend-cleanup-plan-${run.id}-${run.run_attempt}` && !item.expired);
-  assert.equal(matches.length, 1, 'Exactly one successful preview artifact is required');
+  const renew = 'Specify a successful preview on trusted main or generate a new preview';
+  assert.equal(run.repository?.full_name, repository, renew);
+  assert.equal(run.head_repository?.full_name, repository, renew);
+  assert.equal(run.path, workflow, renew);
+  assert.ok(['schedule', 'workflow_dispatch'].includes(run.event), renew);
+  assert.equal(run.head_branch, 'main', renew);
+  assert.equal(run.head_sha, source, 'Preview controls differ from this main revision; generate a new preview');
+  assert.equal(run.status, 'completed', renew);
+  assert.equal(run.conclusion, 'success', renew);
+  assert.ok(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0, renew);
+  const matches = artifacts.filter(item => item.name === `frontend-cleanup-plan-${run.id}-${run.run_attempt}` && item.expired === false);
+  assert.equal(matches.length, 1, renew);
   const artifact = matches[0];
-  assert.equal(artifact.workflow_run?.head_sha, source);
-  assert.match(artifact.digest ?? '', /^sha256:[a-f0-9]{64}$/);
-  assert.ok(Number.isSafeInteger(artifact.id) && artifact.id > 0);
+  assert.equal(artifact.workflow_run?.id, run.id, renew);
+  assert.equal(artifact.workflow_run?.head_branch, 'main', renew);
+  assert.equal(artifact.workflow_run?.head_sha, source, renew);
+  assert.match(artifact.digest ?? '', /^sha256:[a-f0-9]{64}$/, renew);
+  assert.ok(Number.isSafeInteger(artifact.id) && artifact.id > 0, renew);
   return artifact.id;
 }
 
 function github() {
   assert.ok(process.env.GITHUB_TOKEN, 'GitHub Actions and deployment read access required');
-  return async suffix => {
-    const response = await fetch(`https://api.github.com/repos/${repository}${suffix}`, {
-      headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(30000),
-    });
-    assert.ok(response.ok, `GitHub cleanup audit failed (HTTP ${response.status})`);
-    return response.json();
-  };
+  return suffix => releaseRequest('GitHub cleanup audit', `https://api.github.com/repos/${repository}${suffix}`, {
+    init: {
+      headers: {
+        Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    },
+    timeoutMs: 30_000,
+    retryRead: true,
+    read: response => {
+      if (!response.ok) {
+        const error = new Error('GitHub audit request failed');
+        error.$metadata = { httpStatusCode: response.status };
+        throw error;
+      }
+      return response.json();
+    },
+  });
 }
 
 async function validateRun() {
@@ -61,22 +84,22 @@ async function validateRun() {
   await appendFile(process.env.GITHUB_OUTPUT, `artifact_id=${artifactId}\n`);
 }
 
-export async function readCleanupCatalog(query, readAudit, approvedBuilds) {
+export async function readCleanupCatalog(query, readAudit) {
   const sql = 'SELECT stable,beta,revision FROM release_channels WHERE id=1';
   const [channels] = await query(sql);
   assert.ok(channels, 'Channels not initialized');
   const audit = await readAudit();
-  const promotions = await query('SELECT previous_stable,expected_beta,expected_revision FROM release_promotions ORDER BY expected_revision');
-  const ids = [...new Set([...approvedBuilds, channels.stable, channels.beta, ...audit.recent.map(entry => entry.build),
+  const promotions = await query('SELECT previous_stable,expected_beta,expected_revision,created_at FROM release_promotions ORDER BY expected_revision');
+  const ids = [...new Set([audit.root.build, channels.stable, channels.beta, ...audit.attempts.map(entry => entry.build),
     ...promotions.flatMap(row => [row.previous_stable, row.expected_beta])])];
-  const releases = await query(`SELECT build_id,manifest_digest,contract,ready,published_at FROM frontend_releases
+  const releases = await query(`SELECT build_id,manifest_digest,contract,ready FROM frontend_releases
     WHERE build_id IN (SELECT value FROM json_each(?)) ORDER BY build_id`, [JSON.stringify(ids)]);
   const proof = (await query('SELECT report_digest FROM release_compatibility WHERE candidate=? AND stable=?', [channels.beta, channels.stable]))[0] ?? null;
-  assert.deepEqual((await query(sql))[0], channels, 'Channels changed while reading catalog');
+  assert.deepEqual((await query(sql))[0], channels, 'Channels changed while reading catalog; generate a new preview');
   return { channels, releases, proof, promotions, audit };
 }
 
-async function cloudflareStore(BUCKET, readAudit, approvedBuilds) {
+async function cloudflareStore(BUCKET, readAudit, mainIsCurrent, mode) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID, token = process.env.CLOUDFLARE_API_TOKEN;
   assert.match(account ?? '', /^[a-f0-9]{32}$/, 'Cloudflare account required');
   assert.ok(token, 'Cloudflare API token required');
@@ -102,7 +125,11 @@ async function cloudflareStore(BUCKET, readAudit, approvedBuilds) {
   const send = (command, retryRead = false) => releaseOperation('R2 cleanup operation',
     signal => client.send(command, { abortSignal: signal }), { retryRead, timeoutMs: 60000 });
   return {
-    catalog: () => readCleanupCatalog(query, readAudit, approvedBuilds),
+    async catalog() {
+      const catalog = await readCleanupCatalog(query, readAudit);
+      await mainIsCurrent();
+      return catalog;
+    },
     async list(cursor) {
       const result = await send(new sdk.ListObjectsV2Command({ Bucket: BUCKET, ContinuationToken: cursor, MaxKeys: 1000 }), true);
       assert.equal(typeof result.IsTruncated, 'boolean', 'R2 truncation status missing');
@@ -121,10 +148,10 @@ async function cloudflareStore(BUCKET, readAudit, approvedBuilds) {
       });
       return object ? { body: Buffer.from(await object.arrayBuffer()), sha256: metadata?.sha256 } : null;
     },
-    async deleteBatch(keys) {
+    ...(mode === 'apply' && { async deleteBatch(keys) {
       const result = await send(new sdk.DeleteObjectsCommand({ Bucket: BUCKET, Delete: { Objects: keys.map(Key => ({ Key })), Quiet: false } }));
       return { deleted: (result.Deleted ?? []).map(item => item.Key), errors: (result.Errors ?? []).map(item => ({ key: item.Key, code: item.Code })) };
-    },
+    } }),
   };
 }
 
@@ -133,30 +160,24 @@ async function main() {
   if (mode === 'validate-run') return validateRun();
   assert.ok(['preview', 'apply'].includes(mode), 'Expected preview or apply');
   if (mode === 'apply') assertApplyEnvironment(process.env);
+  if (process.env.GITHUB_EVENT_NAME === 'schedule') assert.equal(mode, 'preview');
   const { BUCKET, digest, previewCleanup, applyCleanup, cleanupReport } = await import('./frontend-cleanup.mjs');
   const source = sourceSHA();
   // Fail on plan digest before opening production credentials.
-  let plan;
-  if (mode === 'apply') {
-    const bytes = await readFile(path.join(directory, 'plan.json'));
-    assert.match(process.env.PLAN_SHA256 ?? '', /^[a-f0-9]{64}$/, 'Reviewed plan SHA256 required');
-    assert.equal(digest(bytes), process.env.PLAN_SHA256, 'Reviewed plan digest mismatch');
-    plan = JSON.parse(bytes);
-  }
-  const { approvedBuilds } = await import('./frontend-cleanup-609.mjs');
-  const { readAdmissionAudit } = await import('./frontend-cleanup-audit.mjs');
-  assert.equal(execFileSync('git', ['rev-parse', '--is-shallow-repository'], { encoding: 'utf8' }).trim(), 'false', 'Full Git history required');
-  const isAncestor = (ancestor, descendant) => {
-    const result = spawnSync('git', ['merge-base', '--is-ancestor', ancestor, descendant]);
-    // An unavailable candidate can only be retained.
-    return result.status === 0;
-  };
+  const planInput = mode === 'apply'
+    ? readReviewedPlan(await readFile(path.join(directory, 'plan.json')), process.env.PLAN_SHA256)
+    : null;
   const get = github();
-  const readAudit = () => readAdmissionAudit(get, repository, isAncestor);
-  const store = await cloudflareStore(BUCKET, readAudit, approvedBuilds);
+  const mainIsCurrent = async () => {
+    const ref = await get('/git/ref/heads/main');
+    assert.equal(ref.object?.sha, source, 'GitHub main changed; generate a new preview');
+  };
+  await mainIsCurrent();
+  const readAudit = createAdmissionAudit(get, repository);
+  const store = await cloudflareStore(BUCKET, readAudit, mainIsCurrent, mode);
   await mkdir(directory, { recursive: true });
   if (mode === 'preview') {
-    plan = await previewCleanup(store, source);
+    const plan = await previewCleanup(store, source);
     const bytes = JSON.stringify(plan, null, 2) + '\n';
     const report = cleanupReport(plan) + `\nplan.json SHA256: ${digest(bytes)}\n`;
     await writeFile(path.join(directory, 'plan.json'), bytes, { flag: 'wx' });
@@ -164,9 +185,11 @@ async function main() {
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
   } else {
-    const journal = state => writeFile(path.join(directory, 'apply-result.json'), JSON.stringify(state, null, 2) + '\n');
-    const result = await applyCleanup(store, plan, { source, journal });
-    console.log(`#609 acknowledged ${result.deleted.length} object deletions in this run. Retained releases verified.`);
+    const journal = state => writeFile(path.join(directory, 'apply-result.json'), JSON.stringify({
+      previewRun: process.env.PREVIEW_RUN_ID, planSha256: process.env.PLAN_SHA256, ...state,
+    }, null, 2) + '\n');
+    const result = await applyCleanup(store, planInput, { source, journal });
+    console.log(`Frontend cleanup acknowledged ${result.deleted.length} object deletions in this run. Retained releases verified.`);
   }
 }
 

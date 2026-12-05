@@ -5,6 +5,24 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { chromium, webkit } from '@playwright/test';
 const code=(await build({entryPoints:['service-worker/sw.ts'],bundle:true,write:false,format:'iife',platform:'browser',target:'es2022'})).outputFiles[0].text;
+const draftProbe = (await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    import { localDatabase, annotationRecordKey } from './src/client/platform/local-database';
+    import { activateAuthenticatedLocalOwner, createLocalWorkspace } from './src/client/platform/local-workspace';
+    import { saveAnnotationDraft } from './src/client/annotations/annotation-state';
+    export async function draft(seed) {
+      const owner = await activateAuthenticatedLocalOwner('retired-beta-fixture');
+      const workspace = createLocalWorkspace(owner, 'fixture-drive', 'fixture-score');
+      const id = '11111111-1111-4111-8111-111111111111';
+      if (seed) await saveAnnotationDraft(workspace, { id, layerId: '22222222-2222-4222-8222-222222222222',
+        payload: { kind: 'text', pageNumber: 1, x: .2, y: .3, fontScale: .024, text: 'offline draft', textAlign: 'center' } });
+      const { state, payload } = await localDatabase.annotations.get(annotationRecordKey(workspace.scopeKey, id));
+      return { state, text: payload.text };
+    }`,
+  },
+  bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022',
+  define: { 'import.meta.env': JSON.stringify({ VITE_CONNECTIONS_ENABLED: 'false' }) },
+})).outputFiles[0].text;
 const ids=['a','b','c'].map(c=>c.repeat(40)),[A,B,C]=ids;
 const integrity=s=>'sha256-'+createHash('sha256').update(s).digest('base64');
 let stable=A,beta=B,releaseReads=0;
@@ -23,6 +41,8 @@ const server=createServer((req,res)=>{
  res.setHeader('Cache-Control','private, no-store');
  if(url.pathname==='/api/client-release'){releaseReads++;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({channel,target,intent:'fixture',revision:1,contract:'same-page-storage-v15-sync-v1'}));return}
  if(url.pathname==='/api/select'){res.setHeader('Set-Cookie',`same-page-channel=${url.searchParams.get('channel')}; Path=/; Max-Age=31536000; SameSite=Lax`);res.end('ok');return}
+ if (url.pathname === '/draft-probe.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(draftProbe); return; }
+ if (url.pathname === `/_releases/${B}/lazy.js` && data.has(B)) { res.setHeader('Content-Type', 'text/javascript'); res.end('export default true;'); return; }
  if(url.pathname==='/sw.js'){
   const d=data.get(target),entries=[{url:'/',networkUrl:`/_releases/${target}/index.html`,revision:null,integrity:integrity(d.html),bytes:Buffer.byteLength(d.html)},{url:`/_releases/${target}/app.js`,revision:null,integrity:integrity(d.js),bytes:Buffer.byteLength(d.js)}];
   res.setHeader('Content-Type','text/javascript');res.end(`const __SAME_PAGE_BUILD_ID__=${JSON.stringify(target)},__SAME_PAGE_RELEASE_CHANNELS__=true;self.__WB_MANIFEST=${JSON.stringify(entries)};\n${code}`);return;
@@ -33,6 +53,48 @@ const server=createServer((req,res)=>{
  res.setHeader('Content-Type','text/html');res.end(data.get(target).html);
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin=`http://127.0.0.1:${server.address().port}`;
+
+async function verifyRetiredBeta(browser) {
+  const oldRelease = data.get(B);
+  const context = await browser.newContext({ locale: 'zh-CN' });
+  context.setDefaultTimeout(15_000);
+  const draft = (page, seed) => page.evaluate(async seed => (await import('/draft-probe.js')).draft(seed), seed);
+  try {
+    beta = B;
+    await context.addCookies([{ name: 'same-page-channel', value: 'beta', url: origin }]);
+    const oldPage = await context.newPage();
+    await oldPage.goto(origin + '/drives');
+    await oldPage.evaluate(() => navigator.serviceWorker.ready);
+    await oldPage.reload();
+    await oldPage.waitForFunction(id => navigator.serviceWorker.controller && window.fixtureBuild === id, B);
+    assert.equal((await context.request.get(`${origin}/_releases/${B}/lazy.js`)).status(), 200);
+    await oldPage.evaluate(() => import('/draft-probe.js'));
+    await context.setOffline(true);
+    assert.deepEqual(await draft(oldPage, true), { state: 'draft', text: 'offline draft' });
+    beta = C;
+    data.delete(B);
+    await context.setOffline(false);
+    assert.equal(await oldPage.evaluate(async id => (await fetch(`/_releases/${id}/lazy.js`)).status, B), 404);
+    const removed = await oldPage.evaluate(async id => {
+      // Simulate an evicted shell while retaining the origin's business IndexedDB.
+      const shells = (await caches.keys()).filter(name => name.startsWith('same-page-shell-v2:') && name.includes(id));
+      return (await Promise.all(shells.map(name => caches.delete(name)))).some(Boolean);
+    }, B);
+    assert.equal(removed, true);
+    await oldPage.close();
+    const reopened = await context.newPage();
+    await reopened.goto(origin + '/drives');
+    const retry = reopened.getByRole('button', { name: '重试' });
+    const newShell = reopened.getByRole('heading', { name: C });
+    await retry.or(newShell).waitFor();
+    if (await retry.isVisible()) await retry.click();
+    await reopened.waitForFunction(id => navigator.serviceWorker.controller && window.fixtureBuild === id, C);
+    assert.deepEqual(await draft(reopened, false), { state: 'draft', text: 'offline draft' });
+  } finally {
+    data.set(B, oldRelease);
+    await context.close();
+  }
+}
 const results=[];
 try{
  for(const [name,type]of [['chromium',chromium],['webkit',webkit]]){
@@ -80,7 +142,9 @@ try{
    await page.close();const recovered=await context.newPage();await recovered.goto(origin+'/drives');
    await recovered.waitForFunction(()=>window.fixtureBuild==='a'.repeat(40));
    beta=C;const cold=await browser.newContext({ locale: "zh-CN" }),p=await cold.newPage();await p.goto(origin+'/choirs/new');await p.waitForFunction(()=>window.fixtureBuild==='a'.repeat(40));
-   await cold.close();await context.close();results.push({browser:name,version:browser.version(),coldStable:true,roundtrip:true,busyWindowVeto:true,missingStableRecovery:true,recoveryBusyVeto:true,staleCandidateRejected:true,staleAutomaticActivationCannotDisplayBeta:true});
+   await cold.close();await context.close();
+   await verifyRetiredBeta(browser);
+   results.push({browser:name,version:browser.version(),coldStable:true,roundtrip:true,busyWindowVeto:true,missingStableRecovery:true,recoveryBusyVeto:true,staleCandidateRejected:true,staleAutomaticActivationCannotDisplayBeta:true,retiredBetaReopen:true,offlineDraftPreserved:true});
   }finally{await browser.close()}
  }
  await mkdir('artifacts/verification',{recursive:true});await writeFile('artifacts/verification/release-channels.json',JSON.stringify(results,null,2));console.log(JSON.stringify(results));
