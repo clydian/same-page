@@ -85,8 +85,8 @@ it("atomically samples once per five minutes, uses server time and retains only 
 
 it("protects aggregate reads, preserves unknown history and uses actual limits and rolling valid-member counts", async () => {
   expect((await call("/admin/drive-usage", ownerCookie)).status).toBe(403);
-  const initial = await (await call("/admin/drive-usage", operatorCookie)).json<{ drives: { lastMemberVisitAt: number | null }[]; collectionStartedAt: number }>();
-  expect(initial.drives[0].lastMemberVisitAt).toBeNull();
+  const initial = await (await call("/admin/drive-usage", operatorCookie)).json<{ drives: unknown[]; collectionStartedAt: number }>();
+  expect(initial.drives[0]).toMatchObject({ lastMemberVisitAt: null, visitors7d: 0, visitors30d: 0 });
   expect(initial.collectionStartedAt).toBeGreaterThan(0);
   const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now);
   const second = crypto.randomUUID();
@@ -106,6 +106,10 @@ it("protects aggregate reads, preserves unknown history and uses actual limits a
   await env.DB.prepare("UPDATE memberships SET status='removed',removed_at=? WHERE id=?").bind(now, second).run();
   expect((await visit(visitor.cookie, visitor.id)).status).toBe(204);
   expect(await read()).toMatchObject({ visitors7d: 1, visitors30d: 1, memberCount: 1 });
+  for (const outsideWindow of [now + 1, now - 30 * 86400000 - 1]) {
+    await env.DB.prepare("UPDATE drive_member_visits SET last_seen_at=? WHERE membership_id=?").bind(outsideWindow, member).run();
+    expect(await read()).toMatchObject({ visitors7d: 0, visitors30d: 0, memberCount: 1 });
+  }
   const filtered = await (await call("/admin/drive-usage?q=nonexistent", operatorCookie)).json<{ drives: unknown[] }>();
   expect(filtered.drives).toEqual([]);
   await env.DB.prepare("DELETE FROM choirs WHERE id=?").bind(drive).run();
