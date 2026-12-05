@@ -1,21 +1,21 @@
 import type { AnnotationPayload } from "../../shared/annotations";
 import type { AnnotationEditor } from "./annotation-editor";
-import type { ObjectMovement } from "./object-movement";
+import type { ObjectMovement, ObjectTarget } from "./object-movement";
 
 type Input = "properties" | "keyboard";
-type Target = { id: string; layerId: string; payload: AnnotationPayload };
+type Target = ObjectTarget;
 type TextTarget = Target & { payload: Extract<AnnotationPayload, { kind: "text" }> };
-interface Snapshot { selected: Target | null; preview: Target | null; }
+interface Snapshot { selected: Target | null; selection: Target[]; preview: Target | null; }
 
 // Properties and held keys share one temporary intent. Released intent, failed
 // writes and undo stay with ObjectMovement and AnnotationEditor.
 export class SelectedObjectAdjustment {
-  private selectedId: string | null = null;
+  private selectedIds: string[] = [];
   private pending: { source: Input; target: Target; original: AnnotationPayload } | null = null;
   private active = false;
   private revision = 0;
   private listeners = new Set<() => void>();
-  private snapshot: Snapshot = { selected: null, preview: null };
+  private snapshot: Snapshot = { selected: null, selection: [], preview: null };
 
   constructor(
     private readonly editor: AnnotationEditor | null,
@@ -39,18 +39,31 @@ export class SelectedObjectAdjustment {
       this.active = false;
       this.revision++;
       this.pending = null;
-      this.selectedId = null;
+      this.selectedIds = [];
       unsubscribe(); finish?.(); guard?.();
       this.publish();
     };
   }
 
-  select(id: string | null) {
-    if (!this.active || this.editor?.isMoving() || !this.scope.enabled || id === this.selectedId) return;
+  select(id: string | null) { this.selectMany(id ? [id] : []); }
+
+  selectMany(ids: string[]) {
+    if (!this.active || this.editor?.isMoving() || !this.scope.enabled
+      || (ids.length === this.selectedIds.length && ids.every((id, index) => id === this.selectedIds[index]))) return;
     void this.commit();
     this.revision++;
-    this.selectedId = id;
+    this.selectedIds = ids;
     this.publish();
+  }
+
+  changeTextGroup(update: (target: TextTarget) => TextTarget["payload"]) {
+    if (!this.active || !this.editor || this.editor.isMoving() || ["failed", "finishing"].includes(this.editor.getSnapshot())) return;
+    const selection = this.snapshot.selection;
+    if (selection.length < 2 || !selection.every(isTextTarget)) return;
+    const next = selection.map(target => ({ ...target, payload: update(target) }));
+    if (next.some((target, index) => JSON.stringify(target.payload) !== JSON.stringify(selection[index].payload))) {
+      void this.movement.persistBatch(next);
+    }
   }
 
   change(source: Input, update: (payload: AnnotationPayload) => AnnotationPayload) {
@@ -92,7 +105,7 @@ export class SelectedObjectAdjustment {
     if (!this.active || this.editor?.isMoving() || !target) return;
     // Deletion supersedes the unfinished adjustment, not an already released edit.
     this.pending = null;
-    this.selectedId = null;
+    this.selectedIds = [];
     this.revision++;
     void this.movement.persist({ ...target, payload: null, deleted: true });
     this.publish();
@@ -115,15 +128,23 @@ export class SelectedObjectAdjustment {
   }
 
   private selected(): Target | null {
-    if (!this.active || !this.scope.enabled) return null;
-    const note = this.movement.getSnapshot().annotations.find(note => note.id === this.selectedId
-      && note.layerId === this.scope.layerId && !note.deleted && note.payload?.pageNumber === this.scope.pageNumber);
-    if (!note?.payload) return null;
-    return this.pending?.target ?? { id: note.id, layerId: note.layerId, payload: note.payload };
+    return this.snapshot.selected;
   }
 
   private publish() {
-    this.snapshot = { selected: this.selected(), preview: this.pending?.target ?? null };
+    const ids = new Set(this.selectedIds);
+    const selection = this.scope.enabled && this.active && ids.size ? this.movement.getSnapshot().annotations
+      .flatMap(note => ids.has(note.id) && note.layerId === this.scope.layerId && !note.deleted
+        && note.payload?.pageNumber === this.scope.pageNumber ? [{ id: note.id, layerId: note.layerId, payload: note.payload }] : []) : [];
+    const complete = selection.length === ids.size ? selection : [];
+    // Retiring one member retires the group, including across undo and refresh.
+    if (ids.size > 1 && complete.length === 0) this.selectedIds = [];
+    this.snapshot = { selected: complete.length === 1 ? this.pending?.target ?? complete[0] : null,
+      selection: complete, preview: this.pending?.target ?? null };
     for (const listener of this.listeners) listener();
   }
+}
+
+export function isTextTarget(target: Target): target is TextTarget {
+  return target.payload.kind === "text";
 }

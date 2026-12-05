@@ -657,3 +657,30 @@
 .reader-guide__detail { position: static; margin: 0; line-height: 1.5; }
 .reader-guide__detail summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; }
 .reader-guide__detail p { margin: 8px 0 0; }
+
+.annotation-lasso { fill: #17665f12; fill-rule: evenodd; stroke: #17665f; stroke-width: 2; stroke-dasharray: 5 4; }
+.annotation-group-region { position: absolute; inset: 0; pointer-events: none; }
+.annotation-group-outline {
+  position: absolute; left: var(--selection-left); top: var(--selection-top); width: var(--selection-width); height: var(--selection-height);
+  outline: 1px solid #17665f70; outline-offset: 6px; border-radius: 2px; pointer-events: none;
+}
+.annotation-text [data-text-baseline] { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
+.annotation-group-handle {
+  position: absolute; left: clamp(22px, var(--handle-left), calc(100% - 22px));
+  top: clamp(0px, var(--handle-top), calc(100% - 44px));
+  width: 44px; height: 44px; display: grid; place-items: center; transform: translateX(-50%);
+  padding: 0; border: 0; background: transparent; color: var(--ui-accent, #164c50);
+  touch-action: none; cursor: grab; isolation: isolate;
+}
+.annotation-group-handle:not(:disabled) { pointer-events: auto; }
+.annotation-group-handle::before {
+  content: ""; position: absolute; z-index: -1; inset: 10px 4px; border: 1px solid var(--ui-line, #cedbd2);
+  border-radius: 8px; background: var(--ui-surface, #fafcf9); box-shadow: 0 2px 6px #10201712;
+}
+.annotation-group-handle:active { cursor: grabbing; }
+.annotation-overlay .annotation-group-handle svg { position: static; width: 18px; height: 18px; pointer-events: none; }
+body:has(.annotation-group-properties) .reader-shell .annotation-controls { display: none; }
+.annotation-group-properties { bottom: max(12px, env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: 4px; width: max-content; min-height: 0; }
+.annotation-group-properties .annotation-property-back { padding: 0; }
+.annotation-group-properties .annotation-object-controls { flex-wrap: nowrap; }
+.annotation-group-properties .annotation-property-history { display: flex; }

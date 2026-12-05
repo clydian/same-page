@@ -455,5 +455,9 @@
   "moveNoteNeedsConnection": "메모를 이동하려면 연결하세요",
   "movingNote": "메모 이동 중…",
   "moveNoteFailed": "이동을 확인할 수 없습니다. 연결 후 다시 시도하세요.",
-  "movedNoteToLayer": "{name}(으)로 이동했습니다"
+  "movedNoteToLayer": "{name}(으)로 이동했습니다",
+  "alignTextBaselines": "텍스트 기준선 맞추기",
+  "mixedFontSizes": "혼합 글꼴 크기",
+  "moveSelectedNotes": "선택한 주석 이동",
+  "selectedNotesCount": "주석 {count}개 선택됨"
 }

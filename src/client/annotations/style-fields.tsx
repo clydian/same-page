@@ -33,15 +33,16 @@ export function TextSizeField(props: TextSizeControlProps) {
   return <div className="annotation-text-size-field"><span className="annotation-style-label">{t("fontSize")}</span><TextSizeControl {...props} /></div>;
 }
 interface TextSizeControlProps {
-  value: number; onChange(value: number): void; onCommit?(value: number): void; disabled?: boolean;
+  value: number | null; mixedBase?: number; onChange?(value: number): void; onCommit?(value: number): void; disabled?: boolean;
 }
-export function TextSizeControl({ value, onChange, onCommit, disabled }: TextSizeControlProps) {
+export function TextSizeControl({ value, mixedBase, onChange, onCommit, disabled }: TextSizeControlProps) {
   const t = useMessages("reader");
-  const choose = (next: number) => { onChange(next); onCommit?.(next); };
+  const stepFrom = value ?? mixedBase ?? .012;
+  const choose = (next: number) => { onChange?.(next); onCommit?.(next); };
   return <div className="annotation-composer-size" role="group" aria-label={t("textSize")}>
-    <button type="button" aria-label={t("decreaseFontSize")} disabled={disabled || value <= .012} onClick={() => choose(Math.max(.012, value - .001))}><Minus size={17} /></button>
+    <button type="button" aria-label={t("decreaseFontSize")} disabled={disabled || (value !== null && value <= .012)} onClick={() => choose(Math.max(.012, stepFrom - .001))}><Minus size={17} /></button>
     <TextSizeInput className="annotation-font-scale__value" disabled={disabled} value={value} onChange={onChange} onCommit={onCommit} />
-    <button type="button" aria-label={t("increaseFontSize")} disabled={disabled || value >= .08} onClick={() => choose(Math.min(.08, value + .001))}><Plus size={17} /></button>
+    <button type="button" aria-label={t("increaseFontSize")} disabled={disabled || (value !== null && value >= .08)} onClick={() => choose(Math.min(.08, stepFrom + .001))}><Plus size={17} /></button>
   </div>;
 }
 export function TextAlignmentButton({ value, onChange, disabled }: {
@@ -56,23 +57,24 @@ export function TextAlignmentButton({ value, onChange, disabled }: {
   </button>;
 }
 
-export function TextSizeInput({ value, onChange, onCommit, disabled, className }: { value: number; onChange(value: number): void; onCommit?(value: number): void; disabled?: boolean; className?: string }) {
+export function TextSizeInput({ value, onChange, onCommit, disabled, className }: { value: number | null; mixedBase?: number; onChange?(value: number): void; onCommit?(value: number): void; disabled?: boolean; className?: string }) {
   const t = useMessages("reader");
   const [draft, setDraft] = useState<string | null>(null);
   return <input aria-label={t("fontSizeValue")} type="number" min={12} max={80} step={1} disabled={disabled} className={className} data-visible
-    value={draft ?? Math.round(value * 1000)}
-    onFocus={() => setDraft(String(Math.round(value * 1000)))}
+    aria-description={value === null ? t("mixedFontSizes") : undefined}
+    placeholder={value === null ? "—" : undefined}
+    value={draft ?? (value === null ? "" : Math.round(value * 1000))}
     onChange={event => {
       setDraft(event.target.value);
       const next = event.target.valueAsNumber;
-      if (Number.isFinite(next) && next >= 12 && next <= 80) onChange(Math.round(next) / 1000);
+      if (Number.isFinite(next) && next >= 12 && next <= 80) onChange?.(Math.round(next) / 1000);
     }}
     onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
     onBlur={() => {
       const next = draft?.trim() ? Number(draft) : NaN;
       if (Number.isFinite(next)) {
         const size = Math.min(80, Math.max(12, Math.round(next))) / 1000;
-        onChange(size); onCommit?.(size);
+        onChange?.(size); onCommit?.(size);
       }
       setDraft(null);
     }} />;
