@@ -7,7 +7,7 @@ import { clearLocalFiles } from '../offline/local-files';
 import { captureAttachmentDirectoryWrite } from '../score-library/attachments/attachment-directory';
 import { beginLogout } from '../auth/logout-fence';
 import { clearPrivateLocalDataAfterLogout } from '../auth/logout-local-data';
-import { captureMusicXmlAccess, captureMusicXmlWrite, readStoredMusicXml, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
+import { captureMusicXmlAccess, readStoredMusicXml, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
 import { resetNavigation } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllGlobals());
 it('persists original XML/MXL bytes across memory lifetimes, isolates revision and verifies stored contents',async()=>{
- await (await captureMusicXmlWrite(source,signal()))(bytes);
+ await (await captureMusicXmlAccess(source,signal())).save(bytes);
  expect(await readOfflineMusicXml(source)).toEqual(bytes);
  expect(await readOfflineMusicXml({...source,score:{...source.score,attachmentCount:undefined,updatedAt:999}})).toEqual(bytes);
  expect(await readOfflineMusicXml({...source,attachment:{...source.attachment,revision:2}})).toBeNull();
@@ -42,25 +42,25 @@ it('rejects late writes after file cleanup, denial, navigation reset and switchi
   async () => { await activateAuthenticatedLocalOwner('two'); await localDatabase.open();
  await activateAuthenticatedLocalOwner('one'); },
  ]) {
-  const save = await captureMusicXmlWrite(source,signal());
+  const { save } = await captureMusicXmlAccess(source,signal());
   await invalidate();
   await expect(save(bytes)).rejects.toThrow();
  }
  expect(await musicXmlFiles({ownerKey:'user:one'}).count()).toBe(0);
 });
 it('logout deletes XML without retaining it under the guest owner and fences pending writes',async()=>{
- const pending = await captureMusicXmlWrite(source,signal());
- await pending(bytes);
+ const pending = await captureMusicXmlAccess(source,signal());
+ await pending.save(bytes);
  await clearPrivateLocalDataAfterLogout();
  expect(await musicXmlFiles({ownerKey:'user:one'}).count()).toBe(0);
- await expect(pending(bytes)).rejects.toThrow();
+ await expect(pending.save(bytes)).rejects.toThrow();
 });
 it('does not certify partial resources; abort, quota failure and size mismatch preserve an existing revision',async()=>{
- const save = await captureMusicXmlWrite(source,signal()); await save(bytes);
+ const { save } = await captureMusicXmlAccess(source,signal()); await save(bytes);
  vi.mocked(offlinePlayerAssetsReady).mockResolvedValue(false);
  expect(await readOfflineMusicXml(source)).toBeNull();
- const controller=new AbortController(); const aborted=await captureMusicXmlWrite(source,controller.signal); controller.abort();
- await expect(aborted(bytes)).rejects.toThrow();
+ const controller=new AbortController(); const aborted=await captureMusicXmlAccess(source,controller.signal); controller.abort();
+ await expect(aborted.save(bytes)).rejects.toThrow();
  await expect(save(new Uint8Array([1]))).rejects.toThrow('musicxml_size_mismatch');
  const put=vi.spyOn(localDatabase.system,'put').mockRejectedValueOnce(new DOMException('full','QuotaExceededError'));
  await expect(save(bytes)).rejects.toThrow('full'); put.mockRestore();
@@ -69,32 +69,32 @@ it('does not certify partial resources; abort, quota failure and size mismatch p
 });
 
 it('captures navigation identity before async workspace reads can finish',async()=>{
- const capture=captureMusicXmlWrite(source,signal());resetNavigation();
+ const capture=captureMusicXmlAccess(source,signal());resetNavigation();
  await expect(capture).rejects.toThrow('offline_identity_changed');
 });
 
 it('a persisted logout fence blocks both reads and late writes before cleanup starts',async()=>{
- const save=await captureMusicXmlWrite(source,signal());await save(bytes);
+ const { save } = await captureMusicXmlAccess(source,signal());await save(bytes);
  await beginLogout('one','session');
  await expect(save(bytes)).rejects.toThrow('offline_identity_changed');
  await expect(readOfflineMusicXml(source)).rejects.toThrow('offline_identity_changed');
 });
 
 it('a late denial cannot clear a newly active navigation lifetime',async()=>{
- await (await captureMusicXmlWrite(source,signal()))(bytes);
+ await (await captureMusicXmlAccess(source,signal())).save(bytes);
  const revocation=revokeOfflineMusicXml(source);resetNavigation();await revocation;
  expect(await readOfflineMusicXml(source)).toEqual(bytes);
 });
 
 it('separates raw local-byte integrity from the full offline eligibility check', async () => {
- await (await captureMusicXmlWrite(source,signal()))(bytes);
+ await (await captureMusicXmlAccess(source,signal())).save(bytes);
  vi.mocked(offlinePlayerAssetsReady).mockResolvedValue(false);
  const access=await captureMusicXmlAccess(source,signal());
  expect(await readStoredMusicXml(access)).toEqual(bytes);
  expect(await readOfflineMusicXml(source)).toBeNull();
 });
 it.each(['cleanup','denial','owner'])('rejects an original whose asynchronous Blob read completes after %s', async change => {
- await (await captureMusicXmlWrite(source,signal()))(bytes);
+ await (await captureMusicXmlAccess(source,signal())).save(bytes);
  const access=await captureMusicXmlAccess(source,signal());
  let complete!: (value:ArrayBuffer) => void;
  const arrayBuffer=vi.spyOn(NodeBlob.prototype,'arrayBuffer').mockImplementationOnce(()=>new Promise(done=>{complete=done;}));
@@ -108,7 +108,7 @@ it.each(['cleanup','denial','owner'])('rejects an original whose asynchronous Bl
  arrayBuffer.mockRestore();
 });
 it('keeps the original for online reuse even if public offline asset preparation fails', async () => {
- const save=await captureMusicXmlWrite(source,signal());
+ const { save } = await captureMusicXmlAccess(source,signal());
  vi.mocked(prepareOfflinePlayerAssets).mockRejectedValueOnce(new Error('public_assets_unavailable'));
  await expect(prepareOfflineMusicXml(source,()=>save(bytes),signal())).rejects.toThrow('public_assets_unavailable');
  expect(await readStoredMusicXml(await captureMusicXmlAccess(source,signal()))).toEqual(bytes);
@@ -128,7 +128,7 @@ it.each(['owner','epoch'])('guards online source selection against a persisted %
  expect(await musicXmlFiles({ownerKey:'user:one'}).count()).toBe(0);
 });
 it('reuses the completed public asset audit only inside one preparation while later offline reads audit independently',async()=>{
- const save=await captureMusicXmlWrite(source,signal());
+ const { save } = await captureMusicXmlAccess(source,signal());
  vi.mocked(prepareOfflinePlayerAssets).mockClear();vi.mocked(offlinePlayerAssetsReady).mockClear();
  await prepareOfflineMusicXml(source,()=>save(bytes),signal());
  expect(prepareOfflinePlayerAssets).toHaveBeenCalledOnce();

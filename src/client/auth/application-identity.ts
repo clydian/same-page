@@ -36,7 +36,6 @@ export function useApplicationIdentity() {
     authenticatedUserId: confirmedUserId,
     authenticatedSessionId: confirmedUserId ? sessionId ?? null : null,
     restoring: !localUserId && rememberedOwner === undefined,
-    showLocalEntry: onlineState !== "authenticated" && (Boolean(localUserId) || rememberedOwner === undefined || onlineState !== "signed-out"),
   };
 }
 export type ApplicationIdentity = ReturnType<typeof useApplicationIdentity>;

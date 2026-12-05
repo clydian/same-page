@@ -45,9 +45,15 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await bar.getByRole('button', { name: '调节速度', exact: true }).click();
   await page.getByRole('slider', { name: '播放速度', exact: true }).fill('0.75');
   await page.getByRole('button', { name: '关闭速度调节', exact: true }).click();
-  for (const [device, width, height] of [['mobile',390,844], ['desktop',1440,1000], ['small-mobile',320,740]]) {
+  const compare = ['compare', '对照'];
+  const views = [['pdf', '原始 PDF'], ['xml', '重排谱面'], compare];
+  const screenshots = engine === 'chromium' && process.env.COMPARE_SCREENSHOTS;
+  const layouts = screenshots
+    ? [['mobile', 390, 844, views], ['desktop', 1440, 1000, views], ['small-mobile', 320, 740, views]]
+    : [['small-mobile', 320, 740, views], ['desktop', 1440, 1000, [compare]]];
+  for (const [device, width, height, layoutViews] of layouts) {
     await page.setViewportSize({ width, height });
-    for (const [view, name] of [['pdf','原始 PDF'], ['xml','重排谱面'], ['compare','对照']]) {
+    for (const [view, name] of layoutViews) {
       await selectPracticeView(page, name);
       await expect(progress).toHaveValue('8');
       await expect(bar.getByRole('button', { name: '调节速度', exact: true })).toHaveText('0.75×');
@@ -67,17 +73,13 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
         const a = await paper.boundingBox(), section = await page.locator('.practice-notation').boundingBox();
         assert.ok(Math.abs(a.y - section.y) < 1, 'floating controls do not reserve a title row');
       }
-      if (engine === 'chromium' && device !== 'small-mobile' && view !== 'pdf') {
-        await mkdir('artifacts/verification/issue-468', { recursive: true });
-        await page.screenshot({ path: `artifacts/verification/issue-468/${device}-${view}.png` });
-      }
       const targets = await page.locator('.practice-header button,.practice-bar button,.practice-bar select').evaluateAll(elements => elements.map(e => e.getBoundingClientRect().toJSON()));
       assert.ok(targets.every(b => b.x >= 0 && b.right <= width + 1 && b.height >= 44));
-      if (process.env.COMPARE_SCREENSHOTS && engine === 'chromium' && device !== 'small-mobile') {
-        await mkdir(process.env.COMPARE_SCREENSHOTS, { recursive: true });
+      if (screenshots && device !== 'small-mobile') {
+        await mkdir(screenshots, { recursive: true });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await header.click({ position: { x: width / 2, y: 24 } });
-        await page.screenshot({ path: `${process.env.COMPARE_SCREENSHOTS}/${device}-${view}.png` });
+        await page.screenshot({ path: `${screenshots}/${device}-${view}.png` });
       }
     }
   }

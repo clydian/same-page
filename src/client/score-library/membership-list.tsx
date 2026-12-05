@@ -2,19 +2,19 @@ import { useMessages } from "../../i18n";
 import { Button } from "react-aria-components";
 import { RootLink } from "../navigation/root-link";
 import { startLoadingJourney } from "../performance/loading-performance";
-import { useMembershipDirectory } from "./use-membership-directory";
+import type { useMembershipDirectory } from "./use-membership-directory";
 import "./library-ux.css";
-
-type ListProps = { userId: string; currentChoirId?: string; onSelect?: () => void; localOnly?: boolean; replace?: boolean; openHome?: boolean };
-
-export function MembershipList({ userId, localOnly = false, ...props }: ListProps) {
-  const membership = useMembershipDirectory(userId, localOnly);
-  return <MembershipDirectoryList membership={membership} localOnly={localOnly} {...props} />;
-}
 
 export function MembershipDirectoryList({ membership, currentChoirId, onSelect, localOnly = false, replace = false,
   openHome = false,
-}: Omit<ListProps, "userId"> & { membership: ReturnType<typeof useMembershipDirectory> }) {
+}: {
+  membership: ReturnType<typeof useMembershipDirectory>;
+  currentChoirId?: string;
+  onSelect?: () => void;
+  localOnly?: boolean;
+  replace?: boolean;
+  openHome?: boolean;
+}) {
   const t = useMessages("library");
   const { directory, rows, failed, knownEmpty, localFailure } = membership;
   return <>

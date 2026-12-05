@@ -60,9 +60,6 @@ export async function captureMusicXmlAccess(source: PlaybackSource, signal: Abor
     },
   };
 }
-export async function captureMusicXmlWrite(source: PlaybackSource, signal: AbortSignal) {
-  return (await captureMusicXmlAccess(source, signal)).save;
-}
 /** Used only after fresh online metadata authorization by the source resolver. */
 export function readStoredMusicXml(access: Awaited<ReturnType<typeof captureMusicXmlAccess>>) { return access.read(); }
 // Private: capture all protected-content eligibility and its read lifetime. The

@@ -34,15 +34,17 @@ for (const [unit, bpm, dots, expected] of [
   });
 }
 
-test('source dotted-quarter 56 plus sound 84 produces one quarter-84 event through both load routes', () => {
-  const input = bytes(scoreXml(direction(metronome('quarter', 56, 1), 84) + note.repeat(4)));
-  const original = input.slice();
-  const prepared = prepareMusicXmlForAlphaTabBytes(input);
-  assert.match(new TextDecoder().decode(prepared.bytes), /beat-unit-dot/);
-  assert.deepEqual(tempos(loadMusicXml(input, new alphaTab.Settings())), [[0, 84]]);
-  assert.deepEqual(tempos(loadPreparedMusicXml(prepared, new alphaTab.Settings())), [[0, 84]]);
-  assert.deepEqual(input, original, 'host MusicXML bytes must remain unchanged');
-});
+for (const [unit, bpm, dots, sound] of [['quarter', 56, 1, 84], ['half', 54, 0, 108]]) {
+  test(`${unit} with ${dots} dots and explicit sound ${sound} keeps one tempo event through both load routes`, () => {
+    const input = bytes(scoreXml(direction(metronome(unit, bpm, dots), sound) + note.repeat(4)));
+    const original = input.slice();
+    const prepared = structuredClone(prepareMusicXmlForAlphaTabBytes(input));
+    if (dots) assert.match(new TextDecoder().decode(prepared.bytes), /beat-unit-dot/);
+    assert.deepEqual(tempos(loadMusicXml(input, new alphaTab.Settings())), [[0, sound]]);
+    assert.deepEqual(tempos(loadPreparedMusicXml(prepared, new alphaTab.Settings())), [[0, sound]]);
+    assert.deepEqual(input, original, 'host MusicXML bytes must remain unchanged');
+  });
+}
 
 test('explicit sound playback tempo remains authoritative over the visible metronome value', () => {
   const xml = scoreXml(direction(metronome('quarter', 56, 1), 90) + note.repeat(4));
@@ -51,9 +53,7 @@ test('explicit sound playback tempo remains authoritative over the visible metro
 
 test('non-quarter tempo after a note retains its direction offset and beat position', () => {
   const xml = scoreXml(direction(metronome('quarter', 100)) + note + direction(metronome('eighth', 120), '', '<offset>1</offset>') + note.repeat(3));
-  const events = tempos(load(xml));
-  assert.deepEqual(events[0], [0, 100]);
-  assert.deepEqual(events.at(-1), [1440, 60]);
+  assert.deepEqual(tempos(load(xml)), [[0, 100], [1440, 60]]);
 });
 
 for (const mark of [

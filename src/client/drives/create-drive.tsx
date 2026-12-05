@@ -9,14 +9,6 @@ import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { trialMessage } from "./trial-messages";
 
-export function CreateDrive({ userId }: { userId: string }) {
-  const t = useMessages("entry");
-  const [open, setOpen] = useState(false);
-  return <><Button className="primary-button" onPress={() => setOpen(true)}>{t("drive.create")}</Button>
-    <CreateDriveDialog userId={userId} open={open} onOpenChange={setOpen} />
-  </>;
-}
-
 export function CreateDriveDialog({ userId, open, onOpenChange, onBack, replaceEntry = false }: {
   userId: string; open: boolean; onOpenChange(open: boolean): void; onBack?(): void; replaceEntry?: boolean;
 }) {
