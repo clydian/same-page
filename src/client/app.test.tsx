@@ -224,9 +224,11 @@ describe("AppRoutes", () => {
     expect(display).not.toBeChecked();
     expect(screen.queryByRole("link", { name: "笔记颜色" })).not.toBeInTheDocument();
     const color = screen.getByLabelText("Ensemble 笔记颜色");
-    expect(screen.queryByRole("button", { name: /恢复默认颜色/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("恢复云盘默认色", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /恢复云盘默认色/ })).not.toBeInTheDocument();
     fireEvent.change(color, { target: { value: "#123456" } });
     expect(await screen.findByText("云端保存失败，本机选择已保留。")).toBeVisible();
+    expect(screen.getByText("恢复云盘默认色", { exact: true })).toBeVisible();
     expect(color).toHaveValue("#123456");
     expect(screen.queryByText("已保存")).not.toBeInTheDocument();
     fail = false;
@@ -237,10 +239,11 @@ describe("AppRoutes", () => {
     expect(display).not.toBeChecked();
     expect(fetchMock).toHaveBeenLastCalledWith("/api/choirs/choir-1/shared-layers/E/preference",
       expect.objectContaining({ body: JSON.stringify({ colorOverride: "#123456" }) }));
-    fireEvent.click(screen.getByRole("button", { name: "Ensemble 恢复默认颜色" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ensemble 恢复云盘默认色" }));
     await waitFor(() => expect(color).toHaveValue("#a12652"));
     expect(color).toHaveAccessibleDescription("云盘默认");
-    expect(screen.queryByRole("button", { name: /恢复默认颜色/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /恢复云盘默认色/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("恢复云盘默认色", { exact: true })).not.toBeInTheDocument();
     expect(display).not.toBeChecked();
   });
 

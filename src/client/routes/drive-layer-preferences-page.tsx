@@ -41,7 +41,13 @@ function DriveLayerPreferences({ workspace, signedIn }: { workspace: LocalWorksp
       <SettingsFeedback loading={resource.loading} loadError={resource.error ? settingsError(resource.error, t("updateFailedExistingKept")) : null} message={null} retry={() => void resource.refresh().catch(() => undefined)} />
       {resource.authority === "signed-out" && <Link to={loginHref(`/choirs/${choirId}/preferences`)}>{t("driveLayerPreferencesLogAgain")}</Link>}
       {resource.drive && <section className="settings-card" aria-labelledby="default-note-display">
-        <h2 className="settings-group-title" id="default-note-display">{t("driveLayerPreferencesNotesDisplayedDefault")}</h2>
+        <header className="preference-list-heading">
+          <h2 id="default-note-display">{t("driveLayerPreferencesNotesDisplayedDefault")}</h2>
+          {layers.some(layer => layer.colorOverride) && <span className="preference-reset-hint">
+            <RotateCcw size={17} aria-hidden="true" />
+            <span>{t("driveLayerPreferencesRestoreDefaultColor2")}</span>
+          </span>}
+        </header>
         {layers.map(layer => {
           const target = { kind: "drive" as const, id: layer.slot };
           return <DrivePreferenceRow key={layer.slot} layer={layer} feedback={preferenceFeedback(target)}

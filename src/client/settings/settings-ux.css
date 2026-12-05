@@ -41,7 +41,10 @@
 .settings-ux .settings-card { box-shadow: none; }
 .settings-ux .settings-layer-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .reading-preferences { max-width: 42rem; }
-.settings-group-title { margin: 0; padding: 1rem 1rem .5rem; font-size: 1rem; }
+.preference-list-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem .75rem; padding: 1rem 1rem .5rem; }
+.preference-list-heading h2 { margin: 0; font-size: 1rem; }
+.preference-reset-hint { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; }
+.preference-reset-hint > svg { flex: none; }
 .preference-row { padding: .5rem 1rem; }
 .preference-row + .preference-row { border-top: 1px solid var(--line); }
 .preference-row-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: .75rem; }
