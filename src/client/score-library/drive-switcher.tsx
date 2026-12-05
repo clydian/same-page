@@ -61,8 +61,8 @@ export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading
     {narrow ? <ModalOverlay className="drive-switch-overlay" isDismissable><Modal className="drive-switch-sheet">{content}</Modal></ModalOverlay>
       : <Popover className="drive-switch-popover" placement="bottom start">{content}</Popover>}
   </DialogTrigger>
-    <JoinDriveDialog open={action === "join"} onClose={closeAction} onBack={returnToPicker} identity={identity} />
-    {identity.authenticatedUserId && <CreateDriveDialog userId={identity.authenticatedUserId} open={action === "create"} onBack={returnToPicker} onOpenChange={open => { if (!open) closeAction(); }} />}
+    <JoinDriveDialog replaceEntry open={action === "join"} onClose={closeAction} onBack={returnToPicker} identity={identity} />
+    {identity.authenticatedUserId && <CreateDriveDialog replaceEntry userId={identity.authenticatedUserId} open={action === "create"} onBack={returnToPicker} onOpenChange={open => { if (!open) closeAction(); }} />}
   </>;
 }
 

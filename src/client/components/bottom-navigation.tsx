@@ -1,11 +1,12 @@
 import { Folder, Grid2X2, House, UserRound } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useMessages } from "../../i18n";
+import { RootLink } from "../navigation/root-link";
 import "./bottom-navigation.css";
 
 export type WorkspaceTab = "home" | "files" | "tools" | "mine";
 
-export function BottomNavigation({ choirId, active }: { choirId?: string; active?: WorkspaceTab }) {
+export function BottomNavigation({ choirId, active, parent }: { choirId?: string; active?: WorkspaceTab; parent?: string }) {
   const t = useMessages("common");
   const { pathname, search, hash } = useLocation();
   const scope = choirId ? `/choirs/${choirId}` : "";
@@ -18,8 +19,8 @@ export function BottomNavigation({ choirId, active }: { choirId?: string; active
   ];
   return <nav className="bottom-navigation" aria-label={t("mainNavigation")}>
     <div className="page-shell bottom-navigation-items">
-      {tabs.map(({ id, to, label, Icon }) => <Link key={id} className="bottom-navigation-item"
-        to={active === id ? { pathname, search, hash } : to + experience}
+      {tabs.map(({ id, to, label, Icon }) => <RootLink key={id} className="bottom-navigation-item" replace={active !== undefined} parent={parent}
+        to={active === id ? pathname + search + hash : to + experience}
         state={id === "home" && !scope ? { workspaceHome: true } : undefined}
         aria-current={active === id ? "page" : undefined}
         onClick={event => {
@@ -27,7 +28,7 @@ export function BottomNavigation({ choirId, active }: { choirId?: string; active
           if (active === id && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
         }}>
         <Icon size={20} aria-hidden="true" />{label}
-      </Link>)}
+      </RootLink>)}
     </div>
   </nav>;
 }

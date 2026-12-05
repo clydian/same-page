@@ -42,23 +42,65 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       });
     }
     const tab = (page, name) => page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name, exact: true });
+    const browserEntry = app.origin.replace("127.0.0.1", "localhost") + "/browser-entry";
+    async function visitFromOutside(page, target) {
+      await page.route(browserEntry, route => route.fulfill({ contentType: "text/html", body: "<h1>Previous document</h1>" }));
+      await page.goto(browserEntry);
+      await page.goto(target);
+    }
     await scenario("history-and-destinations", async page => {
-      await page.goto("data:text/html,<h1>Previous document</h1>");
-      await page.goto(`${app.origin}/choirs/visual-choir`);
-      await page.getByRole("link", { name: "我的" }).waitFor();
-      await tab(page, "首页").click();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-      await page.getByRole("button", { name: /^切换云盘/ }).click();
-      await expect(page.getByRole("dialog", { name: "切换云盘", exact: true })).toBeVisible();
-      await page.goBack();
-      await expect(page.getByRole("dialog", { name: "切换云盘", exact: true })).toBeHidden();
-      await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeFocused();
-      await page.goBack();
+      await page.addInitScript(() => {
+        if (location.protocol === "http:" || location.protocol === "https:") localStorage.setItem("reader-gesture-hint-seen", "true");
+      });
+      const drive = `${app.origin}/choirs/visual-choir`;
+      await visitFromOutside(page, drive);
+      const previous = page.getByRole("heading", { name: "Previous document" });
+      const historyBack = () => page.evaluate(() => history.back());
+      for (const name of ["首页", "文件", "我的", "工具", "文件"]) {
+        await tab(page, name).click();
+        await expect(tab(page, name)).toHaveAttribute("aria-current", "page");
+      }
+      const activeKey = await page.evaluate(() => history.state.key);
+      await tab(page, "文件").click();
+      assert.equal(await page.evaluate(() => history.state.key), activeKey);
+
+      await page.getByRole("link", { name: /排练示例.*秋日合唱/ }).click();
+      await expect(page).toHaveURL(`${drive}/scores/visual-score`);
+      await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
+      await historyBack();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
-      assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
-      await page.evaluate(() => history.back());
-      await page.getByRole("heading", { name: "Previous document" }).waitFor();
+
+      await tab(page, "工具").click();
+      await page.getByRole("link", { name: "音高仪", exact: true }).click();
+      await expect(page).toHaveURL(`${drive}/tools/pitch-monitor`);
+      await historyBack();
+      await expect(tab(page, "工具")).toHaveAttribute("aria-current", "page");
+
+      await tab(page, "首页").click();
+      const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
+      const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
+      await switchDrive.click();
+      await expect(picker).toBeVisible();
+      await historyBack();
+      await expect(picker).toBeHidden();
+      await expect(switchDrive).toBeFocused();
+      await expect(tab(page, "首页")).toHaveAttribute("aria-current", "page");
+
+      await page.getByRole("link", { name: "云盘设置", exact: true }).click();
+      await page.getByRole("link", { name: "成员与权限", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "成员与权限", exact: true, level: 1 })).toBeVisible();
+      await historyBack();
+      await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
+      await historyBack();
+      await expect(tab(page, "首页")).toHaveAttribute("aria-current", "page");
+      await historyBack();
+      await expect(previous).toBeVisible();
+
+      await page.goto(`${drive}/scores/visual-score`);
+      await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
+      await historyBack();
+      await expect(previous).toBeVisible();
+
       await page.goto(`${app.origin}/drives`);
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
@@ -70,6 +112,42 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
       await expect(page.getByRole("dialog")).toHaveCount(0);
+    }, { attachments: true });
+    await scenario("return-while-switching-drives", async page => {
+      const drive = `${app.origin}/choirs/visual-choir`;
+      const next = `${app.origin}/choirs/other-drive`;
+      const fixture = createVisualFixtureSession();
+      await page.route(`${app.origin}/api/choirs`, async route => {
+        const result = fixture.resolve({ pathname: "/api/choirs", method: "GET", identity: "admin", cookie: "" });
+        const data = JSON.parse(result.body);
+        const first = data.memberships[0];
+        data.memberships.push({ ...first, id: "other-membership", choir: { ...first.choir, id: "other-drive", name: "周末排练云盘" } });
+        await route.fulfill({ ...result, body: JSON.stringify(data) });
+      });
+      let release;
+      const pending = new Promise(resolve => { release = resolve; });
+      const nextBootstrap = `${app.origin}/api/choirs/other-drive/bootstrap`;
+      await page.route(nextBootstrap, async route => {
+        await pending;
+        await route.abort().catch(() => undefined);
+      });
+
+      try {
+        await visitFromOutside(page, drive);
+        await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key =>
+          key.startsWith("same-page:last-drive:") && localStorage.getItem(key) === "visual-choir"
+        ))).toBe(true);
+        await tab(page, "首页").click();
+        await page.getByRole("button", { name: /^切换云盘/ }).click();
+        const request = page.waitForRequest(nextBootstrap);
+        await page.getByRole("link", { name: /周末排练云盘/ }).click();
+        await request;
+        await expect(page).toHaveURL(`${next}/drives`);
+        await page.evaluate(() => history.back());
+        await expect(page.getByRole("heading", { name: "Previous document" })).toBeVisible();
+      } finally {
+        release();
+      }
     });
     await scenario("personal-page-navigation-and-focus", async page => {
       await page.goto(`${app.origin}/choirs/visual-choir`);
@@ -77,7 +155,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await trigger.press("Enter");
       await expect(page.getByRole("heading", { name: "我的", exact: true })).toBeVisible();
       await expect(trigger).toHaveAttribute("aria-current", "page");
-      await page.goBack();
+      await tab(page, "文件").click();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       await tab(page, "首页").click();
       await page.getByRole("button", { name: /^切换云盘/ }).click();

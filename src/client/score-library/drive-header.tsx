@@ -2,6 +2,7 @@ import { useMessages } from "../../i18n";
 import type { MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Form, Input, TextField } from "react-aria-components";
+import { RootLink } from "../navigation/root-link";
 import { LibrarySortControl } from "./library-sort-control";
 import "./library-ux.css";
 import "../materials/drive-sections.css";
@@ -30,8 +31,8 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
   return <header className="drive-header">
     <h1 className="visually-hidden">{choirName}</h1>
     {showMaterials && <nav className="drive-sections" aria-label={t("materials.sections")}>
-      <Link to={drive} state={section === "materials" ? { materialsPath: pathname } : state}
-        aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</Link>
+      <RootLink to={drive} parent={section === "materials" ? drive : undefined} state={section === "materials" ? { materialsPath: pathname } : state}
+        aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</RootLink>
       <Link to={section === "materials" ? pathname : materialsPath}
         aria-current={section === "materials" ? "page" : undefined} onClick={section === "materials" ? preventReselect : undefined}>{t("materials.title")}</Link>
     </nav>}
