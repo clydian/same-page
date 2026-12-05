@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { createPracticePartAudio } from '../sight-singing/choir-backing';
 import { loadMelodyScore, otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback } from '../sight-singing/melody';
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples, scheduleRhythmReplayTaps } from './replay-sound';
-import { acceptsRhythmTap, lockRhythmTiming, rhythmElapsed, scoreRhythm } from './scoring';
+import { acceptsRhythmTap, lockRhythmTiming, rhythmBadgeForScore, rhythmElapsed, scoreRhythm } from './scoring';
 import { alignRhythmTake } from './take-alignment';
 import { buildRhythmTimeline, type RhythmTimeline } from './timeline';
 
@@ -78,6 +78,23 @@ it.each([1, .75])('keeps the beat anchors and inclusive hit boundary at speed %s
   expect(result.targets[1].points).toBeCloseTo(50);
   expect(result.targets[2].points).toBeLessThan(50);
   expect(result.targets[1].errorMs).toBeCloseTo(-50 / speed);
+});
+
+it('awards the highest rhythm badge from note accuracy and exact points', () => {
+  const taps = Array.from({ length: 20 }, (_, time) => time);
+  const targets = taps.map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 20, targets);
+  const score = (recorded: number[]) => scoreRhythm(targets, recorded, timing);
+  const near = score(taps.slice(0, 19).map(time => time + .02));
+  expect(near.points).toBeLessThan(95);
+  expect(rhythmBadgeForScore(near)).toBe('near');
+  expect(rhythmBadgeForScore(score(taps.slice(0, 18)))).toBeUndefined();
+  expect(rhythmBadgeForScore(score([...taps, .5]))).toBe('near');
+  expect(rhythmBadgeForScore(score([...taps, .5, 1.5]))).toBeUndefined();
+  const rounded = score([.005001, ...taps.slice(1)]);
+  expect(rounded.points).toBe(100);
+  expect(rhythmBadgeForScore(rounded)).toBe('all');
+  expect(rhythmBadgeForScore(score(taps))).toBe('perfect');
 });
 
 it('widens the 50-point line for sparse fast attacks, including the count-in and last tap', () => {

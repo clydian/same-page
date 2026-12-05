@@ -338,6 +338,20 @@
     "shiftLater": "更晚",
     "milliseconds": "{ms} 毫秒",
     "noteBeats": "{beats} 拍",
+    "badges": {
+      "near": {
+        "title": "95% 準確",
+        "description": "準時敲擊占目標節奏事件與多敲次數總和的 95% 或以上。"
+      },
+      "all": {
+        "title": "全部準確",
+        "description": "每個節奏事件都敲準了，一次也沒多敲。"
+      },
+      "perfect": {
+        "title": "滿分",
+        "description": "每次敲擊都拿到滿分，一次也沒多敲。連節拍器都想跟你學。"
+      }
+    },
     "boardRules": "排行榜依題目版本與聲部收錄最佳成績，條件是原速、開啟節拍器、關閉其他聲部。排行榜使用本次自動對齊或固定補償所得的分數。手動移動只影響複盤。",
     "track": "譜上與實敲的時間軌道",
     "scoreLane": "譜上",

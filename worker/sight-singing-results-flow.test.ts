@@ -322,6 +322,7 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   await freeze('rhythm', rhythmId, 1, token);
   await freeze('sight-singing', singingId, null);
   const path = `${base}/rhythm/questions/${rhythmId}/results`;
+  const podium = `${base}/rhythm/leaderboard`;
   const listing = (version = 1, voice = '0:0:0') => `${path}?version=${version}&voiceId=${voice}`;
   const read = (target: string, cookie = owner.cookie) => call(target, { headers: { cookie } });
   const write = (body: unknown, target = path, headers = ownerHeaders) => call(target, {
@@ -329,6 +330,8 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   });
   const a = { id: crypto.randomUUID(), version: 1, voiceId: '0:0:0', voiceName: 'Alto', score: 82.6, speed: 1, delay: -100, metronome: true, backing: false };
   expect((await read(listing(), outsider.cookie)).status).toBe(403);
+  expect((await read(podium, '')).status).toBe(403);
+  expect((await read(podium, outsider.cookie)).status).toBe(403);
   expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
   for (const change of [{ speed: .75 }, { delay: 301 }, { delay: -301 }, { delay: .5 }, { metronome: false }, { backing: true }]) {
     expect((await write({ ...a, ...change })).status).toBe(400);
@@ -349,6 +352,44 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect(await (await read(listing(2))).json()).toMatchObject({ results: [] });
   expect(await (await read(listing(1, '1:0:0'))).json()).toMatchObject({ results: [] });
   expect(await (await read(`${base}/sight-singing/leaderboard`)).json()).toMatchObject({ results: [], participants: [] });
+  expect(await (await read(podium)).json()).toEqual({ boards: [] });
+
+  const perfect = { ...a, id: crypto.randomUUID(), version: 2, score: 100, rhythmBadge: 'perfect' };
+  const alternate = { ...perfect, id: crypto.randomUUID(), voiceId: '1:0:0', voiceName: 'Tenor', rhythmBadge: undefined };
+  expect((await write({ ...perfect, score: 99.99 })).status).toBe(400);
+  expect((await write(perfect)).status).toBe(204);
+  expect((await write(perfect)).status).toBe(204);
+  expect((await write({ ...perfect, rhythmBadge: 'all' })).status).toBe(409);
+  expect((await write(alternate)).status).toBe(204);
+  const tied = await Promise.all([96, 90, 90, 85].map(async (points, index) => {
+    const userId = crypto.randomUUID(), memberId = crypto.randomUUID(), resultId = crypto.randomUUID();
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES (?,?,?,1,1,1)')
+        .bind(userId, `成员 ${index}`, `${userId}@sight-singing.test`),
+      env.DB.prepare("INSERT INTO memberships(id,choir_id,user_id,display_name,status) VALUES (?,?,?,?,'active')")
+        .bind(memberId, choirId, userId, `成员 ${index}`),
+      env.DB.prepare(`INSERT INTO rhythm_best_results
+        (choir_id,question_id,version,membership_id,id,voice_id,voice_name,score_hundredths,achieved_order)
+        VALUES (?,?,2,?,?,'0:0:0','Alto',?,?)`).bind(choirId, rhythmId, memberId, resultId, points * 100, 100 + index),
+    ]);
+    return resultId;
+  }));
+  const board = await read(podium);
+  expect(board.headers.get('cache-control')).toBe('no-store');
+  expect(await board.json()).toMatchObject({ boards: [
+    { questionId: rhythmId, version: 2, voiceId: '0:0:0', count: 5, results: [
+      { id: perfect.id, rhythmBadge: 'perfect' },
+      ...tied.slice(0, 3).map(id => ({ id })),
+    ] },
+    { questionId: rhythmId, version: 2, voiceId: '1:0:0', count: 1, results: [{ id: alternate.id, score: 100 }] },
+  ] });
+  const legacy = await (await read(listing(2, alternate.voiceId) + '&badges=1')).json<{ results: object[] }>();
+  expect(legacy.results[0]).not.toHaveProperty('rhythmBadge');
+  const oldClient = await (await read(listing(2))).json<{ results: object[] }>();
+  expect(oldClient.results[0]).not.toHaveProperty('rhythmBadge');
+  expect(await (await read(listing(2) + '&badges=1')).json()).toMatchObject({
+    results: [{ id: perfect.id, rhythmBadge: 'perfect', own: true }, ...tied.map(id => ({ id }))],
+  });
 
   expect((await call(`${path}/${a.id}?version=1`, { method: 'DELETE', headers: ownerHeaders })).status).toBe(204);
   expect((await write(a)).status).toBe(204);

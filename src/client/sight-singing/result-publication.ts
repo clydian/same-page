@@ -1,4 +1,4 @@
-import type { RhythmResultSubmission } from '../../shared/rhythm-results';
+import { rhythmLeaderboardSchema, rhythmResultsResponseSchema, type RhythmResultSubmission } from '../../shared/rhythm-results';
 import type { PracticeQuestionType } from '../../shared/sight-singing';
 import {
   sightSingingLeaderboardSchema, sightSingingResultResponseSchema, sightSingingResultsResponseSchema,
@@ -54,6 +54,10 @@ export async function readSightSingingLeaderboard(choirId: string, signal?: Abor
   return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/sight-singing/leaderboard?badges=1`, sightSingingLeaderboardSchema, signal);
 }
 
+export function readRhythmLeaderboard(choirId: string, signal?: AbortSignal) {
+  return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/rhythm/leaderboard`, rhythmLeaderboardSchema, signal);
+}
+
 export async function withdrawSightSingingResult(choirId: string, questionId: string, userId: string, id: string, version: number, kind: PracticeQuestionType = 'sight-singing') {
   const query = new URLSearchParams({ version: String(version) });
   const response = await diagnosticFetch(`${resultPath(choirId, questionId, kind)}/${encodeURIComponent(id)}?${query}`, {
@@ -63,6 +67,6 @@ export async function withdrawSightSingingResult(choirId: string, questionId: st
 }
 
 export function readRhythmResults(choirId: string, questionId: string, version: number, voiceId: string, signal: AbortSignal) {
-  const query = new URLSearchParams({ version: String(version), voiceId });
-  return readSightSinging(`${resultPath(choirId, questionId, 'rhythm')}?${query}`, sightSingingResultsResponseSchema, signal);
+  const query = new URLSearchParams({ version: String(version), voiceId, badges: '1' });
+  return readSightSinging(`${resultPath(choirId, questionId, 'rhythm')}?${query}`, rhythmResultsResponseSchema, signal);
 }
