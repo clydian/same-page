@@ -1,4 +1,4 @@
-import { readAttempt, readBody, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
+import { readAttempt, readBodyChunks, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
 import { connectionPath, connectionRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
@@ -29,6 +29,8 @@ export interface ConnectionOptions {
 const other = (route: ConnectionRoute): ConnectionRoute => route === "direct" ? "backup" : "direct";
 const entryVerificationMs = 3000;
 const readAttemptMs = 4000;
+const isBusinessPath = (path: string) => !path.startsWith("/api/auth/") &&
+  path !== "/api/client-release" && !isPublicConnectionPath(path);
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
 const abortError = () => new DOMException("Connection identity changed", "AbortError");
 const routeFailure = (error: unknown) => networkFailure(error) ||
@@ -344,12 +346,12 @@ export class ConnectionController {
 
   fetch: typeof fetch = (input, init) => this.request(input, init);
 
-  // Keep short JSON reads on the same attempt until the body reaches EOF.
-  // Parsing and business validation happen afterward, outside the replay path.
-  async readText(path: string, init?: RequestInit) {
-    let complete: { response: Response; body: string } | undefined;
+  // Complete a file read on the selected entry, so a failed stream uses the
+  // remaining attempt from the same request rather than starting a new cycle.
+  async read<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {
+    let complete: { response: Response; body: T } | undefined;
     const response = await this.request(path, init, async (response, signal) => {
-      complete = { response, body: new TextDecoder().decode(await readBody(response, signal, readAttemptMs)) };
+      complete = { response, body: await consume(response, signal) };
     });
     return { response, body: complete?.response === response ? complete.body : undefined };
   }
@@ -366,6 +368,7 @@ export class ConnectionController {
     }
     const admission = method === "POST" && url.pathname === "/api/guest/session";
     const bounded = read || admission;
+    const business = isBusinessPath(url.pathname);
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
     callerSignal?.throwIfAborted();
     if (admission || method === "DELETE" && url.pathname === "/api/guest/session") {
@@ -377,6 +380,7 @@ export class ConnectionController {
     const authMutation = url.pathname.startsWith("/api/auth/") && !read;
     if (authMutation) this.invalidateIdentity(this.sessionId);
     const generation = this.generation;
+    const entryLifetime = this.preparationAbort.signal;
     const sessionRead = url.pathname === "/api/auth/get-session";
     const activeAtStart = this.snapshot.active;
     if (read && this.snapshot.mode === "auto" && activeAtStart === "backup" && this.cooldown.direct <= this.now() && this.now() - this.lastForegroundProbe >= 30_000) {
@@ -434,19 +438,31 @@ export class ConnectionController {
         clearTimeout(attemptTimer);
         if (bounded && generation !== this.generation) throw abortError();
         if (bounded) signal!.throwIfAborted();
-        if (consume && response.ok) {
+        const json = method === "GET" && business && !response.headers.has("Content-Disposition") &&
+          /^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "");
+        if (response.ok && (consume || json)) {
           // Receiving headers ends the setup deadline. An active body gets
           // an idle deadline, and a fallback still has its own setup deadline.
           clearTimeout(budgetTimer);
-          await consume(response, signal!);
+          const bodySignal = AbortSignal.any([signal!, entryLifetime]);
+          try {
+            if (consume) await untilAborted(consume(response, bodySignal), bodySignal);
+            // Leave the original response, including its headers and status,
+            // for existing callers. Only transport failures here can switch entries.
+            else await readBodyChunks(response.clone(), bodySignal, readAttemptMs, () => {});
+          } catch (error) {
+            if (routeFailure(error)) attempt.abort(error);
+            void response.body?.cancel().catch(() => {});
+            throw error;
+          }
           if (generation !== this.generation) throw abortError();
-          signal!.throwIfAborted();
+          bodySignal.throwIfAborted();
         }
-        // Only ordinary business reads gain HTTP failover. Auth/control work and
-        // the existing stateless POST exception do not gain new replay behavior.
-        if (read && this.snapshot.mode === "auto" && !url.pathname.startsWith("/api/auth/") && !isPublicConnectionPath(url.pathname) && gatewayFailure(response.status)) {
+        // A failed business write can inform the route used to check its
+        // receipt. Only reads may switch entries and repeat the request.
+        if (business && gatewayFailure(response.status)) {
           this.reportFailure(chosen);
-          if (index + 1 < choices.length && !budget.signal.aborted) {
+          if (read && index + 1 < choices.length && !budget.signal.aborted) {
             void response.body?.cancel().catch(() => {});
             continue;
           }

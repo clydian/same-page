@@ -17,7 +17,13 @@ import { openMusicXmlPlayback, type MusicXmlOpeningSnapshot } from './musicxml-o
 vi.mock('./offline-player-assets', () => ({ prepareOfflinePlayerAssets: vi.fn(async () => {}), offlinePlayerAssetsReady: async () => false }));
 vi.mock('@same-page/player', () => ({ createPlayerSession: vi.fn() }));
 vi.mock('../score-library/attachments/api', async original => ({ ...await original<typeof import('../score-library/attachments/api')>(), readAttachment: vi.fn() }));
-vi.mock('../score-library/attachments/request', () => ({ attachmentFetch: vi.fn() }));
+vi.mock('../score-library/attachments/request', () => ({
+  attachmentFetch: vi.fn(),
+  attachmentRead: async (path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<unknown>) => {
+    const response = await attachmentFetch(path, init);
+    return { response, body: response.ok ? await consume(response, init.signal!) : undefined };
+  },
+}));
 const input: PlaybackSource = {
   ownerKey: 'user:one', sessionId: 'session', choirId: 'drive',
   score: { id: 'score', choirId: 'drive', fileName: 'a.pdf', updatedAt: 1, attachmentCount: 1, currentVersion: { id: 'v', versionNumber: 1, sizeBytes: 1, sha256: 'hash', etag: 'etag', pageCount: 1, createdAt: 1 } },

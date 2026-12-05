@@ -83,6 +83,15 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   const first = await send();
   expect(first.status, await first.clone().text()).toBe(200);
   expect(await first.json()).toMatchObject({ result: own, published: true });
+  const receipt = (viewer: typeof singer, version = 1) => call(`${resultPath}/${result.id}?version=${version}`, {
+    headers: { cookie: viewer.cookie, 'x-same-page-owner-user-id': viewer.id },
+  });
+  const confirmed = await receipt(singer);
+  expect(confirmed.status).toBe(204);
+  expect(confirmed.headers.get('Cache-Control')).toBe('no-store');
+  expect((await receipt(owner)).status).toBe(404);
+  expect((await receipt(singer, 2)).status).toBe(404);
+  expect((await receipt(outsider)).status).toBe(403);
   // The original fingerprint omits the badge slot entirely.
   expect(await env.DB.prepare('SELECT fingerprint FROM sight_singing_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ?')
     .bind(choirId, questionId, result.id).first('fingerprint')).toBe('ada1163003a43a157c4617328505548a1019e9c49555c9a69a03f64c773e7855');
@@ -319,6 +328,7 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect((await write(a, `${base}/rhythm/questions/${singingId}/results`)).status).toBe(404);
   expect((await read(`${base}/sight-singing/questions/${rhythmId}/results?version=1`)).status).toBe(404);
   expect((await write(a)).status).toBe(204);
+  expect((await call(`${path}/${a.id}?version=1`, { headers: ownerHeaders })).status).toBe(204);
   expect(await env.DB.prepare('SELECT fingerprint FROM rhythm_result_receipts WHERE choir_id = ? AND question_id = ? AND id = ?')
     .bind(choirId, rhythmId, a.id).first('fingerprint')).toBe('7b3df580b852936be0bb4c261acbe5f625803f43dfa0a028fcc539f852c5ee66');
   expect((await write(a)).status).toBe(204);

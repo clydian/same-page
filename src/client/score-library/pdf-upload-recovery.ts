@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../shared/pdf-uploads";
-import { diagnosticReadText } from "../diagnostics/diagnostics";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 const keyPrefix = "same-page:pdf-upload:";
 const recordSchema = z.object({
@@ -49,10 +49,8 @@ export function clearPdfUploadJournal(userId: string) {
 }
 
 export async function readPdfUpload(path: string, id: string, signal: AbortSignal) {
-  const { response, body: text } = await diagnosticReadText(`${path}/uploads/${id}`, { signal, cache: "no-store" });
-  let body: unknown;
-  try { body = text === undefined ? await response.json() : JSON.parse(text); }
-  catch { body = null; }
+  const response = await diagnosticFetch(`${path}/uploads/${id}`, { signal, cache: "no-store" });
+  const body: unknown = await response.json().catch(() => null);
   if (body && typeof body === "object" && "error" in body) {
     if (response.status === 404 && body.error === "pdf_upload_not_found") return { status: "missing" } as const;
     if (response.status === 410 && body.error === "pdf_upload_expired") return { status: "expired" } as const;

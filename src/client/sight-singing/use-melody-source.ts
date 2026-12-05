@@ -3,7 +3,8 @@ import { MusicXmlError } from '@same-page/player/format';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AppLocale } from '../../i18n';
 import { SIGHT_SINGING_SCORE_MAX_BYTES } from '../../shared/sight-singing';
-import { diagnosticFetch } from '../diagnostics/diagnostics';
+import { diagnosticRead } from '../diagnostics/diagnostics';
+import { readBody } from '../../shared/read-transport';
 import { isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
 import { captureNavigationIdentity, onDriveChange } from '../settings/navigation-events';
 import { acquirePlaybackPreparation, clearPlaybackPreparation } from '../playback/playback-preparation';
@@ -121,12 +122,16 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
         signal.throwIfAborted();
         if (bytes && (cloudAvailable() || await offlinePlayerAssetsReady())) return { bytes, name: question.snapshot.name };
         if (!cloudAvailable()) throw new Error('question_source_unavailable');
-        const response = await diagnosticFetch(`${publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`, { signal, headers: { 'x-same-page-owner-user-id': scope.userId } });
+        const { response, body } = await diagnosticRead(`${publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`,
+          { signal, headers: { 'x-same-page-owner-user-id': scope.userId } }, (response, attempt) => readBody(response, attempt, undefined, loaded => {
+            if (loaded > SIGHT_SINGING_SCORE_MAX_BYTES) throw new Error('question_source_too_large');
+          }));
         if (!response.ok) {
           if (response.status === 404 && !signal.aborted) questionMissing(question.id, lifetime.signal);
           throw new SettingsRequestError(response.status);
         }
-        return { bytes: new Uint8Array(await response.arrayBuffer()), name: question.snapshot.name, save: cache?.save };
+        if (!body) throw new Error('question_source_unavailable');
+        return { bytes: body, name: question.snapshot.name, save: cache?.save };
       }
       throw new Error('question_source_unavailable');
     };

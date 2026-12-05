@@ -85,33 +85,39 @@ async function readManifestWithBackup<T>(
 
 // Read the body with a progress deadline, releasing the old stream on every exit.
 // A failed attempt is discarded; bytes from different routes are never joined.
-export async function readBody(response: Response, signal: AbortSignal, idleMs: number, onProgress?: (receivedBytes: number) => void) {
-  onProgress?.(0);
+export async function readBodyChunks(response: Response, signal: AbortSignal, idleMs: number, receive: (chunk: Uint8Array) => void) {
   const reader = response.body?.getReader();
-  if (!reader) return new Uint8Array();
-  const chunks: Uint8Array[] = [];
-  let size = 0, idleDeadline = Date.now() + idleMs, complete = false;
+  if (!reader) return;
+  let idleDeadline = Date.now() + idleMs, complete = false;
   try {
+    signal.throwIfAborted();
     while (true) {
       const remaining = idleDeadline - Date.now();
       if (remaining <= 0) throw new DOMException('Read stalled', 'TimeoutError');
       const { done, value } = await readAttempt(() => reader.read(), signal, remaining);
       if (done) { complete = true; break; }
       if (value.byteLength) {
-        chunks.push(value); size += value.byteLength; onProgress?.(size);
+        receive(value);
         idleDeadline = Date.now() + idleMs;
       }
     }
-    const bytes = new Uint8Array(size);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    return bytes;
   } finally {
     // Cancellation can itself stall. Do not extend the read budget while waiting
     // for it, or let its rejection become an unhandled promise.
     if (!complete) void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
+}
+
+export async function readBody(response: Response, signal: AbortSignal, idleMs = bodyIdleMs, onProgress?: (receivedBytes: number) => void) {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  onProgress?.(0);
+  await readBodyChunks(response, signal, idleMs, chunk => { chunks.push(chunk); size += chunk.byteLength; onProgress?.(size); });
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
 }
 
 export interface PublicAssetOptions {

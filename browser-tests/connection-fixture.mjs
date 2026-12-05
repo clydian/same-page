@@ -12,7 +12,7 @@ export async function startConnectionFixture({ invite = false, nonMember = false
   const temporary = await mkdtemp(path.join(tmpdir(), 'same-page-connections-'));
   let fixture;
   const servers = [];
-  const network = { directBroken: false, backupBroken: false, loseUploadResponse: false, uploads: 0, traffic: [], admissionFaults: { direct: null, backup: null }, attachmentFault: null, readFault: null };
+  const network = { directBroken: false, backupBroken: false, loseUploadResponse: false, loseRhythmReceipt: false, uploads: 0, traffic: [], admissionFaults: { direct: null, backup: null }, attachmentFault: null, readFault: null };
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(temporary, 'key.pem'), '-out', path.join(temporary, 'cert.pem'), '-days', '1', '-subj', '/CN=*.127.0.0.1.nip.io'], { stdio: 'ignore' });
     const tls = { key: await readFile(path.join(temporary, 'key.pem')), cert: await readFile(path.join(temporary, 'cert.pem')) };
@@ -45,6 +45,10 @@ export async function startConnectionFixture({ invite = false, nonMember = false
           const resultHeaders = Object.fromEntries(upstream.headers);
           delete resultHeaders['set-cookie']; delete resultHeaders['transfer-encoding'];
           if (resultHeaders['content-encoding']) { delete resultHeaders['content-encoding']; delete resultHeaders['content-length']; }
+          if (network.loseRhythmReceipt && request.method === 'POST' && /\/rhythm\/questions\/[^/]+\/results$/.test(pathname) && upstream.status === 204) {
+            network.loseRhythmReceipt = false;
+            response.writeHead(502, { ...resultHeaders, 'content-length': '0' }); response.end(); return;
+          }
           // Inject transport/protocol failures after the real Worker has served
           // the synthetic attachment. Successful responses retain real CORS.
           if (request.method === 'GET' && /\/attachments\/[^/]+\/file$/.test(pathname) && network.attachmentFault) {

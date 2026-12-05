@@ -1,6 +1,6 @@
 import type { ScoreSummary } from "../../shared/scores";
-import { diagnosticFetch, pdfFailureCategory } from "../diagnostics/diagnostics";
-import { connections, connectionsEnabled } from "../connection/connection";
+import { readBody } from "../../shared/read-transport";
+import { diagnosticRead } from "../diagnostics/diagnostics";
 import { untilAborted } from "../platform/abortable";
 import { sha256Hex } from "./offline-score-verification";
 
@@ -70,43 +70,15 @@ export function acquireScorePdf(ownerKey: string, score: ScoreSummary, onProgres
 }
 
 async function downloadPdf(score: ScoreSummary, signal: AbortSignal, progress: (progress: ScorePdfProgress) => void) {
-  const route = connections.getSnapshot().active;
-  try { return await readPdf(score, signal, progress); }
-  catch (error) {
-    // Keep the reader's existing one-time media recovery, including failures
-    // while streaming the body after a successful connection setup.
-    if (signal.aborted || !connectionsEnabled || pdfFailureCategory(error) !== "network" || !await connections.recoverMedia(route, signal)) throw error;
-    return readPdf(score, signal, progress);
-  }
-}
-
-async function readPdf(score: ScoreSummary, signal: AbortSignal, progress: (progress: ScorePdfProgress) => void) {
   const version = score.currentVersion;
   const base = `/api/choirs/${encodeURIComponent(score.choirId)}/scores/${encodeURIComponent(score.id)}`;
-  const response = await diagnosticFetch(`${base}/versions/${encodeURIComponent(version.id)}/pdf`, { signal });
+  const { response, body } = await diagnosticRead(`${base}/versions/${encodeURIComponent(version.id)}/pdf`, { signal },
+    (response, attempt) => readBody(response, attempt, undefined, loadedBytes => {
+      if (loadedBytes > version.sizeBytes) throw new Error("offline_pdf_size_mismatch");
+      progress({ loadedBytes, totalBytes: version.sizeBytes });
+    }));
   if (!response.ok) throw Object.assign(new Error("offline_pdf_download_failed"), { status: response.status });
-  progress({ loadedBytes: 0, totalBytes: version.sizeBytes });
-  let data: ArrayBuffer;
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    try {
-      while (true) {
-        const part = await reader.read();
-        signal.throwIfAborted();
-        if (part.done) break;
-        chunks.push(part.value); loaded += part.value.byteLength;
-        if (loaded > version.sizeBytes) throw new Error("offline_pdf_size_mismatch");
-        progress({ loadedBytes: loaded, totalBytes: version.sizeBytes });
-      }
-    } finally { await reader.cancel().catch(() => undefined); reader.releaseLock(); }
-    const bytes = new Uint8Array(loaded);
-    let offset = 0;
-    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-    data = bytes.buffer;
-  } else data = await response.arrayBuffer();
-  if (data.byteLength !== version.sizeBytes || await sha256Hex(data) !== version.sha256) throw new Error("offline_pdf_checksum_mismatch");
+  if (!body || body.byteLength !== version.sizeBytes || await sha256Hex(body.buffer) !== version.sha256) throw new Error("offline_pdf_checksum_mismatch");
   signal.throwIfAborted();
-  return data;
+  return body.buffer;
 }

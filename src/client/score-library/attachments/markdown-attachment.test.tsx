@@ -6,7 +6,14 @@ import { diagnosticFetch } from "../../diagnostics/diagnostics";
 import MarkdownAttachment from "./markdown-attachment";
 import { markdownDraftEpoch, markdownDraftKey, readMarkdownDraft, writeMarkdownDraft } from "./markdown-drafts";
 
-vi.mock("../../diagnostics/diagnostics", () => ({ diagnosticFetch: vi.fn() }));
+vi.mock("../../diagnostics/diagnostics", async importOriginal => ({
+  ...await importOriginal<typeof import("../../diagnostics/diagnostics")>(),
+  diagnosticFetch: vi.fn(),
+  diagnosticRead: async <T,>(path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<T>) => {
+    const response = await diagnosticFetch(path, init);
+    return { response, body: response.ok ? await consume(response, init.signal ?? new AbortController().signal) : undefined };
+  },
+}));
 
 it("does not clear a saved draft when opening cloud content while the logout store is unavailable", async () => {
   localStorage.clear(); sessionStorage.clear();

@@ -26,15 +26,6 @@ vi.mock("../diagnostics/diagnostics", async importOriginal => {
     ...actual,
     diagnosticFetch: (input: RequestInfo | URL, init?: RequestInit) =>
       actual.diagnosticRequest(input, init, () => connections.fetch(input, init)),
-    diagnosticReadText: async (path: string, init?: RequestInit) => {
-      let body: string | undefined;
-      const response = await actual.diagnosticRequest(path, init, async () => {
-        const result = await connections.readText(path, init);
-        body = result.body;
-        return result.response;
-      });
-      return { response, body };
-    },
   };
 });
 

@@ -1,5 +1,5 @@
 import { Download, File } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useMessages } from "../../i18n";
 import { ATTACHMENT_LIMITS } from "../../shared/attachments";
 import type { MaterialEntry } from "../../shared/drive-materials";
@@ -11,7 +11,8 @@ import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 import { MaterialImagePreview } from "./material-image-preview";
 import { materialFileFormat } from "./material-file-format";
-import { requestMaterial } from "./materials-api";
+import { readMaterialFile } from "./materials-api";
+import { connections, connectionUrl } from "../connection/connection";
 
 const loadPdf = () => import("../score-library/attachments/pdf-preview");
 const loadMarkdown = () => import("../score-library/attachments/markdown-preview");
@@ -31,14 +32,13 @@ export function MaterialFileDialog({ entry, path, onClose }: {
     if (!canPreview || !contentType) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    void requestMaterial(path, { signal: controller.signal }).then(response => response.blob()).then(async blob => {
+    void readMaterialFile(path, controller.signal).then(bytes => {
       if (controller.signal.aborted) return;
       if (isDocument) {
-        const bytes = await blob.arrayBuffer();
-        if (!controller.signal.aborted) setContent(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+        setContent(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
       } else {
         // The authenticated file endpoint serves downloads as octet streams.
-        objectUrl = URL.createObjectURL(blob.slice(0, blob.size, contentType));
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: contentType }));
         setContent(objectUrl);
       }
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
@@ -53,11 +53,13 @@ export function MaterialFileDialog({ entry, path, onClose }: {
     : kind === "image" ? "fullscreen"
     : isDocument || kind === "pdf" ? "tall" : "compact";
   const downloadLabel = t("attachmentListDownload");
+  useSyncExternalStore(connections.subscribe, connections.getSnapshot);
+  const downloadUrl = connectionUrl(path);
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
     <p role="status">{t("materials.previewUnavailable")}</p>
     <small>{formatBytes(entry.sizeBytes)}</small>
-    {cannotPreview && <a className="secondary-button material-file-download-fallback" href={path} download={entry.name}>
+    {cannotPreview && <a className="secondary-button material-file-download-fallback" href={downloadUrl} download={entry.name}>
       <Download size={16} aria-hidden="true" />{downloadLabel}
     </a>}
   </div>;
@@ -75,7 +77,7 @@ export function MaterialFileDialog({ entry, path, onClose }: {
   }
 
   return <LibraryTaskDialog title={entry.name} size={size} onClose={onClose} headerActions={!cannotPreview &&
-    <a className="icon-button material-file-action" href={path} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
+    <a className="icon-button material-file-action" href={downloadUrl} download={entry.name} aria-label={downloadLabel} title={downloadLabel}>
       <Download size={20} aria-hidden="true" />
     </a>
   }>

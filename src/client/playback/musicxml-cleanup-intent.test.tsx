@@ -17,7 +17,13 @@ import type { PlaybackSource } from './playback-store';
 
 vi.mock('@same-page/player', () => ({ createPlayerSession: vi.fn() }));
 vi.mock('../score-library/attachments/api', () => ({ readAttachment: vi.fn(), attachmentFileUrl: () => '/file' }));
-vi.mock('../score-library/attachments/request', () => ({ attachmentFetch: vi.fn() }));
+vi.mock('../score-library/attachments/request', () => ({
+  attachmentFetch: vi.fn(),
+  attachmentRead: async (path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<unknown>) => {
+    const response = await attachmentFetch(path, init);
+    return { response, body: response.ok ? await consume(response, init.signal!) : undefined };
+  },
+}));
 vi.mock('./offline-musicxml', async original => {
   const actual = await original<typeof import('./offline-musicxml')>();
   return { ...actual, captureMusicXmlAccess: vi.fn(actual.captureMusicXmlAccess) };

@@ -10,7 +10,7 @@ import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
 import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { activeResultActor, prepareResultReceipt } from './result-receipts';
+import { activeResultActor, prepareResultReceipt, readResultReceipt } from './result-receipts';
 
 const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
 const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
@@ -189,6 +189,8 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
   if (!await hasQuestionVersion(db, choirId, id.data, version, member.id)) return context.json({ error: 'question_version_not_found' }, 404);
   return context.json({ error: 'result_conflict' }, 409);
 });
+
+sightSingingResultRoutes.get(`${path}/:resultId`, readResultReceipt('sight-singing'));
 
 sightSingingResultRoutes.delete(`${path}/:resultId`, async context => {
   const { choirId, questionId, resultId } = context.req.param();

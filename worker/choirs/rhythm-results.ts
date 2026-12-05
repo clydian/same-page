@@ -7,7 +7,7 @@ import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
 import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { activeResultActor, prepareResultReceipt } from './result-receipts';
+import { activeResultActor, prepareResultReceipt, readResultReceipt } from './result-receipts';
 
 const path = '/choirs/:choirId/rhythm/questions/:questionId/results';
 const versionNumber = z.coerce.number().int().positive();
@@ -71,6 +71,8 @@ rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
   if (!await hasRhythmEdition(db, member.id, choirId, questionId, version)) return context.json({ error: 'question_version_not_found' }, 404);
   return context.json({ error: 'result_conflict' }, 409);
 });
+
+rhythmResultRoutes.get(`${path}/:resultId`, readResultReceipt('rhythm'));
 
 rhythmResultRoutes.delete(`${path}/:resultId`, async context => {
   const { choirId, questionId, resultId } = context.req.param(), db = context.env.DB;

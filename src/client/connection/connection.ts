@@ -23,10 +23,11 @@ if (connectionsEnabled) {
   });
 }
 export const connectionFetch: typeof fetch = (...args) => connectionsEnabled ? connections.fetch(...args) : globalThis.fetch(...args);
-export async function connectionReadText(path: string, init?: RequestInit) {
-  if (connectionsEnabled) return connections.readText(path, init);
+export async function connectionRead<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {
+  if (connectionsEnabled) return connections.read(path, init, consume);
   const response = await connectionFetch(path, init);
-  return { response, body: response.ok ? await response.text() : undefined };
+  const signal = init?.signal ?? new AbortController().signal;
+  return { response, body: response.ok ? await consume(response, signal) : undefined };
 }
 export const connectionUrl = (path: string) => connectionsEnabled ? connections.nativeEndpoint(path) : path;
 

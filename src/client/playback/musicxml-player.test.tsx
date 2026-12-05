@@ -9,7 +9,13 @@ import type { PlaybackSource } from './playback-store';
 
 vi.mock('./musicxml-loading', () => ({ musicXmlLoadingTracker: vi.fn(() => ({ stage: vi.fn(), source: vi.fn(), end: vi.fn() })) }));
 vi.mock('../score-library/attachments/api', () => ({ readAttachment: vi.fn(), attachmentFileUrl: () => '/file' }));
-vi.mock('../score-library/attachments/request', () => ({ attachmentFetch: vi.fn() }));
+vi.mock('../score-library/attachments/request', () => ({
+  attachmentFetch: vi.fn(),
+  attachmentRead: async (path: string, init: RequestInit, consume: (response: Response, signal: AbortSignal) => Promise<unknown>) => {
+    const response = await attachmentFetch(path, init);
+    return { response, body: response.ok ? await consume(response, init.signal!) : undefined };
+  },
+}));
 vi.mock('@same-page/player', () => ({ createPlayerSession: vi.fn() }));
 vi.mock('./offline-musicxml', () => ({ captureMusicXmlAccess: vi.fn(async () => null), readStoredMusicXml: async () => null, readOfflineMusicXml: async () => null, revokeOfflineMusicXml: vi.fn(), prepareOfflineMusicXml: vi.fn() }));
 vi.mock('./musicxml-practice', () => ({ MusicXmlPractice: ({ error, retry, session, container, viewport }: { error: string | null; retry(): void; session: unknown; container: React.RefObject<HTMLDivElement>; viewport: React.RefObject<HTMLDivElement> }) => <div ref={viewport}><div ref={container} /><p>{error ?? (session ? '已就绪' : '准备中')}</p><button onClick={retry}>重试</button></div> }));
