@@ -1,7 +1,7 @@
 import { useMessages } from "../../i18n";
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { matchPath, useLocation } from "react-router-dom";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { appearanceOwnerKey, readAppearance, saveAppearance, subscribeAppearance, type AppearancePreferences, type PaperTheme } from "./appearance-store";
 import "./appearance.css";
@@ -22,6 +22,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const systemDark = useSyncExternalStore(subscribeSystem, systemIsDark);
   const dark = preferences.interfaceTheme === "dark" || preferences.interfaceTheme === "system" && systemDark;
   const paper = dark ? preferences.darkPaper : preferences.lightPaper;
+  const reading = matchPath("/choirs/:choirId/scores/:scoreId", location.pathname) !== null;
   useLayoutEffect(() => {
     // Keep the bootstrapped theme while IndexedDB recovers an offline user.
     if (identity.restoring) return;
@@ -29,9 +30,13 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     root.dataset.uiTheme = dark ? "dark" : "light";
     root.dataset.paperTheme = paper;
     root.dataset.invertAnnotations = String(preferences.invertAnnotations);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#014653");
     try { localStorage.setItem(appearanceOwnerKey, owner); } catch { /* Optional first-paint hint. */ }
   }, [dark, paper, preferences.invertAnnotations, owner, identity.restoring]);
+  useLayoutEffect(() => {
+    const palette = getComputedStyle(document.documentElement);
+    const color = palette.getPropertyValue(reading ? "--reader-backdrop" : "--canvas").trim();
+    if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  }, [dark, reading, identity.restoring]);
   return <AppearanceContext value={{ preferences, owner, dark }}>{children}</AppearanceContext>;
 }
 export function AppearanceSettings() {

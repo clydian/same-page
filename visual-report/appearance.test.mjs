@@ -41,11 +41,14 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   });
   await page.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await page.goto(`${server.origin}/choirs/visual-choir`);
+  const systemBar = page.locator('meta[name="theme-color"]');
+  await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.getByRole('link', { name: '我的', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/appearance');
   await page.getByRole('link', { name: '外观', exact: true }).click();
   await expect(page.getByRole('heading', { name: '外观', level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: '深色', exact: true }).check();
+  await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await expect(page.locator('html')).toHaveAttribute('data-paper-theme', 'soft');
   await page.getByRole('radio', { name: '深色界面下的谱面：反色' }).check();
   await page.getByRole('radio', { name: '跟随反色' }).check();
@@ -53,10 +56,12 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   // Catch fixture leakage even if the cached identity still lets the UI render.
   assert.equal(await page.evaluate(async () => (await (await fetch('/api/auth/get-session')).json())?.user?.id), 'visual-user-member');
   await expect(page.getByRole('radio', { name: '深色', exact: true })).toBeChecked();
+  await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await expect(page.getByRole('radio', { name: '深色界面下的谱面：反色' })).toBeChecked();
   await mkdir('artifacts/verification/appearance', { recursive: true });
   await page.screenshot({ path: `artifacts/verification/appearance/${name}-settings-dark.png`, fullPage: true });
   await page.getByRole('radio', { name: '浅色', exact: true }).check();
+  await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.screenshot({ path: `artifacts/verification/appearance/${name}-settings-light.png`, fullPage: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('radio', { name: '深色', exact: true }).check();
@@ -99,8 +104,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await set({ interfaceTheme: 'system' });
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(canvas).toHaveCSS('filter', 'none');
+  await expect(systemBar).toHaveAttribute('content', '#1d1a1c');
+  await expect(page.locator('.reader-shell')).toHaveCSS('background-color', 'rgb(29, 26, 28)');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(canvas).toHaveCSS('filter', 'brightness(0.86) sepia(0.08)');
+  await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await page.locator('.page-reader__viewport').click();
   await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toHaveCSS('background-color', 'rgb(24, 24, 24)');
   await expect(page.locator('.reader-playback-entry')).toHaveCSS('background-color', 'rgba(24, 24, 24, 0.96)');
@@ -134,6 +142,10 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await expect(notation).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.goto(`${server.origin}/user`);
   await expect(page.getByRole('heading', { name: '账户', level: 1 })).toBeVisible();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(systemBar).toHaveAttribute('content', '#f8faf9');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await expect(page.locator('.appearance-settings')).toHaveCount(0);
   // A new identity/experience never inherits the member's explicit choices.
   await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score?experience=1`);
