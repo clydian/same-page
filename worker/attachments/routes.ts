@@ -122,7 +122,9 @@ attachmentRoutes.on(["GET", "HEAD"], base + "/:attachmentId/file", async context
   const row = await loadAttachment(context);
   if (!row || !row.object_key || !row.etag || !row.content_type) return context.json({ error: "attachment_not_found" }, 404);
   const revision = context.req.query("revision");
-  if (revision && Number(revision) !== row.revision) return context.json({ error: "attachment_conflict" }, 409);
+  if (revision && Number(revision) !== row.revision) {
+    return context.json({ error: "attachment_conflict" }, 409, { "X-Attachment-Revision": String(row.revision) });
+  }
   const disposition = context.req.query("download") === "1" ? "attachment" : "inline";
   return serveStoredFile(context, { objectKey: row.object_key, sizeBytes: row.sizeBytes, etag: row.etag, contentType: row.content_type,
     headers: { "X-Attachment-Revision": String(row.revision), "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(row.name).replace(/'/g, "%27")}` } });

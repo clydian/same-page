@@ -65,20 +65,30 @@ it.each([401, 403, 404])('a metadata denial %s never chooses cached or offline i
   await expect(resolve()).rejects.toBeInstanceOf(SettingsRequestError);
   expect(revokeOfflineMusicXml).toHaveBeenCalledWith(source); expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(readStoredMusicXml).not.toHaveBeenCalled();
 });
-it.each(['id', 'scoreId', 'kind', 'revision', 'sizeBytes', 'trashExpiresAt'])('rejects changed metadata %s without offline fallback', async field => {
-  const changed = { ...source.attachment, [field]: field === 'revision' || field === 'sizeBytes' || field === 'trashExpiresAt' ? 99 : 'other' };
-  vi.mocked(readAttachment).mockResolvedValue(changed);
-  await expect(resolve()).rejects.toThrow('附件已更新'); expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
+it('reports a newer revision of the selected attachment and never falls back to old bytes', async () => {
+  vi.mocked(readAttachment).mockResolvedValue({ ...source.attachment, revision: 2 });
+  await expect(resolve()).rejects.toMatchObject({ code: 'attachmentUpdated' });
+  expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
 });
-it.each([undefined, '', 'invalid', '0', '1.5', '9007199254740992'])('rejects an unverifiable response revision (%s) without claiming an update or using old bytes', async revision => {
+it.each(['id', 'scoreId', 'kind', 'revision', 'sizeBytes', 'trashExpiresAt'])('rejects inconsistent metadata %s without claiming an update or using offline bytes', async field => {
+  source = { ...source, attachment: { ...source.attachment, revision: 2 } };
+  const changed = { ...source.attachment, [field]: field === 'revision' ? 1 : field === 'sizeBytes' || field === 'trashExpiresAt' ? 99 : 'other' };
+  vi.mocked(readAttachment).mockResolvedValue(changed);
+  await expect(resolve()).rejects.toMatchObject({ code: 'attachmentRevisionMissing' });
+  expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(attachmentFetch).not.toHaveBeenCalled();
+});
+it.each([undefined, '', 'invalid', '0', '1.5', '9007199254740992', '2'])('rejects an unverifiable successful response revision (%s) without accepting its bytes', async revision => {
   vi.mocked(readOfflineMusicXml).mockResolvedValue(bytes);
   vi.mocked(attachmentFetch).mockResolvedValue(new Response(bytes.slice(), { headers: revision === undefined ? {} : { 'X-Attachment-Revision': revision } }));
   await expect(resolve()).rejects.toThrow('暂时无法校验附件版本'); expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(access.save).not.toHaveBeenCalled();
 });
-it('rejects an explicitly changed response revision, preserving metadata-to-file consistency', async () => {
+it.each([['3', 'attachmentUpdated'], ['1', 'attachmentRevisionMissing']])('maps a file conflict naming revision %s to %s and never uses old bytes', async (revision, code) => {
+  source = { ...source, attachment: { ...source.attachment, revision: 2 } };
+  vi.mocked(readAttachment).mockResolvedValue(source.attachment);
   vi.mocked(readOfflineMusicXml).mockResolvedValue(bytes);
-  vi.mocked(attachmentFetch).mockResolvedValue(new Response(bytes.slice(), { headers: { 'X-Attachment-Revision': '2' } }));
-  await expect(resolve()).rejects.toThrow('附件已更新'); expect(readOfflineMusicXml).not.toHaveBeenCalled();
+  vi.mocked(attachmentFetch).mockResolvedValue(new Response(null, { status: 409, headers: { 'X-Attachment-Revision': revision } }));
+  await expect(resolve()).rejects.toMatchObject({ code });
+  expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(access.save).not.toHaveBeenCalled();
 });
 it.each([401, 403, 404, 409])('a file rejection %s never accepts an available offline original', async status => {
   vi.mocked(readOfflineMusicXml).mockResolvedValue(bytes);
@@ -93,12 +103,20 @@ it('rejects malformed metadata and original length without selecting old content
   vi.mocked(attachmentFetch).mockResolvedValue(new Response(new Uint8Array([1]), { headers: { 'X-Attachment-Revision': '1' } }));
   await expect(resolve()).rejects.toThrow('musicxml_size_mismatch'); expect(readOfflineMusicXml).not.toHaveBeenCalled();
 });
-it.each(['metadata', 'file', 'offline'])('temporary %s failure uses the full offline eligibility gate', async stage => {
+it.each(['metadata', 'metadata-timeout', 'file', 'body-timeout', 'offline'])('temporary %s failure uses the full offline eligibility gate', async stage => {
+  const deadline = new DOMException('Connection timeout', 'TimeoutError');
   if (stage === 'metadata') vi.mocked(readAttachment).mockRejectedValue(new SettingsRequestError(503));
+  else if (stage === 'metadata-timeout') vi.mocked(readAttachment).mockRejectedValue(deadline);
+  else if (stage === 'body-timeout') vi.mocked(attachmentFetch).mockRejectedValue(deadline);
   else if (stage === 'offline') vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   else vi.mocked(attachmentFetch).mockRejectedValue(new TypeError('network'));
   vi.mocked(readOfflineMusicXml).mockResolvedValue(bytes);
   expect((await resolve()).tier).toBe('offline'); expect(readOfflineMusicXml).toHaveBeenCalledWith(source, expect.any(AbortSignal));
+});
+it('keeps the retryable timeout message when no eligible offline original exists', async () => {
+  vi.mocked(readAttachment).mockRejectedValue(new DOMException('Connection timeout', 'TimeoutError'));
+  await expect(resolve()).rejects.toMatchObject({ code: 'attachmentTimeout' });
+  expect(readOfflineMusicXml).toHaveBeenCalledWith(source, expect.any(AbortSignal));
 });
 it('rejects a late local result after navigation changes, and never falls through to network', async () => {
   let complete!: (value: Uint8Array<ArrayBuffer>) => void;

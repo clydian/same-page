@@ -59,23 +59,24 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       }, source);
       assert.deepEqual(visible, { type: 'cors', revision: '1', bytes: source.attachment.sizeBytes });
       assert.deepEqual(await resolve(), { tier: 'network', bytes: source.attachment.sizeBytes });
-      for (const fault of ['hidden', 'missing', 'changed', 401, 403, 404, 409]) {
+      const unverifiable = '暂时无法校验附件版本，请检查连接后重试。';
+      for (const fault of ['hidden', 'missing', 'mismatched', 401, 403, 404, 409]) {
         network.attachmentFault = fault;
         const result = await resolve();
         if (typeof fault === 'number') assert.equal(result.status, fault);
-        else assert.equal(result.error, fault === 'changed' ? '附件已更新，请从附件列表重新打开。' : '暂时无法校验附件版本，请检查连接后重试。');
+        else assert.equal(result.error, unverifiable);
         assert.equal(result.bytes, undefined, 'a protocol/permission failure must never return old bytes');
       }
       // Capture the actual application error UI with synthetic data, before a
       // successful player session can save an original and hide the network path.
       await mkdir(directory, { recursive: true });
-      for (const fault of ['hidden', 'changed']) {
+      for (const fault of ['hidden', 'mismatched']) {
         network.attachmentFault = fault;
         await page.goto(library);
         await expect(page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true })).toBeVisible();
         await page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true }).click();
         await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
-        const message = page.getByText(fault === 'hidden' ? '暂时无法校验附件版本，请检查连接后重试。' : '附件已更新，请从附件列表重新打开。', { exact: true });
+        const message = page.getByText(unverifiable, { exact: true });
         await expect(message).toBeVisible();
         for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
           await page.setViewportSize(viewport);
@@ -87,6 +88,14 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         }
         await closePractice(page);
       }
+      network.attachmentFault = 'timeout';
+      await page.goto(library);
+      await page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true }).click();
+      await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
+      const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
+      await expect(timeout).toBeVisible({ timeout: 12_000 });
+      await page.screenshot({ path: `${directory}/timeout-mobile.png` });
+      await closePractice(page);
       network.attachmentFault = null;
       await page.goto(library);
       await mode('direct'); await mode('auto');
@@ -127,6 +136,29 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       assert.deepEqual(range, { status: 206, bytes: 128, range: `bytes 0-127/${mp3.length}` });
       await page.getByRole('button', { name: '播放', exact: true }).click();
       await expect.poll(() => page.locator('audio').evaluate(audio => audio.currentTime)).toBeGreaterThan(0);
+
+      await page.goto(library);
+      await mode('backup');
+      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
+      const file = url => url.pathname.endsWith(`/attachments/${source.attachment.id}/file`);
+      let renameStatus;
+      await page.route(file, async route => {
+        const url = new URL(route.request().url());
+        url.pathname = url.pathname.slice(0, -'/file'.length); url.search = '';
+        const rename = await route.fetch({ url: url.href, method: 'PATCH', headers: {
+          ...await route.request().allHeaders(), origin: origins.direct, 'content-type': 'application/json',
+        }, postData: { name: '跨域练习（改名）.xml', expectedRevision: 1 } });
+        renameStatus = rename.status();
+        await route.continue();
+      }, { times: 1 });
+      const conflict = page.waitForResponse(response => file(new URL(response.url())) && response.request().method() === 'GET');
+      await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
+      const result = await conflict;
+      assert.equal(renameStatus, 204);
+      assert.equal(result.status(), 409);
+      assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
+      await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
+      await page.screenshot({ path: `${directory}/confirmed-conflict-mobile.png` });
     });
   });
 }
