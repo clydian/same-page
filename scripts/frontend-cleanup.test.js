@@ -4,14 +4,15 @@ import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { digest, inventory, previewCleanup, applyCleanup, cleanupReport, BUCKET } from './frontend-cleanup.mjs';
-import { approvedBuilds, cutoff, snapshotProtected, switches } from './frontend-cleanup-609.mjs';
-import { readAdmissionAudit } from './frontend-cleanup-audit.mjs';
-import { assertApplyEnvironment, readCleanupCatalog, validatePreviewRun } from './frontend-cleanup-cli.mjs';
+import { digest, inventory, previewCleanup, applyCleanup, cleanupReport, BUCKET, RETENTION_MS } from './frontend-cleanup.mjs';
+import { snapshotProtected, unconfirmed609 } from './frontend-cleanup-609.mjs';
+import { createAdmissionAudit } from './frontend-cleanup-audit.mjs';
+import { assertApplyEnvironment, readCleanupCatalog, readReviewedPlan, validatePreviewRun } from './frontend-cleanup-cli.mjs';
 
 const stable = 'a'.repeat(40), beta = 'b'.repeat(40), other = 'c'.repeat(40), source = 'd'.repeat(40);
-const [old, history, previous, recent, unverified] = approvedBuilds;
-const earlier = cutoff - 1000;
+const [old, history, previous, recent, unverified, inFlight] = ['1', '2', '3', '4', '5', '6'].map(value => value.repeat(40));
+const now = Date.now(), cutoff = now - RETENTION_MS, earlier = cutoff - 60_000;
+const admitted = (build, admittedAt) => ({ build, state: 'admitted', startedAt: admittedAt - 500, admittedAt, run: '1', attempt: 1 });
 function fixture({ same = false, oldCount = 2 } = {}) {
   const data = new Map(), metadata = new Map(), modified = new Map();
   const put = (key, body) => data.set(key, Buffer.from(body));
@@ -37,20 +38,26 @@ function fixture({ same = false, oldCount = 2 } = {}) {
   put(`compatibility/${old}/${stable}.json`, 'audit');
   put('unrecognized/file', 'unknown');
   put('releases/malformed/file', 'unknown');
-  put(`releases/${old}/../malformed.js`, 'unknown');
+  put(`releases/${other}/../malformed.js`, 'unknown');
   put(`releases/${other}/index.html`, 'not approved');
   put(`releases/${recent}/index.html`, 'recent');
+  put(`releases/${inFlight}/index.html`, 'staging');
   put(`releases/${unverified}/index.html`, 'unconfirmed');
   modified.set(`releases/${recent}/index.html`, cutoff);
   for (const id of [old, recent]) releases.push({
     build_id: id, ready: 1, contract: releases[0].contract, manifest_digest: digest(id), published_at: earlier,
   });
   for (let i = 0; i < oldCount; i++) put(`releases/${old}/${i}.js`, 'old');
+  const attempts = [
+    admitted(stable, cutoff - 8_000), admitted(unverified, cutoff - 7_000), admitted(old, cutoff - 6_000),
+    admitted(recent, cutoff), admitted(previous, cutoff + 2_000), admitted(same ? stable : beta, cutoff + 4_000),
+    { build: inFlight, state: 'in-flight' },
+  ];
   const catalog = {
-    channels: { stable, beta: same ? stable : beta, revision: 96 },
+    channels: { stable, beta: same ? stable : beta, revision: 8 },
     releases, proof: same ? null : { report_digest: digest(proof) },
-    promotions: [{ previous_stable: history, expected_beta: stable, expected_revision: 75 }],
-    audit: { barriers: [{ admittedAt: cutoff - 500 }], recent: [{ build: beta }, { build: previous }], eligible: [...approvedBuilds] },
+    promotions: [{ previous_stable: history, expected_beta: stable, expected_revision: 2, created_at: cutoff - 7_900 }],
+    audit: { root: { build: history, admittedAt: earlier }, attempts },
   };
   const batches = [];
   const store = {
@@ -66,7 +73,7 @@ function fixture({ same = false, oldCount = 2 } = {}) {
   return { store, data, put, catalog, batches, manifests, metadata, modified };
 }
 
-describe('one-off frontend release cleanup', () => {
+describe('frontend release cleanup', () => {
   it('paginates the entire inventory, previews exact historical objects and preserves current/shared/audit resources', async () => {
     const f = fixture(), plan = await previewCleanup(f.store, source);
     expect(plan.bucket).toBe(BUCKET);
@@ -79,7 +86,7 @@ describe('one-off frontend release cleanup', () => {
   it('supports identical stable/beta without requiring a self-proof', async () => {
     const f = fixture({ same: true });
     const plan = await previewCleanup(f.store, source);
-    expect(plan.verify).toEqual([stable, beta, history, previous].sort());
+    expect(plan.verify).toEqual([stable, history, previous].sort());
     await applyCleanup(f.store, plan, { source });
     expect(f.data.has(`releases/${stable}/sw.js`)).toBe(true);
   });
@@ -89,7 +96,7 @@ describe('one-off frontend release cleanup', () => {
     expect(f.batches.map(batch => batch.length)).toEqual([500, 500, 1]);
     expect(result.deleted).toHaveLength(1001);
     expect(journal.at(-1).complete).toBe(true);
-    expect([...f.data.keys()].filter(key => key.startsWith(`releases/${old}/`))).toEqual([`releases/${old}/../malformed.js`]);
+    expect([...f.data.keys()].filter(key => key.startsWith(`releases/${old}/`))).toEqual([]);
     expect(f.data.has('legacy/assets/old.js')).toBe(true);
   });
   it.each(['sw.js', 'storage.json', 'storage-probe.js', 'claim.json', 'sealed.json'])('refuses corrupted protected %s before deleting', async file => {
@@ -131,7 +138,7 @@ describe('one-off frontend release cleanup', () => {
     expect(f.batches).toHaveLength(1);
     expect(f.data.has(`releases/${old}/99.js`)).toBe(true);
   });
-  it('records partial deletion errors, stops, and safely resumes the same reviewed plan', async () => {
+  it('records partial deletion errors and requires a new preview', async () => {
     const f = fixture(), plan = await previewCleanup(f.store, source), journal = [];
     const deleteBatch = f.store.deleteBatch;
     f.store.deleteBatch = async keys => {
@@ -141,14 +148,18 @@ describe('one-off frontend release cleanup', () => {
     await expect(applyCleanup(f.store, plan, { source, journal: async state => journal.push(structuredClone(state)) })).rejects.toThrow('Partial R2 deletion');
     expect(journal.at(-1).lastBatch.errors[0].code).toBe('AccessDenied');
     f.store.deleteBatch = deleteBatch;
-    expect((await applyCleanup(f.store, plan, { source })).complete).toBe(true);
+    await expect(applyCleanup(f.store, plan, { source })).rejects.toThrow('generate a new preview');
+    const remaining = await previewCleanup(f.store, source);
+    expect((await applyCleanup(f.store, remaining, { source })).complete).toBe(true);
   });
-  it('can resume after a lost successful deletion response', async () => {
+  it('requires new review after a lost successful deletion response', async () => {
     const f = fixture(), plan = await previewCleanup(f.store, source), original = f.store.deleteBatch;
     f.store.deleteBatch = async keys => { await original(keys); throw new Error('connection lost'); };
     await expect(applyCleanup(f.store, plan, { source })).rejects.toThrow('connection lost');
     f.store.deleteBatch = original;
-    expect((await applyCleanup(f.store, plan, { source })).complete).toBe(true);
+    await expect(applyCleanup(f.store, plan, { source })).rejects.toThrow('generate a new preview');
+    const remaining = await previewCleanup(f.store, source);
+    expect((await applyCleanup(f.store, remaining, { source })).complete).toBe(true);
   });
   it.each(['bucket', 'source', 'classification', 'keep'])('rejects tampered plan %s', async change => {
     const f = fixture(), plan = await previewCleanup(f.store, source);
@@ -159,37 +170,51 @@ describe('one-off frontend release cleanup', () => {
     await expect(applyCleanup(f.store, plan, { source })).rejects.toThrow();
     expect(f.batches).toHaveLength(0);
   });
-  it('keeps every promotion endpoint, previous Beta, recent write and off-list version through apply', async () => {
+  it('keeps historical Stable, previous Beta, recent, in-flight and unverified versions', async () => {
     const f = fixture();
-    const missingStable = snapshotProtected[1];
-    f.catalog.promotions.unshift({ previous_stable: missingStable, expected_beta: history, expected_revision: 71 });
-    const plan = await previewCleanup(f.store, source);
-    expect(plan.missingHistory).toEqual([missingStable]);
-    expect(plan.decisions.find(entry => entry.build === recent).reason).toBe('recent-or-unknown-write');
-    expect(plan.decisions.find(entry => entry.build === unverified).reason).toBe('release-unverified');
+    const plan = await previewCleanup(f.store, source, now);
+    const reason = build => plan.decisions.find(entry => entry.build === build).reason;
+    expect(reason(recent)).toBe('within-seven-days');
+    expect(reason(unverified)).toBe('release-unverified');
+    expect(reason(inFlight)).toBe('in-flight');
+    expect(reason(other)).toBe('retirement-unverified');
+    expect(plan.keep).toEqual(expect.arrayContaining([history, stable, previous, beta, inFlight, unconfirmed609, ...snapshotProtected]));
     await applyCleanup(f.store, plan, { source });
     expect(f.batches.flat()).toEqual([`releases/${old}/0.js`, `releases/${old}/1.js`]);
-    for (const id of [stable, beta, history, previous, other, recent, unverified]) {
+    for (const id of [stable, beta, history, previous, inFlight, other, recent, unverified]) {
       expect(f.data.has(`releases/${id}/index.html`)).toBe(true);
     }
   });
-  it('stops when candidate objects exceed the approved snapshot totals', async () => {
-    const f = fixture(), list = f.store.list;
-    f.store.list = async cursor => {
-      const result = await list(cursor);
-      for (const object of result.objects) {
-        if (object.key === `releases/${old}/0.js`) object.bytes = 2_428_556_714;
-      }
-      return result;
-    };
-    await expect(previewCleanup(f.store, source)).rejects.toThrow('Candidate inventory exceeds');
-  });
-  it('preserves a candidate with no readmission proof even when its registration is old', async () => {
+  it('starts the seven days at the latest exit, including readmission of the same SHA', async () => {
     const f = fixture();
-    f.catalog.audit.eligible = f.catalog.audit.eligible.filter(id => id !== old);
-    const plan = await previewCleanup(f.store, source);
-    expect(plan.decisions.find(entry => entry.build === old).reason).toBe('readmission-not-excluded');
+    expect((await previewCleanup(f.store, source, now - 1)).decisions.find(row => row.build === old).reason).toBe('within-seven-days');
+    expect((await previewCleanup(f.store, source, now)).decisions.find(row => row.build === old).reason).toBe('verified-superseded');
+    f.catalog.audit.attempts.splice(4, 0, admitted(old, cutoff + 1_000), admitted(old, cutoff + 1_500));
+    f.catalog.channels.revision++; // The second consecutive admission is a no-op.
+    const plan = await previewCleanup(f.store, source, now);
+    expect(plan.decisions.find(row => row.build === old)).toMatchObject({ reason: 'within-seven-days', retiredAt: cutoff + 2_000 });
     await applyCleanup(f.store, plan, { source });
+    expect(f.batches).toEqual([]);
+  });
+  it.each([
+    ['write-after-retirement', f => f.modified.set(`releases/${old}/0.js`, cutoff + 1)],
+    ['unknown-version-keys', f => f.put(`releases/${old}/../malformed.js`, 'unknown')],
+    ['uncertain', f => f.catalog.audit.attempts.push({ build: old, state: 'uncertain' })],
+  ])('retains an otherwise eligible directory with %s', async (expected, change) => {
+    const f = fixture();
+    change(f);
+    const plan = await previewCleanup(f.store, source, now);
+    expect(plan.decisions.find(row => row.build === old).reason).toBe(expected);
+    await applyCleanup(f.store, plan, { source });
+    expect(f.batches).toEqual([]);
+  });
+  it('stops when an in-flight upload changes the preview inventory', async () => {
+    const f = fixture(), get = f.store.get;
+    f.store.get = async key => {
+      f.put(`releases/${inFlight}/new.js`, 'uploaded during preview');
+      return get(key);
+    };
+    await expect(previewCleanup(f.store, source)).rejects.toThrow('Inventory changed during preview');
     expect(f.batches).toEqual([]);
   });
   it('stops the next batch on Stable promotion even if inventory and current Beta stay unchanged', async () => {
@@ -197,8 +222,8 @@ describe('one-off frontend release cleanup', () => {
     const deleteBatch = f.store.deleteBatch;
     f.store.deleteBatch = async keys => {
       const result = await deleteBatch(keys);
-      f.catalog.promotions.push({ previous_stable: stable, expected_beta: beta, expected_revision: 96 });
-      f.catalog.channels = { stable: beta, beta, revision: 97 };
+      f.catalog.promotions.push({ previous_stable: stable, expected_beta: beta, expected_revision: 8, created_at: now });
+      f.catalog.channels = { stable: beta, beta, revision: 9 };
       return result;
     };
     await expect(applyCleanup(f.store, plan, { source })).rejects.toThrow('Channels/catalog changed');
@@ -207,9 +232,9 @@ describe('one-off frontend release cleanup', () => {
   it('stops on an unrecognized live Beta or an incomplete Stable chain', async () => {
     const f = fixture();
     f.catalog.channels.beta = unverified;
-    await expect(previewCleanup(f.store, source)).rejects.toThrow('Current Beta does not match');
+    await expect(previewCleanup(f.store, source)).rejects.toThrow('Channel state does not match');
     f.catalog.channels.beta = beta;
-    f.catalog.promotions.unshift({ previous_stable: other, expected_beta: unverified, expected_revision: 70 });
+    f.catalog.promotions[0].previous_stable = other;
     await expect(previewCleanup(f.store, source)).rejects.toThrow('Stable promotion chain is incomplete');
   });
   it('reads both promotion endpoints and the exact eligible registrations from D1 schema', async () => {
@@ -226,8 +251,8 @@ describe('one-off frontend release cleanup', () => {
       db.exec("INSERT INTO user VALUES ('operator'); INSERT INTO release_operators VALUES ('operator'); INSERT INTO session VALUES ('session','operator',99)");
       db.prepare('INSERT INTO release_promotions VALUES (?,?,?,?,?,?,?)').run('id', 'operator', 'session', stable, 95, history, 1);
       const result = await readCleanupCatalog((sql, params = []) => db.prepare(sql).all(...params).map(row => ({ ...row })),
-        async () => f.catalog.audit, approvedBuilds);
-      expect(result.promotions).toEqual([{ previous_stable: history, expected_beta: stable, expected_revision: 95 }]);
+        async () => f.catalog.audit);
+      expect(result.promotions).toEqual([{ previous_stable: history, expected_beta: stable, expected_revision: 95, created_at: 1 }]);
       expect(result.releases.map(row => row.build_id)).toEqual(expect.arrayContaining([history, stable, previous, old]));
     } finally { db.close(); }
   });
@@ -251,7 +276,7 @@ describe('one-off frontend release cleanup', () => {
 });
 
 const run = { id: 12, run_attempt: 2, repository: { full_name: 'clydian/same-page' }, head_repository: { full_name: 'clydian/same-page' }, path: '.github/workflows/frontend-cleanup.yml', event: 'workflow_dispatch', head_branch: 'main', head_sha: source, status: 'completed', conclusion: 'success' };
-const artifact = { id: 45, name: 'frontend-cleanup-plan-12-2', expired: false, workflow_run: { head_sha: source }, digest: `sha256:${'f'.repeat(64)}` };
+const artifact = { id: 45, name: 'frontend-cleanup-plan-12-2', expired: false, workflow_run: { id: 12, head_branch: 'main', head_sha: source }, digest: `sha256:${'f'.repeat(64)}` };
 describe('manual cleanup workflow provenance', () => {
   it('accepts only the exact successful main preview attempt', () => {
     expect(validatePreviewRun(run, [artifact], source)).toBe(45);
@@ -261,15 +286,16 @@ describe('manual cleanup workflow provenance', () => {
     expect(() => validatePreviewRun(run, [{ ...artifact, expired: true }], source)).toThrow();
   });
   it('rejects local apply and untrusted refs/workflows', () => {
-    const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'clydian/same-page', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_WORKFLOW_REF: 'clydian/same-page/.github/workflows/frontend-cleanup.yml@refs/heads/main' };
+    const env = { GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'clydian/same-page', GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/main', GITHUB_WORKFLOW_REF: 'clydian/same-page/.github/workflows/frontend-cleanup.yml@refs/heads/main', WRITERS_PAUSED: 'true' };
     expect(() => assertApplyEnvironment(env)).not.toThrow();
+    expect(() => assertApplyEnvironment({ ...env, GITHUB_EVENT_NAME: 'schedule' })).toThrow();
     for (const key of Object.keys(env)) expect(() => assertApplyEnvironment({ ...env, [key]: 'wrong' })).toThrow();
   });
   it('boots provenance validation before dependencies exist on a clean runner', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'cleanup-bootstrap-'));
     try {
       await mkdir(path.join(root, 'scripts'));
-      for (const file of ['frontend-cleanup-cli.mjs', 'release-request.mjs']) {
+      for (const file of ['frontend-cleanup-cli.mjs', 'frontend-cleanup-audit.mjs', 'release-request.mjs']) {
         await copyFile(new URL(file, import.meta.url), path.join(root, 'scripts', file));
       }
       const result = spawnSync(process.execPath, ['scripts/frontend-cleanup-cli.mjs', 'validate-run'], { cwd: root, encoding: 'utf8', env: {} });
@@ -278,63 +304,92 @@ describe('manual cleanup workflow provenance', () => {
       expect(result.stderr).not.toContain('ERR_MODULE_NOT_FOUND');
     } finally { await rm(root, { recursive: true, force: true }); }
   });
-  it('has no automatic trigger and shares the production deployment lock', async () => {
+  it('hands off a scheduled preview to a separate manual apply through the standard artifact and reviewed digest', async () => {
+    const f = fixture();
+    const readOnly = { catalog: f.store.catalog, list: f.store.list, get: f.store.get };
+    const plan = await previewCleanup(readOnly, source, now);
+    expect(f.batches).toEqual([]);
+    expect(validatePreviewRun({ ...run, event: 'schedule' }, [artifact], source)).toBe(artifact.id);
+    const bytes = Buffer.from(JSON.stringify(plan));
+    expect(() => readReviewedPlan(bytes, digest('edited'))).toThrow('generate a new preview');
+    expect((await applyCleanup(f.store, readReviewedPlan(bytes, digest(bytes)), { source })).complete).toBe(true);
+    expect(f.batches.flat()).toEqual([`releases/${old}/0.js`, `releases/${old}/1.js`]);
+  });
+  it('gates both apply steps and the production group on manual apply', async () => {
     const workflow = await readFile(new URL('../.github/workflows/frontend-cleanup.yml', import.meta.url), 'utf8');
-    expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).not.toMatch(/^  (?:push|schedule|pull_request):/m);
-    expect(workflow).toContain('group: same-page-production');
+    const manualApply = "github.event_name == 'workflow_dispatch' && inputs.mode == 'apply'";
+    expect(workflow).toContain("schedule:\n    - cron: '23 21 * * *'");
+    expect(workflow).not.toMatch(/^  (?:push|pull_request):/m);
+    expect(workflow).toContain(`group: \${{ ${manualApply} && 'same-page-production' || 'same-page-frontend-cleanup-preview' }}`);
+    expect(workflow.match(new RegExp(`if: ${manualApply}`, 'g'))).toHaveLength(2);
+    expect(workflow).toContain(`CLEANUP_MODE: \${{ ${manualApply} && 'apply' || 'preview' }}`);
+    expect(workflow).toContain("if: success() && (github.event_name == 'schedule' || inputs.mode == 'preview')");
     expect(workflow).toContain('default: preview');
-    expect(workflow).toContain('environment: production');
     expect(workflow).toContain('digest-mismatch: error');
-    expect(workflow).toContain('deployments: read');
-    expect(workflow).toContain('fetch-depth: 0');
   });
 });
 
-describe('#609 admission audit', () => {
+describe('admission audit', () => {
   const repository = 'clydian/same-page';
-  const first = { id: switches[0].deployment, build: switches[0].build, run: '11', time: cutoff - 4000 };
-  const second = { id: switches[1].deployment, build: switches[1].build, run: '12', time: cutoff - 2000 };
+  const bootstrap = { id: 20, build: history, time: earlier, run: 10 };
+  const records = [
+    { id: 23, build: beta, time: earlier + 4_000, run: 13 },
+    { id: 22, build: old, time: earlier + 3_000, run: 12 },
+    { id: 21, build: old, time: earlier + 2_000, run: 11 },
+    bootstrap,
+  ];
+  const iso = time => new Date(time).toISOString();
 
-  function releaseAudit(records, { betaConclusion = {}, headBranch = 'main', ledgerEntries = records } = {}) {
-    const iso = time => new Date(time).toISOString();
+  function fixtureAudit({ state = {}, headBranch = 'main', ledger = records, jobCount } = {}) {
+    const requests = [];
     const get = async path => {
-      if (path.startsWith('/deployments?')) return ledgerEntries.map(({ id, build, run, time }) => ({
+      requests.push(path);
+      if (path.startsWith('/deployments?')) return ledger.map(({ id, build, run, time }) => ({
         id, sha: build, ref: build, environment: 'production-release', production_environment: true, created_at: iso(time),
-        payload: { artifact: `release-${build}`, runId: run },
+        payload: { artifact: `release-${build}`, runId: String(run) }, creator: { login: 'github-actions[bot]' },
       }));
-      const { id, build, run, time } = records.find(item => path.includes(`/runs/${item.run}`));
-      if (!path.includes('/jobs?')) return {
-        id: Number(run), head_sha: build, head_branch: headBranch, event: 'push',
-        repository: { full_name: repository }, head_repository: { full_name: repository }, path: '.github/workflows/ci.yml',
-      };
-      const job = shift => ({
-        name: 'deploy', run_id: Number(run), run_attempt: shift ? 1 : 2, head_sha: build,
+      if (path.startsWith('/deployments/')) return [{ state: 'in_progress', created_at: iso(bootstrap.time),
+        log_url: `https://github.com/${repository}/actions/runs/${bootstrap.run}` }];
+      const identity = ({ run, build }, isBootstrap) => ({
+        id: run, head_sha: build, head_branch: headBranch, event: isBootstrap ? 'workflow_dispatch' : 'push',
+        repository: { full_name: repository }, head_repository: { full_name: repository },
+        path: `.github/workflows/${isBootstrap ? 'bootstrap-release-channels' : 'ci'}.yml`,
+      });
+      if (path.startsWith('/actions/workflows/')) return { total_count: 1, workflow_runs: [identity(bootstrap, true)] };
+      const record = records.find(item => path.match(/runs\/(\d+)/)?.[1] === String(item.run));
+      const { id, run, build, time } = record;
+      const isBootstrap = record === bootstrap;
+      if (!path.includes('/jobs?')) return identity(record, isBootstrap);
+      const job = (shift, attempt) => ({
+        id: id * 10 + attempt, name: isBootstrap ? 'production' : 'deploy', run_id: run, run_attempt: attempt,
+        head_sha: build, status: state[id] === 'in_progress' ? 'in_progress' : 'completed',
         steps: [
-          { name: 'Admit release under production lock', started_at: iso(time + shift - 1), completed_at: iso(time + shift + 1) },
-          { name: 'Admit verified frontend to beta', status: 'completed', conclusion: betaConclusion[id] ?? 'success', completed_at: iso(time + shift + 2) },
+          { name: isBootstrap ? 'Admit bridge under the production lock' : 'Admit release under production lock',
+            conclusion: 'success', started_at: iso(time + shift - 1), completed_at: iso(time + shift + 1) },
+          { name: isBootstrap ? 'Initialize identical stable and beta targets after verification' : 'Admit verified frontend to beta',
+            status: 'completed', conclusion: state[id] ?? 'success', started_at: iso(time + shift + 2), completed_at: iso(time + shift + 3) },
         ],
       });
-      return { total_count: 2, jobs: [job(-30), job(0)] };
+      return isBootstrap ? { total_count: 1, jobs: [job(0, 1)] }
+        : { total_count: jobCount ?? 2, jobs: [job(-30, 1), job(0, 2)] };
     };
-    return readAdmissionAudit(get, repository, (ancestor, descendant) => ancestor !== descendant && ancestor !== unverified);
+    return { readAudit: createAdmissionAudit(get, repository), requests };
   }
 
-  it('ties the switches to the correct attempts and excludes a formerly admitted SHA if recorded again', async () => {
-    const again = { id: 13, build: old, run: '13', time: cutoff + 1000 };
-    const audit = await releaseAudit([again, second, first], { betaConclusion: { 13: 'skipped' } });
-    expect(audit.barriers.map(entry => entry.attempt)).toEqual([2, 2]);
-    expect(audit.recent.map(entry => entry.build)).toEqual([second.build, first.build]);
-    expect(audit.eligible).toContain(history);
-    expect(audit.eligible).not.toContain(old);
-    expect(audit.eligible).not.toContain(unverified);
+  it('discovers the channel initialization and binds each deployment to the exact attempt', async () => {
+    const { readAudit, requests } = fixtureAudit({ state: { 22: 'failure', 23: 'in_progress' } });
+    const audit = await readAudit();
+    expect(audit.root).toMatchObject({ build: history, deployment: bootstrap.id, run: String(bootstrap.run), attempt: 1 });
+    expect(audit.attempts.map(entry => [entry.build, entry.attempt, entry.state]))
+      .toEqual([[old, 2, 'admitted'], [old, 2, 'uncertain'], [beta, 2, 'in-flight']]);
+    expect(await readAudit()).toEqual(audit);
+    expect(requests.filter(path => path.startsWith('/actions/runs/11/'))).toHaveLength(1);
+    expect(requests.filter(path => path.startsWith('/actions/runs/13/'))).toHaveLength(2);
   });
 
-  it('stops when the oldest switch, trusted workflow, or recent admission result is uncertain', async () => {
-    await expect(releaseAudit([second, first], { ledgerEntries: [second] })).rejects.toThrow('Incomplete production release ledger');
-    await expect(releaseAudit([second, first], { headBranch: 'other' })).rejects.toThrow();
-    const ambiguous = { id: 13, build: old, run: '13', time: cutoff + 1000 };
-    await expect(releaseAudit([ambiguous, second, first], { betaConclusion: { 13: 'failure' } }))
-      .rejects.toThrow('may have changed the channel without confirmation');
+  it('stops on an incomplete ledger, missing jobs or an untrusted run', async () => {
+    await expect(fixtureAudit({ ledger: records.slice(0, -1) }).readAudit()).rejects.toThrow('Incomplete production release ledger');
+    await expect(fixtureAudit({ jobCount: 101 }).readAudit()).rejects.toThrow('Incomplete GitHub audit pagination');
+    await expect(fixtureAudit({ headBranch: 'other' }).readAudit()).rejects.toThrow('Untrusted channel bootstrap');
   });
 });

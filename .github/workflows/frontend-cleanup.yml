@@ -1,10 +1,12 @@
-name: "Frontend release cleanup #609"
+name: Frontend release cleanup
 
 on:
+  schedule:
+    - cron: '23 21 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: "Preview #609 before applying the reviewed exact plan"
+        description: "Preview or apply an exact reviewed plan"
         type: choice
         options: [preview, apply]
         default: preview
@@ -14,16 +16,23 @@ on:
       plan_sha256:
         description: Reviewed plan.json SHA256 from preview report (apply only)
         type: string
+      writers_paused:
+        description: Confirm out-of-lock writers are paused and release history was reviewed (apply only)
+        type: boolean
+        default: false
 
 permissions: {}
 
 jobs:
   cleanup:
-    if: github.repository == 'clydian/same-page' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'clydian/same-page' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
-      group: same-page-production
+      # A daily preview must never replace a pending production deploy.
+      group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'apply' && 'same-page-production' || 'same-page-frontend-cleanup-preview' }}
       cancel-in-progress: false
     environment: production
     permissions:
@@ -33,12 +42,12 @@ jobs:
     env:
       PREVIEW_RUN_ID: ${{ inputs.preview_run }}
       PLAN_SHA256: ${{ inputs.plan_sha256 }}
+      WRITERS_PAUSED: ${{ inputs.writers_paused }}
     steps:
       - name: Checkout trusted main controls
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
       - name: Use Node.js 24
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -46,14 +55,14 @@ jobs:
           node-version: 24
 
       - name: Verify preview provenance before downloading
-        if: inputs.mode == 'apply'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'apply'
         id: preview
         run: node scripts/frontend-cleanup-cli.mjs validate-run
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
       - name: Download reviewed preview only
-        if: inputs.mode == 'apply'
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'apply'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ steps.preview.outputs.artifact_id }}
@@ -68,16 +77,16 @@ jobs:
           npm ci --prefer-offline --no-audit --no-fund
           npm ci --prefix android --prefer-offline --no-audit --no-fund
 
-      - name: Preview or apply exact plan under the production lock
+      - name: Preview or apply exact plan
         env:
-          CLEANUP_MODE: ${{ inputs.mode }}
+          CLEANUP_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'apply' && 'apply' || 'preview' }}
           GITHUB_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/frontend-cleanup-cli.mjs "$CLEANUP_MODE" "$RUNNER_TEMP/frontend-cleanup"
 
       - name: Preserve successful preview
-        if: success() && inputs.mode == 'preview'
+        if: success() && (github.event_name == 'schedule' || inputs.mode == 'preview')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-cleanup-plan-${{ github.run_id }}-${{ github.run_attempt }}
@@ -86,7 +95,7 @@ jobs:
           retention-days: 14
 
       - name: Preserve apply audit including partial failure
-        if: always() && inputs.mode == 'apply'
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.mode == 'apply'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-cleanup-result-${{ github.run_id }}-${{ github.run_attempt }}
