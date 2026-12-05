@@ -92,7 +92,10 @@ it("conditionally replaces Markdown and preserves one winner during concurrent s
   const original = await upload("笔记.md", "original"); expect(original.response.status).toBe(201);
   const results = await Promise.all([upload("笔记.md", "first update", original.id, 1), upload("笔记.md", "second update", original.id, 1)]);
   expect(results.map(result => result.response.status).sort()).toEqual([200, 409]);
-  expect((await call(`${base()}/${original.id}/file?revision=1`)).status).toBe(409);
+  const conflict = await call(`${base()}/${original.id}/file?revision=1`);
+  expect(conflict.status).toBe(409);
+  expect(conflict.headers.get('x-attachment-revision')).toBe('2');
+  expect(await conflict.json()).toEqual({ error: 'attachment_conflict' });
   const saved = await call(`${base()}/${original.id}/file?revision=2`); const text = await saved.text();
   expect(["first update", "second update"]).toContain(text);
   expect(await usage()).toBe(mainBytes.length + text.length);
