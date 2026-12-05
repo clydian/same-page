@@ -58,7 +58,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
   });
 }
 
-test('page grid selects a numbered page and Escape returns without turning', async t => {
+test('page grid selects a numbered page, restores focus and supports keyboard boundaries', async t => {
   const page = await open(t);
   const trigger = page.getByRole('button', { name: /展开页码网格/ });
   await trigger.click({ timeout: 5000 });
@@ -72,6 +72,21 @@ test('page grid selects a numbered page and Escape returns without turning', asy
   await expect(grid).not.toBeVisible();
   await expect(trigger).toBeFocused();
   await expect(page.getByRole('slider', { name: '跳转页码' })).toHaveValue('7');
+
+  await page.setViewportSize({ width: 320, height: 380 });
+  await trigger.press('Enter');
+  const first = grid.getByRole('button', { name: '第 1 页', exact: true });
+  const last = grid.getByRole('button', { name: '第 8 页', exact: true });
+  await grid.getByRole('button', { name: '第 7 页', exact: true }).press('Home');
+  await expect(first).toBeFocused();
+  await expect(first).toBeInViewport();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(grid).not.toBeVisible();
+  await expect(page.locator('[data-page-turn-current]')).toHaveAttribute('data-page-number', '8');
+  await expect(trigger).toBeFocused();
 });
 
 test('editing keeps gesture guidance and reflects available history without collapsing tools', async t => {
