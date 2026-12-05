@@ -56,8 +56,8 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   const sopranoExcerpt = soprano.slice(12);
   const fullExcerpt = alto.slice(3).flatMap((degree, bar) => [...sopranoExcerpt.slice(bar * 4, bar * 4 + 4), degree]);
   const degreeStyle = label => label.evaluate(element => {
-    const { color, fontSize, fontWeight, fontFamily, textShadow } = getComputedStyle(element);
-    return { color, fontSize, fontWeight, fontFamily, textShadow };
+    const { color, fontWeight, fontFamily, textShadow } = getComputedStyle(element);
+    return { color, fontWeight, fontFamily, textShadow };
   });
   const playerStyle = await degreeStyle(digits.first());
 
@@ -86,6 +86,7 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   await toggle();
   await expect(labels).toHaveText(fullExcerpt);
   assert.deepEqual(await degreeStyle(labels.first()), playerStyle);
+  await expect(labels.first()).toHaveCSS('font-size', '10.125px');
   const scope = page.getByRole('combobox', { name: '谱面范围' });
   await scope.selectOption('part');
   await expect(labels).toHaveText(sopranoExcerpt);
