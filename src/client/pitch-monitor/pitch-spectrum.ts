@@ -20,7 +20,6 @@ export function createPitchSpectrum(rate: number, seconds: number) {
   atlas.height = rows;
   const texture = atlas.getContext('2d');
   const column = texture?.createImageData(1, rows);
-  const ids = new Int32Array(columns).fill(-1);
 
   const fft = new FFT(windowSize);
   const transformed = new Float32Array(2 * windowSize);
@@ -31,7 +30,7 @@ export function createPitchSpectrum(rate: number, seconds: number) {
     frequency(highestMidi - (y + .5) / rowsPerSemitone) * windowSize / rate);
   const ring = new Float32Array(windowSize + hop);
   let start = 0, end = 0;
-  let desired = -1, completed = -1;
+  let desired = -1, completed = -1, written = -1;
   let recording: SpectrumRecording | undefined;
   let cancel: (() => void) | undefined;
   let reading = false, stopped = false;
@@ -55,8 +54,16 @@ export function createPitchSpectrum(rate: number, seconds: number) {
       data[4 * y + 3] = a + (b - a) * (bin - floor);
     }
     const slot = index % columns;
+    // Erase skipped time in the ring so even sparse history can be drawn in two blits.
+    const skipped = Math.min(columns, index - written - 1);
+    if (skipped > 0) {
+      const afterLast = (index - skipped) % columns;
+      const beforeWrap = Math.min(skipped, columns - afterLast);
+      texture.clearRect(afterLast, 0, beforeWrap, rows);
+      if (beforeWrap < skipped) texture.clearRect(0, 0, skipped - beforeWrap, rows);
+    }
     texture.putImageData(column, slot, 0);
-    ids[slot] = index;
+    written = index;
   }
 
   function update() {
@@ -134,16 +141,18 @@ export function createPitchSpectrum(rate: number, seconds: number) {
       const left = (right - seconds) * rate / hop;
       const units = seconds * rate / hop;
       const row = (highestMidi - center - span / 2) * rowsPerSemitone;
-      const first = Math.max(0, Math.ceil(left - .5));
-      const last = Math.floor(right * rate / hop);
-      for (let index = first; index <= last;) {
-        const slot = index % columns;
-        if (ids[slot] !== index) { index++; continue; }
-        let length = 1;
-        while (index + length <= last && slot + length < columns && ids[slot + length] === index + length) length++;
-        ctx.drawImage(atlas, slot, row, length, span * rowsPerSemitone,
-          (index - .5 - left) * width / units, 0, length * width / units, height);
-        index += length;
+      const first = Math.max(0, written - columns + 1, Math.ceil(left - .5));
+      const last = Math.min(written, Math.floor(right * rate / hop));
+      const length = last - first + 1;
+      if (length <= 0) return;
+      const slot = first % columns;
+      const beforeWrap = Math.min(length, columns - slot);
+      const columnWidth = width / units;
+      const x = (first - .5 - left) * columnWidth;
+      ctx.drawImage(atlas, slot, row, beforeWrap, span * rowsPerSemitone, x, 0, beforeWrap * columnWidth, height);
+      if (length > beforeWrap) {
+        ctx.drawImage(atlas, 0, row, length - beforeWrap, span * rowsPerSemitone,
+          x + beforeWrap * columnWidth, 0, (length - beforeWrap) * columnWidth, height);
       }
     },
   };
