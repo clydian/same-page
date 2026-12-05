@@ -18,6 +18,7 @@ export class NoteCloner {
         clone.isTenuto = original.isTenuto;
         clone.tenutoPlacement = original.tenutoPlacement;
         clone.isSourceFalloff = original.isSourceFalloff;
+        clone.isSourceScoop = original.isSourceScoop;
         clone.bendType = original.bendType;
         clone.bendStyle = original.bendStyle;
         clone.isContinuedBend = original.isContinuedBend;

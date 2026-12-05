@@ -932,6 +932,10 @@ export class EngravingSettings {
                     bBoxNE: [1.172, 0.168],
                     bBoxSW: [0.004, -1.38]
                 },
+                brassScoop: {
+                    bBoxNE: [1.28, 0.052],
+                    bBoxSW: [0.004, -1.492]
+                },
                 buzzRoll: {
                     bBoxNE: [0.624, 0.464],
                     bBoxSW: [-0.62, -0.464]

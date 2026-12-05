@@ -4077,7 +4077,9 @@ export class MusicXmlImporter extends ScoreImporter {
                 // case 'detached-legato': Not Supported
                 // case 'staccatissimo': Not Supported
                 // case 'spiccato': Not Supported
-                // case 'scoop': Not Supported
+                case 'scoop':
+                    note.isSourceScoop = true;
+                    break;
                 // case 'plop': Not Supported
                 // case 'doit': Not Supported
                 case 'falloff':

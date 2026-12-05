@@ -90,3 +90,7 @@ MusicXML `<falloff/>` 随对应音头传递到渲染 Worker，在可见标准谱
 ## samepage.28：AudioWorklet 直接向合成 Worker 补样本
 
 练习播放的补样请求、PCM、清空缓冲及已消费样本计数通过每次播放独立的消息端口传递。已验证 Chromium 主线程阻塞期间可继续补样，进度仍以实际消费的样本计数为准。实测 WebKit 的跨线程端口派送仍随主线程阻塞。播放编号防止迟到的端口接入下一次播放。端口转移失败时使用原转发路径。
+
+## samepage.30：重排谱面显示 MusicXML scoop
+
+MusicXML `<scoop/>` 随可见音头传给渲染 Worker。标准谱使用 Bravura 的滑入记号，在临时升降号和音头之间留出位置，并支持同一音头同时显示右侧的 `<falloff/>`。原 XML 音高、时值和生成的合成事件保持一致。
