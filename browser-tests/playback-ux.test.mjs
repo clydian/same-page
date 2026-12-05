@@ -33,10 +33,26 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  await expect(page.getByRole('banner',{name:'练习看谱'})).toBeVisible();
  await expect(bar).not.toContainText('practice.xml');
  const degrees=page.locator('.solfege-degree-label'),toggle=page.getByRole('switch',{name:'首调数字',exact:true});
- await bar.getByRole('button',{name:'练习设置',exact:true}).click();await expect(toggle).not.toBeChecked();await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(96);
+ const degreeSize = page.getByRole('slider', { name: '首调数字字号', exact: true });
+ await bar.getByRole('button',{name:'练习设置',exact:true}).click();await expect(toggle).not.toBeChecked();
+ await expect(degreeSize).toHaveCount(0);
+ await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(96);
+ await expect(degreeSize).toHaveAttribute('aria-valuetext', '100%');
+ await expect(degrees.first()).toHaveCSS('font-size', '8.1px');
+ const scoreSvg = await page.locator('.practice-notation .at-surface svg').first().elementHandle();
+ await degreeSize.press('Home');
+ await degreeSize.press('ArrowLeft');
+ await expect(degreeSize).toHaveAttribute('aria-valuetext', '50%');
+ await expect(degrees.first()).toHaveCSS('font-size', '4.05px');
+ await degreeSize.press('End');
+ await degreeSize.press('ArrowRight');
+ await expect(degreeSize).toHaveAttribute('aria-valuetext', '150%');
+ await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
+ assert.equal(await scoreSvg.evaluate(svg => svg.isConnected), true, 'changing annotation size keeps the rendered score');
  await expect(page.getByLabel('标注范围',{exact:true})).toHaveValue('all');await page.getByLabel('标注范围',{exact:true}).selectOption('0');await expect(degrees).toHaveCount(48);
  assert.deepEqual([...new Set(await degrees.allTextContents())].sort(),['3','6'],'degrees follow C major then G major after the key change');
  await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(0);await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect(toggle).toBeChecked();await toggle.press('Space');await expect(toggle).not.toBeChecked();await toggle.press('Space');await expect(toggle).toBeChecked();await page.getByRole('dialog',{name:'练习设置',exact:true}).locator('header strong').click();await page.screenshot({path:`artifacts/verification/playback-413/${engine}-practice-controls.png`});await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
+ await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
 
  await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByLabel('标注范围',{exact:true}).selectOption('1');await expect.poll(()=>degrees.allTextContents()).toEqual(Array.from({length:48},(_,i)=>i<24?'1':'4'));await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  const range=page.getByRole('slider',{name:'播放进度',exact:true});await range.fill('12');await range.dispatchEvent('pointerup');await expect(range).toHaveValue('12');
@@ -62,6 +78,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  await closePractice(page);await expect(bar).toHaveCount(0);await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
  await reveal();await page.getByRole('button',{name:'练习谱',exact:true}).click();const warmStart=Date.now();await page.getByRole('button',{name:'practice.xml',exact:true}).click();await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});await bar.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);assert.equal(fileReads,initialReads);assert.equal(workers,initialWorkers);t.diagnostic(JSON.stringify({coldReadyMs,warmReadyMs:Date.now()-warmStart,fileReads,workers}));
  await page.setViewportSize({width:390,height:844});await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(96);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();await expect.poll(() => page.locator('.practice-notation .at-surface svg').first().evaluate(svg=>svg.getBoundingClientRect().width)).toBeLessThan(370);await expect.poll(()=>degrees.evaluateAll(labels=>labels.every(label=>label.getBoundingClientRect().right<=innerWidth))).toBe(true);
+ await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
  const labelPositions=()=>degrees.evaluateAll(labels=>labels.map(label=>[label.textContent,label.style.left,label.style.top]));
  // Worker post-render bounds must already be current, without toggling to repair the overlay.
  const mobilePositions=await labelPositions();await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await page.locator('.practice-setting-row').filter({hasText:'首调数字'}).locator('.practice-switch').click();await expect.poll(labelPositions).toEqual(mobilePositions);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();

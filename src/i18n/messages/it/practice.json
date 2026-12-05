@@ -148,6 +148,7 @@
   "countInAfterSeek": "Conteggio di una battuta dopo lo spostamento",
   "countInHelp": "Dopo lo spostamento conta una battuta nella metrica di destinazione. Alla ripresa o a ogni ripetizione non si aggiunge un conteggio.",
   "scaleDegrees": "Gradi della scala",
+  "scaleDegreeSize": "Dimensione dei gradi della scala",
   "scaleDegreesHelp": "Mostra i gradi della tonalità corrente. Audio e mix restano invariati. Scegli tutte le parti o una sola.",
   "annotationRange": "Mostra su",
   "allParts": "Tutte le parti",

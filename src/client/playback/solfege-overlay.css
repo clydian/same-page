@@ -1,2 +1,10 @@
 .solfege-overlay { position: absolute; z-index: 6; inset: 0; pointer-events: none; }
-.solfege-degree-label { position: absolute; transform: translateY(-100%); color: #07875b; font: 700 9px/1 ui-serif,Georgia,"Songti SC",serif; white-space: nowrap; text-shadow: -1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff; }
+.solfege-degree-label {
+  position: absolute;
+  /* Keep larger labels below the same upper edge to leave room for beams. */
+  transform: translateY(max(-100%, calc(-1 * var(--solfege-base-size, 9px))));
+  color: #07875b;
+  font: 700 min(var(--solfege-max-size, 100px), calc(var(--solfege-base-size, 9px) * var(--solfege-size, 1)))/1 ui-serif,Georgia,"Songti SC",serif;
+  white-space: nowrap;
+  text-shadow: -1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff;
+}

@@ -148,6 +148,7 @@
   "countInAfterSeek": "移動後に 1 小節カウント",
   "countInHelp": "移動先の拍子で 1 小節カウントします。一時停止からの再開やループのつなぎではカウントしません。",
   "scaleDegrees": "音階の度数",
+  "scaleDegreeSize": "階名数字の文字サイズ",
   "scaleDegreesHelp": "現在の調に基づく音階の度数を表示します。音声やミックスには影響しません。全パートまたは特定のパートを選べます。",
   "annotationRange": "表示対象",
   "allParts": "全パート",
