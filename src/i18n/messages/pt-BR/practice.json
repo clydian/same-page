@@ -32,7 +32,6 @@
     },
     "tapTitle": "Medir o andamento",
     "exitTapTempo": "Sair da medição",
-    "tapHintUnit": "Um toque por {unit}",
     "tap": "Tocar",
     "latestTempo": "Último andamento",
     "stableTempo": "Andamento estável",

@@ -171,8 +171,7 @@
 .metronome-disclosure[aria-expanded='true'] { color: var(--brand); }
 .metronome-disclosure[aria-expanded='true'] svg { rotate: 180deg; }
 
-.metronome-custom, .metronome-tap { display: grid; gap: .75rem; }
-.metronome-custom { inline-size: min(100%, 21rem); }
+.metronome-custom { display: grid; gap: .75rem; inline-size: min(100%, 21rem); }
 .metronome-layout [hidden] { display: none; }
 .metronome-subdivision { background: transparent; padding: 0; }
 .metronome-subdivision > button[aria-pressed='true'] { background: var(--brand-soft); }
@@ -203,6 +202,17 @@
   font-size: 1rem;
 }
 
+.metronome-tap-page { display: flex; flex-direction: column; }
+
+.metronome-tap-page .metronome-layout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-block: clamp(1rem, 4dvh, 2rem) 1rem;
+}
+
+.metronome-tap { flex: 1; display: flex; flex-direction: column; gap: .75rem; }
+
 .metronome-tap-readings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -228,7 +238,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  min-block-size: clamp(8rem, 26vh, 12rem);
+  min-block-size: clamp(7rem, 27dvh, 13rem);
   border: 1px solid var(--line);
   border-radius: 1.25rem;
   background: var(--brand-soft);
@@ -254,12 +264,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.metronome-tap-hint { margin: 0; color: var(--muted); font-size: .875rem; text-align: center; }
 .metronome-tap-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: .5rem;
+  margin-block-start: auto;
 }
 
 .metronome-tap-chart {
@@ -272,6 +282,7 @@
   border-radius: .6rem;
 }
 
+.metronome-tap-chart:empty { visibility: hidden; }
 .metronome-tap-scale { display: flex; flex-direction: column; justify-content: space-between; text-align: end; font-size: .75rem; color: var(--muted); }
 .metronome-tap-plot { position: relative; margin-block: .4rem; border-block: 1px solid var(--line); }
 .metronome-tap-line { position: absolute; inset-inline: 0; border-block-start: 1px dashed var(--brand); }

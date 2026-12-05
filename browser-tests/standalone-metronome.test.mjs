@@ -106,6 +106,8 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   const apply = page.getByRole('button', { name: '使用这个速度' });
   const latest = page.locator('[data-tap-reading="latest"]');
   const stable = page.locator('[data-tap-reading="stable"]');
+  await expect(page.getByText('每个四分音符敲一下')).toHaveCount(0);
+  await expect(tap).toBeInViewport({ ratio: 1 });
   await expect(exit).toBeInViewport();
   await expect(exit).toBeEnabled();
   await expect(apply).toBeDisabled();
@@ -126,6 +128,7 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await tapOption.tap();
   const tapBefore = await tap.boundingBox();
   const exitBefore = await exit.boundingBox();
+  assert.ok(exitBefore.y + exitBefore.height <= tapBefore.y, 'the exit and apply row belongs above the tap target');
   // Send deterministic intervals through the same button handler as touch and keyboard.
   const sendIntervals = gaps => tap.evaluate((button, intervals) => {
     let timestamp = Number(button.dataset.testTime ?? 100);
@@ -149,7 +152,10 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await sendIntervals([300, 300]);
   await expect(latest).toHaveText('200 BPM');
   await expect(stable).toHaveText('100 BPM');
-  await expect(page.getByRole('img', { name: /100, 100, 100, 50, 200, 200/ })).toBeVisible();
+  const plot = page.getByRole('img', { name: /100, 100, 100, 50, 200, 200/ });
+  await expect(plot).toBeVisible();
+  const plotBounds = await plot.boundingBox();
+  assert.ok(plotBounds.y + plotBounds.height <= exitBefore.y, 'tempo history belongs above the controls');
   assert.deepEqual(await tap.boundingBox(), tapBefore, 'the plot must not move the active touch target');
   assert.deepEqual(await exit.boundingBox(), exitBefore, 'the plot must not move the exit button');
   await expect(apply).toBeEnabled();
@@ -160,7 +166,9 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await tapOption.tap();
   await expect(stable).toHaveText('—');
   await sendIntervals([0, 600, 600]);
-  await apply.tap();
+  await tap.press('Shift+Tab');
+  await expect(apply).toBeFocused();
+  await apply.press('Enter');
   await expect(bpm).toHaveValue('100');
   await expect(start).toBeVisible();
   await expect(tapOption).toBeFocused();

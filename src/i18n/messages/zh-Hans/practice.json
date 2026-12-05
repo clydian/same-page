@@ -32,7 +32,6 @@
     },
     "tapTitle": "敲击测速",
     "exitTapTempo": "退出测速",
-    "tapHintUnit": "每个{unit}敲一下",
     "tap": "敲击",
     "latestTempo": "最新速度",
     "stableTempo": "稳定速度",

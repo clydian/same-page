@@ -121,12 +121,12 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
   const activePulse = pulse && pattern.pulses.includes(pulse) ? pulse : null;
   const TransportIcon = running ? Square : Play;
   if (tapping) {
-    return <div className="app-page metronome-page" data-no-native-selection onKeyDown={event => {
+    return <div className="app-page metronome-page metronome-tap-page" data-no-native-selection onKeyDown={event => {
       if (event.key === 'Escape') leaveTapTempo();
     }}>
       {renderHeader(t('standaloneMetronome.tapTitle'), leaveTapTempo)}
       <main className="page-shell metronome-layout">
-        <TapTempoPanel tapUnit={unit} onExit={leaveTapTempo}
+        <TapTempoPanel onExit={leaveTapTempo}
           onApply={next => { setBpm(next); leaveTapTempo(); }} />
       </main>
     </div>;

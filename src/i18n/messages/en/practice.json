@@ -32,7 +32,6 @@
     },
     "tapTitle": "Tap tempo",
     "exitTapTempo": "Exit tap tempo",
-    "tapHintUnit": "Tap once per {unit}",
     "tap": "Tap",
     "latestTempo": "Latest tempo",
     "stableTempo": "Stable tempo",

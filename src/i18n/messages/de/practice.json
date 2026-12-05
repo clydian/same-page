@@ -32,7 +32,6 @@
     },
     "tapTitle": "Tempo tippen",
     "exitTapTempo": "Messung verlassen",
-    "tapHintUnit": "Einmal pro {unit} tippen",
     "tap": "Tippen",
     "latestTempo": "Letztes Tempo",
     "stableTempo": "Stabiles Tempo",

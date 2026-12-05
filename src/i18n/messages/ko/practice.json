@@ -32,7 +32,6 @@
     },
     "tapTitle": "탭 템포",
     "exitTapTempo": "측정 나가기",
-    "tapHintUnit": "{unit}마다 한 번씩 탭하세요",
     "tap": "탭",
     "latestTempo": "최근 템포",
     "stableTempo": "안정된 템포",

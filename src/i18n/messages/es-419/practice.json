@@ -32,7 +32,6 @@
     },
     "tapTitle": "Medir tempo",
     "exitTapTempo": "Salir de la medición",
-    "tapHintUnit": "Un toque por cada {unit}",
     "tap": "Tocar",
     "latestTempo": "Tempo reciente",
     "stableTempo": "Tempo estable",

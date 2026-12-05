@@ -32,7 +32,6 @@
     },
     "tapTitle": "Mesurer le tempo",
     "exitTapTempo": "Quitter la mesure",
-    "tapHintUnit": "Tapez une fois par {unit}",
     "tap": "Taper",
     "latestTempo": "Dernier tempo",
     "stableTempo": "Tempo stable",

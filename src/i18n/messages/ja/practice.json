@@ -32,7 +32,6 @@
     },
     "tapTitle": "タップテンポ",
     "exitTapTempo": "測定を終了",
-    "tapHintUnit": "{unit}ごとにタップ",
     "tap": "タップ",
     "latestTempo": "直近のテンポ",
     "stableTempo": "安定したテンポ",
