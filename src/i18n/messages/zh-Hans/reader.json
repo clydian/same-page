@@ -456,5 +456,9 @@
   "moveNoteNeedsConnection": "移动笔记需要联网",
   "movingNote": "正在移动笔记…",
   "moveNoteFailed": "未能确认移动。请联网后重试。",
-  "movedNoteToLayer": "已移动到{name}"
+  "movedNoteToLayer": "已移动到{name}",
+  "alignTextBaselines": "对齐文字基线",
+  "mixedFontSizes": "混合字号",
+  "moveSelectedNotes": "移动选中的标注",
+  "selectedNotesCount": "已选 {count} 项"
 }

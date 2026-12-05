@@ -456,5 +456,9 @@
   "moveNoteNeedsConnection": "Connectez-vous pour déplacer une note",
   "movingNote": "Déplacement en cours…",
   "moveNoteFailed": "Déplacement non confirmé. Reconnectez-vous et réessayez.",
-  "movedNoteToLayer": "Déplacé vers {name}"
+  "movedNoteToLayer": "Déplacé vers {name}",
+  "alignTextBaselines": "Aligner les lignes de base du texte",
+  "mixedFontSizes": "Tailles de police mixtes",
+  "moveSelectedNotes": "Déplacer les annotations sélectionnées",
+  "selectedNotesCount": "{count, plural, one {# annotation sélectionnée} other {# annotations sélectionnées}}"
 }

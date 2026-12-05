@@ -456,5 +456,9 @@
   "moveNoteNeedsConnection": "移動筆記需要連線",
   "movingNote": "正在移動筆記…",
   "moveNoteFailed": "無法確認移動。請連線後重試。",
-  "movedNoteToLayer": "已移動到{name}"
+  "movedNoteToLayer": "已移動到{name}",
+  "alignTextBaselines": "對齊文字基線",
+  "mixedFontSizes": "混合字級",
+  "moveSelectedNotes": "移動選取的註記",
+  "selectedNotesCount": "已選取 {count} 項"
 }
