@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import * as at from "@coderline/alphatab";
-import { loadMusicXml } from "../src/engine.ts";
+import { loadMusicXml } from "@same-page/player/engine";
 const read = (n) =>
   fs.readFileSync(
     new URL(`./fixtures/offbeat-wedge-stop-${n}.musicxml`, import.meta.url),
@@ -44,6 +44,8 @@ for (const name of ["single", "grandstaff"])
         .every((e) => e.velocity === 63),
       "after exact2.5 stop priorMP holds onbeat3; no continueddim",
     );
+    assert(s.notes.some((e) => e.start === 1920 && e.velocity < 63));
+    assert(s.notes.some((e) => e.start >= 3840));
     assert.deepEqual(
       s.notes.map(({ velocity, ...e }) => e),
       n.notes.map(({ velocity, ...e }) => e),
@@ -91,7 +93,7 @@ test("explicit same MF after offbeatstop restores all following attacks", () => 
 });
 test("source preparation retains exact offbeat wedge stop without mutating input", async () => {
   const { prepareMusicXmlForAlphaTabBytes } = await import(
-    "../src/musicxml-direction-timing.ts"
+    "@same-page/player/musicxml-direction-timing"
   );
   const bytes = new TextEncoder().encode(read("single")),
     before = new Uint8Array(bytes),
@@ -111,7 +113,7 @@ test("source preparation retains exact offbeat wedge stop without mutating input
 });
 test("all wedges in one direction retain stop/start order when reusing a number", async () => {
   const { prepareMusicXmlForAlphaTabBytes } = await import(
-    "../src/musicxml-direction-timing.ts"
+    "@same-page/player/musicxml-direction-timing"
   );
   let xml = read("single")
     .replace(
@@ -155,7 +157,7 @@ test("nonconsecutive numeric source voice keeps offbeat-stop coverage", () => {
 });
 test("unmapped nonnumeric source voice safely retains imported native wedge markers", async () => {
   const { prepareMusicXmlForAlphaTabBytes } = await import(
-    "../src/musicxml-direction-timing.ts"
+    "@same-page/player/musicxml-direction-timing"
   );
   const xml = read("single")
     .replaceAll("<voice>1</voice>", "<voice>Upper</voice>")
@@ -194,7 +196,7 @@ for (const scope of ["omitted-staff", "cross-staff", "omitted-voice"])
     assert(result.notes.filter(e => e.start >= 3840).every(e => e.velocity === 79));
   });
 test("ambiguous concurrent same-number lanes retain native markers before clearing", async () => {
-  const { prepareMusicXmlForAlphaTabBytes } = await import('../src/musicxml-direction-timing.ts');
+  const { prepareMusicXmlForAlphaTabBytes } = await import('@same-page/player/musicxml-direction-timing');
   const xml = read('grandstaff').replace('<note>', '<direction><direction-type><wedge type="crescendo" number="1"/></direction-type><offset>36</offset><staff>2</staff></direction><note>');
   const prepared = prepareMusicXmlForAlphaTabBytes(new TextEncoder().encode(xml));
   const native = at.importer.ScoreLoader.loadScoreFromBytes(prepared.bytes, new at.Settings());

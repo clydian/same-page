@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`MusicXML score suppresses browser selection and context menus (${engine})`, { timeout: 120000 }, async t => {
@@ -12,14 +12,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     browser = await type.launch();
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1024, height: 768 }, serviceWorkers: 'block' });
     await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
-    assert.equal((await context.request.post(fixture.origin + '/api/auth/sign-in/email', {
-      headers: { origin: fixture.origin },
-      data: { email: fixture.accounts[0].email, password: fixture.accounts[0].password },
-    })).status(), 200);
-    const bytes = musicXmlFixture(48), id = crypto.randomUUID();
-    assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${id}/file?name=selection.xml&size=${bytes.length}`, {
-      data: bytes, headers: { 'content-length': String(bytes.length) },
-    })).status(), 201);
+    await signInPracticeFixture(fixture, context.request);
+    await seedPracticeMusicXml(fixture, context.request, 'selection.xml', musicXmlFixture(48));
     const page = await context.newPage();
     await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
     await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({ timeout: 20000 });

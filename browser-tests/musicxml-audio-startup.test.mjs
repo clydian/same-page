@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium, webkit, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
-import { musicXmlFixture } from "./musicxml-fixture.mjs";
+import { signInPracticeFixture, seedPracticeMusicXml } from "./musicxml-fixture.mjs";
 
 for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
   test(`MusicXML cancels pending audio startup without late sound (${engine})`, { timeout: 180000 }, async t => {
@@ -12,15 +12,8 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
     t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
     browser = await type.launch();
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1024, height: 768 }, serviceWorkers: "block" });
-    const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-      headers: { origin: fixture.origin }, data: { email: fixture.accounts[0].email, password: fixture.accounts[0].password },
-    });
-    assert.equal(login.status(), 200);
-    const bytes = Buffer.from(musicXmlFixture());
-    const uploaded = await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${crypto.randomUUID()}/file?${new URLSearchParams({ name: "初始化.musicxml", size: String(bytes.length) })}`, {
-      headers: { "content-type": "application/vnd.recordare.musicxml+xml" }, data: bytes,
-    });
-    assert.equal(uploaded.status(), 201);
+    await signInPracticeFixture(fixture, context.request);
+    await seedPracticeMusicXml(fixture, context.request, '初始化.musicxml');
     await context.addInitScript(() => {
       // Hold completion of the real module load, rather than sleeping or
       // changing the library. Every browser exercises the initialization window.

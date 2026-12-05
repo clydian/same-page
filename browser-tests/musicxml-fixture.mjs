@@ -1,3 +1,25 @@
+import assert from 'node:assert/strict';
+
+export async function signInPracticeFixture(fixture, request) {
+  const { origin, accounts: [account] } = fixture;
+  const response = await request.post(`${origin}/api/auth/sign-in/email`, {
+    headers: { origin }, data: { email: account.email, password: account.password },
+  });
+  assert.equal(response.status(), 200, 'practice fixture signs in as the score owner');
+}
+
+export async function seedPracticeMusicXml(fixture, request, name, bytes = musicXmlFixture()) {
+  const { origin, choirId, scoreId } = fixture;
+  const id = crypto.randomUUID();
+  const base = `/api/choirs/${choirId}/scores/${scoreId}/attachments/${id}`;
+  const query = new URLSearchParams({ name, size: String(bytes.byteLength) });
+  const response = await request.post(`${origin}${base}/file?${query}`, {
+    data: bytes, headers: { 'content-type': 'application/vnd.recordare.musicxml+xml' },
+  });
+  assert.equal(response.status(), 201, `practice fixture uploads ${name}`);
+  return { id, base };
+}
+
 export function musicXmlFixture(measureCount = 8) {
  const parts = ['Soprano','Alto'];
  return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>练习乐谱</work-title></work><part-list>${parts.map((name,i)=>`<score-part id="P${i}"><part-name>${name}</part-name></score-part>`).join('')}</part-list>${parts.map((_,i)=>`<part id="P${i}">${Array.from({length:measureCount},(_,j)=>`<measure number="${j+1}">${j===0?'<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><direction><sound tempo="80"/></direction>':''}<note><pitch><step>${i?'C':'E'}</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure>`).join('')}</part>`).join('')}</score-partwise>`);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
 // Real application, local Worker and original XML fixture. Insets are synthetic;
 // these checks cannot prove iOS/Android status-bar hit testing or installed PWA behavior.
@@ -15,11 +15,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
     const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
     await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
-    const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: fixture.accounts[0].email, password: fixture.accounts[0].password } });
-    assert.equal(login.status(), 200);
-    const bytes = musicXmlFixture(32), id = crypto.randomUUID();
-    const upload = await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${id}/file?name=practice.xml&size=${bytes.length}`, { data: bytes, headers: { 'content-length': String(bytes.length) } });
-    assert.equal(upload.status(), 201);
+    await signInPracticeFixture(fixture, context.request);
+    await seedPracticeMusicXml(fixture, context.request, 'practice.xml', musicXmlFixture(32));
     const page = await context.newPage(), errors = [], measurements = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);

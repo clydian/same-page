@@ -14,6 +14,7 @@ function capture(xml, layout = at.LayoutMode.Page) {
   settings.display.staveProfile = at.StaveProfile.Score;
   settings.display.layoutMode = layout;
   const imported = loadMusicXml(new TextEncoder().encode(xml), settings);
+  assert.ok(imported instanceof at.model.Score, 'player and renderer share the installed native model');
   assignPlaybackChannels(imported.tracks);
   const score = at.model.JsonConverter.jsonToScore(at.model.JsonConverter.scoreToJson(imported));
   const renderer = new at.rendering.ScoreRenderer(settings);
@@ -49,7 +50,34 @@ function tuplets(number,bracket) {
 const stems=svg=>svg.match(/<rect\b[^>]*width="1\.08"[^>]*>/g)??[];
 const normalized=svg=>svg.replace(/>\s+</g,'><');
 const withoutStems=svg=>normalized(svg.replace(/<rect\b[^>]*width="1\.08"[^>]*>/g,''));
+function dualArticulation(accent, reversed) {
+  const tenuto = '<tenuto placement="above"/>';
+  const marks = reversed ? tenuto + `<${accent}/>` : `<${accent}/>` + tenuto;
+  const notation = `<stem>up</stem><notations><articulations>${marks}</articulations></notations>`;
+  const first = note('C', 5, notation).replace('<duration>1</duration><type>quarter</type>', '<duration>2</duration><type>half</type>');
+  const second = '<note><pitch><step>D</step><octave>5</octave></pitch><duration>2</duration><type>half</type><stem>up</stem></note>';
+  return scoreXml(`<measure number="1">${attrs.replace('<beats>1</beats>', '<beats>4</beats>')}${first}${second}</measure>`);
+}
+
 for(const layout of [at.LayoutMode.Page,at.LayoutMode.Horizontal]) {
+ test(`dual articulations survive native JSON in either source order (${at.LayoutMode[layout]})`, () => {
+   for (const [accent, accentuation, glyph] of [
+     ['accent', at.model.AccentuationType.Normal, at.model.MusicFontSymbol.ArticAccentBelow],
+     ['strong-accent', at.model.AccentuationType.Heavy, at.model.MusicFontSymbol.ArticMarcatoBelow],
+   ]) {
+     const normal = capture(dualArticulation(accent, false), layout);
+     const reversed = capture(dualArticulation(accent, true), layout);
+     const notes = normal.score.tracks[0].staves[0].bars[0].voices[0].beats.flatMap(beat => beat.notes);
+     assert.deepEqual(notes.map(note => note.isTenuto), [true, false]);
+     assert.equal(notes[0].accentuated, accentuation);
+     assert.equal(normal.svg.split(String.fromCodePoint(58532)).length - 1, 1);
+     assert.equal(normal.svg.split(String.fromCodePoint(glyph)).length - 1, 1);
+     assert.equal(reversed.svg, normal.svg);
+     assert.deepEqual(reversed.events, normal.events);
+     assert.deepEqual(reversed.bounds, normal.bounds);
+     assert.deepEqual(normal.bounds, [[0, 3840]]);
+   }
+ });
  test(`cross-staff phrase retains its public endpoint and one native span (${at.LayoutMode[layout]})`,()=>{
   const got=capture(crossing(),layout),notes=got.score.tracks[0].staves.flatMap(s=>s.bars.flatMap(b=>b.voices.flatMap(v=>v.beats.flatMap(be=>be.notes))));
   assert.equal(notes[0].slurDestination,notes[1]);assert.notEqual(notes[0].beat.voice.bar.staff,notes[1].beat.voice.bar.staff);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 const tapModule = `
@@ -64,17 +64,9 @@ test('Chromium MusicXML playback keeps feeding audio across a blocked page threa
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1024, height: 768 }, serviceWorkers: 'block' });
-  const { origin, choirId, scoreId, accounts: [account] } = fixture;
-  const login = await context.request.post(origin + '/api/auth/sign-in/email', {
-    headers: { origin }, data: { email: account.email, password: account.password },
-  });
-  assert.equal(login.status(), 200);
-  const bytes = musicXmlFixture();
-  const attachment = await context.request.post(
-    `${origin}/api/choirs/${choirId}/scores/${scoreId}/attachments/${crypto.randomUUID()}/file?name=clock.musicxml&size=${bytes.length}`,
-    { data: bytes, headers: { 'content-type': 'application/vnd.recordare.musicxml+xml' } },
-  );
-  assert.equal(attachment.status(), 201);
+  const { origin, choirId } = fixture;
+  await signInPracticeFixture(fixture, context.request);
+  await seedPracticeMusicXml(fixture, context.request, 'clock.musicxml');
   await context.addInitScript(observeOutput, tapModule);
 
   const page = await context.newPage();

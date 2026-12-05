@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import * as at from '@coderline/alphatab';
-import {loadMusicXml,loadPreparedMusicXml} from '../src/engine.ts';
-import {prepareMusicXmlForAlphaTabBytes} from '../src/musicxml-direction-timing.ts';
+import {loadMusicXml,loadPreparedMusicXml} from '@same-page/player/engine';
+import {prepareMusicXmlForAlphaTabBytes} from '@same-page/player/musicxml-direction-timing';
 const bytes=new Uint8Array(readFileSync(new URL('./fixtures/mixed-numbered-unnumbered-ties.musicxml',import.meta.url)));
 function midi(score){const events=[];class Handler extends at.midi.AlphaSynthMidiFileHandler{addNote(track,start,length,key,velocity,channel){events.push({track,start,length,key});super.addNote(track,start,length,key,velocity,channel);}}new at.midi.MidiFileGenerator(score,new at.Settings(),new Handler(new at.midi.MidiFile())).generate();return events;}
 test('a completed numbered G3 tie cannot capture a later unnumbered G3 chain',()=>{
