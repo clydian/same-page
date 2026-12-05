@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "音程モニター",
     "hold": "固定",
+    "display": "表示",
+    "pitchLine": "音程ライン",
+    "spectrum": "スペクトル",
+    "keepLayer": "少なくとも1つは表示してください。",
+    "spectrumGraph": "リアルタイムスペクトログラム",
+    "combinedGraph": "リアルタイムの音程とスペクトル",
     "graph": "リアルタイム音程グラフ",
     "key": "調",
     "major": "長調",

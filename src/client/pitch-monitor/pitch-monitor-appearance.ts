@@ -1,15 +1,19 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 
 const modes = ['app', 'dark', 'light', 'custom'] as const;
-export type MonitorAppearance = { mode: typeof modes[number]; background: string; trace: string };
-const defaultAppearance: MonitorAppearance = { mode: 'app', background: '#152222', trace: '#98cfc2' };
+export type MonitorAppearance = { mode: typeof modes[number]; background: string; trace: string; showPitchLine: boolean; showSpectrum: boolean };
+const defaultAppearance: MonitorAppearance = { mode: 'app', background: '#152222', trace: '#98cfc2', showPitchLine: true, showSpectrum: false };
 const storageKey = 'same-page:pitch-monitor:appearance';
 function readAppearance(): MonitorAppearance {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Partial<MonitorAppearance> | null;
     if (!saved || !saved.mode || !modes.includes(saved.mode)) return defaultAppearance;
     const safe = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
-    return { mode: saved.mode, background: safe(saved.background, defaultAppearance.background), trace: safe(saved.trace, defaultAppearance.trace) };
+    const showSpectrum = saved.showSpectrum === true;
+    return {
+      mode: saved.mode, background: safe(saved.background, defaultAppearance.background), trace: safe(saved.trace, defaultAppearance.trace),
+      showPitchLine: saved.showPitchLine !== false || !showSpectrum, showSpectrum,
+    };
   } catch { return defaultAppearance; }
 }
 

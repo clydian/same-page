@@ -1,6 +1,6 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { ChevronDown, Circle, Play, Square } from 'lucide-react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useMessages } from '../../i18n';
 import { LoadingStatus } from '../components/loading-status';
 import { pcm16, waveFile } from '../playback/pcm-audio';
@@ -11,15 +11,16 @@ import { createPitchViewport } from '../sight-singing/pitch-viewport';
 import { firstFrameAt, pitchFramesConnect } from '../sight-singing/pitch-trace';
 import { keyPitchClasses, pitchClass } from '../sight-singing/staff-pitch';
 import { openPitchInput } from './pitch-input';
-import { monitorColors, useMonitorAppearance } from './pitch-monitor-appearance';
+import { monitorColors, useMonitorAppearance, type MonitorAppearance } from './pitch-monitor-appearance';
 import { BeatGridSettings, MonitorAppearanceSettings } from './pitch-monitor-settings';
 import { PitchMonitorShell } from './pitch-monitor-shell';
+import { createPitchSpectrum, type PitchSpectrum, type SpectrumRecording } from './pitch-spectrum';
 
 const seconds = 6, semitones = 24, recordLimit = 180;
 const majorKeys = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'];
 const minorKeys = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
 const empty: PitchFrame = { time: 0, midi: null };
-type Take = { url: string; frames: PitchFrame[]; mode: PitchMode };
+type Take = SpectrumRecording & { url: string; frames: PitchFrame[]; mode: PitchMode };
 type Recording = { mode: PitchMode; frames: PitchFrame[]; pcm: ArrayBuffer[]; length: number; rate: number; startTime: number; source?: PitchFrame[]; release: () => void };
 
 function visibleFrames(frames: PitchFrame[], time: number) {
@@ -35,9 +36,21 @@ function appendRecordedFrames(take: Recording, frames: PitchFrame[], through: nu
   }
 }
 
-function PitchPlot({ frames, current, center, label, signature, tonic, beatBpm }: {
+function SpectrumCanvas({ history, right, center }: { history: RefObject<PitchSpectrum | null>; right: number; center: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    const surface = canvas.current;
+    if (!surface) return;
+    if (history.current) history.current.draw(surface, right, center, semitones);
+    else surface.getContext('2d')?.clearRect(0, 0, surface.width, surface.height);
+  }, [history, right, center]);
+  // CSS scales the canvas with the plot. The source itself has only 25 columns per second.
+  return <canvas ref={canvas} className="pitch-monitor-spectrum" width={300} height={192} aria-hidden="true" />;
+}
+
+function PitchPlot({ frames, current, center, label, signature, tonic, beatBpm, showPitchLine, spectrum }: {
   frames: PitchFrame[]; current: PitchFrame; center: number; label: string;
-  signature: number; tonic: number; beatBpm?: number;
+  signature: number; tonic: number; beatBpm?: number; showPitchLine: boolean; spectrum?: RefObject<PitchSpectrum | null>;
 }) {
   const right = current.time, bottom = center - semitones / 2;
   const left = right - seconds;
@@ -50,7 +63,7 @@ function PitchPlot({ frames, current, center, label, signature, tonic, beatBpm }
   const firstNote = Math.floor(bottom + semitones);
   const lines = Array.from({ length: firstNote - Math.ceil(bottom) + 1 }, (_, i) => firstNote - i);
   let path = '', previous: PitchFrame | undefined;
-  for (const frame of frames) {
+  for (const frame of showPitchLine ? frames : []) {
     if (frame.midi === null) { previous = undefined; continue; }
     const position = `${x(frame.time).toFixed(2)} ${y(frame.midi).toFixed(2)}`;
     path += previous && pitchFramesConnect(previous, frame) ? `L${position} ` : `M${position}h.03 `;
@@ -62,20 +75,26 @@ function PitchPlot({ frames, current, center, label, signature, tonic, beatBpm }
         className={pitchClass(midi) === tonic ? 'pitch-monitor-tonic-label' : undefined}
         style={{ top: `${y(midi)}%` }}>{pitchName(midi)}</span>)}
     </div>
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      {Array.from({ length: Math.max(0, beatCount) }, (_, i) => {
-        const beat = firstBeat + i, position = x(beat * interval);
-        return <line className="pitch-monitor-beat" key={beat} x1={position} x2={position}
-          y1="0" y2="100" vectorEffect="non-scaling-stroke" />;
-      })}
-      {lines.map(midi => {
-        const noteClass = pitchClass(midi);
-        const level = noteClass === tonic ? 'tonic' : scale.has(noteClass) ? 'scale' : 'chromatic';
-        return <line key={midi} className={`pitch-monitor-${level}`} x1="0" x2="100"
-          y1={y(midi)} y2={y(midi)} vectorEffect="non-scaling-stroke" />;
-      })}
-      <path d={path} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div className="pitch-monitor-field">
+      {spectrum && <SpectrumCanvas history={spectrum} right={right} center={center} />}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {Array.from({ length: Math.max(0, beatCount) }, (_, i) => {
+          const beat = firstBeat + i, position = x(beat * interval);
+          return <line className="pitch-monitor-beat" key={beat} x1={position} x2={position}
+            y1="0" y2="100" vectorEffect="non-scaling-stroke" />;
+        })}
+        {lines.map(midi => {
+          const noteClass = pitchClass(midi);
+          const level = noteClass === tonic ? 'tonic' : scale.has(noteClass) ? 'scale' : 'chromatic';
+          return <line key={midi} className={`pitch-monitor-${level}`} x1="0" x2="100"
+            y1={y(midi)} y2={y(midi)} vectorEffect="non-scaling-stroke" />;
+        })}
+        {showPitchLine && <>
+          {spectrum && <path className="pitch-monitor-trace-outline" d={path} vectorEffect="non-scaling-stroke" />}
+          <path d={path} vectorEffect="non-scaling-stroke" />
+        </>}
+      </svg>
+    </div>
   </div>;
 }
 
@@ -108,6 +127,18 @@ export default function PitchMonitorPage() {
   const takeUrl = useRef<string | null>(null);
   const pendingPaint = useRef(0);
   const audition = useRef(false);
+  const spectrumOn = useRef(appearance.showSpectrum);
+  const spectrum = useRef<PitchSpectrum | null>(null);
+
+  const resetSpectrum = () => {
+    spectrum.current?.dispose();
+    spectrum.current = null;
+  };
+  const changeAppearance = (next: MonitorAppearance) => {
+    spectrumOn.current = next.showSpectrum;
+    if (!next.showSpectrum) resetSpectrum();
+    setAppearance(next);
+  };
 
   const showLive = (now = performance.now()) => {
     const { frames, current } = live.current;
@@ -123,6 +154,7 @@ export default function PitchMonitorPage() {
     audition.current = false;
     cancelAnimationFrame(pendingPaint.current);
     capture.current?.abort();
+    spectrum.current?.dispose();
     if (takeUrl.current) URL.revokeObjectURL(takeUrl.current);
     session.release();
   }, [session]);
@@ -136,13 +168,15 @@ export default function PitchMonitorPage() {
     if (!pending.length) return;
     if (pending.source) appendRecordedFrames(pending, pending.source, pending.startTime + pending.length / pending.rate);
     if (takeUrl.current) URL.revokeObjectURL(takeUrl.current);
-    const url = URL.createObjectURL(waveFile(pending.pcm, pending.length, pending.rate));
+    const blob = waveFile(pending.pcm, pending.length, pending.rate);
+    const url = URL.createObjectURL(blob);
     takeUrl.current = url;
-    setTake({ url, frames: pending.frames, mode: pending.mode });
+    setTake({ url, blob, length: pending.length, rate: pending.rate, frames: pending.frames, mode: pending.mode });
   };
   const stopListening = () => {
     stopRecording();
     capture.current?.abort();
+    resetSpectrum();
     capture.current = null;
     cancelAnimationFrame(pendingPaint.current);
     pendingPaint.current = 0;
@@ -160,6 +194,7 @@ export default function PitchMonitorPage() {
     const controller = new AbortController();
     capture.current = controller;
     hold.current = false;
+    resetSpectrum();
     setHeld(false);
     follow.reset();
     live.current = { frames: [], current: empty };
@@ -189,6 +224,10 @@ export default function PitchMonitorPage() {
           pendingPaint.current = 0;
           if (!hold.current) showLive(now);
         });
+        if (spectrumOn.current && !hold.current) {
+          spectrum.current ??= createPitchSpectrum(rate, seconds);
+          spectrum.current.append(samples, Math.round(startTime * rate));
+        }
       }, () => {
         stopListening();
         setError('audioFailure');
@@ -223,6 +262,10 @@ export default function PitchMonitorPage() {
       center.current = follow.step({ center: center.current, span: semitones,
         frames, through: current.time, now, reducedMotion: motion.matches });
       setView({ frames, current, center: center.current });
+      if (spectrumOn.current) {
+        spectrum.current ??= createPitchSpectrum(take.rate, seconds);
+        spectrum.current.atPlayback(take, current.time);
+      }
       id = requestAnimationFrame(draw);
     };
     id = requestAnimationFrame(draw);
@@ -258,10 +301,13 @@ export default function PitchMonitorPage() {
   const minor = key >= 15;
   const tonic = pitchClass(signature * 7 + (minor ? 9 : 0));
   const keyName = t(minor ? 'pitchMonitor.minorKey' : 'pitchMonitor.majorKey', { note: (minor ? minorKeys : majorKeys)[key % 15] });
-  const note = view.current.midi !== null && (status === 'live' || held || playing) ? Math.round(view.current.midi) : null;
+  const note = appearance.showPitchLine && view.current.midi !== null && (status === 'live' || held || playing) ? Math.round(view.current.midi) : null;
   const cents = note === null ? 0 : ((view.current.midi ?? note) - note) * 100;
+  const plotLabel = t(appearance.showSpectrum
+    ? appearance.showPitchLine ? 'pitchMonitor.combinedGraph' : 'pitchMonitor.spectrumGraph' : 'pitchMonitor.graph');
   return <PitchMonitorShell theme={theme} colors={monitorColors(appearance)}>
-    <PitchPlot {...view} signature={signature} tonic={tonic} beatBpm={showBeats ? bpm : undefined} label={t('pitchMonitor.graph')} />
+    <PitchPlot {...view} signature={signature} tonic={tonic} beatBpm={showBeats ? bpm : undefined} label={plotLabel}
+      showPitchLine={appearance.showPitchLine} spectrum={appearance.showSpectrum ? spectrum : undefined} />
     <div className="pitch-monitor-top">
       <label className="pitch-monitor-action pitch-monitor-key">
         <span aria-hidden="true">{keyName}</span>
@@ -283,7 +329,8 @@ export default function PitchMonitorPage() {
           hold.current = !hold.current;
           follow.reset();
           setHeld(hold.current);
-          if (!hold.current) showLive();
+          if (hold.current) spectrum.current?.pause();
+          else showLive();
         }}>{t('pitchMonitor.hold')}</button>
     </div>
     {(status === 'starting' || error) && <div className="pitch-monitor-message">
@@ -310,7 +357,7 @@ export default function PitchMonitorPage() {
           {playing ? <Square size={17} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}
         </button>}
       </div>
-      <MonitorAppearanceSettings value={appearance} onChange={setAppearance} theme={theme}
+      <MonitorAppearanceSettings value={appearance} onChange={changeAppearance} theme={theme}
         pitchMode={playing && take ? take.mode : mode} pitchModeDisabled={recording || playing || held}
         onPitchModeChange={next => { follow.reset(); liveMode.current = next; setMode(next); }} />
     </div>

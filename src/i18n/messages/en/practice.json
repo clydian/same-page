@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Pitch monitor",
     "hold": "Hold",
+    "display": "Display",
+    "pitchLine": "Pitch line",
+    "spectrum": "Spectrum",
+    "keepLayer": "Keep at least one layer visible.",
+    "spectrumGraph": "Live spectrogram",
+    "combinedGraph": "Live pitch and spectrum",
     "graph": "Live pitch trace",
     "key": "Key",
     "major": "Major",
