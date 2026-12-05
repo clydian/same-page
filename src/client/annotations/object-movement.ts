@@ -6,6 +6,7 @@ type PointerSample = { pointerId: number; clientX: number; clientY: number };
 type Bounds = { width: number; height: number };
 type DeleteBounds = Bounds & { left: number; top: number };
 type ObjectTarget = { id: string; layerId: string; payload: AnnotationPayload };
+type Note = Pick<LocalAnnotationRecord, "id" | "layerId" | "payload" | "deleted">;
 const OBJECT_DRAG_THRESHOLD_PX = 6;
 
 interface ObjectTransformState {
@@ -24,7 +25,7 @@ interface ObjectTransformState {
 }
 
 interface MovementSnapshot {
-  annotations: LocalAnnotationRecord[];
+  annotations: Note[];
   preview: { id: string; payload: AnnotationPayload } | null;
   transforming: boolean;
   deleteActive: boolean;
@@ -34,8 +35,8 @@ interface MovementSnapshot {
 // remains the only writer and history owner; no DOM or React state lives here.
 export class ObjectMovement {
   private active: ObjectTransformState | null = null;
-  private released = new Map<string, { payload: AnnotationPayload | null; revision: number }>();
-  private annotations: LocalAnnotationRecord[] = [];
+  private released = new Map<string, { layerId: string; payload: AnnotationPayload | null; revision: number }>();
+  private annotations: Note[] = [];
   private deleteActive = false;
   private listeners = new Set<() => void>();
   private unsubscribeEditor: (() => void) | undefined;
@@ -61,7 +62,7 @@ export class ObjectMovement {
 
   // Called after a local query update. A query may skip a whole drag
   // position, so the editor's newer committed intent takes precedence.
-  reconcile(annotations: LocalAnnotationRecord[]) {
+  reconcile(annotations: Note[]) {
     this.annotations = annotations;
     this.publish();
   }
@@ -164,28 +165,28 @@ export class ObjectMovement {
     this.publish();
   }
 
-  // Property changes share the movement handoff: a local query may lag the
-  // write or skip a revision, but must never flash old styles over newer undo.
+  // Creations, moves and property changes are visible while the local query
+  // catches up, including when it skips a revision after undo.
   persist(target: { id: string; layerId: string; payload: AnnotationPayload | null; deleted?: boolean }) {
     if (!this.editor) return Promise.resolve(false);
-    this.released.set(target.id, { payload: target.payload, revision: this.editor.getEditRevision() });
+    this.released.set(target.id, { layerId: target.layerId, payload: target.payload, revision: this.editor.getEditRevision() });
     const saved = this.editor.persist(target);
     this.publish();
     return saved;
   }
 
   private publish() {
-    const projected = new Map<string, AnnotationPayload | null>();
+    const projected = new Map(this.annotations.map(note => [note.id, note]));
     for (const [id, released] of this.released) {
       const committed = this.editor?.getCommittedObject(id);
       const payload = committed && committed.revision > released.revision ? committed.input.payload : released.payload;
-      const record = this.annotations.find(annotation => annotation.id === id);
+      const record = projected.get(id);
       const acknowledged = payload === null ? !record || record.deleted : JSON.stringify(record?.payload) === JSON.stringify(payload);
       if (acknowledged) this.released.delete(id);
-      else projected.set(id, payload);
+      else projected.set(id, { id, layerId: released.layerId, payload, deleted: payload === null });
     }
     this.snapshot = {
-      annotations: this.annotations.map(annotation => projected.has(annotation.id) ? { ...annotation, payload: projected.get(annotation.id) ?? null } : annotation),
+      annotations: [...projected.values()],
       preview: this.active?.moved ? { id: this.active.id, payload: this.active.preview } : null,
       transforming: this.active?.moved ?? false,
       deleteActive: this.deleteActive,

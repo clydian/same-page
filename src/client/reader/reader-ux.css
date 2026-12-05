@@ -436,9 +436,11 @@
 .annotation-composer-instruction { margin-left: 8px; color: var(--ui-muted, #64736a); }
 .annotation-composer-styles { background: rgb(var(--ui-surface-rgb, 253 253 250) / 96%); backdrop-filter: blur(16px); }
 .annotation-composer-layer { color: var(--ui-muted, #768178); font-size: 11px; font-weight: 400; }
-.annotation-text-move { top: calc(100% + 4px); width: 44px; height: 44px; border: 0; background: transparent; box-shadow: none; isolation: isolate; }
-.annotation-text-move::before { content: ""; position: absolute; z-index: -1; inset: 10px 4px; border: 1px solid var(--ui-line, #cedbd2); border-radius: 8px; background: var(--ui-surface, #fafcf9); box-shadow: 0 2px 6px #10201712; }
-.annotation-text-move:active { background: transparent; }
+.annotation-move-handle { top: calc(100% + 4px); width: 44px; height: 44px; border: 0; background: transparent; box-shadow: none; isolation: isolate; }
+.annotation-move-handle::before { content: ""; position: absolute; z-index: -1; inset: 10px 4px; border: 1px solid var(--ui-line, #cedbd2); border-radius: 8px; background: var(--ui-surface, #fafcf9); box-shadow: 0 2px 6px #10201712; }
+.annotation-move-handle:active { background: transparent; }
+.annotation-shape-selection { position: absolute; pointer-events: none; }
+.annotation-shape-move:not(:disabled) { pointer-events: auto; }
 .annotation-object-properties button:focus-visible, .annotation-alignment-button:focus-visible, .annotation-composer-size button:focus-visible, .annotation-text-composer button:focus-visible { outline: 2px solid var(--ui-accent, #4b7865); outline-offset: 2px; }
 @media (max-width: 540px) {
   .annotation-object-properties { width: 340px; max-width: calc(100vw - 24px); box-sizing: border-box; }

@@ -357,7 +357,7 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
         {textEditor ? (
           <div className="annotation-text-anchor" ref={anchorRef} style={{ fontSize: editorFontSize, color: displayColor ?? color }}>
           <span ref={measureRef} className="annotation-text-measure" aria-hidden="true">{editorText || "\u200b"}{editorText.endsWith("\n") ? "\u200b" : ""}</span>
-          <button className="annotation-text-move" aria-label={t("moveText")} type="button" disabled={textSaving || finishing}
+          <button className="annotation-move-handle" aria-label={t("moveText")} type="button" disabled={textSaving || finishing}
             onPointerDown={event => {
               event.preventDefault();
               if (dragging.current) return;

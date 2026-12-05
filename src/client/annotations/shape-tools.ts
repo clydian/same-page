@@ -11,22 +11,36 @@ export function isShapeTool(tool: string): tool is ShapeTool {
 
 type Ink = Extract<AnnotationPayload, { kind: "ink" }>;
 type Point = Pick<Ink["points"][number], "x" | "y">;
+export type ShapePayload = Ink | Extract<AnnotationPayload, { kind: "shape" }>;
+export type ShapeGesture = { tool: ShapeTool; start: Point; ratio: number; style: Pick<Ink, "color" | "pageNumber" | "strokeWidth"> };
 
-// Work in units of page width so a rotated page doesn't stretch the arrowhead
-// or the breath mark. Store one continuous centerline in the existing ink format.
+function dragBounds(a: Point, b: Point) {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+}
+
+export function shapePayload({ tool, start, ratio, style }: ShapeGesture, end: Point): ShapePayload | null {
+  if (tool === "rectangle" || tool === "ellipse") {
+    const bounds = dragBounds(start, end);
+    return bounds.width && bounds.height ? { ...style, kind: "shape", shape: tool, ...bounds } : null;
+  }
+  const points = symbolPoints(tool, start, end, ratio);
+  return points.length ? { ...style, kind: "ink", points, brush: "pen", nib: "round", pressureMode: "uniform" } : null;
+}
+
+export function shapeBounds(payload: ShapePayload) {
+  if (payload.kind === "shape") return payload;
+  const xs = payload.points.map(point => point.x);
+  const ys = payload.points.map(point => point.y);
+  return dragBounds({ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) });
+}
+
+// Use page-width units for stroke geometry and store the centerline as ink.
 export function symbolPoints(tool: SymbolTool, start: Point, end: Point, ratio: number): Ink["points"] {
   const a = { x: start.x, y: start.y / ratio };
   const b = { x: end.x, y: end.y / ratio };
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const height = 1 / ratio;
-  if (tool === "breath") {
-    if (length > .012) return [];
-    const x = clamp(a.x, .012, 1 - .012);
-    const half = Math.min(.009, height / 2);
-    const y = clamp(a.y, half, height - half);
-    return sample([{ x: x - .012, y: y - half }, { x, y: y + half }, { x: x + .012, y: y - half }], ratio);
-  }
-  if (length < .006) return [];
+  const bounds = dragBounds(a, b);
+  const length = Math.hypot(bounds.width, bounds.height);
+  if (tool !== "breath" && length < .006) return [];
   if (tool === "line") return sample([a, b], ratio);
   if (tool === "arrow") {
     const dx = (b.x - a.x) / length, dy = (b.y - a.y) / length;
@@ -35,21 +49,29 @@ export function symbolPoints(tool: SymbolTool, start: Point, end: Point, ratio: 
     const wing = (sign: number) => ({ x: back.x - dy * size * .55 * sign, y: back.y + dx * size * .55 * sign });
     return sample([a, b, wing(1), b, wing(-1)], ratio);
   }
+  const hairpin = tool === "crescendo" || tool === "decrescendo";
+  if (hairpin && bounds.width < .006) return [];
+  const width = Math.max(tool === "breath" ? .024 : .006, bounds.width);
+  const minimumHeight = tool === "slur" ? Math.min(.035, width * .14) : .018;
+  const dragHeight = hairpin ? Math.min(.12, bounds.height) : bounds.height;
+  const height = Math.min(1 / ratio, Math.max(minimumHeight, dragHeight));
+  const left = clamp(bounds.x + (bounds.width - width) / 2, 0, 1 - width);
+  const top = clamp(bounds.y + (bounds.height - height) / 2, 0, 1 / ratio - height);
+  const right = left + width;
+  const bottom = top + height;
+
   if (tool === "slur") {
-    const rise = Math.min(.035, length * .14, (a.y + b.y) / 4);
-    const arc = Array.from({ length: 33 }, (_, i) => {
+    return sample(Array.from({ length: 33 }, (_, i) => {
       const t = i / 32;
-      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - 4 * t * (1 - t) * rise };
-    });
-    return sample(arc, ratio);
+      return { x: left + width * t, y: bottom - 4 * t * (1 - t) * height };
+    }), ratio);
   }
-  const [left, right] = a.x <= b.x ? [a, b] : [b, a];
-  if (right.x - left.x < .006) return [];
+  if (tool === "breath") {
+    return sample([{ x: left, y: top }, { x: left + width / 2, y: bottom }, { x: right, y: top }], ratio);
+  }
   const tip = tool === "crescendo" ? left : right;
   const opening = tool === "crescendo" ? right : left;
-  const half = Math.min(.06, height / 2, Math.max(.009, Math.abs(b.y - a.y) / 2));
-  const y = clamp((a.y + b.y) / 2, half, height - half);
-  return sample([{ x: opening.x, y: y - half }, { x: tip.x, y }, { x: opening.x, y: y + half }], ratio);
+  return sample([{ x: opening, y: top }, { x: tip, y: top + height / 2 }, { x: opening, y: bottom }], ratio);
 }
 
 function sample(vertices: Point[], ratio: number): Point[] {
