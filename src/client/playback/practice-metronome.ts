@@ -1,4 +1,5 @@
 import { midi } from '@coderline/alphatab';
+import { schedulePracticeClick } from './click-audio';
 import { exportPracticeAudio, loadPracticeSoundFont } from './practice-soundfont';
 
 export type BeatAccent = 0 | 1 | 2;
@@ -42,12 +43,7 @@ export async function loadPracticeClicks(context: AudioContext) {
   });
 }
 
-export function schedulePracticeClick(context: AudioContext, buffer: AudioBuffer, time: number, output: AudioNode = context.destination) {
-  const pulse = context.createBufferSource();
-  pulse.buffer = buffer;
-  pulse.connect(output);
-  pulse.start(time);
-}
+export { schedulePracticeClick } from './click-audio';
 
 export function schedulePracticeClicks(context: AudioContext, buffers: AudioBuffer[], start: number, clicks: PracticeClick[],
   output: AudioNode = context.destination, { skipExpired = false } = {}) {

@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "メトロノーム再生",
+    "start": "開始",
+    "stop": "停止",
+    "slower": "1 BPM 遅くする",
+    "faster": "1 BPM 速くする",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "クリック音を再生できません。もう一度「開始」を押してください。",
+    "meter": "拍子",
+    "custom": "カスタム拍子",
+    "numerator": "分子",
+    "denominator": "分母",
+    "grouping": "グループ分け",
+    "applyMeter": "拍子を適用",
+    "subdivision": "拍の分割",
+    "subdivisions": {
+      "off": "オフ",
+      "binary": "2 分割",
+      "triplet": "3 分割",
+      "compound": "1 拍を 3 分割",
+      "written": "楽譜どおり"
+    },
+    "units": {
+      "half": "2 分音符",
+      "quarter": "4 分音符",
+      "eighth": "8 分音符",
+      "sixteenth": "16 分音符",
+      "dottedQuarter": "付点 4 分音符",
+      "dottedEighth": "付点 8 分音符"
+    },
+    "tapTitle": "タップテンポ",
+    "tapHint": "拍に合わせてタップ",
+    "tapHintUnit": "{unit}ごとにタップ",
+    "tap": "タップ",
+    "applyTempo": "テンポを適用",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "最近のタップ間隔（ミリ秒）、古い順：{intervals}"
+  },
   "practiceScores": "練習用楽譜",
   "offlineAvailable": "オフライン用に準備済みの練習用楽譜をここから開けます。",
   "listUnavailable": "練習用楽譜を読み込めません。",

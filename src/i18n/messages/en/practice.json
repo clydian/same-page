@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "Metronome playback",
+    "start": "Start",
+    "stop": "Stop",
+    "slower": "Decrease by 1 BPM",
+    "faster": "Increase by 1 BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Couldn’t play the click. Press Start to try again.",
+    "meter": "Time signature",
+    "custom": "Custom time signature",
+    "numerator": "Numerator",
+    "denominator": "Denominator",
+    "grouping": "Grouping",
+    "applyMeter": "Apply time signature",
+    "subdivision": "Subdivision",
+    "subdivisions": {
+      "off": "Off",
+      "binary": "Duples",
+      "triplet": "Triplets",
+      "compound": "Three per beat",
+      "written": "Written notes"
+    },
+    "units": {
+      "half": "half note",
+      "quarter": "quarter note",
+      "eighth": "eighth note",
+      "sixteenth": "sixteenth note",
+      "dottedQuarter": "dotted quarter note",
+      "dottedEighth": "dotted eighth note"
+    },
+    "tapTitle": "Tap tempo",
+    "tapHint": "Tap along to the beat",
+    "tapHintUnit": "Tap once per {unit}",
+    "tap": "Tap",
+    "applyTempo": "Apply tempo",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "Recent tap intervals in milliseconds, oldest first: {intervals}"
+  },
   "practiceScores": "Practice scores",
   "offlineAvailable": "Practice scores prepared for offline use can be opened here.",
   "listUnavailable": "Practice scores are temporarily unavailable.",

@@ -22,13 +22,15 @@ export function RouteContent({ children, showHeader = true }: { children: ReactN
 function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
   if (!failed && drive && pathname === `/choirs/${drive}`) return <DrivePage choirId={drive} />;
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
-  const title = tab ? t(tab)
+  const metronome = /\/tools\/metronome\/?$/.test(pathname);
+  const title = metronome ? practice("metronome")
+    : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
     : pathname.endsWith("/preferences") ? t("readingPreferences")
@@ -47,8 +49,10 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === "/drives";
+  const backTo = metronome ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
+    : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   return <div className="app-page">
-    {!home && !tab && showHeader && <TaskHeader title={title} backTo={drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives"} />}
+    {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
     <main className={`page-shell${home ? "" : " settings-page settings-ux"}`}>
     {home && <><AppHeader /><h1>{title}</h1></>}
     {tab && <h1 className="visually-hidden">{title}</h1>}

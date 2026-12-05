@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "메트로놈 재생",
+    "start": "시작",
+    "stop": "정지",
+    "slower": "1 BPM 느리게",
+    "faster": "1 BPM 빠르게",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "클릭음을 재생할 수 없습니다. 시작을 다시 누르세요.",
+    "meter": "박자표",
+    "custom": "사용자 지정 박자표",
+    "numerator": "분자",
+    "denominator": "분모",
+    "grouping": "박자 묶음",
+    "applyMeter": "박자표 적용",
+    "subdivision": "박 나누기",
+    "subdivisions": {
+      "off": "끄기",
+      "binary": "2등분",
+      "triplet": "3등분",
+      "compound": "한 박을 3등분",
+      "written": "악보대로"
+    },
+    "units": {
+      "half": "2분음표",
+      "quarter": "4분음표",
+      "eighth": "8분음표",
+      "sixteenth": "16분음표",
+      "dottedQuarter": "점4분음표",
+      "dottedEighth": "점8분음표"
+    },
+    "tapTitle": "탭 템포",
+    "tapHint": "박자에 맞춰 탭하세요",
+    "tapHintUnit": "{unit}마다 한 번씩 탭하세요",
+    "tap": "탭",
+    "applyTempo": "템포 적용",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "최근 탭 간격(밀리초), 오래된 순서: {intervals}"
+  },
   "practiceScores": "연습 악보",
   "offlineAvailable": "오프라인 사용을 위해 준비된 연습 악보를 여기서 열 수 있습니다.",
   "listUnavailable": "연습 악보를 일시적으로 불러올 수 없습니다.",

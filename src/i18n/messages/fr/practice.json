@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "Lecture du métronome",
+    "start": "Démarrer",
+    "stop": "Arrêter",
+    "slower": "Ralentir de 1 BPM",
+    "faster": "Accélérer de 1 BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Impossible de jouer le clic. Appuyez de nouveau sur Démarrer.",
+    "meter": "Mesure",
+    "custom": "Mesure personnalisée",
+    "numerator": "Numérateur",
+    "denominator": "Dénominateur",
+    "grouping": "Groupement",
+    "applyMeter": "Appliquer la mesure",
+    "subdivision": "Subdivision",
+    "subdivisions": {
+      "off": "Aucune",
+      "binary": "Binaire",
+      "triplet": "Triolets",
+      "compound": "Trois par temps",
+      "written": "Notes écrites"
+    },
+    "units": {
+      "half": "blanche",
+      "quarter": "noire",
+      "eighth": "croche",
+      "sixteenth": "double croche",
+      "dottedQuarter": "noire pointée",
+      "dottedEighth": "croche pointée"
+    },
+    "tapTitle": "Mesurer le tempo",
+    "tapHint": "Tapez en rythme",
+    "tapHintUnit": "Tapez une fois par {unit}",
+    "tap": "Taper",
+    "applyTempo": "Appliquer le tempo",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "Intervalles récents en millisecondes, du plus ancien au plus récent : {intervals}"
+  },
   "practiceScores": "Partitions de répétition",
   "offlineAvailable": "Vous pouvez ouvrir ici les partitions préparées pour un usage hors connexion.",
   "listUnavailable": "Les partitions de répétition sont temporairement indisponibles.",

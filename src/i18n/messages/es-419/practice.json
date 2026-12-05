@@ -1,4 +1,43 @@
 {
+  "standaloneMetronome": {
+    "playback": "Reproducción del metrónomo",
+    "start": "Iniciar",
+    "stop": "Detener",
+    "slower": "Bajar 1 BPM",
+    "faster": "Subir 1 BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "No se pudo reproducir el pulso. Presiona Iniciar para volver a intentar.",
+    "meter": "Compás",
+    "custom": "Compás personalizado",
+    "numerator": "Numerador",
+    "denominator": "Denominador",
+    "grouping": "Agrupación",
+    "applyMeter": "Aplicar compás",
+    "subdivision": "Subdivisión",
+    "subdivisions": {
+      "off": "Desactivada",
+      "binary": "Binaria",
+      "triplet": "Tresillos",
+      "compound": "Tres por pulso",
+      "written": "Según la partitura"
+    },
+    "units": {
+      "half": "blanca",
+      "quarter": "negra",
+      "eighth": "corchea",
+      "sixteenth": "semicorchea",
+      "dottedQuarter": "negra con puntillo",
+      "dottedEighth": "corchea con puntillo"
+    },
+    "tapTitle": "Medir tempo",
+    "tapHint": "Toca al ritmo del pulso",
+    "tapHintUnit": "Un toque por cada {unit}",
+    "tap": "Tocar",
+    "applyTempo": "Aplicar tempo",
+    "tapBpm": "{bpm} BPM",
+    "tapMillis": "{ms} ms",
+    "intervalChart": "Intervalos recientes en milisegundos, del más antiguo al más nuevo: {intervals}"
+  },
   "practiceScores": "Partituras de práctica",
   "offlineAvailable": "Puedes abrir aquí las partituras preparadas para usarse sin conexión.",
   "listUnavailable": "Por el momento no se pueden cargar las partituras de práctica.",
