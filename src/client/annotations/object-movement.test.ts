@@ -149,3 +149,19 @@ it("hands projection back to the query after acknowledgement and can explicitly 
   expect(displayed()).toMatchObject({ x: expect.closeTo(.8) });
   write.mockRestore();
 });
+
+it("moves a newly created shape before its first query result and keeps the creation undoable", async () => {
+  const payload = { kind: "shape", shape: "rectangle", pageNumber: 1, x: .2, y: .3, width: .1, height: .1, strokeWidth: .003 } as const;
+  const created = movement.persist({ id: "new", layerId: "personal", payload });
+  const note = () => movement.getSnapshot().annotations.find(note => note.id === "new" && !note.deleted);
+  expect(note()?.payload).toEqual(payload);
+  movement.begin(pointer(1, 20, 30), { ...note()!, payload });
+  movement.move(pointer(1, 40, 50), bounds);
+  movement.release(1);
+  expect(note()?.payload).toMatchObject({ x: .4, y: .5 });
+  expect(await created).toBe(true);
+  expect(await editor.undo("personal")).toBe(true);
+  expect(note()?.payload).toEqual(payload);
+  expect(await editor.undo("personal")).toBe(true);
+  expect(note()).toBeUndefined();
+});

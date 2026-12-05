@@ -9,7 +9,7 @@ import type { ApplicationIdentity } from "../auth/application-identity";
 import { type FormEvent, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Button, Form, Heading, Input, Label, Modal, ModalOverlay, TextField } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
-import { useExitLayer } from "../navigation/navigation-context";
+import { useAppNavigation, useExitLayer } from "../navigation/navigation-context";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { ChoirSummary } from "../../shared/choirs";
 import { JoinCodeField } from "../components/join-code-field";
@@ -22,7 +22,7 @@ type JoinStep = { kind: "invite" } | { kind: "display-name"; choir: ChoirSummary
 // Keep the controller mounted when closed so admission can unregister its
 // dialog before navigating; cancellation still owns pending entry cleanup.
 type JoinDriveProps = {
-  open: boolean; onClose(): void; onBack?(): void; identity: ApplicationIdentity; invitation?: ReturnType<typeof readInviteLink>;
+  open: boolean; onClose(): void; onBack?(): void; identity: ApplicationIdentity; replaceEntry?: boolean; invitation?: ReturnType<typeof readInviteLink>;
 };
 
 export function JoinDriveDialog(props: JoinDriveProps) {
@@ -34,10 +34,11 @@ export function JoinDrivePanel(props: Omit<JoinDriveProps, "open" | "onBack"> & 
   return <JoinDriveFlow {...props} open inline />;
 }
 
-function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inline = false, focused = false }: JoinDriveProps & { inline?: boolean; focused?: boolean }) {
+function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inline = false, focused = false, replaceEntry = false }: JoinDriveProps & { inline?: boolean; focused?: boolean }) {
   const t = useMessages("entry");
   const viewportRef = useInputVisibility(inline ? "page" : "overlay");
   const navigate = useNavigate();
+  const { replaceRoot } = useAppNavigation();
   const location = useLocation();
   const { session } = identity;
   const userId = session.data?.user.id;
@@ -55,12 +56,14 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
   const [clearingGuestSession, setClearingGuestSession] = useState(false);
   const [joinMessage, setJoinMessage] = useState<string | null>(null);
   const [entryDestination, setEntryDestination] = useState<string | null>(null);
+  const openDrive = useEffectEvent((path: string) => {
+    if (replaceEntry) replaceRoot(path);
+    else void navigate(path, { replace: inline });
+  });
   // Let the dialog unregister its exit guard before completing admission.
   useEffect(() => {
-    if (entryDestination) {
-      void navigate(entryDestination, { replace: inline });
-    }
-  }, [entryDestination, navigate, inline]);
+    if (entryDestination) openDrive(entryDestination);
+  }, [entryDestination]);
 
   const resetJoinFlow = () => {
     setJoinStep({ kind: "invite" });

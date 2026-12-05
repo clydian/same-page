@@ -58,7 +58,7 @@ export default function MaterialsPage() {
       choirId={choirId} folderId={folderId} choirName={choirName} userId={authenticatedUserId}
       capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />;
   }
-  return <DrivePage choirId={choirId} header={<DriveHeader choirId={choirId} choirName={choirName}
+  return <DrivePage choirId={choirId} insideFiles header={<DriveHeader choirId={choirId} choirName={choirName}
     loading search="" onSearch={() => {}} showMaterials section="materials" />}>
     <main className="page-shell file-library">
       {loading && online ? <LoadingStatus>{t("materials.loading")}</LoadingStatus> :
@@ -170,7 +170,7 @@ function MaterialsView({ choirId, folderId, choirName, userId, capabilities, sco
   const currentFolder = directory?.ancestors.at(-1);
   const shownItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   const available = loadIssue !== 403 && loadIssue !== 404;
-  return <DrivePage choirId={choirId} header={<DriveHeader choirId={choirId} choirName={choirName}
+  return <DrivePage choirId={choirId} insideFiles header={<DriveHeader choirId={choirId} choirName={choirName}
     search={search} onSearch={setSearch} showMaterials section="materials" />}>
     <main className="page-shell file-library materials-library">
       {folderId && <div className="material-folder-header">

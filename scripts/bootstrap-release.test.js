@@ -13,11 +13,12 @@ const env = () => ({ GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REPOSITORY: 
 const release = (id, runId) => ({ sha: id, runId, attempt: 1, artifactId: runId + 1000, size: 3, digest: hash("zip") });
 const plan = () => ({ version: 1, repository: "clydian/same-page", source: release(sha, 100), legacy: release(old, 200) });
 function evidence(id = sha, runId = 100, bridge = true) {
-  const names = ["scope", "checks", "backend", "build", "platform", "verify", "visual (1)", "visual (2)", "visual (3)", "visual (4)", "smoke (1)", "smoke (2)", "smoke (3)", "deploy"];
+  const names = ["scope", "checks", "backend", "build", "platform", "verify", "visual (1)", "visual (2)", "smoke (1)", "smoke (2)", "smoke (3)", "deploy",
+    ...(bridge ? ["smoke (4)"] : ["visual (3)", "visual (4)"])];
   const repo = { full_name: "clydian/same-page", id: 1351049987 };
   return {
     run: { id: runId, repository: repo, head_repository: repo, run_attempt: 1, workflow_id: 345732692, path: ".github/workflows/ci.yml", event: "push", head_branch: "main", head_sha: id, status: "completed", conclusion: "success" },
-    jobs: { total_count: 14, jobs: names.map(name => ({ name, run_id: runId, head_sha: id, status: "completed", conclusion: bridge && name === "deploy" ? "skipped" : "success" })) },
+    jobs: { total_count: names.length, jobs: names.map(name => ({ name, run_id: runId, head_sha: id, status: "completed", conclusion: bridge && name === "deploy" ? "skipped" : "success" })) },
     artifact: { id: runId + 1000, name: `release-${id}`, expired: false, expires_at: "2100-01-01T00:00:00Z", size_in_bytes: 3, digest: `sha256:${hash("zip")}`, workflow_run: { id: runId, repository_id: repo.id, head_repository_id: repo.id, head_branch: "main", head_sha: id } },
   };
 }
@@ -39,11 +40,18 @@ it("requires the complete successful first bridge CI and deployed legacy CI", ()
   expect(validateCiEvidence(evidence(), { sha, runId: 100, bridge: true })).toEqual(plan().source);
   const legacy = evidence(old, 200, false); legacy.jobs.jobs.find(job => job.name === "backend").conclusion = "skipped";
   expect(validateCiEvidence(legacy, { sha: old, runId: 200, bridge: false })).toEqual(plan().legacy);
+  const missingShard = evidence();
+  missingShard.jobs.jobs = missingShard.jobs.jobs.filter(job => job.name !== "smoke (4)");
+  missingShard.jobs.total_count--;
+  expect(() => validateCiEvidence(missingShard, { sha, runId: 100, bridge: true })).toThrow();
+  const skippedShard = evidence();
+  skippedShard.jobs.jobs.find(job => job.name === "smoke (4)").conclusion = "skipped";
+  expect(() => validateCiEvidence(skippedShard, { sha, runId: 100, bridge: true })).toThrow(/smoke \(4\)/);
   for (const [key, value] of Object.entries({ id: 999, run_attempt: 2, workflow_id: 999, event: "pull_request", head_branch: "branch", status: "in_progress", conclusion: "failure", repository: {}, head_repository: {} })) {
     const data = evidence(); data.run[key] = value;
     expect(() => validateCiEvidence(data, { sha, runId: 100, bridge: true })).toThrow();
   }
-  for (const mutation of [data => data.jobs.jobs.pop(), data => data.jobs.jobs[0].name = "checks", data => data.jobs.jobs[0].conclusion = "skipped", data => data.jobs.jobs[0].head_sha = old, data => data.jobs.jobs.at(-1).conclusion = "success", data => data.artifact.expired = true, data => data.artifact.digest = "unsealed", data => data.artifact.workflow_run.head_sha = old]) {
+  for (const mutation of [data => data.jobs.jobs.pop(), data => data.jobs.jobs[0].name = "checks", data => data.jobs.jobs[0].conclusion = "skipped", data => data.jobs.jobs[0].head_sha = old, data => data.jobs.jobs.find(job => job.name === "deploy").conclusion = "success", data => data.artifact.expired = true, data => data.artifact.digest = "unsealed", data => data.artifact.workflow_run.head_sha = old]) {
     const data = evidence(); mutation(data);
     expect(() => validateCiEvidence(data, { sha, runId: 100, bridge: true })).toThrow();
   }

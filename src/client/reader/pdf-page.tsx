@@ -93,13 +93,15 @@ export function PdfPageCanvas({
   }, [document, pageNumber, width, renderMode, renderPriority, pixelLimit]);
 
   useLayoutEffect(() => {
+    // A resize redraws into the back buffer while the current bitmap stays
+    // visible. Keep that page ready for a turn until its bitmap is invalidated.
     const lease = onRenderStart?.(pageNumber) ?? null;
     renderLease.current = lease;
     return () => {
       if (renderLease.current === lease) renderLease.current = null;
       lease?.cancel();
     };
-  }, [document, onRenderStart, pageNumber, width]);
+  }, [document, onRenderStart, pageNumber, attempt]);
 
   useLayoutEffect(() => {
     if (visibleCanvas === null) return;

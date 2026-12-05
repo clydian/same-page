@@ -29,7 +29,7 @@ export function selectBrowserTests({ suite, group = "all", shard = "1/1", entrie
 }
 
 // Rounded CI file costs (seconds), refreshed for the heavy core files from
-// run 43882380232. Core smoke uses three shards to retain six-minute deadlines;
+// run 43882380232. Core smoke is sharded to retain six-minute deadlines;
 // filename round-robin and unmeasured default costs can overload one shard.
 // Practice timings refreshed from run 47510122138 and the standalone smoke.
 const smokeCosts = {
