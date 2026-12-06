@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "音高仪",
     "hold": "定格",
+    "display": "显示",
+    "pitchLine": "音高线",
+    "spectrum": "频谱",
+    "keepLayer": "至少显示一项。",
+    "spectrumGraph": "实时频谱",
+    "combinedGraph": "实时音高与频谱",
     "graph": "实时音高轨迹",
     "key": "调性",
     "major": "大调",

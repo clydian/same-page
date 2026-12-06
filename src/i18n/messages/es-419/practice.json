@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Monitor de tono",
     "hold": "Congelar",
+    "display": "Visualización",
+    "pitchLine": "Línea de tono",
+    "spectrum": "Espectro",
+    "keepLayer": "Mantén visible al menos una capa.",
+    "spectrumGraph": "Espectrograma en vivo",
+    "combinedGraph": "Tono y espectro en vivo",
     "graph": "Curva de tono en vivo",
     "key": "Tonalidad",
     "major": "Mayor",

@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { chromium, expect } from '@playwright/test';
+import { practiceWave } from '../visual-report/practice-fixture.mjs';
+import { startStorageFixture } from './storage-fixture.mjs';
+
+test('pitch monitor shares its live and recorded microphone signal with optional spectrum layers', { timeout: 45_000 }, async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'pitch-monitor-spectrum-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const tone = join(directory, 'microphone.wav');
+  await writeFile(tone, practiceWave());
+  const fixture = await startStorageFixture({ authenticated: false, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await chromium.launch({
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
+  });
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', permissions: ['microphone'] });
+  await context.addInitScript(() => {
+    const probe = window.spectrumProbe = { columns: 0, tracks: [] };
+    const putImageData = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function (image, ...args) {
+      if (image.width === 1 && image.height > 100) probe.columns++;
+      return putImageData.call(this, image, ...args);
+    };
+    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      const stream = await getUserMedia(constraints);
+      probe.tracks.push(...stream.getAudioTracks());
+      return stream;
+    };
+  });
+  const page = await context.newPage();
+  await page.goto(`${fixture.origin}/tools/pitch-monitor`);
+  const button = name => page.getByRole('button', { name, exact: true });
+  const hold = button('定格');
+  const appearance = page.locator('.pitch-monitor-appearance-button');
+  const pitchLine = page.getByRole('switch', { name: '音高线' });
+  const spectrum = page.getByRole('switch', { name: '频谱' });
+  const canvas = page.locator('.pitch-monitor-spectrum');
+  const trace = page.locator('.pitch-monitor-plot path:not(.pitch-monitor-trace-outline)');
+  const columnCount = () => page.evaluate(() => window.spectrumProbe.columns);
+  const hasSpectrum = () => canvas.evaluate(surface =>
+    surface.getContext('2d').getImageData(0, 0, surface.width, surface.height).data.some((value, index) => index % 4 === 3 && value > 32));
+  const snapshot = () => canvas.evaluate(surface => surface.toDataURL());
+  const closeAppearance = () => page.keyboard.press('Escape');
+
+  await expect(hold).toBeEnabled();
+  await expect(trace).toHaveAttribute('d', /M/);
+  await expect(canvas).toHaveCount(0);
+  assert.equal(await columnCount(), 0);
+
+  await appearance.click();
+  await expect(pitchLine).toBeChecked();
+  await expect(pitchLine).toBeDisabled();
+  await expect(spectrum).not.toBeChecked();
+  await spectrum.focus();
+  await page.keyboard.press('Space');
+  await expect(spectrum).toBeChecked();
+  await expect(pitchLine).toBeEnabled();
+  await closeAppearance();
+  await expect(page.getByRole('img', { name: '实时音高与频谱' })).toBeVisible();
+  await expect(trace).toHaveAttribute('d', /M/);
+  await expect.poll(hasSpectrum).toBe(true);
+
+  await hold.click();
+  await expect(hold).toHaveAttribute('aria-pressed', 'true');
+  const held = await snapshot();
+  const heldCount = await columnCount();
+  await page.waitForTimeout(180);
+  assert.equal(await snapshot(), held);
+  assert.equal(await columnCount(), heldCount);
+
+  await appearance.click();
+  await page.getByRole('radio', { name: '深色', exact: true }).check();
+  await closeAppearance();
+  await expect.poll(snapshot).not.toBe(held);
+  assert.equal(await hasSpectrum(), true);
+  assert.equal(await columnCount(), heldCount);
+
+  await hold.click();
+  await expect.poll(columnCount).toBeGreaterThan(heldCount);
+
+  // Make the take with the spectrum off. Its hot path never builds a heatmap.
+  await appearance.click();
+  await page.getByText('频谱', { exact: true }).click();
+  await expect(pitchLine).toBeDisabled();
+  await closeAppearance();
+  await button('录音').click();
+  const beforeRecording = await columnCount();
+  await page.waitForTimeout(1_500);
+  await button('停止').click();
+  assert.equal(await columnCount(), beforeRecording);
+
+  await appearance.click();
+  await page.getByText('频谱', { exact: true }).click();
+  await page.getByText('音高线', { exact: true }).click();
+  await expect(spectrum).toBeDisabled();
+  await closeAppearance();
+  await expect(page.getByRole('img', { name: '实时频谱' })).toBeVisible();
+  await expect(trace).toHaveCount(0);
+  await expect(page.locator('.pitch-monitor-note')).toHaveCount(0);
+  await button('回放录音').click();
+  await expect.poll(() => page.locator('audio').evaluate(player => !player.paused && player.currentTime > .1)).toBe(true);
+  await expect.poll(hasSpectrum).toBe(true);
+
+  await expect(hold).toBeEnabled();
+  await expect.poll(() => page.evaluate(() => window.spectrumProbe.tracks.some(track => track.readyState === 'live'))).toBe(true);
+  await expect.poll(hasSpectrum).toBe(true);
+  await page.locator('.pitch-monitor-back').click();
+  await expect(canvas).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.spectrumProbe.tracks.every(track => track.readyState === 'ended'))).toBe(true);
+  const afterExit = await columnCount();
+  await page.waitForTimeout(180);
+  assert.equal(await columnCount(), afterExit);
+  await page.goto(`${fixture.origin}/tools/pitch-monitor`);
+  await expect(page.getByRole('img', { name: '实时频谱' })).toBeVisible();
+});

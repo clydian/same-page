@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "음높이 모니터",
     "hold": "고정",
+    "display": "표시",
+    "pitchLine": "음높이 선",
+    "spectrum": "스펙트럼",
+    "keepLayer": "하나 이상 표시해야 합니다.",
+    "spectrumGraph": "실시간 스펙트로그램",
+    "combinedGraph": "실시간 음높이 및 스펙트럼",
     "graph": "실시간 음높이 곡선",
     "key": "조성",
     "major": "장조",

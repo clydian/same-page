@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Monitor de afinação",
     "hold": "Congelar",
+    "display": "Exibição",
+    "pitchLine": "Linha de afinação",
+    "spectrum": "Espectro",
+    "keepLayer": "Mantenha pelo menos uma camada visível.",
+    "spectrumGraph": "Espectrograma ao vivo",
+    "combinedGraph": "Afinação e espectro ao vivo",
     "graph": "Curva de afinação ao vivo",
     "key": "Tonalidade",
     "major": "Maior",

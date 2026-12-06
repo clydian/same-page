@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Tonhöhenmonitor",
     "hold": "Halten",
+    "display": "Anzeige",
+    "pitchLine": "Tonhöhenlinie",
+    "spectrum": "Spektrum",
+    "keepLayer": "Mindestens eine Ebene muss sichtbar bleiben.",
+    "spectrumGraph": "Live-Spektrogramm",
+    "combinedGraph": "Live-Tonhöhe und -Spektrum",
     "graph": "Live-Tonhöhenverlauf",
     "key": "Tonart",
     "major": "Dur",

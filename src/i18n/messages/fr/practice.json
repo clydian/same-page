@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Moniteur de hauteur",
     "hold": "Figer",
+    "display": "Affichage",
+    "pitchLine": "Courbe de hauteur",
+    "spectrum": "Spectre",
+    "keepLayer": "Gardez au moins une couche visible.",
+    "spectrumGraph": "Spectrogramme en direct",
+    "combinedGraph": "Hauteur et spectre en direct",
     "graph": "Courbe de hauteur en direct",
     "key": "Tonalité",
     "major": "Majeur",

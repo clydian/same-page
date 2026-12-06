@@ -296,6 +296,12 @@
   "pitchMonitor": {
     "title": "Monitor di intonazione",
     "hold": "Blocca",
+    "display": "Visualizzazione",
+    "pitchLine": "Linea dell’intonazione",
+    "spectrum": "Spettro",
+    "keepLayer": "Mantieni visibile almeno un livello.",
+    "spectrumGraph": "Spettrogramma in tempo reale",
+    "combinedGraph": "Intonazione e spettro in tempo reale",
     "graph": "Andamento dell’intonazione in tempo reale",
     "key": "Tonalità",
     "major": "Maggiore",
