@@ -78,14 +78,15 @@
     "export": "ノート付き PDF 出力",
     "playback": "MusicXML 再生",
     "included": "利用可能",
-    "pending": "上限は後日公開",
-    "limitsNote": "メンバー数には所有者が含まれます。— は上限が未公開です。PDF 1 件あたり最大 {pages, number} ページです。",
+    "scoresWithinStorage": "容量内で無制限",
+    "limitsNote": "メンバー数には所有者が含まれます。楽譜 PDF 1 件あたり最大 {pages, number} ページです。",
     "create": "無料体験ドライブを作成",
     "freeRules": "無料体験のルール",
     "freeDetails": "認証済みユーザーは、空き枠がある場合に無料体験ドライブを 1 つ所有できます。固定の有効期限はありません。既存のドライブには個別の上限が適用されます。",
     "policies": "料金とポリシー",
     "home": "製品ホームに戻る",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

@@ -78,14 +78,15 @@
     "export": "导出带笔记的 PDF",
     "playback": "MusicXML 播放",
     "included": "包含",
-    "pending": "额度待公布",
-    "limitsNote": "成员数含拥有者。— 表示额度待公布。每份 PDF 最多 {pages, number} 页。",
+    "scoresWithinStorage": "容量内不限",
+    "limitsNote": "成员数含拥有者。每份 PDF 最多 {pages, number} 页。",
     "create": "创建免费体验云盘",
     "freeRules": "免费体验规则",
     "freeDetails": "完成验证后可创建，每人限拥有一个，名额受平台总量限制。免费体验无固定到期日，已有云盘按各自配置使用。",
     "policies": "价格与政策",
     "home": "返回产品首页",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

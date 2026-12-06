@@ -78,14 +78,15 @@
     "export": "PDF-Export mit Notizen",
     "playback": "MusicXML-Wiedergabe",
     "included": "Enthalten",
-    "pending": "Limit wird noch bekannt gegeben",
-    "limitsNote": "Der Eigentümer zählt mit. Striche stehen für noch nicht veröffentlichte Limits. Pro PDF sind bis zu {pages, number} Seiten möglich.",
+    "scoresWithinStorage": "Nach Speicher",
+    "limitsNote": "Der Eigentümer zählt mit. Pro Partitur-PDF sind bis zu {pages, number} Seiten möglich.",
     "create": "Kostenlose Testablage erstellen",
     "freeRules": "Regeln für die Testablage",
     "freeDetails": "Verifizierte Nutzer können je eine kostenlose Testablage besitzen, sofern Plätze verfügbar sind. Es gibt kein festes Ablaufdatum. Für bestehende Ablagen gelten die jeweiligen Limits.",
     "policies": "Preise und Richtlinien",
     "home": "Zurück zur Produktstartseite",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

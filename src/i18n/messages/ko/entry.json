@@ -78,14 +78,15 @@
     "export": "노트 포함 PDF 내보내기",
     "playback": "MusicXML 재생",
     "included": "포함",
-    "pending": "한도 공개 예정",
-    "limitsNote": "멤버 수에는 소유자가 포함됩니다. —는 공개 예정인 한도입니다. PDF당 최대 {pages, number}페이지입니다.",
+    "scoresWithinStorage": "용량 내 무제한",
+    "limitsNote": "멤버 수에는 소유자가 포함됩니다. 악보 PDF당 최대 {pages, number}페이지입니다.",
     "create": "무료 체험 드라이브 만들기",
     "freeRules": "무료 체험 규칙",
     "freeDetails": "인증된 사용자는 남은 자리가 있을 때 무료 체험 드라이브를 하나 소유할 수 있습니다. 정해진 만료일은 없습니다. 기존 드라이브에는 각각의 한도가 적용됩니다.",
     "policies": "요금 및 정책",
     "home": "제품 홈으로 돌아가기",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

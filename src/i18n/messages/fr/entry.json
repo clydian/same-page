@@ -78,14 +78,15 @@
     "export": "Export PDF avec notes",
     "playback": "Lecture MusicXML",
     "included": "Inclus",
-    "pending": "Limite à annoncer",
-    "limitsNote": "Le propriétaire compte parmi les membres. Les tirets signalent les limites à annoncer. Chaque PDF peut contenir jusqu’à {pages, number} pages.",
+    "scoresWithinStorage": "Selon stockage",
+    "limitsNote": "Le propriétaire compte parmi les membres. Chaque PDF de partition peut contenir jusqu’à {pages, number} pages.",
     "create": "Créer un espace d’essai gratuit",
     "freeRules": "Règles de l’essai gratuit",
     "freeDetails": "Chaque utilisateur vérifié peut posséder un espace d’essai gratuit, dans la limite des places disponibles. Il n’y a pas de date de fin fixe. Les espaces existants conservent leurs propres limites.",
     "policies": "Tarifs et politiques",
     "home": "Retour à l’accueil du produit",
     "megabytes": "{amount, number} Mo",
+    "gigabytes": "{amount, number} Go",
     "count": "{amount, number}"
   },
   "purge": {

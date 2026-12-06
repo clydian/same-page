@@ -78,14 +78,15 @@
     "export": "Exportação de PDF com notas",
     "playback": "Reprodução de MusicXML",
     "included": "Incluído",
-    "pending": "Limite a anunciar",
-    "limitsNote": "O proprietário conta como membro. Os traços indicam limites a anunciar. Cada PDF pode conter até {pages, number} páginas.",
+    "scoresWithinStorage": "Até a capacidade",
+    "limitsNote": "O proprietário conta como membro. Cada PDF de partitura pode conter até {pages, number} páginas.",
     "create": "Criar um drive de teste gratuito",
     "freeRules": "Regras do teste gratuito",
     "freeDetails": "Cada usuário verificado pode ter um drive de teste gratuito, conforme a disponibilidade de vagas. Não há data fixa de expiração. Os drives existentes mantêm seus próprios limites.",
     "policies": "Preços e políticas",
     "home": "Voltar à página inicial",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

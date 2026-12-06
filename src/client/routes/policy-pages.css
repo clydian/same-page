@@ -46,7 +46,7 @@
 .pricing-table tbody td { white-space: nowrap; }
 .pricing-plan-name { font-size: clamp(1rem, 2.65vw, 1.3rem); font-weight: 720; color: var(--ink); }
 .pricing-table small { display: block; margin-top: .15rem; font-size: .78em; font-weight: 550; color: var(--muted); }
-.pricing-pending { color: var(--muted); }
+.pricing-table td.pricing-score-count { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .pricing-check { display: block; margin-inline: auto; color: var(--brand); }
 
 .pricing-details {

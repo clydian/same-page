@@ -78,14 +78,15 @@
     "export": "PDF export with notes",
     "playback": "MusicXML playback",
     "included": "Included",
-    "pending": "Limit to be announced",
-    "limitsNote": "Members include the owner. Dashes indicate limits to be announced. Each PDF can have up to {pages, number} pages.",
+    "scoresWithinStorage": "No count cap",
+    "limitsNote": "Members include the owner. Each score PDF can have up to {pages, number} pages.",
     "create": "Create a free trial Drive",
     "freeRules": "Free trial rules",
     "freeDetails": "Verified users can own one free trial Drive, subject to available slots. There’s no fixed end date. Existing Drives use their own limits.",
     "policies": "Pricing and policies",
     "home": "Back to the product home",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

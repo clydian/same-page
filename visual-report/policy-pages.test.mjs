@@ -12,12 +12,12 @@ async function verifyPlans(page, english) {
   ]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   await expect(cells(english ? "Annual price" : "年费")).toHaveText(["¥0", "¥99", "¥199", "¥399"]);
-  for (const [label, amount] of [[english ? "Drive storage" : "云盘容量", /50\sMB/],
-    [english ? "Members" : "成员", "20"], [english ? "Current scores" : "当前乐谱", "10"]]) {
-    const pending = english ? "Limit to be announced" : "额度待公布";
-    const pendingCell = new RegExp(`^—\\s*${pending}$`);
-    await expect(cells(label)).toHaveText([amount, pendingCell, pendingCell, pendingCell]);
-  }
+  await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /20\sGB/, /50\sGB/]);
+  await expect(cells(english ? "Members" : "成员")).toHaveText(["20", "25", "50", "100"]);
+  const scoresWithinStorage = english ? "No count cap" : "容量内不限";
+  await expect(cells(english ? "Current scores" : "当前乐谱")).toHaveText([
+    "10", scoresWithinStorage, scoresWithinStorage, scoresWithinStorage,
+  ]);
   for (const label of english ? ["Reading and notes", "Offline reading", "PDF export with notes", "MusicXML playback"]
     : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
     await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");

@@ -78,14 +78,15 @@
     "export": "匯出含筆記的 PDF",
     "playback": "MusicXML 播放",
     "included": "包含",
-    "pending": "額度待公布",
-    "limitsNote": "成員數含擁有者。— 表示額度待公布。每份 PDF 最多 {pages, number} 頁。",
+    "scoresWithinStorage": "容量內不限",
+    "limitsNote": "成員數含擁有者。每份 PDF 最多 {pages, number} 頁。",
     "create": "建立免費試用雲端硬碟",
     "freeRules": "免費試用規則",
     "freeDetails": "完成驗證後，每人可擁有一個免費試用雲端硬碟，名額依平台供應而定。試用無固定到期日，現有的雲端硬碟依各自設定使用。",
     "policies": "價格與政策",
     "home": "返回產品首頁",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

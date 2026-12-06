@@ -78,14 +78,15 @@
     "export": "Exportar PDF con notas",
     "playback": "Reproducción de MusicXML",
     "included": "Incluido",
-    "pending": "Límite por anunciar",
-    "limitsNote": "El límite de miembros incluye al propietario. Los guiones indican límites por anunciar. Cada PDF admite hasta {pages, number} páginas.",
+    "scoresWithinStorage": "Según espacio",
+    "limitsNote": "El límite de miembros incluye al propietario. Cada PDF de partitura admite hasta {pages, number} páginas.",
     "create": "Crear una unidad de prueba gratuita",
     "freeRules": "Condiciones de la prueba gratuita",
     "freeDetails": "Las personas verificadas pueden tener una unidad de prueba, según la disponibilidad de cupos. No hay fecha fija de vencimiento. Las unidades existentes conservan sus propios límites.",
     "policies": "Precios y políticas",
     "home": "Volver a la página de inicio",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {

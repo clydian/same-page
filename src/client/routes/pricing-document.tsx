@@ -6,12 +6,11 @@ import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { createDriveHref, loginHref } from "../auth/login-return";
 
-// China-market annual prices from the pricing draft. These are display names and amounts only.
-const plans = [
-  { name: "Free", annualCny: 0 },
-  { name: "Go", annualCny: 99 },
-  { name: "Plus", annualCny: 199 },
-  { name: "Pro", annualCny: 399 },
+// Proposed China-market subscriptions. The names and specs here are for display.
+const paidPlans = [
+  { name: "Go", annualCny: 99, storageGb: 5, members: 25 },
+  { name: "Plus", annualCny: 199, storageGb: 20, members: 50 },
+  { name: "Pro", annualCny: 399, storageGb: 50, members: 100 },
 ] as const;
 
 export function PricingDocument() {
@@ -24,11 +23,14 @@ export function PricingDocument() {
   });
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
-  const quotaRows = [
-    { key: "storage", free: megabytes(storageMb) },
-    { key: "members", free: t("pricing.count", { amount: members }) },
-    { key: "scores", free: t("pricing.count", { amount: scores }) },
-  ] as const;
+  const count = (amount: number) => t("pricing.count", { amount });
+  const plans = [
+    { name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
+    ...paidPlans.map(({ name, annualCny, storageGb, members }) => ({
+      name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
+      members: count(members), scores: t("pricing.scoresWithinStorage"),
+    })),
+  ];
 
   return <main className="privacy-document policy-document pricing-document">
     <header className="pricing-intro">
@@ -54,11 +56,9 @@ export function PricingDocument() {
             <th scope="row">{t("pricing.annualPrice")}</th>
             {plans.map(plan => <td key={plan.name}>{currency.format(plan.annualCny)}</td>)}
           </tr>
-          {quotaRows.map(row => <tr key={row.key}>
-            <th scope="row">{t(`pricing.${row.key}`)}</th>
-            {plans.map(plan => <td key={plan.name} className={plan.name === "Free" ? undefined : "pricing-pending"}>
-              {plan.name === "Free" ? row.free : <><span aria-hidden="true">—</span><span className="visually-hidden">{t("pricing.pending")}</span></>}
-            </td>)}
+          {(["storage", "members", "scores"] as const).map(row => <tr key={row}>
+            <th scope="row">{t(`pricing.${row}`)}</th>
+            {plans.map(plan => <td key={plan.name} className={row === "scores" ? "pricing-score-count" : undefined}>{plan[row]}</td>)}
           </tr>)}
           <tr>
             <th scope="row">{t("pricing.pdfLimit")}</th>

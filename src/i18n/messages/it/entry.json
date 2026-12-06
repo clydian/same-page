@@ -78,14 +78,15 @@
     "export": "Esportazione PDF con note",
     "playback": "Riproduzione MusicXML",
     "included": "Incluso",
-    "pending": "Limite da annunciare",
-    "limitsNote": "Il proprietario conta come membro. I trattini indicano limiti da annunciare. Ogni PDF può contenere fino a {pages, number} pagine.",
+    "scoresWithinStorage": "Entro lo spazio",
+    "limitsNote": "Il proprietario conta come membro. Ogni PDF di uno spartito può contenere fino a {pages, number} pagine.",
     "create": "Crea un drive di prova gratuito",
     "freeRules": "Regole della prova gratuita",
     "freeDetails": "Ogni utente verificato può possedere un drive di prova gratuito, in base ai posti disponibili. Non c’è una scadenza fissa. I drive esistenti mantengono i rispettivi limiti.",
     "policies": "Tariffe e condizioni",
     "home": "Torna alla pagina iniziale",
     "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
   "purge": {
