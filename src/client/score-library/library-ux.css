@@ -81,8 +81,9 @@
 .drive-settings-entry.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 44px; background: transparent; color: var(--muted); text-decoration: none; }
 .drive-settings-entry[data-disabled] { opacity: .45; }
 .drive-library-controls { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.library-sort-trigger { display: flex; align-items: center; justify-content: center; gap: .5rem; flex: 0 0 7rem; min-height: 48px; border: 0; border-radius: .65rem; padding: .5rem; background: transparent; color: var(--ink); font: inherit; font-size: .85rem; cursor: pointer; white-space: nowrap; }
-.library-sort-trigger > span { font-size: 1.1rem; }
+.library-sort-trigger { display: flex; align-items: center; justify-content: center; gap: .35rem; flex: 0 0 clamp(6rem, 29%, 8rem); min-height: 48px; border: 1px solid var(--line); border-radius: .65rem; padding: .4rem; background: var(--surface); color: var(--ink); font: inherit; font-size: .85rem; line-height: 1.25; cursor: pointer; }
+.library-sort-trigger > span { min-width: 0; overflow-wrap: anywhere; }
+.library-sort-trigger > svg { flex: none; color: var(--muted); }
 .library-sort-trigger[data-pressed], .library-sort-trigger[data-expanded], .library-sort-trigger[data-hovered] { background: var(--brand-soft); }
 .library-sort-trigger[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: 2px; }
 .library-sort-trigger[data-disabled] { opacity: .45; }
@@ -94,10 +95,17 @@
 .library-sort-options { display: grid; gap: .1rem; padding: .65rem 0; }
 .library-sort-options + .library-sort-options { border-top: 1px solid var(--line); }
 .library-sort-options .react-aria-Label { padding: 0 .5rem .25rem; color: var(--muted); font-size: .75rem; }
-.library-sort-options .react-aria-Radio { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .5rem; border-radius: .5rem; font-size: .9rem; cursor: pointer; }
-.library-sort-options .react-aria-Radio::before { content: ""; width: 16px; height: 16px; border: 1px solid var(--muted); border-radius: 50%; flex-shrink: 0; }
-.library-sort-options .react-aria-Radio[data-selected]::before { border: 5px solid var(--brand); }
+.library-sort-options .react-aria-Radio { display: grid; grid-template-columns: 1.125rem minmax(0, 1fr); align-items: center; gap: .65rem; min-height: 44px; padding: .5rem; border-radius: .5rem; font-size: .9rem; cursor: pointer; }
+.library-sort-options .react-aria-Radio[data-hovered], .library-sort-options .react-aria-Radio[data-pressed] { background: var(--brand-soft); }
+.library-sort-radio-mark { display: grid; place-items: center; width: 1.125rem; height: 1.125rem; border: 1px solid currentColor; border-radius: 50%; color: var(--muted); }
+.library-sort-options [data-selected] .library-sort-radio-mark { color: var(--brand); }
+.library-sort-options [data-selected] .library-sort-radio-mark::after { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; }
+.library-sort-label { overflow-wrap: anywhere; }
 .library-sort-options .react-aria-Radio[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: -2px; }
+@media (forced-colors: active) {
+  .library-sort-radio-mark { forced-color-adjust: none; color: ButtonText; }
+  .library-sort-options [data-selected] .library-sort-radio-mark { color: Highlight; }
+}
 .drive-switch-popover { width: min(25rem, calc(100vw - 2rem)); }
 .drive-switch-content { padding: 1rem; max-height: min(38rem, calc(100dvh - 3rem)); overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .drive-switch-content h2 { font-size: 1.1rem; margin: 0; }
@@ -115,7 +123,7 @@
 .pull-refresh-status > * { flex-shrink: 0; }
 .pull-refresh-status[data-refreshing] > svg { animation: library-refresh-spin .8s linear infinite; }
 @keyframes library-refresh-spin { to { transform: rotate(360deg); } }
-@media (max-width: 680px) { .library-sort-trigger { flex-basis: 6.5rem; } .drive-context-row > h1 { font-size: 1.1rem; } }
+@media (max-width: 680px) { .drive-context-row > h1 { font-size: 1.1rem; } }
 @media (prefers-reduced-motion: reduce) { .pull-refresh-status[data-refreshing] > svg { animation: none; } }
 
 .drive-settings-control { position: relative; display: inline-flex; }

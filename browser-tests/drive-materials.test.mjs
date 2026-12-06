@@ -95,7 +95,34 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const widths = await Promise.all([tab("乐谱").boundingBox(), tab("资料").boundingBox()]);
   assert.ok(widths.every(Boolean) && Math.abs(widths[0].width - widths[1].width) <= 1);
   await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true })).toHaveAttribute("aria-current", "page");
+  const sortTrigger = page.locator(".library-sort-trigger");
+  await expect(sortTrigger).toBeEnabled();
+  const triggerBox = await sortTrigger.boundingBox();
+  const searchBox = await page.getByRole("searchbox").boundingBox();
+  assert.ok(triggerBox.x + triggerBox.width <= searchBox.x);
+  await sortTrigger.press("Enter");
+  const sortGroup = page.getByRole("radiogroup", { name: "排序依据" });
+  const markLayout = () => sortGroup.locator(".library-sort-radio-mark").evaluateAll(marks => marks.map(mark => {
+    const row = mark.parentElement.getBoundingClientRect();
+    const circle = mark.getBoundingClientRect();
+    const text = mark.nextElementSibling.getBoundingClientRect();
+    return [circle.width, circle.x - row.x, circle.y + circle.height / 2 - row.y - row.height / 2, text.x - row.x];
+  }));
+  const nameOrder = sortGroup.getByRole("radio", { name: "名称", exact: true });
+  await expect(nameOrder).toBeChecked();
+  const layout = await markLayout();
+  assert.equal(layout.length, 3);
+  for (const row of layout) {
+    assert.deepEqual(row, layout[0]);
+    assert.ok(Math.abs(row[2]) < 0.5);
+  }
+  await nameOrder.press("ArrowDown");
+  await expect(sortGroup.getByRole("radio", { name: "最近更新", exact: true })).toBeChecked();
+  assert.deepEqual(await markLayout(), layout);
+  await page.keyboard.press("Escape");
+  await expect(sortTrigger).toBeFocused();
   await tab("资料").click();
+  await expect(sortTrigger).toHaveText("格式");
   await expect(page.getByText("这个文件夹还是空的。")).toBeVisible();
   await chooseAdd("新建文件夹");
   await page.getByLabel("名称", { exact: true }).fill("周末演出");
@@ -136,6 +163,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   await button("完成").press("Enter");
   await expect(folderActions).toBeFocused();
+  await expect(sortTrigger).toHaveText("手动顺序");
   await expect(button("上移 封面.pdf")).toHaveCount(0);
 
   await chooseAdd("新建文字");

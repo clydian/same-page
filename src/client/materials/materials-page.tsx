@@ -15,12 +15,14 @@ import { Menu } from "../navigation/overlays";
 import { readerHref } from "../reader/reader-entry";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-task-dialog";
+import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { holdUpdate } from "../updates/update-safety";
 import { MaterialEditor, type MaterialKind } from "./material-editor";
 import { MaterialFileDialog } from "./material-file-dialog";
-import { materialFileFormat } from "./material-file-format";
+import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
 import { forgetRemovedMaterial, readMaterialDirectory } from "./materials-cache";
+import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
@@ -34,8 +36,10 @@ const kindOptions = [
 type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKind } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
-export function MaterialsView({ choirId, folderId, userId, directories, search, writable, capabilities, scores }: {
+export function MaterialsView({ choirId, folderId, userId, directories, search, sort, reordering,
+  onReorderingChange, onManualOrderSaved, writable, capabilities, scores }: {
   choirId: string; folderId?: string; userId: string; directories: Map<string | undefined, MaterialDirectory>; search: string;
+  sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
 }) {
   const t = useMessages("library");
@@ -46,7 +50,6 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
   const [issue, setIssue] = useState<MaterialRequestError | Error | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [reordering, setReordering] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const folderControl = useRef<HTMLButtonElement>(null);
   const restoreFolderFocus = useRef(false);
@@ -146,7 +149,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
 
   function changeReordering(active: boolean) {
     restoreFolderFocus.current = true;
-    setReordering(active);
+    onReorderingChange(active);
   }
 
   function move(index: number, delta: number) {
@@ -156,11 +159,16 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
     void mutate("/order", "PUT", JSON.stringify({
       parentId: folderId ?? null, previous: items.map(item => item.id), order: ordered.map(item => item.id),
-    }), () => setDirectory(current => current && { ...current, items: ordered }));
+    }), () => {
+      setDirectory(current => current && { ...current, items: ordered });
+      onManualOrderSaved();
+    });
   }
 
   const currentFolder = directory?.ancestors.at(-1);
-  const shownItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
+  const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
+  // Manual edits and export use the saved sequence, independently of display sorting.
+  const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
     <main className="page-shell file-library materials-library">
@@ -235,7 +243,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
     {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
       <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" onPress={() => show({ action: "add", kind })}>
-        <span className="material-icon" aria-hidden="true"><Icon size={19} /></span>
+        <span className="file-type-icon" aria-hidden="true"><Icon size={19} /></span>
         <span>{t(`materials.add.${kind}`)}</span>
         <ChevronRight size={16} aria-hidden="true" />
       </Button>)}</div>
@@ -269,10 +277,11 @@ function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
 }
 
 function MaterialIcon({ entry }: { entry: MaterialEntry }) {
-  if (isMaterialPdf(entry)) return <span className="pdf-file-icon" aria-hidden="true">PDF</span>;
-  const format = entry.kind === "file" ? materialFileFormat(entry.name)?.kind : undefined;
-  const isImage = format === "image" || (entry.kind === "file" && /\.(heic|svg)$/i.test(entry.name));
-  const Icon = entry.kind === "folder" ? Folder : entry.kind === "link" ? Link2 :
-    entry.kind === "text" || format === "text" || format === "markdown" ? FileText : isImage ? Image : format === "audio" ? FileAudio : File;
-  return <span className={`material-icon material-icon--${entry.kind}`} aria-hidden="true"><Icon size={19} /></span>;
+  const category = materialCategory(entry);
+  if (category === "pdf") return <PdfFileIcon />;
+  const Icon = category === "folder" ? Folder : category === "link" ? Link2 : category === "text" ? FileText :
+    category === "image" ? Image : category === "audio" ? FileAudio : File;
+  const style = entry.kind === "folder" ? "file-type-icon--folder"
+    : entry.kind === "file" || entry.kind === "text" ? "file-type-icon--document" : "";
+  return <span className={style ? `file-type-icon ${style}` : "file-type-icon"} aria-hidden="true"><Icon size={19} /></span>;
 }
