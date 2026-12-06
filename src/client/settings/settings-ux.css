@@ -41,18 +41,23 @@
 .settings-ux .settings-card { box-shadow: none; }
 .settings-ux .settings-layer-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
 .reading-preferences { max-width: 42rem; }
-.settings-group-title { margin: 0; padding: 1rem 1rem .5rem; font-size: 1rem; }
+.preference-list-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem .75rem; padding: 1rem 1rem .5rem; }
+.preference-list-heading h2 { margin: 0; font-size: 1rem; }
+.preference-reset-hint { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); font-size: .8rem; }
+.preference-reset-hint > svg { flex: none; }
 .preference-row { padding: .5rem 1rem; }
 .preference-row + .preference-row { border-top: 1px solid var(--line); }
-.preference-display-toggle { display: flex; gap: .75rem; align-items: center; min-height: 44px; cursor: pointer; }
-.preference-display-toggle strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: .95rem; font-weight: 500; }
-.preference-display-toggle input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--ui-ink, #171717); }
+.preference-row-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: .75rem; }
+.preference-display-name, .preference-display-toggle { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.preference-display-name { overflow-wrap: anywhere; font-size: .95rem; font-weight: 500; }
+.preference-display-toggle { justify-content: center; }
+.preference-display-toggle input { width: 18px; height: 18px; accent-color: var(--ui-ink, #171717); }
 .preference-display-toggle:focus-within { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: .3rem; }
 .preference-display-toggle:has(input:disabled) { opacity: .7; cursor: default; }
-.preference-color-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-.preference-color-heading strong { font-size: .95rem; font-weight: 500; }
-.preference-color-preview { display: flex; align-items: center; gap: 1rem; padding: .5rem 0; font-size: .95rem; }
-.preference-color-preview svg { width: 6rem; height: 1.5rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.preference-row-controls .settings-color-control { display: grid; grid-template-columns: repeat(2, 44px); }
+.preference-row-controls .settings-color-control input { grid-column: 2; }
+.preference-color-reset.icon-button { border-radius: .5rem; background: transparent; }
+.preference-color-reset.icon-button:hover { background: var(--canvas); }
 .settings-row-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .8rem; color: var(--muted); grid-column: 1 / -1; }
 .settings-row-feedback [role="alert"] { color: var(--ui-danger, #8b3020); }
 .preference-row button, .settings-row-feedback button { min-height: 44px; min-width: 44px; }
@@ -148,8 +153,6 @@
 .help-topics p { font-size: 14px; line-height: 1.8; color: var(--ui-muted, #536c72); }
 .help-diagnostics { margin-top: 32px; }
 .help-diagnostics h2 { font-size: 18px; }
-.about-build { margin-top: 36px; color: var(--ui-muted, #61767b); font-size: 13px; }
-.about-build code { overflow-wrap: anywhere; }
 
 .secondary-button.destructive-link:not(:disabled) { color: var(--ui-danger, #a12b30); border-color: var(--ui-line, #e0b9bc); }
 .primary-button.destructive-button { background: var(--ui-danger-fill, #b02d34); border-color: var(--ui-danger, #b02d34); color: white; }
@@ -207,7 +210,6 @@
 .task-header-heading > p { margin: .2rem 0 0; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 
 .about-version { font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.about-build pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .drive-identity-page { max-width: 42rem; }
 .membership-identity { margin: 1.5rem 0 2.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); }
