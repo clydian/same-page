@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
 import { resolveContextPrincipal } from "../auth/context-principal";
-import { liveGoStatus } from "../billing/live-go-routes";
+import { readDriveBilling } from "../billing/live-routes";
+import { liveSettings } from "../billing/paddle-live";
 import { sandboxUpgradeStatus } from "../billing/sandbox-routes";
 import type { AppEnvironment } from "../env";
 import { readPermissionMember, requireDriveOwner } from "../permissions/access";
@@ -34,16 +35,16 @@ trialRoutes.post("/choirs", async context => {
 trialRoutes.get("/choirs/:choirId/usage", async context => {
   const choirId = context.req.param("choirId");
   const member = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
+  const live = liveSettings(context.env, context.req.url);
+  const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member) : undefined;
   const usage = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
     score_limit AS scoreLimit, member_limit AS memberLimit,
     (SELECT count(*) FROM scores WHERE choir_id = c.id AND trashed_at IS NULL) AS scoreCount,
     (SELECT count(*) FROM memberships WHERE choir_id = c.id AND status = 'active') AS memberCount
     FROM choirs c WHERE id = ? AND purged_at IS NULL`).bind(choirId).first();
   const sandboxUpgrade = member.isOwner ? await sandboxUpgradeStatus(context.env, choirId, member.id) : undefined;
-  const liveGoBeta = member.isOwner && member.userId
-    ? await liveGoStatus(context.env, context.req.url, choirId, member.id, member.userId) : undefined;
-  if (liveGoBeta) context.header("Cache-Control", "private, no-store");
-  return context.json({ ...usage, sandboxUpgrade, liveGoBeta });
+  if (billing) context.header("Cache-Control", "private, no-store");
+  return context.json({ ...usage, sandboxUpgrade, billing });
 });
 
 trialRoutes.post("/choirs/:choirId/purge", async context => {

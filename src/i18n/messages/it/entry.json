@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "Confronta i piani dei drive",
-    "billing": "Tariffe annuali proposte per drive in CNY, imposte incluse.",
-    "status": "Gli abbonamenti a pagamento non sono ancora disponibili.",
+    "billing": "L’abbonamento è fatturato per drive. La tabella mostra i prezzi annuali in CNY per la Cina, imposte incluse. Verifica il totale al pagamento.",
+    "status": "Consulta gli abbonamenti disponibili nelle informazioni di base di un drive esistente.",
     "plan": "Piano",
     "annualPrice": "Prezzo annuo",
     "storage": "Spazio del drive",
@@ -88,16 +88,23 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
-  "billingGoBeta": {
-    "title": "Test di pagamento Go in produzione",
-    "notice": "Il totale del primo anno deve essere zero. Controlla l’importo e aggiorna l’utilizzo del drive dopo il pagamento.",
-    "checkout": "Apri il pagamento di prova a importo zero",
-    "applied": "Go è attivo. Annulla il prossimo rinnovo in Paddle, poi torna qui per verificarlo.",
-    "pending": "La transazione è in attesa di verifica. Aggiorna l’utilizzo del drive per controllare lo stato.",
-    "verifyRenewal": "Verifica l’annullamento del rinnovo",
-    "canceled": "Paddle ha confermato che questo abbonamento non verrà rinnovato.",
-    "stillRenews": "Paddle non ha ancora confermato l’annullamento. Controlla l’abbonamento.",
-    "error": "Impossibile completare l’operazione. Aggiorna l’utilizzo del drive e riprova."
+  "billingLive": {
+    "title": "Abbonamento del drive",
+    "available": "Scegli un piano per il drive. Puoi usare un codice sconto nel pagamento su Paddle.",
+    "ready": "Puoi riprendere il pagamento o annullare l’ordine in sospeso.",
+    "processing": "La transazione attende conferma. Aggiorna l’utilizzo del drive.",
+    "active": "L’abbonamento è attivo.",
+    "canceling": "L’abbonamento terminerà alla fine del periodo corrente.",
+    "past_due": "Il pagamento del rinnovo è in sospeso. Controlla il metodo di pagamento in Paddle.",
+    "paused": "L’abbonamento è sospeso.",
+    "unpaid": "Nessun vantaggio a pagamento è attivo.",
+    "subscribe": "Abbonati a {plan} per {price}",
+    "yearTaxIncluded": "{price}/anno, imposte incluse",
+    "yearBeforeTax": "{price}/anno, imposte escluse",
+    "cancelCheckout": "Annulla l’ordine in sospeso",
+    "manage": "Annulla il rinnovo in Paddle",
+    "refreshAfter": "Dopo il pagamento aggiorna l’utilizzo per verificare l’abbonamento.",
+    "error": "Impossibile completare l’operazione. Aggiorna l’utilizzo o gestisci l’ordine dall’e-mail Paddle."
   },
   "billingSandbox": {
     "title": "Upgrade nella sandbox di Paddle",

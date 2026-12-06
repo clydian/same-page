@@ -22,7 +22,7 @@ async function verifyPlans(page, english) {
     : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
     await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
   }
-  await expect(page.getByText(english ? "Paid subscriptions aren’t available yet." : "付费订阅尚未开放。")).toBeVisible();
+  await expect(page.getByText(english ? "See available subscriptions under Basic information in an existing Drive." : "可在已有云盘的「基本信息」查看可用订阅。")).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

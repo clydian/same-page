@@ -1,5 +1,5 @@
 import { useMessages } from "../../i18n";
-import { drivePaidPlans, liveGoBetaSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
 import { SettingsRequestError } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
@@ -7,13 +7,13 @@ import { Button } from "react-aria-components";
 import { useReadResource } from "../settings/use-read-resource";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { formatBytes } from "../score-library/library-format";
-import { LiveGoBeta } from "./live-go-beta";
+import { DriveSubscription } from "./drive-subscription";
 import { SandboxDriveUpgrade } from "./sandbox-drive-upgrade";
 
 const freePlanName = "Free";
 const schema = z.object({ plan: z.enum(["free", "configured"]), usedBytes: z.number(), limitBytes: z.number(),
   scoreCount: z.number(), scoreLimit: z.number().nullable(), memberCount: z.number(), memberLimit: z.number().nullable(),
-  sandboxUpgrade: sandboxUpgradeSchema.optional(), liveGoBeta: liveGoBetaSchema.optional() });
+  sandboxUpgrade: sandboxUpgradeSchema.optional(), billing: driveBillingSchema.optional() });
 export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; userId: string; isOwner: boolean }) {
   const t = useMessages("entry");
   const resource = useReadResource({ owner: userId, driveId: choirId, kind: "usage" }, async signal => {
@@ -24,7 +24,8 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
   const data = resource.data;
   const upgrade = isOwner ? data?.sandboxUpgrade : undefined;
   const sandboxPlan = upgrade?.state === "active" ? upgrade.selected : undefined;
-  const liveGo = isOwner ? data?.liveGoBeta : undefined;
+  const billing = data?.billing;
+  const plan = billing?.plan;
   return <>
     <section className="management-row drive-info-usage" aria-labelledby="drive-usage-heading">
       <div className="drive-usage-header">
@@ -32,8 +33,8 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
           <h2 id="drive-usage-heading">{t("usage.title")}</h2>
           {data && <p className="drive-current-plan"><span>{t("usage.currentPlan")}</span>
             <strong>{data.plan === "free" ? <span translate="no">{freePlanName}</span> : sandboxPlan
-              ? t("usage.sandboxPlan", { plan: drivePaidPlans[sandboxPlan].name }) : liveGo === "active"
-                ? <span translate="no">{drivePaidPlans.go.name}</span> : t("usage.configured")}</strong>
+              ? t("usage.sandboxPlan", { plan: drivePaidPlans[sandboxPlan].name }) : plan
+                ? <span translate="no">{drivePaidPlans[plan].name}</span> : t("usage.configured")}</strong>
           </p>}
         </div>
         <Button className="secondary-button" onPress={() => void resource.refresh().catch(() => undefined)}>{t("usage.refresh")}</Button>
@@ -54,7 +55,8 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
         <p className="drive-usage-note">{t("usage.trash")}</p>
       </> : <p className="drive-usage-note" role="status">{resource.error ? t("usage.error") : t("usage.working")}</p>}
     </section>
-    {liveGo && <LiveGoBeta key={`${userId}:${choirId}:${liveGo}`} userId={userId} choirId={choirId} state={liveGo} />}
+    {isOwner && billing && <DriveSubscription key={`${userId}:${choirId}`} userId={userId} choirId={choirId}
+      billing={billing} refresh={() => void resource.refresh().catch(() => undefined)} />}
     {upgrade && <SandboxDriveUpgrade key={`${userId}:${choirId}`} userId={userId} choirId={choirId} upgrade={upgrade} />}
   </>;
 }

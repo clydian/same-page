@@ -9,9 +9,9 @@
 ## Go 首单验收
 
 - [ ] **Paddle 沙盒订单。** 拥有者从已有的测试云盘打开 Go 测试结账，核对 ¥99 含税年价，使用 Paddle 测试卡完成订单。确认交易完成、签名回调送达、刷新后只有该云盘获得权益。重发回调，确认只发放一次，并用普通成员验证无法创建交易。若交易创建结果未确认，先查沙盒交易状态再处置。
-- [ ] **正式环境 Beta。** 先确认正式币种、计税方式、价格映射和该账户实际可用的付款方式。由服务端将 Go 的结账和发放限定为一个指定用户及一个已有测试云盘。可用仅限这次验收、仅首期的 100% 折扣验证正式结账、回调和开通。零元订单必须走独立的内部规则，普通订单继续严格校验价格和金额。验收后取消测试订阅并停用折扣。[Paddle 上线清单](https://developer.paddle.com/build/go-live-checklist/#test-and-go-live)
+- [ ] **正式首单。** 使用正式订阅入口和 Paddle 首期折扣，核对正式结账、回调、云盘开通和期末取消。[云盘 Paddle 正式订阅](paddle-live.md)
 - [ ] **本人确认扣款。** 如需验证实扣，由验收人确认结账显示的金额、税额和周期，并亲自完成一笔金额大于零的正式 Go 订单。核对支付、回调、云盘权益及 Paddle 交易与余额记录。另在 Paddle 发款后核对实际收款账户的入账。[Paddle 发款说明](https://www.paddle.com/help/manage/get-paid/when-and-how-do-i-get-paid)
 
 公开打赏单独评估。Paddle 禁止未销售实际软件或服务的纯打赏，本清单只验收 Go 订阅。[Paddle 可接受使用政策](https://www.paddle.com/help/start/intro-to-paddle/what-am-i-not-allowed-to-sell-on-paddle)
 
-当前沙盒仅从 `transaction.completed` 发放首次升级。正式发布还需实现并验收续费失败、期末取消、退款、降级和数据取回，并确认生效的付款条款和隐私说明。
+当前沙盒只从 `transaction.completed` 发放首次升级。正式生命周期和上线配置见 [云盘 Paddle 正式订阅](paddle-live.md)。

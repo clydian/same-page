@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "Compare Drive plans",
-    "billing": "Proposed annual rates per Drive in CNY, including tax.",
-    "status": "Paid subscriptions aren’t available yet.",
+    "billing": "Subscriptions are billed per Drive. The table shows annual prices for China in CNY including tax. Check the final amount at checkout.",
+    "status": "See available subscriptions under Basic information in an existing Drive.",
     "plan": "Plan",
     "annualPrice": "Annual price",
     "storage": "Drive storage",
@@ -88,16 +88,23 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
-  "billingGoBeta": {
-    "title": "Go live checkout test",
-    "notice": "The first-year total should be zero. Check the total, then refresh Drive usage after checkout.",
-    "checkout": "Open zero-total checkout",
-    "applied": "Go is active. Cancel the next renewal in Paddle, then return here to verify it.",
-    "pending": "This transaction is awaiting review. Refresh Drive usage to check its status.",
-    "verifyRenewal": "Verify renewal cancellation",
-    "canceled": "Paddle confirmed that this subscription will not renew.",
-    "stillRenews": "Paddle has not confirmed cancellation. Check the subscription.",
-    "error": "This action could not be completed. Refresh Drive usage and try again."
+  "billingLive": {
+    "title": "Drive subscription",
+    "available": "Choose a Drive plan. You can enter a discount code at Paddle checkout.",
+    "ready": "You can resume checkout or cancel this pending order.",
+    "processing": "Waiting for transaction confirmation. Refresh Drive usage to check.",
+    "active": "Your subscription is active.",
+    "canceling": "Your subscription will end after the current billing period.",
+    "past_due": "Your renewal payment is pending. Check your payment method in Paddle.",
+    "paused": "Your subscription is paused.",
+    "unpaid": "There are no active paid entitlements.",
+    "subscribe": "Subscribe to {plan}, {price}",
+    "yearTaxIncluded": "{price}/year incl. tax",
+    "yearBeforeTax": "{price}/year excl. tax",
+    "cancelCheckout": "Cancel pending order",
+    "manage": "Cancel renewal in Paddle",
+    "refreshAfter": "After checkout, refresh Drive usage to check your subscription.",
+    "error": "We couldn't complete the action. Refresh Drive usage and try again, or manage the order from your Paddle subscription email."
   },
   "billingSandbox": {
     "title": "Paddle sandbox upgrade",

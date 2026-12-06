@@ -14,4 +14,14 @@ export const sandboxUpgradeSchema = z.object({
   offers: z.array(z.enum(drivePaidPlanIds)),
 });
 
-export const liveGoBetaSchema = z.enum(["eligible", "creating", "ready", "active", "review"]);
+export const driveBillingSchema = z.object({
+  plan: z.enum(drivePaidPlanIds).optional(),
+  status: z.enum(["available", "ready", "processing", "active", "canceling", "past_due", "paused", "unpaid"]),
+  canManage: z.boolean(),
+  offers: z.array(z.object({
+    plan: z.enum(drivePaidPlanIds),
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    amount: z.string().regex(/^[1-9][0-9]{0,11}$/),
+    taxMode: z.enum(["internal", "external"]),
+  })),
+});
