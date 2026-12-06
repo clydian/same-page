@@ -55,7 +55,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(progress).toHaveAttribute('value', /^(?:4[0-9]|50)$/);
     await expect(page).toHaveURL(/\/choirs\/visual-choir$/);
     await page.screenshot({ path: path.join(evidence, `${name}-download.png`) });
-    await expect(page.locator('.pdf-file-icon').filter({ hasText: 'PDF' })).toHaveCount(3);
+    await expect(page.locator('.score-file-group .file-type-icon .lucide-file-text')).toHaveCount(3);
     await expect(page.getByRole('progressbar')).toHaveCount(1);
     await expect(page.getByRole('button', { name: '取消打开' })).toHaveCount(0);
     await page.evaluate(() => window.__releaseScoreDownload());

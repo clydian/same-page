@@ -16,11 +16,12 @@ import { scoreDisplayName } from "../../shared/score-display-name";
 import { hasManagement, type Operation } from "../../shared/drive-permissions";
 import { BackButton } from "../navigation/back-button";
 import { PreparedScoreLink } from "../score-library/prepared-score-link";
+import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
-import { FileMusic, LoaderCircle } from "lucide-react";
+import { FileMusic } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Button,
@@ -436,7 +437,7 @@ function ScoreFileRow({ label, hasGeneratedXml, menu, children, ...openProps }: 
       setMenuOpen(true);
     }}>
       {(opening, percent) => <>
-        <span className="pdf-file-icon" aria-hidden="true">{opening && percent === null ? <LoaderCircle size={18} className="prepared-score-spinner" /> : "PDF"}</span>
+        <PdfFileIcon opening={opening && percent === null} />
         <span className="file-row__info">
           <span className="file-row__name" title={label}>{label}</span>
           <span className="file-row__size">

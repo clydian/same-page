@@ -15,6 +15,7 @@ import { Menu } from "../navigation/overlays";
 import { readerHref } from "../reader/reader-entry";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-task-dialog";
+import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { holdUpdate } from "../updates/update-safety";
 import { MaterialEditor, type MaterialKind } from "./material-editor";
 import { MaterialFileDialog } from "./material-file-dialog";
@@ -242,7 +243,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
     {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
       <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" onPress={() => show({ action: "add", kind })}>
-        <span className="material-icon" aria-hidden="true"><Icon size={19} /></span>
+        <span className="file-type-icon" aria-hidden="true"><Icon size={19} /></span>
         <span>{t(`materials.add.${kind}`)}</span>
         <ChevronRight size={16} aria-hidden="true" />
       </Button>)}</div>
@@ -277,8 +278,10 @@ function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
 
 function MaterialIcon({ entry }: { entry: MaterialEntry }) {
   const category = materialCategory(entry);
-  if (category === "pdf") return <span className="pdf-file-icon" aria-hidden="true">PDF</span>;
+  if (category === "pdf") return <PdfFileIcon />;
   const Icon = category === "folder" ? Folder : category === "link" ? Link2 : category === "text" ? FileText :
     category === "image" ? Image : category === "audio" ? FileAudio : File;
-  return <span className={`material-icon material-icon--${entry.kind}`} aria-hidden="true"><Icon size={19} /></span>;
+  const style = entry.kind === "folder" ? "file-type-icon--folder"
+    : entry.kind === "file" || entry.kind === "text" ? "file-type-icon--document" : "";
+  return <span className={style ? `file-type-icon ${style}` : "file-type-icon"} aria-hidden="true"><Icon size={19} /></span>;
 }

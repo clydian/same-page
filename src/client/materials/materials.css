@@ -89,20 +89,6 @@
 .material-row .material-order-button[data-disabled] { opacity: .38; cursor: default; }
 .material-row .material-order-button[data-disabled]:hover { background: transparent; color: var(--muted); }
 
-.material-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 2rem;
-  width: 2rem;
-  height: 2.35rem;
-  border-radius: .5rem;
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.material-icon--file,
-.material-icon--text { background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
-.material-icon--folder svg { width: 21px; height: 21px; fill: currentColor; }
 .material-reorder { flex: 0 0 auto; gap: 0; flex-wrap: nowrap; }
 .material-actions { justify-content: flex-end; margin-top: .75rem; }
 
