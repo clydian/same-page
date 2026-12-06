@@ -1290,7 +1290,7 @@ describe("authentication and choir boundaries", () => {
     expect(deliveredEmails).toHaveLength(11);
   });
 
-  it("applies the same cooldown to password-reset delivery", async () => {
+  it("shares the mailbox cooldown between registration and password reset even when registration sends no email", async () => {
     const email = "reset-cooldown@example.test";
     const database = createDatabase(env.DB);
     await database.insert(user).values({
@@ -1300,31 +1300,27 @@ describe("authentication and choir boundaries", () => {
       emailVerified: true,
     });
 
-    const first = await callWorker(
-      "/api/auth/email-otp/request-password-reset",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "CF-Connecting-IP": "203.0.113.44",
-        },
-        body: JSON.stringify({ email }),
-      },
-    );
+    const registration = await requestRegistrationOtp(` ${email.toUpperCase()} `, "203.0.113.43");
+    expect(registration.status).toBe(200);
+    expect(await registration.json()).toEqual({ success: true });
+    expect(deliveredEmails).toHaveLength(0);
+
+    const reset = (client: string) => callWorker("/api/auth/email-otp/request-password-reset", {
+      method: "POST",
+      headers: { "content-type": "application/json", "CF-Connecting-IP": client },
+      body: JSON.stringify({ email }),
+    });
+    const blockedByRegistration = await reset("203.0.113.44");
+    expect(blockedByRegistration.status).toBe(429);
+    expect(blockedByRegistration.headers.get("Retry-After")).toBeTruthy();
+    expect(deliveredEmails).toHaveLength(0);
+
+    await expireOtpCooldown(email);
+    const first = await reset("203.0.113.44");
     expect(first.status).toBe(200);
     expect(deliveredEmails).toHaveLength(1);
 
-    const duplicate = await callWorker(
-      "/api/auth/email-otp/request-password-reset",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "CF-Connecting-IP": "203.0.113.45",
-        },
-        body: JSON.stringify({ email }),
-      },
-    );
+    const duplicate = await reset("203.0.113.45");
     expect(duplicate.status).toBe(429);
     expect(duplicate.headers.get("Retry-After")).toBeTruthy();
     expect(deliveredEmails).toHaveLength(1);
