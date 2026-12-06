@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { drivePaidPlanIds } from "../../src/shared/drive-paid-plans";
+import { goRegionalPricing } from "../../src/shared/drive-paid-plans";
 import type { Env } from "../env";
 
 const serviceOrigin = "https://samepage.clyapps.com";
@@ -7,6 +7,7 @@ const apiOrigin = "https://api.paddle.com";
 const paddleId = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{26}$`));
 const priceId = paddleId("pri");
 const discountId = paddleId("dsc");
+const addressId = paddleId("add");
 export const transactionId = paddleId("txn");
 export const subscriptionId = paddleId("sub");
 const customerId = paddleId("ctm");
@@ -15,21 +16,32 @@ const minorAmount = z.string().regex(/^(?:0|[1-9][0-9]{0,11})$/);
 const positiveAmount = minorAmount.refine(amount => amount !== "0");
 const taxMode = z.enum(["internal", "external"]);
 
-export const liveOffer = z.object({
+const fixedOffer = z.object({
   priceId,
   currency,
   amount: positiveAmount,
   taxMode,
 });
-const catalogSchema = z.partialRecord(z.enum(drivePaidPlanIds), liveOffer).refine(catalog =>
-  new Set(Object.values(catalog).map(offer => offer.priceId)).size === Object.keys(catalog).length);
+const liveGoOffer = z.object({ priceId }).strict().transform(({ priceId }) => ({
+  priceId, ...goRegionalPricing.base, taxMode: goRegionalPricing.taxMode, pricingModel: goRegionalPricing.model,
+}));
+const catalogSchema = z.object({
+  go: z.unknown().optional(),
+  plus: fixedOffer.optional(),
+  pro: fixedOffer.optional(),
+}).strict().transform(({ go, ...others }) => ({
+  ...others, go: liveGoOffer.safeParse(go).data,
+})).refine(catalog => {
+  const ids = Object.values(catalog).flatMap(offer => offer ? [offer.priceId] : []);
+  return new Set(ids).size === ids.length;
+});
 const credentials = z.object({
   apiKey: z.string().regex(/^pdl_live_apikey_[a-z0-9]{26}_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{3}$/),
   clientToken: z.string().startsWith("live_").min(6),
   webhookSecret: z.string().min(1),
 });
 
-export type LiveOffer = z.infer<typeof liveOffer>;
+export type LiveOffer = z.infer<typeof fixedOffer> & { pricingModel?: typeof goRegionalPricing.model };
 
 export function liveSettings(env: Env, requestUrl: string) {
   if (new URL(env.BETTER_AUTH_URL).origin !== serviceOrigin || new URL(requestUrl).origin !== serviceOrigin) return null;
@@ -41,7 +53,8 @@ export function liveSettings(env: Env, requestUrl: string) {
   try { catalog = JSON.parse(env.PADDLE_LIVE_CATALOG ?? "{}"); } catch { catalog = {}; }
   const parsed = catalogSchema.safeParse(catalog);
   // Changes to the offer catalog must not interrupt webhooks for existing subscriptions.
-  return { ...auth.data, offers: parsed.success ? parsed.data : {} };
+  const offers: Partial<Record<"go" | "plus" | "pro", LiveOffer>> = parsed.success ? parsed.data : {};
+  return { ...auth.data, offers };
 }
 
 export type LiveSettings = NonNullable<ReturnType<typeof liveSettings>>;
@@ -54,12 +67,21 @@ const priceTerms = z.object({
   billing_cycle: z.object({ interval: z.literal("year"), frequency: z.literal(1) }),
   quantity: z.object({ minimum: z.literal(1), maximum: z.literal(1) }),
   unit_price: z.object({ amount: positiveAmount, currency_code: currency }),
-  unit_price_overrides: z.array(z.unknown()).length(0),
+  unit_price_overrides: z.array(z.object({
+    country_codes: z.array(z.string()),
+    unit_price: z.object({ amount: positiveAmount, currency_code: currency }),
+  })),
   trial_period: z.null(),
 });
 function matchesPrice(price: z.infer<typeof priceTerms>, offer: LiveOffer) {
-  return price.id === offer.priceId && price.unit_price.amount === offer.amount &&
-    price.unit_price.currency_code === offer.currency && price.tax_mode === offer.taxMode;
+  if (price.id !== offer.priceId || price.unit_price.amount !== offer.amount ||
+    price.unit_price.currency_code !== offer.currency || price.tax_mode !== offer.taxMode) return false;
+  const [override] = price.unit_price_overrides;
+  if (!offer.pricingModel) return price.unit_price_overrides.length === 0;
+  const china = goRegionalPricing.china;
+  return price.unit_price_overrides.length === 1 && override.country_codes.length === 1 &&
+    override.country_codes[0] === china.country && override.unit_price.currency_code === china.currency &&
+    override.unit_price.amount === china.amount;
 }
 
 export class PaddleRequestError extends Error {
@@ -78,13 +100,44 @@ async function requestLive(path: string, apiKey: string, body?: unknown, method 
   return response.json();
 }
 
+const currencyConversions = z.object({ data: z.record(currency, z.object({ enabled: z.boolean() })) });
+const quoteTotals = z.object({ currency_code: currency, subtotal: minorAmount });
+const previewQuote = z.object({ data: z.object({
+  address: z.object({ country_code: z.string() }),
+  currency_code: currency,
+  details: z.object({ totals: quoteTotals }),
+}) });
+
+async function regionalPreviewMatches(settings: LiveSettings, offer: LiveOffer, country: string, postalCode: string) {
+  const response = await requestLive("/transactions/preview", settings.apiKey, {
+    items: [{ price_id: offer.priceId, quantity: 1 }],
+    address: { country_code: country, postal_code: postalCode },
+  });
+  const preview = previewQuote.safeParse(response);
+  return preview.success && preview.data.data.address.country_code === country &&
+    matchesQuoteTotals(preview.data.data, country);
+}
+
 export async function livePriceMatches(settings: LiveSettings, offer: LiveOffer) {
-  const result = z.object({ data: priceTerms.extend({ status: z.literal("active") }) })
-    .safeParse(await requestLive(`/prices/${offer.priceId}`, settings.apiKey));
-  return result.success && matchesPrice(result.data.data, offer);
+  const [price, conversions] = await Promise.all([
+    requestLive(`/prices/${offer.priceId}`, settings.apiKey),
+    offer.pricingModel ? requestLive("/settings/currency-conversions", settings.apiKey) : null,
+  ]);
+  const result = z.object({ data: priceTerms.extend({ status: z.literal("active") }) }).safeParse(price);
+  if (!result.success || !matchesPrice(result.data.data, offer)) return false;
+  if (!offer.pricingModel) return true;
+  const parsed = currencyConversions.safeParse(conversions);
+  if (!parsed.success || !parsed.data.data.USD || Object.entries(parsed.data.data)
+    .some(([code, setting]) => code !== goRegionalPricing.base.currency && setting.enabled)) return false;
+  const quotes = await Promise.all([
+    regionalPreviewMatches(settings, offer, goRegionalPricing.china.country, "100000"),
+    regionalPreviewMatches(settings, offer, "US", "10001"),
+  ]);
+  return quotes.every(Boolean);
 }
 
 const billingPeriod = z.object({ starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }) });
+const address = z.object({ id: addressId, country_code: z.string().regex(/^[A-Z]{2}$/) });
 const transaction = z.object({
   id: transactionId,
   origin: z.string(),
@@ -92,6 +145,9 @@ const transaction = z.object({
   status: z.string(),
   subscription_id: subscriptionId.nullable(),
   customer_id: customerId.nullable(),
+  address_id: addressId.nullish(),
+  address: address.nullish(),
+  details: z.object({ totals: quoteTotals.nullish() }).nullish(),
   currency_code: currency,
   discount_id: discountId.nullable(),
   items: z.tuple([z.object({ price: priceTerms, quantity: z.literal(1) })]),
@@ -105,8 +161,7 @@ const completedTransaction = transaction.extend({
   updated_at: z.iso.datetime({ offset: true }),
   subscription_id: subscriptionId,
   customer_id: customerId,
-  details: z.object({ totals: z.object({
-    currency_code: currency,
+  details: z.object({ totals: quoteTotals.extend({
     subtotal: positiveAmount,
     tax: minorAmount,
     discount: minorAmount,
@@ -136,15 +191,33 @@ export const eventReference = z.object({
   }),
 });
 
-export function matchesCheckout(order: z.infer<typeof transaction>, offer: LiveOffer, intent: string, id: string) {
-  return id === order.id && order.origin === "api" && ["draft", "ready"].includes(order.status) &&
-    order.subscription_id === null && order.currency_code === offer.currency &&
-    order.custom_data?.samepage_live_checkout === intent && matchesPrice(order.items[0].price, offer);
+type CheckoutOrder = z.infer<typeof transaction>;
+
+function matchesQuoteTotals(order: Pick<CheckoutOrder, "currency_code" | "details">, country: string) {
+  const totals = order.details?.totals;
+  const expected = country === goRegionalPricing.china.country ? goRegionalPricing.china : goRegionalPricing.base;
+  return order.currency_code === expected.currency && totals?.currency_code === expected.currency &&
+    totals.subtotal === expected.amount;
+}
+
+function matchesRegionalQuote(order: CheckoutOrder) {
+  return !!order.address && order.address.id === order.address_id && matchesQuoteTotals(order, order.address.country_code);
+}
+
+export function matchesCheckout(order: CheckoutOrder, offer: LiveOffer, intent: string, id: string) {
+  if (id !== order.id || order.origin !== "api" || !["draft", "ready"].includes(order.status) ||
+    order.subscription_id !== null || order.custom_data?.samepage_live_checkout !== intent ||
+    !matchesPrice(order.items[0].price, offer)) return false;
+  if (!offer.pricingModel) return order.currency_code === offer.currency;
+  // Let Paddle quote an unlocated draft when the buyer supplies a billing address.
+  if (order.status === "draft" && !order.address_id && !order.address) return true;
+  return matchesRegionalQuote(order);
 }
 
 export async function createLiveTransaction(settings: LiveSettings, offer: LiveOffer, intent: string) {
   const response = await requestLive("/transactions", settings.apiKey, {
-    collection_mode: "automatic", currency_code: offer.currency,
+    collection_mode: "automatic",
+    ...(!offer.pricingModel && { currency_code: offer.currency }),
     items: [{ price_id: offer.priceId, quantity: 1 }],
     custom_data: { samepage_live_checkout: intent },
   });
@@ -152,8 +225,9 @@ export async function createLiveTransaction(settings: LiveSettings, offer: LiveO
   return { id, data: transactionResult.parse(response).data };
 }
 
-export async function readLiveCheckout(settings: LiveSettings, id: string) {
-  return transactionResult.parse(await requestLive(`/transactions/${id}`, settings.apiKey)).data;
+export async function readLiveCheckout(settings: LiveSettings, id: string, offer: LiveOffer) {
+  const include = offer.pricingModel ? "?include=address" : "";
+  return transactionResult.parse(await requestLive(`/transactions/${id}${include}`, settings.apiKey)).data;
 }
 
 export async function cancelLiveCheckout(settings: LiveSettings, id: string) {
@@ -163,9 +237,10 @@ export async function cancelLiveCheckout(settings: LiveSettings, id: string) {
   return result.data.id === id;
 }
 
-export async function readLivePayment(settings: LiveSettings, id: string) {
+export async function readLivePayment(settings: LiveSettings, id: string, offer: LiveOffer) {
+  const include = offer.pricingModel ? "discount,adjustments,address" : "discount,adjustments";
   return z.object({ data: completedTransaction }).parse(
-    await requestLive(`/transactions/${id}?include=discount,adjustments`, settings.apiKey),
+    await requestLive(`/transactions/${id}?include=${include}`, settings.apiKey),
   ).data;
 }
 
@@ -173,16 +248,17 @@ export type LivePayment = Awaited<ReturnType<typeof readLivePayment>>;
 
 export function matchesPayment(order: LivePayment, offer: LiveOffer) {
   const { totals } = order.details;
-  if (order.currency_code !== offer.currency || totals.currency_code !== offer.currency ||
-    !matchesPrice(order.items[0].price, offer) || totals.total !== totals.grand_total) return false;
+  const quoteMatches = offer.pricingModel ? matchesRegionalQuote(order)
+    : order.currency_code === offer.currency && totals.currency_code === offer.currency;
+  if (!quoteMatches || !matchesPrice(order.items[0].price, offer) || totals.total !== totals.grand_total) return false;
   const discountAmount = BigInt(totals.discount);
   const total = BigInt(totals.total);
   const captured = order.payments.filter(payment => payment.status === "captured")
     .reduce((sum, payment) => sum + BigInt(payment.amount), 0n);
   if (BigInt(totals.subtotal) - discountAmount + BigInt(totals.tax) !== total || captured !== total) return false;
   if (order.discount_id === null) {
-    return discountAmount === 0n && total > 0n && (offer.taxMode === "internal"
-      ? total === BigInt(offer.amount) : totals.subtotal === offer.amount);
+    return discountAmount === 0n && total > 0n && (offer.pricingModel ||
+      (offer.taxMode === "internal" ? total === BigInt(offer.amount) : totals.subtotal === offer.amount));
   }
   // A zero balance alone can also be credits or an unrelated purchase. Only apply catalog discounts from Paddle.
   const discount = order.discount;

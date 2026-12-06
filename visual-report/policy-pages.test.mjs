@@ -11,7 +11,10 @@ async function verifyPlans(page, english) {
     english ? "Plan" : "方案", "Free", "Go", "Plus", "Pro",
   ]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
-  await expect(cells(english ? "Annual price" : "年费")).toHaveText(["¥0", "¥99", "¥199", "¥399"]);
+  const annualPrices = cells(english ? "Annual price" : "年费");
+  await expect(annualPrices).toHaveText(english
+    ? [/^USD\s*0$/, /^USD\s*19$/, "—No published price for this region", "—No published price for this region"]
+    : ["¥0", "¥99", "¥199", "¥399"]);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /20\sGB/, /50\sGB/]);
   await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "50", "100"]);
   const scoresWithinStorage = english ? "No count cap" : "容量内不限";
@@ -22,7 +25,7 @@ async function verifyPlans(page, english) {
     : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
     await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
   }
-  await expect(page.getByText(english ? "See available subscriptions under Basic information in an existing Drive." : "可在已有云盘的「基本信息」查看可用订阅。")).toBeVisible();
+  await expect(page.getByText(english ? "See available upgrades under Basic information for an existing Drive." : "已有云盘可从「基本信息」查看可用升级。")).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -41,6 +44,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         // Policy navigation does not exercise the home page demos. Keep them still when leaving home between cases.
         const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block" });
         await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
+        await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china" } }));
         const page = await context.newPage();
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
@@ -79,6 +83,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         assert.equal(method, "GET");
         return signedIn ? route.fulfill(fixture.resolve({ method, pathname, identity: "admin", cookie: "" })) : route.fulfill({ json: null });
       });
+      await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
       const page = await english.newPage();
       await page.goto(`${server.origin}/pricing`);
       const create = await verifyPlans(page, true);

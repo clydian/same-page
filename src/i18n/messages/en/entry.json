@@ -64,8 +64,10 @@
   },
   "pricing": {
     "heading": "Compare Drive plans",
-    "billing": "Subscriptions are billed per Drive. The table shows annual prices for China in CNY including tax. Check the final amount at checkout.",
-    "status": "See available subscriptions under Basic information in an existing Drive.",
+    "billing": "Billed annually per Drive. Go prices exclude tax. Confirm the total at checkout.",
+    "unpublishedPrice": "No published price for this region",
+    "goRegionalNote": "The Go price follows your billing address at checkout.",
+    "status": "See available upgrades under Basic information for an existing Drive.",
     "plan": "Plan",
     "annualPrice": "Annual price",
     "storage": "Drive storage",
@@ -90,6 +92,10 @@
   },
   "billingLive": {
     "title": "Drive subscription",
+    "upgrade": "Upgrade",
+    "unavailable": "Subscription options are unavailable for this Drive.",
+    "priceAtCheckout": "See price at checkout",
+    "planLimits": "{storage} · {members, number} members",
     "available": "Choose a Drive plan. You can enter a discount code at Paddle checkout.",
     "ready": "You can resume checkout or cancel this pending order.",
     "processing": "Waiting for transaction confirmation. Refresh Drive usage to check.",

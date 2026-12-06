@@ -64,8 +64,10 @@
   },
   "pricing": {
     "heading": "Compare os planos de drive",
-    "billing": "A assinatura é cobrada por drive. A tabela mostra os valores anuais em CNY para a China com impostos. Confira o total no pagamento.",
-    "status": "Veja as assinaturas disponíveis nas informações básicas de um drive existente.",
+    "billing": "Cobrança anual por drive. Os preços do Go não incluem impostos. Confira o total no pagamento.",
+    "unpublishedPrice": "Sem preço publicado para esta região",
+    "goRegionalNote": "O preço do Go depende do endereço de cobrança informado no pagamento.",
+    "status": "Veja os upgrades disponíveis nas Informações básicas de um drive existente.",
     "plan": "Plano",
     "annualPrice": "Preço anual",
     "storage": "Armazenamento",
@@ -90,6 +92,10 @@
   },
   "billingLive": {
     "title": "Assinatura do drive",
+    "upgrade": "Fazer upgrade",
+    "unavailable": "Não há opções de assinatura disponíveis para este drive.",
+    "priceAtCheckout": "Ver preço no pagamento",
+    "planLimits": "{storage} · {members, number} membros",
     "available": "Escolha um plano para o drive. Você pode usar um código de desconto no pagamento do Paddle.",
     "ready": "Você pode retomar o pagamento ou cancelar o pedido pendente.",
     "processing": "A transação aguarda confirmação. Atualize o uso do drive.",

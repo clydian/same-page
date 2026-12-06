@@ -5,7 +5,7 @@ import { notifyReaderIdentityChange } from "../reader/reader-cache-events";
 import { rememberDriveAccessRevoked, renameLocalDriveDirectory } from "../score-library/local-drive-directory";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace } from "../platform/local-workspace";
 import { PurgeDialog } from "../drives/purge-dialog";
-import { DriveUsage } from "../drives/drive-usage";
+import { DriveSubscriptionPage, DriveUsage } from "../drives/drive-usage";
 import { useReadResource } from "../settings/use-read-resource";
 import { driveCacheOwnerKey, invalidateDriveLibrary } from "../score-library/drive-library-cache";
 import { useState } from "react";
@@ -27,12 +27,13 @@ import "./drive-basic-info.css";
 
 type Overview = ReturnType<typeof driveManagementSchema.parse>;
 type Members = ReturnType<typeof managedMembershipsSchema.parse>;
-export default function DriveManagementPage({ section, index = false }: { section: "info" | "admission" | "trash"; index?: boolean }) {
+type Section = "info" | "admission" | "trash" | "subscription";
+export default function DriveManagementPage({ section, index = false }: { section: Section; index?: boolean }) {
   const { choirId = "" } = useParams();
   const { userId, ready } = useSettingsIdentity();
   return <DriveManagement key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId ?? "guest"} ready={ready} section={section} index={index} />;
 }
-function DriveManagement({ choirId, section, userId, ready, index }: { choirId: string; section: "info" | "admission" | "trash"; userId: string; ready: boolean; index: boolean }) {
+function DriveManagement({ choirId, section, userId, ready, index }: { choirId: string; section: Section; userId: string; ready: boolean; index: boolean }) {
   const t = useMessages("library");
   const navigate = useNavigate();
   const [purge, setPurge] = useState(false);
@@ -48,6 +49,8 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
   const error = resource.error ? settingsError(resource.error, t("driveManagementCloudDiskSettingsUpdate")) : null;
   const refresh = () => { setDialog(null); setLocked(null); void resource.refresh().catch(() => undefined); };
   const can = (operation: Operation) => data?.capabilities.operations.operations.includes(operation);
+  if (section === "subscription") return <DriveSubscriptionPage choirId={choirId} userId={userId} driveName={data?.name}
+    isOwner={Boolean(data?.isMember && data.capabilities.isOwner)} loading={!data && !error} error={error} />;
   function row(title: string, value: string, label: string, operation: Operation, destination: (() => void) | string) {
     const allowed = can(operation);
     return <section className={operation === "editDriveInfo" ? "management-row drive-info-name" : "management-row"}>

@@ -89,7 +89,7 @@ export function AppRoutes() {
             <Route path="/install" element={<RouteContent><InstallPage /></RouteContent>} />
             <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
             <Route path="/choirs/:choirId/settings" element={<RouteContent><DriveManagementPage section="info" index /></RouteContent>} />
-            {(["info", "admission", "trash"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
+            {(["info", "admission", "trash", "subscription"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
             <Route path="/about" element={<RouteContent><AboutPage /></RouteContent>} />
             <Route path="/appearance" element={<RouteContent><AppearancePage /></RouteContent>} />
             <Route path="/user" element={<RouteContent><PersonalSettingsPage /></RouteContent>} />
