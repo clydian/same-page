@@ -28,6 +28,7 @@ async function verifyPlans(page, english) {
   await expect(page.locator("#pricing-status")).toHaveText(english
     ? "Go is available for purchase when shown in your drive. Plus and Pro are not yet available to buy."
     : "Go 的购买入口以云盘内显示为准。Plus 和 Pro 尚未开放购买。");
+  await expect(page.getByText(english ? /one year at a time/ : /一次付费使用一年/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -57,7 +58,8 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             await verifyPlans(page, false);
           } else {
             const terms = path === "terms";
-            await expect(page.getByRole("heading", { name: terms ? "Free 与 Go 年付订阅" : "申请退款" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: terms ? "Free 与 Go 云盘方案" : "申请退款" })).toBeVisible();
+            await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
             await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
               .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -91,6 +93,9 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       });
       await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
       const page = await english.newPage();
+      await page.goto(`${server.origin}/terms`);
+      await expect(page.getByRole("heading", { name: "Free and Go drive plans" })).toBeVisible();
+      await expect(page.getByText(/There are no automatic charges/)).toBeVisible();
       await page.goto(`${server.origin}/pricing`);
       const create = await verifyPlans(page, true);
       await create.click();
