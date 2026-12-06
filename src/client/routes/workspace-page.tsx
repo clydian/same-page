@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { AudioLines, Drum, Mic, Timer } from "lucide-react";
+import { createLucideIcon, Drum, Mic } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -17,6 +17,14 @@ const practiceTools = [
   { path: "sight-singing", label: "sightPractice", Icon: Mic },
   { path: "rhythm", label: "rhythmPractice", Icon: Drum },
 ] as const;
+const PitchTrace = createLucideIcon("pitch-trace", [
+  ["path", { d: "M3 6h18M3 12h18M3 18h18", opacity: .35, strokeDasharray: "2 2.5", key: "guides" }],
+  ["path", { d: "M3 16c2.3 0 2.8-5.5 5.1-5.5 2.1 0 2.5 3.5 4.5 3.5 2.3 0 2.8-6.5 5-6.5 1.5 0 2.1 1.4 3.4 1.4", key: "trace" }],
+]);
+const MechanicalMetronome = createLucideIcon("mechanical-metronome", [
+  ["path", { d: "M8.5 3h7l4.3 18H4.2ZM3 21h18", key: "case" }],
+  ["path", { d: "m11 17 3.6-9.7m-2.8 2.9 3.7 1.4", key: "pendulum" }],
+]);
 
 export default function WorkspacePage({ page }: { page: Page }) {
   const { choirId } = useParams();
@@ -46,11 +54,11 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
           </li>
         ))}
         <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
-          <AudioLines size={40} strokeWidth={1.6} aria-hidden="true" />
+          <PitchTrace size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("pitchMonitor.title")}</strong>
         </Link></li>
         <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
-          <Timer size={40} strokeWidth={1.6} aria-hidden="true" />
+          <MechanicalMetronome size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("metronome")}</strong>
         </Link></li>
       </ul>
