@@ -1,6 +1,6 @@
 # 云盘 Paddle 正式订阅
 
-合谱从已有云盘的「基本信息」提供正式订阅。由拥有者选择已经配置的 Go、Plus 或 Pro 年付方案。Paddle 负责结账、折扣、账单与付款方式，合谱用正式交易回调同步该云盘的权益。首期全额折扣使用同一条结账和发放路径。发布范围沿用项目的发布通道。客户购买前须发布已确认的服务条款、取消与退款及付款相关隐私说明。
+拥有者通过已有云盘「基本信息」的「升级」入口，在独立页面选择已配置的 Go、Plus 或 Pro 年付方案。Paddle 负责结账、折扣、账单与付款方式，合谱用正式交易回调同步该云盘的权益。首期全额折扣使用同一条结账和发放路径。发布范围沿用项目的发布通道。客户购买前须发布已确认的服务条款、取消与退款及付款相关隐私说明。
 
 ## 套餐、折扣和服务配置
 
@@ -13,7 +13,7 @@
 
 ## Go 账单国家与结账验收
 
-- Paddle.js 在浏览器里打开服务端创建的交易。合谱的直连与备线只选择合谱 API 路由，当前正式结账在主域名提供。Paddle 可以按浏览器连接预估初始地址，实际单价以结账中的账单国家为准。合谱下单不提交 IP、界面语言或买家自报币种，发放额度前从 Paddle 复核账单地址、币种、税前小计、税、折扣和实收。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
+- 方案页和升级页通过当前站点的 Cloudflare 国家信号预估展示价格，未识别时显示 USD 基础价。这个信号不参与下单或发放额度。公开方案页只显示该地区已公布的方案价格。升级页接受已配置的方案，其他币种的套餐报价由 Paddle 结账时展示。Paddle.js 在浏览器里打开服务端创建的交易，Go 实际单价由结账中的账单国家确定。合谱下单不提交 IP、界面语言或买家自报币种，发放额度前从 Paddle 复核账单地址、币种、税前小计、税、折扣和实收。当前正式结账在主域名提供。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
 - 打开正式购买前，在独立的 Paddle Sandbox 目录配置同样的 Go 价格。用服务端 `POST /transactions` 创建自动收款草稿，省略币种和地址，仅用返回的 `transactionId` 打开 Checkout。对同一草稿依次填写 CN、US、GB 或 HK，再回到 CN，确认付款前的未税小计依次为 CNY 99、USD 19、USD 19、CNY 99，并核对税、折扣及续费。公开 Sandbox 示例已验证同一草稿切换国家会重算，合谱目录的服务端草稿仍需实测。[预建交易的 Checkout](https://developer.paddle.com/build/transactions/pass-transaction-checkout/)
 - 沙盒分别核对无折扣正金额与首期限定 Go 价格的 100% 折扣。两种交易都须为 `completed`，次年恢复该账单地区的正常年价。复测过时报价、重复通知及云盘绑定。如果 Paddle 变更账单国家后仍显示旧金额，暂停验收。待付款的旧报价会被关闭。若支付先完成或已订阅客户跨价格地区后续费不符，合谱拒绝按该笔交易发放新的权益，由运营核对 Paddle 交易与订阅并处理。[Paddle 订阅币种规则](https://developer.paddle.com/changelog/2024/presented-currency-changes/)
 

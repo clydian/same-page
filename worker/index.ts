@@ -32,6 +32,7 @@ import { connectionOrigins } from "./connection/config";
 
 import { buildId } from "../src/shared/build";
 import { healthResponseSchema } from "../src/shared/health";
+import { goRegionalPricing } from "../src/shared/drive-paid-plans";
 import { annotationRoutes } from "./annotations/routes";
 import { AuthorizationError } from "./auth/authorization";
 import { handleAuthRequest } from "./auth/handler";
@@ -84,6 +85,11 @@ app.get("/api/health", (context) => {
       buildId,
     }),
   );
+});
+
+app.get("/api/pricing/market", context => {
+  const market = context.req.raw.cf?.country === goRegionalPricing.china.country ? "china" : "international";
+  return context.json({ market }, 200, { "Cache-Control": "private, no-store" });
 });
 
 app.on(["GET", "POST"], "/api/auth/*", handleAuthRequest);

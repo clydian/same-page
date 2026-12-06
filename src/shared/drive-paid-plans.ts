@@ -15,6 +15,8 @@ export const goRegionalPricing = {
 
 export const drivePaidPlanIds = ["go", "plus", "pro"] as const;
 
+export const pricingMarketSchema = z.object({ market: z.enum(["china", "international"]) });
+
 export const sandboxUpgradeSchema = z.object({
   state: z.enum(["eligible", "creating", "ready", "active", "review"]),
   selected: z.enum(drivePaidPlanIds).optional(),

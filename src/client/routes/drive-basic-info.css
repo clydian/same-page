@@ -50,6 +50,14 @@
   gap: .625rem 1rem;
 }
 
+.drive-usage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.drive-usage-actions .secondary-button { min-height: 44px; }
+
 .drive-current-plan {
   display: flex;
   flex-wrap: wrap;
@@ -99,31 +107,36 @@
 
 .drive-basic-info .drive-usage-note { margin-top: .75rem; }
 .drive-basic-info .drive-usage-note,
-.drive-info-upgrade > p,
 .drive-info-removal > p { color: var(--muted); font-size: .9375rem; }
+
+.drive-subscription-page { max-width: 44rem; }
+.drive-subscription > p { margin: 0; color: var(--muted); }
+.drive-subscription > * + * { margin-top: 1rem; }
+.drive-subscription > .secondary-button + .secondary-button { margin-inline-start: .5rem; }
 
 .drive-upgrade-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
-  gap: .5rem;
-  margin-top: .75rem;
+  gap: .625rem;
+  padding: 0;
+  list-style: none;
 }
 
 .drive-upgrade-option {
+  width: 100%;
   display: grid;
-  align-content: center;
-  gap: .15rem;
-  min-height: 48px;
-  padding: .45rem .35rem;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .75rem;
+  min-height: 64px;
+  padding: .75rem;
   overflow-wrap: anywhere;
-  text-align: center;
+  text-align: start;
   white-space: normal;
 }
 
-.drive-info-upgrade > .drive-regional-checkout-note { margin-top: .625rem; }
-.drive-upgrade-option > span { color: var(--muted); font-size: .875rem; }
-.drive-info-upgrade > [role],
-.drive-info-upgrade > .secondary-button { margin-top: .625rem; }
+.drive-upgrade-option small { display: block; margin-top: .2rem; color: var(--muted); font-size: .875rem; }
+.drive-upgrade-option > span:nth-child(2) { max-width: 9rem; font-size: .9375rem; text-align: end; }
+.drive-upgrade-options + p { margin-top: .875rem; }
 .drive-info-removal > .destructive-button { margin-top: .75rem; }
 
 @container (min-width: 26rem) {

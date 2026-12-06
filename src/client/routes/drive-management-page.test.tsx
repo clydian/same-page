@@ -35,3 +35,38 @@ it("lets nonmembers explore admission without requesting member information or i
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(fetch.mock.calls).toHaveLength(1);
 });
+
+it("keeps plan choices behind the owner's Upgrade link and denies a member's direct visit", async () => {
+  const fetch = vi.fn(async (url: string) => {
+    if (url === "/api/pricing/market") return Response.json({ market: "international" });
+    if (url.endsWith("/management")) return Response.json({
+      name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [],
+      capabilities: { ...noCapabilities(), isOwner: url.includes("/owned-drive/") },
+    });
+    return Response.json({ plan: "free", usedBytes: 0, limitBytes: 1024, scoreCount: 0, scoreLimit: 10,
+      memberCount: 1, memberLimit: 5, billing: { status: "available", canManage: false, offers: [
+        { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1" },
+        { plan: "plus", currency: "CNY", amount: "19900", taxMode: "internal" },
+      ] } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  const routes = (path: string) => <MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/choirs/:choirId/settings/info" element={<DriveManagementPage section="info" />} />
+    <Route path="/choirs/:choirId/settings/subscription" element={<DriveManagementPage section="subscription" />} />
+  </Routes></MemoryRouter>;
+  const owner = render(routes("/choirs/owned-drive/settings/info"));
+  const upgrade = await screen.findByRole("link", { name: "升级" });
+  expect(screen.queryByRole("button", { name: /订阅 Go/ })).not.toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalledWith("/api/pricing/market", expect.anything());
+  fireEvent.click(upgrade);
+  expect(await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /订阅 Plus.*结账时查看价格/ })).toBeVisible();
+  expect(screen.queryByText(/¥99|¥199/)).not.toBeInTheDocument();
+  expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
+  owner.unmount();
+
+  render(routes("/choirs/member-drive/settings/subscription"));
+  expect(await screen.findByText("此云盘目前没有可用的订阅操作。")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /订阅 Go/ })).not.toBeInTheDocument();
+  expect(fetch.mock.calls.some(([url]) => url === "/api/choirs/member-drive/usage")).toBe(false);
+});

@@ -28,4 +28,14 @@ describe("Same Page Worker", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not_found" });
   });
+
+  it.each([["CN", "china"], ["HK", "international"], [undefined, "international"]])(
+    "uses Cloudflare's %s market hint for display only, without varying on client headers", async (country, market) => {
+      const response = await exports.default.fetch(new Request("https://same-page.test/api/pricing/market?country=CN", {
+        cf: { country }, headers: { "cf-ipcountry": "CN", "accept-language": "en-US" },
+      }));
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await response.json()).toEqual({ market });
+    },
+  );
 });

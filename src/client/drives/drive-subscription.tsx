@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
 import { drivePaidPlans, goRegionalPricing, type driveBillingSchema } from "../../shared/drive-paid-plans";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
-import { useGoPriceLabels } from "./use-go-price-labels";
+import { formatPrice } from "./format-price";
+import { usePricingMarket } from "./use-pricing-market";
 
 type Billing = z.infer<typeof driveBillingSchema>;
 type Offer = Billing["offers"][number];
@@ -22,19 +24,14 @@ const portalSchema = z.object({
   }),
 });
 
-function formatOffer({ currency, amount }: Offer, locale: string) {
-  const format = new Intl.NumberFormat(locale, { style: "currency", currency });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(Number(amount) / 10 ** digits);
-}
-
 export function DriveSubscription({ choirId, userId, billing, refresh }: {
   choirId: string; userId: string; billing: Billing; refresh: () => void;
 }) {
   const t = useMessages("entry");
   const { locale } = useAppLocale();
-  const go = useGoPriceLabels();
   const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel === goRegionalPricing.model);
+  const market = usePricingMarket(billing.offers.length > 0);
+  const regionalQuote = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -96,25 +93,28 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
     }
   }
 
-  return <section className="management-row drive-info-upgrade" aria-labelledby="drive-subscription-heading">
-    <h2 id="drive-subscription-heading">{t("billingLive.title")}</h2>
+  return <section className="drive-subscription" aria-label={t("billingLive.title")}>
     <p>{t(`billingLive.${billing.status}`)}</p>
-    {billing.offers.length > 0 && <div className="drive-upgrade-options">
+    {billing.offers.length > 0 && <ul className="drive-upgrade-options">
       {billing.offers.map(offer => {
-        const name = drivePaidPlans[offer.plan].name;
+        const { name, storageGb, members } = drivePaidPlans[offer.plan];
         const regional = offer.pricingModel === goRegionalPricing.model;
-        const label = regional ? `${go.china} · ${go.other}` : t(
-          offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", { price: formatOffer(offer, locale) },
-        );
-        return <Button className="secondary-button drive-upgrade-option" key={offer.plan} isDisabled={busy}
-          aria-describedby={regional ? "go-regional-checkout-note" : undefined}
-          aria-label={t("billingLive.subscribe", { plan: name, price: label })} onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
-          <strong translate="no">{name}</strong>
-          {regional ? <><span>{go.china}</span><span>{go.other}</span></> : <span>{label}</span>}
-        </Button>;
+        const quote = regional ? regionalQuote : offer;
+        const label = quote.currency === regionalQuote.currency ? t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", {
+          price: formatPrice(quote, locale),
+        }) : t("billingLive.priceAtCheckout");
+        const loading = market === undefined;
+        const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
+        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading}
+          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : t("billingLive.subscribe", { plan: name, price: label })}
+          onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
+          <span><strong translate="no">{name}</strong><small id={`subscription-limits-${offer.plan}`}>{limits}</small></span>
+          <span>{loading ? <span aria-hidden="true">—</span> : label}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Button></li>;
       })}
-    </div>}
-    {showsRegionalPrice && <p className="drive-regional-checkout-note" id="go-regional-checkout-note">{t("pricing.goRegionalNote")}</p>}
+    </ul>}
+    {showsRegionalPrice && <p>{t("pricing.goRegionalNote")}</p>}
     {billing.status === "ready" && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
       {t("billingLive.cancelCheckout")}
     </Button>}
@@ -122,6 +122,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       {t("billingLive.manage")}
     </Button>}
     {opened && billing.offers.length > 0 && <p role="status">{t("billingLive.refreshAfter")}</p>}
+    {(opened || billing.status === "processing") && <Button className="secondary-button" isDisabled={busy} onPress={refresh}>{t("usage.refresh")}</Button>}
     {failed && <p role="alert">{t("billingLive.error")}</p>}
   </section>;
 }
