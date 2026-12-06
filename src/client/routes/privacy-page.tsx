@@ -59,7 +59,8 @@ export default function PrivacyPage() {
 
         <section aria-labelledby="privacy-payment-plans">
           <h2 id="privacy-payment-plans">{t("privacy.payments.title")}</h2>
-          <p>{t.rich("privacy.payments.details", { pricing: children => <Link to="/pricing">{children}</Link> })}</p>
+          <p>{t.rich("privacy.payments.details", { paddle: children => <a href="https://www.paddle.com/legal/privacy">{children}</a> })}</p>
+          <p>{t("privacy.payments.records")}</p>
         </section>
 
         <section aria-labelledby="privacy-google">

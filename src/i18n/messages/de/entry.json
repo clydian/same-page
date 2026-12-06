@@ -67,7 +67,7 @@
     "billing": "Jährliche Abrechnung pro Laufwerk. Go-Preise verstehen sich ohne Steuern. Prüfe den Gesamtbetrag beim Bezahlen.",
     "unpublishedPrice": "Kein veröffentlichter Preis für diese Region",
     "goRegionalNote": "Der Go-Preis richtet sich nach der Rechnungsadresse beim Bezahlen.",
-    "status": "Verfügbare Upgrades findest du unter „Basisinformationen“ eines bestehenden Laufwerks.",
+    "status": "Go kann gekauft werden, wenn es in deinem Laufwerk angezeigt wird. Plus und Pro sind noch nicht erhältlich.",
     "plan": "Tarif",
     "annualPrice": "Jahrespreis",
     "storage": "Speicherplatz",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "Drive-Abo",
+    "accountTitle": "Abo-Abrechnung",
+    "accountHelp": "Melde dich bei Paddle mit der beim Bezahlen verwendeten E-Mail-Adresse an, um Rechnungen anzusehen, Zahlungsmethoden zu ändern oder Verlängerungen zu verwalten.",
+    "accountError": "Die Abrechnung ist vorübergehend nicht verfügbar. Du kannst sie auch über die Abo-E-Mail von Paddle öffnen.",
+    "acceptTerms": "Ich habe die folgenden Richtlinien gelesen und stimme ihnen zu",
     "upgrade": "Upgrade",
     "unavailable": "Für dieses Laufwerk sind keine Abo-Optionen verfügbar.",
     "priceAtCheckout": "Preis beim Bezahlen",
     "planLimits": "{storage} · {members, number} Mitglieder",
-    "available": "Wähle einen Drive-Tarif. Beim Checkout von Paddle kannst du einen Rabattcode eingeben.",
+    "available": "Wähle einen Drive-Tarif. Beim Checkout von Paddle kannst du einen Rabattcode eingeben. Wer bezahlt, verwaltet die Abrechnung.",
     "ready": "Du kannst den Checkout fortsetzen oder die offene Bestellung stornieren.",
-    "processing": "Die Transaktion wird noch bestätigt. Aktualisiere die Drive-Nutzung.",
+    "processing": "Jemand führt ein Upgrade für dieses Laufwerk durch.",
     "active": "Dein Abo ist aktiv.",
     "canceling": "Das Abo endet nach dem aktuellen Abrechnungszeitraum.",
-    "past_due": "Die Zahlung für die Verlängerung steht aus. Prüfe deine Zahlungsmethode in Paddle.",
+    "past_due": "Die Zahlung für die Verlängerung dieses Laufwerks steht aus.",
     "paused": "Dein Abo wurde pausiert.",
     "unpaid": "Es sind keine kostenpflichtigen Leistungen aktiv.",
     "subscribe": "{plan} abonnieren, {price}",
     "yearTaxIncluded": "{price}/Jahr inkl. Steuern",
     "yearBeforeTax": "{price}/Jahr zzgl. Steuern",
     "cancelCheckout": "Offene Bestellung stornieren",
-    "manage": "Verlängerung in Paddle kündigen",
+    "manage": "Abrechnung in Paddle verwalten",
     "refreshAfter": "Aktualisiere nach dem Checkout die Drive-Nutzung, um dein Abo zu prüfen.",
     "error": "Die Aktion konnte nicht abgeschlossen werden. Aktualisiere die Nutzung oder verwalte die Bestellung über deine Abo-E-Mail von Paddle."
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}/Jahr"
   },
   "purge": {
+    "billingInProgress": "Lösche dieses Laufwerk, sobald der ausstehende Kauf abgebrochen wurde oder das Abo endet.",
     "refreshFailed": "Der Inhalt wurde endgültig gelöscht, aber die Liste konnte nicht aktualisiert werden. Schließe diesen Dialog und lade die Liste neu. Du musst nichts erneut löschen.",
     "unconfirmed": "Das Löschen konnte nicht bestätigt werden. Schließe diesen Dialog und lade die Liste neu, um das Ergebnis zu prüfen. Wiederhole den Löschvorgang nicht.",
     "working": "Löschen…",
@@ -494,7 +499,7 @@
     "sendFeedback": "Problem melden"
   },
   "privacy": {
-    "updated": "Zuletzt aktualisiert am 2026-11-17",
+    "updated": "Zuletzt aktualisiert am 2026-12-06",
     "lead": "Same Page ist eine Ablage für Musikpartituren, die für Chorproben entwickelt wurde. In dieser Richtlinie wird erläutert, welche Informationen wir verarbeiten, wenn Sie den Dienst nutzen, warum wir sie verarbeiten und wie Sie mit uns Kontakt aufnehmen können.",
     "collect": {
       "title": "Informationen, die wir verarbeiten",
@@ -519,8 +524,9 @@
       "identity": "Anmeldeinformationen von Drittanbietern werden nicht automatisch in allen Ablage zu Ihrer öffentlichen Identität; Sie können in verschiedenen Ablage unterschiedliche Anzeigenamen verwenden."
     },
     "payments": {
-      "title": "Kostenpflichtige Tarife in Vorbereitung · Noch kein Kauf möglich",
-      "details": "Wir planen, Paddle als Zahlungsdienstleister einzusetzen. Derzeit werden keine Bestellungen über Paddle abgewickelt. Wir klären, welche Zahlungsdaten erhoben werden, wofür und wie lange sie gespeichert werden und wer dafür verantwortlich ist. Vor dem Start der kostenpflichtigen Tarife aktualisieren wir diese Richtlinie. Siehe <pricing>Entwurf zu Preisen und Tarifen</pricing>."
+      "title": "Abo- und Zahlungsdaten",
+      "details": "Beim Kauf von Go ist Paddle der autorisierte Wiederverkäufer. Paddle verwendet deine beim Bezahlen angegebenen E-Mail-, Rechnungs- und Zahlungsdaten für Zahlungen, Rechnungen, Verlängerungen und Rückerstattungen. Siehe <paddle>Paddles Datenschutzerklärung</paddle>.",
+      "records": "Same Page verwendet die Zuordnung zwischen Laufwerk und zahlendem Konto, Bestell- und Abo-Kennungen, Betrag, Währung, Laufzeit und Erstattungsstatus, um Zahlungen zu prüfen, Leistungen freizuschalten und Abrechnungsfragen zu klären. Same Page speichert keine vollständigen Karten- oder Rechnungsadressdaten. Andere Mitglieder und Eigentümer haben keinen Zugriff auf die Abrechnung der zahlenden Person."
     },
     "processors": {
       "title": "Dienstleister",

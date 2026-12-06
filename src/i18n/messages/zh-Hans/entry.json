@@ -67,7 +67,7 @@
     "billing": "按云盘年付。Go 年价未税，结账时确认应付金额。",
     "unpublishedPrice": "该地区暂无公布价格",
     "goRegionalNote": "Go 按结账时填写的账单地址计价。",
-    "status": "已有云盘可从「基本信息」查看可用升级。",
+    "status": "Go 的购买入口以云盘内显示为准。Plus 和 Pro 尚未开放购买。",
     "plan": "方案",
     "annualPrice": "年费",
     "storage": "云盘容量",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "云盘订阅",
+    "accountTitle": "订阅账单",
+    "accountHelp": "用结账邮箱登录 Paddle，即可查看发票、更新付款方式或管理续费。",
+    "accountError": "暂时无法读取或管理账单。你也可以从 Paddle 发来的订阅邮件打开账单。",
+    "acceptTerms": "我已阅读并同意下方政策",
     "upgrade": "升级",
     "unavailable": "此云盘目前没有可用的订阅操作。",
     "priceAtCheckout": "结账时查看价格",
     "planLimits": "{storage} · {members, number} 位成员",
-    "available": "选择云盘方案。可在 Paddle 结账时使用折扣码。",
+    "available": "选择云盘方案。可在 Paddle 结账时使用折扣码。账单由付款人管理。",
     "ready": "当前订单尚未完成。你可以继续结账或取消这笔订单。",
-    "processing": "正在等待交易确认。请刷新云盘用量。",
+    "processing": "有人正在升级这个云盘。",
     "active": "当前订阅已开通。",
     "canceling": "当前订阅将在本期结束时取消。",
-    "past_due": "续费付款待处理。请在 Paddle 核对付款方式。",
+    "past_due": "此云盘的续费正在处理。",
     "paused": "订阅已暂停。",
     "unpaid": "当前没有生效的付费权益。",
     "subscribe": "订阅 {plan}，{price}",
     "yearTaxIncluded": "{price}／年（含税）",
     "yearBeforeTax": "{price}／年（未税）",
     "cancelCheckout": "取消待结账订单",
-    "manage": "在 Paddle 取消续费",
+    "manage": "在 Paddle 管理账单",
     "refreshAfter": "结账完成后，刷新用量查看订阅状态。",
     "error": "未能完成操作。请刷新用量后再试，或通过 Paddle 的订阅邮件管理订单。"
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}／年"
   },
   "purge": {
+    "billingInProgress": "请等待待结账订单取消或订阅结束后，再删除此云盘。",
     "refreshFailed": "已彻底删除，但刷新失败。请关闭后重新读取，不必再次删除。",
     "unconfirmed": "未能确认删除结果，请关闭并刷新后核对。不要重复操作。",
     "working": "正在删除…",
@@ -494,7 +499,7 @@
     "sendFeedback": "反馈问题"
   },
   "privacy": {
-    "updated": "最后更新于 2026-11-17",
+    "updated": "最后更新于 2026-12-06",
     "lead": "合谱（Same Page）是为合唱排练设计的乐谱云盘。本政策说明我们在你使用服务时处理哪些信息、为什么处理，以及你可以如何联系我们。",
     "collect": {
       "title": "我们处理的信息",
@@ -519,8 +524,9 @@
       "identity": "第三方登录资料不会自动成为你在所有云盘中的公开身份；你可以在不同云盘使用不同的显示名。"
     },
     "payments": {
-      "title": "付费筹备说明 · 尚未开放购买",
-      "details": "Paddle 仅为拟接入的支付服务，不表示当前已通过其处理订单。实际付款信息字段、用途、保留期限及责任边界尚待接入核实，正式开放前将补充本政策。相关计划见<pricing>价格与方案审阅草稿</pricing>。"
+      "title": "订阅与付款信息",
+      "details": "使用 Go 购买入口时，Paddle 作为授权转售方，使用你在结账中提供的邮箱、账单地址和付款资料来处理付款、发票、续费和退款。请参阅<paddle>Paddle 隐私政策</paddle>。",
+      "records": "合谱使用云盘和付款账号的关联、订单和订阅标识、金额、币种、有效期及退款状态来核验付款、开通权益和处理账单问题。合谱不保存完整银行卡信息或完整账单地址。其他云盘成员和拥有者无法访问付款人的账单。"
     },
     "processors": {
       "title": "服务提供方",

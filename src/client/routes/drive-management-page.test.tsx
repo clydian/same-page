@@ -36,7 +36,7 @@ it("lets nonmembers explore admission without requesting member information or i
   expect(fetch.mock.calls).toHaveLength(1);
 });
 
-it("keeps plan choices behind the owner's Upgrade link and denies a member's direct visit", async () => {
+it("opens plan choices from Upgrade and requires consent before members can buy Go", async () => {
   const fetch = vi.fn(async (url: string) => {
     if (url === "/api/pricing/market") return Response.json({ market: "international" });
     if (url.endsWith("/management")) return Response.json({
@@ -46,7 +46,7 @@ it("keeps plan choices behind the owner's Upgrade link and denies a member's dir
     return Response.json({ plan: "free", usedBytes: 0, limitBytes: 1024, scoreCount: 0, scoreLimit: 10,
       memberCount: 1, memberLimit: 5, billing: { status: "available", canManage: false, offers: [
         { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1" },
-        { plan: "plus", currency: "CNY", amount: "19900", taxMode: "internal" },
+        ...(url.includes("/owned-drive/") ? [{ plan: "plus", currency: "CNY", amount: "19900", taxMode: "internal" }] : []),
       ] } });
   });
   vi.stubGlobal("fetch", fetch);
@@ -66,7 +66,11 @@ it("keeps plan choices behind the owner's Upgrade link and denies a member's dir
   owner.unmount();
 
   render(routes("/choirs/member-drive/settings/subscription"));
-  expect(await screen.findByText("此云盘目前没有可用的订阅操作。")).toBeVisible();
-  expect(screen.queryByRole("button", { name: /订阅 Go/ })).not.toBeInTheDocument();
-  expect(fetch.mock.calls.some(([url]) => url === "/api/choirs/member-drive/usage")).toBe(false);
+  const go = await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ });
+  expect(go).toBeDisabled();
+  expect(screen.queryByRole("button", { name: /订阅 Plus/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "服务条款" })).toHaveAttribute("href", "/terms");
+  expect(screen.getByRole("link", { name: "取消与退款" })).toHaveAttribute("href", "/refunds");
+  fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
+  expect(go).toBeEnabled();
 });

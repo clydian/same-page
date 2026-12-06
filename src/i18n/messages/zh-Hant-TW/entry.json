@@ -67,7 +67,7 @@
     "billing": "按雲端硬碟年繳。Go 年費未稅，結帳時請確認應付金額。",
     "unpublishedPrice": "此地區暫無公開價格",
     "goRegionalNote": "Go 按結帳時填寫的帳單地址計價。",
-    "status": "請在現有雲端硬碟的「基本資訊」查看可用的升級。",
+    "status": "Go 的購買入口以雲端硬碟內顯示為準。Plus 和 Pro 尚未開放購買。",
     "plan": "方案",
     "annualPrice": "年費",
     "storage": "雲端硬碟容量",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "雲端硬碟訂閱",
+    "accountTitle": "訂閱帳單",
+    "accountHelp": "使用結帳電子郵件登入 Paddle，即可查看發票、更新付款方式或管理續訂。",
+    "accountError": "暫時無法讀取或管理帳單。你也可以從 Paddle 寄來的訂閱郵件開啟帳單。",
+    "acceptTerms": "我已閱讀並同意下方政策",
     "upgrade": "升級",
     "unavailable": "這個雲端硬碟目前沒有可用的訂閱操作。",
     "priceAtCheckout": "結帳時查看價格",
     "planLimits": "{storage} · {members, number} 位成員",
-    "available": "選擇雲端硬碟方案。可在 Paddle 結帳時使用折扣碼。",
+    "available": "選擇雲端硬碟方案。可在 Paddle 結帳時使用折扣碼。帳單由付款人管理。",
     "ready": "目前訂單尚未完成。你可以繼續結帳或取消這筆訂單。",
-    "processing": "正在等待交易確認。請重新整理雲端硬碟用量。",
+    "processing": "有人正在升級這個雲端硬碟。",
     "active": "目前訂閱已啟用。",
     "canceling": "目前訂閱將在本期結束時取消。",
-    "past_due": "續訂付款待處理。請在 Paddle 核對付款方式。",
+    "past_due": "此雲端硬碟的續訂正在處理。",
     "paused": "訂閱已暫停。",
     "unpaid": "目前沒有生效的付費權益。",
     "subscribe": "訂閱 {plan}，{price}",
     "yearTaxIncluded": "{price}／年（含稅）",
     "yearBeforeTax": "{price}／年（未稅）",
     "cancelCheckout": "取消待結帳訂單",
-    "manage": "在 Paddle 取消續訂",
+    "manage": "在 Paddle 管理帳單",
     "refreshAfter": "結帳後重新整理用量以查看訂閱狀態。",
     "error": "無法完成操作。請重新整理用量後再試，或透過 Paddle 的訂閱郵件管理訂單。"
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}／年"
   },
   "purge": {
+    "billingInProgress": "請等待待結帳訂單取消或訂閱結束後，再刪除此雲端硬碟。",
     "refreshFailed": "內容已永久刪除，但無法重新整理清單。請關閉後重新載入，無須再次刪除。",
     "unconfirmed": "無法確認刪除是否完成。請先關閉視窗並重新整理清單以確認結果，請勿重複刪除。",
     "working": "正在刪除…",
@@ -494,7 +499,7 @@
     "sendFeedback": "回饋問題"
   },
   "privacy": {
-    "updated": "最後更新於 2026-11-17",
+    "updated": "最後更新於 2026-12-06",
     "lead": "合譜（Same Page）是為合唱排練設計的樂譜雲端硬碟。本政策說明我們在你使用服務時處理哪些資訊、為什麼處理，以及你可以如何聯絡我們。",
     "collect": {
       "title": "我們處理的訊息",
@@ -519,8 +524,9 @@
       "identity": "第三方登入資料不會自動成為你在所有雲端硬碟中的公開身分；你可以在不同雲端硬碟使用不同的顯示名稱。"
     },
     "payments": {
-      "title": "付費籌備說明 · 尚未開放購買",
-      "details": "Paddle 是計畫接入的付款服務，目前尚未透過它處理訂單。所收集的付款資料欄位、用途、保留期限與責任分工將在接入時確認，並於正式開放前補充至本政策。相關計畫請參閱<pricing>價格與方案審閱草稿</pricing>。"
+      "title": "訂閱與付款資料",
+      "details": "透過 Go 購買入口結帳時，Paddle 作為授權轉售商，使用你提供的電子郵件、帳單地址和付款資料處理付款、發票、續訂和退款。請參閱<paddle>Paddle 隱私政策</paddle>。",
+      "records": "合譜使用雲端硬碟與付款帳號的關聯、訂單與訂閱識別碼、金額、幣別、有效期間和退款狀態，以確認付款、啟用權益及處理帳單問題。合譜不會儲存完整的付款卡資訊或帳單地址。其他成員與擁有者無法存取付款人的帳單。"
     },
     "processors": {
       "title": "服務提供方",

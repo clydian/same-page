@@ -14,6 +14,7 @@ export const goRegionalPricing = {
 } as const;
 
 export const drivePaidPlanIds = ["go", "plus", "pro"] as const;
+export const goPurchaseTermsVersion = "go-annual-v1";
 
 export const pricingMarketSchema = z.object({ market: z.enum(["china", "international"]) });
 
@@ -33,5 +34,23 @@ export const driveBillingSchema = z.object({
     amount: z.string().regex(/^[1-9][0-9]{0,11}$/),
     taxMode: z.enum(["internal", "external"]),
     pricingModel: z.literal(goRegionalPricing.model).optional(),
+  })),
+});
+
+export const paddlePortalSchema = z.object({
+  url: z.url().refine(value => {
+    const url = new URL(value);
+    return ["https://buyer-portal.paddle.com", "https://customer-portal.paddle.com"].includes(url.origin) &&
+      !url.username && !url.password && !url.searchParams.has("token");
+  }),
+});
+
+export const accountBillingSchema = z.object({
+  subscriptions: z.array(z.object({
+    id: z.uuid(),
+    plan: z.enum(drivePaidPlanIds),
+    createdAt: z.number(),
+    action: z.enum(["portal", "cancel"]),
+    driveName: z.string().nullable(),
   })),
 });

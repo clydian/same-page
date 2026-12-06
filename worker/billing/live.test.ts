@@ -3,9 +3,11 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+import { goPurchaseTermsVersion } from "../../src/shared/drive-paid-plans";
 import { provisionChoir } from "../choirs/provision";
 import type { Env } from "../env";
 import worker from "../index";
+import { createGuestSessionToken } from "../security/guest-session";
 import { cookieFrom, registerWithPassword, signInWithPassword } from "../test/auth";
 
 const origin = "https://samepage.clyapps.com";
@@ -47,6 +49,7 @@ let autoConvert: boolean;
 let badPreview: boolean;
 let previewCountries: string[];
 let period: { starts_at: string; ends_at: string };
+let beforeOrderResponse: (() => Promise<void>) | undefined;
 const id = (prefix: string, n: number) => `${prefix}_${String(n).padStart(26, "0")}`;
 
 function paddleOrder(order: Order) {
@@ -71,6 +74,10 @@ function paddleOrder(order: Order) {
   };
 }
 
+function selectionBody(plan: string) {
+  return JSON.stringify(plan === "go" ? { plan, acceptTerms: goPurchaseTermsVersion } : { plan });
+}
+
 beforeAll(() => network.enable());
 afterEach(() => network.resetHandlers());
 afterAll(() => network.disable());
@@ -81,6 +88,7 @@ beforeEach(async () => {
   ]);
   orders.clear(); subscriptions.clear();
   providerPosts = 0; rejectCreation = false; otp = ""; autoConvert = false; badPreview = false; previewCountries = [];
+  beforeOrderResponse = undefined;
   const now = Date.now();
   period = { starts_at: new Date(now - 60_000).toISOString(), ends_at: new Date(now + 365 * 86_400_000).toISOString() };
   network.use(
@@ -118,6 +126,7 @@ beforeEach(async () => {
       subscriptions.set(order.sub, {
         state: "active", cancelAtEnd: false, price: order.price, updated: new Date().toISOString(), currency: order.price === go ? "USD" : "CNY",
       });
+      await beforeOrderResponse?.();
       return rejectCreation ? HttpResponse.error() : HttpResponse.json({ data: paddleOrder(order) });
     }),
     http.get(`${api}/transactions/:transactionId`, ({ params, request }) => {
@@ -141,7 +150,8 @@ beforeEach(async () => {
         id: params.subscriptionId, customer_id: customerId, currency_code: sub.currency, collection_mode: "automatic",
         status: sub.state, updated_at: sub.updated, current_billing_period: period,
         scheduled_change: sub.cancelAtEnd ? { action: "cancel" } : null, items: [{ price: { id: sub.price }, quantity: 1 }],
-        management_urls: { cancel: `https://customer-portal.paddle.com/example?action=cancel_subscription&token=synthetic` },
+        management_urls: { cancel: `https://customer-portal.paddle.com/example?action=cancel_subscription&token=synthetic`,
+          view_subscription: `https://buyer-portal.paddle.com/subscriptions/${params.subscriptionId}/view-subscription?token=synthetic` },
       } });
     }),
   );
@@ -170,10 +180,20 @@ async function fixture() {
   const headers = { cookie: owner.cookie, "x-same-page-owner-user-id": owner.id, "content-type": "application/json" };
   const billing = `/api/choirs/${choirId}/billing`;
   const checkout = (plan = "plus", overrides?: Partial<Env>, requestOrigin?: string) => call(`${billing}/live-checkout`,
-    { method: "POST", headers, body: JSON.stringify({ plan }) }, overrides, requestOrigin);
+    { method: "POST", headers, body: selectionBody(plan) }, overrides, requestOrigin);
   const usage = (overrides?: Partial<Env>) => call(`/api/choirs/${choirId}/usage`, { headers }, overrides).then(r => r.json());
   return { owner, choirId, headers, billing, checkout, usage };
 }
+
+async function addMember(f: Awaited<ReturnType<typeof fixture>>, user: Awaited<ReturnType<typeof identity>>) {
+  const membershipId = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, '成员', 'active')")
+    .bind(membershipId, f.choirId, user.id).run();
+  return { membershipId, headers: { ...f.headers, cookie: user.cookie, "x-same-page-owner-user-id": user.id } };
+}
+
+const accountBilling = "/api/billing/live-subscriptions";
+const portalUrl = (subscription: string) => `https://buyer-portal.paddle.com/subscriptions/${subscription}/view-subscription`;
 
 async function notify(type: string, data: object, secret = liveSecret) {
   const ts = String(Math.floor(Date.now() / 1000));
@@ -190,7 +210,7 @@ function complete(order: Order, secret = liveSecret) {
   return notify("transaction.completed", { id: order.id, subscription_id: order.sub }, secret);
 }
 
-it("provides configured plans to different Drive owners and isolates sandbox credentials and unauthorized members", async () => {
+it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go member purchases", async () => {
   const f = await fixture();
   const other = await fixture();
   expect(await f.usage()).toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }, { plan: "plus" }] } });
@@ -198,15 +218,103 @@ it("provides configured plans to different Drive owners and isolates sandbox cre
   expect(await f.usage({ PADDLE_LIVE_CATALOG: "bad" })).not.toHaveProperty("billing");
   expect((await f.checkout("go", { PADDLE_LIVE_CLIENT_TOKEN: "test_synthetic" })).status).toBe(404);
   expect((await f.checkout("go", {}, "https://samepage-alt.clyapps.com")).status).toBe(404);
-  await env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, '成员', 'active')")
-    .bind(crypto.randomUUID(), f.choirId, other.owner.id).run();
-  const denied = await call(`${f.billing}/live-checkout`, { method: "POST", headers: other.headers, body: '{"plan":"go"}' });
-  expect(denied.status).toBe(403);
+  const buy = (headers: HeadersInit, plan = "go") => call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody(plan) });
+  expect((await buy(other.headers)).status).toBe(403);
+  const guest = await createGuestSessionToken({ choirId: f.choirId, guestSessionVersion: 1, expiresAt: Date.now() + 60_000 }, env.INVITE_SECRET);
+  expect((await buy({ ...f.headers, cookie: `same_page_guest=${guest}` })).status).toBe(403);
+  const member = await addMember(f, other.owner);
+  const usagePath = `/api/choirs/${f.choirId}/usage`;
+  expect(await (await call(usagePath, { headers: member.headers })).json())
+    .toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }] } });
+  const unaccepted = await call(`${f.billing}/live-checkout`, { method: "POST", headers: member.headers, body: '{"plan":"go"}' });
+  expect(await unaccepted.json()).toEqual({ error: "purchase_terms_required" });
+  expect((await buy(member.headers, "plus")).status).toBe(403);
+  const preview = await provisionChoir({ binding: env.DB, ownerUserId: f.owner.id, ownerDisplayName: "测试",
+    inviteSecret: env.INVITE_SECRET, isPreviewEntry: true, guestAdmissionMode: "open" });
+  expect(await (await call(`/api/choirs/${preview.choirId}/usage`, { headers: f.headers })).json()).not.toHaveProperty("billing");
+  expect((await call(`/api/choirs/${preview.choirId}/billing/live-checkout`, {
+    method: "POST", headers: f.headers, body: selectionBody("go"),
+  })).status).toBe(409);
+  expect(providerPosts).toBe(0);
   expect((await f.checkout("pro")).status).toBe(404);
   expect((await f.checkout("go")).status).toBe(201);
   expect((await other.checkout("plus")).status).toBe(201);
   expect(providerPosts).toBe(2);
   expect(orders.get(id("txn", 2))?.price).toBe(plus);
+});
+
+it("keeps an in-flight member checkout private when two people try to pay and the payer is removed", async () => {
+  const f = await fixture();
+  const payer = await addMember(f, await identity());
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>(resolve => { enter = resolve; });
+  const released = new Promise<void>(resolve => { release = resolve; });
+  beforeOrderResponse = () => { enter(); return released; };
+  const checkout = `${f.billing}/live-checkout`;
+  const first = call(checkout, { method: "POST", headers: payer.headers, body: selectionBody("go") });
+  try {
+    await Promise.race([entered, first.then(response => { throw Error(`Checkout returned ${response.status} before Paddle`); })]);
+    expect((await f.checkout("go")).status).toBe(409);
+    expect(await f.usage()).toMatchObject({ billing: { status: "processing", canManage: false, offers: [] } });
+    expect((await call(`/api/choirs/${f.choirId}/memberships/${payer.membershipId}`, {
+      method: "POST", headers: f.headers, body: '{"action":"remove","expectedRevision":0}',
+    })).status).toBe(204);
+  } finally { release(); }
+  expect(await (await first).json()).toEqual({ error: "forbidden" });
+  expect(providerPosts).toBe(1);
+  expect((await call(`${checkout}/cancel`, { method: "POST", headers: f.headers })).status).toBe(404);
+  const list = await (await call(accountBilling, { headers: payer.headers })).json<{ subscriptions: [{ id: string }] }>();
+  expect(list.subscriptions).toMatchObject([{ plan: "go", action: "cancel", driveName: null }]);
+  expect((await call(`${accountBilling}/${list.subscriptions[0].id}/cancel`, { method: "POST", headers: f.headers })).status).toBe(404);
+  expect((await call(`${accountBilling}/${list.subscriptions[0].id}/cancel`, { method: "POST", headers: payer.headers })).status).toBe(204);
+  expect(await f.usage()).toMatchObject({ billing: { status: "available" } });
+  expect(orders.get(id("txn", 1))?.status).toBe("canceled");
+});
+
+it("grants Go after ownership transfer and self-removal and keeps billing with the payer", async () => {
+  const f = await fixture();
+  const payer = await addMember(f, await identity());
+  const newOwner = await addMember(f, await identity());
+  const checkout = { method: "POST", headers: payer.headers, body: selectionBody("go") };
+  const provider = await call(`${f.billing}/live-checkout`, checkout);
+  expect(provider.status).toBe(201);
+  const order = orders.get(id("txn", 1))!;
+  expect(await provider.json()).toMatchObject({ transactionId: order.id });
+  expect(await env.DB.prepare("SELECT purchase_terms_version FROM paddle_live_subscriptions WHERE id = ?").bind(order.intent).first())
+    .toEqual({ purchase_terms_version: goPurchaseTermsVersion });
+  expect((await call(`${f.billing}/live-checkout`, checkout)).status).toBe(200);
+  expect((await f.checkout("go")).status).toBe(409);
+  expect((await call(`/api/choirs/${f.choirId}/ownership`, { method: "POST", headers: payer.headers,
+    body: JSON.stringify({ membershipId: newOwner.membershipId, confirm: true }) })).status).toBe(403);
+  expect((await call(`/api/choirs/${f.choirId}/ownership`, { method: "POST", headers: f.headers,
+    body: JSON.stringify({ membershipId: newOwner.membershipId, confirm: true }) })).status).toBe(204);
+  expect((await call(`/api/choirs/${f.choirId}/memberships/${payer.membershipId}`, {
+    method: "POST", headers: payer.headers, body: '{"action":"remove","expectedRevision":0}',
+  })).status).toBe(204);
+  expect((await call(`/api/choirs/${f.choirId}/usage`, { headers: payer.headers })).status).toBe(403);
+  const purge = await call(`/api/choirs/${f.choirId}/purge`, { method: "POST", headers: newOwner.headers,
+    body: '{"confirm":true,"name":"订阅测试云盘"}' });
+  expect(await purge.json()).toEqual({ error: "drive_billing_in_progress" });
+  order.country = "US";
+  expect((await complete(order)).status).toBe(200);
+  expect((await complete(order)).status).toBe(200);
+  expect(await f.usage()).toMatchObject({ plan: "configured", memberLimit: 25,
+    billing: { plan: "go", status: "active", canManage: false, offers: [] } });
+  expect((await call(`${f.billing}/live-portal`, { method: "POST", headers: newOwner.headers })).status).toBe(404);
+  expect(await (await call(accountBilling, { headers: newOwner.headers })).json()).toEqual({ subscriptions: [] });
+  const list = await (await call(accountBilling, { headers: payer.headers })).json<{ subscriptions: [{ id: string }] }>();
+  expect(list.subscriptions).toEqual([{ id: order.intent, plan: "go", action: "portal", createdAt: expect.any(Number), driveName: null }]);
+  const portal = `${accountBilling}/${list.subscriptions[0].id}/portal`;
+  expect((await call(portal, { method: "POST", headers: newOwner.headers })).status).toBe(404);
+  expect((await call(portal, { method: "POST", headers: { ...newOwner.headers, "x-same-page-owner-user-id": payer.headers["x-same-page-owner-user-id"] } })).status).toBe(403);
+  expect(await (await call(portal, { method: "POST", headers: payer.headers }, { PADDLE_LIVE_CATALOG: undefined })).json())
+    .toEqual({ url: portalUrl(order.sub) });
+  expect((await notify("transaction.completed", {
+    id: id("txn", 2), subscription_id: order.sub, origin: "subscription_payment_method_change",
+  })).status).toBe(200);
+  const ledger = await env.DB.prepare("SELECT transaction_id FROM paddle_live_payments").all();
+  expect(ledger.results).toEqual([{ transaction_id: order.id }]);
 });
 
 it("sets up only one checkout per Drive, supports canceling a draft, and holds a reservation on an unknown result", async () => {
@@ -258,7 +366,7 @@ it("tracks paid renewal periods, refunds and provider cancellation while preserv
   expect((await notify("subscription.updated", { id: order.sub })).status).toBe(200);
   expect(await f.usage()).toMatchObject({ billing: { status: "canceling", canManage: true, plan: "plus" } });
   const portal = await call(`${f.billing}/live-portal`, { method: "POST", headers: f.headers });
-  expect(await portal.json()).toMatchObject({ url: "https://customer-portal.paddle.com/example?action=cancel_subscription" });
+  expect(await portal.json()).toEqual({ url: portalUrl(order.sub) });
 
   sub.cancelAtEnd = false;
   sub.state = "past_due";
@@ -318,8 +426,8 @@ it.each([
   const placeOrder = (body: object) => call(`${f.billing}/live-checkout`, {
     method: "POST", headers: { ...f.headers, "cf-ipcountry": country === "CN" ? "US" : "CN" }, body: JSON.stringify(body),
   });
-  expect((await placeOrder({ plan: "go", country: "CN", currency: "CNY" })).status).toBe(400);
-  expect((await placeOrder({ plan: "go" })).status).toBe(201);
+  expect((await placeOrder({ plan: "go", acceptTerms: goPurchaseTermsVersion, country: "CN", currency: "CNY" })).status).toBe(400);
+  expect((await placeOrder({ plan: "go", acceptTerms: goPurchaseTermsVersion })).status).toBe(201);
   const order = orders.get(id("txn", 1))!;
   Object.assign(order, { country, currency, subtotal, tax });
   subscriptions.get(order.sub)!.currency = currency;
@@ -392,7 +500,7 @@ it("keeps checkout unavailable on the backup session route instead of deriving a
   const session = await backupAuth("/api/auth/get-session", { headers: { cookie } }).then(response => response.json<{ session: { id: string } }>());
   const headers = { ...f.headers, cookie, origin, "x-same-page-session": session.session.id, "cf-ipcountry": "CN" };
   const denied = await call(`/api/_entry/backup/choirs/${f.choirId}/billing/live-checkout`, {
-    method: "POST", headers, body: '{"plan":"go"}',
+    method: "POST", headers, body: selectionBody("go"),
   }, connection);
   expect(denied.status).toBe(404);
   expect(providerPosts).toBe(0);
