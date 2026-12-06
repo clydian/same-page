@@ -38,7 +38,7 @@
 
 预览入口和浏览器状态写在忽略提交的 `artifacts/verification/attachments-331/`。浏览器状态包含仅本地测试会话，不能作为截图报告附件上传或提交。可分享的截图仅取该目录的 PNG。
 
-`worker/attachments-flow.test.ts` 覆盖真实接口、配额、并发修改、Range、类型校验与清理，包括待删除字节计量、迟到上传的队列确认和 100 个乐谱批量查询；`browser-tests/attachments-smoke.test.mjs` 用 Chromium/WebKit 验证实际 UI 的新建编辑、导入、普通 PDF、下载和恢复，`attachments-recovery.test.mjs` 覆盖草稿刷新后仍归属原文档，以及创建、取消上传、删除响应丢失后的结果核对与重试。真实 iPad Safari/PWA 的音频解码、播放拖动、PDF 下载及中文输入/选区/软键盘仍需单独验收。
+`worker/attachments-flow.test.ts` 覆盖真实接口、配额、并发修改、Range、类型校验与清理，包括待删除字节计量、迟到上传的队列确认和 100 个乐谱批量查询；`browser-tests/attachments-smoke.test.mjs` 用 Chromium/WebKit 验证新建编辑、导入、普通 PDF、下载和恢复，并用同一份文件验证草稿归属、取消后重传、响应丢失后的结果核对和回收站恢复。真实 iPad Safari/PWA 的音频解码、播放拖动、PDF 下载及中文输入/选区/软键盘仍需单独验收。
 
 本地音频检查使用 FFmpeg 生成的合成样本，七种扩展名在 Chromium 和 WebKit 中均已通过上传、播放及拖到第二秒；这只覆盖各容器选用的一种编码，不代表任意来源文件或所有设备。FFmpeg 仅生成验证样本，不是产品依赖。
 

@@ -12,10 +12,6 @@ export interface UploadProgress {
   processing: boolean;
 }
 
-export function uploadPdf(url: string, form: FormData, signal: AbortSignal, onProgress: (progress: UploadProgress) => void) {
-  return uploadBody(url, form, signal, onProgress);
-}
-
 export function uploadBody(url: string, body: FormData | Blob, signal: AbortSignal, onProgress: (progress: UploadProgress) => void, method = "POST") {
   const send = ({ url: endpoint, route }: { url: string; route?: ConnectionRoute }) => diagnosticRequest(url, { method, signal }, () => new Promise<Response>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
