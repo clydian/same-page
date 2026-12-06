@@ -1,7 +1,11 @@
+.marketing-page,
+.product-intro-page {
+  --home-wash: color-mix(in srgb, var(--brand-soft) 65%, var(--canvas));
+}
+
 .marketing-page {
   --home-width: 72rem;
   --home-gutter: clamp(1rem, 4vw, 2.75rem);
-  --home-wash: color-mix(in srgb, var(--brand-soft) 65%, var(--canvas));
 }
 
 .marketing-page .app-header,
@@ -249,6 +253,36 @@
   outline-offset: 3px;
 }
 
+.product-intro-page > .task-header {
+  position: sticky;
+  inset-block-start: var(--safe-top);
+  z-index: 1;
+  background: var(--canvas);
+}
+
+.product-intro-page .product-intro-content {
+  width: min(52rem, calc(100% - 2rem));
+  padding-block: 0 1rem;
+}
+
+.product-intro-content .home-feature-section {
+  padding-block: clamp(1.35rem, 3.5vw, 2.25rem);
+  scroll-margin-block-start: calc(var(--safe-top) + 4rem);
+}
+
+.product-intro-content .home-feature-section:not(.home-player) .home-feature-heading {
+  margin-block-end: .9rem;
+}
+
+.product-intro-content .home-feature-heading h2 {
+  font-size: clamp(1.35rem, 2.75vw, 1.85rem);
+  letter-spacing: -.02em;
+}
+
+.product-intro-content .home-feature-copy h3 {
+  font-size: clamp(1.08rem, 2vw, 1.3rem);
+}
+
 @media (max-width: 65rem) {
   .home-notes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -266,6 +300,7 @@
   .home-player { grid-template-areas: "heading" "illustration"; }
   .home-player,
   .home-notes-grid .home-feature-item:first-child { gap: 1rem; }
+  .product-intro-content .home-player { gap: .25rem; }
 }
 
 @media (max-width: 37.5rem) {

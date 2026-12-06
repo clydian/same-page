@@ -28,7 +28,6 @@ interface ZoomSession {
   scope: unknown;
   revision: string | undefined;
   mode: boolean;
-  disabled: boolean;
   navigation: unknown;
   container: HTMLElement;
   content: HTMLElement;
@@ -44,7 +43,7 @@ interface ZoomSession {
 // scale/center and a release; it never sequences positioning or lease cleanup.
 export function useReaderZoom({ containerRef, contentRef, previewBoundaryRef,
   zoom, onZoomChange, geometry, continuous, scope, revision,
-  mode, disabled, navigation,
+  mode, navigation,
 }: {
   containerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
@@ -56,7 +55,6 @@ export function useReaderZoom({ containerRef, contentRef, previewBoundaryRef,
   scope: unknown;
   revision?: string;
   mode: boolean;
-  disabled: boolean;
   navigation: unknown;
 }) {
   const active = useRef<ZoomSession | null>(null);
@@ -84,7 +82,7 @@ export function useReaderZoom({ containerRef, contentRef, previewBoundaryRef,
     // Invalidation must precede numeric zoom matching in the SAME effect. A
     // replacement document can legitimately render the old requested zoom.
     if (session.scope !== scope || session.revision !== revision || session.mode !== mode ||
-      session.disabled !== disabled || session.navigation !== navigation ||
+      session.navigation !== navigation ||
       session.container !== containerRef.current || session.content !== contentRef.current) {
       cancel();
       return;
@@ -101,11 +99,11 @@ export function useReaderZoom({ containerRef, contentRef, previewBoundaryRef,
   const start = (center: ReaderPoint) => {
     cancel();
     const container = containerRef.current, content = contentRef.current;
-    if (disabled || !container || !content) return null;
+    if (!container || !content) return null;
     const lease = geometry?.capture(center);
     const anchor = lease ? lease.anchor : capturePaperAnchor(content, center);
     const session: ZoomSession = {
-      scope, revision, mode, disabled, navigation, container, content,
+      scope, revision, mode, navigation, container, content,
       presentation: previewBoundaryRef?.current ?? null,
       sourceZoom: zoom, preview: null, pending: null,
       release: outcome => lease?.release(outcome),

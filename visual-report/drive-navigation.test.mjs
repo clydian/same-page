@@ -106,9 +106,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
       await tab(page, "我的").click();
       await page.getByRole("link", { name: /^产品介绍/ }).click();
-      await page.getByRole("heading", { name: "同一份谱，一起排练", exact: true }).waitFor();
-      assert.equal(new URL(page.url()).pathname, "/");
-      await page.getByRole("link", { name: "我的云盘", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "产品介绍", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(`${drive}/mine/product`);
+      await historyBack();
+      await expect(tab(page, "我的")).toHaveAttribute("aria-current", "page");
+      await tab(page, "文件").click();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -168,25 +170,26 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await trigger.click();
       const settings = page.getByRole("region", { name: "应用设置" });
       const account = settings.getByRole("link", { name: "账户", exact: true });
-      const language = settings.getByRole("combobox", { name: "语言" });
-      const currentLanguage = page.getByRole("main").locator(".app-language-current");
-      await expect(language).toHaveValue("zh-Hans");
-      await expect(currentLanguage).toHaveText("简体中文");
+      const language = settings.getByRole("button", { name: "语言", exact: true });
+      const englishLanguage = page.getByRole("button", { name: "Language", exact: true });
+      await expect(language).toHaveAccessibleDescription("简体中文");
       await account.focus();
       await page.keyboard.press("Tab");
       await expect(language).toBeFocused();
-      await expect(language.locator("..")).toHaveCSS("outline-style", "solid");
+      await expect(language).toHaveCSS("outline-style", "solid");
       await account.press("Enter");
       await expect(page.getByRole("heading", { name: "用户与数据", exact: true })).toBeVisible();
-      await expect(page.getByRole("combobox")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "语言", exact: true })).toHaveCount(0);
       await page.getByRole("button", { name: "返回", exact: true }).click();
-      await language.selectOption("en");
+      await language.click();
+      await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
       await expect(page.locator("html")).toHaveAttribute("lang", "en");
-      await expect(currentLanguage).toHaveText("English");
+      await expect(englishLanguage).toHaveAccessibleDescription("English");
       await page.reload();
-      await expect(page.getByRole("combobox", { name: "Language", exact: true })).toHaveValue("en");
-      await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("zh-Hans");
-      await expect(language).toHaveValue("zh-Hans");
+      await expect(englishLanguage).toHaveAccessibleDescription("English");
+      await englishLanguage.click();
+      await page.getByRole("menuitemradio", { name: "简体中文", exact: true }).click();
+      await expect(language).toHaveAccessibleDescription("简体中文");
 
       for (const [label, path, heading] of [
         ["使用手册", "/help", "第一次使用：准备一场排练"],
@@ -209,8 +212,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(page.getByRole("main").getByRole("link", { name: /使用手册|问题反馈|产品介绍|隐私政策|服务条款/ })).toHaveCount(0);
       await page.getByRole("button", { name: "返回", exact: true }).click();
       await settings.getByRole("link", { name: "产品介绍", exact: true }).press("Enter");
-      await expect(page.getByRole("heading", { name: "同一份谱，一起排练", exact: true })).toBeVisible();
-      assert.equal(new URL(page.url()).pathname, "/", "Explicit product introduction must not restore the last drive");
+      await expect(page.getByRole("heading", { name: "产品介绍", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/mine/product`);
     });
     await scenario("drive-tab-and-admission-keyboard-focus", async page => {
       await page.goto(`${app.origin}/choirs/visual-choir`);

@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "Cancelar a abertura de {name}",
   "scoreCloseOpenFeedback": "Fechar aviso de abertura",
   "materials": {
+    "sorting": "Ordenar materiais",
+    "sortFormat": "Formato",
+    "sortManual": "Ordem manual",
+    "sortManualActive": "Ordenar pela ordem manual",
+    "sortWithinFormat": "Ordem por nome em cada formato",
     "title": "Materiais",
     "sections": "Seções do drive",
     "search": "Buscar materiais",

@@ -11,6 +11,7 @@ import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { createDatabase } from "./db/database";
 import { choirs, user } from "./db/schema";
+import { cleanupPendingMaterials } from "./materials/routes";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { cookieFrom, registerWithPassword } from "./test/auth";
 
@@ -178,6 +179,43 @@ describe("PDF file library and delivery", () => {
     expect((await callWorker(`${directory}/${id}`, { method: "DELETE", headers })).status).toBe(204);
     await runScheduledCleanup();
     expect(await env.SCORES_BUCKET.head(key)).toBeNull();
+  });
+
+  it("requeues a late material upload after its reservation and original cleanup request are gone", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?")
+      .bind(choirId).first<string>("user_id");
+    if (!owner) throw new Error("Missing test drive owner");
+    await env.DB.prepare("UPDATE choirs SET plan = 'free' WHERE id = ?").bind(choirId).run();
+    const id = crypto.randomUUID();
+    const file = `/api/choirs/${choirId}/materials/file/${id}`;
+    const contents = new TextEncoder().encode("Late rehearsal material");
+    const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
+    let key = "";
+    const delayedPut = vi.spyOn(env.SCORES_BUCKET, "put").mockImplementationOnce(async (...args) => {
+      key = args[0];
+      await env.DB.prepare("UPDATE drive_materials SET updated_at = 0 WHERE choir_id = ? AND id = ?")
+        .bind(choirId, id).run();
+      await cleanupPendingMaterials(env.DB);
+      await cleanupScoreStorage(env);
+      return put(...args);
+    });
+    try {
+      const response = await callWorker(`${file}?name=rehearsal.txt`, {
+        method: "PUT",
+        headers: { cookie: adminCookie, "x-same-page-owner-user-id": owner, "content-length": String(contents.byteLength) },
+        body: contents,
+      });
+      expect(response.status).toBe(403);
+      expect(await env.SCORES_BUCKET.head(key)).not.toBeNull();
+      expect(await env.DB.prepare("SELECT platform_bytes FROM score_object_deletions WHERE object_key = ?")
+        .bind(key).first()).toEqual({ platform_bytes: contents.byteLength });
+    } finally {
+      delayedPut.mockRestore();
+    }
+    await cleanupScoreStorage(env);
+    expect(await env.SCORES_BUCKET.head(key)).toBeNull();
+    expect(await env.DB.prepare("SELECT bytes FROM free_file_storage_usage").first()).toEqual({ bytes: 0 });
   });
 
   it("does not truncate literal long filename searches on either library endpoint", async () => {

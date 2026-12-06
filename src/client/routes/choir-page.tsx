@@ -16,11 +16,12 @@ import { scoreDisplayName } from "../../shared/score-display-name";
 import { hasManagement, type Operation } from "../../shared/drive-permissions";
 import { BackButton } from "../navigation/back-button";
 import { PreparedScoreLink } from "../score-library/prepared-score-link";
+import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
-import { FileMusic, LoaderCircle } from "lucide-react";
+import { FileMusic } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Button,
@@ -59,11 +60,13 @@ import { UploadDialog } from "../score-library/upload-dialog";
 
 import { DrivePage } from "../score-library/drive-page";
 import { DriveHeader } from "../score-library/drive-header";
+import { MaterialsSortControl, ScoreSortControl } from "../score-library/library-sort-control";
 import { UploadFab } from "../score-library/upload-fab";
 import type { LibrarySort, LibrarySortDirection } from "../score-library/library-view-state";
 import { PullToRefresh } from "../score-library/pull-to-refresh";
 import { OfflineScoreControl } from "../score-library/offline-score-control";
 import { MaterialsView } from "../materials/materials-page";
+import { readMaterialsSort, rememberMaterialsSort, type MaterialsSort, type MaterialsSortPreference } from "../materials/materials-view-state";
 import type { MaterialDirectory } from "../../shared/drive-materials";
 import { LoadingStatus } from "../components/loading-status";
 
@@ -92,11 +95,17 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId), !identity.restoring && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
   const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
+  const [materialSort, setMaterialSort] = useState(() => readMaterialsSort(cacheOwner, choirId));
   const materialsBlocked = identity.onlineState === "signed-out" || snapshot.reading.authority === "signed-out" ||
     (access.kind === "opened" && Boolean(access.retained || (!access.local && !access.isMember)));
   // Keep warmed folders across sibling routes only within this drive and session.
   const materialScope = materialsBlocked ? "blocked" : presentationSessionId;
   const materialCache = useMemo(() => ({ scope: materialScope, directories: new Map<string | undefined, MaterialDirectory>() }), [materialScope]);
+  const materialViewKey = JSON.stringify([folderId, materialScope]);
+  const materialVisitKey = JSON.stringify([location.key, materialViewKey]);
+  const [materialReorderKey, setMaterialReorderKey] = useState<string | null>(null);
+  const editingMaterialOrder = materialReorderKey === materialVisitKey;
+  if (materialReorderKey !== null && !editingMaterialOrder) setMaterialReorderKey(null);
   const [openAdmissionDisplayName, setOpenAdmissionDisplayName] = useState("");
   const feedback = useFeedbackMessage();
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -154,6 +163,15 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     setAttachmentReveal(undefined);
     library.setSortDirection(value);
   };
+
+  const updateMaterialsPreference = (preference: MaterialsSortPreference) => {
+    setMaterialSort(preference);
+    rememberMaterialsSort(cacheOwner, choirId, preference);
+  };
+  const updateMaterialsSort = (sort: MaterialsSort) => updateMaterialsPreference({ ...materialSort, sort });
+  const updateMaterialsDirection = (direction: LibrarySortDirection) => updateMaterialsPreference({
+    ...materialSort, sortDirections: { ...materialSort.sortDirections, [materialSort.sort]: direction },
+  });
 
   const attachmentDialog = attachmentSelection && attachmentSessionCurrent && (access.kind === "loading" || (access.kind === "opened" && !access.retained)) && <AttachmentEntry
         key={`${attachmentSelection.sessionId ?? "guest"}:${attachmentSelection.score.id}:${attachmentSelection.attachment?.id ?? attachmentSelection.action}`}
@@ -252,15 +270,20 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
     showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
     section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? setMaterialSearch : updateSearch}
-    view={snapshot.view} onSort={updateSort} onDirection={updateDirection} />;
+    sortControl={materials
+      ? <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
+          onSort={updateMaterialsSort} onDirection={updateMaterialsDirection} />
+      : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={updateSort} onDirection={updateDirection} />} />;
   const connectionHelp = <div className="drive-connection-help">
     {!online && !materials && <p>{t("choirCurrentlyOfflineSavedScores")}</p>}
     <IdentityNotice identity={identity} />
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
   </div>;
   if (materials || access.kind !== "opened") {
-    const contents = materials && (member && userId && opened ? <MaterialsView key={JSON.stringify([folderId, materialCache.scope])}
+    const contents = materials && (member && userId && opened ? <MaterialsView key={materialViewKey}
       choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
+      sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
+      onManualOrderSaved={() => updateMaterialsSort("manual")}
       writable={writable} capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />
       : <main className="page-shell file-library">{loading ? <LoadingStatus>{t("materials.loading")}</LoadingStatus>
         : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main>);
@@ -414,7 +437,7 @@ function ScoreFileRow({ label, hasGeneratedXml, menu, children, ...openProps }: 
       setMenuOpen(true);
     }}>
       {(opening, percent) => <>
-        <span className="pdf-file-icon" aria-hidden="true">{opening && percent === null ? <LoaderCircle size={18} className="prepared-score-spinner" /> : "PDF"}</span>
+        <PdfFileIcon opening={opening && percent === null} />
         <span className="file-row__info">
           <span className="file-row__name" title={label}>{label}</span>
           <span className="file-row__size">

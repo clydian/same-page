@@ -1446,7 +1446,7 @@ function ObjectGestureReader({ annotations }: { annotations: LocalAnnotationReco
   const interaction = useRef<AnnotationInteractionHandle>(null);
   const handlers = useReaderGestures({
     containerRef: viewport, contentRef: viewport, twoFingerOnly: true,
-    disabled: false, zoom: 1, onZoomChange: vi.fn(), onTap: vi.fn(),
+    zoom: 1, onZoomChange: vi.fn(), onTap: vi.fn(),
     onNavigationStart: () => interaction.current?.interrupt(),
     isObjectGestureActive: () => interaction.current?.ownsObjectGesture() ?? false,
   });

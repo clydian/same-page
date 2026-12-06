@@ -60,7 +60,7 @@ function Harness({ document, initialPage = 1, editing = false, idle = () => true
     editing, beforePageChange, canCompletePage: idle, onPageChange: setPage, onZoomChange: value => { requestedZoom.current = value; if (!deferZoom) setZoom(value); } });
   const browse = useRef<ReturnType<typeof geometryGestures.zoomGeometry.capture> | null>(null);
   const gestures = useReaderGestures({ containerRef: scrollRef, contentRef, zoom,
-    disabled: false, twoFingerOnly: editing, onZoomChange: value => { requestedZoom.current = value; if (!deferZoom) setZoom(value); },
+    twoFingerOnly: editing, onZoomChange: value => { requestedZoom.current = value; if (!deferZoom) setZoom(value); },
     onTap: () => {}, tapScope: document, gestureRevision: `${fitRequest}:${navigationRequest}:${width}:${height}`,
     ...geometryGestures,
   });

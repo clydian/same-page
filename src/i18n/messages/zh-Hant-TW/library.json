@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "取消開啟 {name}",
   "scoreCloseOpenFeedback": "關閉開啟提示",
   "materials": {
+    "sorting": "資料排序",
+    "sortFormat": "格式",
+    "sortManual": "手動順序",
+    "sortManualActive": "依手動順序排序",
+    "sortWithinFormat": "組內名稱順序",
     "title": "資料",
     "sections": "雲端硬碟分區",
     "search": "搜尋資料",

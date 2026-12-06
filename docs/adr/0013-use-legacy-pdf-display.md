@@ -2,7 +2,7 @@
 
 本决定取代原独立图片恢复架构。阅读器统一使用当前依赖版本的 PDF.js legacy，主模块与 PDF Worker 必须配套；不保留 modern/legacy 动态分流、图片模式、服务端图片派生或图片离线副本。选择单路径是为了收敛运行和维护边界，不推测 legacy 的性能优劣，也不据此宣称 Safari 17.5 已兼容。
 
-实际安装的 `pdfjs-dist 6.3.289` legacy 包补充了 `Iterator`、`Promise.try` 和 Map upsert，但仍直接调用 `Promise.withResolvers`，没有提供它的 polyfill。因此 legacy 不代表能够解决全部 API 缺失。受支持能力绘制探针保留 `Promise.withResolvers`，只移除由 legacy 补充的 API；另一个缺少 `Promise.withResolvers` 的探针应验证明确的 `engine-unavailable` 与可用的原 PDF 下载入口。探针结果与真机验收分别记录，不能将计划中的验证写为通过。
+实际安装的 `pdfjs-dist 6.3.289` legacy 包补充了 `Iterator`、`Promise.try` 和 Map upsert，但仍直接调用 `Promise.withResolvers`，没有提供它的 polyfill。因此 legacy 不代表能够解决全部 API 缺失。能力探针见 [PDF 运行资源说明](../runbooks/pdf-rendering-assets.md#legacy-支持边界)。故障页沿用 [#479](https://github.com/clydian/same-page/pull/479) 的恢复行为，提供重试和问题反馈，保留本机 PDF 与笔记。探针结果与真机验收分别记录。
 
 PDF 版本仍是不可变原文件，离线副本由经校验的 PDF 与笔记快照构成。移除旧图片记录不得删除个人草稿、待同步操作、冲突或目录；已有纯图片副本需要重新联网下载 PDF，不能被计为可用的 PDF 离线副本。
 

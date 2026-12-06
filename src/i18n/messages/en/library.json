@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "Cancel opening {name}",
   "scoreCloseOpenFeedback": "Dismiss score opening notice",
   "materials": {
+    "sorting": "Sort materials",
+    "sortFormat": "Format",
+    "sortManual": "Manual order",
+    "sortManualActive": "Sort by manual order",
+    "sortWithinFormat": "Name order within each format",
     "title": "Materials",
     "sections": "Drive sections",
     "search": "Search materials",

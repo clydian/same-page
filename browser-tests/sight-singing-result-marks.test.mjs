@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { enterSightSinging, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 const note = (step, length, type, extra = '') =>
@@ -55,19 +56,15 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
       get port() { return this.capturePort; }
     };
   });
-  const { email, password } = fixture.accounts[0];
-  assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email, password },
-  })).status(), 200);
+  await signInPracticeFixture(fixture, context.request);
+  const title = '结果谱例';
+  await seedPracticeQuestion(fixture, context.request, {
+    kind: 'sight-singing', title, last: 1, bytes: Buffer.from(xml),
+  });
   const page = await context.newPage();
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
-  await page.getByRole('button', { name: '新建题目' }).click();
-  await page.locator('select[name=source]').selectOption('upload');
-  await page.locator('input[type=file]').setInputFiles({ name: 'Result Marks.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
-  await page.locator('input[name=title]').fill('结果谱例');
-  await page.getByRole('button', { name: '发布到云盘' }).click();
+  await enterSightSinging(page);
+  await page.getByRole('button', { name: title }).click();
   await page.getByRole('combobox', { name: '谱面范围' }).selectOption('part');
   await page.getByRole('button', { name: '练习设置' }).click();
   await page.getByRole('switch', { name: '音高轨迹' }).press('Space');

@@ -10,6 +10,7 @@ import type { AppEnvironment } from "../env";
 import { operationPredicate, readPermissionMember, requireOperation } from "../permissions/access";
 import type { Operation } from "../../src/shared/drive-permissions";
 import { limitDriveMutation } from "../security/drive-rate-limit";
+import { prepareObjectDeletionRetry } from "../storage/object-deletion-queue";
 import { putFixedLengthObject } from "../storage/put-fixed-length-object";
 
 export const materialsRoutes = new Hono<AppEnvironment>();
@@ -121,9 +122,7 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
     return context.json({ id }, 201);
   } catch (error) {
     await db.batch([
-      db.prepare(`INSERT INTO score_object_deletions (id, object_key, platform_bytes) VALUES (?, ?, ?)
-        ON CONFLICT(object_key) DO UPDATE SET id = excluded.id, platform_bytes = MAX(platform_bytes, excluded.platform_bytes)`)
-        .bind(crypto.randomUUID(), key, reserved.platformBytes),
+      prepareObjectDeletionRetry(db, key, reserved.platformBytes),
       db.prepare("DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND object_key = ? AND ready = 0").bind(choirId, id, key),
     ]);
     if (error instanceof AuthorizationError) throw error;

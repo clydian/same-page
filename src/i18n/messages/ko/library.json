@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "{name} 열기 취소",
   "scoreCloseOpenFeedback": "악보 열기 알림 닫기",
   "materials": {
+    "sorting": "자료 정렬",
+    "sortFormat": "형식",
+    "sortManual": "수동 순서",
+    "sortManualActive": "수동 순서로 정렬",
+    "sortWithinFormat": "형식 내 이름 순서",
     "title": "자료",
     "sections": "드라이브 섹션",
     "search": "자료 검색",

@@ -12,7 +12,7 @@ PDF 上传验证在 `worker/scores/pdf-validation.ts`，使用 `unpdf`，不依�
 - `release-artifact.mjs seal|verify SHA` 命令不变，封存集合移除 renderer，仍包含 dist、migrations、wrangler.jsonc、package-lock.json。新旧封存集合不同，不能用新验证脚本直接验证旧 renderer 包。
 - 移除 Python/pip/Docker renderer 门禁、Google 部署身份与 Cloud Run 步骤；不改变 pdfjs-dist 依赖版本。
 
-实际安装的 PDF.js 6.3.289 legacy 未补充 `Promise.withResolvers`；它是当前运行前提。缺失时应明确显示 `engine-unavailable` 并保留原 PDF 下载，能力探针按 [PDF 运行资源说明](../runbooks/pdf-rendering-assets.md#legacy-支持边界) 分开验证，不能宣称 legacy 解决全部 API 缺失。采用 legacy 单路径不附带性能推测。Safari 17.5 真机尚未验证，不能用桌面自动化代替目标设备/PWA、笔与排练证据。
+已安装的 PDF.js 6.3.289 legacy 需要原生 `Promise.withResolvers`。引擎不可用时的恢复行为和原文件验证见 [PDF 运行资源说明](../runbooks/pdf-rendering-assets.md#legacy-支持边界)。Safari 17.5 真机及其 PWA、笔和排练验收尚未进行。
 
 ## 生产退役顺序
 

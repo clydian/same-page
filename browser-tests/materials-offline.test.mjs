@@ -118,6 +118,13 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await close();
     await tab("乐谱").click();
     await tab("资料").click();
+    const sort = page.getByRole("button", { name: /^按格式排序/ });
+    await sort.click();
+    await dialog.getByText("名称", { exact: true }).click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: /^按名称排序/ })).toBeFocused();
+    const names = page.getByRole("list", { name: "资料", exact: true }).locator(".file-row__name");
+    await expect(names).toHaveText(["合成练习资料.pdf", "合成站位图.png", "随后删除的图片.png", "未打开的图片.png"]);
     await openImage();
     await close();
     await openPdf();

@@ -1350,19 +1350,19 @@ h1 {
   text-underline-offset: 0.2em;
 }
 
-.pdf-file-icon {
-  display: inline-grid;
+.file-type-icon {
+  display: grid;
   place-items: center;
+  flex: 0 0 2rem;
   width: 2rem;
   height: 2.35rem;
-  flex: 0 0 auto;
-  border-radius: 0.22rem;
-  color: var(--ui-on-accent, #fff);
-  background: var(--brand-fill, var(--brand));
-  font-size: 0.58rem;
-  font-weight: 850;
-  letter-spacing: 0.04em;
+  border-radius: .5rem;
+  color: var(--brand);
+  background: var(--brand-soft);
 }
+
+.file-type-icon--document { background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+.file-type-icon--folder svg { width: 21px; height: 21px; fill: currentColor; }
 
 .file-row__name {
   min-width: 0;
@@ -1577,7 +1577,7 @@ h1 {
     gap: 0.15rem 0.75rem;
   }
 
-  .pdf-file-icon {
+  .file-row__open > .file-type-icon {
     grid-row: 1 / 3;
   }
 
