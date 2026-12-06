@@ -1,0 +1,70 @@
+{
+  "before": "a913ecf1520ab275da3bc8366954bfbe4928b57d",
+  "after": "777a05338c337db2af56d458bff9131e0ebbebee",
+  "input": "44.1 kHz synthetic Web Audio microphone, MIDI 54 → 66 → 54 glide with harmonics",
+  "browser": "Playwright Chromium 159, 390 × 664 simulated viewport, CPU throttling 4×",
+  "modes": "pitch trace and spectrum both enabled",
+  "renderIntervals": "Elapsed wall time between SVG pitch path mutations within audio times 1.0–3.3 and 3.9–6.3 seconds.",
+  "maxNotes": "CDP CPU profiles and screencast were captured separately from these measurements.",
+  "beforeProfile": {
+    "sampled_ms": 7033,
+    "findPitch_ms": 4664,
+    "capture_onmessage_ms": 4748
+  },
+  "runs": [
+    {
+      "version": "after",
+      "updates": 267,
+      "renderIntervalP95Ms": 23.2,
+      "renderIntervalMaxMs": 155.4,
+      "microphoneCallbackP95Ms": 0.7,
+      "spectrumColumns": 171,
+      "samples": 304128
+    },
+    {
+      "version": "after",
+      "updates": 269,
+      "renderIntervalP95Ms": 23.5,
+      "renderIntervalMaxMs": 76.8,
+      "microphoneCallbackP95Ms": 0.7,
+      "spectrumColumns": 171,
+      "samples": 304128
+    },
+    {
+      "version": "after",
+      "updates": 256,
+      "renderIntervalP95Ms": 29.5,
+      "renderIntervalMaxMs": 43.6,
+      "microphoneCallbackP95Ms": 0.7,
+      "spectrumColumns": 171,
+      "samples": 304128
+    },
+    {
+      "version": "before",
+      "updates": 53,
+      "renderIntervalP95Ms": 107.0,
+      "renderIntervalMaxMs": 120.8,
+      "microphoneCallbackP95Ms": 8.2,
+      "spectrumColumns": 171,
+      "samples": 304128
+    },
+    {
+      "version": "before",
+      "updates": 55,
+      "renderIntervalP95Ms": 119.0,
+      "renderIntervalMaxMs": 151.7,
+      "microphoneCallbackP95Ms": 8.2,
+      "spectrumColumns": 171,
+      "samples": 304128
+    },
+    {
+      "version": "before",
+      "updates": 45,
+      "renderIntervalP95Ms": 147.0,
+      "renderIntervalMaxMs": 171.8,
+      "microphoneCallbackP95Ms": 8.7,
+      "spectrumColumns": 171,
+      "samples": 304128
+    }
+  ]
+}
