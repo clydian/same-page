@@ -336,8 +336,7 @@ export default function PitchMonitorPage() {
           hold.current = !hold.current;
           follow.reset();
           setHeld(hold.current);
-          if (hold.current) spectrum.current?.pause();
-          else showLive();
+          if (!hold.current) showLive();
         }}>{t('pitchMonitor.hold')}</button>
     </div>
     {(status === 'starting' || error) && <div className="pitch-monitor-message">

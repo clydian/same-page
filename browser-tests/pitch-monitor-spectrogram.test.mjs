@@ -20,12 +20,21 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   });
   const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', permissions: ['microphone'] });
   await context.addInitScript(() => {
-    const probe = window.spectrumProbe = { columns: 0, tracks: [] };
+    const probe = window.spectrumProbe = { slots: [], atlasWidth: 0, tracks: [], delayIdle: false };
     const putImageData = CanvasRenderingContext2D.prototype.putImageData;
-    CanvasRenderingContext2D.prototype.putImageData = function (image, ...args) {
-      if (image.width === 1 && image.height > 100) probe.columns++;
-      return putImageData.call(this, image, ...args);
+    CanvasRenderingContext2D.prototype.putImageData = function (image, x, ...args) {
+      if (image.width === 1 && image.height > 100) {
+        probe.slots.push(x);
+        probe.atlasWidth = this.canvas.width;
+      }
+      return putImageData.call(this, image, x, ...args);
     };
+    const requestIdle = window.requestIdleCallback.bind(window);
+    const cancelIdle = window.cancelIdleCallback.bind(window);
+    window.requestIdleCallback = (callback, options) => probe.delayIdle
+      ? -window.setTimeout(() => callback({ didTimeout: true, timeRemaining: () => 0 }), 120)
+      : requestIdle(callback, options);
+    window.cancelIdleCallback = id => id < 0 ? window.clearTimeout(-id) : cancelIdle(id);
     const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
       const stream = await getUserMedia(constraints);
@@ -42,7 +51,7 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   const spectrum = page.getByRole('switch', { name: '频谱' });
   const canvas = page.locator('.pitch-monitor-spectrum');
   const trace = page.locator('.pitch-monitor-plot path:not(.pitch-monitor-trace-outline)');
-  const columnCount = () => page.evaluate(() => window.spectrumProbe.columns);
+  const columnCount = () => page.evaluate(() => window.spectrumProbe.slots.length);
   const hasSpectrum = () => canvas.evaluate(surface =>
     surface.getContext('2d').getImageData(0, 0, surface.width, surface.height).data.some((value, index) => index % 4 === 3 && value > 32));
   const snapshot = () => canvas.evaluate(surface => surface.toDataURL());
@@ -53,6 +62,8 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect(canvas).toHaveCount(0);
   assert.equal(await columnCount(), 0);
 
+  // The microphone keeps delivering windows even when idle callbacks are delayed.
+  await page.evaluate(() => { window.spectrumProbe.delayIdle = true; });
   await appearance.click();
   await expect(pitchLine).toBeChecked();
   await expect(pitchLine).toBeDisabled();
@@ -65,6 +76,13 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect(page.getByRole('img', { name: '实时音高与频谱' })).toBeVisible();
   await expect(trace).toHaveAttribute('d', /M/);
   await expect.poll(hasSpectrum).toBe(true);
+  await expect.poll(columnCount).toBeGreaterThanOrEqual(8);
+  const { slots, atlasWidth } = await page.evaluate(() => {
+    const { slots, atlasWidth } = window.spectrumProbe;
+    return { slots: slots.slice(0, 8), atlasWidth };
+  });
+  assert.deepEqual(slots, slots.map((_, index) => (slots[0] + index) % atlasWidth), 'live spectrum must retain consecutive windows');
+  await page.evaluate(() => { window.spectrumProbe.delayIdle = false; });
 
   await hold.click();
   await expect(hold).toHaveAttribute('aria-pressed', 'true');

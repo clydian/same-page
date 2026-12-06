@@ -1,4 +1,5 @@
 import FFT from 'fft.js';
+import { livePitchChunkSize } from '../sight-singing/live-pitch';
 import { frequency } from '../sight-singing/pitch-feedback';
 
 const windowSize = 2048;
@@ -50,7 +51,7 @@ export function createPitchSpectrum(rate: number, seconds: number) {
   const bins = new Float32Array(halfWindow);
   const binAtRow = Float32Array.from({ length: rows }, (_, y) =>
     frequency(highestMidi - (y + .5) / rowsPerSemitone) * windowSize / rate);
-  const ring = new Float32Array(windowSize + hop);
+  const ring = new Float32Array(windowSize + livePitchChunkSize);
   let start = 0, end = 0;
   let desired = -1, completed = -1, written = -1;
   let recording: SpectrumRecording | undefined;
@@ -95,22 +96,17 @@ export function createPitchSpectrum(rate: number, seconds: number) {
     written = index;
   }
 
-  function update() {
-    if (stopped || desired <= completed) return;
+  function updatePlayback() {
+    const source = recording;
+    if (!source || stopped || desired <= completed) return;
     const index = desired;
     completed = index;
     const begin = index * hop - halfWindow;
-    if (!recording) {
-      if (begin < Math.max(start, end - ring.length)) return;
-      for (let i = 0; i < input.length; i++) input[i] = ring[(begin + i) % ring.length] * hann[i];
-      write(index);
-      return;
-    }
     const first = Math.max(0, begin);
-    const last = Math.min(recording.length, begin + windowSize);
+    const last = Math.min(source.length, begin + windowSize);
     reading = true;
     // The existing take is a mono PCM16 WAV. Read only the part needed for this column.
-    void recording.blob.slice(waveHeaderBytes + 2 * first, waveHeaderBytes + 2 * last).arrayBuffer().then(buffer => {
+    void source.blob.slice(waveHeaderBytes + 2 * first, waveHeaderBytes + 2 * last).arrayBuffer().then(buffer => {
       if (stopped || desired !== index) return;
       const view = new DataView(buffer);
       input.fill(0);
@@ -122,41 +118,46 @@ export function createPitchSpectrum(rate: number, seconds: number) {
     }).catch(() => { /* The next playback position can still provide a column. */ }).finally(() => { reading = false; });
   }
 
-  function schedule(index: number) {
+  function schedulePlayback(index: number) {
     if (index <= completed || stopped) return;
     desired = index;
     if (cancel || reading) return;
-    // Each task takes the newest window. No catch-up queue competes with pitch.
+    // Playback can read directly from the current position in the WAV.
     if (typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(deadline => {
         cancel = undefined;
-        if (deadline.didTimeout || deadline.timeRemaining() >= 1) update();
+        if (deadline.didTimeout || deadline.timeRemaining() >= 1) updatePlayback();
       }, { timeout: idleTimeout });
       cancel = () => window.cancelIdleCallback(id);
     } else {
-      const id = window.setTimeout(() => { cancel = undefined; update(); }, 0);
+      const id = window.setTimeout(() => { cancel = undefined; updatePlayback(); }, 0);
       cancel = () => window.clearTimeout(id);
     }
   }
 
   return {
     append(samples: Float32Array, from: number) {
+      if (!texture || stopped) return;
       if (from !== end) start = from;
       end = from + samples.length;
       const offset = from % ring.length;
       const first = Math.min(samples.length, ring.length - offset);
       ring.set(samples.subarray(0, first), offset);
       ring.set(samples.subarray(first), 0);
-      const index = Math.floor((end - halfWindow) / hop);
-      if (index * hop - halfWindow >= start) schedule(index);
+      // Write each complete live window while its samples are still in the ring.
+      // An idle callback can run after newer audio has already overwritten them.
+      const firstSample = Math.max(start, end - ring.length);
+      const firstWindow = Math.max(written + 1, Math.ceil((firstSample + halfWindow) / hop));
+      const lastWindow = Math.floor((end - halfWindow) / hop);
+      for (let index = firstWindow; index <= lastWindow; index++) {
+        const begin = index * hop - halfWindow;
+        for (let i = 0; i < input.length; i++) input[i] = ring[(begin + i) % ring.length] * hann[i];
+        write(index);
+      }
     },
     atPlayback(source: SpectrumRecording, time: number) {
       recording = source;
-      schedule(Math.floor(time * rate / hop));
-    },
-    pause() {
-      cancel?.();
-      cancel = undefined;
+      schedulePlayback(Math.floor(time * rate / hop));
     },
     dispose() {
       cancel?.();
