@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "直连",
     "backup": "备用",
+    "backup2": "备用 2",
     "connectionIssue": "连接异常",
     "actionRequired": "需处理",
     "title": "连接线路",
@@ -103,7 +104,7 @@
     "resolveConflict": "请在另一网站核对登录，退出不同的登录后恢复连接。不要清除站点数据，未同步草稿仍需保留。",
     "confirmLogin": "此线路暂时无法确认登录，请点击“恢复连接”。",
     "help": "状态与连接帮助",
-    "availabilityNote": "两条线路均不保证中国大陆境内访问稳定。",
+    "availabilityNote": "各条线路在中国大陆境内的访问情况会随网络而变化。",
     "troubleshooting": "可尝试切换 Wi-Fi 或移动网络；如果已有可用的 VPN，也可以尝试开启。面板打开时会自动检测；需要重新确认登录时，可点击“恢复连接”。"
   },
   "diagnosticReportDialog": {

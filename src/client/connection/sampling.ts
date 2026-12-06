@@ -1,8 +1,8 @@
 import type { ConnectionController } from './controller';
 
-// Completion-based scheduling: at most two small GETs per round, with no
+// Completion-based scheduling: at most two small GETs in flight, with no
 // overlapping rounds. This observer owns no business recovery or identity work.
-export function observeHealth(controller: Pick<ConnectionController, 'sample' | 'getSnapshot'>, visibility: Document = document, changed: () => void = () => {}) {
+export function observeHealth(controller: Pick<ConnectionController, 'sample' | 'getSnapshot' | 'routes'>, visibility: Document = document, changed: () => void = () => {}) {
   let stopped = false, timer: ReturnType<typeof setTimeout> | undefined;
   let abort: AbortController | null = null;
   let stable = 0, previous = '';
@@ -15,7 +15,7 @@ export function observeHealth(controller: Pick<ConnectionController, 'sample' | 
       if (stopped || visibility.hidden) return;
       if (current.signal.aborted) { run(); return; }
       const { samples } = controller.getSnapshot();
-      const result = [samples.direct.at(-1)?.state, samples.backup.at(-1)?.state].join('/');
+      const result = controller.routes.map(route => samples[route].at(-1)?.state).join('/');
       stable = result === previous ? stable + 1 : 1;
       previous = result;
       timer = setTimeout(run, stable >= 3 ? 30_000 : 10_000);

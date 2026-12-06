@@ -1,3 +1,4 @@
+import type { ConnectionRoute } from "../../shared/connection";
 import { useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
@@ -25,13 +26,13 @@ export default function AudioPlayer({ source }: { source: PlaybackSource }) {
   const connection = useSyncExternalStore(connections.subscribe, connections.getSnapshot);
   const route = connection.active, entryReady = connection.identity[route];
   const resume = useRef<{ source: PlaybackSource; time: number; playing: boolean; speed: number } | null>(null);
-  const recoveredAutomatically = useRef(false);
+  const triedRoutes = useRef(new Set<ConnectionRoute>());
   const [ready, setReady] = useState(false), [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0), [duration, setDuration] = useState(0), [speed, setSpeed] = useState(1);
   const [error, setError] = useState<"audioCouldNotPlay" | "audioClickToResume" | "audioUnavailable" | null>(null), [attempt, setAttempt] = useState(0);
   const [canSeek, setCanSeek] = useState(false);
   usePlaybackLifetime(source);
-  useEffect(() => { recoveredAutomatically.current = false; }, [source, attempt]);
+  useEffect(() => { triedRoutes.current = new Set(); }, [source, attempt]);
   useEffect(() => {
     const player = audio.current;
     if (!player) return;
@@ -56,7 +57,7 @@ export default function AudioPlayer({ source }: { source: PlaybackSource }) {
     <audio ref={audio} preload="metadata" onLoadedMetadata={() => { const player = audio.current; const value = player?.duration ?? 0; setDuration(Number.isFinite(value) ? value : 0); setCanSeek(Boolean(player?.seekable.length)); if (player) { player.playbackRate = speed; if (resume.current?.source === source) { player.currentTime = resume.current.time; player.playbackRate = resume.current.speed; setSpeed(resume.current.speed); if (resume.current.playing) void player.play().catch(() => setError("audioClickToResume")); resume.current = null; } } setReady(true); setError(null); }}
       onProgress={() => { const player = audio.current; const value = player?.duration ?? 0; if (Number.isFinite(value)) setDuration(value); setCanSeek(Boolean(player?.seekable.length)); }}
       onTimeUpdate={() => setPosition(audio.current?.currentTime ?? 0)} onPlay={() => { setError(null); setPlaying(true); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-      onError={() => { setReady(false); setError("audioUnavailable"); if (connectionsEnabled && !recoveredAutomatically.current && audio.current?.error?.code === MediaError.MEDIA_ERR_NETWORK) { recoveredAutomatically.current = true; void connections.recoverMedia(route); } }} />
+      onError={() => { setReady(false); setError("audioUnavailable"); if (connectionsEnabled && !triedRoutes.current.has(route) && audio.current?.error?.code === MediaError.MEDIA_ERR_NETWORK) { triedRoutes.current.add(route); void connections.recoverMedia(route, undefined, triedRoutes.current); } }} />
     {preview ? <AttachmentShell title={source.attachment.name} subtitle={scoreDisplayName(source.score.fileName)} onClose={stopPlayback}>
       <div className="attachment-audio practice-audio-preview">
         <div className="attachment-audio-art"><FileAudio size={36} strokeWidth={1.3} aria-hidden="true" /></div>

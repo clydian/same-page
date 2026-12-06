@@ -23,7 +23,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const library = `${origins.direct}/choirs/${fixture.choirId}`;
     await page.goto(library);
     await expect(page.locator('.file-row__open').first()).toBeVisible();
-    await expect.poll(() => page.evaluate(async () => Object.values((await import('/src/client/connection/connection.ts')).connections.getSnapshot().identity).every(value => value === 'ready'))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => {
+      const { connections } = await import('/src/client/connection/connection.ts');
+      return connections.routes.every(route => connections.getSnapshot().identity[route] === 'ready');
+    })).toBe(true);
     const source = await page.evaluate(async ({ choirId, scoreId, xml }) => {
       const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
       const { connectionFetch } = await import('/src/client/connection/connection.ts');

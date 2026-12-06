@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "직접 연결",
     "backup": "예비",
+    "backup2": "예비 2",
     "connectionIssue": "연결 이상",
     "actionRequired": "처리 필요",
     "title": "연결선",
@@ -103,7 +104,7 @@
     "resolveConflict": "다른 웹사이트에서 로그인을 확인하신 후, 다른 로그인에서 로그아웃하신 후 연결을 복원해 주세요. 사이트 데이터를 지우지 마세요. 동기화되지 않은 초안은 계속 유지됩니다.",
     "confirmLogin": "이 줄은 현재 로그인을 확인할 수 없습니다. \"연결 복원\"을 클릭하세요.",
     "help": "상태 및 연결 도움말",
-    "availabilityNote": "두 회선 모두 중국 본토 내에서 안정적인 액세스를 보장하지 않습니다.",
+    "availabilityNote": "중국 본토에서의 연결 안정성은 사용하는 네트워크에 따라 달라집니다.",
     "troubleshooting": "Wi-Fi 또는 모바일 네트워크를 전환해 볼 수 있습니다. 이미 사용 가능한 VPN이 있다면 열어볼 수도 있습니다. 패널이 열리면 자동으로 감지됩니다. 로그인을 다시 확인해야 하는 경우 \"연결 복원\"을 클릭할 수 있습니다."
   },
   "diagnosticReportDialog": {

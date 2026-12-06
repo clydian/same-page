@@ -79,6 +79,22 @@ sequenceDiagram
 | 附件 PUT | 保留原客户端 attachment ID、revision 及 recovery 查询，不改成线路级自动重传 |
 | XHR 上传 | 保留进度和在途结果；网络失败后队列暂停核对，不重复创建 |
 
+## 备用 2
+
+`backup2` 通过 `https://samepage-vps.clyapps.com` 上的 Google VPS 回源至正式 Worker。VPS 只转发
+`/api/_entry/backup2/*`、固定版本的公开资源和独立健康检查，根路径返回 404。页面、离线存储和
+发布通道仍归用户打开的网站。业务凭证按实际访问的主机分别准备，后台继续验证同一个原会话。
+
+`direct` 正常时默认优先。ESA（`backup`）与 Google VPS（`backup2`）等优先级，在当前页面根据
+最近两分钟内业务读取成功时间排序，并跳过尚在冷却的替代线路。记录相同时任选；一次读取至多两路
+在途，成功后取消未完成的尝试。当前备用成功后继续用，仍按原条件确认直连恢复。手动固定线路、
+完整下载进度和写入确认沿用既有语义。
+
+新增 Worker 的 `CONNECTION_BACKUP2_ORIGIN` 与前端构建的 `VITE_CONNECTION_BACKUP2_ORIGIN`。
+生产默认使用上述 VPS 域名，受控环境可分别配置，空值关停该端的第三条线路。正式发布前先让 Worker
+接受新入口，再发布客户端。公网 DNS 目前使用实例的临时地址，停机再启动后要核对并更新记录。
+VPS 回源共享出口 IP，凭证准备的按来源 IP 限流也共享，发布后观察 429。
+
 ## 上线与回退
 
 PR #594 最初交付时两个开关均关闭。本轮启用配置改为：后端部署配置 `CONNECTIONS_ENABLED=true`；CI 的 Production build 设置 `VITE_CONNECTIONS_ENABLED=true`，将功能编入同一份经验证、封存的前端产物。普通本地构建仍须显式传入该前端变量，不依赖控制台临时覆盖。

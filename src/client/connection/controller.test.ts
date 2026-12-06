@@ -174,6 +174,47 @@ it('keeps a late healthy original when the overlapping backup cannot authorize t
   } finally { vi.useRealTimers(); }
 });
 
+it('gives the recently successful spare the second slot and starts the other only after it frees a slot', async () => {
+  vi.useFakeTimers();
+  try {
+    const issued: string[] = [];
+    let testing = false;
+    let directSignal: AbortSignal | null | undefined;
+    let finishVps: ((response: Response) => void) | undefined;
+    const controller = make(async (input, init) => {
+      const path = requestPath(input).pathname;
+      if (path.endsWith('/status')) return Response.json({ sessionId: null });
+      const entry = path.split('/')[3];
+      if (!testing) return Response.json({ ok: true });
+      issued.push(entry);
+      if (entry === 'direct') {
+        directSignal = init?.signal;
+        return new Promise(() => {});
+      }
+      if (entry === 'backup2') return new Promise(resolve => { finishVps = resolve; });
+      return Response.json({ entry });
+    }, { origins: { ...origins, backup2: 'https://vps.same-page.test' } });
+
+    controller.setMode('backup2');
+    await controller.fetch('/api/choirs');
+    controller.setMode('direct');
+    controller.setMode('auto');
+    testing = true;
+    const pending = controller.fetch('/api/choirs');
+    await vi.advanceTimersByTimeAsync(999);
+    expect(issued).toEqual(['direct']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(issued).toEqual(['direct', 'backup2']);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(issued).toEqual(['direct', 'backup2']);
+    finishVps!(new Response(null, { status: 502 }));
+    expect(await (await pending).json()).toEqual({ entry: 'backup' });
+    expect(issued).toEqual(['direct', 'backup2', 'backup']);
+    expect(directSignal?.aborted).toBe(true);
+    expect(controller.getSnapshot().active).toBe('backup');
+  } finally { vi.useRealTimers(); }
+});
+
 it('preserves the connection deadline when fetch rejects with a generic abort', async () => {
   vi.useFakeTimers();
   try {
@@ -345,7 +386,7 @@ it('cancels an old stateless admission confirmation without preparing its cookie
   controller.invalidateIdentity('new-user-session');
   finish(Response.json({ sessionId: null }));
   expect((await outcome).error).toMatchObject({ name: 'AbortError' });
-  expect(controller.getSnapshot().identity).toEqual({ direct: 'unknown', backup: 'unknown' });
+  expect(controller.getSnapshot().identity).toEqual({ direct: 'unknown', backup: 'unknown', backup2: 'unknown' });
   expect(changedIdentity).not.toHaveBeenCalledWith(null);
   expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/guest/session'))).toHaveLength(1);
 });
@@ -382,7 +423,7 @@ it('does not let superseded check failures overwrite a new identity', async () =
   controller.invalidateIdentity('new');
   failures.forEach(fail => fail(new TypeError('late failure')));
   await check;
-  expect(controller.getSnapshot().identity).toEqual({ direct: 'unknown', backup: 'unknown' });
+  expect(controller.getSnapshot().identity).toEqual({ direct: 'unknown', backup: 'unknown', backup2: 'unknown' });
 });
 
 it('does not let delayed write preparation replace a newer confirmed route in the same identity generation', async () => {

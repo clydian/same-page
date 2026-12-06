@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "直連",
     "backup": "備用",
+    "backup2": "備用 2",
     "connectionIssue": "連接異常",
     "actionRequired": "需處理",
     "title": "連接線路",
@@ -103,7 +104,7 @@
     "resolveConflict": "請在另一網站核對登錄，登出不同的登入後恢復連線。不要清除站點數據，未同步草稿仍需保留。",
     "confirmLogin": "此線路暫時無法確認登錄，請點選「恢復連線」。",
     "help": "狀態與連線說明",
-    "availabilityNote": "兩條線路均不保證中國大陸境內訪問穩定。",
+    "availabilityNote": "各條線路在中國大陸境內的連線狀況會隨網路而變化。",
     "troubleshooting": "可嘗試切換 Wi-Fi 或行動網路；如果已有可用的 VPN，也可以嘗試開啟。面板開啟時會自動偵測；需要重新確認登入時，可點選「恢復連線」。"
   },
   "diagnosticReportDialog": {

@@ -22,7 +22,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.goto(`${origins.direct}/choirs/${fixture.choirId}`);
     await expect(page.locator('.file-row__open').first()).toBeVisible();
     await page.getByRole('button', { name: /^连接线路/ }).click();
-    await expect.poll(() => page.evaluate(async () => Object.values((await import('/src/client/connection/connection.ts')).connections.getSnapshot().identity).every(value => value === 'ready'))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => {
+      const { connections } = await import('/src/client/connection/connection.ts');
+      return connections.routes.every(route => connections.getSnapshot().identity[route] === 'ready');
+    })).toBe(true);
     await expect(page.getByText('当前线路：直连')).toBeVisible();
     await mkdir('artifacts/verification/issue-580', { recursive: true });
     await page.screenshot({ path: `artifacts/verification/issue-580/${name}-mobile-panel.png` });
@@ -203,4 +206,41 @@ test('chromium: identity and practice share entry recovery through to the saved 
   assert.equal(attempts(results, 'POST').length, 1);
   assert.equal(network.loseRhythmReceipt, false);
   t.diagnostic('Identity, sight-singing catalog and rhythm score recovered through backup. A committed rhythm result used one POST and one confirmation read.');
+});
+
+test('chromium: the VPS spare recovers a signed-in library and its PDF on the original website', { timeout: 120_000 }, async t => {
+  const fixture = await startConnectionFixture({ backup2: true });
+  t.after(() => fixture.stop());
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const { origins, network } = fixture;
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
+  await page.goto(origins.direct + '/login');
+  assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
+  })).status, fixture.accounts[0]), 200);
+  const library = `${origins.direct}/choirs/${fixture.choirId}`;
+  const score = page.getByRole('link', { name: '本地链路测试', exact: true });
+  await page.goto(library);
+  await expect(score).toBeVisible();
+  await expect.poll(() => page.evaluate(async () =>
+    (await import('/src/client/connection/connection.ts')).connections.getSnapshot().identity.backup2,
+  ), { timeout: 15_000 }).toBe('ready');
+  const vpsHost = new URL(origins.backup2).hostname;
+  assert.ok((await context.cookies()).some(cookie => cookie.name === '__Host-same_page_entry' && cookie.domain === vpsHost));
+  network.backupBroken = true;
+  network.readFault = (entry, path) => entry === 'direct' && path.endsWith('/bootstrap') && 'headers';
+  network.traffic.length = 0;
+  await page.reload();
+  await expect(score).toBeVisible({ timeout: 15_000 });
+  assert.ok(network.traffic.some(row => row.method === 'GET' && row.path.startsWith('/api/_entry/backup2/') && row.path.endsWith('/bootstrap')));
+  network.traffic.length = 0;
+  await score.click();
+  await expect(page).toHaveURL(`${library}/scores/${fixture.scoreId}`);
+  await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({ timeout: 15_000 });
+  await expectSampleScoreContent(page);
+  assert.ok(network.traffic.some(row => row.method === 'GET' && row.path.startsWith('/api/_entry/backup2/') &&
+    row.path.split('?')[0].endsWith(`/versions/${fixture.versionId}/pdf`)));
 });

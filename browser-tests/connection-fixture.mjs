@@ -8,7 +8,7 @@ import { startStorageFixture } from './storage-fixture.mjs';
 
 // Real HTTPS sibling hosts: no browser cookie jars or CORS responses are mocked.
 // nip.io resolves these names to loopback; business data stays in local workerd.
-export async function startConnectionFixture({ invite = false, nonMember = false, productAdmin = false, releaseChannels = false } = {}) {
+export async function startConnectionFixture({ invite = false, nonMember = false, productAdmin = false, releaseChannels = false, backup2 = false } = {}) {
   const temporary = await mkdtemp(path.join(tmpdir(), 'same-page-connections-'));
   let fixture;
   const servers = [];
@@ -17,9 +17,9 @@ export async function startConnectionFixture({ invite = false, nonMember = false
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(temporary, 'key.pem'), '-out', path.join(temporary, 'cert.pem'), '-days', '1', '-subj', '/CN=*.127.0.0.1.nip.io'], { stdio: 'ignore' });
     const tls = { key: await readFile(path.join(temporary, 'key.pem')), cert: await readFile(path.join(temporary, 'cert.pem')) };
     const origins = {};
-    for (const entry of ['direct', 'backup']) {
+    for (const entry of ['direct', 'backup', ...(backup2 ? ['backup2'] : [])]) {
       const server = createServer(tls, async (request, response) => {
-        if (!fixture || (entry === 'direct' ? network.directBroken : network.backupBroken) && request.url.startsWith('/api/')) { response.destroy(); return; }
+        if (!fixture || (entry === 'direct' ? network.directBroken : entry === 'backup' && network.backupBroken) && request.url.startsWith('/api/')) { response.destroy(); return; }
         const pathname = new URL(request.url, 'https://fixture.invalid').pathname;
         const admission = pathname.endsWith('/guest/session') && request.method === 'POST';
         const fault = admission ? network.admissionFaults[entry] : null;
@@ -65,6 +65,7 @@ export async function startConnectionFixture({ invite = false, nonMember = false
           const cookies = upstream.headers.getSetCookie();
           if (cookies.length) resultHeaders['set-cookie'] = cookies;
           const readFault = request.method === 'GET' && upstream.ok && network.readFault?.(entry, pathname);
+          if (readFault === 'headers') { await upstream.body?.cancel(); return; }
           if (readFault === 'truncate') {
             const bytes = Buffer.from(await upstream.arrayBuffer());
             response.writeHead(upstream.status, { ...resultHeaders, 'content-length': bytes.length });
@@ -86,7 +87,7 @@ export async function startConnectionFixture({ invite = false, nonMember = false
       });
       await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
       servers.push(server);
-      const host = entry === 'direct' ? 'app' : 'alt';
+      const host = entry === 'direct' ? 'app' : entry === 'backup' ? 'alt' : 'vps';
       origins[entry] = `https://${host}.127.0.0.1.nip.io:${server.address().port}`;
     }
     fixture = await startStorageFixture({ authenticated: true, previewEntry: false, invite, nonMember, productAdmin, releaseChannels, script: 'dev', connectionOrigins: origins });
