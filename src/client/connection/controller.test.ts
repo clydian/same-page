@@ -122,24 +122,55 @@ it('supports both routes from an alternate page without changing the page URL', 
   expect(controller.endpoint('https://outside.test/api/file')).toBe('https://outside.test/api/file');
 });
 
-it('fails over a stalled connection but disarms setup timers after headers for a slow file body', async () => {
+it('starts backup after one second, cancels the losing connection, and keeps the winning stream open', async () => {
   vi.useFakeTimers();
   try {
     let bodySignal: AbortSignal | null | undefined;
+    let directSignal: AbortSignal | null | undefined;
     const controller = make(async (input, init) => {
       const path = requestPath(input).pathname;
-      if (path.includes('/direct/')) return new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+      if (path.includes('/direct/')) {
+        directSignal = init?.signal;
+        return new Promise(() => {});
+      }
       if (path.endsWith('/status')) return Response.json({ sessionId: null });
       bodySignal = init?.signal;
       return new Response(new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array([1])); } }));
     });
     const result = controller.fetch('/api/file');
-    await vi.advanceTimersByTimeAsync(4001);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(bodySignal).toBeUndefined();
+    expect(directSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     const response = await result;
+    expect(directSignal?.aborted).toBe(true);
+    expect(controller.getSnapshot().health.direct.state).toBe('unknown');
     expect(controller.getSnapshot().active).toBe('backup');
     await vi.advanceTimersByTimeAsync(30_000);
     expect(bodySignal?.aborted).toBe(false);
     await response.body!.cancel();
+  } finally { vi.useRealTimers(); }
+});
+
+it('keeps a late healthy original when the overlapping backup cannot authorize the same session', async () => {
+  vi.useFakeTimers();
+  try {
+    let finishDirect!: (response: Response) => void;
+    const send = vi.fn<typeof fetch>(async input => {
+      const path = requestPath(input).pathname;
+      if (path.endsWith('/status')) return Response.json({ sessionId: path.includes('/direct/') ? 'expected' : 'other' });
+      return new Promise(resolve => { finishDirect = resolve; });
+    });
+    const controller = make(send, { sessionId: 'expected' });
+    const reading = controller.fetch('/api/choirs');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(send).toHaveBeenCalledTimes(3);
+    finishDirect(Response.json({ scores: [] }));
+    expect(await (await reading).json()).toEqual({ scores: [] });
+    expect(controller.getSnapshot().active).toBe('direct');
+    expect(controller.getSnapshot().identity.backup).toBe('conflict');
   } finally { vi.useRealTimers(); }
 });
 

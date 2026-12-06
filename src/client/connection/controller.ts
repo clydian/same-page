@@ -1,4 +1,4 @@
-import { readAttempt, readBodyChunks, readRoutes, networkFailure, gatewayFailure } from "../../shared/read-transport";
+import { readAttempt, readBodyChunks, readRoutes, readWithBackup, networkFailure, gatewayFailure } from "../../shared/read-transport";
 import { connectionPath, connectionRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
@@ -395,19 +395,22 @@ export class ConnectionController {
     const choices = this.readRoutes(route, bounded);
     const budget = new AbortController();
     const budgetTimer = bounded ? setTimeout(() => budget.abort(new DOMException("Connection deadline", "TimeoutError")), guestEntryBudgetMs) : undefined;
+    // File consumers may report progress, and lifecycle recovery can adopt the
+    // page's native session. Both need to finish one attempt before the next.
+    const canRace = read && business && !consume && choices.length > 1 && url.pathname !== "/api/user/lifecycle";
     let missingSessions = 0;
-    try {
-    for (let index = 0; index < choices.length; index++) {
+    const tryRoute = async (index: number, raceSignal?: AbortSignal, headersReceived?: () => void) => {
       callerSignal?.throwIfAborted();
       if (bounded) budget.signal.throwIfAborted();
       const chosen = choices[index];
       const attempt = new AbortController();
       const attemptTimer = bounded ? setTimeout(() => attempt.abort(new DOMException("Connection timeout", "TimeoutError")), readAttemptMs) : undefined;
-      const signal = bounded ? AbortSignal.any([budget.signal, attempt.signal, ...(callerSignal ? [callerSignal] : []), ...(admission ? [admissionSignal, this.preparationAbort.signal] : [])]) : callerSignal;
+      const signal = bounded ? AbortSignal.any([budget.signal, attempt.signal, ...(callerSignal ? [callerSignal] : []), ...(raceSignal ? [raceSignal] : []), ...(admission ? [admissionSignal, entryLifetime] : [])]) : callerSignal;
       const start = this.now();
       const token = this.beginAttempt(chosen);
       try {
-        if (read && index > 0 && this.guestPreparation) await this.guestPreparation;
+        if (read && index > 0 && this.guestPreparation) await untilAborted(this.guestPreparation, signal!);
+        signal?.throwIfAborted();
         if (!this.sessionId && url.pathname === "/api/user/lifecycle" && this.options.origins[chosen] === this.options.pageOrigin) {
           // The product get-session intentionally hides recovery-only users.
           // Inspect this page's own native credential for the lifecycle screen;
@@ -431,13 +434,14 @@ export class ConnectionController {
         else headers.set("X-Same-Page-Session", this.sessionId ?? "none");
         const credentials = init?.credentials ?? (input instanceof Request ? input.credentials : undefined);
         const sending = this.options.send(source, { ...init, headers, credentials: credentials === "omit" ? "omit" : "include", redirect: "error", ...(signal ? { signal } : {}) });
-        let response = await (admission ? untilAborted(sending, signal!) : sending);
+        let response = await (admission || raceSignal ? untilAborted(sending, signal!) : sending);
         if (admission && response.ok) response = await completeGuestAdmission(response, signal!);
         // Reads bound connection setup, not an entire 20 MB file transfer.
         // Stateless admission also bounds its small, validated JSON body.
         clearTimeout(attemptTimer);
         if (bounded && generation !== this.generation) throw abortError();
         if (bounded) signal!.throwIfAborted();
+        headersReceived?.();
         const json = method === "GET" && business && !response.headers.has("Content-Disposition") &&
           /^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "");
         if (response.ok && (consume || json)) {
@@ -462,10 +466,6 @@ export class ConnectionController {
         // receipt. Only reads may switch entries and repeat the request.
         if (business && gatewayFailure(response.status)) {
           this.reportFailure(chosen);
-          if (read && index + 1 < choices.length && !budget.signal.aborted) {
-            void response.body?.cancel().catch(() => {});
-            continue;
-          }
           return response;
         }
         // Any HTTP response is proof of a route, including permission errors.
@@ -490,7 +490,7 @@ export class ConnectionController {
           // A missing cookie on one entry is not proof that the common session
           // was revoked. Recover only the previously accepted exact session.
           if (!id) missingSessions++;
-          if (!id && this.sessionId && index + 1 < choices.length) continue;
+          if (!id && this.sessionId && index + 1 < choices.length) return;
           if (!id && this.sessionId && missingSessions < 2) {
             this.update({ identity: { ...this.snapshot.identity, [chosen]: "unprepared" } });
             return Response.json({ error: "entry_session_unprepared" }, { status: 503 });
@@ -500,7 +500,7 @@ export class ConnectionController {
           // LocalIdentityObserver prepares credentials only after the existing
           // logout fence has accepted the session and its workspace ownership.
         }
-        if (generation === this.generation && this.snapshot.mode === "auto" && this.snapshot.active === activeAtStart && chosen !== activeAtStart) this.update({ active: chosen });
+        if (!canRace && generation === this.generation && this.snapshot.mode === "auto" && this.snapshot.active === activeAtStart && chosen !== activeAtStart) this.update({ active: chosen });
         if (authMutation && generation === this.generation && response.ok && /\/(sign-out|sign-in\/(?:email|social)|registration\/complete)$/.test(url.pathname)) {
           this.invalidateIdentity(); this.options.changedIdentity?.(null);
           if (/\/(?:sign-in\/email|registration\/complete)$/.test(url.pathname)) {
@@ -544,20 +544,47 @@ export class ConnectionController {
         }
         return response;
       } catch (error) {
-        if (callerSignal?.aborted || generation !== this.generation || error instanceof EntryIdentityConflictError || error instanceof DOMException && error.name === "AbortError" && !signal?.aborted) throw error;
+        if (callerSignal?.aborted || raceSignal?.aborted || generation !== this.generation || error instanceof EntryIdentityConflictError || error instanceof DOMException && error.name === "AbortError" && !signal?.aborted) throw error;
         const ownTimeout = attempt.signal.aborted || budget.signal.aborted;
         if (!ownTimeout && !routeFailure(error)) throw error;
         this.reportFailure(chosen);
-        if (index + 1 === choices.length || budget.signal.aborted) {
-          // Some browsers reject fetch with AbortError even when our deadline supplies a reason.
-          throw ownTimeout && signal ? signal.reason : error;
-        }
+        // Some browsers reject fetch with AbortError even when our deadline supplies a reason.
+        throw ownTimeout && signal ? signal.reason : error;
       } finally {
         this.endAttempt(token);
         clearTimeout(attemptTimer);
       }
-    }
-    throw new Error("connection_unavailable");
+    };
+    try {
+      if (canRace) {
+        // Only the sequential session lookup can complete without a response.
+        const run = async (index: number, signal: AbortSignal, headersReceived?: () => void) =>
+          ({ response: (await tryRoute(index, signal, headersReceived))!, route: choices[index] });
+        const { response, route } = await readWithBackup(
+          (signal, headersReceived) => run(0, signal, headersReceived),
+          signal => run(1, signal),
+          AbortSignal.any([entryLifetime, budget.signal, ...(callerSignal ? [callerSignal] : [])]),
+          (result, fromBackup) => result.status === "rejected"
+            ? fromBackup || routeFailure(result.reason)
+            : gatewayFailure(result.value.response.status) || fromBackup && !result.value.response.ok,
+        );
+        if (!gatewayFailure(response.status) && generation === this.generation && this.snapshot.active === activeAtStart && route !== activeAtStart) {
+          this.update({ active: route });
+        }
+        return response;
+      }
+
+      for (const [index] of choices.entries()) {
+        try {
+          const response = await tryRoute(index);
+          if (!response) continue;
+          if (!read || !business || index + 1 === choices.length || !gatewayFailure(response.status)) return response;
+          void response.body?.cancel().catch(() => {});
+        } catch (error) {
+          if (callerSignal?.aborted || generation !== this.generation || budget.signal.aborted || index + 1 === choices.length || !routeFailure(error)) throw error;
+        }
+      }
+      throw new Error("connection_unavailable");
     } finally { clearTimeout(budgetTimer); }
   }
 }
