@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "Öffnen von {name} abbrechen",
   "scoreCloseOpenFeedback": "Hinweis zum Öffnen schließen",
   "materials": {
+    "sorting": "Materialien sortieren",
+    "sortFormat": "Format",
+    "sortManual": "Manuelle Reihenfolge",
+    "sortManualActive": "In manueller Reihenfolge sortiert",
+    "sortWithinFormat": "Namensreihenfolge je Format",
     "title": "Materialien",
     "sections": "Drive-Bereiche",
     "search": "Materialien suchen",

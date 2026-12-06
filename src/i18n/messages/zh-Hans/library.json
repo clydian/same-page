@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "取消打开 {name}",
   "scoreCloseOpenFeedback": "关闭打开提示",
   "materials": {
+    "sorting": "资料排序",
+    "sortFormat": "格式",
+    "sortManual": "手动顺序",
+    "sortManualActive": "按手动顺序排序",
+    "sortWithinFormat": "组内名称顺序",
     "title": "资料",
     "sections": "云盘栏目",
     "search": "搜索资料",

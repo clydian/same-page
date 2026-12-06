@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "{name} を開くのをキャンセル",
   "scoreCloseOpenFeedback": "楽譜を開く通知を閉じる",
   "materials": {
+    "sorting": "資料の並べ替え",
+    "sortFormat": "形式",
+    "sortManual": "手動の順序",
+    "sortManualActive": "手動の順序で並べ替え",
+    "sortWithinFormat": "形式ごとの名前順",
     "title": "資料",
     "sections": "ドライブのセクション",
     "search": "資料を検索",

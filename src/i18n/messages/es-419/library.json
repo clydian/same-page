@@ -676,6 +676,11 @@
   "scoreCancelOpeningNamed": "Cancelar la apertura de {name}",
   "scoreCloseOpenFeedback": "Cerrar aviso de apertura",
   "materials": {
+    "sorting": "Ordenar materiales",
+    "sortFormat": "Formato",
+    "sortManual": "Orden manual",
+    "sortManualActive": "Ordenar manualmente",
+    "sortWithinFormat": "Orden por nombre dentro de cada formato",
     "title": "Materiales",
     "sections": "Secciones de la unidad",
     "search": "Buscar materiales",
