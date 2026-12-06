@@ -5,11 +5,13 @@ import { useMessages } from "../../i18n";
 // The existing illustrations play for 4.8 seconds, then return to their cover.
 const DURATION_MS = 4_800;
 
-export function FeatureAnimation({ illustration, animation, label, alt = "" }: {
+export function FeatureAnimation({ illustration, animation, label, alt = "", eager = false, autoplay = true }: {
   illustration: string;
   animation: string;
   label: string;
   alt?: string;
+  eager?: boolean;
+  autoplay?: boolean;
 }) {
   const t = useMessages("entry");
   const common = useMessages("common");
@@ -25,7 +27,7 @@ export function FeatureAnimation({ illustration, animation, label, alt = "" }: {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) setPlayback(null);
-      if (entry.intersectionRatio >= .5 && !motion.matches && !tried.current) {
+      if (autoplay && entry.intersectionRatio >= .5 && !motion.matches && !tried.current) {
         setPlayback(current => current ?? {});
       }
     }, { threshold: [0, .5] });
@@ -36,7 +38,7 @@ export function FeatureAnimation({ illustration, animation, label, alt = "" }: {
       observer.disconnect();
       motion.removeEventListener("change", onMotionChange);
     };
-  }, []);
+  }, [autoplay]);
 
   useEffect(() => {
     if (!requested) return;
@@ -72,7 +74,8 @@ export function FeatureAnimation({ illustration, animation, label, alt = "" }: {
         alt={alt}
         width={768}
         height={512}
-        loading={source ? "eager" : "lazy"}
+        loading={source || eager ? "eager" : "lazy"}
+        fetchPriority={eager && !source ? "high" : undefined}
         decoding="async"
         onLoad={() => {
           if (!requested || !source) return;

@@ -110,17 +110,20 @@
     },
     "player": {
       "title": "MusicXML player",
-      "alt": "Voice-part faders, movable-do scale degrees, and a loop marked on the score."
+      "description": "Mix each part, read movable-do numbers, and loop tricky passages.",
+      "alt": "Three color-coded staves match their volume sliders, with a movable-do number under every note. The progress bar advances in sync with the cursor on the score."
     },
     "practice": {
       "title": "Practice",
       "singing": {
         "title": "Sight-singing",
-        "alt": "Beneath the score, a sung pitch trace follows the target notes."
+        "description": "Review pitch feedback and your score, and see the exercise leaderboard.",
+        "alt": "The sung pitch trace follows the notes on the staff and appears against the target pitches in the graph below. After singing, the fourth note is red because it was sung too low. The other notes are green."
       },
       "rhythm": {
         "title": "Rhythm practice",
-        "alt": "Beneath the rhythm score, two rows compare note onsets with taps that land early, late, or on time."
+        "description": "See which taps were early or late, check your score, and view the exercise leaderboard.",
+        "alt": "Taps leave dots as the playhead advances. Lines then show which taps were on time, early, or late."
       }
     },
     "stopDemo": "Stop demo: {label}"

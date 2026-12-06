@@ -110,17 +110,20 @@
     },
     "player": {
       "title": "MusicXML-Player",
-      "alt": "Lautstärkeregler für einzelne Stimmen, Tonstufenzahlen und eine markierte Taktschleife in der Partitur."
+      "description": "Stimmen einzeln abmischen, relative Solmisationsziffern lesen und schwierige Stellen wiederholen.",
+      "alt": "Drei farbige Notenzeilen passen zu ihren Lautstärkereglern. Unter jeder Note steht die relative Solmisationsziffer. Die Fortschrittsleiste läuft synchron zum Abspielcursor in der Partitur."
     },
     "practice": {
       "title": "Üben",
       "singing": {
         "title": "Blattsingen",
-        "alt": "Unter der Partitur folgt die gesungene Tonhöhenkurve den Zielnoten."
+        "description": "Nach dem Singen Tonhöhen, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Die gesungene Tonhöhe folgt den Noten im System und erscheint unten im Vergleich zu den Zieltönen. Der vierte Ton war zu tief und wird nach dem Singen rot markiert. Die übrigen Töne sind grün."
       },
       "rhythm": {
         "title": "Rhythmusübung",
-        "alt": "Unter der Rhythmuspartitur zeigen zwei Zeilen die Noteneinsätze und die zu frühen, zu späten oder pünktlichen Eingaben."
+        "description": "Nach dem Klopfen Timing, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Beim Abspielen hinterlässt jedes Tippen einen Punkt. Anschließend zeigen Linien, welche Eingaben pünktlich, zu früh oder zu spät waren."
       }
     },
     "stopDemo": "Demo stoppen: {label}"

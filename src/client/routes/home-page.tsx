@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
-import { JoinDriveDialog, JoinDrivePanel } from "../drives/join-drive-dialog";
+import { JoinDrivePanel } from "../drives/join-drive-dialog";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useInstall } from "../install/install-context";
@@ -18,8 +18,7 @@ import {
   previewChoirResponseSchema,
   type ChoirSummary,
 } from "../../shared/choirs";
-import everyDeviceIllustration from "../assets/home/every-device.webp";
-import { HomeFeatures } from "./home-features";
+import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
   clearPreviewGuestSession,
@@ -64,18 +63,18 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   const location = useLocation();
   const navigate = useNavigate();
   const install = useInstall();
-  const [startupDismissed, setStartupDismissed] = useState(false);
-  const startupIntent = startup && !startupDismissed && location.pathname === "/" && !location.search && !location.hash;
-  const [joinOpen, setJoinOpen] = useState(false);
+  const startupIntent = startup && location.pathname === "/" && !location.search && !location.hash;
   const [previewChoir, setPreviewChoir] = useState<ChoirSummary | null>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const previewFeedback = useFeedbackMessage();
   const { setMessage: setPreviewMessage, dismiss: dismissPreviewMessage } = previewFeedback;
   const openPreviewOnLoad = useRef(false);
   const hasDriveIdentity = Boolean(identity.authenticatedUserId || identity.localUserId);
-  const appEntry = startupIntent && install?.runningInApp && !hasDriveIdentity;
+  const appEntry = Boolean(startupIntent && install?.runningInApp && !hasDriveIdentity);
+  const showsPreview = appEntry || hasDriveIdentity;
   const userId = session.data?.user.id;
   useEffect(() => {
+    if (!showsPreview) return;
     let active = true;
     void loadPreviewChoir().then((choir) => {
       if (!active) return;
@@ -98,17 +97,12 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
     return () => {
       active = false;
     };
-  }, [previewAttempt, userId, navigate, setPreviewMessage]);
+  }, [showsPreview, previewAttempt, userId, navigate, setPreviewMessage]);
 
   useEffect(() => {
     if (session.isPending || !userId) return;
     void clearPreviewGuestSession();
   }, [session.isPending, userId]);
-
-  const finishJoinDialog = () => {
-    setStartupDismissed(true);
-    setJoinOpen(false);
-  };
 
   const previewAction = previewChoir ? (
     <Link className={hasDriveIdentity ? "hero-text-link" : appEntry ? "secondary-button" : "primary-button"} to={`/choirs/${previewChoir.id}`}
@@ -158,38 +152,27 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
             <h1 id="page-title">{t("home.title")}</h1>
             <div className="hero-description"><p>{t("home.summary")}</p></div>
             <div className="hero-actions">
-              {hasDriveIdentity && <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>}
-              {hasDriveIdentity ? previewAction : <>
-                <div className="hero-cta hero-preview">
-                  {previewAction}
-                </div>
-                <Button className="secondary-button" onPress={() => {
-                  openPreviewOnLoad.current = false;
-                  dismissPreviewMessage();
-                  setStartupDismissed(true);
-                  setJoinOpen(true);
-                }}>
-                  {t("home.join")}
-                </Button>
-                <Link className="hero-text-link" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
-              </>}
+              {hasDriveIdentity ? <>
+                <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
+                {previewAction}
+              </> : (
+                <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
+              )}
             </div>
           </div>
           <div className="marketing-hero__art">
-            <img src={everyDeviceIllustration} alt="" width={1536} height={1024} decoding="async" />
+            <HomeFeatureOverview />
           </div>
         </section>
         <HomeFeatures />
       </main>
 
-
-      <JoinDriveDialog open={joinOpen} onClose={finishJoinDialog} identity={identity} />
       {session.data?.user && <BottomNavigation />}
 
     </div>
   );
   return <>
-    {startupIntent && !joinOpen ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
+    {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
     <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
   </>;
 }

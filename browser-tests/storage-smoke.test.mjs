@@ -18,9 +18,8 @@ test("real Worker D1/R2 score survives a browser restart offline via IndexedDB",
   const page = await context.newPage();
   let stage = "online admission";
   try {
-    await page.goto(fixture.origin);
+    await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-    await page.getByRole("link", { name: "打开示例乐谱", exact: true }).click();
     await page.getByRole("link").filter({ hasText: fixture.fileName.replace(/\.pdf$/i, "") }).waitFor();
     await expect(page.getByRole("complementary", { name: "安装建议" })).toBeVisible();
     await expect(page.locator(".drive-suggestion + .library-workspace")).toBeVisible();

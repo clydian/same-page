@@ -259,13 +259,17 @@ async function capture(page, name) {
   await page.screenshot({ path: path.join(process.env.LAYOUT_CAPTURE_DIR, `${name}.png`) });
 }
 
-test("phone home invitation entry remains reachable on the narrowest screen", async t => {
+test("phone public home and direct invitation entry remain usable at 320px", async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const page = await openPage(browser, "guest");
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto(`${origin}/#home`);
-  await page.getByRole("link", { name: "打开示例乐谱", exact: true }).waitFor();
-  await page.getByRole("button", { name: "输入邀请码", exact: true }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("link", { name: "创建免费云盘", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "登录", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "输入邀请码", exact: true })).toHaveCount(0);
+  await expect(page.getByText("打开示例乐谱", { exact: true })).toHaveCount(0);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.goto(`${origin}/?join=1`);
+  await expect(page.getByRole("textbox", { name: "邀请码", exact: true })).toBeVisible();
 });

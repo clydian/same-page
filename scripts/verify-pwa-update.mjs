@@ -277,9 +277,9 @@ async function verifyAnimationCaching(browser, origin) {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    const illustrations = page.locator("#feature-notes .home-demo--illustration");
-    const shared = illustrations.nth(0);
-    const personal = illustrations.nth(1);
+    const illustrations = page.locator("#feature-notes [data-note-feature]:not([data-note-feature='devices']) .home-demo--illustration");
+    const shared = page.locator("#feature-notes [data-note-feature='shared'] .home-demo--illustration");
+    const personal = page.locator("#feature-notes [data-note-feature='personal'] .home-demo--illustration");
     const playControl = { name: /^播放演示：/ };
     const playShared = shared.getByRole("button", playControl);
     const playPersonal = personal.getByRole("button", playControl);

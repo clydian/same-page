@@ -110,17 +110,20 @@
     },
     "player": {
       "title": "Reprodutor MusicXML",
-      "alt": "Controles de volume por voz, graus da escala e compassos marcados para repetir na partitura."
+      "description": "Ajuste o volume de cada voz, leia os números de solfejo relativo e repita os trechos difíceis.",
+      "alt": "As três pautas usam as mesmas cores dos respectivos controles de volume. Cada nota recebe um número de solfejo relativo. A barra de progresso avança em sincronia com o cursor na partitura."
     },
     "practice": {
       "title": "Prática",
       "singing": {
         "title": "Solfejo",
-        "alt": "Abaixo da partitura, a curva de afinação acompanha as notas esperadas."
+        "description": "Depois de cantar, confira a afinação, sua pontuação e o ranking do exercício.",
+        "alt": "A curva da voz acompanha as notas na pauta e aparece no gráfico abaixo em relação às alturas esperadas. Ao final, a quarta nota fica vermelha porque foi cantada abaixo do alvo. As demais ficam verdes."
       },
       "rhythm": {
         "title": "Prática de ritmo",
-        "alt": "Abaixo da partitura rítmica, duas linhas comparam os ataques das notas com os toques adiantados, atrasados ou no tempo certo."
+        "description": "Veja quais toques foram adiantados ou atrasados e confira sua pontuação e o ranking do exercício.",
+        "alt": "Cada toque deixa um ponto enquanto o cursor avança. Depois, as linhas mostram os toques no tempo, adiantados ou atrasados."
       }
     },
     "stopDemo": "Parar demonstração: {label}"

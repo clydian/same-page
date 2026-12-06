@@ -265,15 +265,15 @@ it("keeps a first visitor on the homepage even when session checking fails", asy
 
 it("preserves a first visitor's invitation input while identity checking finishes", async () => {
   session(null, true);
-  const view = render(tree());
-  fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
-  fireEvent.change(screen.getByLabelText("邀请码"), { target: { value: "ABCDEFGH" } });
-  expect(screen.getByRole("button", { name: "进入" })).toBeDisabled();
+  const view = render(tree(["/?join=1"]));
+  const input = await screen.findByLabelText("邀请码");
+  fireEvent.change(input, { target: { value: "ABCDEFGH" } });
+  expect(screen.getByRole("button", { name: "进入云盘" })).toBeDisabled();
   session(null);
-  view.rerender(tree());
-  expect(await screen.findByRole("dialog", { name: "进入云盘" })).toBeInTheDocument();
-  expect(screen.getByLabelText("邀请码")).toHaveValue("ABCDEFGH");
-  expect(screen.getByRole("button", { name: "进入" })).toBeEnabled();
+  view.rerender(tree(["/?join=1"]));
+  expect(screen.getByLabelText("邀请码")).toBe(input);
+  expect(input).toHaveValue("ABCDEFGH");
+  expect(screen.getByRole("button", { name: "进入云盘" })).toBeEnabled();
 });
 
 it("opens a remembered startup drive without showing marketing or awaiting online memberships", async () => {

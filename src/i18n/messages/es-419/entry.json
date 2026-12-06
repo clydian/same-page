@@ -110,17 +110,20 @@
     },
     "player": {
       "title": "Reproductor MusicXML",
-      "alt": "Controles de volumen por voz, grados de la escala y un tramo marcado para repetir en la partitura."
+      "description": "Ajusta cada voz, lee los números de solfeo relativo y repite los pasajes difíciles.",
+      "alt": "Cada uno de los tres pentagramas coincide en color con su control de volumen y cada nota lleva un número de solfeo relativo. La barra de progreso avanza en sincronía con el cursor de reproducción de la partitura."
     },
     "practice": {
       "title": "Práctica",
       "singing": {
         "title": "Lectura cantada",
-        "alt": "Debajo de la partitura, una curva de afinación sigue las notas esperadas."
+        "description": "Después de cantar, revisa tu afinación, tu puntuación y la clasificación del ejercicio.",
+        "alt": "El trazo de la voz sigue las notas en el pentagrama y aparece en la gráfica inferior junto a las alturas esperadas. Al terminar, la cuarta nota aparece en rojo porque se cantó demasiado grave. Las demás aparecen en verde."
       },
       "rhythm": {
         "title": "Práctica de ritmo",
-        "alt": "Debajo de la partitura rítmica, dos filas comparan los inicios de las notas con las pulsaciones adelantadas, atrasadas o a tiempo."
+        "description": "Revisa qué toques fueron adelantados o tardíos, tu puntuación y la clasificación del ejercicio.",
+        "alt": "Al avanzar el cursor, cada toque deja un punto. Al terminar, las líneas indican los toques a tiempo, adelantados o atrasados."
       }
     },
     "stopDemo": "Detener demostración: {label}"

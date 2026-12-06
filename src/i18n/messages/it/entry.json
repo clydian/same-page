@@ -110,17 +110,20 @@
     },
     "player": {
       "title": "Lettore MusicXML",
-      "alt": "Cursori del volume delle singole voci, gradi della scala e battute da ripetere evidenziate sullo spartito."
+      "description": "Regola il volume di ogni voce, leggi i numeri del solfeggio relativo e ripeti i passaggi difficili.",
+      "alt": "I tre pentagrammi riprendono i colori dei cursori del volume. Sotto ogni nota c’è il numero del solfeggio relativo. La barra di avanzamento si muove insieme al cursore sullo spartito."
     },
     "practice": {
       "title": "Esercizi",
       "singing": {
         "title": "Canto a prima vista",
-        "alt": "Sotto lo spartito, la curva delle altezze cantate segue le note previste."
+        "description": "Dopo aver cantato, controlla intonazione, punteggio e classifica dell’esercizio.",
+        "alt": "La traccia del canto segue le note sul pentagramma ed è confrontata con le altezze previste nel grafico sottostante. Alla fine, la quarta nota è rossa perché è stata cantata troppo bassa. Le altre sono verdi."
       },
       "rhythm": {
         "title": "Esercizio ritmico",
-        "alt": "Sotto lo spartito ritmico, due righe confrontano gli attacchi delle note con i tocchi in anticipo, in ritardo o a tempo."
+        "description": "Scopri quali tocchi erano in anticipo o in ritardo e consulta punteggio e classifica dell’esercizio.",
+        "alt": "A ogni tocco compare un punto mentre il cursore avanza. Alla fine le linee indicano i tocchi puntuali, anticipati o in ritardo."
       }
     },
     "stopDemo": "Interrompi la dimostrazione: {label}"
