@@ -37,49 +37,58 @@ export async function readAttempt<T>(operation: (signal: AbortSignal) => Promise
 }
 
 // These deadlines apply to a complete attempt; connection setup is a shorter cap.
-const manifestBudgetMs = 15_000, manifestFirstAttemptMs = 6_000, manifestBackupDelayMs = 1_000, bodyIdleMs = 10_000;
+const manifestBudgetMs = 15_000, manifestFirstAttemptMs = 6_000, bodyIdleMs = 10_000;
 export type PublicReadPolicy = 'asset' | 'manifest';
 
 function retryableReadFailure(error: unknown) {
   return networkFailure(error) || error instanceof GatewayReadError;
 }
 
-async function readManifestWithBackup<T>(
-  primary: (signal: AbortSignal) => Promise<T>,
-  backup: (signal: AbortSignal) => Promise<T>,
+const backupDelayMs = 1_000;
+type ReadAttempt<T> = (signal: AbortSignal, stopBackupTimer: () => void) => Promise<T>;
+
+export async function readWithBackup<T>(
+  preferred: ReadAttempt<T>,
+  backup: ReadAttempt<T>,
   signal: AbortSignal,
+  retryable: (result: PromiseSettledResult<T>, fromBackup: boolean) => boolean,
 ): Promise<T> {
-  const stop = new AbortController();
-  const attempts = AbortSignal.any([signal, stop.signal]);
-  const track = (read: (signal: AbortSignal) => Promise<T>, isPrimary: boolean) =>
-    read(attempts).then(value => ({ value }), error => ({ error, isPrimary }));
-  const complete = (result: Awaited<ReturnType<typeof track>>) => {
-    if ('error' in result) throw result.error;
-    return result.value;
-  };
-  const first = track(primary, true);
+  const controllers = [new AbortController(), new AbortController()];
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const stopBackupTimer = () => { if (timer !== undefined) clearTimeout(timer); };
+  const track = async (read: ReadAttempt<T>, index: number) => {
+    const attemptSignal = AbortSignal.any([signal, controllers[index].signal]);
+    let result: PromiseSettledResult<T>;
+    try { result = { status: 'fulfilled', value: await read(attemptSignal, stopBackupTimer) }; }
+    catch (reason) { result = { status: 'rejected', reason }; }
+    return { index, result };
+  };
+  let winner: number | undefined;
   try {
-    const early = await Promise.race([first, new Promise<undefined>(resolve => {
-      timer = setTimeout(resolve, manifestBackupDelayMs, undefined);
-    })]);
     signal.throwIfAborted();
-    if (early) {
-      if (timer !== undefined) clearTimeout(timer);
-      if ('error' in early && retryableReadFailure(early.error)) return complete(await track(backup, false));
-      return complete(early);
+    const delay = new Promise<undefined>(resolve => { timer = setTimeout(resolve, backupDelayMs, undefined); });
+    const first = track(preferred, 0);
+    let settled = await Promise.race([first, delay]);
+    signal.throwIfAborted();
+    if (settled === undefined) {
+      const second = track(backup, 1);
+      settled = await Promise.race([first, second]);
+      if (retryable(settled.result, settled.index === 1)) {
+        const other = await (settled.index === 0 ? second : first);
+        // If backup completed first but neither attempt worked, return the
+        // backup outcome just as when recovery starts after a primary failure.
+        if (settled.index === 0 || !retryable(other.result, false)) settled = other;
+      }
+    } else if (retryable(settled.result, false)) {
+      settled = await track(backup, 1);
     }
-    const second = track(backup, false);
-    const result = await Promise.race([first, second]);
-    // A network error leaves the other attempt a chance. An observed content
-    // or HTTP error retains the fail-closed behavior of sequential reads.
-    if ('error' in result && retryableReadFailure(result.error)) {
-      return complete(await (result.isPrimary ? second : first));
-    }
-    return complete(result);
+    signal.throwIfAborted();
+    if (settled.result.status === 'rejected') throw settled.result.reason;
+    winner = settled.index;
+    return settled.result.value;
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
-    stop.abort();
+    stopBackupTimer();
+    controllers.forEach((controller, index) => { if (index !== winner) controller.abort(); });
   }
 }
 
@@ -177,10 +186,11 @@ export function publicAssetReader(options: PublicAssetOptions) {
       if (policy === 'manifest' && primary && backup) {
         // Never mix byte progress from the two attempts. The caller counts the
         // manifest once, after its verified response is ready.
-        return readManifestWithBackup(
+        return readWithBackup(
           attempt => readRoute(primary, attempt, manifestFirstAttemptMs),
           attempt => readRoute(backup, attempt, manifestBudgetMs),
           total,
+          result => result.status === 'rejected' && retryableReadFailure(result.reason),
         );
       }
       for (const [index, route] of routes.entries()) {
