@@ -45,14 +45,20 @@ export function SandboxDriveUpgrade({ choirId, userId, upgrade }: {
     }
   }
 
-  return <div className="management-row">
-    <h3>{t("billingSandbox.title")}</h3>
+  return <section className="management-row drive-info-upgrade" aria-labelledby="sandbox-upgrade-heading">
+    <h2 id="sandbox-upgrade-heading">{t("billingSandbox.title")}</h2>
     <p>{t("billingSandbox.notice")}</p>
-    {available.map(id => <Button className="secondary-button" key={id} isDisabled={busy} onPress={() => void start(id)}>
-      {t("billingSandbox.checkout", { plan: drivePaidPlans[id].name, price: price.format(drivePaidPlans[id].annualCny) })}
-    </Button>)}
+    {available.length > 0 && <div className="drive-upgrade-options">{available.map(id => {
+      const plan = drivePaidPlans[id];
+      const amount = price.format(plan.annualCny);
+      return <Button className="secondary-button drive-upgrade-option" key={id} isDisabled={busy} onPress={() => void start(id)}
+        aria-label={t("billingSandbox.checkout", { plan: plan.name, price: amount })}>
+        <strong translate="no">{plan.name}</strong>
+        <span>{t("billingSandbox.annualPrice", { price: amount })}</span>
+      </Button>;
+    })}</div>}
     {upgrade.state === "active" && <p role="status">{t("billingSandbox.applied")}</p>}
     {available.length === 0 && upgrade.state !== "active" && <p role="status">{t("billingSandbox.review")}</p>}
     {failed && <p role="alert">{t("billingSandbox.error")}</p>}
-  </div>;
+  </section>;
 }

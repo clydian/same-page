@@ -1,0 +1,130 @@
+.drive-basic-info {
+  container-type: inline-size;
+}
+
+.drive-basic-info .management-row {
+  padding-block: 1.15rem;
+}
+
+.drive-basic-info .management-row h2 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.drive-basic-info .drive-info-name .management-row-main {
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+
+.drive-basic-info .drive-info-name .management-row-main > div {
+  flex: 1 1 auto;
+  min-width: min(100%, 11rem);
+  max-width: 100%;
+}
+
+.drive-basic-info .drive-info-name h2 {
+  font-size: .9375rem;
+  color: var(--muted);
+}
+
+.drive-info-name .management-row-main p {
+  font-size: 1.2rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.drive-basic-info .drive-info-name .secondary-button,
+.drive-usage-header .secondary-button {
+  max-width: 100%;
+  min-height: 44px;
+  font-size: .9375rem;
+  white-space: normal;
+}
+
+.drive-usage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .625rem 1rem;
+}
+
+.drive-current-plan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .125rem .5rem;
+  font-size: .9375rem;
+  color: var(--muted);
+}
+
+.drive-current-plan strong { color: var(--ink); }
+
+.drive-usage-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .875rem 1rem;
+  margin: .875rem 0 0;
+  padding: .85rem 1rem;
+  border-radius: .625rem;
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface));
+}
+
+.drive-usage-storage { grid-column: 1 / -1; }
+.drive-usage-metrics dt { color: var(--muted); font-size: .9375rem; }
+.drive-usage-metrics dd {
+  margin: .2rem 0 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.drive-usage-limit { font-weight: 400; color: var(--muted); }
+
+.drive-usage-bar {
+  display: block;
+  height: .35rem;
+  margin-top: .5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.drive-usage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+
+.drive-basic-info .drive-usage-note { margin-top: .75rem; }
+.drive-basic-info .drive-usage-note,
+.drive-info-upgrade > p,
+.drive-info-removal > p { color: var(--muted); font-size: .9375rem; }
+
+.drive-upgrade-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.drive-upgrade-option {
+  display: grid;
+  align-content: center;
+  gap: .15rem;
+  min-height: 48px;
+  padding: .45rem .35rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+  white-space: normal;
+}
+
+.drive-upgrade-option > span { color: var(--muted); font-size: .875rem; }
+.drive-info-upgrade > [role] { margin-top: .625rem; }
+.drive-info-removal > .destructive-button { margin-top: .75rem; }
+
+@container (min-width: 26rem) {
+  .drive-usage-metrics { grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); }
+  .drive-usage-storage { grid-column: auto; }
+}

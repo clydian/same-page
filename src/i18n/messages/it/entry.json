@@ -94,7 +94,8 @@
     "checkout": "Prova {plan} · {price}/anno",
     "applied": "L’upgrade di prova è attivo.",
     "review": "L’upgrade è in elaborazione o richiede una verifica. Aggiorna per controllare lo stato.",
-    "error": "Impossibile aprire il pagamento di prova. Aggiorna e riprova."
+    "error": "Impossibile aprire il pagamento di prova. Aggiorna e riprova.",
+    "annualPrice": "{price}/anno"
   },
   "purge": {
     "refreshFailed": "Il contenuto è stato eliminato definitivamente, ma non è stato possibile aggiornare l’elenco. Chiudi la finestra e ricarica l’elenco. Non serve ripetere l’eliminazione.",
@@ -176,13 +177,17 @@
     "camera": "Schermata di scansione dei biglietti d'invito"
   },
   "usage": {
-    "trial": "Versione di prova gratuita",
     "title": "Utilizzo del drive",
+    "currentPlan": "Piano attuale",
+    "configured": "Limiti personalizzati",
+    "sandboxPlan": "{plan} (sandbox)",
+    "storage": "Spazio",
+    "scores": "Spartiti correnti",
+    "members": "Membri",
     "error": "Al momento non è possibile leggere l'utilizzo.",
     "working": "Utilizzo della lettura...",
-    "trash": "Anche il Cestino e i PDF in sospeso occupano spazio. Il proprietario può eliminare completamente i contenuti indesiderati nel Cestino.",
-    "refresh": "Aggiorna utilizzo",
-    "details": "Partiture {scores} · Spazio {used} / {limit} · Membri {members}"
+    "trash": "I file nel cestino e i PDF in attesa occupano spazio.",
+    "refresh": "Aggiorna utilizzo"
   },
   "feature": {
     "shared": {

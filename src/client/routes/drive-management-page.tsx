@@ -23,6 +23,7 @@ import { settingsError } from "../settings/settings-error";
 import { DriveSettingsDialog } from "../score-library/drive-settings-dialog";
 import { InviteSharing } from "../score-library/invite-sharing";
 import { TrashContents } from "../score-library/trash-contents";
+import "./drive-basic-info.css";
 
 type Overview = ReturnType<typeof driveManagementSchema.parse>;
 type Members = ReturnType<typeof managedMembershipsSchema.parse>;
@@ -49,12 +50,12 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
   const can = (operation: Operation) => data?.capabilities.operations.operations.includes(operation);
   function row(title: string, value: string, label: string, operation: Operation, destination: (() => void) | string) {
     const allowed = can(operation);
-    return <section className="management-row">
+    return <section className={operation === "editDriveInfo" ? "management-row drive-info-name" : "management-row"}>
       <div className="management-row-main"><div><h2>{title}</h2><p>{value}</p></div>{allowed && typeof destination === "string" ? <Link className="secondary-button" to={destination}>{label}</Link> : <Button className="secondary-button" isDisabled={!resource.canMutate} aria-label={allowed ? label : t("driveManagementLockedAction", { action: label })} onPress={() => { if (allowed && resource.canMutate && typeof destination === "function") destination(); else setLocked(current => current === operation ? null : operation); }}>{!allowed && <LockKeyhole size={15} aria-hidden="true" />}{label}</Button>}</div>
       {locked === operation && <PermissionContacts userId={userId} choirId={choirId} operation={operation} isMember={Boolean(data?.isMember)} />}
     </section>;
   }
-  return <DriveSettingsContent choirId={choirId} name={data?.name} section={section} index={index}>
+  return <DriveSettingsContent choirId={choirId} name={data?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
     {!data && <p role={error ? "alert" : "status"}>{error ?? t("driveManagementReadingCloudDiskSettings")}</p>}
     {error && data && <p role="alert">{error}</p>}{error && <Button className="secondary-button" onPress={refresh}>{t("readAgain")}</Button>}
     {data && <>
@@ -63,8 +64,8 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
         {section === "info" && row(t("driveManagementCloudDiskName"), data.name, t("driveManagementModifyCloudDiskName"), "editDriveInfo", () => setDialog("name"))}
         {section === "admission" && (data.guestAdmissionMode === "invite" ? (can("manageInvites") ? <InviteSharing writable={resource.canMutate} choirId={choirId} choirName={data.name} /> : row(t("driveManagementVisitorEntryMethod"), t("driveManagementInvitationCodeRequired"), t("driveManagementViewPermissionDescription"), "manageInvites", () => {})) : <section className="management-row"><h2>{t("driveManagementVisitorEntryMethod")}</h2><p>{t("driveManagementOpenEntry")}</p></section>)}
         {section === "trash" && (can("trashFiles") ? <TrashContents writable={resource.canMutate} userId={userId} canPurge={data.capabilities.isOwner} choirId={choirId} onRestored={() => { invalidateDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId); }} /> : row(t("trash"), t("driveManagementDeletedScoresRemainHere"), t("driveManagementViewPermissionDescription"), "trashFiles", () => {}))}
-        {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} />}
-        {section === "info" && data.capabilities.isOwner && <section className="management-row"><h2>{t("driveManagementDeleteCloudDisk")}</h2><p>{t("driveManagementAllMembersLoseAccess")}</p><Button className="primary-button destructive-button" isDisabled={!resource.canMutate} onPress={() => setPurge(true)}>{t("driveManagementCompletelyDeleteCloudDisk")}</Button></section>}
+        {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} isOwner={data.capabilities.isOwner} />}
+        {section === "info" && data.capabilities.isOwner && <section className="management-row drive-info-removal"><h2>{t("driveManagementDeleteCloudDisk")}</h2><p>{t("driveManagementAllMembersLoseAccess")}</p><Button className="primary-button destructive-button" isDisabled={!resource.canMutate} onPress={() => setPurge(true)}>{t("driveManagementCompletelyDeleteCloudDisk")}</Button></section>}
       </div>
       {purge && resource.canMutate && data.capabilities.isOwner && <PurgeDialog userId={userId} path={`/api/choirs/${choirId}/purge`} title={t("driveManagementCompletelyDeleteCloudDisk")} driveName={data.name} description={t("driveManagementAllScoresAllMembers")} onClose={() => setPurge(false)} onComplete={async isCurrent => {
         const workspace = await captureLocalWorkspaceSession(createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, ""));

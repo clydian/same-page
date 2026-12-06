@@ -94,7 +94,8 @@
     "checkout": "Testar {plan} · {price}/ano",
     "applied": "O upgrade de teste está ativo.",
     "review": "O upgrade está em processamento ou precisa de revisão. Atualize para conferir o status.",
-    "error": "Não foi possível abrir o pagamento de teste. Atualize e tente novamente."
+    "error": "Não foi possível abrir o pagamento de teste. Atualize e tente novamente.",
+    "annualPrice": "{price}/ano"
   },
   "purge": {
     "refreshFailed": "O conteúdo foi excluído permanentemente, mas a lista não pôde ser atualizada. Feche esta janela e recarregue a lista. Não é preciso repetir a exclusão.",
@@ -176,13 +177,17 @@
     "camera": "Tela de digitalização do cartão de convite"
   },
   "usage": {
-    "trial": "Versão de teste gratuita",
     "title": "Uso do drive",
+    "currentPlan": "Plano atual",
+    "configured": "Limites personalizados",
+    "sandboxPlan": "{plan} (teste)",
+    "storage": "Armazenamento",
+    "scores": "Partituras atuais",
+    "members": "Membros",
     "error": "O uso não pode ser lido no momento.",
     "working": "Uso de leitura...",
-    "trash": "A Lixeira e os PDFs pendentes também ocupam espaço. O proprietário pode excluir completamente o conteúdo indesejado da Lixeira.",
-    "refresh": "Atualizar uso",
-    "details": "Partituras {scores} · Espaço {used} / {limit} · Membros {members}"
+    "trash": "Os itens na lixeira e os PDFs pendentes ocupam espaço.",
+    "refresh": "Atualizar uso"
   },
   "feature": {
     "shared": {

@@ -94,7 +94,8 @@
     "checkout": "Test {plan} · {price}/year",
     "applied": "The sandbox upgrade is active.",
     "review": "This upgrade is processing or needs review. Refresh to check its status.",
-    "error": "Could not open sandbox checkout. Refresh and try again."
+    "error": "Could not open sandbox checkout. Refresh and try again.",
+    "annualPrice": "{price}/year"
   },
   "purge": {
     "refreshFailed": "The content was permanently deleted, but the list could not be refreshed. Close this dialog and reload the list.",
@@ -176,13 +177,17 @@
     "camera": "Invitation card camera view"
   },
   "usage": {
-    "trial": "Free trial",
     "title": "Drive usage",
+    "currentPlan": "Current plan",
+    "configured": "Custom limits",
+    "sandboxPlan": "{plan} (sandbox)",
+    "storage": "Storage",
+    "scores": "Current scores",
+    "members": "Members",
     "error": "Could not load usage.",
     "working": "Loading usage…",
-    "trash": "Trash items and PDFs awaiting confirmation also use storage. The owner can delete items from Trash permanently.",
-    "refresh": "Refresh usage",
-    "details": "Scores {scores} · Storage {used} / {limit} · Members {members}"
+    "trash": "Trashed items and pending PDFs count toward storage.",
+    "refresh": "Refresh usage"
   },
   "feature": {
     "shared": {

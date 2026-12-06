@@ -94,7 +94,8 @@
     "checkout": "Tester {plan} · {price}/an",
     "applied": "La mise à niveau de test est active.",
     "review": "La mise à niveau est en cours ou doit être vérifiée. Actualisez son état.",
-    "error": "Impossible d’ouvrir le paiement de test. Actualisez la page, puis réessayez."
+    "error": "Impossible d’ouvrir le paiement de test. Actualisez la page, puis réessayez.",
+    "annualPrice": "{price}/an"
   },
   "purge": {
     "refreshFailed": "Le contenu a été supprimé définitivement, mais la liste n’a pas pu être actualisée. Fermez cette fenêtre et rechargez la liste. Il est inutile de répéter la suppression.",
@@ -176,13 +177,17 @@
     "camera": "Écran de numérisation des cartes d'invitation"
   },
   "usage": {
-    "trial": "Version d'essai gratuite",
     "title": "Utilisation de l’espace",
+    "currentPlan": "Offre actuelle",
+    "configured": "Limites personnalisées",
+    "sandboxPlan": "{plan} (test)",
+    "storage": "Stockage",
+    "scores": "Partitions actuelles",
+    "members": "Membres",
     "error": "L'utilisation ne peut pas être lue pour le moment.",
     "working": "Utilisation en lecture...",
-    "trash": "La corbeille et les PDF en attente prennent également de la place. Le propriétaire peut supprimer complètement le contenu indésirable de la corbeille.",
-    "refresh": "Actualiser l’utilisation",
-    "details": "Partitions {scores} · Stockage {used} / {limit} · Membres {members}"
+    "trash": "La corbeille et les PDF en attente occupent de l’espace.",
+    "refresh": "Actualiser l’utilisation"
   },
   "feature": {
     "shared": {

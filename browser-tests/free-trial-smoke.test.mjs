@@ -74,8 +74,10 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await expect(page.getByText("没有已删除的乐谱。",{exact:true})).toBeVisible();
   assert.equal((await context.request.get(`${fixture.origin}/api/choirs/${driveId}/scores/${scoreId}/pdf`)).status(),404);
   await page.goto(`${fixture.origin}/choirs/${driveId}/settings/info`);
-  await expect(page.getByRole("heading",{name:"免费体验版",exact:true})).toBeVisible();
-  await expect(page.getByText(/乐谱 0\/10.*成员 1\/5(?:\D|$)/)).toBeVisible();
+  const usage = page.getByRole("region", { name: "云盘用量", exact: true });
+  await expect(usage.getByText("Free", { exact: true })).toBeVisible();
+  await expect(usage.getByText("0 / 10", { exact: true })).toBeVisible();
+  await expect(usage.getByText("1 / 5", { exact: true })).toBeVisible();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:"artifacts/verification/free-trial/usage-mobile.png"});
   await page.getByRole("button",{name:"彻底删除云盘",exact:true}).click();

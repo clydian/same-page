@@ -39,7 +39,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         await expect(page.getByRole("button", { name: "修改云盘名称", exact: true })).toBeEnabled();
         // The management action can become ready before the independently
         // loaded usage resource. Exercise a confirmed visit, not its loading UI.
-        await expect(page.getByText(/^乐谱 1 · 空间/)).toBeVisible();
+        const usage = page.getByRole("region", { name: "云盘用量", exact: true });
+        await expect(usage.getByText("独立配置", { exact: true })).toBeVisible();
         await page.getByRole("button", { name: "返回", exact: true }).click();
         await page.getByRole("link", { name: "基本信息", exact: true }).waitFor();
         await expect(page.getByText("正在确认访问权限，已有内容可以继续浏览。")).toHaveCount(0);
