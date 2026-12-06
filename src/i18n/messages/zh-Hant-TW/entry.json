@@ -88,6 +88,14 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Paddle 沙盒升級",
+    "notice": "僅供測試結帳，無實際扣款。完成後可重新整理以查看雲端硬碟用量。",
+    "checkout": "測試 {plan} · {price}／年",
+    "applied": "雲端硬碟已套用沙盒升級。",
+    "review": "升級正在處理或等待核對。請重新整理以查看狀態。",
+    "error": "無法開啟沙盒結帳。請重新整理後再試。"
+  },
   "purge": {
     "refreshFailed": "內容已永久刪除，但無法重新整理清單。請關閉後重新載入，無須再次刪除。",
     "unconfirmed": "無法確認刪除是否完成。請先關閉視窗並重新整理清單以確認結果，請勿重複刪除。",

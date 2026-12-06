@@ -88,6 +88,14 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Upgrade nella sandbox di Paddle",
+    "notice": "Prova il pagamento senza addebiti reali. Poi aggiorna i dati di utilizzo del drive.",
+    "checkout": "Prova {plan} · {price}/anno",
+    "applied": "L’upgrade di prova è attivo.",
+    "review": "L’upgrade è in elaborazione o richiede una verifica. Aggiorna per controllare lo stato.",
+    "error": "Impossibile aprire il pagamento di prova. Aggiorna e riprova."
+  },
   "purge": {
     "refreshFailed": "Il contenuto è stato eliminato definitivamente, ma non è stato possibile aggiornare l’elenco. Chiudi la finestra e ricarica l’elenco. Non serve ripetere l’eliminazione.",
     "unconfirmed": "Non è stato possibile confermare l’eliminazione. Chiudi la finestra e aggiorna l’elenco per verificare il risultato. Non ripetere l’eliminazione.",

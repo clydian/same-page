@@ -1,17 +1,11 @@
 import { Check } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAppLocale, useMessages } from "../../i18n";
+import { drivePaidPlanIds, drivePaidPlans } from "../../shared/drive-paid-plans";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { createDriveHref, loginHref } from "../auth/login-return";
-
-// Proposed China-market subscriptions. The names and specs here are for display.
-const paidPlans = [
-  { name: "Go", annualCny: 99, storageGb: 5, members: 25 },
-  { name: "Plus", annualCny: 199, storageGb: 20, members: 50 },
-  { name: "Pro", annualCny: 399, storageGb: 50, members: 100 },
-] as const;
 
 export function PricingDocument() {
   const t = useMessages("entry");
@@ -26,10 +20,11 @@ export function PricingDocument() {
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
     { name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
-    ...paidPlans.map(({ name, annualCny, storageGb, members }) => ({
-      name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
-      members: count(members), scores: t("pricing.scoresWithinStorage"),
-    })),
+    ...drivePaidPlanIds.map(id => {
+      const { name, annualCny, storageGb, members } = drivePaidPlans[id];
+      return { name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
+        members: count(members), scores: t("pricing.scoresWithinStorage") };
+    }),
   ];
 
   return <main className="privacy-document policy-document pricing-document">

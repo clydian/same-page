@@ -88,6 +88,14 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Upgrade no ambiente de testes da Paddle",
+    "notice": "Teste o pagamento sem cobrança real. Depois, atualize o uso do drive.",
+    "checkout": "Testar {plan} · {price}/ano",
+    "applied": "O upgrade de teste está ativo.",
+    "review": "O upgrade está em processamento ou precisa de revisão. Atualize para conferir o status.",
+    "error": "Não foi possível abrir o pagamento de teste. Atualize e tente novamente."
+  },
   "purge": {
     "refreshFailed": "O conteúdo foi excluído permanentemente, mas a lista não pôde ser atualizada. Feche esta janela e recarregue a lista. Não é preciso repetir a exclusão.",
     "unconfirmed": "Não foi possível confirmar a exclusão. Feche esta janela e recarregue a lista para conferir o resultado. Não repita a exclusão.",

@@ -88,6 +88,14 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Paddle 沙盒升级",
+    "notice": "仅测试结账，无真实扣款。完成后可刷新查看云盘用量。",
+    "checkout": "测试 {plan} · {price}／年",
+    "applied": "云盘已应用沙盒升级。",
+    "review": "该升级正在处理或等待核对。请刷新查看状态。",
+    "error": "无法打开沙盒结账。请刷新后重试。"
+  },
   "purge": {
     "refreshFailed": "已彻底删除，但刷新失败。请关闭后重新读取，不必再次删除。",
     "unconfirmed": "未能确认删除结果，请关闭并刷新后核对。不要重复操作。",

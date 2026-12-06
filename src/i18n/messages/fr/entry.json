@@ -88,6 +88,14 @@
     "gigabytes": "{amount, number} Go",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Mise à niveau dans le bac à sable Paddle",
+    "notice": "Testez le paiement sans débit réel. Actualisez ensuite les données d’utilisation de l’espace.",
+    "checkout": "Tester {plan} · {price}/an",
+    "applied": "La mise à niveau de test est active.",
+    "review": "La mise à niveau est en cours ou doit être vérifiée. Actualisez son état.",
+    "error": "Impossible d’ouvrir le paiement de test. Actualisez la page, puis réessayez."
+  },
   "purge": {
     "refreshFailed": "Le contenu a été supprimé définitivement, mais la liste n’a pas pu être actualisée. Fermez cette fenêtre et rechargez la liste. Il est inutile de répéter la suppression.",
     "unconfirmed": "La suppression n’a pas pu être confirmée. Fermez cette fenêtre et actualisez la liste pour vérifier le résultat. Ne répétez pas la suppression.",
