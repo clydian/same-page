@@ -20,6 +20,7 @@ import { LocalIdentityObserver } from "./platform/local-identity-observer";
 import { ReaderPage } from "./reader/reader-runtime";
 import { HomePage } from "./routes/home-page";
 import { NotFoundPage } from "./routes/not-found-page";
+import { ProductIntroPage } from "./routes/product-intro-page";
 
 const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
 const DriveHomePage = lazy(() => import("./drive-entry/drive-home-page"));
@@ -79,6 +80,8 @@ export function AppRoutes() {
             {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
               key={`${scope}/${page}`} path={`${scope}/${page}`}
               element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
+            {["", "/choirs/:choirId"].map(scope => <Route
+              key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<ProductIntroPage />} />)}
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
             <Route path="/choirs/:choirId/sight-singing" element={<RouteContent><SightSingingPage /></RouteContent>} />
             <Route path="/choirs/:choirId/rhythm" element={<RouteContent><SightSingingPage exerciseType="rhythm" /></RouteContent>} />
