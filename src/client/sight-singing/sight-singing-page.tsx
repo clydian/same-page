@@ -24,7 +24,7 @@ import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/dr
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
 import { Dialog, Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
-import { invalidateReadResources } from '../settings/read-resource';
+import { invalidateReadResources, revalidateReadResources } from '../settings/read-resource';
 import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
@@ -126,7 +126,17 @@ type PracticeLeaderboard = SightSingingLeaderboard | RhythmLeaderboard;
 type PracticeRankRow = SightSingingLeaderboard['results'][number] & { rhythmBadge?: RhythmBadge };
 type PublishedPracticeRow = PublishedSightSingingResult & { rhythmBadge?: RhythmBadge };
 type RhythmBoard = RhythmLeaderboard['boards'][number];
+const allSightResults: SightSingingResultFilters = {};
 const rhythmResultsVariant = (version: number, voiceId: string) => `rhythm:${version}:${voiceId}`;
+
+const leaderboardVariant = (kind: PracticeQuestionType) => kind === 'rhythm' ? 'rhythm-leaderboard' : 'leaderboard';
+
+function revalidatePracticeResults({ owner, choirId }: Pick<DriveContext, 'owner' | 'choirId'>, questionId: string, kind: PracticeQuestionType) {
+  const board = leaderboardVariant(kind);
+  // Fence pre-write reads for the aggregate and every filter on this question.
+  revalidateReadResources(key => key.owner === owner && key.driveId === choirId && key.kind === 'sight-singing'
+    && (key.variant === board || key.subjectId === questionId && (kind !== 'rhythm' || key.variant?.startsWith('rhythm:') === true)));
+}
 
 function useChallengeRead<T>({ owner, choirId, canReadCloud, onMemberDenied }: ChallengeReads, key: Pick<DriveReadIdentity, 'subjectId' | 'variant'>,
   load: (signal: AbortSignal) => Promise<T>, enabled = true) {
@@ -206,21 +216,12 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     void capturePublishedCatalog(scope, signal).then(remember => remember([])).catch(() => undefined);
   };
   const reads = { ...props, onMemberDenied: memberDenied };
-  const boardVariant = rhythm ? 'rhythm-leaderboard' : 'leaderboard';
-  const board = useChallengeRead<PracticeLeaderboard>(reads, { variant: boardVariant }, signal =>
+  const board = useChallengeRead<PracticeLeaderboard>(reads, { variant: leaderboardVariant(props.exerciseType) }, signal =>
     rhythm ? readRhythmLeaderboard(props.choirId, signal) : readSightSingingLeaderboard(props.choirId, signal), !denied);
   const [selection, setSelection] = useState<{ question?: PublishedQuestion; legacy?: SightSingingQuestion; fromCache?: boolean; rhythmVoiceId?: string } | null>(null);
   const [pitchTraceEnabled, setPitchTraceEnabled] = useState(false);
   const [showSolfege, setShowSolfege] = useState(false);
   const mix = useChallengeMix(props.userId);
-  const [resultGeneration, setResultGeneration] = useState(0);
-  const resultsChanged = (questionId: string) => {
-    // Fence pre-write reads for the aggregate and every filter on this question.
-    // The registry keeps the last displayed data and existing read authority.
-    invalidateReadResources(key => key.owner === props.owner && key.driveId === props.choirId && key.kind === 'sight-singing'
-      && (key.variant === boardVariant || key.subjectId === questionId && (!rhythm || key.variant?.startsWith('rhythm:') === true)));
-    setResultGeneration(value => value + 1);
-  };
   // Keep the write alive across a return to the question library, but not
   // across a change of identity or loss of drive access.
   const resultLifetimes = useRef(new Set<AbortController>());
@@ -238,7 +239,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     void savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal)
       .then(confirmed => {
         if (controller.signal.aborted || !current()) return;
-        if (confirmed) resultsChanged(questionId);
+        if (confirmed) revalidatePracticeResults(props, questionId, props.exerciseType);
         else resultFeedback.setMessage(libraryMessages("settingsMutationOperationResultNotConfirmed"), { duration: 8000 });
       })
       .catch(error => {
@@ -256,9 +257,6 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   };
   const { refresh: refreshQuestions } = published;
   const { refresh: refreshBoard } = board;
-  useEffect(() => {
-    if (resultGeneration && props.canReadCloud && !denied) void refreshBoard().catch(() => undefined);
-  }, [resultGeneration, props.canReadCloud, denied, refreshBoard]);
   useEffect(() => {
     if (!props.canReadCloud) return;
     const verify = () => {
@@ -290,7 +288,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     showSolfege={showSolfege} setShowSolfege={setShowSolfege}
     audioMix={mix} canEditQuestion={selectedQuestion?.canEdit}
     offlineReady={available?.some(({ question }) => question.id === activeQuestion?.id && question.version === activeQuestion.version)}
-    resultGeneration={resultGeneration} onResultsChanged={resultsChanged} onResult={recordResult} resultNotice={resultNotice}
+    onResult={recordResult} resultNotice={resultNotice}
     onCopySaved={() => refreshLocal(revision => revision + 1)}
     revalidateAccess={refresh} onQuestionChange={async (id, question, signal) => {
       if (!rhythm) await recordPublishedQuestionChange(scope, id, question, signal).catch(() => undefined);
@@ -429,9 +427,9 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
 
 function ExpandedQuestionRanks({ reads, question, rhythmBoard }: { reads: ChallengeReads; question: PublishedQuestion; rhythmBoard?: RhythmBoard }) {
   const t = useMessages('practice');
-  const details = useChallengeRead(reads, { subjectId: question.id, variant: rhythmBoard ? rhythmResultsVariant(question.version, rhythmBoard.voiceId) : 'card' }, signal =>
+  const details = useChallengeRead(reads, { subjectId: question.id, variant: rhythmBoard ? rhythmResultsVariant(question.version, rhythmBoard.voiceId) : JSON.stringify(allSightResults) }, signal =>
     rhythmBoard ? readRhythmResults(reads.choirId, question.id, question.version, rhythmBoard.voiceId, signal)
-      : readSightSingingResults(reads.choirId, question.id, {}, signal));
+      : readSightSingingResults(reads.choirId, question.id, allSightResults, signal));
   if (details.data) return <QuestionRanks rows={details.data.results} ready expanded showMetadata={!rhythmBoard} showVersions={question.version > 1} />;
   if (reads.canReadCloud && !details.error) return <LoadingStatus>{t('sight.loading')}</LoadingStatus>;
   return <p className="challenge-card-empty" role="status">{t('sight.publishedResultsError')}{' '}
@@ -514,16 +512,15 @@ function PublishedResultRow({ row, place, tied, showVersions, onRemove }: {
   </li>;
 }
 
-function PublishedResults({ reads, questionId, version, generation, userId, onResultsChanged, rhythmScope }: {
-  reads: ChallengeReads; questionId: string; version: number; generation: number; userId: string;
-  onResultsChanged: (questionId: string) => void;
+function PublishedResults({ reads, questionId, version, userId, rhythmScope }: {
+  reads: ChallengeReads; questionId: string; version: number; userId: string;
   rhythmScope?: { voiceId: string; label: string };
 }) {
   const { choirId, canReadCloud } = reads;
   const t = useMessages('practice');
   const showVersions = version > 1;
   const speedFilterId = useId();
-  const [filters, setFilters] = useState<SightSingingResultFilters>({});
+  const [filters, setFilters] = useState(allSightResults);
   const [voices, setVoices] = useState<string[]>([]);
   const [removing, setRemoving] = useState<PublishedPracticeRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -536,9 +533,6 @@ function PublishedResults({ reads, questionId, version, generation, userId, onRe
   const rows = results.data?.results;
   const { refresh } = results;
   const refreshResults = () => { void refresh().catch(() => undefined); };
-  useEffect(() => {
-    if (canReadCloud) void refresh().catch(() => undefined);
-  }, [canReadCloud, refresh, generation]);
   if (results.data?.voices && results.data.voices !== voices) setVoices(results.data.voices);
   const removeLabel = (edition: number) => showVersions ? t('sight.withdrawResult', { version: versionTag(edition) }) : t('sight.withdrawAction');
   const withdraw = async () => {
@@ -547,8 +541,9 @@ function PublishedResults({ reads, questionId, version, generation, userId, onRe
     const mounted = captureSettingsLifetime(lifetime);
     setBusy(true); setWithdrawFailed(false);
     try {
-      await withdrawSightSingingResult(choirId, questionId, userId, removing.id, removing.version, rhythmScope ? 'rhythm' : 'sight-singing');
-      if (mounted() && current()) onResultsChanged(questionId);
+      const kind = rhythmScope ? 'rhythm' : 'sight-singing';
+      await withdrawSightSingingResult(choirId, questionId, userId, removing.id, removing.version, kind);
+      if (mounted() && current()) revalidatePracticeResults(reads, questionId, kind);
     } catch (error) {
       if (mounted() && current()) {
         if (isSightSingingMemberDenied(error)) reads.onMemberDenied?.();
@@ -600,10 +595,9 @@ function PublishedResults({ reads, questionId, version, generation, userId, onRe
 }
 
 function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, legacy, initialRhythmVoiceId, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
-  resultGeneration, onResultsChanged, onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
+  onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
   question?: PublishedQuestion; legacy?: SightSingingQuestion; initialRhythmVoiceId?: string; onBack: () => void; onMemberDenied: () => void;
   canEditQuestion?: boolean; offlineReady?: boolean; onCopySaved: () => void; revalidateAccess: () => void; onQuestionChange: (id: string, question: PublishedQuestion | null, signal: AbortSignal) => Promise<void>;
-  resultGeneration: number; onResultsChanged: (questionId: string) => void;
   onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission) => void; resultNotice: ReactNode;
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
   showSolfege: boolean; setShowSolfege: (enabled: boolean) => void;
@@ -814,7 +808,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       if (!response.ok) throw new Error('delete_question_failed');
       await onQuestionChange(saved.id, null, controller.signal);
       if (!controller.signal.aborted && current()) {
-        onResultsChanged(saved.id);
+        revalidatePracticeResults({ owner, choirId }, saved.id, exerciseType);
         onBack();
       }
     } catch {
@@ -846,7 +840,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
           onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
         {saved && canReadCloud && (!rhythm || selectedRhythm) && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}>
           <PublishedResults key={`${saved.id}:${version}`} reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
-            version={version} generation={resultGeneration} onResultsChanged={onResultsChanged}
+            version={version}
             rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
         </PracticePanel>}
         {rhythm && <PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}

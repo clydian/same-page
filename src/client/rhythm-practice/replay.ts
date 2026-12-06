@@ -14,7 +14,7 @@ function reviewClick(context: AudioContext) {
   return buffer;
 }
 
-export function reviewPlaybackBounds(score: RhythmScore, duration: number) {
+function reviewPlaybackBounds(score: RhythmScore, duration: number) {
   return {
     start: Math.min(0, score.taps[0]?.time ?? 0),
     end: Math.max(duration, score.taps.at(-1)?.time ?? 0),

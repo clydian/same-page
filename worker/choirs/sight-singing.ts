@@ -14,6 +14,7 @@ import type { AppEnvironment } from '../env';
 import { memberCapabilities, operationPredicate, readPermissionMember, type PermissionMember } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
+import { assertPracticeUser } from './practice-result-storage';
 
 const base = '/choirs/:choirId/:exerciseType{sight-singing|rhythm}/questions';
 const exerciseType = (value: string): PracticeQuestionType => value === 'rhythm' ? 'rhythm' : 'sight-singing';
@@ -183,8 +184,7 @@ sightSingingRoutes.get(base, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
   const member = await readableMember(context, choirId);
-  const expectedOwner = context.req.header('x-same-page-owner-user-id');
-  if (expectedOwner && expectedOwner !== member.userId) throw new AuthorizationError();
+  assertPracticeUser(context, member.userId, 'optional');
   const actor = actorFor(member);
   const rows = await db.prepare(`${questionSelection} WHERE q.choir_id = ? AND q.exercise_type = ?
     AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?) ORDER BY q.title, q.id`)
@@ -196,8 +196,7 @@ sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
   const member = await readableMember(context, choirId);
-  const expectedOwner = context.req.header('x-same-page-owner-user-id');
-  if (expectedOwner && expectedOwner !== member.userId) throw new AuthorizationError();
+  assertPracticeUser(context, member.userId, 'optional');
   const id = z.uuid().safeParse(context.req.param('id'));
   const version = z.coerce.number().int().positive().optional().safeParse(context.req.query('version'));
   if (!id.success || !version.success) return context.json({ error: 'invalid_question' }, 400);
@@ -216,7 +215,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
   const member = await readableMember(context, choirId);
-  if (context.req.header('x-same-page-owner-user-id') !== member.userId) throw new AuthorizationError();
+  assertPracticeUser(context, member.userId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   if (!id.success) return context.json({ error: 'invalid_question' }, 400);
   const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-question', 30);
@@ -321,7 +320,7 @@ sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async con
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
   const member = await readableMember(context, choirId);
-  if (context.req.header('x-same-page-owner-user-id') !== member.userId) throw new AuthorizationError();
+  assertPracticeUser(context, member.userId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   const request = z.object({ editToken: z.uuid() }).strict().safeParse(await context.req.json().catch(() => null));
   if (!id.success || !request.success) return context.json({ error: 'invalid_question' }, 400);

@@ -5,21 +5,15 @@ import {
   sightSingingResultSubmissionSchema, sightSingingSpeedSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
   type SightSingingExtraBadge, type SightSingingStandingNeighbor,
 } from '../../src/shared/sight-singing-results';
-import { AuthorizationError } from '../auth/authorization';
-import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
-import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { activeResultActor, prepareResultReceipt, readResultReceipt } from './result-receipts';
+import {
+  activeResultActor, hasResultEdition, prepareResultReceipt, readLeaderboardMember, readResultMember, readResultReceipt,
+  readResultWriter, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
+} from './practice-result-storage';
 
 const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
 const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
-const exactVersion = `EXISTS (SELECT 1 FROM sight_singing_question_versions edition
-  JOIN sight_singing_questions question ON question.choir_id = edition.choir_id AND question.id = edition.question_id
-  WHERE edition.choir_id = ? AND edition.question_id = ? AND question.exercise_type = 'sight-singing'
-    AND (? IS NULL OR edition.version = ?))`;
-const versionNumber = z.coerce.number().int().positive();
-const uuid = z.uuid();
 
 type BadgeFields = { perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null };
 type ResultRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { own: number };
@@ -30,21 +24,13 @@ function resultBadges(perfect: number | boolean, writtenOctave: number | boolean
   return { ...(perfect && { perfect: true }), ...(writtenOctave && { writtenOctave: true }), ...(badge && { badge }) };
 }
 
-async function hasQuestionVersion(db: D1Database, choirId: string, questionId: string, version: number | null, membershipId: string) {
-  const row = await db.prepare(`SELECT ${activeResultActor} AS authorized, ${exactVersion} AS available`)
-    .bind(membershipId, choirId, questionId, version, version).first<{ authorized: number; available: number }>();
-  if (!row?.authorized) throw new AuthorizationError();
-  return row.available === 1;
-}
-
 export const sightSingingResultRoutes = new Hono<AppEnvironment>();
 sightSingingResultRoutes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
 
 sightSingingResultRoutes.get(leaderboardPath, async context => {
   const { choirId } = context.req.param();
   const db = context.env.DB;
-  const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  if (!await db.prepare(`SELECT 1 WHERE ${activeResultActor}`).bind(member.id).first()) throw new AuthorizationError();
+  const member = await readLeaderboardMember(context, choirId);
   context.header('Cache-Control', 'no-store');
   // Count every singer's best result before filtering to the podium.
   const listing = await db.prepare(`WITH per_singer AS (
@@ -76,15 +62,15 @@ sightSingingResultRoutes.get(leaderboardPath, async context => {
 sightSingingResultRoutes.get(path, async context => {
   const { choirId, questionId } = context.req.param();
   const db = context.env.DB;
-  const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  const id = uuid.safeParse(questionId);
-  const version = versionNumber.optional().safeParse(context.req.query('version'));
+  const member = await readResultMember(context, choirId);
+  const id = resultUuid.safeParse(questionId);
+  const version = resultVersion.optional().safeParse(context.req.query('version'));
   const voice = sightSingingVoiceNameSchema.optional().safeParse(context.req.query('voice'));
   if (!id.success || !version.success || !voice.success) return context.json({ error: 'invalid_question_version' }, 400);
   const speed = z.coerce.number().pipe(sightSingingSpeedSchema).optional().safeParse(context.req.query('speed'));
   if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
   const requested = version.data ?? null;
-  if (!await hasQuestionVersion(db, choirId, id.data, requested, member.id)) return context.json({ error: 'question_version_not_found' }, 404);
+  if (!await hasResultEdition(db, member.id, resultEdition('sight-singing', choirId, id.data, requested))) return context.json({ error: 'question_version_not_found' }, 404);
   const scores = db.prepare(`WITH ranked AS (
     SELECT result.*,
       ROW_NUMBER() OVER (PARTITION BY membership_id ORDER BY result.score_hundredths DESC, achieved_order) AS position
@@ -116,20 +102,20 @@ sightSingingResultRoutes.get(path, async context => {
 sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
   const { choirId, questionId } = context.req.param();
   const db = context.env.DB;
-  const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  if (context.req.header('x-same-page-owner-user-id') !== member.userId) throw new AuthorizationError();
-  const id = uuid.safeParse(questionId);
+  const member = await readResultWriter(context, choirId);
+  const id = resultUuid.safeParse(questionId);
   const submission = sightSingingResultSubmissionSchema.safeParse(await context.req.json().catch(() => null));
   if (!id.success || !submission.success) return context.json({ error: 'invalid_result' }, 400);
   const { id: resultId, version, score, voiceId, voiceName, speed, perfect, writtenOctave, badge } = submission.data;
-  if (!await hasQuestionVersion(db, choirId, id.data, version, member.id)) return context.json({ error: 'question_version_not_found' }, 404);
+  const edition = resultEdition('sight-singing', choirId, id.data, version);
+  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
   const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-result', 30);
   if (limited) return limited;
 
   const receiptFields = [score, voiceId, voiceName, speed, perfect, writtenOctave, ...(badge === undefined ? [] : [badge])];
   const { insert, promotion, verified } = await prepareResultReceipt(db, 'sight-singing', {
     choirId, questionId: id.data, version, membershipId: member.id, resultId,
-  }, receiptFields, { sql: exactVersion, bindings: [choirId, id.data, version, version] });
+  }, receiptFields, edition);
   const hundredths = Math.round(score * 100);
   const promote = db.prepare(`INSERT INTO sight_singing_best_results
       (choir_id, question_id, version, membership_id, id, score_hundredths, voice_id, voice_name, speed, perfect, written_octave, badge, achieved_order)
@@ -190,23 +176,10 @@ sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context 
       speed, questionId: id.data, displayName: row.displayName, own: true, ...resultBadges(perfect, writtenOctave, badge) },
       published: row.published === 1, standing });
   }
-  if (!await hasQuestionVersion(db, choirId, id.data, version, member.id)) return context.json({ error: 'question_version_not_found' }, 404);
+  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
   return context.json({ error: 'result_conflict' }, 409);
 });
 
 sightSingingResultRoutes.get(`${path}/:resultId`, readResultReceipt('sight-singing'));
 
-sightSingingResultRoutes.delete(`${path}/:resultId`, async context => {
-  const { choirId, questionId, resultId } = context.req.param();
-  const db = context.env.DB;
-  const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  if (context.req.header('x-same-page-owner-user-id') !== member.userId) throw new AuthorizationError();
-  const version = versionNumber.safeParse(context.req.query('version'));
-  if (!uuid.safeParse(questionId).success || !uuid.safeParse(resultId).success || !version.success) {
-    return context.json({ error: 'invalid_result' }, 400);
-  }
-  await db.prepare(`DELETE FROM sight_singing_best_results
-    WHERE choir_id = ? AND question_id = ? AND version = ? AND id = ? AND membership_id = ? AND ${activeResultActor} AND ${exactVersion}`)
-    .bind(choirId, questionId, version.data, resultId, member.id, member.id, choirId, questionId, version.data, version.data).run();
-  return context.body(null, 204, { 'Cache-Control': 'no-store' });
-});
+sightSingingResultRoutes.delete(`${path}/:resultId`, withdrawPracticeResult('sight-singing'));

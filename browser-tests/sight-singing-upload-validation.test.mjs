@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { enterSightSinging, musicXmlFixture, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('a first offline local score selection can be retried after reconnecting', { timeout: 90_000 }, async t => {
@@ -12,10 +12,8 @@ test('a first offline local score selection can be retried after reconnecting', 
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
   browser = await chromium.launch();
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
-  const { choirId, origin, accounts: [account] } = fixture;
-  assert.equal((await context.request.post(origin + '/api/auth/sign-in/email', {
-    headers: { origin }, data: { email: account.email, password: account.password },
-  })).status(), 200);
+  const { choirId, origin } = fixture;
+  await signInPracticeFixture(fixture, context.request);
   await context.addInitScript(() => {
     const WorkerConstructor = window.Worker;
     window.validationWorkerErrors = 0;
@@ -37,8 +35,7 @@ test('a first offline local score selection can be retried after reconnecting', 
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.reload();
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
+  await enterSightSinging(page);
   await page.getByRole('button', { name: '新建题目', exact: true }).click();
   await page.locator('select[name="source"]').selectOption('upload');
 

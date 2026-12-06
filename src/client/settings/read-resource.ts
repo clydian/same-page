@@ -11,9 +11,18 @@ export class ReadResource<T> {
   private confirmedAt = -Infinity;
   private pending: { controller: AbortController; done: Promise<void> } | null = null;
   private listeners = new Set<() => void>();
+  private revalidators = new Set<() => void>();
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   get observed() { return this.listeners.size > 0; }
+  observeRevalidation = (refresh: () => void) => {
+    this.revalidators.add(refresh);
+    return () => { this.revalidators.delete(refresh); };
+  };
+  revalidate = () => {
+    this.invalidate();
+    this.revalidators.values().next().value?.();
+  };
   fresh(staleTime: number) { return this.state.authority === "confirmed" && Date.now() - this.confirmedAt < staleTime; }
   private publish(state: ReadState<T>) { this.state = state; for (const listener of this.listeners) listener(); }
   invalidate = (dropAuthority = false) => {
@@ -72,6 +81,10 @@ onNavigationReset(clearReadResources);
 onNavigationSuspend(() => { epoch++; for (const { resource } of resources.values()) resource.invalidate(true); });
 export function invalidateReadResources(affects: (identity: DriveReadIdentity) => boolean, dropAuthority = false) {
   for (const { identity, resource } of resources.values()) if (affects(identity)) resource.invalidate(dropAuthority);
+}
+/** Refresh mounted readers after a confirmed write, and fence stale reads for every matching key. */
+export function revalidateReadResources(affects: (identity: DriveReadIdentity) => boolean) {
+  for (const { identity, resource } of resources.values()) if (affects(identity)) resource.revalidate();
 }
 onDriveChange(impact => invalidateReadResources(impact.affects, impact.dropAuthority));
 export function revokeDriveReadResources(driveId: string) {

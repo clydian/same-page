@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
+import { enterSightSinging, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('sight singing selects one part and reviews the actual sung line', { timeout: 90_000 }, async t => {
@@ -40,27 +41,13 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     };
   });
   const { origin, choirId, accounts: [owner, singer] } = fixture;
-  const signIn = async (client, { email, password }) => {
-    const response = await client.request.post(`${origin}/api/auth/sign-in/email`, {
-      headers: { origin }, data: { email, password },
-    });
-    assert.equal(response.status(), 200, await response.text());
-  };
-  await signIn(context, owner);
+  await signInPracticeFixture(fixture, context.request, owner);
   const title = '合成双唱线练习';
   const questions = `${origin}/api/choirs/${choirId}/sight-singing/questions`;
   const xml = await readFile(new URL('./fixtures/sight-singing-lines.musicxml', import.meta.url));
-  const publish = async (title, bar) => {
-    const response = await context.request.put(`${questions}/${crypto.randomUUID()}`, {
-      headers: { 'x-same-page-owner-user-id': owner.id },
-      multipart: {
-        fields: JSON.stringify({ title, first: bar, last: bar, expectedVersion: null }),
-        file: { name: 'Synthetic Lines.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: xml },
-      },
-    });
-    assert.equal(response.status(), 200, await response.text());
-    return (await response.json()).question.id;
-  };
+  const publish = async (title, bar) => (await seedPracticeQuestion(fixture, context.request, {
+    kind: 'sight-singing', title, first: bar, fileName: 'Synthetic Lines.musicxml', bytes: xml,
+  })).id;
   const question = await publish(title, 0);
   await publish('合成单唱线选段', 1);
   const results = `${questions}/${question}/results`;
@@ -68,15 +55,14 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const old = { id: crypto.randomUUID(), version: 1, score: 85, voiceId: '0:0:0', voiceName: 'Tenor · 第 1 行谱 · 声部 1',
     speed: 1, perfect: false, writtenOctave: false };
   try {
-    await signIn(history, singer);
+    await signInPracticeFixture(fixture, history.request, singer);
     const response = await history.request.post(results, { headers: { 'x-same-page-owner-user-id': singer.id }, data: old });
     assert.equal(response.status(), 200, await response.text());
   } finally { await history.close(); }
 
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
+  await enterSightSinging(page);
   const button = name => page.getByRole('button', { name, exact: true });
   const open = title => page.getByRole('button', { name: new RegExp(title) }).click();
   const choices = page.getByRole('combobox', { name: '我要唱的声部' });
