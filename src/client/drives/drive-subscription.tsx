@@ -33,6 +33,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const termsId = useId();
   const oneTime = billing.offers.some(offer => offer.oneTime);
+  const resuming = oneTime && (billing.status === "ready" || billing.status === "confirming");
   const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
   useEffect(() => {
     if (!confirming) return;
@@ -122,7 +123,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       ? t("billingLive.termEnds", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(billing.expiresAt) })
       : t(`billingLive.${billing.status}`)}</p>
     {billing.expiresAt && billing.status === "processing" && <p>{t("billingLive.processing")}</p>}
-    {oneTime && <p>{t("billingLive.oneTimeTerm")}</p>}
+    {oneTime && !resuming && <p>{t("billingLive.oneTimeTerm")}</p>}
     {billing.offers.some(({ plan }) => plan === "go") && <div className="drive-subscription-terms">
       <input id={termsId} type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.currentTarget.checked)}
         aria-describedby={`${termsId}-links`} />
@@ -144,16 +145,18 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         }) : t("billingLive.priceAtCheckout");
         const loading = market === undefined;
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
+        const checkoutLabel = resuming ? t("billingLive.resume") : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: name, price: label });
         return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || (offer.plan === "go" && !acceptedTerms)}
-          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: name, price: label })}
+          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : checkoutLabel}
           onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
           <span><strong translate="no">{name}</strong><small id={`subscription-limits-${offer.plan}`}>{limits}</small></span>
-          <span>{loading ? <span aria-hidden="true">—</span> : label}</span>
+          <span>{loading ? <span aria-hidden="true">—</span> : resuming ? checkoutLabel : label}</span>
           <ChevronRight size={18} aria-hidden="true" />
         </Button></li>;
       })}
     </ul>}
     {showsRegionalPrice && <p>{t("pricing.goRegionalNote")}</p>}
+    {oneTime && market === "china" && !resuming && <p>{t("billingLive.wechatDesktop")}</p>}
     {billing.status === "ready" && !confirming && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
       {t("billingLive.cancelCheckout")}
     </Button>}

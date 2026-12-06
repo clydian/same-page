@@ -91,6 +91,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "Kasse erneut öffnen",
+    "wechatDesktop": "In Festlandchina kannst du am Computer bezahlen und den Code mit WeChat auf dem Handy scannen.",
     "oneTimeTerm": "Eine Zahlung deckt ein Jahr Go ab. Ein weiteres Jahr kann manuell gekauft werden. Es gibt keine automatische Abbuchung.",
     "confirming": "Die Zahlung wird bestätigt. Go wird nach Abschluss der Zahlung aktiviert.",
     "termEnds": "Go ist bis {date} aktiv.",

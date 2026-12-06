@@ -91,6 +91,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "繼續查看訂單",
+    "wechatDesktop": "中國大陸用戶可以在電腦上結帳，再用手機微信掃碼。",
     "oneTimeTerm": "Go 一次付費，有效期一年。到期可手動再買，不會自動扣款。",
     "confirming": "正在確認付款。付款完成後，Go 會自動開通。",
     "termEnds": "Go 有效至 {date}。",

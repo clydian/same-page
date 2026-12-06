@@ -91,6 +91,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "Rouvrir le paiement",
+    "wechatDesktop": "En Chine continentale, ouvrez le paiement sur un ordinateur et scannez avec WeChat sur votre téléphone.",
     "oneTimeTerm": "Un seul paiement couvre un an de Go. Vous pouvez racheter une année manuellement. Aucun prélèvement automatique.",
     "confirming": "Le paiement est en cours de confirmation. Go sera activé une fois le paiement terminé.",
     "termEnds": "Go est actif jusqu’au {date}.",

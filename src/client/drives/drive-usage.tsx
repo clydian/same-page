@@ -80,7 +80,8 @@ export function DriveSubscriptionPage({ choirId, userId, driveName, isMember, lo
   const { state } = useLocation();
   const resource = useDriveUsage(choirId, userId, isMember);
   const billing = isMember ? resource.data?.billing : undefined;
-  const refresh = useCallback(() => void resource.refresh().catch(() => undefined), [resource.refresh]);
+  const { refresh: refreshUsage } = resource;
+  const refresh = useCallback(() => void refreshUsage().catch(() => undefined), [refreshUsage]);
   return <div className="app-page">
     <TaskHeader title={t(billing?.expiresAt ? "billingLive.extend" : billing?.offers.length ? "billingLive.upgrade" : "billingLive.title")} subtitle={driveName}
       backTo={`/choirs/${encodeURIComponent(choirId)}/settings/info`} backState={state} />

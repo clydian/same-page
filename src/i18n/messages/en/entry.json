@@ -91,6 +91,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "Reopen checkout",
+    "wechatDesktop": "In mainland China, open checkout on a computer and scan with WeChat on your phone.",
     "oneTimeTerm": "One payment covers a year of Go. Buy another year manually when you need it. There are no automatic charges.",
     "confirming": "Payment is being confirmed. Go activates once payment is complete.",
     "termEnds": "Go is active until {date}.",

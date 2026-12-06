@@ -91,6 +91,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "決済を開き直す",
+    "wechatDesktop": "中国本土では、パソコンで決済画面を開き、スマートフォンの WeChat でスキャンできます。",
     "oneTimeTerm": "Go は一度の支払いで1年間利用できます。次の1年は手動で購入でき、自動で請求されません。",
     "confirming": "支払いを確認しています。支払いが完了すると Go が有効になります。",
     "termEnds": "Go の有効期限は {date} です。",

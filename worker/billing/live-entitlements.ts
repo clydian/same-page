@@ -1,8 +1,9 @@
-const paid = `(s.phase = 'subscribed' AND s.provider_state IN ('active', 'past_due') AND EXISTS (
+const subscriptionPaid = `s.phase = 'subscribed' AND s.provider_state IN ('active', 'past_due') AND EXISTS (
   SELECT 1 FROM paddle_live_payments p WHERE p.account_id = s.id AND p.refunded = 0 AND p.starts_at <= ? AND p.ends_at > ?
-)) OR (s.purchase_mode = 'one_time' AND s.entitled = 1 AND EXISTS (
+ )`;
+const goPaid = `s.purchase_mode = 'one_time' AND EXISTS (
   SELECT 1 FROM paddle_go_paid_terms p WHERE p.drive_id = s.drive_id AND p.starts_at <= ? AND p.ends_at > ?
-))`;
+)`;
 
 // Keep a single quota snapshot across consecutive paid terms.
 const newGoGrant = `s.purchase_mode = 'one_time' AND s.id = (
@@ -19,14 +20,14 @@ export function reconcileLiveEntitlements(db: D1Database, scope: { accountId: st
   const bindings = scope ? ["accountId" in scope ? scope.accountId : scope.driveId] : [];
   return [
     db.prepare(`UPDATE paddle_live_subscriptions AS s SET entitled = 0
-      WHERE ${where} AND s.entitled = 1 AND NOT (${paid})`).bind(...bindings, now, now, now, now),
+      WHERE ${where} AND s.entitled = 1 AND NOT ((${subscriptionPaid}) OR (${goPaid}))`).bind(...bindings, now, now, now, now),
     db.prepare(`UPDATE paddle_live_subscriptions AS s SET entitled = 1,
       prior_plan = (SELECT plan FROM choirs WHERE id = s.drive_id),
       prior_storage_bytes = (SELECT storage_limit_bytes FROM choirs WHERE id = s.drive_id),
       prior_member_limit = (SELECT member_limit FROM choirs WHERE id = s.drive_id),
       prior_score_limit = (SELECT score_limit FROM choirs WHERE id = s.drive_id)
-      WHERE ${where} AND s.entitled = 0 AND ((${paid}) OR (${newGoGrant}))
-      AND EXISTS (SELECT 1 FROM choirs WHERE id = s.drive_id AND purged_at IS NULL)`).bind(...bindings, now, now, now, now, now, now),
+      WHERE ${where} AND s.entitled = 0 AND ((${subscriptionPaid}) OR (${newGoGrant}))
+      AND EXISTS (SELECT 1 FROM choirs WHERE id = s.drive_id AND purged_at IS NULL)`).bind(...bindings, now, now, now, now),
   ];
 }
 
