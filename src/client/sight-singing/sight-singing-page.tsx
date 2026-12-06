@@ -380,34 +380,30 @@ function QuestionList({ questions, leaderboard, reads, open, available, offlineL
     byQuestion.set(score.questionId, top);
   }
   const counts = sightBoard && new Map(sightBoard.participants.map(item => [item.questionId, item.count]));
-  const rhythmByQuestion = new Map<string, RhythmBoard[]>();
+  const rhythmByQuestion = new Map<string, RhythmBoard>();
   for (const board of leaderboard && 'boards' in leaderboard ? leaderboard.boards : []) {
     const key = `${board.questionId}:${board.version}`;
-    const boards = rhythmByQuestion.get(key) ?? [];
-    boards.push(board);
-    rhythmByQuestion.set(key, boards);
+    if (!rhythmByQuestion.has(key)) rhythmByQuestion.set(key, board);
   }
   return questions.length ? <ul className="challenge-card-grid" role="list" aria-busy={leaderboard === undefined}>
     {questions.map(question => <QuestionCard key={question.id} question={question} top={byQuestion.get(question.id)}
       reads={reads} count={counts ? counts.get(question.id) ?? 0 : undefined}
-      rhythmBoards={rhythm ? rhythmByQuestion.get(`${question.id}:${question.version}`) ?? [] : undefined}
+      rhythm={rhythm} rhythmBoard={rhythmByQuestion.get(`${question.id}:${question.version}`)}
       ready={Boolean(leaderboard)} offlineLabel={available.has(`${question.id}:${question.version}`) ? offlineLabel : undefined} open={open} />)}
   </ul> : <p className="challenge-empty">{t('sight.noPublished')}</p>;
 }
 
-function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, rhythmBoards }: {
+function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, rhythm, rhythmBoard }: {
   question: PublishedQuestion; top?: PracticeRankRow[]; count?: number; ready: boolean;
   open: (question: PublishedQuestion, rhythmVoiceId?: string) => void; offlineLabel?: string;
-  reads: ChallengeReads; rhythmBoards?: RhythmBoard[];
+  reads: ChallengeReads; rhythm: boolean; rhythmBoard?: RhythmBoard;
 }) {
   const t = useMessages('practice');
   const rankingId = useId();
   const [expanded, setExpanded] = useState(false);
-  const [voiceId, setVoiceId] = useState('');
-  const rhythmBoard = rhythmBoards?.find(board => board.voiceId === voiceId) ?? rhythmBoards?.[0];
   const rows = rhythmBoard?.results ?? top;
-  const participants = rhythmBoards ? rhythmBoard?.count ?? (ready ? 0 : undefined) : count;
-  const showDetailsButton = Boolean(rows?.length) || expanded && !rhythmBoards;
+  const participants = rhythm ? rhythmBoard?.count ?? (ready ? 0 : undefined) : count;
+  const showDetailsButton = Boolean(rows?.length) || expanded && !rhythm;
   const showVersions = question.version > 1;
   return <li className="challenge-card">
     <button type="button" className="challenge-card-open" onClick={() => open(question, rhythmBoard?.voiceId)}>
@@ -416,16 +412,8 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
     </button>
     <div className="challenge-card-podium">
       {(participants !== undefined || showDetailsButton) && <div className="challenge-card-summary">
-        <div className="challenge-card-summary-info">
-          {rhythmBoard && (rhythmBoards && rhythmBoards.length > 1 ? <label className="challenge-version-filter">
-            <span className="visually-hidden">{t('sight.voiceFilter')}</span>
-            <select value={rhythmBoard.voiceId} onChange={event => setVoiceId(event.target.value)}>
-              {rhythmBoards.map(board => <option key={board.voiceId} value={board.voiceId}>{board.voiceName}</option>)}
-            </select>
-          </label> : <span className="challenge-card-voice">{rhythmBoard.voiceName}</span>)}
-          {participants !== undefined && <span className="challenge-card-participants"><UsersRound size={14} aria-hidden="true" />
-            {t('sight.participants', { count: participants })}</span>}
-        </div>
+        {participants !== undefined && <span className="challenge-card-participants"><UsersRound size={14} aria-hidden="true" />
+          {t('sight.participants', { count: participants })}</span>}
         {showDetailsButton && <button type="button" className="challenge-card-detail-button" aria-label={t('sight.rankDetails')}
           aria-controls={rankingId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           <ChevronDown size={17} aria-hidden="true" />
