@@ -25,7 +25,9 @@ async function verifyPlans(page, english) {
     : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
     await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
   }
-  await expect(page.getByText(english ? "See available upgrades under Basic information for an existing Drive." : "已有云盘可从「基本信息」查看可用升级。")).toBeVisible();
+  await expect(page.locator("#pricing-status")).toHaveText(english
+    ? "Go is available for purchase when shown in your drive. Plus and Pro are not yet available to buy."
+    : "Go 的购买入口以云盘内显示为准。Plus 和 Pro 尚未开放购买。");
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -35,7 +37,7 @@ async function verifyPlans(page, english) {
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: public plans and policy drafts remain accessible without payment controls`, async () => {
+  test(`${name}: public plans and Go purchase policies remain accessible without payment controls`, async () => {
     const server = await startVisualServer({ script: "dev" });
     let browser;
     try {
@@ -54,7 +56,10 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           if (path === "pricing") {
             await verifyPlans(page, false);
           } else {
-            await page.getByText("审阅草稿 · 付费筹备中", { exact: true }).waitFor();
+            const terms = path === "terms";
+            await expect(page.getByRole("heading", { name: terms ? "Free 与 Go 年付订阅" : "申请退款" })).toBeVisible();
+            await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
+              .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           }
           assert.equal(await page.getByRole("button", { name: /购买|支付|管理订阅/ }).count(), 0);
@@ -65,6 +70,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           }
           await page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" }).click();
           await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
+          await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");
           await page.getByRole("button", { name: "返回", exact: true }).click();
           await page.getByRole("heading", { name: title, level: 1 }).waitFor();
           // Keep this policy check on document routes; home animation loading is unrelated.
