@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "Metronome playback",
+    "start": "Start",
+    "stop": "Stop",
+    "slower": "Decrease by {amount} BPM",
+    "faster": "Increase by {amount} BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Couldn’t play the click. Press Start to try again.",
+    "meter": "Time signature",
+    "custom": "Custom time signature",
+    "customShort": "Custom",
+    "numerator": "Numerator",
+    "denominator": "Denominator",
+    "grouping": "Grouping",
+    "applyMeter": "Apply time signature",
+    "subdivision": "Subdivision",
+    "subdivisions": {
+      "off": "Off",
+      "binary": "Duples",
+      "triplet": "Triplets",
+      "compound": "Three per beat",
+      "written": "Written notes"
+    },
+    "units": {
+      "half": "half note",
+      "quarter": "quarter note",
+      "eighth": "eighth note",
+      "sixteenth": "sixteenth note",
+      "dottedQuarter": "dotted quarter note",
+      "dottedEighth": "dotted eighth note"
+    },
+    "tapTitle": "Tap tempo",
+    "exitTapTempo": "Exit tap tempo",
+    "tap": "Tap",
+    "latestTempo": "Latest tempo",
+    "stableTempo": "Stable tempo",
+    "applyTempo": "Use this tempo",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "Recent tap tempos in BPM, oldest first: {readings}"
+  },
   "practiceScores": "Practice scores",
   "offlineAvailable": "Practice scores prepared for offline use can be opened here.",
   "listUnavailable": "Practice scores are temporarily unavailable.",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "Pitch monitor",
     "hold": "Hold",
+    "display": "Display",
+    "pitchLine": "Pitch line",
+    "spectrum": "Spectrum",
+    "keepLayer": "Keep at least one layer visible.",
+    "spectrumGraph": "Live spectrogram",
+    "combinedGraph": "Live pitch and spectrum",
     "graph": "Live pitch trace",
     "key": "Key",
     "major": "Major",
@@ -298,6 +344,20 @@
     "shiftLater": "Later",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} beats",
+    "badges": {
+      "near": {
+        "title": "95% accurate",
+        "description": "On-time taps account for at least 95% of the targets plus extra taps."
+      },
+      "all": {
+        "title": "All on time",
+        "description": "Every target was tapped on time, with zero extra taps."
+      },
+      "perfect": {
+        "title": "Perfect score",
+        "description": "Full points on every target, with zero extra taps. Even the metronome is taking notes."
+      }
+    },
     "boardRules": "Each board keeps your best score for this question version and voice at original speed, with the metronome on and other parts off. Ranking uses the result with automatic alignment or fixed compensation. Manual shifts affect review only.",
     "track": "Score and tap timeline",
     "scoreLane": "Score",

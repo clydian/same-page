@@ -10,13 +10,13 @@ import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
 
 const keyFor = (source: PlaybackSource, owner: string) => JSON.stringify(['offline-musicxml', owner, source.choirId, source.score.id, source.attachment.id, source.attachment.revision]);
-export async function playbackWorkspace(source: PlaybackSource) {
+async function playbackWorkspace(source: PlaybackSource) {
   const base = await attachmentWorkspace(source.ownerKey.replace(/^experience:/, ''), source.choirId, source.score.id);
   if (!base) throw new Error('offline_identity_unavailable');
   return captureLocalWorkspaceSession(createLocalWorkspace((source.experience || source.ownerKey.startsWith('experience:') ? `experience:${base.ownerKey}` : base.ownerKey) as LocalWorkspaceOwnerKey, source.choirId, source.score.id));
 }
 /** Capture before authorization/download yields. Local files convey bytes, never authority. */
-export async function captureMusicXmlAccess(source: PlaybackSource, signal: AbortSignal) {
+async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal) {
   const current = captureNavigationIdentity();
   const workspace = await playbackWorkspace(source);
   const fence = await captureOfflineFileFence(workspace);
@@ -31,6 +31,7 @@ export async function captureMusicXmlAccess(source: PlaybackSource, signal: Abor
   };
   await assertCurrent();
   return {
+    workspace,
     cacheIdentity: JSON.stringify([workspace.sessionEpoch, directoryFence, fence]),
     assertCurrent,
     async read() {
@@ -60,18 +61,19 @@ export async function captureMusicXmlAccess(source: PlaybackSource, signal: Abor
     },
   };
 }
-/** Used only after fresh online metadata authorization by the source resolver. */
-export function readStoredMusicXml(access: Awaited<ReturnType<typeof captureMusicXmlAccess>>) { return access.read(); }
+export async function captureMusicXmlAccess(source: PlaybackSource, signal: AbortSignal) {
+  const { cacheIdentity, assertCurrent, read, save } = await captureLocalMusicXml(source, signal);
+  return { cacheIdentity, assertCurrent, read, save };
+}
 // Private: capture all protected-content eligibility and its read lifetime. The
 // caller separately establishes current public-bundle validity for this task.
 async function captureOfflineMusicXmlRead(source: PlaybackSource, signal: AbortSignal) {
-  const access = await captureMusicXmlAccess(source, signal);
-  const workspace = await playbackWorkspace(source);
+  const { workspace, read } = await captureLocalMusicXml(source, signal);
   const directory = await readAttachmentDirectory(workspace, source.score, source.score.attachmentCount === undefined);
   if (!directory?.some(item => item.id === source.attachment.id && item.scoreId === source.score.id && item.revision === source.attachment.revision && item.sizeBytes === source.attachment.sizeBytes && item.kind === 'musicxml' && !item.trashExpiresAt)) return null;
   // Retained PDF authority is required in addition to original-byte integrity.
   if (!await findVerifiedOfflineScore(workspace)) return null;
-  return async () => { await access.assertCurrent(); return readStoredMusicXml(access); };
+  return read;
 }
 export async function readOfflineMusicXml(source: PlaybackSource, signal: AbortSignal = new AbortController().signal) {
   const read = await captureOfflineMusicXmlRead(source, signal);

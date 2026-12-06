@@ -73,7 +73,7 @@ export async function createNetworkGate(origin) {
 }
 
 async function assertPageBuild(page, expectedBuildId) {
-  await page.getByRole("heading", { name: "关于合谱", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "应用版本", exact: true }).waitFor();
   assert.equal(await page.locator('meta[name="same-page-build-id"]').getAttribute("content"), expectedBuildId);
   assert.equal(await page.locator("html").getAttribute("data-build-id"), expectedBuildId);
   await page.getByRole("group", { name: "更新通道", exact: true }).waitFor();

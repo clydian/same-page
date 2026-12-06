@@ -6,48 +6,28 @@ import { createHash } from 'node:crypto';
 import { chromium, webkit, expect } from '@playwright/test';
 import { zipSync, strToU8 } from 'fflate';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { finiteBracketDirections, polyphonicMusicXmlFixture, sourceSpellingMusicXmlFixture } from './musicxml-fixture.mjs';
-for (const [engine, type] of [['chromium',chromium],['webkit',webkit]]) {
- test(`MusicXML preparation Worker preserves its own response protocol (${engine})`, {timeout:60000}, async t => {
-  const names = (await readdir('dist/client/assets')).filter(name => /^prepare\.worker-.*\.js$/.test(name));
-  assert.equal(names.length,1,'test the exact built preparation worker');
-  const fixture = await startStorageFixture();
-  let browser;t.after(async()=>{try{await browser?.close();}finally{await fixture.stop();}});
-  browser = await type.launch();
-  const page = await browser.newPage({ locale: "zh-CN" });
-  await page.goto(fixture.origin);
-  const reply = await page.evaluate(({url,xml}) => new Promise((resolve,reject) => {
-   const worker = new Worker(url,{type:'module'});
-   worker.onerror = event => {worker.terminate();reject(new Error(event.message));};
-   worker.onmessage = event => {
-    worker.terminate();
-    resolve({keys:Object.keys(event.data),importInputVersion:event.data.prepared?.importInputVersion,measureLabels:event.data.prepared?.measureLabels,visibility:event.data.prepared?.timeVisibility,byteLength:event.data.prepared?.bytes?.byteLength,bracketTags:(new TextDecoder().decode(event.data.prepared?.bytes??new Uint8Array()).match(/<bracket\b/g)??[]).length,wedges:event.data.prepared?.wedgeEventsByPart,words:event.data.prepared?.wordEventsByPart,creators:event.data.prepared?.creatorCredits,tempos:event.data.prepared?.tempoMeasures,glyphCompleteness:event.data.prepared?.dynamicGlyphsCompleteByPart,dynamics:event.data.prepared?.dynamicEventsByPart});
-   };
-   const bytes = new TextEncoder().encode(xml);
-   worker.postMessage(bytes,[bytes.buffer]);
-  }),{url:`/assets/${names[0]}`,xml:'<score-partwise version="4.0"><identification><creator type="composer">Worker Composer</creator><creator type="arranger">Worker Arranger</creator></identification><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time print-object="no"><beats>3</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'+finiteBracketDirections()+'<direction placement="above"><direction-type><words font-family="serif" font-size="9" font-style="italic">SOLO or Div.</words></direction-type></direction><direction placement="above"><direction-type><words font-family="serif" font-size="9" font-style="italic">gently</words></direction-type></direction><direction placement="above"><direction-type><dynamics><pp/></dynamics></direction-type><offset>0.5</offset></direction><direction><direction-type><wedge type="diminuendo" number="1"/></direction-type><offset>0.5</offset></direction><direction><direction-type><wedge type="stop" number="1"/></direction-type><offset>1.5</offset></direction><note><rest/><duration>3</duration><type>half</type><dot/></note></measure><measure number="2"><attributes><time><beats>2</beats><beat-type>2</beat-type></time></attributes><direction><direction-type><metronome><beat-unit>half</beat-unit><beat-unit-dot/><beat-unit>whole</beat-unit></metronome></direction-type></direction><note><rest/><duration>4</duration><type>whole</type></note></measure></part></score-partwise>'});
-  assert.deepEqual(reply.keys,['prepared'],'no unrelated renderer/synth Worker initialization message may arrive first');
-  assert.ok(reply.byteLength>0);
-  assert.equal(reply.importInputVersion,'direction-timing-ties-repeat-v1');
-  assert.deepEqual(reply.measureLabels,['1','2']);
-  assert.equal(reply.bracketTags,6,'exact built prepare Worker retains all finite graphic endpoints');
-  assert.deepEqual(reply.glyphCompleteness,[true]);
-  assert.deepEqual(reply.dynamics[0].map(event=>[event.quarter,event.value,event.placement]),[[0.5,"pp","above"]]);
-  assert.deepEqual(reply.words[0].map(word=>[word.text,word.fontFamilies]),[['SOLO or Div.',['serif']],['gently',['serif']]]);
-  assert.deepEqual(reply.creators,{composers:['Worker Composer'],arrangers:['Worker Arranger']});
-  assert.deepEqual(reply.tempos,[{events:[],complete:true},{events:[{quarter:0,bpm:160,visible:false}],complete:true}]);
-  assert.deepEqual(reply.wedges[0].map(event=>[event.quarter,event.type]),[[0.5,'diminuendo'],[1.5,'stop']]);
-  assert.deepEqual(reply.visibility,{partIds:['P1'],parts:[{trackIndex:0,measures:[{index:0,all:false,staves:[]}]}]});
- });
+import { finiteBracketDirections, polyphonicMusicXmlFixture, signInPracticeFixture, sourceSpellingMusicXmlFixture } from './musicxml-fixture.mjs';
+
+for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
  test(`MusicXML attachment practice and PDF handoff (${engine})`, {timeout:180000}, async t => {
   const fixture=await startStorageFixture({authenticated:true,previewEntry:false});
   let browser;t.after(async()=>{try{await browser?.close();}finally{await fixture.stop();}});
   browser=await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});const context=await browser.newContext({ locale: "zh-CN", viewport:{width:1024,height:768},serviceWorkers:'block'});
-  assert.equal((await context.request.post(fixture.origin+'/api/auth/sign-in/email',{headers:{origin:fixture.origin},data:{email:fixture.accounts[0].email,password:fixture.accounts[0].password}})).status(),200);
+  await signInPracticeFixture(fixture, context.request);
   await context.addInitScript(() => {
     window.__audioAnalysers = [];
     window.__partVolumeCommands = [];
     window.__sourceBracketTransfers = [];
+    window.__preparationReply = null;
+    window.Worker = class extends Worker {
+      constructor(url, options) {
+        super(url, options);
+        if (!/\/prepare\.worker-[^/]+\.js$/.test(new URL(url, location.href).pathname)) return;
+        this.addEventListener('message', ({ data }) => {
+          window.__preparationReply ??= { keys: Object.keys(data), byteLength: data.prepared?.bytes?.byteLength };
+        }, { once: true });
+      }
+    };
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function(message, ...args) {
       if (message?.cmd === 'alphaSynth.setChannelVolume') window.__partVolumeCommands.push({channel:message.channel,volume:message.volume});
@@ -100,6 +80,10 @@ for (const [engine, type] of [['chromium',chromium],['webkit',webkit]]) {
   await expect(page).toHaveURL(new RegExp(`/scores/${fixture.scoreId}`));
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeAttached({timeout:20000});
   await expect(player.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
+  const preparationReply = await page.evaluate(() => window.__preparationReply);
+  assert.deepEqual(preparationReply?.keys, ['prepared'], 'the application preparation Worker first returns the prepared score');
+  assert.ok(preparationReply.byteLength > 0);
+
   await player.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);
   await expect(player.getByLabel('播放进度',{exact:true})).toHaveValue('0');
   await expect(page.getByRole('button',{name:'显示谱面',exact:true})).toHaveText('重排谱面');

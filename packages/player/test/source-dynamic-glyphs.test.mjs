@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as at from '@coderline/alphatab';
-import {loadMusicXml} from '../src/engine.ts';
+import {loadMusicXml} from '@same-page/player/engine';
 const f='<direction><direction-type><dynamics><f/></dynamics></direction-type><staff>1</staff></direction>';
 const upper='<note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type><staff>1</staff></note>';
 const lower='<note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><voice>2</voice><type>whole</type><staff>2</staff></note>';
@@ -12,8 +12,8 @@ test('actual native SVG prints source forte once, not again when a secondary voi
  const bytes=new TextEncoder().encode(xml),original=bytes.slice(),score=loadMusicXml(bytes,new at.Settings());
  assert.equal(forteCount(render(score)),1,'one source direction must not become extra inherited forte glyph');assert.deepEqual(bytes,original);
 });
-import {loadPreparedMusicXml,assignPlaybackChannels,preparePianoPlaybackMidi} from '../src/engine.ts';
-import {prepareMusicXmlForAlphaTabBytes} from '../src/musicxml-direction-timing.ts';
+import {loadPreparedMusicXml,assignPlaybackChannels,preparePianoPlaybackMidi} from '@same-page/player/engine';
+import {prepareMusicXmlForAlphaTabBytes} from '@same-page/player/musicxml-direction-timing';
 function pair(text){const prepared=prepareMusicXmlForAlphaTabBytes(new TextEncoder().encode(text)),legacy={...prepared};delete legacy.dynamicGlyphsCompleteByPart;return{prepared,current:loadPreparedMusicXml(prepared,new at.Settings()),legacy:loadPreparedMusicXml(legacy,new at.Settings())};}
 function midi(score){assignPlaybackChannels(score.tracks);const settings=new at.Settings(),file=new at.midi.MidiFile(),g=new at.midi.MidiFileGenerator(score,settings,new at.midi.AlphaSynthMidiFileHandler(file));g.applyTranspositionPitches=false;g.generate();preparePianoPlaybackMidi(score,file,settings);return{events:file.tracks.flatMap(t=>t.events).map(e=>JSON.stringify(e)),ticks:g.tickLookup.masterBars.map(b=>[b.masterBar.index,b.start,b.end])};}
 function markers(score){return score.tracks.flatMap(t=>t.staves.flatMap(s=>s.bars.flatMap(b=>b.voices.flatMap(v=>v.beats.map(n=>n.dynamics)))));}

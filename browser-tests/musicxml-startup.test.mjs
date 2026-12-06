@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit, expect, request } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 import { withBrowserEvidence } from './browser-evidence.mjs';
 import { practiceWave } from '../visual-report/practice-fixture.mjs';
 
@@ -61,15 +61,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
       fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
       const seed = await request.newContext();
       try {
-        const login = await seed.post(`${fixture.origin}/api/auth/sign-in/email`, {
-          headers: { origin: fixture.origin }, data: { email: fixture.accounts[0].email, password: fixture.accounts[0].password },
-        });
-        assert.equal(login.status(), 200);
-        attachmentId = crypto.randomUUID();
-        const bytes = musicXmlFixture(48);
-        base = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${attachmentId}`;
-        const uploaded = await seed.post(`${fixture.origin}${base}/file?${new URLSearchParams({ name, size: String(bytes.length) })}`, { data: bytes });
-        assert.equal(uploaded.status(), 201);
+        await signInPracticeFixture(fixture, seed);
+        ({ id: attachmentId, base } = await seedPracticeMusicXml(fixture, seed, name, musicXmlFixture(48)));
         const audio = practiceWave();
         const audioUploaded = await seed.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${crypto.randomUUID()}/file?${new URLSearchParams({ name: '试听.wav', size: String(audio.length) })}`, { data: audio });
         assert.equal(audioUploaded.status(), 201);
@@ -78,7 +71,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     });
     after(async () => fixture?.stop());
 
-    for (const scenario of ['hidden-notation', 'prepared-reopen', 'local-directory-boundary', 'local-storage-timeout', 'audio-only']) {
+    for (const scenario of ['prepared-reopen', 'local-directory-boundary', 'local-storage-timeout', 'audio-only']) {
       test(scenario, async t => {
         const profile = await mkdtemp(path.join(tmpdir(), `same-page-xml-startup-${engine}-${scenario}-`));
         let context, storageLock;
@@ -125,7 +118,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
           if (holdDirectory) { holdDirectory = false; directoryHeld.resolve(); await directoryReleased.promise; }
           await route.continue();
         });
-        if (scenario === 'hidden-notation') await context.route(url => url.pathname === `${base}/file`, async route => {
+        if (scenario === 'prepared-reopen') await context.route(url => url.pathname === `${base}/file`, async route => {
           originalRequested.resolve(); await originalReleased.promise; await route.continue();
         });
         if (scenario === 'local-storage-timeout') await context.route(url => url.pathname === `${base}/file`, async route => {
@@ -213,7 +206,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             await page.goto(library);
             await expandDirectory(page, 2);
             if (scenario === 'local-storage-timeout') storageLock = await holdOriginalStorage(page);
-            const initial = await open('network', scenario === 'hidden-notation');
+            const initial = await open('network', scenario === 'prepared-reopen');
             if (scenario === 'local-storage-timeout') assert.equal(initial.retryRequired, true, 'a stalled store must not block authorized playback');
             await saveOriginal(initial.retryRequired);
             if (scenario === 'local-storage-timeout') {

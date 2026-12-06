@@ -214,6 +214,7 @@ export enum MusicFontSymbol {
     ArticMarcatoAbove = 0xe4ac,
     ArticMarcatoBelow = 0xe4ad,
 
+    BrassScoop = 0xe5d0,
     BrassFallLipShort = 0xe5d7,
 
     FermataAbove = 0xe4c0,

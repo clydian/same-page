@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "Metronomwiedergabe",
+    "start": "Starten",
+    "stop": "Stoppen",
+    "slower": "Um {amount} BPM langsamer",
+    "faster": "Um {amount} BPM schneller",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Der Klick konnte nicht abgespielt werden. Drücke erneut auf Starten.",
+    "meter": "Taktart",
+    "custom": "Eigene Taktart",
+    "customShort": "Eigene",
+    "numerator": "Zähler",
+    "denominator": "Nenner",
+    "grouping": "Gruppierung",
+    "applyMeter": "Taktart übernehmen",
+    "subdivision": "Unterteilung",
+    "subdivisions": {
+      "off": "Aus",
+      "binary": "Zweier",
+      "triplet": "Triolen",
+      "compound": "Drei pro Schlag",
+      "written": "Notierte Werte"
+    },
+    "units": {
+      "half": "Halbe Note",
+      "quarter": "Viertelnote",
+      "eighth": "Achtelnote",
+      "sixteenth": "Sechzehntelnote",
+      "dottedQuarter": "Punktierte Viertelnote",
+      "dottedEighth": "Punktierte Achtelnote"
+    },
+    "tapTitle": "Tempo tippen",
+    "exitTapTempo": "Messung verlassen",
+    "tap": "Tippen",
+    "latestTempo": "Letztes Tempo",
+    "stableTempo": "Stabiles Tempo",
+    "applyTempo": "Dieses Tempo verwenden",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "Letzte gemessene Tempi in BPM, vom ältesten zum neuesten: {readings}"
+  },
   "practiceScores": "Übungspartituren",
   "offlineAvailable": "Bereits für die Offline-Nutzung vorbereitete Übungspartituren lassen sich hier öffnen.",
   "listUnavailable": "Übungspartituren sind vorübergehend nicht verfügbar.",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "Tonhöhenmonitor",
     "hold": "Halten",
+    "display": "Anzeige",
+    "pitchLine": "Tonhöhenlinie",
+    "spectrum": "Spektrum",
+    "keepLayer": "Mindestens eine Ebene muss sichtbar bleiben.",
+    "spectrumGraph": "Live-Spektrogramm",
+    "combinedGraph": "Live-Tonhöhe und -Spektrum",
     "graph": "Live-Tonhöhenverlauf",
     "key": "Tonart",
     "major": "Dur",
@@ -298,6 +344,20 @@
     "shiftLater": "Später",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} Schläge",
+    "badges": {
+      "near": {
+        "title": "95 % genau",
+        "description": "Mindestens 95 % der Zielschläge und zusätzlichen Schläge waren pünktliche Treffer."
+      },
+      "all": {
+        "title": "Alles im Takt",
+        "description": "Jeder Zielschlag kam pünktlich, ohne zusätzliche Schläge."
+      },
+      "perfect": {
+        "title": "Volle Punktzahl",
+        "description": "Volle Punkte für jeden Zielschlag, ohne zusätzliche Schläge. Sogar das Metronom macht sich Notizen."
+      }
+    },
     "boardRules": "Für diese Aufgabenfassung und Stimme zählt dein bestes Ergebnis bei Originaltempo, mit Metronom und ohne andere Stimmen. Die Wertung verwendet die automatische Ausrichtung oder den festen Ausgleich. Manuelles Verschieben gilt nur für die Auswertung.",
     "track": "Zeitachse für Vorlage und Anschläge",
     "scoreLane": "Vorlage",

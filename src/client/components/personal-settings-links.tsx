@@ -1,8 +1,9 @@
-import { BookOpen, ChevronRight, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, FileText, Globe, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
-import { Link } from "react-router-dom";
+import { Link, type LinkProps } from "react-router-dom";
 import { useMessages } from "../../i18n";
+import { LanguageSelect } from "../../i18n/language-select";
 import { buildVersion } from "../../shared/build";
 import { adminSession } from "../admin/api";
 import type { ApplicationIdentity } from "../auth/application-identity";
@@ -17,6 +18,7 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
   identity: Identity; drive?: Drive; choirId?: string; experience: boolean;
 }) {
   const t = useMessages("common");
+  const entry = useMessages("entry");
   const logout = useLogout();
   const online = useNetworkStatus();
   const sessionKey = identity.authenticatedUserId && identity.authenticatedSessionId
@@ -36,10 +38,14 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
       <div className="workspace-settings-list">
         {identity.localUserId ? <SettingLink to="/user" icon={UserRound}>{t("account")}</SettingLink>
           : signedOut && <SettingLink to={choirId ? loginHref(`/choirs/${choirId}`) : "/login"} icon={LogIn}>{t("signIn")}</SettingLink>}
+        <LanguageSelect className="workspace-settings-row" showLabel />
         {identity.localUserId && <SettingLink to={experience ? "/appearance?experience=1" : "/appearance"} icon={Palette}>{t("appearance")}</SettingLink>}
         <SettingLink to="/help" icon={BookOpen}>{t("help")}</SettingLink>
         <SettingLink to="/diagnostics" icon={MessageSquare}>{t("feedback")}</SettingLink>
         <SettingLink to="/about" icon={Info} version={buildVersion}>{t("about")}</SettingLink>
+        <SettingLink to="/" state={{ home: true }} icon={Globe}>{entry("about.product")}</SettingLink>
+        <SettingLink to="/privacy" icon={ShieldCheck}>{t("privacy")}</SettingLink>
+        <SettingLink to="/terms" icon={FileText}>{t("terms")}</SettingLink>
         {online && sessionKey && <AdminSettingsLink key={sessionKey} />}
         {identity.localUserId && <Button className="workspace-settings-row" onPress={() => void logout.request()}>
           <LogOut size={18} aria-hidden="true" /><span>{t("signOut")}</span>
@@ -49,8 +55,8 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
   </div>;
 }
 
-function SettingLink({ to, icon: Icon, version, children }: { to: string; icon: LucideIcon; version?: string; children: string }) {
-  return <Link className="workspace-settings-row" to={to}><Icon size={18} aria-hidden="true" />
+function SettingLink({ to, state, icon: Icon, version, children }: Pick<LinkProps, "to" | "state"> & { icon: LucideIcon; version?: string; children: string }) {
+  return <Link className="workspace-settings-row" to={to} state={state}><Icon size={18} aria-hidden="true" />
     <span>{children}</span>{" "}
     {version && <small className="workspace-settings-version" translate="no">{version}</small>}
     <ChevronRight size={16} aria-hidden="true" />

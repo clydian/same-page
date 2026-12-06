@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "메트로놈 재생",
+    "start": "시작",
+    "stop": "정지",
+    "slower": "{amount} BPM 느리게",
+    "faster": "{amount} BPM 빠르게",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "클릭음을 재생할 수 없습니다. 시작을 다시 누르세요.",
+    "meter": "박자표",
+    "custom": "사용자 지정 박자표",
+    "customShort": "사용자 지정",
+    "numerator": "분자",
+    "denominator": "분모",
+    "grouping": "박자 묶음",
+    "applyMeter": "박자표 적용",
+    "subdivision": "박 나누기",
+    "subdivisions": {
+      "off": "끄기",
+      "binary": "2등분",
+      "triplet": "3등분",
+      "compound": "한 박을 3등분",
+      "written": "악보대로"
+    },
+    "units": {
+      "half": "2분음표",
+      "quarter": "4분음표",
+      "eighth": "8분음표",
+      "sixteenth": "16분음표",
+      "dottedQuarter": "점4분음표",
+      "dottedEighth": "점8분음표"
+    },
+    "tapTitle": "탭 템포",
+    "exitTapTempo": "측정 나가기",
+    "tap": "탭",
+    "latestTempo": "최근 템포",
+    "stableTempo": "안정된 템포",
+    "applyTempo": "이 템포 사용",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "최근 측정한 템포(BPM), 오래된 순서: {readings}"
+  },
   "practiceScores": "연습 악보",
   "offlineAvailable": "오프라인 사용을 위해 준비된 연습 악보를 여기서 열 수 있습니다.",
   "listUnavailable": "연습 악보를 일시적으로 불러올 수 없습니다.",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "음높이 모니터",
     "hold": "고정",
+    "display": "표시",
+    "pitchLine": "음높이 선",
+    "spectrum": "스펙트럼",
+    "keepLayer": "하나 이상 표시해야 합니다.",
+    "spectrumGraph": "실시간 스펙트로그램",
+    "combinedGraph": "실시간 음높이 및 스펙트럼",
     "graph": "실시간 음높이 곡선",
     "key": "조성",
     "major": "장조",
@@ -298,6 +344,20 @@
     "shiftLater": "더 늦게",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats}박",
+    "badges": {
+      "near": {
+        "title": "정확도 95%",
+        "description": "목표 박자 수와 추가로 친 횟수를 합한 값의 95% 이상을 제때 쳤어요."
+      },
+      "all": {
+        "title": "모두 정확",
+        "description": "모든 목표 박자를 제때 쳤고, 추가로 친 박자가 없어요."
+      },
+      "perfect": {
+        "title": "만점",
+        "description": "추가로 친 박자 없이 모든 목표에서 만점을 받았어요. 메트로놈도 한 수 배우겠네요."
+      }
+    },
     "boardRules": "순위표는 문제 버전과 성부별로 원래 속도에서 메트로놈을 켜고 다른 성부를 끈 상태의 최고 점수를 기록합니다. 순위표에는 자동 정렬 또는 고정 보정 결과가 반영됩니다. 수동 이동은 복기에만 반영됩니다.",
     "track": "악보와 입력 타임라인",
     "scoreLane": "악보",

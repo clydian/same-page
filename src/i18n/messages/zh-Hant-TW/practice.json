@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "節拍播放",
+    "start": "開始",
+    "stop": "停止",
+    "slower": "減慢 {amount} BPM",
+    "faster": "加快 {amount} BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "無法播放節拍。請再次點擊開始。",
+    "meter": "拍號",
+    "custom": "自訂拍號",
+    "customShort": "自訂",
+    "numerator": "分子",
+    "denominator": "分母",
+    "grouping": "分組",
+    "applyMeter": "套用拍號",
+    "subdivision": "分拍",
+    "subdivisions": {
+      "off": "關閉",
+      "binary": "二分",
+      "triplet": "三連音",
+      "compound": "三分",
+      "written": "按譜面細分"
+    },
+    "units": {
+      "half": "二分音符",
+      "quarter": "四分音符",
+      "eighth": "八分音符",
+      "sixteenth": "十六分音符",
+      "dottedQuarter": "附點四分音符",
+      "dottedEighth": "附點八分音符"
+    },
+    "tapTitle": "敲擊測速",
+    "exitTapTempo": "退出測速",
+    "tap": "敲擊",
+    "latestTempo": "最新速度",
+    "stableTempo": "穩定速度",
+    "applyTempo": "使用這個速度",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "最近的實測速度（BPM），由早到晚：{readings}"
+  },
   "practiceScores": "練習譜",
   "offlineAvailable": "已完成離線準備的練習譜可直接開啟。",
   "listUnavailable": "暫時無法讀取練習譜。",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "音高儀",
     "hold": "定格",
+    "display": "顯示",
+    "pitchLine": "音高線",
+    "spectrum": "頻譜",
+    "keepLayer": "至少顯示一項。",
+    "spectrumGraph": "即時頻譜",
+    "combinedGraph": "即時音高與頻譜",
     "graph": "即時音高軌跡",
     "key": "調性",
     "major": "大調",
@@ -298,6 +344,20 @@
     "shiftLater": "更晚",
     "milliseconds": "{ms} 毫秒",
     "noteBeats": "{beats} 拍",
+    "badges": {
+      "near": {
+        "title": "95% 準確",
+        "description": "準時敲擊占目標節奏事件與多敲次數總和的 95% 或以上。"
+      },
+      "all": {
+        "title": "全部準確",
+        "description": "每個節奏事件都敲準了，一次也沒多敲。"
+      },
+      "perfect": {
+        "title": "滿分",
+        "description": "每次敲擊都拿到滿分，一次也沒多敲。連節拍器都想跟你學。"
+      }
+    },
     "boardRules": "排行榜依題目版本與聲部收錄最佳成績，條件是原速、開啟節拍器、關閉其他聲部。排行榜使用本次自動對齊或固定補償所得的分數。手動移動只影響複盤。",
     "track": "譜上與實敲的時間軌道",
     "scoreLane": "譜上",

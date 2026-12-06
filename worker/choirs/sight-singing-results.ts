@@ -23,7 +23,7 @@ const uuid = z.uuid();
 
 type BadgeFields = { perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null };
 type ResultRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { own: number };
-type LeaderboardRow = Omit<SightSingingLeaderboard['results'][number], 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields;
+type LeaderboardRow = Omit<SightSingingLeaderboard['results'][number], 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { participantCount: number };
 type StandingRow = { place: number; tied: number; participants: number; previousPlace: number; previousHundredths: number | null; nearby: string };
 
 function resultBadges(perfect: number | boolean, writtenOctave: number | boolean, badge?: SightSingingExtraBadge | null) {
@@ -46,27 +46,31 @@ sightSingingResultRoutes.get(leaderboardPath, async context => {
   const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
   if (!await db.prepare(`SELECT 1 WHERE ${activeResultActor}`).bind(member.id).first()) throw new AuthorizationError();
   context.header('Cache-Control', 'no-store');
-  const scope = `FROM sight_singing_best_results result
-    JOIN membership_capabilities singer ON singer.choir_id = result.choir_id AND singer.id = result.membership_id
-    JOIN sight_singing_questions question ON question.choir_id = result.choir_id AND question.id = result.question_id
-    WHERE result.choir_id = ? AND question.exercise_type = 'sight-singing' AND ${activeResultActor}`;
-  const top = db.prepare(`WITH per_singer AS (
+  // Count every singer's best result before filtering to the podium.
+  const listing = await db.prepare(`WITH per_singer AS (
       SELECT result.id, result.question_id AS questionId, result.version, result.score_hundredths, result.voice_name AS voiceName,
         result.speed, result.perfect, result.written_octave AS writtenOctave, result.badge, singer.display_name AS displayName, result.achieved_order,
         ROW_NUMBER() OVER (PARTITION BY result.question_id, result.membership_id ORDER BY result.score_hundredths DESC, result.achieved_order) AS best
-      ${scope}
-    ), top_three AS (
-      SELECT *, RANK() OVER (PARTITION BY questionId ORDER BY score_hundredths DESC) AS place
+      FROM sight_singing_best_results result
+      JOIN membership_capabilities singer ON singer.choir_id = result.choir_id AND singer.id = result.membership_id
+      JOIN sight_singing_questions question ON question.choir_id = result.choir_id AND question.id = result.question_id
+      WHERE result.choir_id = ? AND question.exercise_type = 'sight-singing' AND ${activeResultActor}
+    ), ranked AS (
+      SELECT *, RANK() OVER podium AS place,
+        COUNT(*) OVER (podium ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS participantCount
       FROM per_singer WHERE best = 1
+      WINDOW podium AS (PARTITION BY questionId ORDER BY score_hundredths DESC)
     )
-    SELECT id, questionId, version, score_hundredths / 100.0 AS score, voiceName, displayName, speed, perfect, writtenOctave, badge
-    FROM top_three WHERE place <= 3 ORDER BY questionId, place, achieved_order`).bind(choirId, member.id);
-  const participants = db.prepare(`SELECT result.question_id AS questionId, COUNT(DISTINCT result.membership_id) AS count
-    ${scope} GROUP BY result.question_id`).bind(choirId, member.id);
-  const [results, counts] = await db.batch([top, participants]);
-  const rows = (results.results as LeaderboardRow[]).map(({ perfect, writtenOctave, badge, ...row }) =>
-    ({ ...row, ...resultBadges(perfect, writtenOctave, context.req.query('badges') === '1' ? badge : undefined) }));
-  return context.json({ results: rows, participants: counts.results });
+    SELECT id, questionId, version, score_hundredths / 100.0 AS score, voiceName, displayName, speed, perfect, writtenOctave, badge, participantCount
+    FROM ranked WHERE place <= 3 ORDER BY questionId, place, achieved_order`).bind(choirId, member.id).all<LeaderboardRow>();
+  const counts = new Map<string, number>();
+  const includeBadges = context.req.query('badges') === '1';
+  const results = listing.results.map(({ perfect, writtenOctave, badge, participantCount, ...row }) => {
+    counts.set(row.questionId, participantCount);
+    return { ...row, ...resultBadges(perfect, writtenOctave, includeBadges ? badge : undefined) };
+  });
+  const participants = Array.from(counts, ([questionId, count]) => ({ questionId, count }));
+  return context.json({ results, participants });
 });
 
 sightSingingResultRoutes.get(path, async context => {

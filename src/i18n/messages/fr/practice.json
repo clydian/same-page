@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "Lecture du métronome",
+    "start": "Démarrer",
+    "stop": "Arrêter",
+    "slower": "Ralentir de {amount} BPM",
+    "faster": "Accélérer de {amount} BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Impossible de jouer le clic. Appuyez de nouveau sur Démarrer.",
+    "meter": "Mesure",
+    "custom": "Mesure personnalisée",
+    "customShort": "Personnalisée",
+    "numerator": "Numérateur",
+    "denominator": "Dénominateur",
+    "grouping": "Groupement",
+    "applyMeter": "Appliquer la mesure",
+    "subdivision": "Subdivision",
+    "subdivisions": {
+      "off": "Aucune",
+      "binary": "Binaire",
+      "triplet": "Triolets",
+      "compound": "Trois par temps",
+      "written": "Notes écrites"
+    },
+    "units": {
+      "half": "blanche",
+      "quarter": "noire",
+      "eighth": "croche",
+      "sixteenth": "double croche",
+      "dottedQuarter": "noire pointée",
+      "dottedEighth": "croche pointée"
+    },
+    "tapTitle": "Mesurer le tempo",
+    "exitTapTempo": "Quitter la mesure",
+    "tap": "Taper",
+    "latestTempo": "Dernier tempo",
+    "stableTempo": "Tempo stable",
+    "applyTempo": "Utiliser ce tempo",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "Derniers tempos mesurés en BPM, du plus ancien au plus récent : {readings}"
+  },
   "practiceScores": "Partitions de répétition",
   "offlineAvailable": "Vous pouvez ouvrir ici les partitions préparées pour un usage hors connexion.",
   "listUnavailable": "Les partitions de répétition sont temporairement indisponibles.",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "Moniteur de hauteur",
     "hold": "Figer",
+    "display": "Affichage",
+    "pitchLine": "Courbe de hauteur",
+    "spectrum": "Spectre",
+    "keepLayer": "Gardez au moins une couche visible.",
+    "spectrumGraph": "Spectrogramme en direct",
+    "combinedGraph": "Hauteur et spectre en direct",
     "graph": "Courbe de hauteur en direct",
     "key": "Tonalité",
     "major": "Majeur",
@@ -298,6 +344,20 @@
     "shiftLater": "Plus tard",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} temps",
+    "badges": {
+      "near": {
+        "title": "95 % de précision",
+        "description": "Les frappes dans le temps représentent au moins 95 % du total des cibles et des frappes en trop."
+      },
+      "all": {
+        "title": "Tout dans le temps",
+        "description": "Toutes les cibles ont été frappées dans le temps, sans frappe en trop."
+      },
+      "perfect": {
+        "title": "Score parfait",
+        "description": "Tous les points pour chaque cible, sans frappe en trop. Même le métronome prend des notes."
+      }
+    },
     "boardRules": "Le classement retient votre meilleur score pour cette version et cette voix au tempo d’origine, avec le métronome et sans les autres voix. Le classement utilise l’alignement automatique ou la compensation fixe. Les réglages manuels sont réservés au bilan.",
     "track": "Chronologie de la partition et des frappes",
     "scoreLane": "Partition",

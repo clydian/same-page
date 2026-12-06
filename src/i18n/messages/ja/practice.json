@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "メトロノーム再生",
+    "start": "開始",
+    "stop": "停止",
+    "slower": "{amount} BPM 遅くする",
+    "faster": "{amount} BPM 速くする",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "クリック音を再生できません。もう一度「開始」を押してください。",
+    "meter": "拍子",
+    "custom": "カスタム拍子",
+    "customShort": "カスタム",
+    "numerator": "分子",
+    "denominator": "分母",
+    "grouping": "グループ分け",
+    "applyMeter": "拍子を適用",
+    "subdivision": "拍の分割",
+    "subdivisions": {
+      "off": "オフ",
+      "binary": "2 分割",
+      "triplet": "3 分割",
+      "compound": "1 拍を 3 分割",
+      "written": "楽譜どおり"
+    },
+    "units": {
+      "half": "2 分音符",
+      "quarter": "4 分音符",
+      "eighth": "8 分音符",
+      "sixteenth": "16 分音符",
+      "dottedQuarter": "付点 4 分音符",
+      "dottedEighth": "付点 8 分音符"
+    },
+    "tapTitle": "タップテンポ",
+    "exitTapTempo": "測定を終了",
+    "tap": "タップ",
+    "latestTempo": "直近のテンポ",
+    "stableTempo": "安定したテンポ",
+    "applyTempo": "このテンポを使う",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "直近のタップテンポ（BPM）、古い順：{readings}"
+  },
   "practiceScores": "練習用楽譜",
   "offlineAvailable": "オフライン用に準備済みの練習用楽譜をここから開けます。",
   "listUnavailable": "練習用楽譜を読み込めません。",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "音程モニター",
     "hold": "固定",
+    "display": "表示",
+    "pitchLine": "音程ライン",
+    "spectrum": "スペクトル",
+    "keepLayer": "少なくとも1つは表示してください。",
+    "spectrumGraph": "リアルタイムスペクトログラム",
+    "combinedGraph": "リアルタイムの音程とスペクトル",
     "graph": "リアルタイム音程グラフ",
     "key": "調",
     "major": "長調",
@@ -298,6 +344,20 @@
     "shiftLater": "遅らせる",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} 拍",
+    "badges": {
+      "near": {
+        "title": "正確率95%以上",
+        "description": "目標の打点数と余分に叩いた回数の合計に対し、タイミングの合った打点が95%以上でした。"
+      },
+      "all": {
+        "title": "すべて正確",
+        "description": "すべての打点を正しいタイミングで叩き、余分なタップもありませんでした。"
+      },
+      "perfect": {
+        "title": "満点",
+        "description": "すべての打点で満点を取り、余分なタップもゼロ。メトロノームも見習いに来そうです。"
+      }
+    },
     "boardRules": "ランキングは課題の版と声部ごとに、原速でメトロノームをオン、他の声部をオフにしたときの自己ベストを記録します。ランキングには自動補正または固定補正後の結果を使います。手動調整は振り返りにのみ反映します。",
     "track": "譜面とタップのタイムライン",
     "scoreLane": "譜面",

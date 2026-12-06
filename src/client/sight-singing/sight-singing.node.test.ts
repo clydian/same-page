@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { midi, model } from '@coderline/alphatab';
+import { midi, model, rendering, Settings, StaveProfile } from '@coderline/alphatab';
 import { TONE_PROFILES } from '@same-page/player/timbre-profile';
 import { zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
@@ -35,6 +35,40 @@ function melodyOf(input: string | Uint8Array = xml, first = 0, last = 4) {
   if (typeof melody === 'string') throw new Error(melody);
   return { document, melody };
 }
+
+it('engraves incoming ties and phrase slurs within the selected practice measures', () => {
+  const slur = (step: string, type: 'start' | 'stop') => note(step)
+    .replace('</note>', `<notations><slur type="${type}" number="1"/></notations></note>`);
+  const source = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Voice</part-name></score-part></part-list><part id="P1">
+    <measure number="1"><attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>${slur('A', 'start')}${note('C', 'start')}</measure>
+    <measure number="2">${note('C', 'stop')}${slur('D', 'stop')}</measure>
+    <measure number="3">${note('E')}${note('F')}</measure>
+    <measure number="4">${note('G')}${note('A')}</measure></part></score-partwise>`;
+  const { document, melody } = melodyOf(source, 1, 2);
+  const [first, last] = [melody.measures[0].bar, melody.measures.at(-1)!.bar];
+  const { score, tracks } = notationScore(document.score, document.voices[0], true, first, last);
+  const settings = new Settings();
+  settings.core.engine = 'svg';
+  settings.core.enableLazyLoading = false;
+  settings.display.staveProfile = StaveProfile.Score;
+  settings.display.startBar = first + 1;
+  settings.display.barCount = last - first + 1;
+  const renderer = new rendering.ScoreRenderer(settings);
+  const errors: unknown[] = [], surfaces: string[] = [];
+  renderer.width = 700;
+  renderer.error.on(error => errors.push(error));
+  renderer.partialRenderFinished.on(({ renderResult }) => {
+    if (typeof renderResult === 'string') surfaces.push(renderResult);
+  });
+  try {
+    renderer.renderScore(score, tracks);
+    expect(errors).toEqual([]);
+    expect(renderer.boundsLookup?.staffSystems.flatMap(system => system.bars.map(bar => bar.index))).toEqual([1, 2]);
+    expect([...surfaces.join('').matchAll(/<path d=" M[^"<>]+ C[^"<>]+ C[^"<>]+ z"/g)]).toHaveLength(2);
+  } finally {
+    renderer.destroy();
+  }
+});
 
 it('keeps the pickup, rests, tie, tempo changes and repeat visits on one score timeline', () => {
   const { document, melody } = melodyOf();

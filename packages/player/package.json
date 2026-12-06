@@ -1,6 +1,6 @@
 {
   "name": "@same-page/player",
-  "version": "0.1.19-samepage.12",
+  "version": "0.1.19-samepage.13",
   "type": "module",
   "license": "UNLICENSED",
   "files": [
@@ -66,6 +66,6 @@
     "test": "node --test --test-concurrency=2 test/*.test.mjs"
   },
   "peerDependencies": {
-    "@coderline/alphatab": "1.8.4-samepage.28"
+    "@coderline/alphatab": "1.8.4-samepage.30"
   }
 }

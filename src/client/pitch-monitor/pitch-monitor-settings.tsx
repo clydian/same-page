@@ -1,4 +1,5 @@
 import { Monitor, Moon, Palette, Settings2, Sun } from 'lucide-react';
+import { useId } from 'react';
 import { Button, DialogTrigger, Input, Label, NumberField, Popover, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
 import { Dialog } from '../navigation/overlays';
@@ -35,6 +36,7 @@ export function MonitorAppearanceSettings({ value, onChange, theme, pitchMode, p
   const t = useMessages('practice');
   const common = useMessages('common');
   const system = useMessages('system');
+  const displayHint = useId();
   const options = [
     { mode: 'app', label: t('pitchMonitor.followApp'), Icon: Monitor },
     { mode: 'dark', label: system('appearance.dark'), Icon: Moon },
@@ -63,8 +65,20 @@ export function MonitorAppearanceSettings({ value, onChange, theme, pitchMode, p
           <label>{t('pitchMonitor.traceColor')}<input type="color" value={value.trace}
             onChange={event => onChange({ ...value, trace: event.target.value })} /></label>
         </div>}
+        <fieldset className="pitch-monitor-layers" aria-describedby={displayHint}>
+          <legend>{t('pitchMonitor.display')}</legend>
+          <Switch className="pitch-monitor-beat-switch" isSelected={value.showPitchLine} isDisabled={!value.showSpectrum}
+            onChange={showPitchLine => onChange({ ...value, showPitchLine })}>
+            <span aria-hidden="true" />{t('pitchMonitor.pitchLine')}
+          </Switch>
+          <Switch className="pitch-monitor-beat-switch" isSelected={value.showSpectrum} isDisabled={!value.showPitchLine}
+            onChange={showSpectrum => onChange({ ...value, showSpectrum })}>
+            <span aria-hidden="true" />{t('pitchMonitor.spectrum')}
+          </Switch>
+          <small id={displayHint}>{t('pitchMonitor.keepLayer')}</small>
+        </fieldset>
         <PitchModeSelect className="pitch-monitor-mode" value={pitchMode}
-          disabled={pitchModeDisabled} onChange={onPitchModeChange} />
+          disabled={pitchModeDisabled || !value.showPitchLine} onChange={onPitchModeChange} />
       </Dialog>
     </Popover>
   </DialogTrigger>;

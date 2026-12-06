@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { AudioLines, Drum, Mic } from "lucide-react";
+import { AudioLines, Drum, Mic, Timer } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -48,6 +48,10 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
         <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
           <AudioLines size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("pitchMonitor.title")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
+          <Timer size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("metronome")}</strong>
         </Link></li>
       </ul>
     </main>

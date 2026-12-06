@@ -82,15 +82,21 @@ for (const [name, engine, viewport] of [
   await expect(rhythm).toHaveAttribute("href", primary + "/rhythm");
   const tools = page.locator(".workspace-tools");
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
+  const metronome = page.getByRole("link", { name: "节拍器", exact: true });
+  await expect(metronome).toHaveAttribute("href", primary + "/tools/metronome");
   const firstTool = await challenge.boundingBox();
-  const lastTool = await pitch.boundingBox();
-  expect((await rhythm.boundingBox()).y).toBe(firstTool.y);
-  expect(lastTool.y).toBeGreaterThan(firstTool.y);
-  expect(lastTool.x).toBe(firstTool.x);
+  const rhythmTool = await rhythm.boundingBox();
+  const pitchTool = await pitch.boundingBox();
+  const metronomeTool = await metronome.boundingBox();
+  expect(rhythmTool.y).toBe(firstTool.y);
+  expect(pitchTool.y).toBeGreaterThan(firstTool.y);
+  expect(pitchTool.x).toBe(firstTool.x);
+  expect(metronomeTool.y).toBe(pitchTool.y);
+  expect(metronomeTool.x).toBe(rhythmTool.x);
   if (tablet) {
     expect(await edges(tools)).toEqual(workspaceEdges);
-    expect(lastTool.width).toBe(firstTool.width);
-    expect(lastTool.height).toBeCloseTo(firstTool.height, 0);
+    expect(pitchTool.width).toBe(firstTool.width);
+    expect(pitchTool.height).toBeCloseTo(firstTool.height, 0);
   }
   const { y, height } = await tools.boundingBox();
   expect(Math.abs(y + height / 2 - (await navigation.boundingBox()).y / 2)).toBeLessThan(2);
@@ -128,8 +134,12 @@ for (const [name, engine, viewport] of [
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools?experience=1");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
   await expect(challenge).toHaveCount(0);
+  await expect(metronome).toHaveAttribute("href", "/choirs/visual-preview-choir/tools/metronome?experience=1");
   if (tablet) {
-    expect(await edges(pitch)).toEqual(workspaceEdges);
+    const pitchEdges = await edges(pitch);
+    const metronomeEdges = await edges(metronome);
+    expect({ left: pitchEdges.left, right: metronomeEdges.right }).toEqual(workspaceEdges);
+    expect(pitchEdges.right).toBeLessThan(metronomeEdges.left);
     await page.goto(app.origin + "/mine");
     await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();
     await expect(drive).toHaveCount(0);

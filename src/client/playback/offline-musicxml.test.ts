@@ -7,7 +7,7 @@ import { clearLocalFiles } from '../offline/local-files';
 import { captureAttachmentDirectoryWrite } from '../score-library/attachments/attachment-directory';
 import { beginLogout } from '../auth/logout-fence';
 import { clearPrivateLocalDataAfterLogout } from '../auth/logout-local-data';
-import { captureMusicXmlAccess, readStoredMusicXml, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
+import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
 import { resetNavigation } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
@@ -90,7 +90,7 @@ it('separates raw local-byte integrity from the full offline eligibility check',
  await (await captureMusicXmlAccess(source,signal())).save(bytes);
  vi.mocked(offlinePlayerAssetsReady).mockResolvedValue(false);
  const access=await captureMusicXmlAccess(source,signal());
- expect(await readStoredMusicXml(access)).toEqual(bytes);
+ expect(await access.read()).toEqual(bytes);
  expect(await readOfflineMusicXml(source)).toBeNull();
 });
 it.each(['cleanup','denial','owner'])('rejects an original whose asynchronous Blob read completes after %s', async change => {
@@ -98,7 +98,7 @@ it.each(['cleanup','denial','owner'])('rejects an original whose asynchronous Bl
  const access=await captureMusicXmlAccess(source,signal());
  let complete!: (value:ArrayBuffer) => void;
  const arrayBuffer=vi.spyOn(NodeBlob.prototype,'arrayBuffer').mockImplementationOnce(()=>new Promise(done=>{complete=done;}));
- const pending=readStoredMusicXml(access);
+ const pending=access.read();
  await vi.waitFor(()=>expect(arrayBuffer).toHaveBeenCalledOnce());
  if(change==='cleanup') await clearLocalFiles({ownerKey:'user:one' as never});
  else if(change==='denial') await revokeOfflineMusicXml(source);
@@ -111,7 +111,7 @@ it('keeps the original for online reuse even if public offline asset preparation
  const { save } = await captureMusicXmlAccess(source,signal());
  vi.mocked(prepareOfflinePlayerAssets).mockRejectedValueOnce(new Error('public_assets_unavailable'));
  await expect(prepareOfflineMusicXml(source,()=>save(bytes),signal())).rejects.toThrow('public_assets_unavailable');
- expect(await readStoredMusicXml(await captureMusicXmlAccess(source,signal()))).toEqual(bytes);
+ expect(await (await captureMusicXmlAccess(source,signal())).read()).toEqual(bytes);
 });
 it('background cancellation blocks a late raw write independently of the opening lifetime',async()=>{
  const access=await captureMusicXmlAccess(source,signal());

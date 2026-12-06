@@ -4,7 +4,7 @@ import test from 'node:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(`comparison keeps independent PDF and XML viewports (${engine})`, { timeout: 180000 }, async t => {
   const realPdf = process.env.COMPARE_PDF;
@@ -14,9 +14,9 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
   await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
-  await context.request.post(fixture.origin + '/api/auth/sign-in/email', { headers: { origin: fixture.origin }, data: { email: fixture.accounts[0].email, password: fixture.accounts[0].password } });
-  const bytes = process.env.COMPARE_XML ? await readFile(process.env.COMPARE_XML) : musicXmlFixture(128), id = crypto.randomUUID();
-  assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${id}/file?name=compare.xml&size=${bytes.length}`, { data: bytes, headers: { 'content-length': String(bytes.length) } })).status(), 201);
+  await signInPracticeFixture(fixture, context.request);
+  const bytes = process.env.COMPARE_XML ? await readFile(process.env.COMPARE_XML) : musicXmlFixture(128);
+  await seedPracticeMusicXml(fixture, context.request, 'compare.xml', bytes);
   const page = await context.newPage(), errors = [];
   page.on('pageerror', error => errors.push(error.stack ?? error.message));
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);

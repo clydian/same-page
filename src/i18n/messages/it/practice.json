@@ -1,4 +1,44 @@
 {
+  "standaloneMetronome": {
+    "playback": "Riproduzione del metronomo",
+    "start": "Avvia",
+    "stop": "Ferma",
+    "slower": "Rallenta di {amount} BPM",
+    "faster": "Accelera di {amount} BPM",
+    "bpmUnit": "BPM · {unit}",
+    "audioError": "Impossibile riprodurre il clic. Premi di nuovo Avvia.",
+    "meter": "Indicazione di tempo",
+    "custom": "Indicazione personalizzata",
+    "customShort": "Personalizza",
+    "numerator": "Numeratore",
+    "denominator": "Denominatore",
+    "grouping": "Raggruppamento",
+    "applyMeter": "Applica indicazione",
+    "subdivision": "Suddivisione",
+    "subdivisions": {
+      "off": "Disattivata",
+      "binary": "Binaria",
+      "triplet": "Terzine",
+      "compound": "Tre per battito",
+      "written": "Note scritte"
+    },
+    "units": {
+      "half": "minima",
+      "quarter": "semiminima",
+      "eighth": "croma",
+      "sixteenth": "semicroma",
+      "dottedQuarter": "semiminima puntata",
+      "dottedEighth": "croma puntata"
+    },
+    "tapTitle": "Misura il tempo",
+    "exitTapTempo": "Esci dalla misurazione",
+    "tap": "Tocca",
+    "latestTempo": "Ultimo tempo",
+    "stableTempo": "Tempo stabile",
+    "applyTempo": "Usa questo tempo",
+    "tapBpm": "{bpm} BPM",
+    "tempoChart": "Ultimi tempi misurati in BPM, dal meno recente: {readings}"
+  },
   "practiceScores": "Partiture di prova",
   "offlineAvailable": "Qui puoi aprire le partiture già preparate per l’uso offline.",
   "listUnavailable": "Le partiture di prova non sono disponibili al momento.",
@@ -256,6 +296,12 @@
   "pitchMonitor": {
     "title": "Monitor di intonazione",
     "hold": "Blocca",
+    "display": "Visualizzazione",
+    "pitchLine": "Linea dell’intonazione",
+    "spectrum": "Spettro",
+    "keepLayer": "Mantieni visibile almeno un livello.",
+    "spectrumGraph": "Spettrogramma in tempo reale",
+    "combinedGraph": "Intonazione e spettro in tempo reale",
     "graph": "Andamento dell’intonazione in tempo reale",
     "key": "Tonalità",
     "major": "Maggiore",
@@ -298,6 +344,20 @@
     "shiftLater": "Dopo",
     "milliseconds": "{ms} ms",
     "noteBeats": "{beats} battiti",
+    "badges": {
+      "near": {
+        "title": "95% di precisione",
+        "description": "I tocchi a tempo sono almeno il 95% del totale degli obiettivi e dei tocchi in più."
+      },
+      "all": {
+        "title": "Tutto a tempo",
+        "description": "Hai toccato ogni obiettivo a tempo, senza tocchi in più."
+      },
+      "perfect": {
+        "title": "Punteggio perfetto",
+        "description": "Punteggio pieno per ogni obiettivo, senza tocchi in più. Persino il metronomo prende appunti."
+      }
+    },
     "boardRules": "La classifica conserva il tuo miglior punteggio per questa versione e voce alla velocità originale, con il metronomo attivo e le altre voci disattivate. La classifica usa l’allineamento automatico o la compensazione fissa. Gli spostamenti manuali valgono solo per il riepilogo.",
     "track": "Cronologia di partitura e tocchi",
     "scoreLane": "Partitura",

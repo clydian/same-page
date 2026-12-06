@@ -29,7 +29,7 @@ try {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   const installMs = performance.now() - start;
   // Wait for the resolved route, not its transient 关于与更新 loading heading.
-  await page.reload(); await page.getByRole('heading', { name: '关于合谱', exact: true }).waitFor();
+  await page.reload(); await page.getByRole('heading', { name: '应用版本', exact: true }).waitFor();
   const session = await context.newCDPSession(page);
   await session.send('ServiceWorker.enable');
   await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });

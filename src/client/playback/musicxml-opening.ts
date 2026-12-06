@@ -5,7 +5,7 @@ import { resolveMusicXmlSource, MUSICXML_READ_TIMEOUT_MS, type MusicXmlReadProgr
 import { musicXmlLoadingTracker } from './musicxml-loading';
 import { playbackStore, stopPlayback, type PlaybackSource } from './playback-store';
 import { readAttachment } from '../score-library/attachments/api';
-import { SettingsRequestError } from '../settings/settings-request';
+import { isSettingsReadDenied } from '../settings/settings-request';
 import { holdUpdate } from '../updates/update-safety';
 import { onDriveChange } from '../settings/navigation-events';
 import { prepareOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
@@ -38,7 +38,6 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
   };
   window.addEventListener('focus', focus);
   document.addEventListener('play', pauseForAudio, true);
-  const denied = (reason: unknown) => reason instanceof SettingsRequestError && [401, 403, 404].includes(reason.status);
   const revoke = () => {
     if (disposed || playbackStore.getSnapshot() !== source) return;
     clearPlaybackPreparation(source);
@@ -75,7 +74,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
     verifyAuthority = () => {
       // Focus is a fresh authority check, never a cached opening permission.
       void readAttachment(source.choirId, source.score.id, source.attachment.id, authorityAbort.signal).catch(reason => {
-        if (active && !authorityAbort.signal.aborted && denied(reason)) revoke();
+        if (active && !authorityAbort.signal.aborted && isSettingsReadDenied(reason)) revoke();
       });
     };
     stopAttempt = () => {
@@ -89,9 +88,9 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
       if (!active) return;
       clearTimeout(timeout);
       loading.source(resolved.tier); loading.stage('raw-ready');
-      publish({ offlineStatus: resolved.tier === 'offline' ? 'ready' : resolved.canSaveAutomatically && resolved.save ? 'preparing' : 'failed' });
+      publish({ offlineStatus: resolved.tier === 'offline' ? 'ready' : resolved.retainPreparation ? 'preparing' : 'failed' });
       if (resolved.tier === 'offline') loading.stage('offline-ready');
-      else if (!resolved.canSaveAutomatically) loading.stage('offline-retry-required');
+      else if (!resolved.retainPreparation) loading.stage('offline-retry-required');
       const prepareOffline = () => {
         const save = resolved.save;
         if (!active || abort.signal.aborted || !save) return;
@@ -105,7 +104,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
           publish({ offlineStatus: 'ready' }); loading.stage('offline-ready');
         }).catch(reason => {
           if (!active || signal.aborted) return;
-          if (denied(reason)) { revoke(); return; }
+          if (isSettingsReadDenied(reason)) { revoke(); return; }
           publish({ offlineStatus: 'failed' });
         });
       };
@@ -118,7 +117,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
         if (!active || abort.signal.aborted) return;
         const status = player?.getSnapshot().status;
         if (status === 'error') { loading.end('error'); stopOffline(); }
-        else if (firstSystem && status === 'ready' && !automaticStarted && resolved.canSaveAutomatically) {
+        else if (firstSystem && status === 'ready' && !automaticStarted && resolved.retainPreparation) {
           automaticStarted = true; prepareOffline();
         }
       };
@@ -126,12 +125,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
         scrollElement: viewport, prepared: resolved.prepared,
         onLoadingStage: stage => { if (active) loading.stage(stage); },
         onFirstReadableSystem: () => { firstSystem = true; frontReady(); },
-        onPrepared: prepared => {
-          if (abort.signal.aborted || !resolved.assertCurrent) return;
-          void resolved.assertCurrent().then(() => {
-            if (active && !abort.signal.aborted) lease.save(resolved.bytes, prepared, resolved.cacheIdentity);
-          }).catch(() => undefined);
-        },
+        onPrepared: resolved.retainPreparation,
       });
       unsubscribe = player.subscribe(frontReady);
       publish({ session: player });
@@ -140,7 +134,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
       clearTimeout(timeout);
       if (!active || abort.signal.aborted) return;
       loading.end('error');
-      if (denied(reason)) { revoke(); return; }
+      if (isSettingsReadDenied(reason)) { revoke(); return; }
       const error = reason instanceof PracticeOpeningError ? reason : new PracticeOpeningError("readFailure");
       publish({ error: reason instanceof Error ? reason.message : error.message, errorCode: error.code });
     });
