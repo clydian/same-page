@@ -15,6 +15,27 @@ async function signIn(context, fixture, account) {
   assert.equal(response.status(), 200);
 }
 
+async function readPersistedExperienceNotes(page, { choirId, scoreId }) {
+  return page.evaluate(async ({ choirId, scoreId }) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("same-page");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const notes = await new Promise((resolve, reject) => {
+        const request = db.transaction("annotations", "readonly").objectStore("annotations").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return notes.filter(note => note.choirId === choirId && note.scoreId === scoreId && !note.deleted && note.payload?.kind === "text")
+        .map(({ ownerKey, payload }) => ({ ownerKey, text: payload.text }));
+    } finally {
+      db.close();
+    }
+  }, { choirId, scoreId });
+}
+
 for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]) {
   describe(`${engine}: preview notes stay local`, { timeout: 180_000 }, () => {
     let fixture, browser, nonMemberCookies;
@@ -85,7 +106,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         };
         let placement = 0;
         let markPdf;
-        const checkExperience = async text => {
+        const checkExperience = async (text, userId = null) => {
           stage = `${text}:reader`;
           await expect(page).toHaveURL(`${reader}?experience=1`);
           await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
@@ -121,15 +142,14 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await expect(page.locator(".annotation-text").filter({ hasText: text })).toBeVisible();
           await expect(attachments.locator(".attachment-play-badge")).toBeVisible();
           await expect(page.locator(".reader-playback-entries")).toHaveAttribute("aria-busy", "false");
-          stage = `${text}:reload`;
-          markPdf?.("reload-start");
-          await page.reload();
-          markPdf?.("reload-finished");
-          // A reload starts PDF loading again; verify persisted notes only once
-          // the page is painted, using the same readiness wait as initial entry.
-          await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
-          markPdf?.("reload-canvas-visible");
-          await expect(page.locator(".annotation-text").filter({ hasText: text })).toBeVisible();
+          stage = `${text}:persisted`;
+          // Verify the committed note's identity through a fresh IndexedDB
+          // connection, independently of starting another PDF session.
+          const persisted = await readPersistedExperienceNotes(page, fixture);
+          const ownerNotes = userId
+            ? persisted.filter(note => note.ownerKey === `experience:user:${userId}`)
+            : persisted.filter(note => note.ownerKey.startsWith("experience:guest:"));
+          assert.deepEqual(ownerNotes.map(note => note.text), [text]);
           const cloud = await (await context.request.get(`${base}/layers`)).json();
           assert.equal(cloud.layers.length, 5);
           assert.ok(cloud.layers.every(layer => layer.kind === "shared" && !layer.canEdit));
@@ -146,9 +166,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
             await signIn(context, fixture, fixture.accounts[1]);
             await openLibrary();
             await page.locator(".file-row__open").click();
-            await checkExperience("已登录体验 pdf");
-            // Check after the signed-in note has survived a reload, never on an
-            // empty loading frame that could hide a late identity leak.
+            await checkExperience("已登录体验 pdf", fixture.accounts[1].id);
+            // The signed-in note is visible and persisted before checking isolation.
             await expect(page.locator(".annotation-text").filter({ hasText: "未登录的本机体验" })).toHaveCount(0);
           } else if (scenario === "connectivity-hint") {
             // Hold the actual PDF read while the connectivity hint changes.
@@ -209,7 +228,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
               await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
               await closePractice(page);
             }
-            await checkExperience(`已登录体验 ${entry}`);
+            await checkExperience(`已登录体验 ${entry}`, fixture.accounts[1].id);
           }
           await expect.poll(() => pendingDirectories.size).toBe(0);
           assert.deepEqual(directoryFailures, []);

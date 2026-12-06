@@ -34,6 +34,18 @@ it("retains guest notes across reopening and layer refresh, never queues or push
   await expect(clearGuestNotes(workspace)).rejects.toThrow();
   const account = await resolveLocalWorkspace({ authenticatedUserId: "member", choirId: "public", scoreId: "score" });
   expect((await readScoreAnnotationState(account)).annotations).toHaveLength(0);
+  const experienceOptions = { authenticatedUserId: "member", experience: true, choirId: "public", scoreId: "score" };
+  const signedInExperience = await resolveLocalWorkspace(experienceOptions);
+  expect((await readScoreAnnotationState(signedInExperience)).annotations).toEqual([]);
+  await cacheAnnotationLayers(signedInExperience, []);
+  const signedInNote = { ...note, id: crypto.randomUUID(), payload: { ...note.payload, text: "登录后的体验" } };
+  await saveAnnotationDraft(signedInExperience, signedInNote);
+  localDatabase.close();
+  await localDatabase.open();
+  const reopened = await resolveLocalWorkspace(experienceOptions);
+  const signedInState = await readScoreAnnotationState(reopened);
+  expect(signedInState.annotations.map(annotation => annotation.payload)).toEqual([{ ...signedInNote.payload, textAlign: "center" }]);
+  expect(signedInState.pendingCount).toBe(0);
 });
 it("clears only the current score's experience notes", async () => {
   const options = { authenticatedUserId: null, experience: true, choirId: "public", scoreId: "score" };
