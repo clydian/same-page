@@ -46,7 +46,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.goto(`${app.origin}/choirs/visual-choir`);
     await expect(page.locator(".file-row")).toHaveCount(30);
     const search = await page.getByRole("searchbox").boundingBox(), sort = await page.getByRole("button", { name: /^按.*排序/ }).boundingBox();
-    assert.ok(Math.abs(search.y - sort.y) < 8 && search.x + search.width <= sort.x);
+    assert.ok(Math.abs(search.y - sort.y) < 8 && sort.x + sort.width <= search.x);
     const first = await page.locator(".file-row__name").first().innerText();
     await page.getByRole("button", { name: /^按.*排序/ }).click();
     await page.getByRole("dialog", { name: "乐谱排序" }).getByText("降序（Z → A）", { exact: true }).click();
