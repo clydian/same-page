@@ -88,6 +88,17 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingGoBeta": {
+    "title": "Go-Zahlungstest in der Live-Umgebung",
+    "notice": "Für das erste Jahr muss der Gesamtbetrag null sein. Prüfe den Betrag und aktualisiere danach die Speicherplatznutzung.",
+    "checkout": "Test-Checkout mit Nullbetrag öffnen",
+    "applied": "Go ist aktiv. Storniere die nächste Verlängerung in Paddle und überprüfe sie dann hier.",
+    "pending": "Die Transaktion wird geprüft. Aktualisiere die Nutzung, um den Status zu sehen.",
+    "verifyRenewal": "Stornierung der Verlängerung prüfen",
+    "canceled": "Paddle hat bestätigt, dass sich dieses Abo nicht verlängert.",
+    "stillRenews": "Paddle hat die Stornierung noch nicht bestätigt. Prüfe das Abo.",
+    "error": "Die Aktion konnte nicht abgeschlossen werden. Aktualisiere die Nutzung und versuche es erneut."
+  },
   "billingSandbox": {
     "title": "Upgrade in der Paddle-Sandbox",
     "notice": "Hier kannst du den Bezahlvorgang ohne echte Abbuchung testen. Aktualisiere danach die Ablagenutzung.",

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
 import { resolveContextPrincipal } from "../auth/context-principal";
+import { liveGoStatus } from "../billing/live-go-routes";
 import { sandboxUpgradeStatus } from "../billing/sandbox-routes";
 import type { AppEnvironment } from "../env";
 import { readPermissionMember, requireDriveOwner } from "../permissions/access";
@@ -39,7 +40,10 @@ trialRoutes.get("/choirs/:choirId/usage", async context => {
     (SELECT count(*) FROM memberships WHERE choir_id = c.id AND status = 'active') AS memberCount
     FROM choirs c WHERE id = ? AND purged_at IS NULL`).bind(choirId).first();
   const sandboxUpgrade = member.isOwner ? await sandboxUpgradeStatus(context.env, choirId, member.id) : undefined;
-  return context.json(sandboxUpgrade ? { ...usage, sandboxUpgrade } : usage);
+  const liveGoBeta = member.isOwner && member.userId
+    ? await liveGoStatus(context.env, context.req.url, choirId, member.id, member.userId) : undefined;
+  if (liveGoBeta) context.header("Cache-Control", "private, no-store");
+  return context.json({ ...usage, sandboxUpgrade, liveGoBeta });
 });
 
 trialRoutes.post("/choirs/:choirId/purge", async context => {

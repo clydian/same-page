@@ -13,3 +13,5 @@ export const sandboxUpgradeSchema = z.object({
   selected: z.enum(drivePaidPlanIds).optional(),
   offers: z.array(z.enum(drivePaidPlanIds)),
 });
+
+export const liveGoBetaSchema = z.enum(["eligible", "creating", "ready", "active", "review"]);

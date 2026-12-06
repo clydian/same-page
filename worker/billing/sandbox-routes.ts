@@ -6,7 +6,8 @@ import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment, Env } from "../env";
 import { requireDriveOwner } from "../permissions/access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
-import { completedSandboxTransaction, createSandboxTransaction, matchesSandboxPrice, paddleEvent, paddleSandboxSettings, verifyPaddleSignature } from "./paddle-sandbox";
+import { completedSandboxTransaction, createSandboxTransaction, matchesSandboxPrice, paddleEvent, paddleSandboxSettings } from "./paddle-sandbox";
+import { verifyPaddleSignature } from "./paddle-signature";
 
 export const paddleSandboxRoutes = new Hono<AppEnvironment>();
 const selection = z.object({ plan: z.enum(drivePaidPlanIds) }).strict();

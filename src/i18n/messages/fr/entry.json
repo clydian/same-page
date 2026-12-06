@@ -88,6 +88,17 @@
     "gigabytes": "{amount, number} Go",
     "count": "{amount, number}"
   },
+  "billingGoBeta": {
+    "title": "Test de paiement Go en production",
+    "notice": "Le total de la première année doit être nul. Vérifiez le montant, puis actualisez l’utilisation du disque après le paiement.",
+    "checkout": "Ouvrir le paiement de test à zéro",
+    "applied": "Go est actif. Annulez le prochain renouvellement dans Paddle, puis revenez ici pour le vérifier.",
+    "pending": "La transaction est en cours de vérification. Actualisez l’utilisation pour consulter son état.",
+    "verifyRenewal": "Vérifier l’annulation du renouvellement",
+    "canceled": "Paddle a confirmé que cet abonnement ne sera pas renouvelé.",
+    "stillRenews": "Paddle n’a pas confirmé l’annulation. Vérifiez l’abonnement.",
+    "error": "Impossible de terminer cette action. Actualisez l’utilisation et réessayez."
+  },
   "billingSandbox": {
     "title": "Mise à niveau dans le bac à sable Paddle",
     "notice": "Testez le paiement sans débit réel. Actualisez ensuite les données d’utilisation de l’espace.",

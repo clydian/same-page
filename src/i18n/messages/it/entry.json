@@ -88,6 +88,17 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingGoBeta": {
+    "title": "Test di pagamento Go in produzione",
+    "notice": "Il totale del primo anno deve essere zero. Controlla l’importo e aggiorna l’utilizzo del drive dopo il pagamento.",
+    "checkout": "Apri il pagamento di prova a importo zero",
+    "applied": "Go è attivo. Annulla il prossimo rinnovo in Paddle, poi torna qui per verificarlo.",
+    "pending": "La transazione è in attesa di verifica. Aggiorna l’utilizzo del drive per controllare lo stato.",
+    "verifyRenewal": "Verifica l’annullamento del rinnovo",
+    "canceled": "Paddle ha confermato che questo abbonamento non verrà rinnovato.",
+    "stillRenews": "Paddle non ha ancora confermato l’annullamento. Controlla l’abbonamento.",
+    "error": "Impossibile completare l’operazione. Aggiorna l’utilizzo del drive e riprova."
+  },
   "billingSandbox": {
     "title": "Upgrade nella sandbox di Paddle",
     "notice": "Prova il pagamento senza addebiti reali. Poi aggiorna i dati di utilizzo del drive.",

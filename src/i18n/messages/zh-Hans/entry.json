@@ -88,6 +88,17 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingGoBeta": {
+    "title": "Go 正式环境验收",
+    "notice": "首年结账总额应为零。请核对金额，完成后刷新云盘用量。",
+    "checkout": "打开零元验收结账",
+    "applied": "Go 已开通。请在 Paddle 取消下一期续费，再回来核对。",
+    "pending": "正在等待交易核对。请刷新用量查看状态。",
+    "verifyRenewal": "核对是否取消续费",
+    "canceled": "Paddle 已确认该订阅不会续费。",
+    "stillRenews": "Paddle 尚未确认取消续费。请检查订阅。",
+    "error": "未能完成操作。请刷新用量后再试。"
+  },
   "billingSandbox": {
     "title": "Paddle 沙盒升级",
     "notice": "仅测试结账，无真实扣款。完成后可刷新查看云盘用量。",
