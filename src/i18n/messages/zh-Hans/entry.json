@@ -88,6 +88,15 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Paddle 沙盒升级",
+    "notice": "仅测试结账，无真实扣款。完成后可刷新查看云盘用量。",
+    "checkout": "测试 {plan} · {price}／年",
+    "applied": "云盘已应用沙盒升级。",
+    "review": "该升级正在处理或等待核对。请刷新查看状态。",
+    "error": "无法打开沙盒结账。请刷新后重试。",
+    "annualPrice": "{price}／年"
+  },
   "purge": {
     "refreshFailed": "已彻底删除，但刷新失败。请关闭后重新读取，不必再次删除。",
     "unconfirmed": "未能确认删除结果，请关闭并刷新后核对。不要重复操作。",
@@ -168,13 +177,17 @@
     "camera": "邀请卡扫描画面"
   },
   "usage": {
-    "trial": "免费体验版",
     "title": "云盘用量",
+    "currentPlan": "当前方案",
+    "configured": "独立配置",
+    "sandboxPlan": "{plan}（沙盒）",
+    "storage": "存储空间",
+    "scores": "当前乐谱",
+    "members": "成员",
     "error": "暂时无法读取用量。",
     "working": "正在读取用量…",
-    "trash": "回收站和待确认的 PDF 也占用空间。拥有者可在回收站中彻底删除不需要的内容。",
-    "refresh": "刷新用量",
-    "details": "乐谱 {scores} · 空间 {used} / {limit} · 成员 {members}"
+    "trash": "回收站和待确认的 PDF 也占用空间。",
+    "refresh": "刷新用量"
   },
   "feature": {
     "shared": {

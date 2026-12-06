@@ -91,6 +91,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       if (pathname.endsWith("/management")) return route.fulfill({ json: { isMember: true, name: "排练云盘", guestAdmissionMode: "invite", capabilities, layers: [{ slot: "S", name: "Soprano", active: 1 }] } });
       if (pathname.endsWith("/memberships")) return route.fulfill({ json: { actorId: "member", capabilities, memberships: [{ id: "owner", displayName: "小林", isOwner: 1, status: "active", revision: 0, operations: empty, management: empty }, { id: "member", displayName: "小花", isOwner: 0, status: "active", revision: 0, operations: { operations: [], sharedLayers: ["S"] }, management: empty }] } });
       if (pathname.endsWith("/permission-layers")) return route.fulfill({ json: { layers: [{ slot: "S", name: "Soprano" }] } });
+      if (pathname.endsWith("/usage")) return route.fulfill({ json: {
+        plan: "free", usedBytes: 0, limitBytes: 50 * 1024 ** 2,
+        scoreCount: 0, scoreLimit: 10, memberCount: 2, memberLimit: 5,
+        sandboxUpgrade: { state: "eligible", offers: ["go", "plus", "pro"] },
+      } });
       const result = fixture.resolve({ pathname, method: request.method(), identity: "admin", cookie: "" });
       return route.fulfill({ status: result.status, contentType: result.contentType, body: result.body });
     });
@@ -110,5 +115,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await expect(page.getByText("操作权限：Soprano")).toHaveCount(0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: `artifacts/visual-report/permissions-member-${name}.png`, fullPage: true });
+    await page.goto(`${app.origin}/choirs/choir-1/settings/info`);
+    const usage = page.getByRole("region", { name: "云盘用量" });
+    await expect(usage.getByText("Free", { exact: true })).toBeVisible();
+    await expect(usage.getByText("2 / 5", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Paddle 沙盒升级" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "彻底删除云盘", exact: true })).toHaveCount(0);
   });
 }

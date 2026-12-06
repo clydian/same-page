@@ -88,6 +88,15 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Paddle 沙盒升級",
+    "notice": "僅供測試結帳，無實際扣款。完成後可重新整理以查看雲端硬碟用量。",
+    "checkout": "測試 {plan} · {price}／年",
+    "applied": "雲端硬碟已套用沙盒升級。",
+    "review": "升級正在處理或等待核對。請重新整理以查看狀態。",
+    "error": "無法開啟沙盒結帳。請重新整理後再試。",
+    "annualPrice": "{price}／年"
+  },
   "purge": {
     "refreshFailed": "內容已永久刪除，但無法重新整理清單。請關閉後重新載入，無須再次刪除。",
     "unconfirmed": "無法確認刪除是否完成。請先關閉視窗並重新整理清單以確認結果，請勿重複刪除。",
@@ -168,13 +177,17 @@
     "camera": "邀請卡掃描畫面"
   },
   "usage": {
-    "trial": "免費體驗版",
     "title": "雲端硬碟用量",
+    "currentPlan": "目前方案",
+    "configured": "個別設定",
+    "sandboxPlan": "{plan}（沙盒）",
+    "storage": "儲存空間",
+    "scores": "目前樂譜",
+    "members": "成員",
     "error": "暫時無法讀取用量。",
     "working": "正在讀取用量…",
-    "trash": "回收站和待確認的 PDF 也佔空間。擁有者可在回收站中徹底刪除不需要的內容。",
-    "refresh": "重新整理用量",
-    "details": "樂譜 {scores} · 空間 {used} / {limit} · 成員 {members}"
+    "trash": "回收站和待確認的 PDF 也占用空間。",
+    "refresh": "重新整理用量"
   },
   "feature": {
     "shared": {

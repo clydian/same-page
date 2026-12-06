@@ -88,6 +88,15 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Upgrade in der Paddle-Sandbox",
+    "notice": "Hier kannst du den Bezahlvorgang ohne echte Abbuchung testen. Aktualisiere danach die Ablagenutzung.",
+    "checkout": "{plan} testen · {price}/Jahr",
+    "applied": "Das Sandbox-Upgrade ist aktiv.",
+    "review": "Das Upgrade wird verarbeitet oder muss geprüft werden. Aktualisiere die Anzeige.",
+    "error": "Der Sandbox-Bezahlvorgang konnte nicht geöffnet werden. Aktualisiere die Anzeige und versuche es erneut.",
+    "annualPrice": "{price}/Jahr"
+  },
   "purge": {
     "refreshFailed": "Der Inhalt wurde endgültig gelöscht, aber die Liste konnte nicht aktualisiert werden. Schließe diesen Dialog und lade die Liste neu. Du musst nichts erneut löschen.",
     "unconfirmed": "Das Löschen konnte nicht bestätigt werden. Schließe diesen Dialog und lade die Liste neu, um das Ergebnis zu prüfen. Wiederhole den Löschvorgang nicht.",
@@ -168,13 +177,17 @@
     "camera": "Bildschirm zum Scannen der Einladungskarte"
   },
   "usage": {
-    "trial": "Kostenlose Testversion",
     "title": "Ablagenutzung",
+    "currentPlan": "Aktueller Tarif",
+    "configured": "Individuelle Limits",
+    "sandboxPlan": "{plan} (Sandbox)",
+    "storage": "Speicher",
+    "scores": "Aktuelle Partituren",
+    "members": "Mitglieder",
     "error": "Die Nutzung kann derzeit nicht gelesen werden.",
     "working": "Nutzung lesen...",
-    "trash": "Auch der Papierkorb und ausstehende PDFs belegen Platz. Der Eigentümer kann unerwünschte Inhalte im Papierkorb vollständig löschen.",
-    "refresh": "Nutzung aktualisieren",
-    "details": "Partituren {scores} · Speicher {used} / {limit} · Mitglieder {members}"
+    "trash": "Papierkorbinhalte und ausstehende PDFs belegen Speicher.",
+    "refresh": "Nutzung aktualisieren"
   },
   "feature": {
     "shared": {

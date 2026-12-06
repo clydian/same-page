@@ -88,6 +88,15 @@
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
   },
+  "billingSandbox": {
+    "title": "Mejora en el entorno de pruebas de Paddle",
+    "notice": "Prueba el pago sin cargos reales. Después, actualiza el uso de la unidad.",
+    "checkout": "Probar {plan} · {price}/año",
+    "applied": "La mejora de prueba está activa.",
+    "review": "La mejora se está procesando o requiere revisión. Actualiza para consultar su estado.",
+    "error": "No se pudo abrir el pago de prueba. Actualiza e inténtalo de nuevo.",
+    "annualPrice": "{price}/año"
+  },
   "purge": {
     "refreshFailed": "El contenido se eliminó de forma permanente, pero la lista no se pudo actualizar. Cierra esta ventana y vuelve a cargar la lista. No hace falta repetir la eliminación.",
     "unconfirmed": "No se pudo confirmar la eliminación. Cierra esta ventana y actualiza la lista para comprobar el resultado. No repitas la eliminación.",
@@ -168,13 +177,17 @@
     "camera": "Pantalla de escaneo de tarjetas de invitación"
   },
   "usage": {
-    "trial": "Versión de prueba gratuita",
     "title": "Uso de la unidad",
+    "currentPlan": "Plan actual",
+    "configured": "Límites personalizados",
+    "sandboxPlan": "{plan} (pruebas)",
+    "storage": "Almacenamiento",
+    "scores": "Partituras actuales",
+    "members": "Miembros",
     "error": "El uso no se puede leer en este momento.",
     "working": "Uso de lectura...",
-    "trash": "La Papelera de reciclaje y los PDF pendientes también ocupan espacio. El propietario puede eliminar por completo el contenido no deseado de la Papelera de reciclaje.",
-    "refresh": "Actualizar uso",
-    "details": "Partituras {scores} · Espacio {used} / {limit} · Miembros {members}"
+    "trash": "La papelera y los PDF pendientes ocupan espacio.",
+    "refresh": "Actualizar uso"
   },
   "feature": {
     "shared": {
