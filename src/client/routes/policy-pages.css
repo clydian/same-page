@@ -45,6 +45,9 @@
 .pricing-table tbody th { font-weight: 550; }
 .pricing-table tbody td { white-space: nowrap; }
 .pricing-plan-name { font-size: clamp(1rem, 2.65vw, 1.3rem); font-weight: 720; color: var(--ink); }
+.pricing-table td.pricing-country-price { white-space: normal; }
+.pricing-country-price > span { display: block; }
+.pricing-country-price > span + span { margin-top: .25rem; }
 .pricing-table td.pricing-score-count { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .pricing-check { display: block; margin-inline: auto; color: var(--brand); }
 

@@ -30,6 +30,8 @@ type Account = {
   currency_code: string;
   unit_amount: string;
   tax_mode: LiveOffer["taxMode"];
+  pricing_model: LiveOffer["pricingModel"] | null;
+  settled_currency_code: string | null;
   checkout_transaction_id: string | null;
   subscription_id: string | null;
   customer_id: string | null;
@@ -40,7 +42,14 @@ type Account = {
 };
 
 function offerFor(account: Account): LiveOffer {
-  return { priceId: account.price_id, currency: account.currency_code, amount: account.unit_amount, taxMode: account.tax_mode };
+  return {
+    priceId: account.price_id, currency: account.currency_code, amount: account.unit_amount,
+    taxMode: account.tax_mode, pricingModel: account.pricing_model ?? undefined,
+  };
+}
+
+function visibleOffer(plan: Plan, { currency, amount, taxMode, pricingModel }: LiveOffer) {
+  return { plan, currency, amount, taxMode, pricingModel };
 }
 
 function driveAccount(db: D1Database, drive: string) {
@@ -68,7 +77,7 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
       status: row.phase === "ready" && ownsBilling ? "ready" as const : "processing" as const,
       canManage: false,
       offers: row.phase === "ready" && ownsBilling
-        ? [{ plan: row.plan_key, currency: offer.currency, amount: offer.amount, taxMode: offer.taxMode }] : [],
+        ? [visibleOffer(row.plan_key, offer)] : [],
     };
   }
   if (!actor.isOwner) return undefined;
@@ -81,7 +90,7 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
     const limits = drivePaidPlans[plan];
     return offer && (quota.storage_limit_bytes < limits.storageGb * 1024 ** 3 || quota.score_limit !== null ||
       (quota.member_limit !== null && quota.member_limit < limits.members))
-      ? [{ plan, currency: offer.currency, amount: offer.amount, taxMode: offer.taxMode }] : [];
+      ? [visibleOffer(plan, offer)] : [];
   });
   return offers.length > 0 ? { status: "available" as const, canManage: false, offers } : undefined;
 }
@@ -111,8 +120,14 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
   if (account) {
     if (account.owner_membership_id !== owner.id || account.phase !== "ready" ||
       account.plan_key !== plan || !account.checkout_transaction_id) return context.json({ error: "checkout_in_progress" }, 409);
-    const existing = await readLiveCheckout(settings, account.checkout_transaction_id).catch(() => null);
-    const available = existing && matchesCheckout(existing, offerFor(account), account.id, account.checkout_transaction_id) &&
+    const offer = offerFor(account);
+    const existing = await readLiveCheckout(settings, account.checkout_transaction_id, offer).catch(() => null);
+    const scopedCheckout = existing && matchesCheckout(existing, offer, account.id, account.checkout_transaction_id);
+    if (existing && offer.pricingModel && !scopedCheckout) {
+      await closeMismatchedRegionalCheckout(DB, settings, account, existing).catch(() => undefined);
+    }
+    const catalogMatches = !offer.pricingModel || scopedCheckout && await livePriceMatches(settings, offer).catch(() => false);
+    const available = scopedCheckout && catalogMatches &&
       await DB.prepare(`SELECT 1 FROM paddle_live_subscriptions s WHERE id = ? AND phase = 'ready' AND ${currentOwner}`).bind(account.id).first();
     return available
       ? context.json({ transactionId: account.checkout_transaction_id, clientToken: settings.clientToken })
@@ -127,13 +142,13 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
   const members = drivePaidPlans[plan].members;
   const inserted = await DB.prepare(`INSERT INTO paddle_live_subscriptions
     (id, drive_id, owner_membership_id, owner_user_id, plan_key, price_id, currency_code, unit_amount, tax_mode,
-     storage_bytes, member_limit, phase, created_at)
-    SELECT ?, c.id, m.id, m.user_id, ?, ?, ?, ?, ?, ?, ?, 'creating', ? FROM choirs c
+     pricing_model, storage_bytes, member_limit, phase, created_at)
+    SELECT ?, c.id, m.id, m.user_id, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', ? FROM choirs c
       JOIN membership_capabilities m ON m.id = c.owner_membership_id AND m.choir_id = c.id
     WHERE c.id = ? AND m.id = ? AND m.user_id = ? AND m.is_owner = 1 AND c.is_preview_entry = 0
       AND c.purged_at IS NULL AND (c.storage_limit_bytes < ? OR c.score_limit IS NOT NULL OR c.member_limit < ?)
     ON CONFLICT DO NOTHING`)
-    .bind(intent, plan, offer.priceId, offer.currency, offer.amount, offer.taxMode,
+    .bind(intent, plan, offer.priceId, offer.currency, offer.amount, offer.taxMode, offer.pricingModel ?? null,
       storage, members, Date.now(), drive, owner.id, owner.userId, storage, members).run();
   if (!inserted.meta.changes) return context.json({ error: "checkout_in_progress" }, 409);
 
@@ -187,21 +202,25 @@ paddleLiveRoutes.post("/choirs/:choirId/billing/live-portal", async context => {
   return url ? context.json({ url }) : context.json({ error: "portal_unavailable" }, 502);
 });
 
-function matchesSubscription(subscription: LiveSubscription, account: Account, customerId: string) {
-  return subscription.customer_id === customerId && subscription.currency_code === account.currency_code &&
+function matchesSubscription(subscription: LiveSubscription, account: Account, customerId: string, settledCurrency?: string) {
+  const expectedCurrency = account.pricing_model ? account.settled_currency_code ?? settledCurrency : account.currency_code;
+  return subscription.customer_id === customerId && subscription.currency_code === expectedCurrency &&
     subscription.items.length === 1 && subscription.items[0].quantity === 1 &&
     subscription.items[0].price.id === account.price_id;
 }
 
 function recordSubscription(db: D1Database, account: Account, subscription: LiveSubscription) {
+  const version = Date.parse(subscription.updated_at);
+  const regionalCurrency = account.pricing_model ? subscription.currency_code : null;
   return db.prepare(`UPDATE paddle_live_subscriptions AS s SET
     subscription_id = ?, customer_id = ?, provider_state = ?, provider_updated_at = ?, cancel_at_end = ?,
+    settled_currency_code = COALESCE(settled_currency_code, ?),
     phase = CASE WHEN ? = 'canceled' THEN 'closed'
       WHEN s.phase = 'ready' AND NOT (${currentOwner}) THEN 'review' ELSE 'subscribed' END
     WHERE id = ? AND phase IN ('ready', 'subscribed') AND
       (provider_updated_at IS NULL OR provider_updated_at <= ?)`)
-    .bind(subscription.id, subscription.customer_id, subscription.status, Date.parse(subscription.updated_at),
-      Number(subscription.scheduled_change?.action === "cancel"), subscription.status, account.id, Date.parse(subscription.updated_at));
+    .bind(subscription.id, subscription.customer_id, subscription.status, version,
+      Number(subscription.scheduled_change?.action === "cancel"), regionalCurrency, subscription.status, account.id, version);
 }
 
 function accountForSubscription(db: D1Database, id: string) {
@@ -229,16 +248,18 @@ async function settlePayment(db: D1Database, settings: LiveSettings, id: string,
     await db.prepare(`SELECT s.* FROM paddle_live_payments p JOIN paddle_live_subscriptions s ON s.id = p.account_id
       WHERE p.transaction_id = ?`).bind(id).first<Account>();
   if (!linked) return;
-  const payment = await readLivePayment(settings, id);
+  const offer = offerFor(linked);
+  const payment = await readLivePayment(settings, id, offer);
   const isInitial = id === linked.checkout_transaction_id;
-  if (payment.id !== id || !matchesPayment(payment, offerFor(linked)) ||
+  if (payment.id !== id || !matchesPayment(payment, offer) ||
     payment.custom_data?.samepage_live_checkout !== linked.id ||
+    (linked.settled_currency_code && linked.settled_currency_code !== payment.currency_code) ||
     (isInitial ? payment.origin !== "api" :
       payment.origin !== "subscription_recurring" || payment.subscription_id !== linked.subscription_id)) {
     throw new Error("live_payment_mismatch");
   }
   const subscription = await readLiveSubscription(settings, payment.subscription_id);
-  if (!matchesSubscription(subscription, linked, payment.customer_id) ||
+  if (!matchesSubscription(subscription, linked, payment.customer_id, payment.currency_code) ||
     (linked.customer_id && linked.customer_id !== payment.customer_id) ||
     (linked.subscription_id && linked.subscription_id !== payment.subscription_id)) throw new Error("live_subscription_mismatch");
   const current = subscription.current_billing_period;
@@ -264,6 +285,27 @@ async function reconcileSubscription(db: D1Database, settings: LiveSettings, id:
   await db.batch([recordSubscription(db, linked, subscription), ...reconcileLiveEntitlements(db, { accountId: linked.id })]);
 }
 
+async function closeMismatchedRegionalCheckout(
+  db: D1Database, settings: LiveSettings, account: Account, checkout: Awaited<ReturnType<typeof readLiveCheckout>>,
+) {
+  if (checkout.id !== account.checkout_transaction_id || checkout.origin !== "api") return;
+  if (checkout.status !== "canceled") {
+    if (checkout.status !== "ready" || !checkout.address || checkout.address.id !== checkout.address_id) return;
+    if (matchesCheckout(checkout, offerFor(account), account.id, checkout.id)) return;
+    if (!await cancelLiveCheckout(settings, checkout.id)) throw new Error("stale_go_checkout_not_canceled");
+  }
+  await db.prepare("UPDATE paddle_live_subscriptions SET phase = 'closed' WHERE id = ? AND phase = 'ready'")
+    .bind(account.id).run();
+}
+
+async function checkRegionalCheckoutQuote(db: D1Database, settings: LiveSettings, id: string) {
+  const account = await db.prepare(`SELECT * FROM paddle_live_subscriptions
+    WHERE checkout_transaction_id = ? AND phase = 'ready' AND pricing_model IS NOT NULL`).bind(id).first<Account>();
+  if (!account) return;
+  const checkout = await readLiveCheckout(settings, id, offerFor(account));
+  await closeMismatchedRegionalCheckout(db, settings, account, checkout);
+}
+
 const periodChange = new Set(["subscription.updated", "subscription.activated", "subscription.canceled",
   "subscription.past_due", "subscription.paused", "subscription.resumed"]);
 paddleLiveRoutes.post("/billing/paddle/live-webhook", bodyLimit({ maxSize: 64 * 1024 }), async context => {
@@ -284,6 +326,8 @@ paddleLiveRoutes.post("/billing/paddle/live-webhook", bodyLimit({ maxSize: 64 * 
   try {
     if (type === "transaction.completed" && transactionId.safeParse(data.id).success) {
       await settlePayment(DB, settings, data.id, data.subscription_id);
+    } else if (["transaction.ready", "transaction.updated", "transaction.canceled"].includes(type) && transactionId.safeParse(data.id).success) {
+      await checkRegionalCheckoutQuote(DB, settings, data.id);
     } else if (periodChange.has(type) && subscriptionId.safeParse(data.id).success) {
       await reconcileSubscription(DB, settings, data.id);
     } else if ((type === "adjustment.created" || type === "adjustment.updated") && data.transaction_id) {

@@ -64,7 +64,10 @@
   },
   "pricing": {
     "heading": "Confronta i piani dei drive",
-    "billing": "L’abbonamento è fatturato per drive. La tabella mostra i prezzi annuali in CNY per la Cina, imposte incluse. Verifica il totale al pagamento.",
+    "billing": "L’abbonamento è fatturato per drive. I due prezzi annuali di Go dipendono dal paese di fatturazione e sono al netto delle imposte. I prezzi annuali di Plus e Pro in CNY includono le imposte. Verifica il totale al pagamento.",
+    "goChina": "Cina continentale {price}",
+    "goOther": "Altre regioni {price}",
+    "goRegionalNote": "I prezzi annuali di Go sono al netto delle imposte. Paddle applica il prezzo in base al paese di fatturazione.",
     "status": "Consulta gli abbonamenti disponibili nelle informazioni di base di un drive esistente.",
     "plan": "Piano",
     "annualPrice": "Prezzo annuo",

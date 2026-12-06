@@ -6,12 +6,14 @@ import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { createDriveHref, loginHref } from "../auth/login-return";
+import { useGoPriceLabels } from "../drives/use-go-price-labels";
 
 export function PricingDocument() {
   const t = useMessages("entry");
   const common = useMessages("common");
   const { locale } = useAppLocale();
   const { authenticatedUserId } = useApplicationIdentity();
+  const go = useGoPriceLabels();
   const currency = new Intl.NumberFormat(locale, {
     style: "currency", currency: "CNY", currencyDisplay: "narrowSymbol", maximumFractionDigits: 0,
   });
@@ -19,10 +21,10 @@ export function PricingDocument() {
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
-    { name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
+    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
     ...drivePaidPlanIds.map(id => {
       const { name, annualCny, storageGb, members } = drivePaidPlans[id];
-      return { name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
+      return { id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
         members: count(members), scores: t("pricing.scoresWithinStorage") };
     }),
   ];
@@ -48,7 +50,10 @@ export function PricingDocument() {
         <tbody>
           <tr>
             <th scope="row">{t("pricing.annualPrice")}</th>
-            {plans.map(plan => <td key={plan.name}>{currency.format(plan.annualCny)}</td>)}
+            {plans.map(plan => plan.id === "go" ? <td key={plan.id} className="pricing-country-price">
+              <span>{go.china}</span>
+              <span>{go.other}</span>
+            </td> : <td key={plan.id}>{currency.format(plan.annualCny)}</td>)}
           </tr>
           {(["storage", "members", "scores"] as const).map(row => <tr key={row}>
             <th scope="row">{t(`pricing.${row}`)}</th>

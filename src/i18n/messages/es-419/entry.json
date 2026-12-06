@@ -64,7 +64,10 @@
   },
   "pricing": {
     "heading": "Compara los planes de unidad",
-    "billing": "La suscripción se cobra por unidad. La tabla muestra precios anuales en CNY para China, con impuestos incluidos. Confirma el total al pagar.",
+    "billing": "La suscripción se cobra por unidad. Los dos precios anuales de Go no incluyen impuestos y dependen del país de facturación. Los precios anuales de Plus y Pro en CNY incluyen impuestos. Confirma el total al pagar.",
+    "goChina": "China continental {price}",
+    "goOther": "Otras regiones {price}",
+    "goRegionalNote": "Los precios anuales de Go no incluyen impuestos. Paddle aplica el precio según el país de facturación.",
     "status": "Consulta las suscripciones disponibles en la información básica de una unidad existente.",
     "plan": "Plan",
     "annualPrice": "Precio anual",

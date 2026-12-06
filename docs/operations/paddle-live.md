@@ -4,11 +4,18 @@
 
 ## 套餐、折扣和服务配置
 
-1. 在 Paddle Live 的 **Catalog → Products** 建立所需方案和年付价格。以确认的币种、金额和税价模式为准。每个价格覆盖单个云盘，数量为 1，每年续费一次，无试用和地区价格覆盖。新的定价使用新的价格 ID，已有订阅按签约价格核对。[Paddle 价格目录](https://developer.paddle.com/build/products/create-products-prices/)
+1. 在 Paddle Live 的 **Catalog → Products** 为 SamePage Go（`pro_01m95camwn2rr9ggg8rftbk4gs`）建立一条标准年付价格。基础价为 USD 19，仅添加中国大陆（`CN`）一项地区覆盖，固定为 CNY 99。税另计（`external`），数量固定为 1，每年续费一次，无试用。一条价格 ID 同时用于两个地区及按价格限定的折扣。其他方案仍用各自的固定价格配置。新的定价使用新的价格 ID，已有订阅按签约价格核对。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
 2. 在 **Checkout → Checkout configuration** 设置已批准主域名的默认支付链接，并启用结账折扣码。按需要从 **Catalog → Discounts → New discount** 建折扣。首单使用 100% 时选择百分比，打开结账折扣码，限定到本次使用的年付价格，关闭循环折扣。在同一结账页输入该码。订单提交前核对首年实付和下一期续费金额。[Paddle 折扣指南](https://developer.paddle.com/build/products/offer-discounts-promotions-coupons/)
-3. 在 Cloudflare Workers Secrets 绑定 `PADDLE_LIVE_API_KEY`、`PADDLE_LIVE_CLIENT_TOKEN` 和 `PADDLE_LIVE_WEBHOOK_SECRET`。正式 API key 使用价格读取、交易读写、折扣读取、订阅读取和调整读取权限。正式签名与沙盒签名分开，由凭据持有人直接录入 Workers Secrets。[Paddle 鉴权](https://developer.paddle.com/api-reference/about/authentication/) · [Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
-4. 配置 Worker 绑定 `PADDLE_LIVE_CATALOG`。可使用 Worker Secret，避免发布时覆盖仪表盘单独设置的普通变量。以方案键 `go`、`plus`、`pro` 保存已经确认的价格，每项为 `{priceId, currency, amount, taxMode}`。金额为币种最小单位的字符串。含税为 `internal`，另计税为 `external`。可以先配置一个方案。合谱在创建交易前核对正式价格的币种、金额、税价模式和周期。
-5. 在 Paddle Live 的 **Developer tools → Notifications** 添加 `/api/billing/paddle/live-webhook`，订阅 `transaction.completed`、`subscription.updated`、`subscription.activated`、`subscription.canceled`、`subscription.past_due`、`subscription.paused`、`subscription.resumed`、`adjustment.created` 和 `adjustment.updated`。通过既有发布流程应用 D1 迁移和部署 Worker。[Paddle Webhooks](https://developer.paddle.com/webhooks/about/)
+3. 在 Cloudflare Workers Secrets 绑定 `PADDLE_LIVE_API_KEY`、`PADDLE_LIVE_CLIENT_TOKEN` 和 `PADDLE_LIVE_WEBHOOK_SECRET`。正式 API key 使用价格读取、交易读写、折扣读取、订阅读取和调整读取权限。Go 还需要 `currency_conversion.read`。正式凭据、价格 ID 和签名与沙盒分开，由凭据持有人直接录入 Workers Secrets。[Paddle 鉴权](https://developer.paddle.com/api-reference/about/authentication/) · [Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
+4. 在 **My account → Settings → Currencies** 确认非 USD 币种的自动换汇关闭，使未覆盖地区回到 Go 的 USD 基础价。这个设置作用于整个 Paddle 商户，改变前核对其他商品。合谱在打开 Go 结账前，读取设置并用 Paddle API 分别预估 CN 与 US 账单地址的未税小计。[Paddle 自动换汇](https://developer.paddle.com/build/products/offer-localized-pricing/#turn-on-automatic-currency-conversion)
+5. 配置 Worker 绑定 `PADDLE_LIVE_CATALOG`。Go 使用 `{"go":{"priceId":"pri_…"}}`，把示例替换为正式 Go 年付价格 ID。可使用 Worker Secret，避免发布时覆盖仪表盘单独设置的普通变量。`plus`、`pro` 若已配置，保留 `{priceId, currency, amount, taxMode}`。金额为币种最小单位的字符串，含税为 `internal`，另计税为 `external`。
+6. 在 Paddle Live 的 **Developer tools → Notifications** 添加 `/api/billing/paddle/live-webhook`，订阅 `transaction.ready`、`transaction.updated`、`transaction.canceled`、`transaction.completed`、`subscription.updated`、`subscription.activated`、`subscription.canceled`、`subscription.past_due`、`subscription.paused`、`subscription.resumed`、`adjustment.created` 和 `adjustment.updated`。通过既有发布流程应用 D1 迁移和部署 Worker。[Paddle Webhooks](https://developer.paddle.com/webhooks/about/)
+
+## Go 账单国家与结账验收
+
+- Paddle.js 在浏览器里打开服务端创建的交易。合谱的直连与备线只选择合谱 API 路由，当前正式结账在主域名提供。Paddle 可以按浏览器连接预估初始地址，实际单价以结账中的账单国家为准。合谱下单不提交 IP、界面语言或买家自报币种，发放额度前从 Paddle 复核账单地址、币种、税前小计、税、折扣和实收。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
+- 打开正式购买前，在独立的 Paddle Sandbox 目录配置同样的 Go 价格。用服务端 `POST /transactions` 创建自动收款草稿，省略币种和地址，仅用返回的 `transactionId` 打开 Checkout。对同一草稿依次填写 CN、US、GB 或 HK，再回到 CN，确认付款前的未税小计依次为 CNY 99、USD 19、USD 19、CNY 99，并核对税、折扣及续费。公开 Sandbox 示例已验证同一草稿切换国家会重算，合谱目录的服务端草稿仍需实测。[预建交易的 Checkout](https://developer.paddle.com/build/transactions/pass-transaction-checkout/)
+- 沙盒分别核对无折扣正金额与首期限定 Go 价格的 100% 折扣。两种交易都须为 `completed`，次年恢复该账单地区的正常年价。复测过时报价、重复通知及云盘绑定。如果 Paddle 变更账单国家后仍显示旧金额，暂停验收。待付款的旧报价会被关闭。若支付先完成或已订阅客户跨价格地区后续费不符，合谱拒绝按该笔交易发放新的权益，由运营核对 Paddle 交易与订阅并处理。[Paddle 订阅币种规则](https://developer.paddle.com/changelog/2024/presented-currency-changes/)
 
 ## 首单与续费
 

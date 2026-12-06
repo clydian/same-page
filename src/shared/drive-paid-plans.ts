@@ -6,6 +6,13 @@ export const drivePaidPlans = {
   pro: { name: "Pro", annualCny: 399, storageGb: 50, members: 100 },
 } as const;
 
+export const goRegionalPricing = {
+  model: "go-country-v1",
+  base: { currency: "USD", amount: "1900" },
+  china: { country: "CN", currency: "CNY", amount: "9900" },
+  taxMode: "external",
+} as const;
+
 export const drivePaidPlanIds = ["go", "plus", "pro"] as const;
 
 export const sandboxUpgradeSchema = z.object({
@@ -23,5 +30,6 @@ export const driveBillingSchema = z.object({
     currency: z.string().regex(/^[A-Z]{3}$/),
     amount: z.string().regex(/^[1-9][0-9]{0,11}$/),
     taxMode: z.enum(["internal", "external"]),
+    pricingModel: z.literal(goRegionalPricing.model).optional(),
   })),
 });

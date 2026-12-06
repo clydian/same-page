@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, type driveBillingSchema } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, goRegionalPricing, type driveBillingSchema } from "../../shared/drive-paid-plans";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
+import { useGoPriceLabels } from "./use-go-price-labels";
 
 type Billing = z.infer<typeof driveBillingSchema>;
 type Offer = Billing["offers"][number];
@@ -32,6 +33,8 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
 }) {
   const t = useMessages("entry");
   const { locale } = useAppLocale();
+  const go = useGoPriceLabels();
+  const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel === goRegionalPricing.model);
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -64,6 +67,21 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         const paddle = await initializePaddle({ environment: "production", token: clientToken });
         if (!paddle) throw new Error("live_checkout_unavailable");
         if (current()) {
+          const offer = billing.offers.find(offer => offer.plan === action.plan);
+          if (offer?.pricingModel === goRegionalPricing.model) {
+            paddle.Update({ eventCallback: ({ data }) => {
+              const country = data?.customer?.address?.country_code;
+              if (data?.transaction_id !== transactionId || data.status !== "ready" || !country) return;
+              const expected = country === goRegionalPricing.china.country ? goRegionalPricing.china : goRegionalPricing.base;
+              if (data.currency_code === expected.currency && data.totals?.subtotal === Number(expected.amount) / 100) return;
+              paddle.Checkout.close();
+              if (current()) {
+                setOpened(false);
+                setFailed(true);
+                refresh();
+              }
+            } });
+          }
           paddle.Checkout.open({ transactionId, settings: { displayMode: "overlay", variant: "one-page", showAddDiscounts: true } });
           setOpened(true);
           refresh();
@@ -82,15 +100,19 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
     {billing.offers.length > 0 && <div className="drive-upgrade-options">
       {billing.offers.map(offer => {
         const name = drivePaidPlans[offer.plan].name;
-        const price = formatOffer(offer, locale);
-        const label = t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", { price });
+        const regional = offer.pricingModel === goRegionalPricing.model;
+        const label = regional ? `${go.china} · ${go.other}` : t(
+          offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", { price: formatOffer(offer, locale) },
+        );
         return <Button className="secondary-button drive-upgrade-option" key={offer.plan} isDisabled={busy}
+          aria-describedby={regional ? "go-regional-checkout-note" : undefined}
           aria-label={t("billingLive.subscribe", { plan: name, price: label })} onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
           <strong translate="no">{name}</strong>
-          <span>{label}</span>
+          {regional ? <><span>{go.china}</span><span>{go.other}</span></> : <span>{label}</span>}
         </Button>;
       })}
     </div>}
+    {showsRegionalPrice && <p className="drive-regional-checkout-note" id="go-regional-checkout-note">{t("pricing.goRegionalNote")}</p>}
     {billing.status === "ready" && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
       {t("billingLive.cancelCheckout")}
     </Button>}

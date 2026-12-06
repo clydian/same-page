@@ -64,7 +64,10 @@
   },
   "pricing": {
     "heading": "Ablagetarife vergleichen",
-    "billing": "Abos werden pro Drive abgerechnet. Die Tabelle zeigt Jahrespreise für China in CNY inklusive Steuern. Der endgültige Betrag steht im Checkout.",
+    "billing": "Abos werden pro Drive abgerechnet. Die beiden Go-Jahrespreise gelten je nach Rechnungsland und sind ohne Steuern. Plus- und Pro-Jahrespreise in CNY enthalten Steuern. Der endgültige Betrag steht im Checkout.",
+    "goChina": "Festlandchina {price}",
+    "goOther": "Andere Regionen {price}",
+    "goRegionalNote": "Go-Jahrespreise sind ohne Steuern. Paddle berechnet den Preis nach Rechnungsland.",
     "status": "Verfügbare Abos findest du in den Basisinformationen eines vorhandenen Drives.",
     "plan": "Tarif",
     "annualPrice": "Jahrespreis",

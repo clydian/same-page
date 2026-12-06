@@ -64,7 +64,10 @@
   },
   "pricing": {
     "heading": "Comparez les offres de stockage",
-    "billing": "L’abonnement est facturé par disque. Le tableau affiche les tarifs annuels pour la Chine en CNY, taxes incluses. Le montant final est affiché lors du paiement.",
+    "billing": "L’abonnement est facturé par disque. Les deux tarifs annuels Go sont hors taxes et varient selon le pays de facturation. Les prix annuels Plus et Pro en CNY incluent les taxes. Vérifiez le total lors du paiement.",
+    "goChina": "Chine continentale {price}",
+    "goOther": "Autres régions {price}",
+    "goRegionalNote": "Les tarifs annuels Go sont hors taxes. Paddle applique le prix selon le pays de facturation.",
     "status": "Consultez les abonnements disponibles dans les informations de base d’un disque existant.",
     "plan": "Offre",
     "annualPrice": "Prix annuel",

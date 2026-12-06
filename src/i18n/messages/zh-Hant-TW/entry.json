@@ -64,7 +64,10 @@
   },
   "pricing": {
     "heading": "比較雲端硬碟方案",
-    "billing": "按雲端硬碟訂閱。下表為中國市場的人民幣含稅年費，實際金額以結帳為準。",
+    "billing": "按雲端硬碟訂閱。Go 依帳單國家計價，兩種年費均未稅。Plus 和 Pro 的人民幣年費已含稅。結帳時查看實際金額。",
+    "goChina": "中國大陸 {price}",
+    "goOther": "其他地區 {price}",
+    "goRegionalNote": "Go 年費未稅，Paddle 依帳單國家計價。",
     "status": "可在現有雲端硬碟的「基本資訊」查看可用訂閱。",
     "plan": "方案",
     "annualPrice": "年費",
