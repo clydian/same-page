@@ -1,5 +1,5 @@
 import { pdfRenderFactsSchema, type PdfRenderFacts } from "../../shared/pdf-render-facts";
-import { connectionFetch, connectionRead } from "../connection/connection";
+import { connectionFetch, connectionRead, connectionWrite } from "../connection/connection";
 import { networkFailure } from "../../shared/read-transport";
 import { readerOpeningSchema, type ReaderOpeningFacts } from "../../shared/reader-opening";
 import { captureNavigationIdentity, observeNavigationResponse } from "../settings/navigation-events";
@@ -210,6 +210,7 @@ function prune(now: number) {
 
 // Route transport owns bounded read failover; diagnostics records the final
 // outcome. Callers retain their existing write reconciliation/authorization flow.
+export const diagnosticWrite = (path: string, init: RequestInit) => diagnosticRequest(path, init, () => connectionWrite(path, init));
 export const diagnosticFetch: typeof fetch = (...args) => diagnosticRequest(args[0], args[1], () => connectionFetch(...args));
 
 export async function diagnosticRead<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {

@@ -1,0 +1,16 @@
+.pricing-region-picker {
+  display: grid;
+  justify-items: start;
+  gap: .375rem;
+}
+.pricing-region-picker select {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: .375rem .625rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, 16px);
+}

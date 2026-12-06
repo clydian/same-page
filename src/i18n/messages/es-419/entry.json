@@ -63,6 +63,12 @@
     "rules": "Reglas de uso y eliminación"
   },
   "pricing": {
+    "region": "Región de precios",
+    "regions": {
+      "auto": "Automática",
+      "china": "China continental",
+      "international": "Otras regiones"
+    },
     "heading": "Compara los planes de unidad",
     "billing": "Facturación anual por unidad. Los precios de Go no incluyen impuestos. Confirma el total al pagar.",
     "unpublishedPrice": "Sin precio publicado para esta región",

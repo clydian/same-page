@@ -63,6 +63,12 @@
     "rules": "Regras de uso e remoção"
   },
   "pricing": {
+    "region": "Região de preços",
+    "regions": {
+      "auto": "Automática",
+      "china": "China continental",
+      "international": "Outras regiões"
+    },
     "heading": "Compare os planos de drive",
     "billing": "Cobrança anual por drive. Os preços do Go não incluem impostos. Confira o total no pagamento.",
     "unpublishedPrice": "Sem preço publicado para esta região",

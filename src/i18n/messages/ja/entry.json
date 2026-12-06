@@ -63,6 +63,12 @@
     "rules": "利用と削除のルール"
   },
   "pricing": {
+    "region": "価格の適用地域",
+    "regions": {
+      "auto": "自動",
+      "china": "中国本土",
+      "international": "その他の地域"
+    },
     "heading": "ドライブのプランを比較",
     "billing": "ドライブごとの年払いです。Go は税抜きです。お支払い時に合計額をご確認ください。",
     "unpublishedPrice": "この地域で公開されている価格はありません",

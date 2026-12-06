@@ -97,7 +97,7 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
 
 async function authorized(context: Context<AppEnvironment>, driveId: string) {
   context.header("Cache-Control", "no-store");
-  const settings = liveSettings(context.env, context.req.url);
+  const settings = liveSettings(context.env, context.req.url, context.req.header("Origin"));
   if (!settings) return null;
   const userId = context.req.header("x-same-page-owner-user-id");
   if (!userId) return null;
