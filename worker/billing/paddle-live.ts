@@ -35,16 +35,21 @@ const catalogSchema = z.object({
   const ids = Object.values(catalog).flatMap(offer => offer ? [offer.priceId] : []);
   return new Set(ids).size === ids.length;
 });
+export const liveClientToken = z.string().regex(/^live_[A-Za-z0-9_-]+$/);
 const credentials = z.object({
   apiKey: z.string().regex(/^pdl_live_apikey_[a-z0-9]{26}_[a-zA-Z0-9]{22}_[a-zA-Z0-9]{3}$/),
-  clientToken: z.string().startsWith("live_").min(6),
+  clientToken: liveClientToken,
   webhookSecret: z.string().min(1),
 });
 
 export type LiveOffer = z.infer<typeof fixedOffer> & { pricingModel?: typeof goRegionalPricing.model };
 
+export function isLiveBillingOrigin(env: Env, requestUrl: string) {
+  return new URL(env.BETTER_AUTH_URL).origin === serviceOrigin && new URL(requestUrl).origin === serviceOrigin;
+}
+
 export function liveSettings(env: Env, requestUrl: string) {
-  if (new URL(env.BETTER_AUTH_URL).origin !== serviceOrigin || new URL(requestUrl).origin !== serviceOrigin) return null;
+  if (!isLiveBillingOrigin(env, requestUrl)) return null;
   const auth = credentials.safeParse({
     apiKey: env.PADDLE_LIVE_API_KEY, clientToken: env.PADDLE_LIVE_CLIENT_TOKEN, webhookSecret: env.PADDLE_LIVE_WEBHOOK_SECRET,
   });

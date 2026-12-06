@@ -12,6 +12,7 @@ import { attachmentRoutes } from "./attachments/routes";
 import { androidReleaseRoutes } from "./android-release";
 import { trialRoutes } from "./choirs/trial-routes";
 import { paddleLiveRoutes } from "./billing/live-routes";
+import { paddlePaymentLinkRoutes } from "./billing/payment-link";
 import { reconcileLiveEntitlements } from "./billing/live-entitlements";
 import { paddleSandboxRoutes } from "./billing/sandbox-routes";
 import { visitRoutes, cleanupDriveVisits } from "./choirs/visits";
@@ -98,6 +99,7 @@ app.route("/api/connection", connectionRoutes);
 app.route("/api", releaseRoutes);
 app.route("/api", androidReleaseRoutes);
 app.route("/api", updateDiagnosticRoutes);
+app.route("/api", paddlePaymentLinkRoutes);
 
 app.use("/api/*", excludeDeletedResources);
 app.route("/api", adminRoutes);
