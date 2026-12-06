@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "Ablagetarife vergleichen",
-    "billing": "Vorgeschlagene Jahrespreise pro Ablage in CNY, inklusive Steuern.",
-    "status": "Kostenpflichtige Abos sind noch nicht verfügbar.",
+    "billing": "Abos werden pro Drive abgerechnet. Die Tabelle zeigt Jahrespreise für China in CNY inklusive Steuern. Der endgültige Betrag steht im Checkout.",
+    "status": "Verfügbare Abos findest du in den Basisinformationen eines vorhandenen Drives.",
     "plan": "Tarif",
     "annualPrice": "Jahrespreis",
     "storage": "Speicherplatz",
@@ -87,6 +87,24 @@
     "megabytes": "{amount, number} MB",
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
+  },
+  "billingLive": {
+    "title": "Drive-Abo",
+    "available": "Wähle einen Drive-Tarif. Beim Checkout von Paddle kannst du einen Rabattcode eingeben.",
+    "ready": "Du kannst den Checkout fortsetzen oder die offene Bestellung stornieren.",
+    "processing": "Die Transaktion wird noch bestätigt. Aktualisiere die Drive-Nutzung.",
+    "active": "Dein Abo ist aktiv.",
+    "canceling": "Das Abo endet nach dem aktuellen Abrechnungszeitraum.",
+    "past_due": "Die Zahlung für die Verlängerung steht aus. Prüfe deine Zahlungsmethode in Paddle.",
+    "paused": "Dein Abo wurde pausiert.",
+    "unpaid": "Es sind keine kostenpflichtigen Leistungen aktiv.",
+    "subscribe": "{plan} abonnieren, {price}",
+    "yearTaxIncluded": "{price}/Jahr inkl. Steuern",
+    "yearBeforeTax": "{price}/Jahr zzgl. Steuern",
+    "cancelCheckout": "Offene Bestellung stornieren",
+    "manage": "Verlängerung in Paddle kündigen",
+    "refreshAfter": "Aktualisiere nach dem Checkout die Drive-Nutzung, um dein Abo zu prüfen.",
+    "error": "Die Aktion konnte nicht abgeschlossen werden. Aktualisiere die Nutzung oder verwalte die Bestellung über deine Abo-E-Mail von Paddle."
   },
   "billingSandbox": {
     "title": "Upgrade in der Paddle-Sandbox",

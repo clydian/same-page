@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "Compara los planes de unidad",
-    "billing": "Precios anuales propuestos por unidad en CNY, con impuestos incluidos.",
-    "status": "Las suscripciones de pago aún no están disponibles.",
+    "billing": "La suscripción se cobra por unidad. La tabla muestra precios anuales en CNY para China, con impuestos incluidos. Confirma el total al pagar.",
+    "status": "Consulta las suscripciones disponibles en la información básica de una unidad existente.",
     "plan": "Plan",
     "annualPrice": "Precio anual",
     "storage": "Almacenamiento",
@@ -87,6 +87,24 @@
     "megabytes": "{amount, number} MB",
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
+  },
+  "billingLive": {
+    "title": "Suscripción de la unidad",
+    "available": "Elige un plan para la unidad. Puedes usar un código de descuento al pagar en Paddle.",
+    "ready": "Puedes continuar con el pago o cancelar el pedido pendiente.",
+    "processing": "La transacción está pendiente de confirmación. Actualiza el uso de la unidad.",
+    "active": "Tu suscripción está activa.",
+    "canceling": "Tu suscripción terminará al final del periodo actual.",
+    "past_due": "El pago de la renovación está pendiente. Revisa tu método de pago en Paddle.",
+    "paused": "Tu suscripción está pausada.",
+    "unpaid": "No hay beneficios de pago activos.",
+    "subscribe": "Suscribirse a {plan} por {price}",
+    "yearTaxIncluded": "{price}/año con impuestos",
+    "yearBeforeTax": "{price}/año sin impuestos",
+    "cancelCheckout": "Cancelar pedido pendiente",
+    "manage": "Cancelar la renovación en Paddle",
+    "refreshAfter": "Después del pago, actualiza el uso para verificar tu suscripción.",
+    "error": "No se pudo completar la acción. Actualiza el uso o administra el pedido desde tu correo de Paddle."
   },
   "billingSandbox": {
     "title": "Mejora en el entorno de pruebas de Paddle",

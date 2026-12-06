@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "ドライブのプランを比較",
-    "billing": "中国市場向けの予定年額です。ドライブ単位で、税込の人民元表示です。",
-    "status": "有料プランはまだ購入できません。",
+    "billing": "サブスクリプションはドライブ単位です。表は中国向けの税込年額（人民元）です。最終金額は決済時に確認できます。",
+    "status": "既存のドライブの基本情報で利用可能なプランを確認できます。",
     "plan": "プラン",
     "annualPrice": "年額",
     "storage": "保存容量",
@@ -87,6 +87,24 @@
     "megabytes": "{amount, number} MB",
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
+  },
+  "billingLive": {
+    "title": "ドライブのサブスクリプション",
+    "available": "ドライブプランを選択します。Paddle の決済画面で割引コードを使用できます。",
+    "ready": "決済を再開するか、保留中の注文を取り消せます。",
+    "processing": "取引の確認を待っています。ドライブの使用量を更新してください。",
+    "active": "サブスクリプションは有効です。",
+    "canceling": "現在の請求期間が終了すると、サブスクリプションは解約されます。",
+    "past_due": "更新の支払いが保留中です。Paddle で支払い方法を確認してください。",
+    "paused": "サブスクリプションは一時停止中です。",
+    "unpaid": "現在有効な有料特典はありません。",
+    "subscribe": "{plan} に登録（{price}）",
+    "yearTaxIncluded": "年額 {price}（税込）",
+    "yearBeforeTax": "年額 {price}（税別）",
+    "cancelCheckout": "保留中の注文を取り消す",
+    "manage": "Paddle で自動更新を停止",
+    "refreshAfter": "決済後にドライブの使用量を更新して、契約状況を確認してください。",
+    "error": "操作を完了できませんでした。使用量を更新して再試行するか、Paddle のメールから注文を管理してください。"
   },
   "billingSandbox": {
     "title": "Paddle サンドボックスでのアップグレード",

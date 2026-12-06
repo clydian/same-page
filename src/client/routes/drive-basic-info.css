@@ -121,7 +121,8 @@
 }
 
 .drive-upgrade-option > span { color: var(--muted); font-size: .875rem; }
-.drive-info-upgrade > [role] { margin-top: .625rem; }
+.drive-info-upgrade > [role],
+.drive-info-upgrade > .secondary-button { margin-top: .625rem; }
 .drive-info-removal > .destructive-button { margin-top: .75rem; }
 
 @container (min-width: 26rem) {

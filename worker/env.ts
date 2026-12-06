@@ -22,6 +22,10 @@ export interface Env {
   PADDLE_SANDBOX_GO_PRICE_ID?: string;
   PADDLE_SANDBOX_PLUS_PRICE_ID?: string;
   PADDLE_SANDBOX_PRO_PRICE_ID?: string;
+  PADDLE_LIVE_API_KEY?: string;
+  PADDLE_LIVE_CLIENT_TOKEN?: string;
+  PADDLE_LIVE_WEBHOOK_SECRET?: string;
+  PADDLE_LIVE_CATALOG?: string;
   PERFORMANCE_TEST_DELAY_MS?: string;
 }
 

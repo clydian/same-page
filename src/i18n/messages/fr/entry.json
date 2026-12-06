@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "Comparez les offres de stockage",
-    "billing": "Tarifs annuels proposés par espace, en CNY, taxes comprises.",
-    "status": "Les abonnements payants ne sont pas encore disponibles.",
+    "billing": "L’abonnement est facturé par disque. Le tableau affiche les tarifs annuels pour la Chine en CNY, taxes incluses. Le montant final est affiché lors du paiement.",
+    "status": "Consultez les abonnements disponibles dans les informations de base d’un disque existant.",
     "plan": "Offre",
     "annualPrice": "Prix annuel",
     "storage": "Stockage",
@@ -87,6 +87,24 @@
     "megabytes": "{amount, number} Mo",
     "gigabytes": "{amount, number} Go",
     "count": "{amount, number}"
+  },
+  "billingLive": {
+    "title": "Abonnement au disque",
+    "available": "Choisissez une formule. Vous pouvez utiliser un code de réduction dans le paiement Paddle.",
+    "ready": "Vous pouvez reprendre le paiement ou annuler la commande en attente.",
+    "processing": "La transaction attend une confirmation. Actualisez l’utilisation du disque.",
+    "active": "Votre abonnement est actif.",
+    "canceling": "Votre abonnement se terminera à la fin de la période en cours.",
+    "past_due": "Le paiement du renouvellement est en attente. Vérifiez votre mode de paiement dans Paddle.",
+    "paused": "Votre abonnement est suspendu.",
+    "unpaid": "Aucun avantage payant n’est actif.",
+    "subscribe": "S’abonner à {plan} pour {price}",
+    "yearTaxIncluded": "{price}/an TTC",
+    "yearBeforeTax": "{price}/an HT",
+    "cancelCheckout": "Annuler la commande en attente",
+    "manage": "Annuler le renouvellement dans Paddle",
+    "refreshAfter": "Après le paiement, actualisez l’utilisation pour vérifier votre abonnement.",
+    "error": "Impossible de terminer l’action. Actualisez l’utilisation ou gérez la commande depuis votre e-mail Paddle."
   },
   "billingSandbox": {
     "title": "Mise à niveau dans le bac à sable Paddle",

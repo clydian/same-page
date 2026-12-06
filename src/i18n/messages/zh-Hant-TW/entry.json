@@ -64,8 +64,8 @@
   },
   "pricing": {
     "heading": "比較雲端硬碟方案",
-    "billing": "擬按雲端硬碟訂閱，中國市場年費以人民幣計價，已含稅。",
-    "status": "付費訂閱尚未開放。",
+    "billing": "按雲端硬碟訂閱。下表為中國市場的人民幣含稅年費，實際金額以結帳為準。",
+    "status": "可在現有雲端硬碟的「基本資訊」查看可用訂閱。",
     "plan": "方案",
     "annualPrice": "年費",
     "storage": "雲端硬碟容量",
@@ -87,6 +87,24 @@
     "megabytes": "{amount, number} MB",
     "gigabytes": "{amount, number} GB",
     "count": "{amount, number}"
+  },
+  "billingLive": {
+    "title": "雲端硬碟訂閱",
+    "available": "選擇雲端硬碟方案。可在 Paddle 結帳時使用折扣碼。",
+    "ready": "目前訂單尚未完成。你可以繼續結帳或取消這筆訂單。",
+    "processing": "正在等待交易確認。請重新整理雲端硬碟用量。",
+    "active": "目前訂閱已啟用。",
+    "canceling": "目前訂閱將在本期結束時取消。",
+    "past_due": "續訂付款待處理。請在 Paddle 核對付款方式。",
+    "paused": "訂閱已暫停。",
+    "unpaid": "目前沒有生效的付費權益。",
+    "subscribe": "訂閱 {plan}，{price}",
+    "yearTaxIncluded": "{price}／年（含稅）",
+    "yearBeforeTax": "{price}／年（未稅）",
+    "cancelCheckout": "取消待結帳訂單",
+    "manage": "在 Paddle 取消續訂",
+    "refreshAfter": "結帳後重新整理用量以查看訂閱狀態。",
+    "error": "無法完成操作。請重新整理用量後再試，或透過 Paddle 的訂閱郵件管理訂單。"
   },
   "billingSandbox": {
     "title": "Paddle 沙盒升級",

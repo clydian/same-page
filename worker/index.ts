@@ -11,6 +11,8 @@ import { AttachmentError } from "./attachments/storage";
 import { attachmentRoutes } from "./attachments/routes";
 import { androidReleaseRoutes } from "./android-release";
 import { trialRoutes } from "./choirs/trial-routes";
+import { paddleLiveRoutes } from "./billing/live-routes";
+import { reconcileLiveEntitlements } from "./billing/live-entitlements";
 import { paddleSandboxRoutes } from "./billing/sandbox-routes";
 import { visitRoutes, cleanupDriveVisits } from "./choirs/visits";
 import { sightSingingRoutes } from './choirs/sight-singing';
@@ -96,6 +98,7 @@ app.route("/api", adminRoutes);
 app.route("/api", adminDiagnosticRoutes);
 app.route("/api", trialRoutes);
 app.route("/api", paddleSandboxRoutes);
+app.route("/api", paddleLiveRoutes);
 app.route("/api", visitRoutes);
 app.route("/api", sightSingingRoutes);
 app.route("/api", sightSingingResultRoutes);
@@ -138,6 +141,7 @@ export default {
   },
   scheduled(_controller, env, context) {
     context.waitUntil(cleanupDriveVisits(env.DB));
+    context.waitUntil(env.DB.batch(reconcileLiveEntitlements(env.DB, null)));
     context.waitUntil(cleanupPendingMaterials(env.DB));
     context.waitUntil(env.DB.prepare("DELETE FROM connection_exchanges WHERE expires_at <= ?").bind(Date.now()).run());
     context.waitUntil(cleanupAnnotationLayers(env.DB).catch(() => {
