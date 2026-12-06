@@ -55,7 +55,7 @@ export async function readWithBackup<T>(
 ): Promise<T> {
   const controllers = [new AbortController(), new AbortController()];
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const stopBackupTimer = () => clearTimeout(timer);
+  const stopBackupTimer = () => { if (timer !== undefined) clearTimeout(timer); };
   const track = async (read: ReadAttempt<T>, index: number) => {
     const attemptSignal = AbortSignal.any([signal, controllers[index].signal]);
     let result: PromiseSettledResult<T>;
