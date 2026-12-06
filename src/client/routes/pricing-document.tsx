@@ -47,7 +47,6 @@ export function PricingDocument() {
             <th scope="col">{t("pricing.plan")}</th>
             {plans.map(plan => <th key={plan.name} scope="col">
               <span className="pricing-plan-name" translate="no">{plan.name}</span>
-              {plan.name === "Free" && <small>{t("pricing.freeTrial")}</small>}
             </th>)}
           </tr>
         </thead>

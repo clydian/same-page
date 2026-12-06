@@ -8,12 +8,12 @@ import { startVisualServer } from "./setup.mjs";
 async function verifyPlans(page, english) {
   const table = page.getByRole("table", { name: english ? "Compare Drive plans" : "比较云盘方案" });
   await expect(table.getByRole("columnheader")).toHaveText([
-    english ? "Plan" : "方案", /Free\s*(Free trial|免费体验)/, "Go", "Plus", "Pro",
+    english ? "Plan" : "方案", "Free", "Go", "Plus", "Pro",
   ]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   await expect(cells(english ? "Annual price" : "年费")).toHaveText(["¥0", "¥99", "¥199", "¥399"]);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /20\sGB/, /50\sGB/]);
-  await expect(cells(english ? "Members" : "成员")).toHaveText(["20", "25", "50", "100"]);
+  await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "50", "100"]);
   const scoresWithinStorage = english ? "No count cap" : "容量内不限";
   await expect(cells(english ? "Current scores" : "当前乐谱")).toHaveText([
     "10", scoresWithinStorage, scoresWithinStorage, scoresWithinStorage,
@@ -91,7 +91,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await create.click();
       const dialog = page.getByRole("dialog", { name: "Create a Drive" });
       await expect(dialog).toBeVisible();
-      await expect(dialog.getByText("Free trial · 10 scores / 50 MB / 20 members")).toBeVisible();
+      await expect(dialog.getByText("Free trial · 10 scores / 50 MB / 5 members")).toBeVisible();
       await english.close();
     } finally { await browser?.close(); await server.stop(); }
   });
