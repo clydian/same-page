@@ -1,0 +1,14 @@
+{
+  "brand": "Same Page",
+  "title": "Paiement",
+  "missingLink": "Ouvrez le lien de paiement complet envoyé par Paddle.",
+  "unavailable": "Le paiement est temporairement indisponible. Ouvrez à nouveau ce lien plus tard.",
+  "opening": "Ouverture du paiement Paddle…",
+  "opened": "Continuez dans la fenêtre Paddle.",
+  "failed": "Impossible d’ouvrir le paiement Paddle. Réessayez.",
+  "closed": "La fenêtre de paiement a été fermée.",
+  "completed": "Paddle a terminé cette opération. Vous pouvez revenir à Same Page.",
+  "enableScripts": "Activez JavaScript dans votre navigateur et ouvrez à nouveau ce lien.",
+  "retry": "Réessayer",
+  "back": "Retour à Same Page"
+}

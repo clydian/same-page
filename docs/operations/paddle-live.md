@@ -8,7 +8,7 @@
 
 1. **建 Go 年付价格。** 在 **Catalog → Products** 打开 SamePage Go（`pro_01m95camwn2rr9ggg8rftbk4gs`）。新建一条标准年付价格。基础价填 USD 19。地区覆盖只加中国大陆（`CN`）CNY 99。选择税另计（`external`），无试用，数量最小和最大都填 1。记录新价格的 `pri_…`。已有订阅继续使用签约价格。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
 2. **核对自动换汇。** 在 **My account → Settings → Currencies** 查看非 USD 币种的自动换汇。Go 的规则要求这些自动换汇关闭，CN 的手动覆盖仍优先生效。此设置会影响整个 Paddle 商户，修改前核对其他商品。可通过 Paddle `POST /transactions/preview` 填写 CN 和 US 的账单地址，分别核对未税小计为 CNY 99 和 USD 19。预估不会创建交易。[换汇设置](https://developer.paddle.com/api-reference/settings/get-currency-conversions/) · [交易预估](https://developer.paddle.com/api-reference/transactions/preview-transaction-create/)
-3. **核对默认付款链接。** 在 **Checkout → Checkout configuration** 确认已保存 **Default payment link**。目标必须在获批域名上并能加载 Paddle.js 承接带 `_ptxn` 的链接。Paddle 要求先保存默认付款链接，才能创建交易。合谱的云盘升级页在用户点选套餐后按交易 ID 打开 Checkout。这个应用内入口与默认付款链接的落地行为分别核验，首页可打开不足以证明付款链接可用。[默认付款链接](https://developer.paddle.com/build/transactions/default-payment-link/)
+3. **核对默认付款链接。** 在 **Checkout → Checkout configuration** 查看 **Default payment link**。待新版付款页发布后再保存下方的合谱地址。Paddle 要求先保存默认付款链接，才能创建交易。[默认付款链接](https://developer.paddle.com/build/transactions/default-payment-link/)
 4. **建首单折扣。** 在 **Catalog → Discounts → New discount** 选择百分比 100%，启用结账时输入折扣码。只限定到第 1 步的 Go 价格。关闭循环折扣，并只将折扣码交给验收人。[Paddle 折扣指南](https://developer.paddle.com/build/products/offer-discounts-promotions-coupons/)
 5. **准备 Paddle 凭据。** 在 **My account → Settings → Authentication** 准备 Live API key 和 `live_` 客户端 token。按 Worker 实际调用配置 `price.read`、`transaction.read`、`transaction.write`、`subscription.read` 和 `currency_conversion.read`。Worker 通过 `transaction.read` 在回读订单时包含账单地址、折扣和调整。API key 由凭据持有人保管，发布后直接写入 Workers Secrets。[价格读取](https://developer.paddle.com/api-reference/prices/get-price/) · [交易回读](https://developer.paddle.com/api-reference/transactions/get-transaction/) · [交易创建](https://developer.paddle.com/api-reference/transactions/create-transaction/) · [订阅读取](https://developer.paddle.com/api-reference/subscriptions/get-subscription/)
 
@@ -20,7 +20,8 @@
    - 订阅：`subscription.updated`、`subscription.activated`、`subscription.canceled`、`subscription.past_due`、`subscription.paused`、`subscription.resumed`
    - 调整：`adjustment.created`、`adjustment.updated`
 3. 在主域名 Worker 的 **Workers Secrets** 绑定 `PADDLE_LIVE_API_KEY`、`PADDLE_LIVE_CLIENT_TOKEN` 和该通知目标的 `PADDLE_LIVE_WEBHOOK_SECRET`。确认通知目标已启用。[Cloudflare Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
-4. 最后加入 `PADDLE_LIVE_CATALOG` 的 Go 条目 `{"go":{"priceId":"pri_…"}}`。换成已核对的 Live 价格 ID。保留现有的 `plus`、`pro` 固定价格条目（如有）。这一绑定让符合条件的云盘拥有者看到 Go，权限沿用已有云盘拥有权。Beta 控制前端版本，Worker 的目录绑定由该主域名共用。
+4. 打开 `https://samepage.clyapps.com/api/billing/paddle/pay`，确认显示合谱付款页。把这条不带参数的地址保存为 Paddle Live 的 **Default payment link**。收到带 `_ptxn` 的链接时，页面使用已绑定的客户端 token 让 Paddle.js 自动打开结账。裸地址只显示打开完整付款链接的提示。
+5. 最后加入 `PADDLE_LIVE_CATALOG` 的 Go 条目 `{"go":{"priceId":"pri_…"}}`。换成已核对的 Live 价格 ID。保留现有的 `plus`、`pro` 固定价格条目（如有）。这一绑定让符合条件的云盘拥有者看到 Go，权限沿用已有云盘拥有权。Beta 控制前端版本，Worker 的目录绑定由该主域名共用。
 
 ## 正式零元首单 · 由拥有者本人操作
 
@@ -30,6 +31,8 @@
 4. 在 Paddle 核对下一期报价。安排期末取消。确认 Paddle 显示下期不续费，合谱同步期末取消。停用本次验收折扣码。[下一期报价](https://developer.paddle.com/api-reference/subscriptions/get-subscription/)
 
 零元首单覆盖正式结账、订阅创建、回调和权益发放。实际扣款要用一笔由验收人单独确认的正金额订单验证。发款到账应在收款账户核对。
+
+对外开放前另验收 Paddle 发来的付款链接及更新付款方式链接。确认链接能从未登录合谱的浏览器打开。核对更新付款方式产生的零元交易的通知结果与权益状态。[更新付款方式](https://developer.paddle.com/build/subscriptions/update-payment-details/)
 
 ## 订阅状态与异常
 
