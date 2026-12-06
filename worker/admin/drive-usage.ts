@@ -19,12 +19,13 @@ driveUsageRoutes.get("/admin/drive-usage", async c => {
       c.last_member_visit_at AS lastMemberVisitAt,
       (SELECT count(*) FROM scores WHERE choir_id=c.id AND trashed_at IS NULL AND purged_at IS NULL) AS scoreCount,
       (SELECT count(*) FROM membership_capabilities WHERE choir_id=c.id) AS memberCount,
-      (SELECT count(*) FROM drive_member_visits v JOIN membership_capabilities m ON m.id=v.membership_id
-        WHERE v.choir_id=c.id AND v.last_seen_at>=? AND v.last_seen_at<=?) AS visitors7d,
-      (SELECT count(*) FROM drive_member_visits v JOIN membership_capabilities m ON m.id=v.membership_id
-        WHERE v.choir_id=c.id AND v.last_seen_at>=? AND v.last_seen_at<=?) AS visitors30d
-      FROM page c ORDER BY c.id`)
-      .bind(query.data.after, query.data.q, now - 7 * 86400000, now, now - 30 * 86400000, now),
+      count(v.membership_id) FILTER (WHERE v.last_seen_at>=?) AS visitors7d,
+      count(v.membership_id) AS visitors30d
+      FROM page c
+      LEFT JOIN drive_member_visits v ON v.choir_id=c.id AND v.last_seen_at BETWEEN ? AND ?
+        AND EXISTS (SELECT 1 FROM membership_capabilities m WHERE m.id=v.membership_id)
+      GROUP BY c.id ORDER BY c.id`)
+      .bind(query.data.after, query.data.q, now - 7 * 86400000, now - 30 * 86400000, now),
   ]);
   return c.json({ drives: (rows.results as DriveUsage[]).slice(0, 30), next: rows.results.length > 30 ? (rows.results[29] as DriveUsage).id : null,
     collectionStartedAt: (collection.results[0] as { startedAt: number }).startedAt, asOf: now });
