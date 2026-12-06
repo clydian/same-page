@@ -99,7 +99,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(sortTrigger).toBeEnabled();
   const triggerBox = await sortTrigger.boundingBox();
   const searchBox = await page.getByRole("searchbox").boundingBox();
-  assert.ok(triggerBox.x + triggerBox.width <= searchBox.x);
+  assert.ok(triggerBox.x + triggerBox.width <= searchBox.x && searchBox.width > triggerBox.width);
   await sortTrigger.press("Enter");
   const sortGroup = page.getByRole("radiogroup", { name: "排序依据" });
   const markLayout = () => sortGroup.locator(".library-sort-radio-mark").evaluateAll(marks => marks.map(mark => {

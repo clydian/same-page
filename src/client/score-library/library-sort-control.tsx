@@ -57,7 +57,7 @@ function LibrarySortControl<Sort extends string>({ view, disabled, onSort, onDir
   return <DialogTrigger>
     <Button className="library-sort-trigger" isDisabled={disabled}
       aria-label={selected.order ? t("librarySortControlSort", { value1: label, order }) : t("materials.sortManualActive")}>
-      <span>{label}</span>{selected.order && <Arrow size={16} aria-hidden="true" />}
+      <span>{label}</span>{selected.order && <Arrow size={14} aria-hidden="true" />}
     </Button>
     <Popover className="library-sort-popover" placement="bottom start"><Dialog aria-label={t(dialogLabel)} data-no-native-selection>{({ close }) => <>
       <div className="dialog-heading"><Heading slot="title">{t("librarySortControlArrangement")}</Heading><Button className="icon-button" aria-label={t("librarySortControlTurnOffSortingOptions")} onPress={close}><X size={20} aria-hidden="true" /></Button></div>
