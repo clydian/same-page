@@ -1,5 +1,6 @@
 import type { Env } from "../env";
 import { PDF_UPLOAD_RECOVERY_MS } from "../../src/shared/pdf-uploads";
+import { drainObjectDeletionQueue } from "../storage/object-deletion-queue";
 
 const ABANDONED_UPLOAD_MS = 60 * 60 * 1000;
 
@@ -113,19 +114,7 @@ export async function cleanupScoreStorage(
     OR (response IS NULL AND NOT EXISTS (SELECT 1 FROM score_versions v WHERE v.id = pdf_upload_operations.version_id))`)
     .bind(now - PDF_UPLOAD_RECOVERY_MS).run();
 
-  const queued = await env.DB.prepare(
-    "SELECT id, object_key FROM score_object_deletions ORDER BY created_at LIMIT 100",
-  ).all<{ id: string; object_key: string }>();
-  for (const item of queued.results) {
-    const referenced = await env.DB.prepare(`SELECT object_key FROM score_versions WHERE object_key = ?1
-      UNION ALL SELECT object_key FROM score_attachment_files WHERE object_key = ?1
-      UNION ALL SELECT object_key FROM sight_singing_score_snapshots WHERE object_key = ?1
-      UNION ALL SELECT object_key FROM drive_materials WHERE object_key = ?1 LIMIT 1`).bind(item.object_key).first();
-    if (!referenced) await env.SCORES_BUCKET.delete(item.object_key);
-    await env.DB.prepare("DELETE FROM score_object_deletions WHERE id = ?")
-      .bind(item.id)
-      .run();
-  }
+  await drainObjectDeletionQueue(env.DB, env.SCORES_BUCKET);
 
   return removedScores + removed + attachmentCleanup.reduce((total, result) => total + result.meta.changes, 0);
 }
