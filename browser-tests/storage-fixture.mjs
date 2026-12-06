@@ -18,12 +18,12 @@ export async function startStorageFixture({ authenticated = false, invite = fals
   const hash = createHash("sha256").update(pdf).digest("hex");
   const server = await startViteServer({
     script, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
-    env: { ...process.env, ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup } : {}) },
+    env: { ...process.env, ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
     prepare: async ({ statePath, configPath, signal }) => {
       if (connectionOrigins || authOrigin || seedFrontendReleases) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
-        if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup });
+        if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });
         else if (authOrigin) config.vars.CONNECTIONS_ENABLED = "false";
         if (seedFrontendReleases) config.vars.RELEASE_CHANNELS_ENABLED = "true";
         await writeFile(configPath, JSON.stringify(config));

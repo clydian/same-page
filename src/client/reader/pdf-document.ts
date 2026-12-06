@@ -1,5 +1,6 @@
+import type { ConnectionRoute } from "../../shared/connection";
 import { assetUrl } from "../../shared/asset-url";
-import { connections, connectionsEnabled, connectionUrl } from "../connection/connection";
+import { connections, connectionsEnabled } from "../connection/connection";
 import { diagnosticFetch, pdfFailureCategory } from "../diagnostics/diagnostics";
 import { markLoadingJourneyMilestone } from "../performance/loading-performance";
 import type { PDFDocumentProxy, getDocument as GetDocument } from "pdfjs-dist";
@@ -104,21 +105,27 @@ export function loadPdfDocument(
       const loadedBytes = Number.isSafeInteger(loaded) && loaded >= 0 ? (totalBytes ? Math.min(loaded, totalBytes) : loaded) : null;
       report({ phase: totalBytes !== null && loadedBytes === totalBytes ? "document" : "file", loadedBytes, totalBytes });
     };
-    loadingTask = startDocument(endpoint?.url);
-    loadingTask.onProgress = onProgress;
+    let current = endpoint;
+    const tried = new Set<ConnectionRoute>();
     let document: PDFDocumentProxy;
-    try { document = await loadingTask.promise; }
-    catch (error) {
-      const gateway = typeof error === "object" && error !== null && "status" in error &&
-        typeof error.status === "number" && gatewayFailure(error.status);
-      if (destroyed || !endpoint || typeof resolvedSource !== "string" || !gateway && pdfFailureCategory(error) !== "network" ||
-        !await connections.recoverMedia(endpoint.route, abortController.signal)) throw error;
-      const retryUrl = connectionUrl(resolvedSource);
-      await loadingTask.destroy();
-      if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
-      loadingTask = startDocument(retryUrl);
+    for (;;) {
+      if (current) tried.add(current.route);
+      loadingTask = startDocument(current?.url);
       loadingTask.onProgress = onProgress;
-      document = await loadingTask.promise;
+      try {
+        document = await loadingTask.promise;
+        break;
+      } catch (error) {
+        const gateway = typeof error === "object" && error !== null && "status" in error &&
+          typeof error.status === "number" && gatewayFailure(error.status);
+        if (destroyed || !current || typeof resolvedSource !== "string" || !gateway && pdfFailureCategory(error) !== "network" ||
+          !await connections.recoverMedia(current.route, abortController.signal, tried)) throw error;
+        const route = connections.getSnapshot().active;
+        if (tried.has(route)) throw error;
+        current = { route, url: connections.nativeEndpoint(resolvedSource, route) };
+        await loadingTask.destroy();
+        if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
+      }
     }
     documentReady = true;
     markLoadingJourneyMilestone("open-score", "pdf-document-resolved");

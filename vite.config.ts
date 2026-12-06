@@ -27,8 +27,10 @@ const testState = process.env.SAME_PAGE_TEST_STATE;
 const testHeaders = testState ? { "x-same-page-test-server": process.env.SAME_PAGE_TEST_RUN! } : undefined;
 // Vite handles development preflights ahead of workerd. HTTPS sibling-host
 // browser fixtures need the same exact origins as the Worker (never '*').
+const backup2Origin = process.env.VITE_CONNECTION_BACKUP2_ORIGIN ??
+  (process.env.VITE_CONNECTION_BACKUP_ORIGIN ? undefined : "https://samepage-vps.clyapps.com");
 const testCors = testState && process.env.VITE_CONNECTIONS_ENABLED === "true" ? {
-  origin: [process.env.VITE_CONNECTION_PRIMARY_ORIGIN!, process.env.VITE_CONNECTION_BACKUP_ORIGIN!], credentials: true,
+  origin: [process.env.VITE_CONNECTION_PRIMARY_ORIGIN!, process.env.VITE_CONNECTION_BACKUP_ORIGIN!, ...(backup2Origin ? [backup2Origin] : [])], credentials: true,
 } : undefined;
 
 export default defineConfig(({ isPreview, command }) => {
@@ -44,6 +46,7 @@ export default defineConfig(({ isPreview, command }) => {
     __SAME_PAGE_CONNECTIONS__: JSON.stringify({ enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", origins: {
       direct: process.env.VITE_CONNECTION_PRIMARY_ORIGIN ?? "https://samepage.clyapps.com",
       backup: process.env.VITE_CONNECTION_BACKUP_ORIGIN ?? "https://samepage-alt.clyapps.com",
+      ...(backup2Origin ? { backup2: backup2Origin } : {}),
     } }),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
     __SAME_PAGE_NOTATION_FONT_DIRECTORY__: JSON.stringify(command === "build" ? playbackFontDirectory(buildId, assetBase) : "/font/"),

@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "Collegamento diretto",
     "backup": "Di riserva",
+    "backup2": "Riserva 2",
     "connectionIssue": "Anomalia di connessione",
     "actionRequired": "devono essere elaborati",
     "title": "Linee di collegamento",
@@ -103,7 +104,7 @@
     "resolveConflict": "Controlla il tuo login su un altro sito web, esci da un login diverso e ripristina la connessione. Non cancellare i dati del sito, le bozze non sincronizzate verranno comunque conservate.",
     "confirmLogin": "Al momento questa riga non può confermare l'accesso, fare clic su \"Ripristina connessione\".",
     "help": "Stato e assistenza per la connessione",
-    "availabilityNote": "Nessuna delle due linee garantisce un accesso stabile all'interno della Cina continentale.",
+    "availabilityNote": "La stabilità della connessione nella Cina continentale varia in base alla rete.",
     "troubleshooting": "Puoi provare a cambiare rete Wi-Fi o mobile; se è già disponibile una VPN, puoi anche provare ad aprirla. Il pannello verrà rilevato automaticamente all'apertura; quando è necessario riconfermare l'accesso, è possibile fare clic su \"Ripristina connessione\"."
   },
   "diagnosticReportDialog": {

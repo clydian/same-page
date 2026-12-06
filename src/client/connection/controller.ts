@@ -1,5 +1,5 @@
-import { readAttempt, readBodyChunks, readRoutes, readWithBackup, networkFailure, gatewayFailure } from "../../shared/read-transport";
-import { connectionPath, connectionRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionRoute } from "../../shared/connection";
+import { readAttempt, readBodyChunks, readWithBackup, networkFailure, gatewayFailure } from "../../shared/read-transport";
+import { connectionPath, configuredRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionOrigins, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
 import { untilAborted } from "../platform/abortable";
@@ -18,7 +18,7 @@ export interface ConnectionSnapshot {
   identity: Record<ConnectionRoute, EntryReadiness>;
 }
 export interface ConnectionOptions {
-  origins: Record<ConnectionRoute, string>;
+  origins: ConnectionOrigins;
   pageOrigin: string;
   send: typeof fetch;
   now?: () => number;
@@ -26,9 +26,9 @@ export interface ConnectionOptions {
   changedIdentity?: (sessionId: string | null) => void;
   sessionId?: string | null;
 }
-const other = (route: ConnectionRoute): ConnectionRoute => route === "direct" ? "backup" : "direct";
 const entryVerificationMs = 3000;
 const readAttemptMs = 4000;
+const recentReadMs = 120_000;
 const isBusinessPath = (path: string) => !path.startsWith("/api/auth/") &&
   path !== "/api/client-release" && !isPublicConnectionPath(path);
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
@@ -46,15 +46,17 @@ export class EntryIdentityConflictError extends Error {
 // and idempotency; only reads and the explicitly stateless guest admission
 // endpoint can fail over. Submitted business writes are never replayed.
 export class ConnectionController {
-  private snapshot: ConnectionSnapshot = { samples: { direct: [], backup: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false,
-    health: { direct: emptyHealth(), backup: emptyHealth() }, identity: { direct: "unknown", backup: "unknown" } };
+  private snapshot: ConnectionSnapshot = { samples: { direct: [], backup: [], backup2: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false,
+    health: { direct: emptyHealth(), backup: emptyHealth(), backup2: emptyHealth() }, identity: { direct: "unknown", backup: "unknown", backup2: "unknown" } };
   private routeRevision = 0;
   private attemptToken: object | null = null;
   private sampling: Promise<void> | null = null;
   private samplingSignal: AbortSignal | null = null;
   private listeners = new Set<() => void>();
-  private failures = { direct: 0, backup: 0 };
-  private cooldown = { direct: 0, backup: 0 };
+  private failures = { direct: 0, backup: 0, backup2: 0 };
+  private cooldown = { direct: 0, backup: 0, backup2: 0 };
+  private recentReads: Partial<Record<ConnectionRoute, number>> = {};
+  readonly routes: readonly ConnectionRoute[];
   private recovery: number | null = null;
   private generation = 0;
   private sessionId: string | null;
@@ -69,6 +71,7 @@ export class ConnectionController {
   private random: () => number;
 
   constructor(private options: ConnectionOptions) {
+    this.routes = configuredRoutes(options.origins);
     this.sessionId = options.sessionId ?? null;
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -97,6 +100,7 @@ export class ConnectionController {
     if (token && this.attemptToken === token) { this.attemptToken = null; this.update({ attempting: null }); }
   }
   setMode(mode: ConnectionMode) {
+    if (mode !== "auto" && !this.routes.includes(mode)) mode = "auto";
     this.generation++;
     this.attemptToken = null;
     this.update({ attempting: null });
@@ -106,9 +110,25 @@ export class ConnectionController {
     this.recovery = null;
     this.update({ mode, active: mode === "auto" ? this.availableRoute() : mode, preparing: false });
   }
-  private availableRoute() {
-    if (this.cooldown.direct > this.now()) return "backup";
-    return this.snapshot.active === "backup" ? "backup" : "direct";
+  private availableRoute(): ConnectionRoute {
+    if (this.cooldown[this.snapshot.active] <= this.now()) return this.snapshot.active;
+    return this.availableAlternatives(this.snapshot.active)[0] ?? this.snapshot.active;
+  }
+  private availableAlternatives(excluded: ConnectionRoute) {
+    const now = this.now();
+    const routes = this.routes.filter(route => route !== excluded && this.cooldown[route] <= now);
+    const recent = (route: ConnectionRoute) => {
+      const success = this.recentReads[route];
+      return success !== undefined && now - success <= recentReadMs ? success : Number.MIN_SAFE_INTEGER;
+    };
+    // Route IDs do not establish a backup priority. Shuffle an equal pair
+    // before stable sorting, so cold starts do not always select the same one.
+    if (routes[0] === "backup" && routes[1] === "backup2" && recent("backup") === recent("backup2") && this.random() < .5) routes.reverse();
+    return routes.sort((a, b) => {
+      if (a === "direct") return -1;
+      if (b === "direct") return 1;
+      return recent(b) - recent(a);
+    });
   }
   private preferredRoute() {
     return this.snapshot.mode === "auto" ? this.availableRoute() : this.snapshot.mode;
@@ -116,7 +136,8 @@ export class ConnectionController {
   endpoint(path: string, route = this.snapshot.active) {
     const url = new URL(path, this.options.pageOrigin);
     if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/_entry/")) return path;
-    return `${this.options.origins[route]}${connectionPath(route, url.pathname)}${url.search}`;
+    const origin = this.options.origins[route];
+    return origin ? `${origin}${connectionPath(route, url.pathname)}${url.search}` : path;
   }
   nativeEndpoint(path: string, route = this.snapshot.active) {
     const source = new URL(path, this.options.pageOrigin);
@@ -161,21 +182,33 @@ export class ConnectionController {
     const route = this.snapshot.active;
     return { url: this.nativeEndpoint(path, route), route };
   }
-  async recoverMedia(route: ConnectionRoute, signal?: AbortSignal) {
+  async recoverMedia(route: ConnectionRoute, signal?: AbortSignal, tried: ReadonlySet<ConnectionRoute> = new Set()) {
     if (signal?.aborted) return false;
     this.reportFailure(route);
     const generation = this.generation;
     if (this.snapshot.mode !== "auto") return false;
-    const target = other(route), revision = this.routeRevision;
-    const token = this.beginAttempt(target);
-    try {
-      await readAttempt(attempt => this.authorize(target, attempt, true), signal, entryVerificationMs);
-      if (generation !== this.generation || revision !== this.routeRevision || signal?.aborted || this.snapshot.mode !== "auto") return false;
-      this.update({ active: target });
-      return true;
-    } catch { return false; } finally { this.endAttempt(token); }
+    const revision = this.routeRevision;
+    const available = this.availableAlternatives(route).filter(target => !tried.has(target));
+    // If media already failed and every other route is cooling down, verify
+    // the one closest to recovery before giving up on the current document.
+    const targets = available.length ? available : this.routes.filter(target => target !== route && !tried.has(target))
+      .sort((a, b) => this.cooldown[a] - this.cooldown[b]).slice(0, 1);
+    for (const target of targets) {
+      const token = this.beginAttempt(target);
+      try {
+        await readAttempt(attempt => this.authorize(target, attempt, true), signal, entryVerificationMs);
+        if (generation !== this.generation || revision !== this.routeRevision || signal?.aborted || this.snapshot.mode !== "auto") return false;
+        this.update({ active: target });
+        return true;
+      } catch (error) {
+        if (generation !== this.generation || revision !== this.routeRevision || signal?.aborted) return false;
+        if (routeFailure(error)) this.reportFailure(target);
+      } finally { this.endAttempt(token); }
+    }
+    return false;
   }
   reportFailure(route: ConnectionRoute) {
+    delete this.recentReads[route];
     this.failures[route]++;
     this.cooldown[route] = this.now() + Math.min(120_000, 15_000 * 2 ** Math.min(3, this.failures[route] - 1)) * (0.8 + this.random() * 0.4);
     if (route === "direct") this.recovery = null;
@@ -197,7 +230,8 @@ export class ConnectionController {
     this.preparationAbort.abort();
     this.preparationAbort = new AbortController();
     this.preparation = null;
-    this.update({ preparing: false, identity: { direct: "unknown", backup: "unknown" } });
+    this.recentReads = {};
+    this.update({ preparing: false, identity: { direct: "unknown", backup: "unknown", backup2: "unknown" } });
   }
   acceptIdentity(sessionId: string) {
     if (this.sessionId !== sessionId) this.invalidateIdentity(sessionId);
@@ -228,45 +262,61 @@ export class ConnectionController {
   prepare(source: ConnectionRoute) {
     if (!this.sessionId) return Promise.resolve();
     if (this.preparation) return this.preparation;
-    const target = other(source), expected = this.sessionId, generation = this.generation;
-    const signal = AbortSignal.any([this.preparationAbort.signal, AbortSignal.timeout(6000)]);
+    const expected = this.sessionId, generation = this.generation;
+    const signal = this.preparationAbort.signal;
     this.update({ preparing: true });
     const current = () => { if (generation !== this.generation || signal.aborted) throw abortError(); };
-    const post = async (route: ConnectionRoute, path: string, body?: unknown) => {
+    const post = async (route: ConnectionRoute, path: string, attempt: AbortSignal, body?: unknown) => {
       current();
-      const response = await this.raw(route, `/api/connection/${path}`, { method: "POST", signal,
+      const response = await this.raw(route, `/api/connection/${path}`, { method: "POST", signal: attempt,
         headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
       if (!response.ok) throw new Error("entry_preparation_failed");
       const result: unknown = await response.json();
+      attempt.throwIfAborted();
       current();
       return result;
     };
     const work = (async () => {
       try {
-        const actual = await this.status(target, signal);
-        current();
-        if (actual && actual !== expected) {
-          this.update({ identity: { ...this.snapshot.identity, [target]: "conflict" } });
-          return;
+        for (const target of this.routes.filter(route => route !== source)) {
+          current();
+          const attempt = AbortSignal.any([signal, AbortSignal.timeout(6000)]);
+          try {
+            const actual = await this.status(target, attempt);
+            attempt.throwIfAborted();
+            current();
+            if (actual && actual !== expected) {
+              this.reportIdentityConflict(target);
+              continue;
+            }
+            if (actual !== expected) {
+              const flow = await post(target, "begin", attempt);
+              if (!flow || typeof flow !== "object" || !("flow" in flow) || typeof flow.flow !== "string") throw new Error("invalid_exchange");
+              const issued = await post(source, "issue", attempt, { flow: flow.flow, sessionId: expected });
+              if (!issued || typeof issued !== "object" || !("code" in issued) || typeof issued.code !== "string") throw new Error("invalid_exchange");
+              await post(target, "redeem", attempt, { flow: flow.flow, code: issued.code, sessionId: expected });
+            }
+            if (await this.status(target, attempt) !== expected) throw new EntryIdentityConflictError();
+            attempt.throwIfAborted();
+            current();
+            this.update({ identity: { ...this.snapshot.identity, [source]: "ready", [target]: "ready" } });
+          } catch {
+            if (generation === this.generation && this.snapshot.identity[target] !== "conflict") this.update({ identity: { ...this.snapshot.identity, [target]: "unprepared" } });
+          }
         }
-        if (actual !== expected) {
-          const flow = await post(target, "begin");
-          if (!flow || typeof flow !== "object" || !("flow" in flow) || typeof flow.flow !== "string") throw new Error("invalid_exchange");
-          const issued = await post(source, "issue", { flow: flow.flow, sessionId: expected });
-          if (!issued || typeof issued !== "object" || !("code" in issued) || typeof issued.code !== "string") throw new Error("invalid_exchange");
-          await post(target, "redeem", { flow: flow.flow, code: issued.code, sessionId: expected });
-        }
-        if (await this.status(target, signal) !== expected) throw new EntryIdentityConflictError();
-        current();
-        this.update({ identity: { ...this.snapshot.identity, [source]: "ready", [target]: "ready" } });
-      } catch {
-        if (generation === this.generation && this.snapshot.identity[target] !== "conflict") this.update({ identity: { ...this.snapshot.identity, [target]: "unprepared" } });
-      } finally {
+      } catch { /* A new identity or mode superseded this preparation. */ }
+      finally {
         if (generation === this.generation) { this.preparation = null; this.update({ preparing: false }); }
       }
     })();
     this.preparation = work;
     return work;
+  }
+  private async probeRoutes(probe: (route: ConnectionRoute) => Promise<void>) {
+    const [direct, ...backups] = this.routes;
+    await Promise.all([probe(direct), (async () => {
+      for (const backup of backups) await probe(backup);
+    })()]);
   }
   // Health samples never authorize, prepare credentials, alter cooldowns or
   // select a route. Business observations are deliberately kept out of this history.
@@ -275,7 +325,7 @@ export class ConnectionController {
     if (this.sampling) return this.samplingSignal?.aborted ? this.sampling.then(() => this.sample(signal)) : this.sampling;
     this.samplingSignal = signal;
     const generation = this.generation;
-    const work = Promise.all(connectionRoutes.map(async route => {
+    const work = this.probeRoutes(async route => {
       const started = this.now();
       const deadline = AbortSignal.any([signal, AbortSignal.timeout(3000)]);
       let state: HealthSample["state"] = "unreachable";
@@ -287,7 +337,7 @@ export class ConnectionController {
       if (signal.aborted || generation !== this.generation) return;
       const sample: HealthSample = { at: this.now(), state, latency: state === "reachable" ? this.now() - started : null };
       this.update({ samples: { ...this.snapshot.samples, [route]: [...this.snapshot.samples[route].slice(-19), sample] } });
-    })).then(() => undefined).finally(() => { if (this.sampling === work) this.sampling = null; });
+    }).finally(() => { if (this.sampling === work) this.sampling = null; });
     this.sampling = work;
     return work;
   };
@@ -302,7 +352,7 @@ export class ConnectionController {
     this.update({ checking: true });
     const generation = this.generation;
     this.probeGeneration = generation;
-    this.probe = Promise.all(connectionRoutes.map(async route => {
+    this.probe = this.probeRoutes(async route => {
       const start = this.now();
       let healthConfirmed = false;
       try {
@@ -318,14 +368,16 @@ export class ConnectionController {
         if (healthConfirmed) this.update({ identity: { ...this.snapshot.identity, [route]: "unprepared" } });
         else this.reportFailure(route);
       }
-    })).then(async () => {
+    }).then(async () => {
       if (generation !== this.generation) return;
       if (this.snapshot.mode === "auto") {
         const { health, identity } = this.snapshot;
         const usable = (route: ConnectionRoute) => health[route].state === "reachable" && identity[route] === "ready";
-        if (this.snapshot.active === "direct" && !usable("direct") && usable("backup")) this.update({ active: "backup" });
-        else if (this.snapshot.active === "backup" && !usable("direct")) this.recovery = null;
-        else if (this.snapshot.active === "backup" && usable("direct")) {
+        const { active } = this.snapshot;
+        const backup = this.availableAlternatives(active).find(route => route !== "direct" && usable(route));
+        if (!usable(active) && backup) this.update({ active: backup });
+        if (active !== "direct" && !usable("direct")) this.recovery = null;
+        else if (active !== "direct" && usable("direct")) {
           // Two foreground confirmations separated by at least 10 seconds.
           if (this.recovery !== null && this.now() - this.recovery >= 10_000) { this.update({ active: "direct" }); this.recovery = null; }
           else if (this.recovery === null) this.recovery = this.now();
@@ -334,14 +386,14 @@ export class ConnectionController {
       // Authentication preparation is control-plane work, independent of a
       // pinned business route. A missing direct cookie can be prepared from a
       // still-valid backup even when the user has just pinned direct.
-      const source = connectionRoutes.find(route => this.snapshot.identity[route] === "ready" && this.snapshot.health[route].state === "reachable");
+      const source = this.routes.find(route => this.snapshot.identity[route] === "ready" && this.snapshot.health[route].state === "reachable");
       if (this.sessionId && source) await this.prepare(source);
     }).finally(() => { this.probe = null; this.update({ checking: false }); });
     return this.probe;
   };
 
   readRoutes = (route = this.preferredRoute(), fallback = true) => {
-    return readRoutes(route, fallback && this.snapshot.mode === "auto" && this.cooldown[other(route)] <= this.now());
+    return fallback && this.snapshot.mode === "auto" ? [route, ...this.availableAlternatives(route)] : [route];
   };
 
   fetch: typeof fetch = (input, init) => this.request(input, init);
@@ -383,14 +435,14 @@ export class ConnectionController {
     const entryLifetime = this.preparationAbort.signal;
     const sessionRead = url.pathname === "/api/auth/get-session";
     const activeAtStart = this.snapshot.active;
-    if (read && this.snapshot.mode === "auto" && activeAtStart === "backup" && this.cooldown.direct <= this.now() && this.now() - this.lastForegroundProbe >= 30_000) {
+    if (read && this.snapshot.mode === "auto" && activeAtStart !== "direct" && this.cooldown.direct <= this.now() && this.now() - this.lastForegroundProbe >= 30_000) {
       this.lastForegroundProbe = this.now();
       void this.check();
     }
     // On a new page, inspect that page's own cookie first. A different login on
     // the other host must not silently become this page's local owner.
     const route = sessionRead && !this.sessionId && this.snapshot.mode === "auto"
-      ? this.options.pageOrigin === this.options.origins.backup ? "backup" : "direct"
+      ? this.routes.find(route => this.options.origins[route] === this.options.pageOrigin) ?? "direct"
       : this.preferredRoute();
     const choices = this.readRoutes(route, bounded);
     const budget = new AbortController();
@@ -491,11 +543,11 @@ export class ConnectionController {
           // was revoked. Recover only the previously accepted exact session.
           if (!id) missingSessions++;
           if (!id && this.sessionId && index + 1 < choices.length) return;
-          if (!id && this.sessionId && missingSessions < 2) {
+          if (!id && this.sessionId && missingSessions < this.routes.length) {
             this.update({ identity: { ...this.snapshot.identity, [chosen]: "unprepared" } });
             return Response.json({ error: "entry_session_unprepared" }, { status: 503 });
           }
-          if (!id && this.sessionId && missingSessions === 2) { this.invalidateIdentity(); this.options.changedIdentity?.(null); }
+          if (!id && this.sessionId && missingSessions === this.routes.length) { this.invalidateIdentity(); this.options.changedIdentity?.(null); }
           if (id === this.sessionId && id) this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
           // LocalIdentityObserver prepares credentials only after the existing
           // logout fence has accepted the session and its workspace ownership.
@@ -527,20 +579,24 @@ export class ConnectionController {
             if (actual === null) { this.invalidateIdentity(); this.options.changedIdentity?.(null); }
           }
           this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
-          // Prepare a healthy second entry, but do not immediately retry the
-          // just-failed route again after a successful failover.
-          if (this.cooldown[other(chosen)] <= this.now()) {
-            const preparation = this.raw(other(chosen), url.pathname, { ...init, body, headers,
-              signal: AbortSignal.any([admissionSignal, this.preparationAbort.signal, AbortSignal.timeout(3000)]) })
-              .then(() => undefined, () => undefined);
+          // Prepare other usable entries after admission, without retrying a
+          // route that just failed. Each guest cookie is host-specific.
+          const targets = this.availableAlternatives(chosen);
+          if (targets.length) {
+            const signal = AbortSignal.any([admissionSignal, this.preparationAbort.signal, AbortSignal.timeout(3000)]);
+            const preparation = Promise.all(targets.map(target =>
+              this.raw(target, url.pathname, { ...init, body, headers, signal }).catch(() => undefined),
+            )).then(() => undefined);
             this.guestPreparation = preparation;
             void preparation.finally(() => { if (this.guestPreparation === preparation) this.guestPreparation = null; });
           }
         }
         if (url.pathname === "/api/guest/session" && method === "DELETE" && response.ok &&
           !callerSignal?.aborted && !admissionSignal.aborted && generation === this.generation) {
-          await this.raw(other(chosen), url.pathname, { method: "DELETE",
-            signal: AbortSignal.any([admissionSignal, this.preparationAbort.signal, ...(callerSignal ? [callerSignal] : []), AbortSignal.timeout(3000)]) }).catch(() => undefined);
+          const signal = AbortSignal.any([admissionSignal, entryLifetime, ...(callerSignal ? [callerSignal] : []), AbortSignal.timeout(3000)]);
+          await Promise.all(this.routes.filter(route => route !== chosen).map(route =>
+            this.raw(route, url.pathname, { method: "DELETE", signal }).catch(() => undefined),
+          ));
         }
         return response;
       } catch (error) {
@@ -561,13 +617,13 @@ export class ConnectionController {
         const run = async (index: number, signal: AbortSignal, headersReceived?: () => void) =>
           ({ response: (await tryRoute(index, signal, headersReceived))!, route: choices[index] });
         const { response, route } = await readWithBackup(
-          (signal, headersReceived) => run(0, signal, headersReceived),
-          signal => run(1, signal),
+          choices.map((_, index) => (signal, headersReceived) => run(index, signal, headersReceived)),
           AbortSignal.any([entryLifetime, budget.signal, ...(callerSignal ? [callerSignal] : [])]),
           (result, fromBackup) => result.status === "rejected"
             ? fromBackup || routeFailure(result.reason)
             : gatewayFailure(result.value.response.status) || fromBackup && !result.value.response.ok,
         );
+        if (response.ok) this.recentReads[route] = this.now();
         if (!gatewayFailure(response.status) && generation === this.generation && this.snapshot.active === activeAtStart && route !== activeAtStart) {
           this.update({ active: route });
         }
@@ -578,6 +634,7 @@ export class ConnectionController {
         try {
           const response = await tryRoute(index);
           if (!response) continue;
+          if (read && business && response.ok) this.recentReads[choices[index]] = this.now();
           if (!read || !business || index + 1 === choices.length || !gatewayFailure(response.status)) return response;
           void response.body?.cancel().catch(() => {});
         } catch (error) {

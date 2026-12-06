@@ -32,6 +32,7 @@
     "BETTER_AUTH_URL": "https://samepage.clyapps.com",
     "CONNECTIONS_ENABLED": "true",
     "CONNECTION_BACKUP_ORIGIN": "https://samepage-alt.clyapps.com",
+    "CONNECTION_BACKUP2_ORIGIN": "https://samepage-vps.clyapps.com",
     "AUTH_EMAIL_FROM": "Same Page <login@samepage.clyapps.com>"
   },
   "assets": {

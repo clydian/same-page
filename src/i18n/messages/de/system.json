@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "Direkte Verbindung",
     "backup": "Ersatz",
+    "backup2": "Ersatzroute 2",
     "connectionIssue": "Verbindungsanomalie",
     "actionRequired": "müssen bearbeitet werden",
     "title": "Verbindungsleitungen",
@@ -103,7 +104,7 @@
     "resolveConflict": "Bitte überprüfen Sie Ihren Login auf einer anderen Website, melden Sie sich mit einem anderen Login ab und stellen Sie die Verbindung wieder her. Löschen Sie die Site-Daten nicht. Nicht synchronisierte Entwürfe bleiben weiterhin erhalten.",
     "confirmLogin": "Diese Zeile kann die Anmeldung derzeit nicht bestätigen. Klicken Sie bitte auf „Verbindung wiederherstellen“.",
     "help": "Status und Verbindungshilfe",
-    "availabilityNote": "Keine der beiden Linien garantiert einen stabilen Zugang innerhalb des chinesischen Festlandes.",
+    "availabilityNote": "Die Verbindungszuverlässigkeit auf dem chinesischen Festland hängt vom Netz ab.",
     "troubleshooting": "Sie können versuchen, das WLAN oder das Mobilfunknetz zu wechseln. Wenn bereits ein VPN verfügbar ist, können Sie auch versuchen, es zu öffnen. Das Panel wird beim Öffnen automatisch erkannt; Wenn Sie Ihre Anmeldung erneut bestätigen müssen, können Sie auf „Verbindung wiederherstellen“ klicken."
   },
   "diagnosticReportDialog": {

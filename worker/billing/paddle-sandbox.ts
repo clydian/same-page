@@ -13,9 +13,10 @@ const sandboxSettings = z.object({
 }).refine(({ prices }) => new Set(Object.values(prices)).size === 3);
 
 export function paddleSandboxSettings(env: Env) {
-  // The production service and its backup origin never expose the sandbox flow.
+  // Every authenticated production entry keeps the same billing policy.
   const host = new URL(env.BETTER_AUTH_URL).hostname;
-  if (host === "samepage.clyapps.com" || host === "samepage-alt.clyapps.com") return null;
+  const primaryHost = new URL(env.CONNECTION_PRIMARY_ORIGIN ?? env.BETTER_AUTH_URL).hostname;
+  if (primaryHost === "samepage.clyapps.com" || host === "samepage.clyapps.com" || host === "samepage-alt.clyapps.com") return null;
   const settings = sandboxSettings.safeParse({
     apiKey: env.PADDLE_SANDBOX_API_KEY,
     clientToken: env.PADDLE_SANDBOX_CLIENT_TOKEN,

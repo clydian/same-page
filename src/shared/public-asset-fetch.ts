@@ -1,7 +1,7 @@
 import { publicAssetReader } from './read-transport';
-import type { ConnectionRoute } from './connection';
+import type { ConnectionOrigins, ConnectionRoute } from './connection';
 
-declare const __SAME_PAGE_CONNECTIONS__: { enabled: boolean; origins: Record<ConnectionRoute, string> };
+declare const __SAME_PAGE_CONNECTIONS__: { enabled: boolean; origins: ConnectionOrigins };
 const configuration = typeof __SAME_PAGE_CONNECTIONS__ === 'object' ? __SAME_PAGE_CONNECTIONS__ : {
   enabled: false,
   origins: { direct: 'https://samepage.clyapps.com', backup: 'https://samepage-alt.clyapps.com' },

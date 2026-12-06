@@ -1,5 +1,12 @@
-export const connectionRoutes = ["direct", "backup"] as const;
+export const connectionRoutes = ["direct", "backup", "backup2"] as const;
 export type ConnectionRoute = typeof connectionRoutes[number];
+export type ConnectionOrigins = Record<"direct" | "backup", string> & { backup2?: string };
+export function configuredRoutes(origins: ConnectionOrigins) {
+  return connectionRoutes.filter(route => Boolean(origins[route]));
+}
+export function isConnectionRoute(value: string): value is ConnectionRoute {
+  return connectionRoutes.some(route => route === value);
+}
 export type ConnectionMode = "auto" | ConnectionRoute;
 
 // A path selects an entry, not an identity or trusted proxy header. ESA keeps

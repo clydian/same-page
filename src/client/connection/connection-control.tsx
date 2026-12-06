@@ -3,7 +3,7 @@ import { LoaderCircle, Wifi, WifiOff, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Link, useLocation } from "react-router-dom";
-import { connectionRoutes, type ConnectionMode } from "../../shared/connection";
+
 import { authClient } from "../auth/auth-client";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { Dialog } from "../navigation/overlays";
@@ -42,7 +42,9 @@ export function ConnectionControl({ children }: { children?: ReactNode } = {}) {
 function ConnectionButton({ children }: { children?: ReactNode }) {
   const t = useMessages("system");
   const { locale } = useAppLocale();
-  const names = { direct: t("connectionControl.direct"), backup: t("connectionControl.backup") };
+  const routes = connections.routes;
+  const names = { direct: t("connectionControl.direct"), backup: t("connectionControl.backup"), backup2: t("connectionControl.backup2") };
+  const providers = { direct: "Cloudflare", backup: t("connectionControl.backupProvider"), backup2: "Google Cloud" };
   const state = useSyncExternalStore(connections.subscribe, connections.getSnapshot);
   const session = authClient.useSession();
   const browserOnline = useNetworkStatus();
@@ -99,12 +101,12 @@ function ConnectionButton({ children }: { children?: ReactNode }) {
         {window.location.origin === connectionWebsites.backup && <p className="connection-origin-note">{t("connectionControl.backupSiteNote")}</p>}
         {children}
         <fieldset className="connection-modes"><legend>{t("connectionControl.selection")}</legend>
-          {(["auto", "direct", "backup"] as const).map(mode => <label key={mode} data-selected={state.mode === mode}>
-            <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { setConnectionMode(mode as ConnectionMode); void check(); }} />
+          {(["auto", ...routes] as const).map(mode => <label key={mode} data-selected={state.mode === mode}>
+            <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { setConnectionMode(mode); void check(); }} />
             <span className="connection-mode-label">{mode === "auto" ? <>{t("connectionControl.automatic")}<span className="connection-recommended">{t("connectionControl.recommended")}</span></> : names[mode]}</span>
           </label>)}
         </fieldset>
-        <ul className="connection-routes">{connectionRoutes.map(route => {
+        <ul className="connection-routes">{routes.map(route => {
           const samples = state.samples[route];
           const latest = samples.at(-1);
           const stale = Boolean(latest && now - latest.at > 45_000);
@@ -119,14 +121,14 @@ function ConnectionButton({ children }: { children?: ReactNode }) {
               const sample = samples[i - (20 - samples.length)];
               return <i key={i} data-result={sample?.state ?? "unknown"} />;
             })}</span><small>{freshness}</small></summary>
-              <p>{route === "direct" ? "Cloudflare" : t("connectionControl.backupProvider")} {t("connectionControl.sampleLimits")}</p>
+              <p>{providers[route]} {t("connectionControl.sampleLimits")}</p>
               <p>{t("connectionControl.sampleLegend")}</p>
               {samples.length ? <ol>{[...samples].reverse().map((sample, i) => <li key={i}><time dateTime={new Date(sample.at).toISOString()}>{new Date(sample.at).toLocaleTimeString(locale)}</time> · {sample.state === "reachable" && sample.latency !== null ? t("connectionControl.sampleReachable", { latency: sample.latency }) : t("connectionControl.sampleUnreachable")}</li>)}</ol> : <p>{t("connectionControl.noSamples")}</p>}
             </details>
           </li>;
         })}</ul>
-        {(needsSessionRecovery || connectionRoutes.some(route => state.identity[route] === "conflict" || state.identity[route] === "unprepared")) && <Button className="secondary-button" isDisabled={working || session.isRefetching} onPress={() => void check()}>{working ? t("connectionControl.recovering") : t("connectionControl.restore")}</Button>}
-        {connectionRoutes.some(route => state.identity[route] === "conflict") && <p role="status" className="connection-copy">{t("connectionControl.resolveConflict")}</p>}
+        {(needsSessionRecovery || routes.some(route => state.identity[route] === "conflict" || state.identity[route] === "unprepared")) && <Button className="secondary-button" isDisabled={working || session.isRefetching} onPress={() => void check()}>{working ? t("connectionControl.recovering") : t("connectionControl.restore")}</Button>}
+        {routes.some(route => state.identity[route] === "conflict") && <p role="status" className="connection-copy">{t("connectionControl.resolveConflict")}</p>}
         {state.health[state.active].state === "reachable" && !working && state.identity[state.active] === "unprepared" && <p className="connection-copy" role="status">{t("connectionControl.confirmLogin")} {!session.data?.user && t.rich("connection.relogin", { login: chunks => <Link to="/login" onClick={() => setOpen(false)}>{chunks}</Link> })}</p>}
         <details className="connection-help"><summary>{t("connectionControl.help")}</summary>
           <p>{t.rich("connection.browserOfflineHelp", { term: chunks => <strong>{chunks}</strong> })}</p>

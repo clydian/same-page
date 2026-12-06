@@ -1,6 +1,6 @@
-import { connectionPrefix, isPublicConnectionPath } from "../../src/shared/connection";
+import { connectionPrefix, isConnectionRoute, isPublicConnectionPath } from "../../src/shared/connection";
 import type { Env, WaitUntilContext } from "../env";
-import { connectionOrigins } from "./config";
+import { connectionEntries } from "./config";
 import { createAuth } from "../auth/create-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import { cookieAttributes, createEntryCredential, credentialSeconds, ENTRY_COOKIE, entryRequest, FLOW_COOKIE } from "./credential";
@@ -10,11 +10,13 @@ const methods = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS";
 
 export async function connectionBoundary(request: Request, env: Env, ctx: WaitUntilContext | undefined, dispatch: (request: Request, env: Env) => Promise<Response>) {
   const url = new URL(request.url);
-  const origins = connectionOrigins(env);
   if (!url.pathname.startsWith(connectionPrefix)) return dispatch(request, env);
-  const match = /^\/api\/_entry\/(direct|backup)(\/.*)$/.exec(url.pathname);
-  if (!origins || !match || !ctx) return Response.json({ error: "not_found" }, { status: 404 });
-  const audience = origins[match[1] === "direct" ? 0 : 1];
+  const entries = connectionEntries(env);
+  const match = /^\/api\/_entry\/([^/]+)(\/.*)$/.exec(url.pathname);
+  if (!entries || !match || !isConnectionRoute(match[1]) || !ctx) return Response.json({ error: "not_found" }, { status: 404 });
+  const audience = entries[match[1]];
+  if (!audience) return Response.json({ error: "not_found" }, { status: 404 });
+  const origins = Object.values(entries);
   const origin = request.headers.get("Origin");
   // Path selection is public routing information, never proxy authentication.
   // Neither X-Forwarded-Host nor a client-supplied Host grants any privileges.
@@ -40,10 +42,10 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
   effective.search = url.search;
   const expectedSession = request.headers.get("X-Same-Page-Session") ?? effective.searchParams.get("_sp_session");
   effective.searchParams.delete("_sp_session");
-  const routedEnv = { ...env, BETTER_AUTH_URL: audience, CONNECTION_PRIMARY_ORIGIN: origins[0],
+  const routedEnv = { ...env, BETTER_AUTH_URL: audience, CONNECTION_PRIMARY_ORIGIN: entries.direct,
     // Google has one registered callback. Do not advertise an unverified
     // alternate callback or silently navigate away from the current origin.
-    ...(match[1] === "backup" || origin && origin !== origins[0] ? { GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined } : {}) };
+    ...(match[1] !== "direct" || origin && origin !== entries.direct ? { GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined } : {}) };
   try {
     const routed = new Request(effective, request);
     const adapted = await entryRequest(routed, audience, routedEnv, ctx);

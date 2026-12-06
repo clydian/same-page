@@ -9,6 +9,7 @@ export interface Env {
   BETTER_AUTH_URL: string;
   CONNECTIONS_ENABLED?: string;
   CONNECTION_BACKUP_ORIGIN?: string;
+  CONNECTION_BACKUP2_ORIGIN?: string;
   // Request-local public entry routing; never read from a forwarding header.
   CONNECTION_PRIMARY_ORIGIN?: string;
   RESEND_API_KEY_SAMEPAGE: string;

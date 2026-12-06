@@ -71,6 +71,7 @@
   "connectionControl": {
     "direct": "Direct connection",
     "backup": "Spare",
+    "backup2": "Spare 2",
     "connectionIssue": "Connection abnormality",
     "actionRequired": "need to be processed",
     "title": "Connection lines",
@@ -103,7 +104,7 @@
     "resolveConflict": "Please check your login on another website, log out of a different login and restore the connection. Do not clear site data, unsynced drafts will still be retained.",
     "confirmLogin": "This line cannot confirm login at the moment, please click \"Restore Connection\".",
     "help": "Status and connection help",
-    "availabilityNote": "Neither line guarantees stable access within mainland China.",
+    "availabilityNote": "Connection reliability in mainland China varies by network.",
     "troubleshooting": "You can try switching Wi-Fi or mobile networks; if there is already a VPN available, you can also try opening it. The panel will be automatically detected when it is opened; when you need to reconfirm your login, you can click \"Restore Connection\"."
   },
   "diagnosticReportDialog": {
