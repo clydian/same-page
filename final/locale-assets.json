@@ -1,0 +1,72 @@
+{
+  "desktop": {
+    "chinese": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-CocLny_I.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-KOvvjLM5.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-Dlt9E33K.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-BvjraHTz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-BBiuvo7J.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-D0hhARM3.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-4t7VSnCN.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-DQN-VDvl.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-CJYwc2eK.webp"
+    ],
+    "english": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-CocLny_I.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-KOvvjLM5.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-Dlt9E33K.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-BvjraHTz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-BBiuvo7J.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-D0hhARM3.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-4t7VSnCN.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-DQN-VDvl.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-CJYwc2eK.webp"
+    ],
+    "animated": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-animation-DqkHlnpG.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-animation-D_CARbke.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-animation-DpsGfNYz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-animation-CPvPyKvL.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-animation-CuINFxNp.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-animation-B8-XBEXB.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-animation-BHEeHXuw.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-animation-BnrBtTeJ.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-animation-DoUsx4vX.webp"
+    ]
+  },
+  "phone": {
+    "chinese": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-CocLny_I.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-KOvvjLM5.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-Dlt9E33K.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-BvjraHTz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-BBiuvo7J.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-D0hhARM3.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-4t7VSnCN.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-DQN-VDvl.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-CJYwc2eK.webp"
+    ],
+    "english": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-CocLny_I.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-KOvvjLM5.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-Dlt9E33K.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-BvjraHTz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-BBiuvo7J.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-D0hhARM3.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-4t7VSnCN.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-DQN-VDvl.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-CJYwc2eK.webp"
+    ],
+    "animated": [
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/feature-overview-animation-DqkHlnpG.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/shared-layers-animation-D_CARbke.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/personal-layer-animation-DpsGfNYz.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/replace-pdf-animation-CPvPyKvL.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/offline-sync-animation-CuINFxNp.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/every-device-animation-B8-XBEXB.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/player-overview-animation-BHEeHXuw.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/singing-practice-animation-BnrBtTeJ.webp",
+      "/_releases/142e174ff1324e624bab25216d749ed92c00a4ca/assets/rhythm-practice-animation-DoUsx4vX.webp"
+    ]
+  }
+}

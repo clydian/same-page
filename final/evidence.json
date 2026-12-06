@@ -1,0 +1,19 @@
+{
+  "base": "b9c3b8672ffb4dc4ea588506cd1057fbb9633e7a",
+  "pr_head": "0f843b99599def30bbd2526cb99168273441ace9",
+  "state": "Signed-out public homepage with reduced motion, using a synthetic local Worker fixture",
+  "viewports": {
+    "desktop": [
+      1440,
+      1060
+    ],
+    "phone": [
+      390,
+      844
+    ],
+    "tablet": [
+      820,
+      1180
+    ]
+  }
+}
