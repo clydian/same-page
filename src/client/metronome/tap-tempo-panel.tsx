@@ -39,24 +39,26 @@ export function TapTempoPanel({ onExit, onApply }: { onExit: () => void; onApply
   const stable = tap.estimate === null ? null : toBpm(tap.estimate);
   const label = (bpm: number | null) => bpm === null ? '—' : t('standaloneMetronome.tapBpm', { bpm });
 
-  useEffect(() => { pad.current?.focus(); }, []);
+  useEffect(() => { pad.current?.focus({ preventScroll: true }); }, []);
 
   return <section className="metronome-tap" aria-label={t('standaloneMetronome.tapTitle')}>
-    <dl className="metronome-tap-readings">
-      <div>
-        <dt>{t('standaloneMetronome.latestTempo')}</dt>
-        <dd data-tap-reading="latest">{label(latest)}</dd>
+    <div className="metronome-tap-summary">
+      <dl className="metronome-tap-readings">
+        <div>
+          <dt>{t('standaloneMetronome.latestTempo')}</dt>
+          <dd data-tap-reading="latest">{label(latest)}</dd>
+        </div>
+        <div>
+          <dt>{t('standaloneMetronome.stableTempo')}</dt>
+          <dd data-tap-reading="stable" aria-live="polite" aria-atomic="true">{label(stable)}</dd>
+        </div>
+      </dl>
+      <TempoPlot readings={readings} stable={stable} />
+      <div className="metronome-tap-actions">
+        <button type="button" className="secondary-button" onClick={onExit}>{t('standaloneMetronome.exitTapTempo')}</button>
+        <button type="button" className="primary-button" disabled={stable === null}
+          onClick={() => { if (stable !== null) onApply(stable); }}>{t('standaloneMetronome.applyTempo')}</button>
       </div>
-      <div>
-        <dt>{t('standaloneMetronome.stableTempo')}</dt>
-        <dd data-tap-reading="stable" aria-live="polite" aria-atomic="true">{label(stable)}</dd>
-      </div>
-    </dl>
-    <TempoPlot readings={readings} stable={stable} />
-    <div className="metronome-tap-actions">
-      <button type="button" className="secondary-button" onClick={onExit}>{t('standaloneMetronome.exitTapTempo')}</button>
-      <button type="button" className="primary-button" disabled={stable === null}
-        onClick={() => { if (stable !== null) onApply(stable); }}>{t('standaloneMetronome.applyTempo')}</button>
     </div>
     <button ref={pad} type="button" className="metronome-tap-button" onClick={event => {
       const time = event.timeStamp;
@@ -64,7 +66,10 @@ export function TapTempoPanel({ onExit, onApply }: { onExit: () => void; onApply
     }} onKeyDown={event => {
       if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
     }}>
-      {t('standaloneMetronome.tap')}{tap.count > 0 && <span aria-hidden="true" className="metronome-tap-count">{tap.count}</span>}
+      <span className="metronome-tap-cue">
+        {t('standaloneMetronome.tap')}
+        {tap.count > 0 && <span aria-hidden="true" className="metronome-tap-count">{tap.count}</span>}
+      </span>
     </button>
   </section>;
 }

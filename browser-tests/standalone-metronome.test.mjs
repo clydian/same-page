@@ -178,4 +178,35 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await page.getByRole('button', { name: '返回' }).tap();
   await expect(entry).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.lastContext.state)).toBe('closed');
+
+  await t.test('the lower iPad surface accepts taps on both sides', async () => {
+    const tablet = await browser.newContext({ ...devices['iPad Pro 11 landscape'], locale: 'zh-CN' });
+    try {
+      const page = await tablet.newPage();
+      await page.goto(`${fixture.origin}/tools`);
+      await page.getByRole('link', { name: '节拍器', exact: true }).tap();
+      const open = page.getByRole('button', { name: '敲击测速', exact: true });
+      await open.tap();
+
+      const pad = page.getByRole('button', { name: '敲击', exact: true });
+      await expect(pad).toBeInViewport({ ratio: 1 });
+      const { width, height } = await pad.boundingBox();
+      assert.ok(width >= page.viewportSize().width * .8, 'the tap surface spans both sides of the tablet');
+      assert.ok(height >= page.viewportSize().height / 3, 'the tap surface fills the lower viewport');
+
+      const count = pad.locator('.metronome-tap-count');
+      await pad.tap({ position: { x: width * .12, y: height * .25 } });
+      await expect(count).toHaveText('1');
+      await page.getByText('最新速度', { exact: true }).tap();
+      await expect(count).toHaveText('1');
+      await pad.tap({ position: { x: width * .88, y: height * .75 } });
+      await expect(count).toHaveText('2');
+
+      await page.getByRole('button', { name: '退出测速', exact: true }).tap();
+      await expect(open).toBeFocused();
+      await expect(page.getByRole('textbox', { name: 'BPM' })).toHaveValue('120');
+    } finally {
+      await tablet.close();
+    }
+  });
 });

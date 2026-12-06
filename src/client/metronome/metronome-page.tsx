@@ -120,21 +120,9 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
   const unit = t(`standaloneMetronome.units.${pattern.unit}`);
   const activePulse = pulse && pattern.pulses.includes(pulse) ? pulse : null;
   const TransportIcon = running ? Square : Play;
-  if (tapping) {
-    return <div className="app-page metronome-page metronome-tap-page" data-no-native-selection onKeyDown={event => {
-      if (event.key === 'Escape') leaveTapTempo();
-    }}>
-      {renderHeader(t('standaloneMetronome.tapTitle'), leaveTapTempo)}
-      <main className="page-shell metronome-layout">
-        <TapTempoPanel onExit={leaveTapTempo}
-          onApply={next => { setBpm(next); leaveTapTempo(); }} />
-      </main>
-    </div>;
-  }
-
-  return <div className="app-page metronome-page" data-no-native-selection>
-    {renderHeader(t('metronome'))}
-    <main className="page-shell metronome-layout">
+  const content = tapping
+    ? <TapTempoPanel onExit={leaveTapTempo} onApply={next => { setBpm(next); leaveTapTempo(); }} />
+    : <>
       <section className="metronome-player" aria-label={t('standaloneMetronome.playback')}>
         <div className="metronome-speed">
           <div className="metronome-bpm">
@@ -177,6 +165,11 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
       <MeterControls meter={meter} groups={pattern.groups} subdivision={subdivision} subdivisions={pattern.subdivisions}
         onMeter={selectMeter} onSubdivision={setSubdivision} tapControl={tapControl}
         onTapTempo={() => { stop(); setTapping(true); }} />
-    </main>
+    </>;
+
+  return <div className={`app-page metronome-page${tapping ? ' metronome-tap-page' : ''}`} data-no-native-selection
+    onKeyDown={event => { if (tapping && event.key === 'Escape') leaveTapTempo(); }}>
+    {renderHeader(t(tapping ? 'standaloneMetronome.tapTitle' : 'metronome'), tapping ? leaveTapTempo : undefined)}
+    <main className="page-shell metronome-layout">{content}</main>
   </div>;
 }

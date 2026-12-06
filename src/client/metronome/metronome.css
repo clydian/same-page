@@ -1,10 +1,14 @@
-.metronome-page { padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+.metronome-page {
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
 
 .metronome-page .metronome-layout {
   display: grid;
   gap: 1.25rem;
   max-inline-size: 27rem;
-  padding-block: clamp(2rem, 7vh, 4rem) 2rem;
+  padding-block: clamp(1.5rem, 5dvh, 2.25rem) 2rem;
 }
 
 .metronome-layout :is(button, input, select):focus-visible {
@@ -61,6 +65,10 @@
 }
 
 @media (min-width: 36rem) {
+  .metronome-page .metronome-layout {
+    padding-block-start: clamp(1.75rem, calc(31dvh - 5rem), 17rem);
+  }
+
   .metronome-speed {
     inline-size: min(100%, 25rem);
     grid-template-columns: repeat(2, 48px) minmax(0, 1fr) repeat(2, 48px);
@@ -202,22 +210,27 @@
   font-size: 1rem;
 }
 
-.metronome-tap-page { display: flex; flex-direction: column; }
-
 .metronome-tap-page .metronome-layout {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding-block: clamp(1rem, 6dvh, 2rem);
+  inline-size: min(64rem, calc(100% - clamp(2rem, 6vw, 4rem)));
+  max-inline-size: none;
+  padding-block-end: clamp(1rem, 3dvh, 2rem);
 }
 
-.metronome-tap { display: flex; flex-direction: column; gap: .75rem; }
+.metronome-tap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(.75rem, 2.4dvh, 1.5rem);
+}
 
-@media (max-width: 36rem) {
-  .metronome-tap-page .metronome-layout {
-    padding-block: clamp(1rem, 11dvh, 4rem) 1rem;
-  }
+.metronome-tap-summary {
+  display: grid;
+  align-self: center;
+  inline-size: min(100%, 25rem);
+  gap: .75rem;
 }
 
 .metronome-tap-readings {
@@ -233,7 +246,7 @@
 .metronome-tap-readings dd {
   margin: .25rem 0 0;
   color: var(--ink);
-  font-size: clamp(1.25rem, 5vw, 1.75rem);
+  font-size: clamp(1.5rem, 4vw, 2rem);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -242,31 +255,37 @@
 .metronome-tap-readings [data-tap-reading='stable'] { color: var(--brand); }
 
 .metronome-tap-button {
-  position: relative;
+  flex: 1;
   display: grid;
   place-items: center;
-  min-block-size: clamp(7rem, 27dvh, 13rem);
-  border: 1px solid var(--line);
+  min-block-size: 9rem;
+  border: 0;
   border-radius: 1.25rem;
   background: var(--brand-soft);
   color: var(--brand);
   padding: 1rem;
-  font-size: 1.35rem;
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
   font-weight: 650;
   cursor: pointer;
+  transition: background-color 160ms ease-out;
 }
 
-.metronome-tap-button:active { background: var(--brand); color: var(--surface); }
+.metronome-tap-button:active {
+  background: color-mix(in srgb, var(--brand) 18%, var(--brand-soft));
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metronome-tap-button { transition: none; }
+}
+
+.metronome-tap-cue { position: relative; }
 
 .metronome-tap-count {
   position: absolute;
-  inset-block-start: .8rem;
-  inset-inline-end: .8rem;
-  min-inline-size: 1.65rem;
-  padding-inline: .35rem;
-  border-radius: 1rem;
-  background: var(--surface);
-  color: var(--brand);
+  inset-block-start: 100%;
+  inset-inline: 0;
+  margin-block-start: .15rem;
   font-size: .875rem;
   font-variant-numeric: tabular-nums;
 }
@@ -282,10 +301,7 @@
   display: grid;
   grid-template-columns: auto 1fr;
   gap: .55rem;
-  min-block-size: 78px;
-  padding: .5rem .6rem;
-  border: 1px solid var(--line);
-  border-radius: .6rem;
+  min-block-size: 3.75rem;
 }
 
 .metronome-tap-chart[aria-hidden='true'] { grid-template-columns: 1fr; }
