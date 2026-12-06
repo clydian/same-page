@@ -50,15 +50,15 @@ export function useContinuousReaderLayout({
   const commit = useRef<{
     document: PDFDocumentProxy;
     alignedPage: number | null;
-    pending: { page: number; center: boolean } | null;
+    pendingPage: number | null;
     fitted: { request: number; zoom: number };
     programTop: number | null;
     padding: number;
     navigationRequest: number;
-  }>({ document, alignedPage: null, pending: null, fitted: { request: 0, zoom: 1 }, programTop: null, padding: 0, navigationRequest });
+  }>({ document, alignedPage: null, pendingPage: null, fitted: { request: 0, zoom: 1 }, programTop: null, padding: 0, navigationRequest });
   useLayoutEffect(() => {
     if (commit.current.document !== document) {
-      commit.current = { document, alignedPage: null, pending: null,
+      commit.current = { document, alignedPage: null, pendingPage: null,
         fitted: { request: 0, zoom: 1 }, programTop: null, padding: 0, navigationRequest };
     }
     if (scrollRef.current) scrollRef.current.scrollTop += startPadding - commit.current.padding;
@@ -118,24 +118,24 @@ export function useContinuousReaderLayout({
     const state = commit.current;
     // Intent belongs to this document and current selection. A newer selection
     // supersedes a fit even if its zoom has not committed yet.
-    if (state.pending?.page !== currentPage) state.pending = null;
+    if (state.pendingPage !== currentPage) state.pendingPage = null;
     if (state.navigationRequest !== navigationRequest) {
       state.navigationRequest = navigationRequest;
-      state.pending = { page: currentPage, center: true };
+      state.pendingPage = currentPage;
     }
     if (!geometryReady || size.width <= 0 || size.height <= 0) return;
     const newFit = fitRequest !== 0 && state.fitted.request !== fitRequest;
     if (newFit) fitSuspended.current = false;
     const retainFit = !fitSuspended.current && fitRequest !== 0 && Math.abs(zoom - state.fitted.zoom) <= 0.001;
-    if (newFit || (!state.pending && retainFit)) {
+    if (newFit || (state.pendingPage === null && retainFit)) {
       const next = calculateFittedPageWidth(size.width, size.height, ratios[currentPage - 1]) / size.width;
       if (newFit || Math.abs(next - zoom) > 0.001) {
-        state.pending = { page: currentPage, center: true };
+        state.pendingPage = currentPage;
       }
     }
-    if (state.pending) {
-      const intent = state.pending;
-      const next = calculateFittedPageWidth(size.width, size.height, ratios[intent.page - 1]) / size.width;
+    if (state.pendingPage !== null) {
+      const targetPage = state.pendingPage;
+      const next = calculateFittedPageWidth(size.width, size.height, ratios[targetPage - 1]) / size.width;
       state.fitted = { request: fitRequest, zoom: next };
       if (Math.abs(zoom - next) > 0.001) {
         onZoomChange(next);
@@ -144,11 +144,11 @@ export function useContinuousReaderLayout({
       if (scrollRef.current) scrollRef.current.scrollLeft = 0;
       // Keep the exact paper target inside the virtualizer's reconciliation;
       // a direct scroll correction would fight its queued row-center target.
-      const target = virtualizer.getOffsetForIndex(intent.page - 1, intent.center ? "center" : "start");
+      const target = virtualizer.getOffsetForIndex(targetPage - 1, "center");
       if (target) virtualizer.scrollToOffset(target[0]);
       state.programTop = scrollRef.current?.scrollTop ?? null;
-      state.alignedPage = intent.page;
-      state.pending = null;
+      state.alignedPage = targetPage;
+      state.pendingPage = null;
       return;
     }
     if (editing || state.alignedPage === currentPage) return;
@@ -233,7 +233,7 @@ export function useContinuousReaderLayout({
       geometry.left = element.scrollLeft;
     }
     if (zoomLease.current !== null) return;
-    if (state.document !== document || editing || state.pending || !geometryReady || state.alignedPage === null) return;
+    if (state.document !== document || editing || state.pendingPage !== null || !geometryReady || state.alignedPage === null) return;
     const scrollTop = scrollRef.current?.scrollTop ?? 0;
     // A queued event from our own alignment is not a new page selection. A
     // different offset resumes ordinary viewport-center feedback immediately.

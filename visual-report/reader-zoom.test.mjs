@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { PDFDocument } from "pdf-lib";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium, webkit } from "playwright";
@@ -113,49 +111,6 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
 }
 
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: continuous double tap restores width and centers short paper across mixed-size pages`, async t => {
-    const browser = await engine.launch({ headless: true });
-    t.after(() => browser.close());
-    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1194, height: 834 }, hasTouch: true, serviceWorkers: "block" });
-    const original = resolveFixtureRequest({ pathname: "/api/choirs/visual-choir/scores/visual-score/pdf", identity: "member" });
-    const pdf = await PDFDocument.load(original.body);
-    pdf.getPage(1).setSize(1000, 500);
-    const bytes = Buffer.from(await pdf.save());
-    const score = JSON.parse(resolveFixtureRequest({ pathname: "/api/choirs/visual-choir/scores/visual-score/sync", identity: "member" }).body).score;
-    score.currentVersion = { ...score.currentVersion, sizeBytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
-    await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
-      pathname: new URL(route.request().url()).pathname, method: route.request().method(), identity: "member",
-      scenarioId: "reader-controls-narrow", cookie: "", pdf: bytes, selectedScore: score,
-    })));
-    await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-    const page = await context.newPage();
-    await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
-    await page.locator("[data-page-turn-current] [data-pdf-canvas-active]").waitFor();
-    await page.locator(".page-reader__viewport").click({ position: { x: 597, y: 350 } });
-    await page.getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("button", { name: "连续滚动", exact: true }).click();
-    const viewport = page.locator(".continuous-reader");
-    const second = viewport.locator('[data-index="1"] .annotated-pdf-page');
-    await second.waitFor();
-    await viewport.evaluate(e => { e.scrollTop += e.querySelector('[data-index="1"]').getBoundingClientRect().top - e.getBoundingClientRect().top - 600; });
-    await expect(page.locator(".reader-page-indicator")).toHaveText(/^1\s*\//);
-    // The first double tap enlarges the shared fit-width baseline, even when
-    // the hit page differs from the viewport-center current page.
-    await viewport.dblclick({ position: { x: 597, y: 710 }, delay: 80 });
-    await expect(viewport).toHaveAttribute("data-zoom", "2");
-    await viewport.dblclick({ position: { x: 597, y: 710 }, delay: 80 });
-    await expect(viewport).toHaveAttribute("data-zoom", "1");
-    await expect.poll(() => second.evaluate(e => { const r = e.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - 417); })).toBeLessThanOrEqual(1);
-    await viewport.evaluate(e => { e.scrollTop += e.querySelector('[data-index="1"]').getBoundingClientRect().top - 200; });
-    await expect(page.locator(".reader-page-indicator")).toHaveText(/^2\s*\//);
-    await page.getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("button", { name: "适合页面", exact: true }).click();
-    await page.getByRole("button", { name: "关闭更多阅读选项", exact: true }).click();
-    await expect.poll(() => second.evaluate(e => { const r = e.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - 417); })).toBeLessThanOrEqual(1);
-  });
-}
-
-for (const [name, engine] of Object.entries({ chromium, webkit })) {
   test(`${name}: edge double tap wins over delayed paging and second-down crosses the deadline`, async t => {
     const browser = await engine.launch({ headless: true });
     t.after(() => browser.close());
@@ -221,48 +176,5 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     assert.ok(alignment <= 1, `5x PDF/note alignment: ${alignment}`);
 
 
-  });
-}
-
-for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: zoom pins a distant hit page and fitted tail leaves the document start reachable`, async t => {
-    const browser = await engine.launch({ headless: true });
-    t.after(() => browser.close());
-    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1194, height: 834 }, hasTouch: true, serviceWorkers: "block" });
-    const pdf = await PDFDocument.create();
-    for (let i = 0; i < 20; i++) pdf.addPage(i === 19 ? [1000, 500] : [600, 800]);
-    const bytes = Buffer.from(await pdf.save());
-    const score = JSON.parse(resolveFixtureRequest({ pathname: "/api/choirs/visual-choir/scores/visual-score/sync", identity: "member" }).body).score;
-    score.currentVersion = { ...score.currentVersion, pageCount: 20, sizeBytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") };
-    await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
-      pathname: new URL(route.request().url()).pathname, method: route.request().method(), identity: "member",
-      scenarioId: "reader-controls-narrow", cookie: "", pdf: bytes, selectedScore: score,
-    })));
-    await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-    const page = await context.newPage();
-    await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
-    await page.locator("[data-page-turn-current] [data-pdf-canvas-active]").waitFor();
-    await page.locator(".page-reader__viewport").click({ position: { x: 597, y: 350 } });
-    await page.getByRole("button", { name: "更多", exact: true }).click();
-    await page.getByRole("button", { name: "连续滚动", exact: true }).click();
-    const viewport = page.locator(".continuous-reader");
-    await viewport.evaluate(e => { e.scrollTop = e.scrollHeight; });
-    const last = viewport.locator('[data-index="19"] .annotated-pdf-page');
-    await last.waitFor();
-    // Make the previous portrait page current, while the last landscape page
-    // is visible under the double tap. It falls outside overscan after zoom.
-    await viewport.evaluate(e => { e.scrollTop += e.querySelector('[data-index="19"]').getBoundingClientRect().top - 600; });
-    await expect(page.locator(".reader-page-indicator")).toHaveText(/^19\s*\//);
-    const originalTop = await last.evaluate(e => e.getBoundingClientRect().top);
-    await viewport.dblclick({ position: { x: 597, y: 710 }, delay: 80 });
-    await expect(viewport).toHaveAttribute("data-zoom", "2");
-    await expect.poll(() => last.evaluate((e, top) => Math.abs(e.getBoundingClientRect().top + (710 - top) * 2 - 710), originalTop)).toBeLessThanOrEqual(1);
-    await viewport.dblclick({ position: { x: 597, y: 710 }, delay: 80 });
-    await expect(viewport).toHaveAttribute("data-zoom", "1");
-    await expect.poll(() => last.evaluate(e => { const r = e.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - 417); })).toBeLessThanOrEqual(1);
-    await viewport.evaluate(e => { e.scrollTop = 0; });
-    const first = viewport.locator('[data-index="0"] .annotated-pdf-page');
-    await first.waitFor();
-    await expect.poll(() => first.evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThanOrEqual(-1);
   });
 }

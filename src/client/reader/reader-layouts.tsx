@@ -12,6 +12,7 @@ import {
   lazy,
   type RefObject,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -145,7 +146,6 @@ export function PageLayout({
     containerRef,
     contentRef,
     previewBoundaryRef,
-    disabled: false,
     twoFingerOnly: annotationProps.editing,
     onNavigationStart: () => noteInteraction.current?.interrupt(),
     isObjectGestureActive: () => noteInteraction.current?.ownsObjectGesture() ?? false,
@@ -318,7 +318,6 @@ export function ContinuousLayout({
   const gestureHandlers = useReaderGestures({
     containerRef: scrollRef,
     contentRef: contentRef,
-    disabled: false,
     twoFingerOnly: annotationProps.editing,
     onNavigationStart: pages.interrupt,
     isObjectGestureActive: pages.ownsObjectGesture,
@@ -435,39 +434,37 @@ export function PageNavigatorPanel({
   const t = useMessages("reader");
   const [gridOpen, setGridOpen] = useState(false);
   const [draftPage, setDraftPage] = useState<number | null>(null);
-  const pendingPage = useRef(currentPage);
+  const pendingPage = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectRef = useRef(onSelect);
   useLayoutEffect(() => { selectRef.current = onSelect; }, [onSelect]);
   const page = draftPage ?? currentPage;
-  const clearPending = () => {
-    if (timer.current !== null) clearTimeout(timer.current);
+  const cancelPreview = useCallback(() => {
+    clearTimeout(timer.current ?? undefined);
     timer.current = null;
-  };
-  const finish = () => {
-    clearPending();
-    selectRef.current(pendingPage.current);
+  }, []);
+  const finish = useCallback(() => {
+    const target = pendingPage.current;
+    if (target === null) return;
+    pendingPage.current = null;
+    cancelPreview();
     setDraftPage(null);
-  };
-  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
+    selectRef.current(target);
+  }, [cancelPreview]);
+  useEffect(() => cancelPreview, [cancelPreview]);
+  const scrubbing = draftPage !== null;
   useEffect(() => {
-    if (draftPage === null) return;
+    if (!scrubbing) return;
     // Native range controls own dragging, including release outside the track.
-    const release = () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-      timer.current = null;
-      selectRef.current(pendingPage.current);
-      setDraftPage(null);
-    };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    window.addEventListener("blur", release);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", finish);
+    window.addEventListener("blur", finish);
     return () => {
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-      window.removeEventListener("blur", release);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", finish);
+      window.removeEventListener("blur", finish);
     };
-  }, [draftPage]);
+  }, [finish, scrubbing]);
 
   return (
     <>
@@ -490,7 +487,7 @@ export function PageNavigatorPanel({
         onChange={next => {
           pendingPage.current = next;
           setDraftPage(next);
-          clearPending();
+          cancelPreview();
           // Page numbers follow the finger immediately; expensive page rendering
           // waits for a short pause and never queues intermediate destinations.
           timer.current = setTimeout(() => {
@@ -498,7 +495,7 @@ export function PageNavigatorPanel({
             selectRef.current(next);
           }, 120);
         }}
-        onFinish={() => { if (draftPage !== null) finish(); }}
+        onFinish={finish}
       />}
     </>
   );

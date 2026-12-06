@@ -29,20 +29,19 @@ interface Props {
   scope?: string;
   revision?: string;
   mode?: boolean;
-  disabled?: boolean;
   navigation?: string;
   geometry: ReaderZoomGeometry;
   onZoomChange: (zoom: number) => void;
 }
 function Harness({ zoom = 1, scope = "document-a", revision = "page:1:fit:0:600x800",
-  mode = false, disabled = false, navigation = "pager-a", geometry, onZoomChange }: Props) {
+  mode = false, navigation = "pager-a", geometry, onZoomChange }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previewBoundaryRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<ReaderZoomGesture | null>(null);
   const previous = useRef<ReaderZoomGesture | null>(null);
   const handoff = useReaderZoom({ containerRef, contentRef, previewBoundaryRef, zoom,
-    geometry, onZoomChange, continuous: false, scope, revision, mode, disabled, navigation });
+    geometry, onZoomChange, continuous: false, scope, revision, mode, navigation });
   return <>
     <button onClick={() => { previous.current = gesture.current; gesture.current = handoff.begin({ x: 300, y: 200 }); }}>begin</button>
     <button onClick={() => gesture.current?.update({ x: 400, y: 200 }, 2)}>move</button>
@@ -79,7 +78,7 @@ describe("reader zoom handoff", () => {
   });
 
   it.each([
-    { scope: "document-b" }, { mode: true }, { disabled: true }, { navigation: "pager-b" },
+    { scope: "document-b" }, { mode: true }, { navigation: "pager-b" },
     { revision: "page:1:fit:0:800x600" }, { revision: "page:1:fit:1:600x800" },
     { revision: "page:2:fit:0:600x800" },
   ])("invalidates before matching a pending zoom on replacement %j", replacement => {

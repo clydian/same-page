@@ -30,7 +30,6 @@ export function useReaderGestures({
   containerRef,
   contentRef,
   previewBoundaryRef,
-  disabled,
   twoFingerOnly = false,
   zoom,
   onZoomChange,
@@ -53,7 +52,6 @@ export function useReaderGestures({
   containerRef: RefObject<HTMLElement | null>;
   contentRef: RefObject<HTMLElement | null>;
   previewBoundaryRef?: RefObject<HTMLElement | null>;
-  disabled: boolean;
   twoFingerOnly?: boolean;
   zoom: number;
   onZoomChange(value: number): void;
@@ -76,10 +74,10 @@ export function useReaderGestures({
   const interruptNotes = useEffectEvent(() => onNavigationStart?.());
   const zoomHandoff = useReaderZoom({ containerRef, contentRef, previewBoundaryRef, zoom, onZoomChange,
     geometry: zoomGeometry, continuous, scope: tapScope, revision: gestureRevision,
-    mode: twoFingerOnly, disabled, navigation: pageTurn });
+    mode: twoFingerOnly, navigation: pageTurn });
   const cancelZoom = zoomHandoff.cancel;
   const dismiss = useReaderDismiss({ containerRef, contentRef, onDismiss,
-    enabled: !nativeTouchScroll && !disabled && !twoFingerOnly && tapEnabled && zoom <= 1 + FIT_ZOOM_TOLERANCE });
+    enabled: !nativeTouchScroll && !twoFingerOnly && tapEnabled && zoom <= 1 + FIT_ZOOM_TOLERANCE });
   const cancelDismiss = dismiss.cancel;
   const objectPointers = useRef(new Set<string>());
   const points = useRef(new Map<string, Point>());
@@ -98,7 +96,7 @@ export function useReaderGestures({
   const pairDecisionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pairTime = useRef(0);
   const taps = useReaderTaps({
-    disabled: disabled || twoFingerOnly || !tapEnabled, scope: tapScope, revision: tapRevision,
+    disabled: twoFingerOnly || !tapEnabled, scope: tapScope, revision: tapRevision,
     onSingle: (point) => {
       const bounds = containerRef.current?.getBoundingClientRect();
       if (bounds && bounds.width > 0 && onEdgeTap) {
@@ -167,7 +165,7 @@ export function useReaderGestures({
     navigation.current = null;
     pinch.current = null;
     drained.current = points.current.size > 0;
-  }, [pageTurn, disabled, twoFingerOnly, tapScope, gestureRevision, cancelPairSampling, cancelZoom, cancelDismiss]);
+  }, [pageTurn, twoFingerOnly, tapScope, gestureRevision, cancelPairSampling, cancelZoom, cancelDismiss]);
 
   const drainSequence = () => {
     cancelZoom();
@@ -179,7 +177,7 @@ export function useReaderGestures({
   };
 
   const pointerDown = (event: GesturePointer) => {
-    if (disabled || (twoFingerOnly && event.pointerType !== "touch")) return;
+    if (twoFingerOnly && event.pointerType !== "touch") return;
     if (event.target instanceof Element && !event.target.closest(".annotation-overlay") && event.target.closest("button, a, input, textarea, select, [role=button], [role=slider]")) { taps.cancel(); return; }
     if (!twoFingerOnly && !(nativeTouchScroll && event.pointerType === "touch")) {
       try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* The browser may already have retired this pointer. */ }
@@ -274,7 +272,7 @@ export function useReaderGestures({
     pair.gesture.update(center, scale);
   };
   const pointerMove = (event: GesturePointer) => {
-    if (disabled || !points.current.has(contactKey(event)) || drained.current) return;
+    if (!points.current.has(contactKey(event)) || drained.current) return;
     taps.move({ x: event.clientX, y: event.clientY });
     points.current.set(contactKey(event), { x: event.clientX, y: event.clientY });
     if (points.current.size === 2 && pinch.current) {
@@ -309,7 +307,7 @@ export function useReaderGestures({
   };
 
   const finishPointer = (event: GesturePointer) => {
-    if (disabled || !points.current.has(contactKey(event))) return;
+    if (!points.current.has(contactKey(event))) return;
     const start = primary.current;
     const wasPinched = pinched.current;
     if (wasPinched && points.current.size === 2 && (pairFrame.current !== null || pairDecisionTimer.current !== null)) {
@@ -362,7 +360,6 @@ export function useReaderGestures({
   // Native scrolling owns vertical movement and momentum; horizontal panning
   // and pinching use the shared geometry without turning pages.
   const handleTouch = useEffectEvent((event: TouchEvent) => {
-    if (disabled) return;
     if (event.type === "touchmove" && event.touches.length === 1 && primary.current && nativeAxis.current === "pending") {
       const touch = event.touches[0];
       const dx = Math.abs(touch.clientX - primary.current.x);

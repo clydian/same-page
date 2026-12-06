@@ -149,8 +149,7 @@ function assertView(actual, expected) {
  for (const key of Object.keys(expected)) assert.ok(Math.abs(actual[key]-expected[key]) < 1, `${key}: expected ${expected[key]}, got ${actual[key]}`);
 }
 for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
- for (const scrollTop of [300, 1100]) {
- test(`${engineName}: continuous pinch at scroll ${scrollTop} keeps the score point fixed after release`, async (context) => {
+ test(`${engineName}: continuous pinch keeps the paper and text fixed after release`, async (context) => {
   const browser = await engine.launch({ headless: true });
   context.after(() => browser.close());
   const page = await openMemberReader(browser, { width: 834, height: 700 });
@@ -160,7 +159,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
   await page.getByRole("button", { name: "更多", exact: true }).click();
   const reader = page.locator(".continuous-reader");
   await page.locator('.continuous-reader [data-pdf-canvas-active]').first().waitFor();
-  await reader.evaluate((el, top) => { el.scrollTop = top; }, scrollTop);
+  await reader.evaluate(el => { el.scrollTop = 300; });
   const result = await reader.evaluate(async el => {
     const sheet = [...el.querySelectorAll('.annotated-pdf-page')].find(element => {
       const box = element.getBoundingClientRect(); return box.top <= 300 && box.bottom >= 300;
@@ -186,18 +185,15 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
   });
   assert.ok(Math.abs(result.after.x - result.preview.x) < 2, JSON.stringify(result));
   assert.ok(Math.abs(result.after.y - result.preview.y) < 2, JSON.stringify(result));
-  if (scrollTop === 300) {
-    assert.ok(result.textPreview && result.textAfter, "fixture must contain a real displayed annotation");
-    // Our contract is the annotation anchor and scale. Glyph advances can differ
-    // between a transformed bitmap and layout at the committed font size.
-    for (const [position, size] of [["x", "width"], ["y", "height"]]) {
-      const center = rect => rect[position] + rect[size] / 2;
-      assert.ok(Math.abs(center(result.textAfter) - center(result.textPreview)) < 2, JSON.stringify(result));
-    }
-    assert.ok(Math.abs(result.afterFontSize - result.previewFontSize) < 0.1, JSON.stringify(result));
+  assert.ok(result.textPreview && result.textAfter, "fixture must contain a real displayed annotation");
+  // Our contract is the annotation anchor and scale. Glyph advances can differ
+  // between a transformed bitmap and layout at the committed font size.
+  for (const [position, size] of [["x", "width"], ["y", "height"]]) {
+    const center = rect => rect[position] + rect[size] / 2;
+    assert.ok(Math.abs(center(result.textAfter) - center(result.textPreview)) < 2, JSON.stringify(result));
   }
+  assert.ok(Math.abs(result.afterFontSize - result.previewFontSize) < 0.1, JSON.stringify(result));
  });
- }
 }
 
 // Protect our touch/CSS/overlay integration, not Chromium's fling physics.

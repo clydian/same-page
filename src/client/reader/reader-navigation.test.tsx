@@ -27,7 +27,7 @@ function Harness({ editing, initialZoom }: { editing: boolean; initialZoom: numb
     return () => leases.forEach(lease => lease.cancel());
   }, [pager.beginPageRender]);
   const handlers = useReaderGestures({ containerRef: viewport, contentRef: content, zoom,
-    disabled: false, twoFingerOnly: editing, onZoomChange: changeZoom, onTap() {}, pageTurn: pager.gesture, pageTurnExtent: 1000 });
+    twoFingerOnly: editing, onZoomChange: changeZoom, onTap() {}, pageTurn: pager.gesture, pageTurnExtent: 1000 });
   return <div ref={viewport} data-testid="viewport" data-page={page} data-zoom={zoom} data-progress={pager.progress} {...handlers}>
     <div ref={content} data-testid="paper" />
   </div>;
