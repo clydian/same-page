@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
-import { Link } from "react-router-dom";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
 import { drivePaidPlans, goPurchaseTermsVersion, goRegionalPricing, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
@@ -103,8 +102,8 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       <div>
         <label htmlFor={termsId}>{t("billingLive.acceptTerms")}</label>
         <div id={`${termsId}-links`}>
-          <Link to="/terms" target="_blank" rel="noreferrer">{common("terms")}</Link>
-          <Link to="/refunds" target="_blank" rel="noreferrer">{common("refunds")}</Link>
+          <a href="/terms" target="_blank" rel="noreferrer">{common("terms")}</a>
+          <a href="/refunds" target="_blank" rel="noreferrer">{common("refunds")}</a>
         </div>
       </div>
     </div>}

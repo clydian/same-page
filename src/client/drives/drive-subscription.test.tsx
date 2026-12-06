@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { goRegionalPricing } from "../../shared/drive-paid-plans";
+import { goPurchaseTermsVersion, goRegionalPricing } from "../../shared/drive-paid-plans";
 import { afterEach, expect, it, vi } from "vitest";
 import { DriveSubscription } from "./drive-subscription";
 
@@ -16,14 +16,18 @@ it("opens the server-created formal checkout and lets Paddle redeem a discount c
   sdk.initialize.mockResolvedValue({ Checkout: { open: sdk.open } });
   render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
     offers: [{ plan: "go", amount: "9900", currency: "CNY", taxMode: "internal" }] }} refresh={refresh} />);
-  fireEvent.click(await screen.findByRole("button", { name: /订阅 Go.*99/ }));
+  const subscribe = await screen.findByRole("button", { name: /订阅 Go.*99/ });
+  expect(subscribe).toBeDisabled();
+  expect(sdk.initialize).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
+  fireEvent.click(subscribe);
   await waitFor(() => expect(sdk.open).toHaveBeenCalledWith({
     transactionId, settings: { displayMode: "overlay", variant: "one-page", showAddDiscounts: true },
   }));
   expect(refresh).toHaveBeenCalledOnce();
   expect(sdk.initialize).toHaveBeenCalledWith({ environment: "production", token: "live_synthetic" });
   expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
-    method: "POST", body: JSON.stringify({ plan: "go" }),
+    method: "POST", body: JSON.stringify({ plan: "go", acceptTerms: goPurchaseTermsVersion }),
   }));
 });
 
@@ -38,11 +42,12 @@ it("keeps Go open as Paddle requotes the billing country and closes a ready chec
   sdk.initialize.mockResolvedValue({ Update: update, Checkout: { open: sdk.open, close } });
   render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
     offers: [{ plan: "go", ...goRegionalPricing.base, taxMode: "external", pricingModel: goRegionalPricing.model }] }} refresh={refresh} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
   fireEvent.click(await screen.findByRole("button", { name: /订阅 Go.*99/ }));
   expect(screen.queryByText(/USD.*19/)).not.toBeInTheDocument();
   await waitFor(() => expect(sdk.open).toHaveBeenCalledOnce());
   expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
-    method: "POST", body: JSON.stringify({ plan: "go" }),
+    method: "POST", body: JSON.stringify({ plan: "go", acceptTerms: goPurchaseTermsVersion }),
   }));
   const callback = update.mock.calls[0][0].eventCallback;
   const event = (country: string, currency: string, subtotal: number, status = "ready", id = transactionId) => ({
