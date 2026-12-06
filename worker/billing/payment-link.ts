@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { html } from "hono/html";
+import { html, raw } from "hono/html";
 import { localeFromAcceptLanguage, type AppLocale } from "../../src/i18n/locales";
 import de from "../../src/i18n/messages/de/paddlePayment.json";
 import en from "../../src/i18n/messages/en/paddlePayment.json";
@@ -19,10 +19,8 @@ const messages = {
   de, en, "es-419": es419, fr, it, ja, ko, "pt-BR": ptBR, "zh-Hans": zhHans, "zh-Hant-TW": zhHantTW,
 } satisfies Record<AppLocale, typeof zhHans>;
 const page = "/billing/paddle/pay";
-const scriptUrl = `/api${page}.js`;
 const contentSecurityPolicy = [
   "default-src 'none'",
-  "script-src 'self' https://cdn.paddle.com",
   "style-src 'unsafe-inline' https://cdn.paddle.com",
   "img-src 'self' https://cdn.paddle.com",
   "font-src https://cdn.paddle.com",
@@ -34,26 +32,26 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 export const paddlePaymentLinkRoutes = new Hono<AppEnvironment>();
-paddlePaymentLinkRoutes.use(`${page}*`, async (c, next) => {
-  if (!isLiveBillingOrigin(c.env, c.req.url)) return c.notFound();
-  c.header("Cache-Control", "no-store");
-  c.header("Content-Security-Policy", contentSecurityPolicy);
-  c.header("Referrer-Policy", "no-referrer");
-  c.header("X-Content-Type-Options", "nosniff");
-  c.header("X-Frame-Options", "DENY");
-  c.header("X-Robots-Tag", "noindex, nofollow");
-  await next();
-});
 
 // Released service workers already exclude /api from the navigation shell.
 paddlePaymentLinkRoutes.get(page, c => {
+  if (!isLiveBillingOrigin(c.env, c.req.url)) return c.notFound();
   const locale = localeFromAcceptLanguage(c.req.header("Accept-Language"));
   const t = messages[locale];
   const transactions = new URL(c.req.url).searchParams.getAll("_ptxn");
   const hasTransaction = transactions.length === 1 && transactionId.safeParse(transactions[0]).success;
   const token = hasTransaction ? liveClientToken.safeParse(c.env.PADDLE_LIVE_CLIENT_TOKEN).data : undefined;
   const status = token ? t.opening : hasTransaction ? t.unavailable : t.missingLink;
+  // Send the small bootstrap with the page so a failed second request can still show a retry action.
+  const nonce = token ? crypto.randomUUID() : undefined;
+  const scriptPolicy = nonce ? `script-src 'nonce-${nonce}' https://cdn.paddle.com` : "script-src 'none'";
+  c.header("Cache-Control", "no-store");
   c.header("Content-Language", locale);
+  c.header("Content-Security-Policy", `${contentSecurityPolicy}; ${scriptPolicy}`);
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("X-Robots-Tag", "noindex, nofollow");
 
   return c.html(html`<!doctype html>
 <html lang="${locale}">
@@ -87,10 +85,8 @@ paddlePaymentLinkRoutes.get(page, c => {
       <a href="/drives">${t.back}</a>
     </nav>
   </main>
-  ${token ? html`<script src="${scriptUrl}" defer data-token="${token}" data-opened="${t.opened}"
-    data-failed="${t.failed}" data-closed="${t.closed}" data-completed="${t.completed}"></script>` : null}
+  ${token ? html`<script nonce="${nonce}" data-token="${token}" data-opened="${t.opened}"
+    data-failed="${t.failed}" data-closed="${t.closed}" data-completed="${t.completed}">${raw(script)}</script>` : null}
 </body>
 </html>`, hasTransaction && !token ? 503 : 200);
 });
-
-paddlePaymentLinkRoutes.get(`${page}.js`, c => c.body(script, 200, { "Content-Type": "text/javascript; charset=utf-8" }));

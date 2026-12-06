@@ -30,18 +30,22 @@ it("serves the direct Paddle link from the Worker with just the public token and
   expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
   expect(response.headers.get("X-Robots-Tag")).toContain("noindex");
   const csp = response.headers.get("Content-Security-Policy");
-  expect(csp).toContain("script-src 'self' https://cdn.paddle.com");
+  const nonce = /script-src 'nonce-([a-f0-9-]+)' https:\/\/cdn\.paddle\.com/.exec(csp ?? "")?.[1];
+  expect(nonce).toBeTruthy();
   expect(csp).toContain("frame-src https://buy.paddle.com https://cdn.paddle.com");
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).not.toContain("unsafe-eval");
   const page = await response.text();
-  expect(page).toContain(`src="${path}.js"`);
+  expect(page).toContain(`<script nonce="${nonce}"`);
+  expect(page).toContain("https://cdn.paddle.com/paddle/v2/paddle.js");
+  expect(page).not.toContain("Checkout.open(");
   expect(page).toContain(`data-token="${clientToken}"`);
   expect(page).toContain("<h1>付款</h1>");
   expect(page).not.toContain(transaction);
   expect(page).not.toContain("alert(1)");
 
   const configured = await (await call(`${path}?_ptxn=${transaction}`)).text();
+  expect(configured).not.toContain(`nonce="${nonce}"`);
   expect(configured).not.toContain(apiKey);
   expect(configured).not.toContain(webhookSecret);
 });
@@ -50,6 +54,7 @@ it.each(["", "?_ptxn=broken", `?_ptxn=${transaction}&_ptxn=${transaction}`])(
   "shows the link instructions without loading Paddle for %s", async query => {
     const response = await call(`${path}${query}`);
     expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Security-Policy")).toContain("script-src 'none'");
     const page = await response.text();
     expect(page).toContain("请打开 Paddle 发来的完整付款链接。");
     expect(page).not.toContain("<script");
@@ -68,15 +73,7 @@ it.each([undefined, "test_synthetic", "live_\"><script>unsafe</script>"])(
   },
 );
 
-it("serves a separate script and limits the page to the approved host", async () => {
-  const response = await call(`${path}.js`);
-  expect(response.status).toBe(200);
-  expect(response.headers.get("Content-Type")).toContain("text/javascript");
-  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
-  const script = await response.text();
-  expect(script).toContain("https://cdn.paddle.com/paddle/v2/paddle.js");
-  expect(script).not.toContain("Checkout.open(");
-  expect(script).not.toContain(clientToken);
+it("limits the payment page to the approved host", async () => {
   const backup = "https://samepage-alt.clyapps.com";
   expect((await call(`${path}?_ptxn=${transaction}`, {}, backup)).status).toBe(404);
   expect((await call(path, { BETTER_AUTH_URL: backup })).status).toBe(404);
