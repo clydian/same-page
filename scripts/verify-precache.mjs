@@ -27,7 +27,9 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
     const bytes = await readFile(path.join(root, localFile(entry.url)));
     assert.equal(entry.integrity, `sha256-${createHash("sha256").update(bytes).digest("base64")}`, `Shell integrity mismatch: ${entry.url}`);
     assert.equal(entry.bytes, bytes.byteLength, `Shell size mismatch: ${entry.url}`);
-    assert.ok(worker.includes(entry.integrity), `Shell entry not injected: ${entry.url}`);
+    // Workbox sorts object keys and strips its build-only size field.
+    const injected = JSON.stringify(entry, ["bytes", "integrity", "networkUrl", "revision", "url"]);
+    assert.ok(worker.includes(injected), `Shell entry not injected: ${entry.url}`);
   }
   const entries = [...new Set(manifest ? manifest.map(entry => localFile(entry.url))
     : [...worker.matchAll(/\{url:"([^"]+)",revision:(?:"[^"]+"|null)\}/g)].map(match => match[1]))];
