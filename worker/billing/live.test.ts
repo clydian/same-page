@@ -3,7 +3,7 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
-import { goPurchaseTermsVersion } from "../../src/shared/drive-paid-plans";
+import { goOneTimeTermsVersion, goPurchaseTermsVersion } from "../../src/shared/drive-paid-plans";
 import { provisionChoir } from "../choirs/provision";
 import type { Env } from "../env";
 import worker from "../index";
@@ -18,24 +18,26 @@ const productId = `pro_${"c".repeat(26)}`;
 const discountId = `dsc_${"d".repeat(26)}`;
 const customerId = `ctm_${"e".repeat(26)}`;
 const liveSecret = "synthetic-live-webhook";
+let oneTime = true;
 const sandboxSecret = "synthetic-sandbox-webhook";
 const offer = (priceId: string, amount: string) => ({ priceId, amount, currency: "CNY", taxMode: "internal" });
 const settings: Partial<Env> = {
   PADDLE_LIVE_API_KEY: ["pdl", "live", "apikey", "z".repeat(26), "Z".repeat(22), "000"].join("_"),
   PADDLE_LIVE_WEBHOOK_SECRET: liveSecret, PADDLE_LIVE_CLIENT_TOKEN: "live_synthetic",
-  PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go }, plus: offer(plus, "19900") }),
+  PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go, productId, purchaseMode: "one_time" }, plus: offer(plus, "19900") }),
   PADDLE_SANDBOX_WEBHOOK_SECRET: sandboxSecret,
 };
 function price(id: string) {
   return { id, product_id: productId, status: "active", type: "standard", tax_mode: id === go ? "external" : "internal",
-    billing_cycle: { interval: "year", frequency: 1 }, quantity: { minimum: 1, maximum: 1 },
+    billing_cycle: id === go && oneTime ? null : { interval: "year", frequency: 1 }, quantity: { minimum: 1, maximum: 1 },
     unit_price: id === go ? { amount: "1900", currency_code: "USD" } : { amount: "19900", currency_code: "CNY" },
     unit_price_overrides: id === go ? [{ country_codes: ["CN"], unit_price: { amount: "9900", currency_code: "CNY" } }] : [],
     trial_period: null };
 }
 type Order = {
   id: string; intent: string; price: string; sub: string;
-  status: "draft" | "ready" | "completed" | "canceled"; origin: "api" | "subscription_recurring";
+  status: "draft" | "ready" | "paid" | "completed" | "canceled"; origin: "api" | "subscription_recurring";
+  authorized?: boolean;
   discount: number; captured: number | null; discountMatches: boolean; refund: number;
   country?: string; currency?: string; subtotal?: number; tax?: number;
 };
@@ -54,6 +56,7 @@ const id = (prefix: string, n: number) => `${prefix}_${String(n).padStart(26, "0
 
 function paddleOrder(order: Order) {
   const { status, discount } = order;
+  const prepaid = order.price === go && oneTime;
   const currency = order.currency ?? (order.price === go ? "USD" : "CNY");
   const subtotal = order.subtotal ?? Number(price(order.price).unit_price.amount);
   const total = String(subtotal - discount + (order.tax ?? 0));
@@ -62,12 +65,13 @@ function paddleOrder(order: Order) {
     updated_at: period.starts_at,
     customer_id: ["ready", "completed"].includes(status) ? customerId : null,
     address_id: order.country ? id("add", 1) : null,
-    address: order.country ? { id: id("add", 1), country_code: order.country } : undefined, subscription_id: status === "completed" ? order.sub : null,
+    address: order.country ? { id: id("add", 1), country_code: order.country } : undefined, subscription_id: status === "completed" && !prepaid ? order.sub : null,
     custom_data: { samepage_live_checkout: order.intent }, items: [{ price: price(order.price), quantity: 1 }],
-    discount_id: discount ? discountId : null, billing_period: status === "completed" ? period : null,
+    discount_id: discount ? discountId : null, billing_period: status === "completed" && !prepaid ? period : null,
     details: { totals: { currency_code: currency, subtotal: String(subtotal), tax: String(order.tax ?? 0),
       discount: String(discount), total, grand_total: total, balance: "0", credit: "0" } },
-    payments: captured ? [{ status: "captured", amount: String(captured) }] : [],
+    payments: captured && (order.authorized || status === "paid" || status === "completed")
+      ? [{ status: order.authorized ? "authorized" : "captured", amount: String(captured) }] : [],
     discount: discount ? { id: order.discountMatches ? discountId : id("dsc", 2), mode: "standard",
       type: "percentage", restrict_to: [order.price] } : null,
     adjustments: order.refund ? [{ action: "refund", status: "approved", currency_code: currency, updated_at: new Date().toISOString(), totals: { total: String(order.refund) } }] : [],
@@ -75,7 +79,7 @@ function paddleOrder(order: Order) {
 }
 
 function selectionBody(plan: string) {
-  return JSON.stringify(plan === "go" ? { plan, acceptTerms: goPurchaseTermsVersion } : { plan });
+  return JSON.stringify(plan === "go" ? { plan, acceptTerms: oneTime ? goOneTimeTermsVersion : goPurchaseTermsVersion } : { plan });
 }
 
 beforeAll(() => network.enable());
@@ -88,6 +92,7 @@ beforeEach(async () => {
   ]);
   orders.clear(); subscriptions.clear();
   providerPosts = 0; rejectCreation = false; otp = ""; autoConvert = false; badPreview = false; previewCountries = [];
+  oneTime = true;
   beforeOrderResponse = undefined;
   const now = Date.now();
   period = { starts_at: new Date(now - 60_000).toISOString(), ends_at: new Date(now + 365 * 86_400_000).toISOString() };
@@ -133,9 +138,13 @@ beforeEach(async () => {
       const order = orders.get(String(params.transactionId));
       if (!order) return new HttpResponse(null, { status: 404 });
       const include = new URL(request.url).searchParams.get("include");
-      if (order.status === "completed") expect(include).toBe(order.price === go ? "discount,adjustments,address" : "discount,adjustments");
+      if (order.status === "completed" && !(oneTime && include === "address")) expect(include).toBe(order.price === go ? "discount,adjustments,address" : "discount,adjustments");
       else if (order.price === go) expect(include).toBe("address");
       return HttpResponse.json({ data: paddleOrder(order) });
+    }),
+    http.get(`${api}/transactions/:transactionId/invoice`, ({ params }) => {
+      if (orders.get(String(params.transactionId))?.status !== "completed") return new HttpResponse(null, { status: 404 });
+      return HttpResponse.json({ data: { url: "https://paddle-production-invoice-service-pdfs.s3.amazonaws.com/invoices/fixture.pdf" } });
     }),
     http.patch(`${api}/transactions/:transactionId`, ({ params }) => {
       const order = orders.get(String(params.transactionId));
@@ -195,9 +204,9 @@ async function addMember(f: Awaited<ReturnType<typeof fixture>>, user: Awaited<R
 const accountBilling = "/api/billing/live-subscriptions";
 const portalUrl = (subscription: string) => `https://buyer-portal.paddle.com/subscriptions/${subscription}/view-subscription`;
 
-async function notify(type: string, data: object, secret = liveSecret) {
+async function notify(type: string, data: object, secret = liveSecret, occurredAt = new Date().toISOString()) {
   const ts = String(Math.floor(Date.now() / 1000));
-  const body = JSON.stringify({ event_type: type, data });
+  const body = JSON.stringify({ event_type: type, occurred_at: occurredAt, data });
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${ts}:${body}`));
@@ -207,8 +216,93 @@ async function notify(type: string, data: object, secret = liveSecret) {
 
 function complete(order: Order, secret = liveSecret) {
   order.status = "completed";
-  return notify("transaction.completed", { id: order.id, subscription_id: order.sub }, secret);
+  return notify("transaction.completed", { id: order.id, subscription_id: oneTime && order.price === go ? null : order.sub }, secret);
 }
+
+const oneTimeCatalog = { PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go, productId, purchaseMode: "one_time" } }) };
+const day = 86_400_000;
+
+it("holds the same Go purchase through authorization, verifies capture once, extends it and refunds only its order", async () => {
+  oneTime = true;
+  const f = await fixture();
+  const member = await identity();
+  const { headers } = await addMember(f, member);
+  const checkout = (payer = headers) => call(`${f.billing}/live-checkout`, {
+    method: "POST", headers: payer, body: selectionBody("go"),
+  }, oneTimeCatalog);
+  const read = (payer = f.headers) => call(`/api/choirs/${f.choirId}/usage`, { headers: payer }, oneTimeCatalog).then(r => r.json());
+  const reminder = (payer = f.headers) => call(`${f.billing}/expiry-reminder`, { method: "POST", headers: payer }, oneTimeCatalog);
+  expect(await read()).toMatchObject({ plan: "free", billing: { offers: [{ plan: "go", oneTime: true }] } });
+  expect((await checkout()).status).toBe(201);
+  const order = orders.get(id("txn", 1))!;
+  Object.assign(order, { status: "ready", authorized: true, country: "CN", currency: "CNY", subtotal: 9900, tax: 100 });
+  expect((await notify("transaction.updated", { id: order.id })).status).toBe(200);
+  expect(await read(headers)).toMatchObject({ plan: "free", billing: { status: "confirming" } });
+  expect(await read()).toMatchObject({ billing: { status: "processing", offers: [] } });
+  expect(await (await checkout()).json()).toMatchObject({ transactionId: order.id });
+  expect((await call(`${f.billing}/live-checkout/cancel`, { method: "POST", headers }, oneTimeCatalog)).status).toBe(409);
+  expect((await checkout(f.headers)).status).toBe(409);
+  expect(providerPosts).toBe(1);
+  order.status = "paid";
+  expect(await (await checkout()).json()).toEqual({ confirming: true });
+  order.status = "completed";
+  expect((await notify("transaction.completed", { id: order.id })).status).toBe(502);
+  order.authorized = false;
+  order.subtotal = 1900;
+  expect((await notify("transaction.completed", { id: order.id })).status).toBe(502);
+  order.subtotal = 9900;
+  const completed = new Date();
+  const signal = () => notify("transaction.completed", { id: order.id, subscription_id: null }, liveSecret, completed.toISOString());
+  expect((await Promise.all([signal(), signal()])).map(response => response.status)).toEqual([200, 200]);
+  const firstExpiry = new Date(completed).setUTCFullYear(completed.getUTCFullYear() + 1);
+  expect(await read()).toMatchObject({ plan: "configured", memberLimit: 25, billing: { expiresAt: firstExpiry } });
+  expect((await reminder()).status).toBe(204);
+  const expiresSoon = Date.now() + 55 * day;
+  await env.DB.prepare("UPDATE paddle_live_payments SET ends_at = ? WHERE transaction_id = ?").bind(expiresSoon, order.id).run();
+  expect((await reminder(headers)).status).toBe(204);
+  expect((await Promise.all([reminder(), reminder()])).map(response => response.status).sort()).toEqual([200, 204]);
+  expect((await checkout(f.headers)).status).toBe(201);
+  const extension = orders.get(id("txn", 2))!;
+  Object.assign(extension, { status: "completed", country: "US", currency: "USD", tax: 90 });
+  expect((await notify("adjustment.updated", { id: id("adj", 1), transaction_id: extension.id })).status).toBe(502);
+  expect((await notify("transaction.completed", { id: extension.id })).status).toBe(200);
+  const extensionEnds = new Date(expiresSoon).setUTCFullYear(new Date(expiresSoon).getUTCFullYear() + 1);
+  expect(await read()).toMatchObject({ billing: { expiresAt: extensionEnds } });
+  expect((await reminder()).status).toBe(204);
+  const payerBill = await (await call(accountBilling, { headers }, oneTimeCatalog)).json<{ subscriptions: { id: string; action: string }[] }>();
+  expect(payerBill.subscriptions).toEqual([expect.objectContaining({ action: "invoice" })]);
+  expect((await call(`${accountBilling}/${payerBill.subscriptions[0].id}/invoice`, { method: "POST", headers: f.headers }, oneTimeCatalog)).status).toBe(404);
+  extension.refund = 1990;
+  expect((await notify("adjustment.updated", { id: id("adj", 2), transaction_id: extension.id })).status).toBe(200);
+  expect(await read()).toMatchObject({ plan: "configured", billing: { expiresAt: expiresSoon } });
+  expect((await reminder()).status).toBe(204);
+  await env.DB.prepare("UPDATE paddle_live_payments SET ends_at = ? WHERE transaction_id = ?").bind(Date.now() + 6 * day, order.id).run();
+  expect((await reminder()).status).toBe(200);
+  expect((await reminder()).status).toBe(204);
+  order.refund = 10000;
+  expect((await notify("adjustment.updated", { id: id("adj", 3), transaction_id: order.id })).status).toBe(200);
+  expect(await read()).toMatchObject({ plan: "free", memberLimit: 5, scoreLimit: 10 });
+  expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM paddle_live_payments").first("count")).toBe(2);
+});
+
+it("starts a new Go term at actual completion after the previous year expires", async () => {
+  oneTime = true;
+  const f = await fixture();
+  const finish = async (index: number) => {
+    expect((await f.checkout("go", oneTimeCatalog)).status).toBe(201);
+    const order = orders.get(id("txn", index))!;
+    Object.assign(order, { status: "completed", country: "US", currency: "USD" });
+    const at = new Date().toISOString();
+    expect((await notify("transaction.completed", { id: order.id }, liveSecret, at)).status).toBe(200);
+    return Date.parse(at);
+  };
+  await finish(1);
+  await env.DB.prepare("UPDATE paddle_live_payments SET starts_at = ?, ends_at = ? WHERE transaction_id = ?")
+    .bind(Date.now() - 366 * day, Date.now() - day, id("txn", 1)).run();
+  expect(await f.usage(oneTimeCatalog)).toMatchObject({ plan: "free", memberLimit: 5 });
+  const completion = await finish(2);
+  expect(await env.DB.prepare("SELECT starts_at FROM paddle_live_payments WHERE transaction_id = ?").bind(id("txn", 2)).first("starts_at")).toBe(completion);
+});
 
 it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go member purchases", async () => {
   const f = await fixture();
@@ -282,7 +376,7 @@ it("grants Go after ownership transfer and self-removal and keeps billing with t
   const order = orders.get(id("txn", 1))!;
   expect(await provider.json()).toMatchObject({ transactionId: order.id });
   expect(await env.DB.prepare("SELECT purchase_terms_version FROM paddle_live_subscriptions WHERE id = ?").bind(order.intent).first())
-    .toEqual({ purchase_terms_version: goPurchaseTermsVersion });
+    .toEqual({ purchase_terms_version: goOneTimeTermsVersion });
   expect((await call(`${f.billing}/live-checkout`, checkout)).status).toBe(200);
   expect((await f.checkout("go")).status).toBe(409);
   expect((await call(`/api/choirs/${f.choirId}/ownership`, { method: "POST", headers: payer.headers,
@@ -300,16 +394,16 @@ it("grants Go after ownership transfer and self-removal and keeps billing with t
   expect((await complete(order)).status).toBe(200);
   expect((await complete(order)).status).toBe(200);
   expect(await f.usage()).toMatchObject({ plan: "configured", memberLimit: 25,
-    billing: { plan: "go", status: "active", canManage: false, offers: [] } });
+    billing: { plan: "go", status: "active", canManage: false } });
   expect((await call(`${f.billing}/live-portal`, { method: "POST", headers: newOwner.headers })).status).toBe(404);
   expect(await (await call(accountBilling, { headers: newOwner.headers })).json()).toEqual({ subscriptions: [] });
   const list = await (await call(accountBilling, { headers: payer.headers })).json<{ subscriptions: [{ id: string }] }>();
-  expect(list.subscriptions).toEqual([{ id: order.intent, plan: "go", action: "portal", createdAt: expect.any(Number), driveName: null }]);
-  const portal = `${accountBilling}/${list.subscriptions[0].id}/portal`;
-  expect((await call(portal, { method: "POST", headers: newOwner.headers })).status).toBe(404);
-  expect((await call(portal, { method: "POST", headers: { ...newOwner.headers, "x-same-page-owner-user-id": payer.headers["x-same-page-owner-user-id"] } })).status).toBe(403);
-  expect(await (await call(portal, { method: "POST", headers: payer.headers }, { PADDLE_LIVE_CATALOG: undefined })).json())
-    .toEqual({ url: portalUrl(order.sub) });
+  expect(list.subscriptions).toEqual([{ id: order.intent, plan: "go", action: "invoice", createdAt: expect.any(Number), driveName: null }]);
+  const invoice = `${accountBilling}/${list.subscriptions[0].id}/invoice`;
+  expect((await call(invoice, { method: "POST", headers: newOwner.headers })).status).toBe(404);
+  expect((await call(invoice, { method: "POST", headers: { ...newOwner.headers, "x-same-page-owner-user-id": payer.headers["x-same-page-owner-user-id"] } })).status).toBe(403);
+  expect(await (await call(invoice, { method: "POST", headers: payer.headers }, { PADDLE_LIVE_CATALOG: undefined })).json())
+    .toEqual({ url: "https://paddle-production-invoice-service-pdfs.s3.amazonaws.com/invoices/fixture.pdf" });
   expect((await notify("transaction.completed", {
     id: id("txn", 2), subscription_id: order.sub, origin: "subscription_payment_method_change",
   })).status).toBe(200);
@@ -426,8 +520,8 @@ it.each([
   const placeOrder = (body: object) => call(`${f.billing}/live-checkout`, {
     method: "POST", headers: { ...f.headers, "cf-ipcountry": country === "CN" ? "US" : "CN" }, body: JSON.stringify(body),
   });
-  expect((await placeOrder({ plan: "go", acceptTerms: goPurchaseTermsVersion, country: "CN", currency: "CNY" })).status).toBe(400);
-  expect((await placeOrder({ plan: "go", acceptTerms: goPurchaseTermsVersion })).status).toBe(201);
+  expect((await placeOrder({ plan: "go", acceptTerms: goOneTimeTermsVersion, country: "CN", currency: "CNY" })).status).toBe(400);
+  expect((await placeOrder({ plan: "go", acceptTerms: goOneTimeTermsVersion })).status).toBe(201);
   const order = orders.get(id("txn", 1))!;
   Object.assign(order, { country, currency, subtotal, tax });
   subscriptions.get(order.sub)!.currency = currency;
@@ -460,12 +554,22 @@ it("keeps the same checkout when Paddle reprices a new address and cancels a rem
   expect(await env.DB.prepare("SELECT count(*) AS count FROM paddle_live_payments").first()).toEqual({ count: 0 });
 });
 
-it("rejects a stale price even with a full discount and validates the following paid renewal", async () => {
+it("keeps a historical Go checkout and renewal valid after retiring recurring Go sales", async () => {
+  oneTime = false;
   const f = await fixture();
   const other = await fixture();
-  expect((await f.checkout("go")).status).toBe(201);
-  const order = orders.get(id("txn", 1))!;
-  const sub = subscriptions.get(order.sub)!;
+  expect((await f.checkout("go", { PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go } }) })).status).toBe(404);
+  const order: Order = { id: id("txn", 1), sub: id("sub", 1), price: go, intent: crypto.randomUUID(), status: "draft", origin: "api",
+    discount: 0, captured: null, discountMatches: true, refund: 0 };
+  orders.set(order.id, order);
+  const sub = { state: "active", cancelAtEnd: false, price: go, updated: new Date().toISOString(), currency: "USD" };
+  subscriptions.set(order.sub, sub);
+  await env.DB.prepare(`INSERT INTO paddle_live_subscriptions
+    (id, drive_id, owner_membership_id, owner_user_id, plan_key, price_id, currency_code, unit_amount, tax_mode,
+    pricing_model, storage_bytes, member_limit, phase, created_at, checkout_transaction_id, purchase_terms_version)
+    SELECT ?, id, owner_membership_id, ?, 'go', ?, 'USD', '1900', 'external', 'go-country-v1', ?, 25, 'ready', ?, ?, ? FROM choirs WHERE id = ?`)
+    .bind(order.intent, f.owner.id, go, 5 * 1024 ** 3, Date.now(), order.id, goPurchaseTermsVersion, f.choirId).run();
+  expect((await f.checkout("go")).status).toBe(200);
   Object.assign(order, { country: "CN", currency: "USD", subtotal: 1900, discount: 1900 });
   expect((await complete(order)).status).toBe(502);
   Object.assign(order, { currency: "CNY", subtotal: 9800, discount: 9800 });

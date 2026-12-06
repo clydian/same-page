@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "Compare os planos de drive",
-    "billing": "Cobrança anual por drive. Os preços do Go não incluem impostos. Confira o total no pagamento.",
+    "billing": "O Go é comprado por unidade, por um ano de cada vez. Impostos são adicionados no checkout. Confira o total antes de pagar.",
     "unpublishedPrice": "Sem preço publicado para esta região",
     "goRegionalNote": "O preço do Go depende do endereço de cobrança informado no pagamento.",
     "status": "Você pode comprar Go quando a opção aparecer no seu drive. Plus e Pro ainda não estão disponíveis para compra.",
@@ -91,6 +91,14 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "oneTimeTerm": "Um pagamento cobre um ano de Go. Você pode comprar outro ano manualmente. Não há cobrança automática.",
+    "confirming": "O pagamento está sendo confirmado. O Go será ativado quando o pagamento for concluído.",
+    "termEnds": "O Go está ativo até {date}.",
+    "buyYear": "Comprar um ano de {plan}, {price}",
+    "extend": "Estender o Go",
+    "expiryReminder": "O Go desta unidade expira em {date}. Você pode comprar outro ano nas configurações da unidade.",
+    "invoice": "Baixar fatura da Paddle",
+    "paddleReceipt": "Confira o recibo da Paddle no e-mail usado no pagamento.",
     "title": "Assinatura do drive",
     "accountTitle": "Cobrança de assinaturas",
     "accountHelp": "Entre no Paddle com o e-mail usado no pagamento para ver faturas, atualizar a forma de pagamento ou gerenciar renovações.",

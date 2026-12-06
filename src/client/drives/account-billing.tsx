@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import type { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
-import { accountBillingSchema, drivePaidPlans, paddlePortalSchema } from "../../shared/drive-paid-plans";
+import { accountBillingSchema, drivePaidPlans, paddleInvoiceSchema, paddlePortalSchema } from "../../shared/drive-paid-plans";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { SettingsRequestError } from "../settings/settings-request";
 import { useReadResource } from "../settings/use-read-resource";
@@ -35,8 +35,8 @@ export function AccountBilling({ userId, sessionId }: { userId: string; sessionI
       const response = await diagnosticFetch(`${path}/${id}/${action}`, { method: "POST", headers });
       if (!current()) return;
       if (!response.ok) throw new SettingsRequestError(response.status);
-      if (action === "portal") {
-        const { url } = await parseDiagnosticResponse(response, paddlePortalSchema);
+      if (action === "portal" || action === "invoice") {
+        const { url } = await parseDiagnosticResponse(response, action === "invoice" ? paddleInvoiceSchema : paddlePortalSchema);
         if (current()) window.location.assign(url);
       } else await resource.refresh();
     } catch {
@@ -61,9 +61,10 @@ export function AccountBilling({ userId, sessionId }: { userId: string; sessionI
           <strong>{driveName ? <>{driveName} · </> : null}<span translate="no">{name}</span></strong>
           <time dateTime={new Date(createdAt).toISOString()}>{date.format(createdAt)}</time>
         </div>
-        <Button className="secondary-button" isDisabled={busy || !resource.canMutate} onPress={() => void apply(subscription)}>
-          {t(action === "cancel" ? "billingLive.cancelCheckout" : "billingLive.manage")}
-        </Button>
+        {action === "pending" ? <span>{t("billingLive.confirming")}</span> : action === "receipt" ? <span>{t("billingLive.paddleReceipt")}</span>
+          : <Button className="secondary-button" isDisabled={busy || !resource.canMutate} onPress={() => void apply(subscription)}>
+            {t(action === "cancel" ? "billingLive.cancelCheckout" : action === "invoice" ? "billingLive.invoice" : "billingLive.manage")}
+          </Button>}
       </li>;
     })}</ul>}
     {(failed || Boolean(resource.error)) && <p role="alert">{t("billingLive.accountError")}</p>}

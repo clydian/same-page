@@ -1,9 +1,9 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, goPurchaseTermsVersion, goRegionalPricing, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, goOneTimeTermsVersion, goPurchaseTermsVersion, goRegionalPricing, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { formatPrice } from "./format-price";
@@ -12,10 +12,10 @@ import { usePricingMarket } from "./use-pricing-market";
 type Billing = z.infer<typeof driveBillingSchema>;
 type Offer = Billing["offers"][number];
 type Action = { kind: "checkout"; plan: Offer["plan"] } | { kind: "cancel" } | { kind: "manage" };
-const checkoutSchema = z.object({
+const checkoutSchema = z.union([z.object({ confirming: z.literal(true) }), z.object({
   transactionId: z.string().regex(/^txn_[a-z0-9]{26}$/),
   clientToken: z.string().startsWith("live_"),
-});
+})]);
 export function DriveSubscription({ choirId, userId, billing, refresh }: {
   choirId: string; userId: string; billing: Billing; refresh: () => void;
 }) {
@@ -29,8 +29,16 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [waitingForPayment, setWaitingForPayment] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const termsId = useId();
+  const oneTime = billing.offers.some(offer => offer.oneTime);
+  const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 8_000);
+    return () => window.clearInterval(timer);
+  }, [confirming, refresh]);
 
   async function apply(action: Action) {
     const current = captureSettingsLifetime(lifetime);
@@ -38,12 +46,13 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
     const path = action.kind === "manage" ? "live-portal" : action.kind === "cancel" ? "live-checkout/cancel" : "live-checkout";
     setBusy(true);
     setFailed(false);
+    const offer = action.kind === "checkout" ? billing.offers.find(offer => offer.plan === action.plan) : undefined;
     try {
       const response = await diagnosticFetch(`${base}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-same-page-owner-user-id": userId },
         body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan,
-          ...(action.plan === "go" && acceptedTerms ? { acceptTerms: goPurchaseTermsVersion } : {}) }) : undefined,
+          ...(action.plan === "go" && acceptedTerms ? { acceptTerms: offer?.oneTime ? goOneTimeTermsVersion : goPurchaseTermsVersion } : {}) }) : undefined,
       });
       if (!current()) return;
       if (response.status === 409 && action.kind === "checkout") {
@@ -54,20 +63,34 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       if (!response.ok) throw new Error("drive_billing_failed");
       if (action.kind === "cancel") {
         setOpened(false);
+        setWaitingForPayment(false);
         refresh();
       } else if (action.kind === "manage") {
         const { url } = await parseDiagnosticResponse(response, paddlePortalSchema);
         if (current()) window.location.assign(url);
       } else {
-        const { transactionId, clientToken } = await parseDiagnosticResponse(response, checkoutSchema);
+        const checkout = await parseDiagnosticResponse(response, checkoutSchema);
         if (!current()) return;
+        if ("confirming" in checkout) {
+          setWaitingForPayment(true);
+          refresh();
+          return;
+        }
+        const { transactionId, clientToken } = checkout;
         const { initializePaddle } = await import("@paddle/paddle-js");
         const paddle = await initializePaddle({ environment: "production", token: clientToken });
         if (!paddle) throw new Error("live_checkout_unavailable");
         if (current()) {
-          const offer = billing.offers.find(offer => offer.plan === action.plan);
           if (offer?.pricingModel === goRegionalPricing.model) {
             paddle.Update({ eventCallback: ({ name, data }) => {
+              if (offer.oneTime && data?.transaction_id === transactionId && name === "checkout.completed") {
+                if (current()) { setWaitingForPayment(true); refresh(); }
+                return;
+              }
+              if (offer.oneTime && name === "checkout.closed") {
+                if (current()) refresh();
+                return;
+              }
               if (name !== "checkout.loaded" && name !== "checkout.updated" &&
                 name !== "checkout.customer.created" && name !== "checkout.customer.updated") return;
               const country = data?.customer?.address?.country_code;
@@ -95,7 +118,11 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   }
 
   return <section className="drive-subscription" aria-label={t("billingLive.title")}>
-    <p role="status">{t(`billingLive.${billing.status}`)}</p>
+    <p role="status">{confirming ? t("billingLive.confirming") : billing.expiresAt
+      ? t("billingLive.termEnds", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(billing.expiresAt) })
+      : t(`billingLive.${billing.status}`)}</p>
+    {billing.expiresAt && billing.status === "processing" && <p>{t("billingLive.processing")}</p>}
+    {oneTime && <p>{t("billingLive.oneTimeTerm")}</p>}
     {billing.offers.some(({ plan }) => plan === "go") && <div className="drive-subscription-terms">
       <input id={termsId} type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.currentTarget.checked)}
         aria-describedby={`${termsId}-links`} />
@@ -118,7 +145,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         const loading = market === undefined;
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
         return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || (offer.plan === "go" && !acceptedTerms)}
-          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : t("billingLive.subscribe", { plan: name, price: label })}
+          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: name, price: label })}
           onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
           <span><strong translate="no">{name}</strong><small id={`subscription-limits-${offer.plan}`}>{limits}</small></span>
           <span>{loading ? <span aria-hidden="true">—</span> : label}</span>
@@ -127,14 +154,14 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       })}
     </ul>}
     {showsRegionalPrice && <p>{t("pricing.goRegionalNote")}</p>}
-    {billing.status === "ready" && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
+    {billing.status === "ready" && !confirming && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
       {t("billingLive.cancelCheckout")}
     </Button>}
     {billing.canManage && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "manage" })}>
       {t("billingLive.manage")}
     </Button>}
-    {opened && billing.offers.length > 0 && <p role="status">{t("billingLive.refreshAfter")}</p>}
-    {(opened || billing.status === "processing") && <Button className="secondary-button" isDisabled={busy} onPress={refresh}>{t("usage.refresh")}</Button>}
+    {opened && !oneTime && billing.offers.length > 0 && <p role="status">{t("billingLive.refreshAfter")}</p>}
+    {(confirming || billing.status === "ready" || billing.status === "processing") && <Button className="secondary-button" isDisabled={busy} onPress={refresh}>{t("usage.refresh")}</Button>}
     {failed && <p role="alert">{t("billingLive.error")}</p>}
   </section>;
 }

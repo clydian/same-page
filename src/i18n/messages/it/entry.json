@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "Confronta i piani dei drive",
-    "billing": "Fatturazione annuale per Drive. I prezzi di Go sono al netto delle imposte. Verifica il totale al pagamento.",
+    "billing": "Go si acquista per singolo spazio, un anno alla volta. Le imposte sono escluse. Verifica il totale al pagamento.",
     "unpublishedPrice": "Nessun prezzo pubblicato per questa regione",
     "goRegionalNote": "Il prezzo di Go dipende dall’indirizzo di fatturazione inserito al pagamento.",
     "status": "Puoi acquistare Go quando compare nel tuo spazio. Plus e Pro non sono ancora acquistabili.",
@@ -91,6 +91,14 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "oneTimeTerm": "Un pagamento copre un anno di Go. Puoi acquistare un altro anno manualmente. Non sono previsti addebiti automatici.",
+    "confirming": "Il pagamento è in fase di conferma. Go si attiva al completamento del pagamento.",
+    "termEnds": "Go è attivo fino al {date}.",
+    "buyYear": "Acquista un anno di {plan}, {price}",
+    "extend": "Prolunga Go",
+    "expiryReminder": "Go per questo spazio scade il {date}. Puoi acquistare un altro anno dalle impostazioni dello spazio.",
+    "invoice": "Scarica la fattura Paddle",
+    "paddleReceipt": "Cerca la ricevuta di Paddle nell’email usata per l’acquisto.",
     "title": "Abbonamento del drive",
     "accountTitle": "Fatturazione degli abbonamenti",
     "accountHelp": "Accedi a Paddle con l’email usata al pagamento per visualizzare le fatture, aggiornare i metodi di pagamento o gestire i rinnovi.",

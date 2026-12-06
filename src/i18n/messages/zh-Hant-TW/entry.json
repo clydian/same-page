@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "比較雲端硬碟方案",
-    "billing": "按雲端硬碟年繳。Go 年費未稅，結帳時請確認應付金額。",
+    "billing": "Go 按雲端硬碟購買，一次付費使用一年。稅費另計，結帳時確認應付金額。",
     "unpublishedPrice": "此地區暫無公開價格",
     "goRegionalNote": "Go 按結帳時填寫的帳單地址計價。",
     "status": "Go 的購買入口以雲端硬碟內顯示為準。Plus 和 Pro 尚未開放購買。",
@@ -91,6 +91,14 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "oneTimeTerm": "Go 一次付費，有效期一年。到期可手動再買，不會自動扣款。",
+    "confirming": "正在確認付款。付款完成後，Go 會自動開通。",
+    "termEnds": "Go 有效至 {date}。",
+    "buyYear": "購買 {plan} 一年，{price}",
+    "extend": "續買 Go",
+    "expiryReminder": "此雲端硬碟的 Go 將於 {date} 到期，可在雲端硬碟設定中續買。",
+    "invoice": "下載 Paddle 發票",
+    "paddleReceipt": "請查看 Paddle 寄到結帳信箱的收據。",
     "title": "雲端硬碟訂閱",
     "accountTitle": "訂閱帳單",
     "accountHelp": "使用結帳電子郵件登入 Paddle，即可查看發票、更新付款方式或管理續訂。",

@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { goRegionalPricing } from "../../src/shared/drive-paid-plans";
+import { goRegionalPricing, paddleInvoiceSchema } from "../../src/shared/drive-paid-plans";
 import type { Env } from "../env";
 
 const serviceOrigin = "https://samepage.clyapps.com";
 const apiOrigin = "https://api.paddle.com";
 const paddleId = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{26}$`));
 const priceId = paddleId("pri");
+const productId = paddleId("pro");
 const discountId = paddleId("dsc");
 const addressId = paddleId("add");
 export const transactionId = paddleId("txn");
@@ -22,8 +23,8 @@ const fixedOffer = z.object({
   amount: positiveAmount,
   taxMode,
 });
-const liveGoOffer = z.object({ priceId }).strict().transform(({ priceId }) => ({
-  priceId, ...goRegionalPricing.base, taxMode: goRegionalPricing.taxMode, pricingModel: goRegionalPricing.model,
+const liveGoOffer = z.object({ priceId, productId, purchaseMode: z.literal("one_time") }).strict().transform(offer => ({
+  ...offer, ...goRegionalPricing.base, taxMode: goRegionalPricing.taxMode, pricingModel: goRegionalPricing.model,
 }));
 const catalogSchema = z.object({
   go: z.unknown().optional(),
@@ -42,7 +43,11 @@ const credentials = z.object({
   webhookSecret: z.string().min(1),
 });
 
-export type LiveOffer = z.infer<typeof fixedOffer> & { pricingModel?: typeof goRegionalPricing.model };
+export type LiveOffer = z.infer<typeof fixedOffer> & {
+  pricingModel?: typeof goRegionalPricing.model;
+  purchaseMode?: "one_time";
+  productId?: string;
+};
 
 export function isLiveBillingOrigin(env: Env, requestUrl: string) {
   return new URL(env.BETTER_AUTH_URL).origin === serviceOrigin && new URL(requestUrl).origin === serviceOrigin;
@@ -66,10 +71,10 @@ export type LiveSettings = NonNullable<ReturnType<typeof liveSettings>>;
 
 const priceTerms = z.object({
   id: priceId,
-  product_id: paddleId("pro"),
+  product_id: productId,
   type: z.literal("standard"),
   tax_mode: taxMode,
-  billing_cycle: z.object({ interval: z.literal("year"), frequency: z.literal(1) }),
+  billing_cycle: z.object({ interval: z.literal("year"), frequency: z.literal(1) }).nullable(),
   quantity: z.object({ minimum: z.literal(1), maximum: z.literal(1) }),
   unit_price: z.object({ amount: positiveAmount, currency_code: currency }),
   unit_price_overrides: z.array(z.object({
@@ -81,6 +86,7 @@ const priceTerms = z.object({
 function matchesPrice(price: z.infer<typeof priceTerms>, offer: LiveOffer) {
   if (price.id !== offer.priceId || price.unit_price.amount !== offer.amount ||
     price.unit_price.currency_code !== offer.currency || price.tax_mode !== offer.taxMode) return false;
+  if (offer.purchaseMode === "one_time" ? price.billing_cycle !== null || price.product_id !== offer.productId : price.billing_cycle === null) return false;
   const [override] = price.unit_price_overrides;
   if (!offer.pricingModel) return price.unit_price_overrides.length === 0;
   const china = goRegionalPricing.china;
@@ -158,13 +164,13 @@ const transaction = z.object({
   items: z.tuple([z.object({ price: priceTerms, quantity: z.literal(1) })]),
   custom_data: z.object({ samepage_live_checkout: z.uuid() }).nullable(),
   billing_period: billingPeriod.nullable(),
+  payments: z.array(z.object({ status: z.string(), amount: minorAmount })).optional(),
 });
 const transactionResult = z.object({ data: transaction });
 const transactionReference = z.object({ data: z.object({ id: transactionId }) });
 const completedTransaction = transaction.extend({
   status: z.literal("completed"),
   updated_at: z.iso.datetime({ offset: true }),
-  subscription_id: subscriptionId,
   customer_id: customerId,
   details: z.object({ totals: quoteTotals.extend({
     subtotal: positiveAmount,
@@ -189,6 +195,7 @@ const completedTransaction = transaction.extend({
 });
 export const eventReference = z.object({
   event_type: z.string(),
+  occurred_at: z.iso.datetime({ offset: true }).optional(),
   data: z.object({
     id: z.string(),
     origin: z.string().optional(),
@@ -198,6 +205,13 @@ export const eventReference = z.object({
 });
 
 type CheckoutOrder = z.infer<typeof transaction>;
+
+export function isConfirming(order: CheckoutOrder, offer: LiveOffer, intent: string) {
+  if (order.origin !== "api" || order.custom_data?.samepage_live_checkout !== intent ||
+      order.subscription_id !== null || !matchesPrice(order.items[0].price, offer)) return false;
+  return order.status === "paid" || order.status === "completed" || (order.status === "ready" &&
+    Boolean(order.payments?.some(payment => ["authorized", "authorized_flagged", "captured"].includes(payment.status))));
+}
 
 function matchesQuoteTotals(order: Pick<CheckoutOrder, "currency_code" | "details">, country: string) {
   const totals = order.details?.totals;
@@ -307,6 +321,10 @@ export async function readLiveSubscription(settings: LiveSettings, id: string) {
   return data;
 }
 export type LiveSubscription = Awaited<ReturnType<typeof readLiveSubscription>>;
+
+export async function liveInvoice(settings: LiveSettings, transaction: string) {
+  return z.object({ data: paddleInvoiceSchema }).parse(await requestLive(`/transactions/${transaction}/invoice`, settings.apiKey)).data.url;
+}
 
 export async function livePortal(settings: LiveSettings, customer: string, id: string) {
   const subscription = await readLiveSubscription(settings, id);
