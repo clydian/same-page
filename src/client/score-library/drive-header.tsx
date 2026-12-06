@@ -35,12 +35,12 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
         aria-current={section === "materials" ? "page" : undefined} onClick={section === "materials" ? preventReselect : undefined}>{t("materials.title")}</Link>
     </nav>}
     <div className="drive-library-controls">
-      {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
       <Form className="library-search drive-search" role="search" onSubmit={event => event.preventDefault()}>
         <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={section === "materials" ? t("materials.search") : t("driveHeaderSearchMusicScores", { choirName: String(choirName) })}>
           <Input type="search" placeholder={t(section === "materials" ? "materials.search" : "driveHeaderSearchSheetMusic")} />
         </TextField>
       </Form>
+      {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
     </div>
   </header>;
 }
