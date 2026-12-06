@@ -63,6 +63,12 @@
     "rules": "使用與清理規則"
   },
   "pricing": {
+    "region": "報價地區",
+    "regions": {
+      "auto": "自動",
+      "china": "中國大陸",
+      "international": "其他地區"
+    },
     "heading": "比較雲端硬碟方案",
     "billing": "按雲端硬碟年繳。Go 年費未稅，結帳時請確認應付金額。",
     "unpublishedPrice": "此地區暫無公開價格",

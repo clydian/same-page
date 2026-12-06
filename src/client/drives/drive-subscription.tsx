@@ -4,9 +4,10 @@ import { Button } from "react-aria-components";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
 import { drivePaidPlans, goRegionalPricing, type driveBillingSchema } from "../../shared/drive-paid-plans";
-import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import { diagnosticWrite, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { formatPrice } from "./format-price";
+import { PricingRegionPicker } from "./pricing-region-picker";
 import { usePricingMarket } from "./use-pricing-market";
 
 type Billing = z.infer<typeof driveBillingSchema>;
@@ -30,7 +31,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const t = useMessages("entry");
   const { locale } = useAppLocale();
   const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel === goRegionalPricing.model);
-  const market = usePricingMarket(billing.offers.length > 0);
+  const { market, region, selectRegion } = usePricingMarket(billing.offers.length > 0);
   const regionalQuote = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
     setBusy(true);
     setFailed(false);
     try {
-      const response = await diagnosticFetch(`${base}/${path}`, {
+      const response = await diagnosticWrite(`${base}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-same-page-owner-user-id": userId },
         body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan }) : undefined,
@@ -95,6 +96,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
 
   return <section className="drive-subscription" aria-label={t("billingLive.title")}>
     <p>{t(`billingLive.${billing.status}`)}</p>
+    {billing.offers.length > 0 && <PricingRegionPicker region={region} selectRegion={selectRegion} />}
     {billing.offers.length > 0 && <ul className="drive-upgrade-options">
       {billing.offers.map(offer => {
         const { name, storageGb, members } = drivePaidPlans[offer.plan];

@@ -63,6 +63,12 @@
     "rules": "Règles d’utilisation et de suppression"
   },
   "pricing": {
+    "region": "Région tarifaire",
+    "regions": {
+      "auto": "Automatique",
+      "china": "Chine continentale",
+      "international": "Autres régions"
+    },
     "heading": "Comparez les offres de stockage",
     "billing": "Facturation annuelle par Drive. Le prix de Go est hors taxes. Vérifiez le total au moment du paiement.",
     "unpublishedPrice": "Aucun prix publié pour cette région",

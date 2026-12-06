@@ -35,7 +35,7 @@ trialRoutes.post("/choirs", async context => {
 trialRoutes.get("/choirs/:choirId/usage", async context => {
   const choirId = context.req.param("choirId");
   const member = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
-  const live = liveSettings(context.env, context.req.url);
+  const live = liveSettings(context.env, context.req.url, context.req.header("Origin"));
   const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member) : undefined;
   const usage = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
     score_limit AS scoreLimit, member_limit AS memberLimit,

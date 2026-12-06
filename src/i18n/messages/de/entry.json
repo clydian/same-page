@@ -63,6 +63,12 @@
     "rules": "Nutzungs- und Löschregeln"
   },
   "pricing": {
+    "region": "Preisregion",
+    "regions": {
+      "auto": "Automatisch",
+      "china": "Festlandchina",
+      "international": "Andere Regionen"
+    },
     "heading": "Ablagetarife vergleichen",
     "billing": "Jährliche Abrechnung pro Laufwerk. Go-Preise verstehen sich ohne Steuern. Prüfe den Gesamtbetrag beim Bezahlen.",
     "unpublishedPrice": "Kein veröffentlichter Preis für diese Region",

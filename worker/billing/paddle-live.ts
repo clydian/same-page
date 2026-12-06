@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { connectionOrigins } from "../connection/config";
 import { goRegionalPricing } from "../../src/shared/drive-paid-plans";
 import type { Env } from "../env";
 
@@ -43,8 +44,11 @@ const credentials = z.object({
 
 export type LiveOffer = z.infer<typeof fixedOffer> & { pricingModel?: typeof goRegionalPricing.model };
 
-export function liveSettings(env: Env, requestUrl: string) {
-  if (new URL(env.BETTER_AUTH_URL).origin !== serviceOrigin || new URL(requestUrl).origin !== serviceOrigin) return null;
+export function liveSettings(env: Env, requestUrl: string, pageOrigin?: string) {
+  const entry = new URL(requestUrl).origin;
+  if (new URL(env.BETTER_AUTH_URL).origin !== entry) return null;
+  if (entry !== serviceOrigin && (pageOrigin !== serviceOrigin || env.CONNECTION_PRIMARY_ORIGIN !== serviceOrigin ||
+    !connectionOrigins(env)?.includes(entry))) return null;
   const auth = credentials.safeParse({
     apiKey: env.PADDLE_LIVE_API_KEY, clientToken: env.PADDLE_LIVE_CLIENT_TOKEN, webhookSecret: env.PADDLE_LIVE_WEBHOOK_SECRET,
   });

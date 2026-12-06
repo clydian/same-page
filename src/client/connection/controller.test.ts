@@ -35,6 +35,37 @@ it('never resubmits a write after the backend committed but the response was los
   expect(send).toHaveBeenCalledTimes(1);
 });
 
+it('reads the public quote through the shared fallback without sending session credentials', async () => {
+  const send = vi.fn<typeof fetch>(async input => requestPath(input).origin === origins.direct
+    ? new Response(null, { status: 502 }) : Response.json({ market: 'international' }));
+  const controller = make(send, { sessionId: 'session' });
+  const quote = await controller.fetch('/api/pricing/market', { credentials: 'omit' });
+  expect(await quote.json()).toEqual({ market: 'international' });
+  expect(send.mock.calls.map(([input]) => requestPath(input).pathname)).toEqual([
+    '/api/_entry/direct/pricing/market', '/api/_entry/backup/pricing/market',
+  ]);
+  for (const [, init] of send.mock.calls) {
+    expect(init?.credentials).toBe('omit');
+    expect(new Headers(init?.headers).has('X-Same-Page-Session')).toBe(false);
+  }
+});
+
+it('preflights a write on available entries and submits once even when its response is lost', async () => {
+  const send = vi.fn<typeof fetch>(async input => {
+    const url = requestPath(input);
+    if (url.origin === origins.direct || url.pathname.endsWith('/live-checkout')) throw new TypeError('Failed to fetch');
+    return Response.json({ sessionId: 'session' });
+  });
+  const controller = make(send, { sessionId: 'session' });
+  await expect(controller.write('/api/choirs/drive/billing/live-checkout', { method: 'POST' })).rejects.toBeInstanceOf(TypeError);
+  expect(send.mock.calls.map(([input, init]) => [requestPath(input).pathname, init?.method])).toEqual([
+    ['/api/_entry/direct/connection/status', undefined],
+    ['/api/_entry/backup/connection/status', undefined],
+    ['/api/_entry/backup/choirs/drive/billing/live-checkout', 'POST'],
+  ]);
+  expect(new Headers(send.mock.calls[2][1]?.headers).get('X-Same-Page-Session')).toBe('session');
+});
+
 it('keeps manual choice strict even when the other route is healthy', async () => {
   const send = vi.fn<typeof fetch>(async input => {
     if (requestPath(input).pathname.includes('/direct/')) throw new TypeError('Failed to fetch');
