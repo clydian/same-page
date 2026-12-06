@@ -67,7 +67,7 @@
     "billing": "Cobrança anual por drive. Os preços do Go não incluem impostos. Confira o total no pagamento.",
     "unpublishedPrice": "Sem preço publicado para esta região",
     "goRegionalNote": "O preço do Go depende do endereço de cobrança informado no pagamento.",
-    "status": "Veja os upgrades disponíveis nas Informações básicas de um drive existente.",
+    "status": "Você pode comprar Go quando a opção aparecer no seu drive. Plus e Pro ainda não estão disponíveis para compra.",
     "plan": "Plano",
     "annualPrice": "Preço anual",
     "storage": "Armazenamento",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "Assinatura do drive",
+    "accountTitle": "Cobrança de assinaturas",
+    "accountHelp": "Entre no Paddle com o e-mail usado no pagamento para ver faturas, atualizar a forma de pagamento ou gerenciar renovações.",
+    "accountError": "A cobrança está indisponível no momento. Você também pode acessá-la pelo e-mail de assinatura do Paddle.",
+    "acceptTerms": "Li e aceito as políticas abaixo",
     "upgrade": "Fazer upgrade",
     "unavailable": "Não há opções de assinatura disponíveis para este drive.",
     "priceAtCheckout": "Ver preço no pagamento",
     "planLimits": "{storage} · {members, number} membros",
-    "available": "Escolha um plano para o drive. Você pode usar um código de desconto no pagamento do Paddle.",
+    "available": "Escolha um plano para o drive. Você pode usar um código de desconto no pagamento do Paddle. Quem paga gerencia a cobrança.",
     "ready": "Você pode retomar o pagamento ou cancelar o pedido pendente.",
-    "processing": "A transação aguarda confirmação. Atualize o uso do drive.",
+    "processing": "Alguém está fazendo o upgrade deste drive.",
     "active": "Sua assinatura está ativa.",
     "canceling": "Sua assinatura terminará no fim do período atual.",
-    "past_due": "O pagamento da renovação está pendente. Confira a forma de pagamento no Paddle.",
+    "past_due": "O pagamento da renovação deste drive está pendente.",
     "paused": "Sua assinatura está pausada.",
     "unpaid": "Não há benefícios pagos ativos.",
     "subscribe": "Assinar {plan} por {price}",
     "yearTaxIncluded": "{price}/ano com impostos",
     "yearBeforeTax": "{price}/ano sem impostos",
     "cancelCheckout": "Cancelar pedido pendente",
-    "manage": "Cancelar a renovação no Paddle",
+    "manage": "Gerenciar cobrança no Paddle",
     "refreshAfter": "Depois do pagamento, atualize o uso para conferir a assinatura.",
     "error": "Não foi possível concluir a ação. Atualize o uso ou gerencie o pedido pelo e-mail do Paddle."
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}/ano"
   },
   "purge": {
+    "billingInProgress": "Exclua este drive depois que o pagamento pendente for cancelado ou a assinatura terminar.",
     "refreshFailed": "O conteúdo foi excluído permanentemente, mas a lista não pôde ser atualizada. Feche esta janela e recarregue a lista. Não é preciso repetir a exclusão.",
     "unconfirmed": "Não foi possível confirmar a exclusão. Feche esta janela e recarregue a lista para conferir o resultado. Não repita a exclusão.",
     "working": "Excluindo…",
@@ -494,7 +499,7 @@
     "sendFeedback": "Informar um problema"
   },
   "privacy": {
-    "updated": "Última atualização: 2026-11-17",
+    "updated": "Última atualização: 2026-12-06",
     "lead": "Same Page é um drive de partituras musicais projetado para ensaios de coro. Esta política explica quais informações processamos quando você usa o Serviço, por que as processamos e como você pode entrar em contato conosco.",
     "collect": {
       "title": "Informações que processamos",
@@ -519,8 +524,9 @@
       "identity": "As informações de login de terceiros não se tornarão automaticamente sua identidade pública em todas as drive; você pode usar diferentes nomes de exibição em diferentes drive."
     },
     "payments": {
-      "title": "Planos pagos em preparação · As compras ainda não estão disponíveis",
-      "details": "Planejamos usar a Paddle como provedora de pagamentos. Atualmente, não processamos pedidos pela Paddle. Vamos confirmar quais dados de pagamento são coletados, para que são usados, por quanto tempo são mantidos e quem é responsável por eles. Esta política será atualizada antes do lançamento dos planos pagos. Confira o <pricing>rascunho de preços e planos</pricing>."
+      "title": "Informações de assinatura e pagamento",
+      "details": "Ao comprar Go, a Paddle atua como revendedora autorizada. Ela usa o e-mail, o endereço de cobrança e os dados de pagamento informados na finalização da compra para processar pagamentos, faturas, renovações e reembolsos. Consulte a <paddle>política de privacidade da Paddle</paddle>.",
+      "records": "O Same Page usa o vínculo entre o drive e a conta pagadora, identificadores de pedidos e assinaturas, valores, moeda, período e status de reembolso para verificar pagamentos, ativar benefícios e resolver questões de cobrança. O Same Page não armazena os dados completos do cartão nem o endereço de cobrança completo. Outros membros e proprietários não têm acesso à cobrança de quem pagou."
     },
     "processors": {
       "title": "Provedor de serviços",

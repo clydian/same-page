@@ -67,7 +67,7 @@
     "billing": "Facturation annuelle par Drive. Le prix de Go est hors taxes. Vérifiez le total au moment du paiement.",
     "unpublishedPrice": "Aucun prix publié pour cette région",
     "goRegionalNote": "Le prix de Go dépend de votre adresse de facturation au moment du paiement.",
-    "status": "Consultez les offres de mise à niveau dans les informations générales d’un Drive existant.",
+    "status": "Vous pouvez acheter Go lorsque l’offre apparaît dans votre espace. Plus et Pro ne sont pas encore disponibles à l’achat.",
     "plan": "Offre",
     "annualPrice": "Prix annuel",
     "storage": "Stockage",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "Abonnement au disque",
+    "accountTitle": "Facturation des abonnements",
+    "accountHelp": "Connectez-vous à Paddle avec l’adresse e-mail utilisée lors du paiement pour voir les factures, mettre à jour le moyen de paiement ou gérer les renouvellements.",
+    "accountError": "La facturation est temporairement indisponible. Vous pouvez également y accéder depuis l’e-mail d’abonnement de Paddle.",
+    "acceptTerms": "J’ai lu et j’accepte les politiques ci-dessous",
     "upgrade": "Mettre à niveau",
     "unavailable": "Aucune option d’abonnement n’est disponible pour ce Drive.",
     "priceAtCheckout": "Prix au paiement",
     "planLimits": "{storage} · {members, number} membres",
-    "available": "Choisissez une formule. Vous pouvez utiliser un code de réduction dans le paiement Paddle.",
+    "available": "Choisissez une formule. Vous pouvez utiliser un code de réduction dans le paiement Paddle. La personne qui paie gère la facturation.",
     "ready": "Vous pouvez reprendre le paiement ou annuler la commande en attente.",
-    "processing": "La transaction attend une confirmation. Actualisez l’utilisation du disque.",
+    "processing": "Quelqu’un change l’offre de cet espace de stockage.",
     "active": "Votre abonnement est actif.",
     "canceling": "Votre abonnement se terminera à la fin de la période en cours.",
-    "past_due": "Le paiement du renouvellement est en attente. Vérifiez votre mode de paiement dans Paddle.",
+    "past_due": "Le paiement du renouvellement de cet espace est en attente.",
     "paused": "Votre abonnement est suspendu.",
     "unpaid": "Aucun avantage payant n’est actif.",
     "subscribe": "S’abonner à {plan} pour {price}",
     "yearTaxIncluded": "{price}/an TTC",
     "yearBeforeTax": "{price}/an HT",
     "cancelCheckout": "Annuler la commande en attente",
-    "manage": "Annuler le renouvellement dans Paddle",
+    "manage": "Gérer la facturation dans Paddle",
     "refreshAfter": "Après le paiement, actualisez l’utilisation pour vérifier votre abonnement.",
     "error": "Impossible de terminer l’action. Actualisez l’utilisation ou gérez la commande depuis votre e-mail Paddle."
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}/an"
   },
   "purge": {
+    "billingInProgress": "Supprimez cet espace une fois le paiement en attente annulé ou l’abonnement terminé.",
     "refreshFailed": "Le contenu a été supprimé définitivement, mais la liste n’a pas pu être actualisée. Fermez cette fenêtre et rechargez la liste. Il est inutile de répéter la suppression.",
     "unconfirmed": "La suppression n’a pas pu être confirmée. Fermez cette fenêtre et actualisez la liste pour vérifier le résultat. Ne répétez pas la suppression.",
     "working": "Suppression…",
@@ -494,7 +499,7 @@
     "sendFeedback": "Signaler un problème"
   },
   "privacy": {
-    "updated": "Dernière mise à jour le 2026-11-17",
+    "updated": "Dernière mise à jour le 2026-12-06",
     "lead": "Same Page est un espace de partitions musicales conçu pour les répétitions de chœurs. Cette politique explique quelles informations nous traitons lorsque vous utilisez le Service, pourquoi nous les traitons et comment vous pouvez nous contacter.",
     "collect": {
       "title": "Informations que nous traitons",
@@ -519,8 +524,9 @@
       "identity": "Les informations de connexion tierces ne deviendront pas automatiquement votre identité publique sur tous les espace ; vous pouvez utiliser différents noms d'affichage dans différents espace."
     },
     "payments": {
-      "title": "Offres payantes en préparation · Les achats ne sont pas encore disponibles",
-      "details": "Nous prévoyons d’utiliser Paddle comme prestataire de paiement. Aucune commande n’est actuellement traitée par Paddle. Nous confirmerons quelles données de paiement sont collectées, à quelles fins, pour quelle durée et sous la responsabilité de qui. Cette politique sera mise à jour avant le lancement des offres payantes. Consultez le <pricing>projet de tarifs et d’offres</pricing>."
+      "title": "Informations d’abonnement et de paiement",
+      "details": "Lorsque vous achetez Go, Paddle est le revendeur agréé. Paddle utilise l’adresse e-mail, l’adresse de facturation et les informations de paiement saisies lors de l’achat pour gérer les paiements, les factures, les renouvellements et les remboursements. Consultez la <paddle>politique de confidentialité de Paddle</paddle>.",
+      "records": "Same Page utilise le lien entre l’espace et le compte payeur, les identifiants des commandes et abonnements, les montants, la devise, la période et l’état du remboursement pour vérifier les paiements, activer les avantages et traiter les problèmes de facturation. Same Page ne conserve ni les données complètes de carte, ni l’adresse de facturation complète. Les autres membres et propriétaires ne peuvent pas accéder à la facturation du payeur."
     },
     "processors": {
       "title": "Fournisseur de services",

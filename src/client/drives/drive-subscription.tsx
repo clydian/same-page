@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, goRegionalPricing, type driveBillingSchema } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, goPurchaseTermsVersion, goRegionalPricing, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { formatPrice } from "./format-price";
@@ -16,18 +17,11 @@ const checkoutSchema = z.object({
   transactionId: z.string().regex(/^txn_[a-z0-9]{26}$/),
   clientToken: z.string().startsWith("live_"),
 });
-const portalSchema = z.object({
-  url: z.url().refine(value => {
-    const url = new URL(value);
-    return ["https://buyer-portal.paddle.com", "https://customer-portal.paddle.com"].includes(url.origin) &&
-      !url.searchParams.has("token");
-  }),
-});
-
 export function DriveSubscription({ choirId, userId, billing, refresh }: {
   choirId: string; userId: string; billing: Billing; refresh: () => void;
 }) {
   const t = useMessages("entry");
+  const common = useMessages("common");
   const { locale } = useAppLocale();
   const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel === goRegionalPricing.model);
   const market = usePricingMarket(billing.offers.length > 0);
@@ -36,6 +30,8 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const termsId = useId();
 
   async function apply(action: Action) {
     const current = captureSettingsLifetime(lifetime);
@@ -47,15 +43,21 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       const response = await diagnosticFetch(`${base}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-same-page-owner-user-id": userId },
-        body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan }) : undefined,
+        body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan,
+          ...(action.plan === "go" && acceptedTerms ? { acceptTerms: goPurchaseTermsVersion } : {}) }) : undefined,
       });
-      if (!response.ok) throw new Error("drive_billing_failed");
       if (!current()) return;
+      if (response.status === 409 && action.kind === "checkout") {
+        setFailed(billing.status === "ready");
+        refresh();
+        return;
+      }
+      if (!response.ok) throw new Error("drive_billing_failed");
       if (action.kind === "cancel") {
         setOpened(false);
         refresh();
       } else if (action.kind === "manage") {
-        const { url } = await parseDiagnosticResponse(response, portalSchema);
+        const { url } = await parseDiagnosticResponse(response, paddlePortalSchema);
         if (current()) window.location.assign(url);
       } else {
         const { transactionId, clientToken } = await parseDiagnosticResponse(response, checkoutSchema);
@@ -94,7 +96,18 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   }
 
   return <section className="drive-subscription" aria-label={t("billingLive.title")}>
-    <p>{t(`billingLive.${billing.status}`)}</p>
+    <p role="status">{t(`billingLive.${billing.status}`)}</p>
+    {billing.offers.some(({ plan }) => plan === "go") && <div className="drive-subscription-terms">
+      <input id={termsId} type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.currentTarget.checked)}
+        aria-describedby={`${termsId}-links`} />
+      <div>
+        <label htmlFor={termsId}>{t("billingLive.acceptTerms")}</label>
+        <div id={`${termsId}-links`}>
+          <Link to="/terms" target="_blank" rel="noreferrer">{common("terms")}</Link>
+          <Link to="/refunds" target="_blank" rel="noreferrer">{common("refunds")}</Link>
+        </div>
+      </div>
+    </div>}
     {billing.offers.length > 0 && <ul className="drive-upgrade-options">
       {billing.offers.map(offer => {
         const { name, storageGb, members } = drivePaidPlans[offer.plan];
@@ -105,7 +118,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         }) : t("billingLive.priceAtCheckout");
         const loading = market === undefined;
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
-        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading}
+        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || (offer.plan === "go" && !acceptedTerms)}
           aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : t("billingLive.subscribe", { plan: name, price: label })}
           onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
           <span><strong translate="no">{name}</strong><small id={`subscription-limits-${offer.plan}`}>{limits}</small></span>

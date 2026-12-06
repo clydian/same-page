@@ -62,6 +62,15 @@
 .appearance-field-help, .appearance-footnote { margin: 10px 0 0; color: var(--muted); font-size: .73rem; line-height: 1.65; }
 .appearance-footnote { padding-inline: 4px; }
 .personal-settings-data { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+.personal-settings-billing { padding-top: 20px; border-top: 1px solid var(--line); }
+.personal-settings-billing h2 { margin: 0; font-size: 1rem; }
+.personal-settings-billing p { margin: .5rem 0; color: var(--muted); font-size: .9rem; }
+.personal-settings-billing ul { list-style: none; padding: 0; margin: .75rem 0 0; }
+.personal-settings-billing li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem 1rem; padding-block: .625rem; }
+.personal-settings-billing li + li { border-top: 1px solid var(--line); }
+.personal-settings-billing li > div { min-width: 0; flex: 1 1 10rem; overflow-wrap: anywhere; }
+.personal-settings-billing time { display: block; color: var(--muted); font-size: .875rem; }
+.personal-settings-billing .secondary-button { min-height: 44px; }
 .personal-settings-data h2 { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 500; }
 .personal-settings-data .settings-secondary-link { margin-top: 10px; min-height: 44px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; font-size: .82rem; }
 .personal-settings-data p { margin: 10px 0 0; color: var(--muted); font-size: .73rem; line-height: 1.6; }

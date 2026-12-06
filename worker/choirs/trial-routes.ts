@@ -35,6 +35,8 @@ trialRoutes.post("/choirs", async context => {
 trialRoutes.get("/choirs/:choirId/usage", async context => {
   const choirId = context.req.param("choirId");
   const member = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
+  const expectedUser = context.req.header("x-same-page-owner-user-id");
+  if (expectedUser && expectedUser !== member.userId) return context.json({ error: "identity_changed" }, 403);
   const live = liveSettings(context.env, context.req.url);
   const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member) : undefined;
   const usage = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
@@ -54,11 +56,18 @@ trialRoutes.post("/choirs/:choirId/purge", async context => {
   if (!body.success) return context.json({ error: "confirmation_required" }, 400);
   const limited = await limitDriveMutation(context, actor.userId, "purge", 20);
   if (limited) return limited;
+  // The same transaction that tombstones the Drive must exclude open checkout reservations and subscriptions.
+  const activeBilling = "SELECT 1 FROM paddle_live_subscriptions WHERE drive_id = choirs.id AND phase <> 'closed'";
   const result = await context.env.DB.prepare(`UPDATE choirs SET purged_at = ?, guest_session_version = guest_session_version + 1
     WHERE id = ? AND owner_membership_id = ? AND name = ? AND purged_at IS NULL
+    AND NOT EXISTS (${activeBilling})
     AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND is_owner = 1)`)
     .bind(Date.now(), choirId, actor.id, body.data.name, actor.id).run();
-  return result.meta.changes ? context.body(null, 204) : context.json({ error: "confirmation_mismatch" }, 409);
+  if (result.meta.changes) return context.body(null, 204);
+  const blocked = await context.env.DB.prepare(`SELECT 1 FROM choirs WHERE id = ? AND name = ?
+    AND owner_membership_id = ? AND purged_at IS NULL AND EXISTS (${activeBilling})`)
+    .bind(choirId, body.data.name, actor.id).first();
+  return context.json({ error: blocked ? "drive_billing_in_progress" : "confirmation_mismatch" }, 409);
 });
 
 trialRoutes.post("/choirs/:choirId/scores/:scoreId/purge", async context => {

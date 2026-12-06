@@ -67,7 +67,7 @@
     "billing": "Billed annually per Drive. Go prices exclude tax. Confirm the total at checkout.",
     "unpublishedPrice": "No published price for this region",
     "goRegionalNote": "The Go price follows your billing address at checkout.",
-    "status": "See available upgrades under Basic information for an existing Drive.",
+    "status": "Go is available for purchase when shown in your drive. Plus and Pro are not yet available to buy.",
     "plan": "Plan",
     "annualPrice": "Annual price",
     "storage": "Drive storage",
@@ -92,23 +92,27 @@
   },
   "billingLive": {
     "title": "Drive subscription",
+    "accountTitle": "Subscription billing",
+    "accountHelp": "Sign in to Paddle with the email used at checkout to view invoices, update payment methods, or manage renewals.",
+    "accountError": "Billing is temporarily unavailable. You can also open your billing from Paddle’s subscription email.",
+    "acceptTerms": "I have read and agree to the policies below",
     "upgrade": "Upgrade",
     "unavailable": "Subscription options are unavailable for this Drive.",
     "priceAtCheckout": "See price at checkout",
     "planLimits": "{storage} · {members, number} members",
-    "available": "Choose a Drive plan. You can enter a discount code at Paddle checkout.",
+    "available": "Choose a Drive plan. You can enter a discount code at Paddle checkout. The person who pays manages billing.",
     "ready": "You can resume checkout or cancel this pending order.",
-    "processing": "Waiting for transaction confirmation. Refresh Drive usage to check.",
+    "processing": "Someone is upgrading this drive.",
     "active": "Your subscription is active.",
     "canceling": "Your subscription will end after the current billing period.",
-    "past_due": "Your renewal payment is pending. Check your payment method in Paddle.",
+    "past_due": "This drive’s renewal payment is pending.",
     "paused": "Your subscription is paused.",
     "unpaid": "There are no active paid entitlements.",
     "subscribe": "Subscribe to {plan}, {price}",
     "yearTaxIncluded": "{price}/year incl. tax",
     "yearBeforeTax": "{price}/year excl. tax",
     "cancelCheckout": "Cancel pending order",
-    "manage": "Cancel renewal in Paddle",
+    "manage": "Manage billing in Paddle",
     "refreshAfter": "After checkout, refresh Drive usage to check your subscription.",
     "error": "We couldn't complete the action. Refresh Drive usage and try again, or manage the order from your Paddle subscription email."
   },
@@ -122,6 +126,7 @@
     "annualPrice": "{price}/year"
   },
   "purge": {
+    "billingInProgress": "Delete this drive after the pending checkout is canceled or the subscription ends.",
     "refreshFailed": "The content was permanently deleted, but the list could not be refreshed. Close this dialog and reload the list.",
     "unconfirmed": "Could not confirm deletion. Close this dialog and reload the list to check. Avoid repeating the deletion.",
     "working": "Deleting…",
@@ -494,7 +499,7 @@
     "sendFeedback": "Report a problem"
   },
   "privacy": {
-    "updated": "Last updated on 2026-11-17",
+    "updated": "Last updated on 2026-12-06",
     "lead": "Same Page is a shared sheet music Drive designed for choir rehearsals. This policy explains what information we process when you use the service, why we process it, and how to contact us.",
     "collect": {
       "title": "Information we process",
@@ -519,8 +524,9 @@
       "identity": "Third-party sign-in information does not automatically become your public identity across all Drives. You can use a different display name in each Drive."
     },
     "payments": {
-      "title": "Paid plans in preparation · Purchases are not yet available",
-      "details": "We plan to use Paddle as our payment provider. We do not currently process orders through Paddle. We will confirm what payment information is collected, how it is used, how long it is kept, and who is responsible for it, then update this policy before paid plans launch. See the <pricing>pricing and plans draft</pricing>."
+      "title": "Subscription and payment information",
+      "details": "When you buy Go, Paddle acts as the authorized reseller. It uses the email, billing address, and payment information you enter at checkout to handle payments, invoices, renewals, and refunds. See <paddle>Paddle’s privacy policy</paddle>.",
+      "records": "Same Page uses the link between the drive and payer account, order and subscription identifiers, amounts, currency, period, and refund status to verify payment, activate benefits, and resolve billing issues. Same Page does not store full card details or full billing addresses. Other drive members and owners cannot access the payer’s billing."
     },
     "processors": {
       "title": "Service providers",

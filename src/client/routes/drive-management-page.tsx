@@ -50,7 +50,7 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
   const refresh = () => { setDialog(null); setLocked(null); void resource.refresh().catch(() => undefined); };
   const can = (operation: Operation) => data?.capabilities.operations.operations.includes(operation);
   if (section === "subscription") return <DriveSubscriptionPage choirId={choirId} userId={userId} driveName={data?.name}
-    isOwner={Boolean(data?.isMember && data.capabilities.isOwner)} loading={!data && !error} error={error} />;
+    isMember={Boolean(data?.isMember && userId !== "guest")} loading={!data && !error} error={error} />;
   function row(title: string, value: string, label: string, operation: Operation, destination: (() => void) | string) {
     const allowed = can(operation);
     return <section className={operation === "editDriveInfo" ? "management-row drive-info-name" : "management-row"}>

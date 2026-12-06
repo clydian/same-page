@@ -114,6 +114,11 @@
 .drive-subscription > * + * { margin-top: 1rem; }
 .drive-subscription > .secondary-button + .secondary-button { margin-inline-start: .5rem; }
 
+.drive-subscription-terms { display: flex; align-items: flex-start; gap: .625rem; }
+.drive-subscription-terms input { inline-size: 1.125rem; block-size: 1.125rem; margin: .15rem 0 0; accent-color: var(--brand); }
+.drive-subscription-terms label { cursor: pointer; }
+.drive-subscription-terms a { display: inline-block; margin-inline-end: .875rem; padding-block: .25rem; }
+
 .drive-upgrade-options {
   display: grid;
   gap: .625rem;

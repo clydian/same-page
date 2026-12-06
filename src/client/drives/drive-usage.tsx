@@ -18,7 +18,7 @@ const schema = z.object({ plan: z.enum(["free", "configured"]), usedBytes: z.num
   sandboxUpgrade: sandboxUpgradeSchema.optional(), billing: driveBillingSchema.optional() });
 function useDriveUsage(choirId: string, userId: string, enabled = true) {
   return useReadResource({ owner: userId, driveId: choirId, kind: "usage" }, async signal => {
-    const response = await diagnosticFetch(`/api/choirs/${choirId}/usage`, { signal });
+    const response = await diagnosticFetch(`/api/choirs/${choirId}/usage`, { signal, headers: { "x-same-page-owner-user-id": userId } });
     if (!response.ok) throw new SettingsRequestError(response.status);
     return parseDiagnosticResponse(response, schema);
   }, undefined, NAVIGATION_FRESH_MS, enabled);
@@ -43,11 +43,12 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
               ? t("usage.sandboxPlan", { plan: drivePaidPlans[sandboxPlan].name }) : plan
                 ? <span translate="no">{drivePaidPlans[plan].name}</span> : t("usage.configured")}</strong>
           </p>}
+          {billing?.status === "processing" && <p className="drive-usage-note" role="status">{t("billingLive.processing")}</p>}
         </div>
         <div className="drive-usage-actions">
           <Button className="secondary-button" onPress={() => void resource.refresh().catch(() => undefined)}>{t("usage.refresh")}</Button>
-          {isOwner && billing && <Link className="secondary-button" to={`/choirs/${encodeURIComponent(choirId)}/settings/subscription`} state={state}>
-            {t(billing.offers.length ? "billingLive.upgrade" : "billingLive.title")}
+          {billing && (billing.offers.length > 0 || billing.canManage) && <Link className="secondary-button" to={`/choirs/${encodeURIComponent(choirId)}/settings/subscription`} state={state}>
+            {t(billing.status === "available" ? "billingLive.upgrade" : "billingLive.title")}
           </Link>}
         </div>
       </div>
@@ -71,13 +72,13 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
   </>;
 }
 
-export function DriveSubscriptionPage({ choirId, userId, driveName, isOwner, loading, error }: {
-  choirId: string; userId: string; driveName?: string; isOwner: boolean; loading: boolean; error: string | null;
+export function DriveSubscriptionPage({ choirId, userId, driveName, isMember, loading, error }: {
+  choirId: string; userId: string; driveName?: string; isMember: boolean; loading: boolean; error: string | null;
 }) {
   const t = useMessages("entry");
   const { state } = useLocation();
-  const resource = useDriveUsage(choirId, userId, isOwner);
-  const billing = isOwner ? resource.data?.billing : undefined;
+  const resource = useDriveUsage(choirId, userId, isMember);
+  const billing = isMember ? resource.data?.billing : undefined;
   const refresh = () => void resource.refresh().catch(() => undefined);
   return <div className="app-page">
     <TaskHeader title={t(billing?.offers.length ? "billingLive.upgrade" : "billingLive.title")} subtitle={driveName}
@@ -85,7 +86,7 @@ export function DriveSubscriptionPage({ choirId, userId, driveName, isOwner, loa
     <main className="page-shell drive-subscription-page">
       {billing ? <DriveSubscription userId={userId} choirId={choirId} billing={billing} refresh={refresh} />
         : error || resource.error ? <p role="alert">{error ?? t("usage.error")}</p>
-          : <p role="status">{t(loading || (isOwner && !resource.data) ? "usage.working" : "billingLive.unavailable")}</p>}
+          : <p role="status">{t(loading || (isMember && !resource.data) ? "usage.working" : "billingLive.unavailable")}</p>}
     </main>
   </div>;
 }

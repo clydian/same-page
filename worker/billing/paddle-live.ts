@@ -191,6 +191,7 @@ export const eventReference = z.object({
   event_type: z.string(),
   data: z.object({
     id: z.string(),
+    origin: z.string().optional(),
     subscription_id: subscriptionId.nullish(),
     transaction_id: transactionId.optional(),
   }),
@@ -296,7 +297,7 @@ const subscription = z.object({
   current_billing_period: billingPeriod.nullable(),
   first_billed_at: z.iso.datetime({ offset: true }).nullish(),
   scheduled_change: z.object({ action: z.string() }).nullable(),
-  management_urls: z.object({ cancel: z.url().nullable() }).optional(),
+  management_urls: z.object({ cancel: z.url().nullish(), view_subscription: z.url().nullish() }).optional(),
   items: z.array(z.object({ price: z.object({ id: priceId }), quantity: z.number() })),
 });
 
@@ -309,8 +310,9 @@ export type LiveSubscription = Awaited<ReturnType<typeof readLiveSubscription>>;
 
 export async function livePortal(settings: LiveSettings, customer: string, id: string) {
   const subscription = await readLiveSubscription(settings, id);
-  if (subscription.customer_id !== customer || !subscription.management_urls?.cancel) return undefined;
-  const url = new URL(subscription.management_urls.cancel);
+  const link = subscription.management_urls?.view_subscription ?? subscription.management_urls?.cancel;
+  if (subscription.customer_id !== customer || !link) return undefined;
+  const url = new URL(link);
   if (url.username || url.password ||
     (url.origin !== "https://customer-portal.paddle.com" && url.origin !== "https://buyer-portal.paddle.com")) return undefined;
   // Paddle must verify the shopper's email. Owning this Drive is not proof of Paddle account ownership.
