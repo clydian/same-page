@@ -49,10 +49,10 @@
     "pendingDetails": "本機還有 {pending, number} 項待同步操作、{conflicts, number} 項本機衝突和 {errors, number} 項同步異常{drafts, plural, =0 {} other {，以及 # 份未儲存的文件草稿}}。繼續會永久捨棄這些內容。"
   },
   "create": {
-    "capacity": "免費試用 · 10 份樂譜 / 50 MB / 20 位成員",
+    "capacity": "免費試用 · {scores, number} 份樂譜 / {storageMb, number} MB / {members, number} 位成員",
     "name": "雲端硬碟名稱",
     "displayName": "你在雲端硬碟中的顯示名稱",
-    "ownerHint": "你將成為擁有者，可以使用邀請碼邀請其他人加入。最多 20 位成員（含你自己）。",
+    "ownerHint": "你將成為擁有者，可以使用邀請碼邀請其他人加入。最多 {members, number} 位成員（含你自己）。",
     "retention": "連續超過 30 天沒有成員連網存取的雲端硬碟可能會清理。我們至少提前 14 天以電子郵件通知擁有者。通知期間有任何成員連網存取即取消本次清理。",
     "cancel": "取消",
     "back": "返回選擇雲端硬碟",
@@ -61,6 +61,32 @@
     "submit": "免費建立",
     "terms": "每人限擁有一個。長期未使用可能會清理，至少提前 14 天以電子郵件通知。",
     "rules": "使用與清理規則"
+  },
+  "pricing": {
+    "heading": "比較雲端硬碟方案",
+    "billing": "擬按雲端硬碟訂閱，中國市場年費以人民幣計價，已含稅。",
+    "status": "付費訂閱尚未開放。",
+    "plan": "方案",
+    "freeTrial": "免費試用",
+    "annualPrice": "年費",
+    "storage": "雲端硬碟容量",
+    "members": "成員",
+    "scores": "目前樂譜",
+    "pdfLimit": "單份 PDF",
+    "notes": "讀譜與筆記",
+    "offline": "離線讀譜",
+    "export": "匯出含筆記的 PDF",
+    "playback": "MusicXML 播放",
+    "included": "包含",
+    "pending": "額度待公布",
+    "limitsNote": "成員數含擁有者。— 表示額度待公布。每份 PDF 最多 {pages, number} 頁。",
+    "create": "建立免費試用雲端硬碟",
+    "freeRules": "免費試用規則",
+    "freeDetails": "完成驗證後，每人可擁有一個免費試用雲端硬碟，名額依平台供應而定。試用無固定到期日，現有的雲端硬碟依各自設定使用。",
+    "policies": "價格與政策",
+    "home": "返回產品首頁",
+    "megabytes": "{amount, number} MB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "內容已永久刪除，但無法重新整理清單。請關閉後重新載入，無須再次刪除。",
@@ -371,7 +397,7 @@
       "intro": "日常成員按需取得操作權限，擁有者負責雲端硬碟的歸屬與授權安排。",
       "create": {
         "title": "創作與邀請",
-        "paragraph1": "點選目前雲端硬碟名稱，在面板底部選擇「建立雲端硬碟」；雲端硬碟選擇頁也保留建立入口。免費體驗雲端硬碟每人最多擁有一個，每盤支援 10 份當前樂譜、50 MB PDF 空間和 20 位成員（含擁有者），無固定體驗到期時間。",
+        "paragraph1": "點選目前雲端硬碟名稱，在面板底部選擇「建立雲端硬碟」；雲端硬碟選擇頁也保留建立入口。免費體驗雲端硬碟每人最多擁有一個，每盤支援 {scores, number} 份當前樂譜、{storageMb, number} MB 雲端硬碟容量（含主譜和附件）和 {members, number} 位成員（含擁有者），無固定體驗到期時間。",
         "paragraph2": "透過雲端硬碟的邀請入口分享邀請連結或邀請卡。邀請碼是存取憑證，只交給需要訪問的人；輪替後原邀請碼失效。顯示名稱可在不同雲端硬碟分別設置，在「我的 → 雲端硬碟內身份」中修改。"
       },
       "permissions": {

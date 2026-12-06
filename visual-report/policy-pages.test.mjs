@@ -1,17 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdir } from "node:fs/promises";
-import { chromium, webkit } from "@playwright/test";
+import { chromium, expect, webkit } from "@playwright/test";
+import { createVisualFixtureSession } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
+
+async function verifyPlans(page, english) {
+  const table = page.getByRole("table", { name: english ? "Compare Drive plans" : "比较云盘方案" });
+  await expect(table.getByRole("columnheader")).toHaveText([
+    english ? "Plan" : "方案", /Free\s*(Free trial|免费体验)/, "Go", "Plus", "Pro",
+  ]);
+  const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
+  await expect(cells(english ? "Annual price" : "年费")).toHaveText(["¥0", "¥99", "¥199", "¥399"]);
+  for (const [label, amount] of [[english ? "Drive storage" : "云盘容量", /50\sMB/],
+    [english ? "Members" : "成员", "20"], [english ? "Current scores" : "当前乐谱", "10"]]) {
+    const pending = english ? "Limit to be announced" : "额度待公布";
+    const pendingCell = new RegExp(`^—\\s*${pending}$`);
+    await expect(cells(label)).toHaveText([amount, pendingCell, pendingCell, pendingCell]);
+  }
+  for (const label of english ? ["Reading and notes", "Offline reading", "PDF export with notes", "MusicXML playback"]
+    : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
+    await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
+  }
+  await expect(page.getByText(english ? "Paid subscriptions aren’t available yet." : "付费订阅尚未开放。")).toBeVisible();
+  const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
+  await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await table.evaluate(element => [...element.rows].every(row => [...row.cells].every(cell => cell.scrollWidth <= cell.clientWidth))), true);
+  return create;
+}
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: public policy drafts remain accessible without payment controls`, async () => {
+  test(`${name}: public plans and policy drafts remain accessible without payment controls`, async () => {
     const server = await startVisualServer({ script: "dev" });
     let browser;
     try {
       browser = await engine.launch({ headless: true });
-      for (const width of [320, 390, 1280]) {
+      for (const width of [320, 390, 820, 1280]) {
         // Policy navigation does not exercise the home page demos. Keep them still when leaving home between cases.
         const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block" });
         await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
@@ -21,14 +47,14 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         for (const [path, title] of [["pricing", "价格与方案"], ["terms", "服务条款"], ["refunds", "取消与退款"]]) {
           await page.goto(`${server.origin}/${path}`);
           await page.getByRole("heading", { level: 1, name: title }).waitFor();
-          await page.getByText("审阅草稿 · 付费筹备中", { exact: true }).waitFor();
-          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          if (path === "pricing") {
+            await verifyPlans(page, false);
+          } else {
+            await page.getByText("审阅草稿 · 付费筹备中", { exact: true }).waitFor();
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          }
           assert.equal(await page.getByRole("button", { name: /购买|支付|管理订阅/ }).count(), 0);
           assert.equal(await page.locator('a[href*="checkout"], a[href*="customer-portal"]').count(), 0);
-          if (path === "pricing") {
-            await page.getByText(/当前新建免费云盘：20/).waitFor();
-            assert.equal(await page.locator(".policy-plan").count(), 3);
-          }
           if (process.env.POLICY_SCREENSHOTS === "1" && name === "chromium" && width !== 320) {
             await mkdir("docs/evidence/pricing-policies", { recursive: true });
             await page.screenshot({ path: `docs/evidence/pricing-policies/${path}-${width}.png`, fullPage: true });
@@ -43,6 +69,30 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
         assert.deepEqual(errors, []);
         await context.close();
       }
+
+      const english = await browser.newContext({ locale: "en-US", viewport: { width: 320, height: 720 }, serviceWorkers: "block" });
+      const fixture = createVisualFixtureSession();
+      let signedIn = false;
+      await english.route("**/api/**", route => {
+        const method = route.request().method();
+        const pathname = new URL(route.request().url()).pathname;
+        assert.equal(method, "GET");
+        return signedIn ? route.fulfill(fixture.resolve({ method, pathname, identity: "admin", cookie: "" })) : route.fulfill({ json: null });
+      });
+      const page = await english.newPage();
+      await page.goto(`${server.origin}/pricing`);
+      const create = await verifyPlans(page, true);
+      await create.click();
+      await expect(page).toHaveURL(/\/login\?returnTo=%2Fdrives%3Fcreate%3D1$/);
+
+      signedIn = true;
+      await page.goto(`${server.origin}/pricing`);
+      await expect(create).toHaveAttribute("href", "/drives?create=1");
+      await create.click();
+      const dialog = page.getByRole("dialog", { name: "Create a Drive" });
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByText("Free trial · 10 scores / 50 MB / 20 members")).toBeVisible();
+      await english.close();
     } finally { await browser?.close(); await server.stop(); }
   });
 }

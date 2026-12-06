@@ -1,4 +1,5 @@
 import { useMessages } from "../../i18n";
+import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { useLayoutEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { TaskHeader } from "../components/task-header";
@@ -82,7 +83,8 @@ export default function HelpPage() {
         {chapter.topics.map(topic => <div className="manual-topic" key={topic.title}>
           <h3>{t(topic.title)}</h3>
           {topic.steps && <ol>{topic.steps.map(step => <li key={step}>{t(step)}</li>)}</ol>}
-          {topic.paragraphs?.map(paragraph => <p key={paragraph}>{t(paragraph)}</p>)}
+          {topic.paragraphs?.map(paragraph => <p key={paragraph}>{t(paragraph,
+            paragraph === "help.members.create.paragraph1" ? FREE_TRIAL_DRIVE_LIMITS : undefined)}</p>)}
         </div>)}
         <Link replace className="manual-back" to="#contents">{t("help.back")}</Link>
       </section>)}

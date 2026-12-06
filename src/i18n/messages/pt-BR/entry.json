@@ -49,10 +49,10 @@
     "pendingDetails": "Neste dispositivo há {pending, plural, one {# alteração pendente de sincronização} other {# alterações pendentes de sincronização}}, {conflicts, plural, one {# conflito local} other {# conflitos locais}} e {errors, plural, one {# erro de sincronização} other {# erros de sincronização}}{drafts, plural, =0 {} one {, além de # rascunho de documento não salvo} other {, além de # rascunhos de documentos não salvos}}. Se você continuar, esse conteúdo será descartado permanentemente."
   },
   "create": {
-    "capacity": "Teste gratuito · 10 partituras / 50 MB / 20 membros",
+    "capacity": "Teste gratuito · {scores, number} partituras / {storageMb, number} MB / {members, number} membros",
     "name": "Nome do drive",
     "displayName": "Seu nome de exibição neste drive",
-    "ownerHint": "Você será proprietário do drive e poderá convidar outras pessoas com um código. O limite é de 20 membros, incluindo você.",
+    "ownerHint": "Você será proprietário do drive e poderá convidar outras pessoas com um código. O limite é de {members, number} membros, incluindo você.",
     "retention": "Um drive pode ser removido se nenhum membro o acessar online por mais de 30 dias seguidos. Avisamos o proprietário por e-mail com pelo menos 14 dias de antecedência. Se algum membro abrir o drive online durante o aviso, a remoção será cancelada.",
     "cancel": "Cancelar",
     "back": "Voltar à seleção de drives",
@@ -61,6 +61,32 @@
     "submit": "Criar gratuitamente",
     "terms": "Você pode ser proprietário de um drive. Podemos removê-lo após um período longo de inatividade, com aviso por e-mail pelo menos 14 dias antes.",
     "rules": "Regras de uso e remoção"
+  },
+  "pricing": {
+    "heading": "Compare os planos de drive",
+    "billing": "Preços anuais propostos por drive em CNY, com impostos inclusos.",
+    "status": "As assinaturas pagas ainda não estão disponíveis.",
+    "plan": "Plano",
+    "freeTrial": "Teste grátis",
+    "annualPrice": "Preço anual",
+    "storage": "Armazenamento",
+    "members": "Membros",
+    "scores": "Partituras atuais",
+    "pdfLimit": "Por PDF",
+    "notes": "Leitura e notas",
+    "offline": "Leitura offline",
+    "export": "Exportação de PDF com notas",
+    "playback": "Reprodução de MusicXML",
+    "included": "Incluído",
+    "pending": "Limite a anunciar",
+    "limitsNote": "O proprietário conta como membro. Os traços indicam limites a anunciar. Cada PDF pode conter até {pages, number} páginas.",
+    "create": "Criar um drive de teste gratuito",
+    "freeRules": "Regras do teste gratuito",
+    "freeDetails": "Cada usuário verificado pode ter um drive de teste gratuito, conforme a disponibilidade de vagas. Não há data fixa de expiração. Os drives existentes mantêm seus próprios limites.",
+    "policies": "Preços e políticas",
+    "home": "Voltar à página inicial",
+    "megabytes": "{amount, number} MB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "O conteúdo foi excluído permanentemente, mas a lista não pôde ser atualizada. Feche esta janela e recarregue a lista. Não é preciso repetir a exclusão.",
@@ -371,7 +397,7 @@
       "intro": "Os membros recebem as permissões necessárias. O proprietário gerencia a titularidade e a delegação de permissões.",
       "create": {
         "title": "Criar e convidar",
-        "paragraph1": "Selecione o nome do drive e escolha «Criar um drive» ou use a página de seleção. Você pode ser proprietário de um drive de teste gratuito com 10 partituras, 50 MB de PDF e 20 membros contando o proprietário. Não há data fixa de expiração.",
+        "paragraph1": "Selecione o nome do drive e escolha «Criar um drive» ou use a página de seleção. Você pode ser proprietário de um drive de teste gratuito com {scores, number} partituras, {storageMb, number} MB para partituras e anexos e {members, number} membros contando o proprietário. Não há data fixa de expiração.",
         "paragraph2": "Compartilhe o link ou cartão de convite a partir do drive. Entregue o código só a quem precisa de acesso. Ao trocá-lo, o anterior perde a validade. Defina separadamente o nome de exibição em cada drive a partir do perfil."
       },
       "permissions": {

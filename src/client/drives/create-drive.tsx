@@ -1,4 +1,5 @@
 import { useMessages } from "../../i18n";
+import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, Form, Heading, Input, Label, Modal, ModalOverlay, TextField } from "react-aria-components";
@@ -53,13 +54,13 @@ export function CreateDriveDialog({ userId, open, onOpenChange, onBack, replaceE
           {onBack && <Button className="icon-button" aria-label={t("create.back")} isDisabled={busy} onPress={onBack}><ArrowLeft size={20} aria-hidden="true" /></Button>}
           <Heading slot="title">{t("drive.create")}</Heading>
         </div>
-        <p className="create-drive-limits">{t("create.capacity")}</p>
+        <p className="create-drive-limits">{t("create.capacity", FREE_TRIAL_DRIVE_LIMITS)}</p>
         <Form className="entry-form" onSubmit={event => { event.preventDefault(); void create(); }}>
           <TextField isRequired maxLength={100} value={name} onChange={setName}><Label>{t("create.name")}</Label><Input autoFocus /></TextField>
           <TextField isRequired maxLength={40} value={displayName} onChange={setDisplayName}><Label>{t("create.displayName")}</Label><Input /></TextField>
           <p className="create-drive-terms">{t("create.terms")}</p>
           <details className="create-drive-rules"><summary>{t("create.rules")}</summary>
-            <p>{t("create.ownerHint")}</p>
+            <p>{t("create.ownerHint", FREE_TRIAL_DRIVE_LIMITS)}</p>
             <p>{t("create.retention")}</p>
           </details>
           {error && <p role="alert">{error}</p>}

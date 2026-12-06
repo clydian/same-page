@@ -49,10 +49,10 @@
     "pendingDetails": "This device has {pending, plural, one {# change to sync} other {# changes to sync}}, {conflicts, plural, one {# local conflict} other {# local conflicts}}, and {errors, plural, one {# sync error} other {# sync errors}}{drafts, plural, =0 {} one {, plus # unsaved document draft} other {, plus # unsaved document drafts}}. Continuing permanently discards this content."
   },
   "create": {
-    "capacity": "Free trial · 10 scores / 50 MB / 20 members",
+    "capacity": "Free trial · {scores, number} scores / {storageMb, number} MB / {members, number} members",
     "name": "Drive name",
     "displayName": "Your display name in this Drive",
-    "ownerHint": "You will own the Drive and can invite others with an invitation code. The Drive can have up to 20 members including you.",
+    "ownerHint": "You will own the Drive and can invite others with an invitation code. The Drive can have up to {members, number} members including you.",
     "retention": "A Drive may be removed if no member accesses it online for more than 30 consecutive days. We email the owner at least 14 days before removal. If any member opens the Drive online during the notice period, removal is canceled.",
     "cancel": "Cancel",
     "back": "Back to Drive selection",
@@ -61,6 +61,32 @@
     "submit": "Create for free",
     "terms": "You can own one Drive. We may remove it after extended inactivity and will email you at least 14 days in advance.",
     "rules": "Usage and cleanup rules"
+  },
+  "pricing": {
+    "heading": "Compare Drive plans",
+    "billing": "Proposed annual rates per Drive in CNY, including tax.",
+    "status": "Paid subscriptions aren’t available yet.",
+    "plan": "Plan",
+    "freeTrial": "Free trial",
+    "annualPrice": "Annual price",
+    "storage": "Drive storage",
+    "members": "Members",
+    "scores": "Current scores",
+    "pdfLimit": "Per PDF",
+    "notes": "Reading and notes",
+    "offline": "Offline reading",
+    "export": "PDF export with notes",
+    "playback": "MusicXML playback",
+    "included": "Included",
+    "pending": "Limit to be announced",
+    "limitsNote": "Members include the owner. Dashes indicate limits to be announced. Each PDF can have up to {pages, number} pages.",
+    "create": "Create a free trial Drive",
+    "freeRules": "Free trial rules",
+    "freeDetails": "Verified users can own one free trial Drive, subject to available slots. There’s no fixed end date. Existing Drives use their own limits.",
+    "policies": "Pricing and policies",
+    "home": "Back to the product home",
+    "megabytes": "{amount, number} MB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "The content was permanently deleted, but the list could not be refreshed. Close this dialog and reload the list.",
@@ -371,7 +397,7 @@
       "intro": "Members receive the permissions they need. The owner manages the Drive and delegates permissions.",
       "create": {
         "title": "Create and invite",
-        "paragraph1": "Select the current Drive name and choose Create a Drive at the bottom of the panel, or use the Drive selection page. Each user may own one free trial Drive with up to 10 current scores, 50 MB of PDF storage, and 20 members including the owner. There is no fixed expiration date.",
+        "paragraph1": "Select the current Drive name and choose Create a Drive at the bottom of the panel, or use the Drive selection page. Each user may own one free trial Drive with up to {scores, number} current scores, {storageMb, number} MB of Drive storage for scores and attachments, and {members, number} members including the owner. There is no fixed expiration date.",
         "paragraph2": "Use the Drive's invitation controls to share a link or card. Give the invitation code only to people who need access. Replacing it invalidates the old code. You can set a different display name for each Drive under My profile → Drive identity."
       },
       "permissions": {
