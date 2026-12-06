@@ -211,12 +211,11 @@ export default function PitchMonitorPage() {
     session.request('play-and-record');
     try {
       await openPitchInput(controller.signal, ({ pitch, samples, rate, startTime }) => {
-        const current = pitch.current(liveMode.current);
-        const frames = pitch.frames(liveMode.current);
+        const { current, frames } = pitch[liveMode.current];
         live.current = { frames, current };
         const pending = activeTake.current;
         if (pending) {
-          const source = pitch.frames(pending.mode);
+          const { frames: source, finalTime } = pitch[pending.mode];
           if (!pending.length) {
             pending.startTime = startTime;
             pending.source = source;
@@ -224,7 +223,7 @@ export default function PitchMonitorPage() {
           pending.pcm.push(pcm16(samples));
           pending.length += samples.length;
           pending.rate = rate;
-          appendRecordedFrames(pending, source, pitch.finalTime(pending.mode));
+          appendRecordedFrames(pending, source, finalTime);
           if (pending.length >= recordLimit * rate) stopRecording();
         }
         if (!hold.current && !pendingPaint.current) pendingPaint.current = requestAnimationFrame(now => {
