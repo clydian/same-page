@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PDF_UPLOAD_RECOVERY_MS, pdfUploadIdSchema } from "../../shared/pdf-uploads";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
+import { uploadBody, UPLOAD_TIMEOUT_MS, type UploadProgress } from "./upload-transport";
 
 const keyPrefix = "same-page:pdf-upload:";
 const recordSchema = z.object({
@@ -12,6 +13,26 @@ const recordSchema = z.object({
   keepGeneratedXml: z.boolean().optional(),
 });
 export type PdfUploadRecord = z.infer<typeof recordSchema>;
+
+export async function sendPdfUpload(
+  path: string, file: File, uploadId: string, controller: AbortController,
+  onProgress: (progress: UploadProgress) => void, expectedRevision?: number,
+) {
+  const form = new FormData();
+  form.set("file", file);
+  if (expectedRevision !== undefined) form.set("expectedRevision", String(expectedRevision));
+  form.set("uploadId", uploadId);
+  const { signal } = controller;
+  const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
+  try {
+    const response = await uploadBody(path, form, signal, onProgress);
+    const payload: unknown = await response.json().catch(() => null);
+    signal.throwIfAborted();
+    return { response, payload };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 const ownerPrefix = (userId: string) => keyPrefix + JSON.stringify([userId]).slice(0, -1);
 
