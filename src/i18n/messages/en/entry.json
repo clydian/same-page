@@ -66,7 +66,7 @@
     "heading": "Compare Drive plans",
     "billing": "Subscriptions are billed per Drive. Both Go annual prices exclude tax and depend on the billing country. Plus and Pro annual prices in CNY include tax. Check the final amount at checkout.",
     "goChina": "Mainland China {price}",
-    "goOther": "Elsewhere {price}",
+    "goOther": "Other regions {price}",
     "goRegionalNote": "Go annual prices exclude tax. Paddle prices by billing country.",
     "status": "See available subscriptions under Basic information in an existing Drive.",
     "plan": "Plan",

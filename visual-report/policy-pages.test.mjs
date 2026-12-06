@@ -12,7 +12,7 @@ async function verifyPlans(page, english) {
   ]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   await expect(cells(english ? "Annual price" : "年费")).toHaveText([
-    "¥0", english ? /Mainland China.*¥99.*Elsewhere.*USD\s*19/ : /中国大陆.*¥99.*其他地区.*USD\s*19/, "¥199", "¥399",
+    "¥0", english ? /Mainland China.*¥99.*Other regions.*USD\s*19/ : /中国大陆.*¥99.*其他地区.*USD\s*19/, "¥199", "¥399",
   ]);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /20\sGB/, /50\sGB/]);
   await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "50", "100"]);
