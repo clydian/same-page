@@ -25,7 +25,7 @@ function Reader({tool, availableLayers = layers}: {tool: AnnotationTool; availab
   const annotations = useLiveQuery(() => localDatabase.annotations.toArray(), [], []);
   useEffect(() => pages.connect(), []);
   const ref = useRef<HTMLDivElement>(null);
-  const gestures = useReaderGestures({containerRef: ref, contentRef: ref, disabled: false, twoFingerOnly: true, zoom: 1,
+  const gestures = useReaderGestures({containerRef: ref, contentRef: ref, twoFingerOnly: true, zoom: 1,
     onZoomChange() {}, onTap() {}, onNavigationStart: pages.interrupt, isObjectGestureActive: pages.ownsObjectGesture});
   return <AnnotationPagesContext.Provider value={pages}><div ref={ref} {...gestures} data-testid="viewport">
     {[1, 2].map(page => <AnnotationOverlay key={page} editor={editor} pageNumber={page} layers={availableLayers} annotations={annotations} editing tool={tool} activeLayerId={layerId} />)}

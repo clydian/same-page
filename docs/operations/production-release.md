@@ -163,7 +163,7 @@ attempt 1、workflow ID `345732692`、artifact `12247185579`，ZIP SHA256 为
 14. 从公开体验分别打开主 PDF、MusicXML 和音频「边听边看谱」，在未登录及 Google／邮箱登录后确认试写只保存于本机体验层、刷新后仍可读回、不创建云端个人层、不上传且不自动迁入账号。遗漏体验参数的非成员入口由服务端确认后回到体验模式；普通云盘伪造参数不得试写，访客点击编辑提示登录并加入。维护示例的有效成员通过正式入口仍按授权编辑共享层。
 15. 管理员打开「管理 → 邀请码」查看当前码，关闭重开仍可查看；旧码仅有校验值时补录原码并确认原码继续有效，主动轮换后确认旧码失效。
 
-PDF.js legacy 仍要求 `Promise.withResolvers`，缺失时须验证 `engine-unavailable` 和原 PDF 下载；具体能力探针见 [运行资源说明](../runbooks/pdf-rendering-assets.md#legacy-支持边界)。Safari 17.5 真机尚未验证。
+PDF.js legacy 仍要求 `Promise.withResolvers`。发布验证包括缺失该 API 时的 `engine-unavailable`、离线恢复和授权原 PDF 文件读取，具体步骤见 [运行资源说明](../runbooks/pdf-rendering-assets.md#legacy-支持边界)。Safari 17.5 真机尚未验证。
 
 真实 Safari、PWA 存储驱逐、手写笔和大陆网络表现不能由桌面自动化或 WebKit 模拟替代。
 

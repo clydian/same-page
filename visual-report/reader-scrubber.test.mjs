@@ -36,6 +36,7 @@ test('whole-score scrubber selects all 30 pages without horizontal scrolling', a
       await page.mouse.move(bounds.x + bounds.width - 2, y, { steps: 8 });
       assert.equal(await slider.inputValue(), '30');
       assert.equal((await page.getByLabel('页面位置').textContent()).trim(), '30 / 30');
+      await page.mouse.move(bounds.x + bounds.width - 2, bounds.y - 10);
       await page.mouse.up();
       await page.locator('.page-reader__sheet[data-page-turn-current][data-page-number="30"]').waitFor();
       assert.equal(await page.locator('.page-preview-strip').evaluate(el => el.scrollWidth > el.clientWidth), false);

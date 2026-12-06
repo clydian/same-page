@@ -450,7 +450,6 @@ function GestureHarness({
     contentRef,
     previewBoundaryRef,
     gestureRevision: revision,
-    disabled: false,
     twoFingerOnly,
     nativeTouchScroll,
     zoom,
@@ -491,7 +490,6 @@ function RenderingGestureHarness({
     containerRef,
     contentRef,
     previewBoundaryRef,
-    disabled: false,
     zoom,
     onZoomChange: (value) => {
       onZoomChange(value);
@@ -549,7 +547,7 @@ it.each([600, 1200, 1500])("divides a %ipx viewport into three equal tap zones",
   const edge = vi.fn();
   function TapHarness() {
     const ref = useRef<HTMLDivElement>(null);
-    const handlers = useReaderGestures({ containerRef: ref, contentRef: ref, disabled: false, zoom: 1, onZoomChange: vi.fn(), onTap: tap, onEdgeTap: edge });
+    const handlers = useReaderGestures({ containerRef: ref, contentRef: ref, zoom: 1, onZoomChange: vi.fn(), onTap: tap, onEdgeTap: edge });
     return <div ref={ref} data-testid="tap-zones" {...handlers} />;
   }
   render(<TapHarness />);
@@ -571,7 +569,7 @@ it("keeps a cancelled object sequence out of viewport navigation until all finge
   function OwnershipHarness() {
     const ref = useRef<HTMLDivElement>(null);
     const active = useRef(false);
-    const handlers = useReaderGestures({ containerRef: ref, contentRef: ref, disabled: false, twoFingerOnly: true, zoom: 1, onZoomChange: zoom, onTap: vi.fn(), onNavigationStart: navigate, isObjectGestureActive: () => active.current });
+    const handlers = useReaderGestures({ containerRef: ref, contentRef: ref, twoFingerOnly: true, zoom: 1, onZoomChange: zoom, onTap: vi.fn(), onNavigationStart: navigate, isObjectGestureActive: () => active.current });
     return <div ref={ref} data-testid="owner" {...handlers}><button onPointerDown={() => { active.current = true; }} onPointerCancel={() => { active.current = false; }}>object</button></div>;
   }
   render(<OwnershipHarness />);

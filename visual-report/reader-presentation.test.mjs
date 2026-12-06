@@ -19,88 +19,78 @@ const selectedScore = {
     sha256: createHash("sha256").update(pdf).digest("hex"), etag: "restoration-fixture", pageCount: 11, createdAt: 1 },
 };
 
-test("restores a later continuous page and confirms its first canvas", { timeout: 60000 }, async t => {
+const preference = "reader-preferences:visual-user-member:visual-choir:visual-score";
+
+test("cold open and reload restore the continuous page and its bitmap", { timeout: 60000 }, async t => {
   const app = await startVisualServer({ script: "dev" });
   t.after(() => app.stop());
   for (const [name, engine] of Object.entries({ chromium, webkit })) {
-    await t.test(name, async () => {
+    await t.test(name, async t => {
       const browser = await engine.launch();
-      try {
-        for (const savedPage of [8, 11]) {
-          const context = await browser.newContext({ viewport: { width: 820, height: 1148 }, serviceWorkers: "block" });
-          try {
-            await context.addInitScript(page => {
-              localStorage.setItem("reader-gesture-hint-seen", "true");
-              const key = "reader-preferences:visual-user-member:visual-choir:visual-score";
-              if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ layout: "continuous", page }));
-            }, savedPage);
-            await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
-              pathname: new URL(route.request().url()).pathname, method: route.request().method(),
-              identity: "member", scenarioId: "reader-presentation", pdf, selectedScore,
-            })));
-            const page = await context.newPage();
-            await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
-            let expectedPage = savedPage;
-            for (const reopen of [false, true]) {
-              if (reopen) await page.reload();
-              await page.locator(".continuous-reader").waitFor();
-              await page.locator(`.pdf-page-canvas[data-page-number="${expectedPage}"] [data-pdf-canvas-active]`).waitFor({ timeout: 5000 });
-              await page.locator(".reader-loading").waitFor({ state: "hidden", timeout: 5000 });
-              // Geometry and scroll events commit independently of the first bitmap.
-              try {
-                await page.waitForFunction(expected => {
-                const viewport = document.querySelector(".continuous-reader");
-                const threshold = viewport.getBoundingClientRect().top + viewport.clientHeight / 2;
-                const first = [...viewport.querySelectorAll(".pdf-page-canvas")]
-                  .find(canvas => canvas.getBoundingClientRect().bottom + 8 > threshold);
-                const selected = JSON.parse(localStorage.getItem("reader-preferences:visual-user-member:visual-choir:visual-score")).page;
-                const requested = viewport.querySelector(`.pdf-page-canvas[data-page-number="${expected}"]`);
-                const rect = requested?.getBoundingClientRect();
-                return selected === Number(first?.dataset.pageNumber) && rect && rect.top < viewport.getBoundingClientRect().bottom && rect.bottom > viewport.getBoundingClientRect().top;
-                }, expectedPage, { timeout: 5000 });
-              } catch (error) {
-                console.error("reader-presentation geometry", JSON.stringify({ engine: name, savedPage, expectedPage, reopen,
-                  geometry: await page.locator(".continuous-reader").evaluate(viewport => ({
-                    selected: JSON.parse(localStorage.getItem("reader-preferences:visual-user-member:visual-choir:visual-score")).page,
-                    scrollTop: viewport.scrollTop, top: viewport.getBoundingClientRect().top,
-                    pages: [...viewport.querySelectorAll(".pdf-page-canvas")].map(canvas => ({ page: canvas.dataset.pageNumber,
-                      top: canvas.getBoundingClientRect().top, bottom: canvas.getBoundingClientRect().bottom,
-                      rowTop: canvas.closest(".continuous-reader__page").getBoundingClientRect().top,
-                      rowBottom: canvas.closest(".continuous-reader__page").getBoundingClientRect().bottom })),
-                  })),
-                })); throw error;
-              }
-              const actualPage = await page.evaluate(() => JSON.parse(localStorage.getItem("reader-preferences:visual-user-member:visual-choir:visual-score")).page);
-              await page.locator(`.pdf-page-canvas[data-page-number="${actualPage}"] [data-pdf-canvas-active]`).waitFor({ timeout: 5000 });
-              // Lifecycle simulation is browser integration coverage, not iPad suspension proof.
-              const bitmap = page.locator(`.pdf-page-canvas[data-page-number="${actualPage}"] [data-pdf-canvas-active]`);
-              const originalPixels = await bitmap.evaluate(canvas => canvas.toDataURL());
-              await page.evaluate(() => {
-                Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
-                document.dispatchEvent(new Event("visibilitychange"));
-              });
-              await page.evaluate(() => {
-                Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
-                document.dispatchEvent(new Event("visibilitychange"));
-                window.dispatchEvent(new Event("pageshow"));
-              });
-              assert.equal(await bitmap.evaluate(canvas => canvas.toDataURL()), originalPixels);
-              await bitmap.evaluate(canvas => {
-                canvas.dispatchEvent(new Event("contextlost"));
-                canvas.dispatchEvent(new Event("contextrestored"));
-              });
-              await bitmap.waitFor();
-              await page.waitForFunction(({ number, pixels }) => {
-                const canvas = document.querySelector(`.pdf-page-canvas[data-page-number="${number}"] [data-pdf-canvas-active]`);
-                return canvas?.toDataURL() === pixels;
-              }, { number: actualPage, pixels: originalPixels });
-              const current = await page.locator(`.pdf-page-canvas[data-page-number="${expectedPage}"]`).boundingBox();
-              assert.ok(current.y < 1148 && current.y + current.height > 0, `the requested page must be in the viewport: ${JSON.stringify({ name, savedPage, expectedPage, actualPage, reopen, current, scrollTop: await page.locator(".continuous-reader").evaluate(el => el.scrollTop) })}`);
-              expectedPage = actualPage;
-            }
-          } finally { await context.close(); }
-        }
-      } finally { await browser.close(); }
+      t.after(() => browser.close());
+      const context = await browser.newContext({ viewport: { width: 820, height: 1148 }, serviceWorkers: "block" });
+      await context.addInitScript(key => {
+        localStorage.setItem("reader-gesture-hint-seen", "true");
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ layout: "continuous", page: 8 }));
+      }, preference);
+      await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
+        pathname: new URL(route.request().url()).pathname, method: route.request().method(),
+        identity: "member", scenarioId: "reader-presentation", pdf, selectedScore,
+      })));
+      const page = await context.newPage();
+      await page.goto(`${app.origin}/choirs/visual-choir/scores/visual-score`);
+      await assertRestoredCanvas(page, 8);
+
+      // Include the short final page and save it through scrolling before reload.
+      await page.locator(".continuous-reader").evaluate(viewport => { viewport.scrollTop = viewport.scrollHeight; });
+      await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).page === 11, preference);
+      await page.reload();
+      await assertRestoredCanvas(page, 11);
     });
   }
 });
+
+async function assertRestoredCanvas(page, expectedPage) {
+  const paintedPage = number => page.locator(`.pdf-page-canvas[data-page-number="${number}"] [data-pdf-canvas-active]`);
+  await page.locator(".continuous-reader").waitFor();
+  await paintedPage(expectedPage).waitFor({ timeout: 5000 });
+  await page.locator(".reader-loading").waitFor({ state: "hidden", timeout: 5000 });
+  // Geometry and scroll events must agree independently of the first bitmap.
+  const selection = await page.waitForFunction(({ key, expectedPage }) => {
+    const viewport = document.querySelector(".continuous-reader");
+    const bounds = viewport.getBoundingClientRect();
+    const threshold = bounds.top + viewport.clientHeight / 2;
+    const first = [...viewport.querySelectorAll(".pdf-page-canvas")]
+      .find(canvas => canvas.getBoundingClientRect().bottom + 8 > threshold);
+    const selected = JSON.parse(localStorage.getItem(key)).page;
+    const rect = viewport.querySelector(`.pdf-page-canvas[data-page-number="${expectedPage}"]`)?.getBoundingClientRect();
+    return selected === Number(first?.dataset.pageNumber) && rect && rect.top < bounds.bottom && rect.bottom > bounds.top
+      ? selected : false;
+  }, { key: preference, expectedPage }, { timeout: 5000 });
+
+  // Simulate both lifecycle events and compare the active canvas contents.
+  const actualPage = await selection.jsonValue();
+  const bitmap = paintedPage(actualPage);
+  await bitmap.waitFor({ timeout: 5000 });
+  const originalPixels = await bitmap.evaluate(canvas => canvas.toDataURL());
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+  });
+  assert.equal(await bitmap.evaluate(canvas => canvas.toDataURL()), originalPixels);
+  await bitmap.evaluate(canvas => {
+    canvas.dispatchEvent(new Event("contextlost"));
+    canvas.dispatchEvent(new Event("contextrestored"));
+  });
+  await page.waitForFunction(({ number, pixels }) => {
+    const canvas = document.querySelector(`.pdf-page-canvas[data-page-number="${number}"] [data-pdf-canvas-active]`);
+    return canvas?.toDataURL() === pixels;
+  }, { number: actualPage, pixels: originalPixels });
+  const current = await paintedPage(expectedPage).boundingBox();
+  assert.ok(current && current.y < 1148 && current.y + current.height > 0, `page ${expectedPage} left the viewport`);
+}

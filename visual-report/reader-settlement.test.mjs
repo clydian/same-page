@@ -148,7 +148,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       });
   }
 
-  test(`${name}: continuous pinch fits its mixed-size hit page and keeps both document ends reachable`, async t => {
+  test(`${name}: continuous zoom pins a distant mixed-size page and keeps both document ends reachable`, async t => {
     const pdf = await PDFDocument.create();
     for (let i = 0; i < 20; i++) pdf.addPage(i === 19 ? [1000, 500] : [600, 800]);
     const bytes = Buffer.from(await pdf.save());
@@ -159,19 +159,49 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await page.getByRole("button", { name: "更多", exact: true }).click();
     await page.getByRole("button", { name: "连续滚动", exact: true }).click();
     const viewport = page.locator(".continuous-reader");
-    await viewport.evaluate(e => { e.scrollTop = e.scrollHeight; });
     const last = viewport.locator('[data-index="19"] .annotated-pdf-page');
-    await last.waitFor();
-    await viewport.evaluate(e => { e.scrollTop += e.querySelector('[data-index="19"]').getBoundingClientRect().top - 600; });
-    await expect(page.locator(".reader-page-indicator")).toHaveText(/^19\s*\//);
-    await gesture(viewport, true, 0.2, { x: 597, y: 710 }, { x: 700, y: 750 });
+    const hit = { x: 597, y: 710 };
+    const showTail = async () => {
+      await viewport.evaluate(e => { e.scrollTop = e.scrollHeight; });
+      await last.waitFor();
+      // The preceding portrait page is current. The landscape page under the
+      // gesture falls outside the normal render window while zooming.
+      await viewport.evaluate(e => { e.scrollTop += e.querySelector('[data-index="19"]').getBoundingClientRect().top - 600; });
+      await expect(page.locator(".reader-page-indicator")).toHaveText(/^19\s*\//);
+    };
+    const assertStartReachable = async () => {
+      await viewport.evaluate(e => { e.scrollTop = 0; });
+      await expect(page.locator(".reader-page-indicator")).toHaveText(/^1\s*\//);
+      const first = viewport.locator('[data-index="0"] .annotated-pdf-page');
+      await expect.poll(() => first.evaluate(e => Math.abs(e.getBoundingClientRect().top))).toBeLessThanOrEqual(1.1);
+    };
+
+    await showTail();
+    const originalTop = await last.evaluate(e => e.getBoundingClientRect().top);
+    await viewport.dblclick({ position: hit, delay: 80 });
+    await expect(viewport).toHaveAttribute("data-zoom", "2");
+    await expect.poll(() => last.evaluate((e, { top, y }) => Math.abs(e.getBoundingClientRect().top + (y - top) * 2 - y),
+      { top: originalTop, y: hit.y })).toBeLessThanOrEqual(1);
+    await viewport.dblclick({ position: hit, delay: 80 });
+    await expect(viewport).toHaveAttribute("data-zoom", "1");
     await fitted(viewport, last);
-    assert.equal(Number(await viewport.getAttribute("data-zoom")), 1);
-    await viewport.evaluate(e => { e.scrollTop = 0; });
-    await expect(page.locator(".reader-page-indicator")).toHaveText(/^1\s*\//);
-    const first = viewport.locator('[data-index="0"] .annotated-pdf-page');
-    await expect.poll(() => first.evaluate(e => Math.abs(e.getBoundingClientRect().top))).toBeLessThanOrEqual(1.1);
+    await assertStartReachable();
+
+    await showTail();
+    await gesture(viewport, true, 0.2, hit, { x: 700, y: 750 });
+    await fitted(viewport, last);
+    await expect(viewport).toHaveAttribute("data-zoom", "1");
+    await assertStartReachable();
     await viewport.evaluate(e => { e.scrollTop = e.scrollHeight; });
+    await fitted(viewport, last);
+
+    // An explicit fit must recenter the short page even at the same zoom.
+    await viewport.evaluate(e => { e.scrollTop -= 80; });
+    await expect(page.locator(".reader-page-indicator")).toHaveText(/^20\s*\//);
+    await expect.poll(() => last.evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThan(150);
+    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("button", { name: "适合页面", exact: true }).click();
+    await page.getByRole("button", { name: "关闭更多阅读选项", exact: true }).click();
     await fitted(viewport, last);
   });
 }
