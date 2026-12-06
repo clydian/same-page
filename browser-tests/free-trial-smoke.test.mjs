@@ -12,11 +12,19 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   const account=fixture.accounts[0];
   const login=await context.request.post(`${fixture.origin}/api/auth/sign-in/email`,{headers:{origin:fixture.origin},data:{email:account.email,password:account.password}});
   assert.equal(login.status(),200);
+  assert.equal((await login.json()).user.id, account.id);
   const page=await context.newPage();
+  const libraryPath = `/choirs/${fixture.choirId}`;
   await page.goto(`${fixture.origin}/drives`);
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
-  await page.getByRole("button", { name: /^切换云盘/ }).click();
-  await page.getByRole("button",{name:"创建云盘",exact:true}).click();
+  // While the membership directory loads, /drives already marks its own Home tab as current.
+  await expect(page).toHaveURL(`${fixture.origin}${libraryPath}`);
+  const home = page.getByRole("navigation", { name: "主导航", exact: true }).getByRole("link", { name: "首页", exact: true });
+  await expect(home).toHaveAttribute("href", `${libraryPath}/drives`);
+  await home.click();
+  await expect(page).toHaveURL(`${fixture.origin}${libraryPath}/drives`);
+  await page.getByRole("button", { name: "切换云盘：本地链路云盘", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
+  await picker.getByRole("button", { name: "创建云盘", exact: true }).click();
   await page.getByLabel("云盘名称",{exact:true}).fill("周末排练");
   await page.getByLabel("你在云盘内的显示名").fill("指挥");
   await mkdir("artifacts/verification/free-trial",{recursive:true});
