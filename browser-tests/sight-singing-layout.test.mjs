@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { enterSightSinging, musicXmlFixture, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { calibrationTimes, calibrationTone } from '../src/client/sight-singing/recording-latency.ts';
 import { startStorageFixture } from './storage-fixture.mjs';
 
@@ -69,37 +69,22 @@ test('sight singing preserves its layout preferences and clears a completed take
       get port() { return this.capturePort; }
     };
   });
-  const { email, password } = fixture.accounts[0];
-  const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email, password },
+  await signInPracticeFixture(fixture, context.request);
+  const questionTitle = '视唱布局测试';
+  const xml = musicXmlFixture(24).toString().replaceAll('<measure number="1">', '<measure number="0">');
+  await seedPracticeQuestion(fixture, context.request, {
+    kind: 'sight-singing', title: questionTitle, last: 23, bytes: Buffer.from(xml),
   });
-  assert.equal(login.status(), 200);
   const page = await context.newPage();
   let publications = 0;
   page.on('request', req => { if (req.method() === 'POST' && req.url().endsWith('/results')) publications++; });
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
-  await page.getByRole('button', { name: '新建题目' }).click();
-  await page.locator('select[name=source]').selectOption('upload');
-  const xml = musicXmlFixture(24).toString().replaceAll('<measure number="1">', '<measure number="0">');
-  await page.locator('input[type=file]').setInputFiles({ name: '示例.musicxml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
-  const preview = page.getByRole('region', { name: '练习乐谱及当前小节', exact: true });
-  const title = page.locator('input[name=title]');
-  await expect(preview.locator('.at-surface svg').first()).toBeVisible();
-  assert((await preview.boundingBox()).width > 1000);
-  assert((await title.boundingBox()).width <= 34 * 16);
-  await page.setViewportSize({ width: 320, height: 650 });
-  const narrowPreview = await preview.boundingBox();
-  assert(narrowPreview.x > 0 && narrowPreview.x + narrowPreview.width < 320);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  await page.setViewportSize({ width: 1180, height: 820 });
+  await enterSightSinging(page);
+  await page.getByRole('button', { name: questionTitle }).click();
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--safe-top', '24px');
     document.documentElement.style.setProperty('--safe-bottom', '20px');
   });
-  await title.fill('视唱布局测试');
-  await page.getByRole('button', { name: '发布到云盘' }).click();
 
   const scope = page.getByRole('combobox', { name: '谱面范围' });
   const direction = page.getByRole('combobox', { name: '滚动方向' });

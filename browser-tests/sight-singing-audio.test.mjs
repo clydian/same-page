@@ -6,6 +6,7 @@ import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { practiceMusicXml, practiceWave } from '../visual-report/practice-fixture.mjs';
 import { withBrowserEvidence } from './browser-evidence.mjs';
+import { enterSightSinging, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('sight singing keeps the metronome on time during capture and mixes the replay channels independently', { timeout: 60_000 }, async t => {
@@ -45,23 +46,12 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     };
   });
   const { origin, choirId } = fixture;
-  const { id, email, password } = fixture.accounts[0];
-  assert.equal((await context.request.post(`${origin}/api/auth/sign-in/email`, {
-    headers: { origin }, data: { email, password },
-  })).status(), 200);
+  await signInPracticeFixture(fixture, context.request);
   const title = '视唱混音谱例';
-  const question = await context.request.put(`${origin}/api/choirs/${choirId}/sight-singing/questions/${crypto.randomUUID()}`, {
-    headers: { 'x-same-page-owner-user-id': id },
-    multipart: {
-      fields: JSON.stringify({ title, first: 0, last: 1, expectedVersion: null }),
-      file: { name: 'practice.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: Buffer.from(practiceMusicXml) },
-    },
-  });
-  assert.equal(question.status(), 200, await question.text());
+  await seedPracticeQuestion(fixture, context.request, { kind: 'sight-singing', title, last: 1, bytes: Buffer.from(practiceMusicXml) });
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
+  await enterSightSinging(page);
   const openQuestion = page.getByRole('button', { name: new RegExp(title) });
   await openQuestion.click();
   const button = name => page.getByRole('button', { name, exact: true });

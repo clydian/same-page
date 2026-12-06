@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 
-export async function signInPracticeFixture(fixture, request) {
-  const { origin, accounts: [account] } = fixture;
+export async function signInPracticeFixture({ origin, accounts }, request, account = accounts[0]) {
   const response = await request.post(`${origin}/api/auth/sign-in/email`, {
     headers: { origin }, data: { email: account.email, password: account.password },
   });
-  assert.equal(response.status(), 200, 'practice fixture signs in as the score owner');
+  assert.equal(response.status(), 200, 'practice fixture signs in');
 }
 
 export async function seedPracticeMusicXml(fixture, request, name, bytes = musicXmlFixture()) {
@@ -18,6 +17,25 @@ export async function seedPracticeMusicXml(fixture, request, name, bytes = music
   });
   assert.equal(response.status(), 201, `practice fixture uploads ${name}`);
   return { id, base };
+}
+
+export async function seedPracticeQuestion(fixture, request, { kind, title, first = 0, last = first, bytes, fileName = 'practice.musicxml' }) {
+  const { origin, choirId, accounts: [account] } = fixture;
+  const path = `/api/choirs/${choirId}/${kind}/questions/${crypto.randomUUID()}`;
+  const response = await request.put(origin + path, {
+    headers: { 'x-same-page-owner-user-id': account.id },
+    multipart: {
+      fields: JSON.stringify({ title, first, last, expectedVersion: null }),
+      file: { name: fileName, mimeType: 'application/vnd.recordare.musicxml+xml', buffer: bytes },
+    },
+  });
+  assert.equal(response.status(), 200, await response.text());
+  return (await response.json()).question;
+}
+
+export async function enterSightSinging(page) {
+  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
+  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
 }
 
 export function musicXmlFixture(measureCount = 8) {

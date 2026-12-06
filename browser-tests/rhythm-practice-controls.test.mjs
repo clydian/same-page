@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { musicXmlFixture, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('rhythm practice starts on the full score and preserves the chosen scope when switching voices', { timeout: 90000 }, async t => {
@@ -10,19 +10,9 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
   browser = await chromium.launch();
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
-  const { origin, choirId, accounts: [account] } = fixture;
-  const login = await context.request.post(origin + '/api/auth/sign-in/email', {
-    headers: { origin }, data: { email: account.email, password: account.password },
-  });
-  assert.equal(login.status(), 200);
-  const response = await context.request.put(`${origin}/api/choirs/${choirId}/rhythm/questions/${crypto.randomUUID()}`, {
-    headers: { 'x-same-page-owner-user-id': account.id },
-    multipart: {
-      fields: JSON.stringify({ title: 'Pulse study', first: 0, last: 0, expectedVersion: null }),
-      file: { name: 'pulse.musicxml', mimeType: 'application/xml', buffer: musicXmlFixture(1) },
-    },
-  });
-  assert.equal(response.status(), 200, await response.text());
+  const { origin, choirId } = fixture;
+  await signInPracticeFixture(fixture, context.request);
+  await seedPracticeQuestion(fixture, context.request, { kind: 'rhythm', title: 'Pulse study', bytes: musicXmlFixture(1) });
 
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);

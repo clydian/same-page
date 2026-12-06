@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { enterSightSinging, musicXmlFixture, seedPracticeMusicXml, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { changeNotationSize, expandPracticeTools } from './practice-controls.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
@@ -24,15 +24,11 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   browser = await chromium.launch();
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
-  const { origin, choirId, scoreId, accounts: [{ email, password }] } = fixture;
-  const login = await context.request.post(`${origin}/api/auth/sign-in/email`, { headers: { origin }, data: { email, password } });
-  assert.equal(login.status(), 200);
-
+  const { origin, choirId, scoreId } = fixture;
+  await signInPracticeFixture(fixture, context.request);
   const xml = modulatingScore();
   const file = 'modulation.musicxml';
-  const upload = await context.request.post(`${origin}/api/choirs/${choirId}/scores/${scoreId}/attachments/${crypto.randomUUID()}/file?name=${file}&size=${xml.length}`,
-    { data: xml, headers: { 'content-length': String(xml.length) } });
-  assert.equal(upload.status(), 201);
+  await seedPracticeMusicXml(fixture, context.request, file, xml);
   const player = await context.newPage();
   await player.goto(`${origin}/choirs/${choirId}/scores/${scoreId}`);
   await expect(player.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({ timeout: 20_000 });
@@ -61,19 +57,13 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   });
   const playerStyle = await degreeStyle(digits.first());
 
+  const title = '首调数字合成谱例';
+  // Keep the excerpt starting after the first key change.
+  await seedPracticeQuestion(fixture, context.request, { kind: 'sight-singing', title, first: 3, last: 11, bytes: xml });
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
-  await page.getByRole('button', { name: '新建题目' }).click();
-  await page.locator('select[name=source]').selectOption('upload');
-  await page.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/xml', buffer: xml });
-  const start = page.getByRole('slider', { name: /^起始小节/ });
-  await expect(start).toHaveValue('0');
-  for (let step = 0; step < 3; step++) await start.press('ArrowRight');
-  await expect(start).toHaveValue('3'); // Start after the modulation at measure 3.
-  await page.locator('input[name=title]').fill('首调数字合成谱例');
-  await page.getByRole('button', { name: '发布到云盘' }).click();
+  await enterSightSinging(page);
+  await page.getByRole('button', { name: title }).click();
   const score = page.locator('.challenge-notation');
   const labels = score.locator('.solfege-degree-label');
   await expect(score.locator('.challenge-notation-note')).toHaveCount(45);

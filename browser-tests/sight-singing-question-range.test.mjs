@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { musicXmlFixture, sightSingingContextFixture } from './musicxml-fixture.mjs';
+import { enterSightSinging, musicXmlFixture, sightSingingContextFixture, seedPracticeMusicXml, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 function pickupWithRepeat() {
@@ -20,15 +20,9 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block', permissions: ['microphone'] });
-  const { choirId, scoreId, origin, accounts: [account] } = fixture;
-  const login = await context.request.post(origin + '/api/auth/sign-in/email', {
-    headers: { origin }, data: { email: account.email, password: account.password },
-  });
-  assert.equal(login.status(), 200);
-  const attachment = crypto.randomUUID(), score = sightSingingContextFixture();
-  const upload = await context.request.post(`${origin}/api/choirs/${choirId}/scores/${scoreId}/attachments/${attachment}/file?name=range.xml&size=${score.length}`,
-    { data: score, headers: { 'content-length': String(score.length) } });
-  assert.equal(upload.status(), 201);
+  const { choirId, scoreId, origin } = fixture;
+  await signInPracticeFixture(fixture, context.request);
+  const { id: attachment } = await seedPracticeMusicXml(fixture, context.request, 'range.xml', sightSingingContextFixture());
   await context.addInitScript(() => {
     const NativeAudioContext = window.AudioContext, NativeWorklet = window.AudioWorkletNode;
     window.audioContexts = 0;
@@ -60,8 +54,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
     if (path.endsWith(`/attachments/${attachment}`)) metadataReads.push(request.url());
   });
   await page.goto(`${origin}/choirs/${choirId}`);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
+  await enterSightSinging(page);
   const create = () => page.getByRole('button', { name: '新建题目', exact: true }).click();
   const editor = page.getByRole('region', { name: '小节范围', exact: true });
   const notation = editor.locator('.challenge-range-notation');
@@ -103,6 +96,10 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(editor.locator('select')).toHaveCount(0);
   await expect(title).toHaveValue(/ 全曲$/);
 
+  await page.setViewportSize({ width: 320, height: 585 });
+  const narrowPreview = await notation.boundingBox();
+  assert.ok(narrowPreview && narrowPreview.x > 0 && narrowPreview.x + narrowPreview.width < 320);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.setViewportSize({ width: 390, height: 585 });
   const rail = editor.locator('.practice-range-track');
   await from.press('End');
@@ -175,11 +172,16 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   assert.equal(await page.evaluate(() => window.audioContexts), 0);
   await capture('through-beat-one.png');
 
-  const saved = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/'));
-  await page.getByRole('button', { name: '发布到云盘', exact: true }).click();
-  const response = await saved;
-  assert.equal(response.status(), 200);
-  const { question } = await response.json();
+  const publish = async () => {
+    const written = page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/'));
+    await page.getByRole('button', { name: '发布到云盘', exact: true }).click();
+    const response = await written;
+    assert.equal(response.status(), 200);
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'idle');
+    return (await response.json()).question;
+  };
+  const question = await publish();
   assert.deepEqual([question.first, question.last, question.lastBeat], [moved + 1, moved + 1, 1]);
   await expect(page.getByRole('button', { name: '开始唱', exact: true })).toBeVisible();
   await expect(page.locator('.task-header-heading > p')).toHaveText(`${measureLabel} · 我发布`);
@@ -208,6 +210,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(marks).toHaveCount(24);
   const tabletNotation = await notation.boundingBox();
   assert.ok(tabletNotation.width > 920 && tabletNotation.height > 360, JSON.stringify(tabletNotation));
+  assert.ok((await title.boundingBox()).width <= 34 * 16);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1040);
   assert.equal(metadataReads.length, previousMetadataReads + 1, 'reopening verifies this exact attachment again');
   assert.equal(fileReads.length, 1, 'reopening the authorized revision reuses its original bytes');
@@ -220,7 +223,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await endEndpoint.click();
   for (let step = 0; step < 3; step++) await previousBeat.click();
   await expect(title).toHaveValue(/ 2–3 小节$/);
-  await page.getByRole('button', { name: '发布到云盘', exact: true }).click();
+  await publish();
   await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await page.getByRole('switch', { name: '音高轨迹', exact: true }).press('Space');
   await page.getByRole('button', { name: '关闭', exact: true }).click();

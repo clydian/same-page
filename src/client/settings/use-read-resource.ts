@@ -28,13 +28,20 @@ export function useReadResource<T>(key: DriveReadIdentity, load: (signal: AbortS
   useEffect(() => {
     if (!readable) return;
     const refreshIfStale = () => { if (document.visibilityState === "visible" && navigator.onLine) void resource.read(signal => loader.current(signal), staleTime).catch(() => undefined); };
+    const stopRevalidating = resource.observeRevalidation(() => {
+      if (!navigationSessionSnapshot().paused) void refresh().catch(() => undefined);
+    });
     void resource.read(signal => loader.current(signal), staleTime).catch(() => undefined);
     if (staleTime > 0) {
       window.addEventListener("focus", refreshIfStale);
       window.addEventListener("online", refreshIfStale);
     }
     // The resource owns its request; one departing consumer cannot cancel others.
-    return () => { window.removeEventListener("focus", refreshIfStale); window.removeEventListener("online", refreshIfStale); };
-  }, [resource, staleTime, readable, session.revision]);
+    return () => {
+      stopRevalidating();
+      window.removeEventListener("focus", refreshIfStale);
+      window.removeEventListener("online", refreshIfStale);
+    };
+  }, [resource, staleTime, readable, session.revision, refresh]);
   return { ...state, canRead: readable && online, refresh, confirm: resource.confirm, update: resource.update, clear: resource.clear, loading: !state.data && (!readable || state.request === "pending"), canMutate: readable && online && state.authority === "confirmed" && (staleTime > 0 || (state.request !== "pending" && !state.error)) };
 }

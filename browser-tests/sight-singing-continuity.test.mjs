@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after, before } from "node:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { enterSightSinging, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from "./storage-fixture.mjs";
 import { practiceWave } from "../visual-report/practice-fixture.mjs";
 
@@ -14,41 +15,17 @@ const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-
 const title = "弱网回归练习";
 const noConnection = "暂时无法连接，已保存的内容仍然保留。";
 
-test("an installed PWA opens the tools and sight-singing entry on their first offline visit", { timeout: 90_000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
-  let browser;
-  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await chromium.launch();
-  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "allow" });
-  const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
-  const account = fixture.accounts[0];
-  assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email: account.email, password: account.password },
-  })).status(), 200);
-  const page = await context.newPage();
-  await page.goto(drive);
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await page.reload();
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await expect(page.getByRole("link", { name: "本地链路测试", exact: true })).toBeVisible();
-  await context.setOffline(true);
-  await page.waitForFunction(() => !navigator.onLine);
-  const questionRequests = [];
-  page.on("request", request => {
-    if (request.url().includes("/sight-singing/questions")) questionRequests.push(request.url());
-  });
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "工具", exact: true }).click();
-  const challenge = page.getByRole("link", { name: "视唱练习", exact: true });
-  await expect(challenge).toBeVisible();
-  await expect(page.getByText("节奏练习", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "音高仪", exact: true })).toBeVisible();
-  await challenge.click();
-  await expect(page.getByRole("heading", { name: "视唱练习", exact: true })).toBeVisible();
-  assert.deepEqual(questionRequests, []);
-  await page.getByRole("button", { name: "返回", exact: true }).click();
-  await expect(challenge).toBeVisible();
-  await context.setOffline(false);
-  await expect(challenge).toBeVisible();
+// Share the Worker and its seeded owner. Every flow gets separate browser storage.
+let fixture, folder, tone;
+before(async () => {
+  fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  folder = await mkdtemp(join(tmpdir(), "sight-singing-continuity-"));
+  tone = join(folder, "tone.wav");
+  await writeFile(tone, practiceWave());
+});
+after(async () => {
+  try { await fixture?.stop(); }
+  finally { if (folder) await rm(folder, { recursive: true, force: true }); }
 });
 
 async function holdNextRead(t, page, url) {
@@ -69,31 +46,18 @@ async function holdNextRead(t, page, url) {
 }
 
 test("a loaded sight-singing question survives offline and a failed identity refresh", { timeout: 90_000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
-  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  const directory = await mkdtemp(join(tmpdir(), "sight-singing-continuity-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const tone = join(directory, "sight-singing-a3.wav");
-  await writeFile(tone, practiceWave());
+  t.after(() => browser?.close());
   browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${tone}`] });
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1024, height: 768 }, serviceWorkers: "allow" });
-  const owner = fixture.accounts[0];
   const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
   const challengeApi = `${fixture.origin}/api/choirs/${fixture.choirId}/sight-singing`;
   const questions = `${challengeApi}/questions`;
-  const question = `${questions}/${crypto.randomUUID()}`;
-  assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email: owner.email, password: owner.password },
-  })).status(), 200);
-  const seed = await context.request.put(question, {
-    headers: { "x-same-page-owner-user-id": owner.id },
-    multipart: {
-      fields: JSON.stringify({ title, first: 0, last: 0, expectedVersion: null }),
-      file: { name: "challenge.musicxml", mimeType: "application/vnd.recordare.musicxml+xml", buffer: Buffer.from(xml) },
-    },
+  await signInPracticeFixture(fixture, context.request);
+  const { id } = await seedPracticeQuestion(fixture, context.request, {
+    kind: 'sight-singing', title, bytes: Buffer.from(xml),
   });
-  assert.equal(seed.status(), 200, await seed.text());
+  const question = `${questions}/${id}`;
 
   const page = await context.newPage();
   await page.goto(drive);
@@ -104,8 +68,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
   const boardRequest = `${challengeApi}/leaderboard?badges=1`;
   const initialBoard = page.waitForResponse(boardRequest);
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "工具", exact: true }).click();
-  await page.getByRole("link", { name: "视唱练习", exact: true }).click();
+  await enterSightSinging(page);
   const questionButton = page.getByRole("button", { name: new RegExp(title) });
   await expect(questionButton).toBeVisible();
   await (await initialBoard).finished();
@@ -263,19 +226,12 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await expect(cold.locator(".challenge-run")).toHaveCount(0);
 });
 
-test("an installed shell cold-starts the exact published question from the tools entry", { timeout: 120_000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
-  const folder = await mkdtemp(join(tmpdir(), "sight-singing-cold-"));
+test("an installed shell opens tools offline and cold-starts the exact saved question", { timeout: 120_000 }, async t => {
   let context;
-  t.after(async () => {
-    try { await context?.close(); await fixture.stop(); }
-    finally { await rm(folder, { recursive: true, force: true }); }
-  });
-  const wave = join(folder, "tone.wav");
-  await writeFile(wave, practiceWave());
+  t.after(() => context?.close());
   const start = () => chromium.launchPersistentContext(join(folder, "profile"), {
     locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "allow",
-    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${wave}`],
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${tone}`],
   });
   const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
   const questions = `${fixture.origin}/api/choirs/${fixture.choirId}/sight-singing/questions`;
@@ -289,16 +245,38 @@ test("an installed shell cold-starts the exact published question from the tools
         buffer: Buffer.from(expectedVersion ? xml.replace("<step>A</step>", "<step>B</step>") : xml) },
     },
   });
-  const enter = async page => {
-    await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "工具", exact: true }).click();
-    await page.getByRole("link", { name: "视唱练习", exact: true }).click();
-  };
   const kept = "已打开的合成题", missing = "未打开的合成题", replacement = "同题的新版本";
   const find = (page, name) => page.getByRole("button", { name: new RegExp(name) });
   context = await start();
-  assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email: owner.email, password: owner.password },
-  })).status(), 200);
+  await signInPracticeFixture(fixture, context.request);
+  const page = context.pages()[0];
+  await page.goto(drive);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  // First visit both tools while offline, before saving a local question.
+  await expect(page.getByRole("link", { name: "本地链路测试", exact: true })).toBeVisible();
+  await context.setOffline(true);
+  await page.waitForFunction(() => !navigator.onLine);
+  const firstOfflineReads = [];
+  const observeFirstRead = request => {
+    if (request.url().startsWith(questions)) firstOfflineReads.push(request.url());
+  };
+  page.on("request", observeFirstRead);
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "工具", exact: true }).click();
+  const challenge = page.getByRole("link", { name: "视唱练习", exact: true });
+  await expect(challenge).toBeVisible();
+  await expect(page.getByText("节奏练习", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "音高仪", exact: true })).toBeVisible();
+  await challenge.click();
+  await expect(page.getByRole("heading", { name: "视唱练习", exact: true })).toBeVisible();
+  assert.deepEqual(firstOfflineReads, []);
+  page.off("request", observeFirstRead);
+  await page.getByRole("button", { name: "返回", exact: true }).click();
+  await expect(challenge).toBeVisible();
+  await context.setOffline(false);
+  await page.waitForFunction(() => navigator.onLine);
+
   const first = await publish(saved, kept);
   assert.equal(first.status(), 200, await first.text());
   const firstEditToken = (await first.json()).question.snapshot.editToken;
@@ -306,12 +284,8 @@ test("an installed shell cold-starts the exact published question from the tools
   const wrongOwner = { "x-same-page-owner-user-id": fixture.accounts[1].id };
   assert.equal((await context.request.get(questions, { headers: wrongOwner })).status(), 403);
   assert.equal((await context.request.get(`${saved}/score?version=1`, { headers: wrongOwner })).status(), 403);
-  const page = context.pages()[0];
   await page.goto(drive);
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await page.reload();
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await enter(page);
+  await enterSightSinging(page);
   await expect(find(page, missing)).toBeVisible();
   await expect(find(page, missing)).not.toContainText("可离线");
   const score = page.waitForResponse(`${saved}/score?version=1`);
@@ -330,7 +304,7 @@ test("an installed shell cold-starts the exact published question from the tools
     if (request.url().startsWith(questions)) requests.push(request);
   });
   await cold.goto(drive);
-  await enter(cold);
+  await enterSightSinging(cold);
   await expect(find(cold, kept)).toContainText("可离线");
   await expect(find(cold, missing)).toHaveCount(0);
   await find(cold, kept).click();
@@ -381,7 +355,7 @@ test("an installed shell cold-starts the exact published question from the tools
 
   await context.setOffline(true);
   await cold.goto(drive);
-  await enter(cold);
+  await enterSightSinging(cold);
   await expect(cold.getByRole("status").filter({ hasText: noConnection })).toBeVisible();
   await expect(find(cold, replacement)).toHaveCount(0);
   await expect(find(cold, kept)).toHaveCount(0);

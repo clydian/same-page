@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ReadResource, getReadResource, revokeDriveReadResources } from "./read-resource";
+import { ReadResource, getReadResource, revalidateReadResources, revokeDriveReadResources } from "./read-resource";
 import { useReadResource } from "./use-read-resource";
 import { NAVIGATION_FRESH_MS, observeNavigationSession, observeNavigationResponse } from "./navigation-events";
 import { SettingsRequestError } from "./settings-request";
@@ -43,6 +43,48 @@ it("shares reads across consumers, including when the initiating consumer leaves
   act(() => window.dispatchEvent(new Event("focus")));
   expect(load).toHaveBeenCalledTimes(1);
 });
+it("revalidates mounted result readers once after a write and discards earlier responses", async () => {
+  const key = { owner: "member", driveId: "results-drive", kind: "sight-singing", subjectId: "question", variant: "rhythm:1:0" } as const;
+  const aggregate = { owner: key.owner, driveId: key.driveId, kind: key.kind, variant: "rhythm-leaderboard" };
+  const old = deferred<string>(), next = deferred<string>();
+  let beforeWrite!: AbortSignal;
+  const list = vi.fn<(signal: AbortSignal) => Promise<string>>()
+    .mockImplementationOnce(signal => { beforeWrite = signal; return old.promise; })
+    .mockImplementationOnce(() => next.promise);
+  const board = vi.fn(async () => "board");
+  const previous = getReadResource<string>({ ...key, variant: "rhythm:2:0" });
+  previous.confirm("cached version");
+  const unrelated = vi.fn(async () => "other drive");
+  const one = renderHook(() => useReadResource(key, list));
+  const two = renderHook(() => useReadResource(key, list));
+  const ranking = renderHook(() => useReadResource(aggregate, board));
+  const other = renderHook(() => useReadResource({ ...key, driveId: "another-drive" }, unrelated));
+  await waitFor(() => {
+    expect(list).toHaveBeenCalledOnce();
+    expect(ranking.result.current.data).toBe("board");
+    expect(other.result.current.data).toBe("other drive");
+  });
+  const afterWrite = () => revalidateReadResources(identity => identity.owner === key.owner && identity.driveId === key.driveId
+    && (identity.subjectId === key.subjectId || identity.variant === aggregate.variant));
+  act(afterWrite);
+  expect(beforeWrite.aborted).toBe(true);
+  await act(async () => { old.resolve("stale"); next.resolve("saved"); });
+  expect(one.result.current.data).toBe("saved");
+  expect(two.result.current.data).toBe("saved");
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(board).toHaveBeenCalledTimes(2);
+  expect(unrelated).toHaveBeenCalledOnce();
+  expect(previous.getSnapshot().data).toBe("cached version");
+  expect(previous.fresh(NAVIGATION_FRESH_MS)).toBe(false);
+
+  one.unmount();
+  two.unmount();
+  ranking.unmount();
+  await act(async () => afterWrite());
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(board).toHaveBeenCalledTimes(2);
+});
+
 it("fences an old response on same-user session replacement and on a confirmed drive mutation", async () => {
   observeNavigationSession("user:session-one");
   const resource = getReadResource<string>({ owner: "user", driveId: "drive", kind: "management" });
