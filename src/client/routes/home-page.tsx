@@ -1,10 +1,8 @@
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
-import { JoinDriveDialog, JoinDrivePanel } from "../drives/join-drive-dialog";
-import { FeatureAnimation } from "../components/feature-animation";
+import { JoinDrivePanel } from "../drives/join-drive-dialog";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
-import { InstallButton } from "../install/install-entry";
 import { useInstall } from "../install/install-context";
 import { createDriveHref, loginHref } from "../auth/login-return";
 import { useApplicationIdentity } from "../auth/application-identity";
@@ -20,15 +18,8 @@ import {
   previewChoirResponseSchema,
   type ChoirSummary,
 } from "../../shared/choirs";
-import sharedLayersIllustration from "../assets/home/shared-layers.webp";
-import sharedLayersAnimation from "../assets/home/shared-layers-animation.webp";
-import personalLayerAnimation from "../assets/home/personal-layer-animation.webp";
-import personalLayerIllustration from "../assets/home/personal-layer.webp";
-import replacePdfAnimation from "../assets/home/replace-pdf-animation.webp";
-import replacePdfIllustration from "../assets/home/replace-pdf.webp";
-import offlineSyncAnimation from "../assets/home/offline-sync-animation.webp";
-import offlineSyncIllustration from "../assets/home/offline-sync.webp";
-import everyDeviceIllustration from "../assets/home/every-device.webp";
+import { HomeFeatures, HomeFeatureOverview } from "./home-features";
+import "./home-features.css";
 import {
   clearPreviewGuestSession,
 } from "../auth/preview-guest-session";
@@ -40,14 +31,6 @@ import {
   rememberDriveSummary,
 } from "../score-library/drive-library-cache";
 
-
-const productFeatures = [
-  { title: "feature.shared.title", illustration: sharedLayersIllustration, description: "feature.shared.description" },
-  { title: "feature.personal.title", illustration: personalLayerIllustration, description: "feature.personal.description" },
-  { title: "feature.replace.title", illustration: replacePdfIllustration, description: "feature.replace.description" },
-  { title: "feature.offline.title", illustration: offlineSyncIllustration, description: "feature.offline.description" },
-  { title: "feature.devices.title", illustration: everyDeviceIllustration, description: "feature.devices.description" },
-] as const;
 
 export function HomePage({ startup = false }: { startup?: boolean }) {
   const identity = useApplicationIdentity();
@@ -80,18 +63,18 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   const location = useLocation();
   const navigate = useNavigate();
   const install = useInstall();
-  const [startupDismissed, setStartupDismissed] = useState(false);
-  const startupIntent = startup && !startupDismissed && location.pathname === "/" && !location.search && !location.hash;
-  const [joinOpen, setJoinOpen] = useState(false);
+  const startupIntent = startup && location.pathname === "/" && !location.search && !location.hash;
   const [previewChoir, setPreviewChoir] = useState<ChoirSummary | null>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const previewFeedback = useFeedbackMessage();
   const { setMessage: setPreviewMessage, dismiss: dismissPreviewMessage } = previewFeedback;
   const openPreviewOnLoad = useRef(false);
   const hasDriveIdentity = Boolean(identity.authenticatedUserId || identity.localUserId);
-  const appEntry = startupIntent && install?.runningInApp && !hasDriveIdentity;
+  const appEntry = Boolean(startupIntent && install?.runningInApp && !hasDriveIdentity);
+  const showsPreview = appEntry || hasDriveIdentity;
   const userId = session.data?.user.id;
   useEffect(() => {
+    if (!showsPreview) return;
     let active = true;
     void loadPreviewChoir().then((choir) => {
       if (!active) return;
@@ -114,17 +97,12 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
     return () => {
       active = false;
     };
-  }, [previewAttempt, userId, navigate, setPreviewMessage]);
+  }, [showsPreview, previewAttempt, userId, navigate, setPreviewMessage]);
 
   useEffect(() => {
     if (session.isPending || !userId) return;
     void clearPreviewGuestSession();
   }, [session.isPending, userId]);
-
-  const finishJoinDialog = () => {
-    setStartupDismissed(true);
-    setJoinOpen(false);
-  };
 
   const previewAction = previewChoir ? (
     <Link className={hasDriveIdentity ? "hero-text-link" : appEntry ? "secondary-button" : "primary-button"} to={`/choirs/${previewChoir.id}`}
@@ -174,71 +152,27 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
             <h1 id="page-title">{t("home.title")}</h1>
             <div className="hero-description"><p>{t("home.summary")}</p></div>
             <div className="hero-actions">
-              {hasDriveIdentity && <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>}
-              {hasDriveIdentity ? previewAction : <>
-                <div className="hero-cta hero-preview">
-                  {previewAction}
-                </div>
-                <Button className="secondary-button" onPress={() => {
-                  openPreviewOnLoad.current = false;
-                  dismissPreviewMessage();
-                  setStartupDismissed(true);
-                  setJoinOpen(true);
-                }}>
-                  {t("home.join")}
-                </Button>
-                <Link className="hero-text-link" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
-              </>}
+              {hasDriveIdentity ? <>
+                <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
+                {previewAction}
+              </> : (
+                <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
+              )}
             </div>
           </div>
-          <a className="marketing-more-features" href="#features">
-            {t("home.more")} <span aria-hidden="true">↓</span>
-          </a>
+          <div className="marketing-hero__art">
+            <HomeFeatureOverview />
+          </div>
         </section>
-
-        <section id="features" className="marketing-features" aria-label={t("home.features")}>
-          {productFeatures.map((feature, index) => (
-            <article
-              className={`marketing-feature marketing-feature--${
-                index % 2 === 0 ? "left" : "right"
-              }`}
-              key={feature.title}
-            >
-              <div className="marketing-feature__copy">
-                <h2>{t(feature.title)}</h2>
-                <p className="marketing-feature__description">
-                  {t(feature.description)}
-                </p>
-              </div>
-              {index < 4 ? (
-                <FeatureAnimation
-                  illustration={feature.illustration}
-                  animation={index === 0 ? sharedLayersAnimation : index === 1 ? personalLayerAnimation : index === 2 ? replacePdfAnimation : offlineSyncAnimation}
-                  label={t(feature.title)}
-                />
-              ) : <img
-                className="marketing-feature__illustration"
-                src={feature.illustration}
-                alt=""
-                width={1536}
-                height={1024}
-                loading="lazy"
-                decoding="async"
-              />}
-            </article>
-          ))}
-          <div className="marketing-install"><InstallButton /></div>
-        </section>
+        <HomeFeatures />
       </main>
 
-
-      <JoinDriveDialog open={joinOpen} onClose={finishJoinDialog} identity={identity} />
       {session.data?.user && <BottomNavigation />}
 
     </div>
   );
   return <>
-    {startupIntent && !joinOpen ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
+    {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
     <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
   </>;
 }

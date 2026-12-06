@@ -101,8 +101,32 @@
     "preview": "Abrir partitura de ejemplo",
     "more": "Explorar funciones",
     "features": "Características del producto",
-    "summary": "Same Page es una biblioteca de partituras para coros. Lean la misma partitura y compartan notas por cuerda. Si hay una partitura de práctica, pueden escuchar su cuerda, bajar el tempo y repetir los compases difíciles.",
+    "summary": "Un espacio de partituras para coros. Lean y anoten juntos, escuchen su voz en MusicXML y practiquen lectura cantada y ritmo.",
     "title": "Ensayen con la misma partitura"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Notas en la partitura"
+    },
+    "player": {
+      "title": "Reproductor MusicXML",
+      "description": "Ajusta cada voz, lee los números de solfeo relativo y repite los pasajes difíciles.",
+      "alt": "Cada uno de los tres pentagramas coincide en color con su control de volumen y cada nota lleva un número de solfeo relativo. La barra de progreso avanza en sincronía con el cursor de reproducción de la partitura."
+    },
+    "practice": {
+      "title": "Práctica",
+      "singing": {
+        "title": "Lectura cantada",
+        "description": "Después de cantar, revisa tu afinación, tu puntuación y la clasificación del ejercicio.",
+        "alt": "El trazo de la voz sigue las notas en el pentagrama y aparece en la gráfica inferior junto a las alturas esperadas. Al terminar, la cuarta nota aparece en rojo porque se cantó demasiado grave. Las demás aparecen en verde."
+      },
+      "rhythm": {
+        "title": "Práctica de ritmo",
+        "description": "Revisa qué toques fueron adelantados o tardíos, tu puntuación y la clasificación del ejercicio.",
+        "alt": "Al avanzar el cursor, cada toque deja un punto. Al terminar, las líneas indican los toques a tiempo, adelantados o atrasados."
+      }
+    },
+    "stopDemo": "Detener demostración: {label}"
   },
   "scan": {
     "unrecognized": "No se reconoce la tarjeta de invitación de Same Page. Señale el código QR de la tarjeta de invitación en este sitio o ingrese el código de invitación.",

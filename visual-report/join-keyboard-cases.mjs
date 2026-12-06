@@ -18,7 +18,7 @@ export function registerJoinKeyboardTests(cases) {
   for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     for (const [entry, width, height] of cases) {
       test(`${name}: ${entry} join code stays above keyboard`, async t => {
-        const inline = entry === "invite" || entry === "first-drive";
+        const inline = entry === "invite" || entry === "first-drive" || entry === "landscape";
         const browser = await engine.launch(); t.after(() => browser.close());
         const page = await browser.newPage({ locale: "zh-CN", viewport: { width, height } });
         page.setDefaultTimeout(10000);
@@ -31,10 +31,7 @@ export function registerJoinKeyboardTests(cases) {
           const request = route.request(), pathname = new URL(request.url()).pathname;
           return route.fulfill(fixture.resolve({ pathname, method: request.method(), identity: entry === "library" ? "admin" : "guest", cookie: "" }));
         });
-        if (entry === "home" || entry === "landscape") {
-          await page.goto(app.origin);
-          await page.getByRole("button", { name: "输入邀请码", exact: true }).click();
-        } else if (entry === "invite") {
+        if (entry === "invite" || entry === "landscape") {
           await page.goto(`${app.origin}/?join=1`);
         } else if (entry === "first-drive") {
           await page.goto(`${app.origin}/drives`);

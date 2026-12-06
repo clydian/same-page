@@ -101,8 +101,32 @@
     "preview": "Beispielpartitur öffnen",
     "more": "Funktionen entdecken",
     "features": "Produktmerkmale",
-    "summary": "Same Page ist eine Notenbibliothek für Chöre. Nutzt dieselbe Partitur und teilt Notizen für eure Stimmgruppen. Wenn eine Übungspartitur verfügbar ist, könnt ihr eure Stimme anhören, das Tempo senken und schwierige Takte wiederholen.",
+    "summary": "Ein Notenlaufwerk für Chöre. Lest und kommentiert gemeinsam, hört eure Stimme in MusicXML und übt Blattsingen und Rhythmus.",
     "title": "Gemeinsam in derselben Partitur proben"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Notizen in der Partitur"
+    },
+    "player": {
+      "title": "MusicXML-Player",
+      "description": "Stimmen einzeln abmischen, relative Solmisationsziffern lesen und schwierige Stellen wiederholen.",
+      "alt": "Drei farbige Notenzeilen passen zu ihren Lautstärkereglern. Unter jeder Note steht die relative Solmisationsziffer. Die Fortschrittsleiste läuft synchron zum Abspielcursor in der Partitur."
+    },
+    "practice": {
+      "title": "Üben",
+      "singing": {
+        "title": "Blattsingen",
+        "description": "Nach dem Singen Tonhöhen, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Die gesungene Tonhöhe folgt den Noten im System und erscheint unten im Vergleich zu den Zieltönen. Der vierte Ton war zu tief und wird nach dem Singen rot markiert. Die übrigen Töne sind grün."
+      },
+      "rhythm": {
+        "title": "Rhythmusübung",
+        "description": "Nach dem Klopfen Timing, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Beim Abspielen hinterlässt jedes Tippen einen Punkt. Anschließend zeigen Linien, welche Eingaben pünktlich, zu früh oder zu spät waren."
+      }
+    },
+    "stopDemo": "Demo stoppen: {label}"
   },
   "scan": {
     "unrecognized": "Die Same Page-Einladungskarte wird nicht erkannt. Bitte zeigen Sie auf dieser Seite auf den QR-Code der Einladungskarte oder geben Sie den Einladungscode ein.",

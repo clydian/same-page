@@ -422,165 +422,6 @@ h1 {
 
 
 
-.marketing-page {
-  background:
-    radial-gradient(circle at 76% 12rem, rgb(115 140 108 / 10%), transparent 24rem),
-    var(--canvas);
-}
-
-.marketing-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: 2rem;
-  width: min(76rem, calc(100% - 2.5rem));
-  min-height: min(38rem, calc(100svh - 12rem));
-  margin: 0 auto;
-  padding: clamp(3rem, 6vw, 5rem) 0 1.5rem;
-}
-
-.marketing-hero__content {
-  min-width: 0;
-  width: 100%;
-}
-
-.marketing-more-features {
-  display: inline-flex;
-  grid-column: 1 / -1;
-  align-self: end;
-  justify-self: center;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 2.75rem;
-  padding: 0.35rem 0.6rem;
-  color: var(--muted);
-  font-size: 0.88rem;
-  font-weight: 700;
-  letter-spacing: 0.025em;
-  text-decoration: none;
-}
-
-.marketing-more-features span {
-  transition: transform 160ms ease;
-}
-
-.marketing-more-features:hover,
-.marketing-more-features:focus-visible {
-  color: var(--brand);
-}
-
-.marketing-more-features:focus-visible {
-  border-radius: 0.45rem;
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.marketing-more-features:hover span,
-.marketing-more-features:focus-visible span {
-  transform: translateY(0.18rem);
-}
-
-.marketing-features {
-  container: marketing-features / inline-size;
-  width: min(76rem, calc(100% - 2.5rem));
-  margin: 0 auto;
-  border-top: 1px solid var(--line);
-  scroll-margin-top: 1rem;
-}
-
-.marketing-feature {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 1.5rem;
-  padding: 4rem 0;
-}
-
-.marketing-feature:first-child {
-  padding-top: 1.5rem;
-}
-
-.marketing-feature + .marketing-feature {
-  border-top: 1px solid var(--line);
-}
-
-.marketing-feature--left .marketing-feature__copy {
-  grid-column: 1 / span 5;
-}
-
-.marketing-feature--right .marketing-feature__copy {
-  grid-column: 8 / span 5;
-}
-
-.marketing-feature--left .marketing-feature__illustration {
-  grid-column: 6 / span 7;
-}
-
-.marketing-feature--right .marketing-feature__illustration {
-  grid-column: 1 / span 7;
-}
-
-.marketing-feature__copy,
-.marketing-feature__illustration {
-  grid-row: 1;
-  min-width: 0;
-}
-
-.marketing-animation {
-  position: relative;
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.marketing-animation img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.marketing-animation:focus-visible {
-  outline: 2px solid var(--ui-accent, #014653);
-  outline-offset: 4px;
-}
-
-.marketing-feature__copy {
-  width: 100%;
-  max-width: 36rem;
-  margin-inline: auto;
-}
-
-.marketing-feature__illustration {
-  display: block;
-  width: 100%;
-  max-width: 44rem;
-  height: auto;
-  margin-inline: auto;
-}
-
-.marketing-feature h2 {
-  margin: 0;
-  color: var(--ink);
-  font-size: clamp(1.9rem, 3vw, 2.65rem);
-  font-weight: 680;
-  line-height: 1.25;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-  word-break: normal;
-  text-wrap: balance;
-}
-
-.marketing-feature__description {
-  max-width: 30rem;
-  margin: 1.35rem 0 0;
-  color: var(--muted);
-  font-size: clamp(1rem, 1.25vw, 1.08rem);
-  line-height: 1.85;
-  text-wrap: pretty;
-}
-
 .app-footer {
   display: flex;
   align-items: center;
@@ -700,39 +541,6 @@ h1 {
   text-transform: uppercase;
 }
 
-.marketing-hero h1 {
-  max-inline-size: 23ch;
-  font-size: clamp(2rem, 1.25rem + 4vw, 3.65rem);
-  line-height: 1.12;
-  letter-spacing: -0.035em;
-  text-wrap: balance;
-}
-
-.marketing-hero h1:is(:lang(zh), :lang(ja), :lang(ko)) {
-  max-inline-size: 17em;
-  line-height: 1.22;
-  letter-spacing: -0.018em;
-}
-
-.marketing-hero h1:lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.hero-description {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 38rem;
-  margin: 1.5rem 0 0;
-  color: var(--muted);
-  font-size: 1.0625rem;
-  line-height: 1.7;
-}
-
-.hero-description p {
-  margin: 0;
-}
-
 .primary-button,
 .primary-link,
 .entry-form > button[type="submit"] {
@@ -765,23 +573,6 @@ h1 {
   background: var(--brand-fill-hover, var(--brand-strong));
 }
 
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 2.25rem;
-}
-
-.hero-cta {
-  min-width: 9.5rem;
-}
-
-.hero-actions > * { font-size: 1rem; }
-.hero-preview { display: grid; align-self: flex-start; }
-.hero-actions .primary-button { min-height: 3.25rem; padding-inline: 1.25rem; font-size: 1.0625rem; }
-.hero-preview [data-pending] { cursor: wait; }
-
 .hero-text-link {
   display: inline-flex;
   align-items: center;
@@ -792,8 +583,6 @@ h1 {
   font-weight: 700;
   text-underline-offset: 0.22em;
 }
-
-.marketing-install { display: flex; justify-content: center; padding-block: 1.5rem; }
 
 .hero-text-link:hover,
 .hero-text-link:focus-visible {
@@ -2918,29 +2707,6 @@ h1 {
   width: 100%;
 }
 
-@media (min-width: 45.01rem) {
-  @container marketing-features (min-width: 42.51rem) {
-    .marketing-feature {
-      display: grid;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
-      align-items: center;
-      column-gap: clamp(1rem, 2vw, 1.5rem);
-      padding: clamp(3.5rem, 6vw, 5.5rem) 0;
-    }
-
-    .marketing-feature__copy {
-      width: auto;
-      max-width: 30rem;
-      margin-inline: 0;
-    }
-
-    .marketing-feature__illustration {
-      max-width: none;
-      margin-inline: 0;
-    }
-  }
-}
-
 @media (max-width: 36rem) {
   .app-header {
     width: min(100% - 1.25rem, 76rem);
@@ -2966,45 +2732,9 @@ h1 {
     padding-inline: 0.65rem;
   }
 
-  .marketing-hero {
-    width: calc(100% - 2rem);
-    min-height: auto;
-    padding: 2.75rem 0 max(1rem, env(safe-area-inset-bottom));
-  }
-
-  .marketing-features,
   .app-footer,
   .privacy-document {
     width: calc(100% - 2rem);
-  }
-
-  .marketing-feature {
-    gap: 1.25rem;
-    padding-block: 3.5rem;
-  }
-
-  .marketing-feature h2 {
-    font-size: clamp(1.75rem, 7vw, 2.25rem);
-  }
-
-  .marketing-feature__description {
-    margin-top: 1.35rem;
-    font-size: 1rem;
-    line-height: 1.8;
-  }
-
-  .hero-description {
-    max-width: 26rem;
-  }
-
-  .hero-actions {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .hero-cta {
-    width: 100%;
   }
 
   .hero-text-link {
@@ -3179,19 +2909,6 @@ h1 {
 .invite-sharing-dialog > .drive-management-copy { margin: 0; font-size: 12px; }
 @media (max-width: 380px) { .invite-share-actions { gap: 8px; } .invite-share-actions button { font-size: .8rem; gap: 4px; } }
 
-@media (max-width: 60rem) {
-  .marketing-hero { grid-template-columns: 1fr; gap: 1.5rem; min-height: auto; padding-block: 2.5rem; }
-  .marketing-more-features { margin-top: .5rem; }
-}
-
-@media (max-width: 40rem) {
-  .marketing-hero { padding-block: 1.5rem; gap: 2rem; }
-  .hero-actions { position: relative; flex-direction: row; align-items: center; margin-top: 1.25rem; gap: 1rem; }
-  .marketing-hero .hero-actions .hero-cta { flex: 0 0 100%; min-width: 0; box-sizing: border-box; }
-  .marketing-hero .hero-actions > :not(.hero-cta) { flex: 1 1 auto; justify-content: center; text-align: center; }
-  .marketing-feature:first-child .marketing-animation { order: -1; }
-}
-
 .drive-picker-join { display: flex; align-items: center; justify-content: center; min-height: 44px; width: 100%; margin-top: 1rem; text-decoration: none; box-sizing: border-box; }
 .drive-picker-join:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .drive-picker-join:active { opacity: .75; }
@@ -3208,20 +2925,6 @@ h1 {
 .permission-fields .text-button { margin-left: .5rem; min-height: 44px; }
 
 .app-footer a { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-
-.marketing-animation__replay {
-  position: absolute;
-  right: 1rem;
-  bottom: 0.75rem;
-  color: rgb(1 70 83 / 35%);
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-.marketing-animation:hover .marketing-animation__replay,
-.marketing-animation:focus-visible .marketing-animation__replay {
-  color: rgb(1 70 83 / 70%);
-}
 
 .invite-sharing-page { max-width: 420px; margin: 0 auto; width: 100%; }
 .invite-rotation { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: .5rem; }

@@ -117,7 +117,7 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("heading", { name: "页面不存在" })).not.toBeInTheDocument();
   });
 
-  it("explains sharing and practicing from scores and keeps invitation admission focused", async () => {
+  it("introduces the three public features with login and drive creation as the public entry actions", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
         <AppRoutes />
@@ -125,29 +125,19 @@ describe("AppRoutes", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeVisible();
-    expect(screen.getByText("合谱是给合唱团用的乐谱云盘。团里一起看谱、共享声部笔记。有练习谱的曲目，还能听自己的声部、放慢速度、反复练难唱的小节。")).toBeVisible();
+    const features = screen.getByRole("navigation", { name: "产品特点" });
+    for (const [name, section] of [["乐谱笔记", "notes"], ["MusicXML 播放器", "player"], ["练习", "practice"]]) {
+      expect(within(features).getByRole("link", { name })).toHaveAttribute("href", `#feature-${section}`);
+      expect(screen.getByRole("heading", { level: 2, name })).toBeVisible();
+    }
     expect(screen.getByRole("link", { name: "创建免费云盘" })).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
-    expect(screen.getByRole("link", { name: "登录" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute(
-      "href",
-      "/about",
-    );
+    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/about");
+    expect(screen.queryByRole("link", { name: "打开示例乐谱" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "打开示例乐谱" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "输入邀请码" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("邀请码")).not.toBeInTheDocument();
-
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
-
-    expect(screen.getByRole("dialog", { name: "进入云盘" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "我已加入的云盘" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "登录后查看" })).toHaveAttribute(
-      "href",
-      "/login",
-    );
-    expect(
-      screen.getByRole("heading", { name: "使用邀请卡或邀请码" }),
-    ).toBeInTheDocument();
-    expect(await screen.findByLabelText("邀请码")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "进入" })).toBeDisabled();
-    expect(screen.queryByLabelText("显示名")).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/guest/preview-choir")).toBe(false);
   });
 
   it("retains local intent independently when overlapping preference saves fail", async () => {
@@ -332,7 +322,13 @@ describe("AppRoutes", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/choirs/choir-1/memberships/member/permissions", expect.objectContaining({ method: "PUT", body: JSON.stringify({ expectedRevision: 0, operations: { operations: ["uploadFiles"], sharedLayers: [] }, management: { operations: [], sharedLayers: ["S"] } }) })));
   });
 
-  it("keeps the public preview available through a failed lookup and retry", async () => {
+  it("keeps the installed app's preview available through a failed lookup and retry", async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    vi.stubGlobal("matchMedia", (query: string) => {
+      const media = matchMedia(query);
+      if (query === "(display-mode: standalone)") Object.defineProperty(media, "matches", { value: true });
+      return media;
+    });
     let failed = true;
     vi.stubGlobal(
       "fetch",
@@ -364,10 +360,6 @@ describe("AppRoutes", () => {
     fireEvent.click(screen.getByRole("button", { name: "关闭操作提示" }));
     await waitFor(() => expect(feedback).not.toBeInTheDocument());
 
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
-    const invite = await screen.findByRole("dialog");
-    fireEvent.click(within(invite).getByRole("button", { name: "关闭" }));
-    await waitFor(() => expect(invite).not.toBeInTheDocument());
     failed = false;
     fireEvent.click(screen.getByRole("button", { name: "打开示例乐谱" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/choirs/preview-choir"));
@@ -395,7 +387,7 @@ describe("AppRoutes", () => {
 
   it("automatically admits an invitation received while the home page is already open", async () => {
     render(<MemoryRouter><Link to="/?join=1#invite=ABCDEFGH">打开测试邀请</Link><AppRoutes /></MemoryRouter>);
-    await screen.findByRole("button", { name: "输入邀请码" });
+    await screen.findByRole("link", { name: "创建免费云盘" });
     fireEvent.click(screen.getByRole("link", { name: "打开测试邀请" }));
     expect(await screen.findByRole("heading", { name: "小红花云盘" })).toBeInTheDocument();
     expect(screen.queryByLabelText("显示名")).not.toBeInTheDocument();
@@ -491,18 +483,17 @@ describe("AppRoutes", () => {
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/guest/session" && !init?.method
       ? Promise.resolve(new Response(null, { status: 404 })) : original(input, init));
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/?join=1"]}>
         <AppRoutes />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
     fireEvent.change(await screen.findByLabelText("邀请码"), {
       target: { value: "abcd-efgh" },
     });
     expect(await screen.findByLabelText("邀请码")).toHaveValue("abcdefgh");
     expect(document.querySelectorAll(".join-code-slot")).toHaveLength(8);
-    fireEvent.click(screen.getByRole("button", { name: "进入" }));
+    fireEvent.click(screen.getByRole("button", { name: "进入云盘" }));
 
     expect(
       await screen.findByRole("heading", { name: "小红花云盘" }),
@@ -520,16 +511,16 @@ describe("AppRoutes", () => {
     const original = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/guest/session" && !init?.method
       ? new Promise<Response>(resolve => { finish = resolve; }) : original(input, init));
-    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    render(<MemoryRouter><Link to="/?join=1">打开邀请入口</Link><AppRoutes /></MemoryRouter>);
     await waitFor(() => expect(finish).toBeDefined());
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
+    fireEvent.click(screen.getByRole("link", { name: "打开邀请入口" }));
     const input = await screen.findByLabelText("邀请码");
     fireEvent.change(input, { target: { value: "abcd-efgh" } });
     await act(async () => finish(Response.json({ choir: { id: "old-drive", name: "之前的云盘", guestAdmissionMode: "invite" }, entryKind: "admission" })));
     expect(screen.getByLabelText("邀请码")).toBe(input);
     expect(input).toHaveValue("abcdefgh");
     expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => url === "/api/guest/session" && init?.method === "POST")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "进入" }));
+    fireEvent.click(screen.getByRole("button", { name: "进入云盘" }));
     expect(await screen.findByRole("heading", { name: "小红花云盘" })).toBeInTheDocument();
   });
 
@@ -545,16 +536,17 @@ describe("AppRoutes", () => {
       ),
     );
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/drives?join=1"]}>
         <AppRoutes />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
-    fireEvent.change(await screen.findByLabelText("邀请码"), {
+    const entry = await screen.findByRole("dialog", { name: "进入云盘" });
+    expect(within(entry).getByRole("link", { name: "登录后查看" })).toHaveAttribute("href", "/login");
+    fireEvent.change(await within(entry).findByLabelText("邀请码"), {
       target: { value: "AAAAAAAA" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "进入" }));
+    fireEvent.click(within(entry).getByRole("button", { name: "进入" }));
 
     expect(
       await screen.findByRole("alert"),
@@ -574,16 +566,15 @@ describe("AppRoutes", () => {
       ),
     );
     render(
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/?join=1"]}>
         <AppRoutes />
       </MemoryRouter>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "输入邀请码" }));
     fireEvent.change(await screen.findByLabelText("邀请码"), {
       target: { value: "ABCDEFGH" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "进入" }));
+    fireEvent.click(screen.getByRole("button", { name: "进入云盘" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "尝试次数过多，请稍后再试。",
