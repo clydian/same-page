@@ -49,10 +49,10 @@
     "pendingDetails": "Sur cet appareil, il y a {pending, plural, one {# modification à synchroniser} other {# modifications à synchroniser}}, {conflicts, plural, one {# conflit local} other {# conflits locaux}} et {errors, plural, one {# erreur de synchronisation} other {# erreurs de synchronisation}}{drafts, plural, =0 {} one {, ainsi que # brouillon de document non enregistré} other {, ainsi que # brouillons de documents non enregistrés}}. Si vous continuez, ces éléments seront définitivement perdus."
   },
   "create": {
-    "capacity": "Essai gratuit · 10 partitions / 50 Mo / 20 membres",
+    "capacity": "Essai gratuit · {scores, number} partitions / {storageMb, number} Mo / {members, number} membres",
     "name": "Nom de l’espace",
     "displayName": "Votre nom d’affichage dans cet espace",
-    "ownerHint": "Vous serez propriétaire de l’espace et pourrez inviter d’autres personnes avec un code. L’espace peut compter jusqu’à 20 membres, vous compris.",
+    "ownerHint": "Vous serez propriétaire de l’espace et pourrez inviter d’autres personnes avec un code. L’espace peut compter jusqu’à {members, number} membres, vous compris.",
     "retention": "Un espace peut être supprimé si aucun membre n’y accède en ligne pendant plus de 30 jours consécutifs. Nous avertissons son propriétaire par courriel au moins 14 jours à l’avance. Si un membre ouvre l’espace en ligne pendant ce délai, la suppression est annulée.",
     "cancel": "Annuler",
     "back": "Revenir au choix de l’espace",
@@ -61,6 +61,32 @@
     "submit": "Créer gratuitement",
     "terms": "Vous pouvez posséder un seul espace. Il peut être supprimé après une longue période d’inactivité. Nous vous avertirons par courriel au moins 14 jours à l’avance.",
     "rules": "Règles d’utilisation et de suppression"
+  },
+  "pricing": {
+    "heading": "Comparez les offres de stockage",
+    "billing": "Tarifs annuels proposés par espace, en CNY, taxes comprises.",
+    "status": "Les abonnements payants ne sont pas encore disponibles.",
+    "plan": "Offre",
+    "annualPrice": "Prix annuel",
+    "storage": "Stockage",
+    "members": "Membres",
+    "scores": "Partitions actuelles",
+    "pdfLimit": "Par PDF",
+    "notes": "Lecture et notes",
+    "offline": "Lecture hors ligne",
+    "export": "Export PDF avec notes",
+    "playback": "Lecture MusicXML",
+    "included": "Inclus",
+    "scoresWithinStorage": "Selon stockage",
+    "limitsNote": "Le propriétaire compte parmi les membres. Chaque PDF de partition peut contenir jusqu’à {pages, number} pages.",
+    "create": "Créer un espace d’essai gratuit",
+    "freeRules": "Règles de l’essai gratuit",
+    "freeDetails": "Chaque utilisateur vérifié peut posséder un espace d’essai gratuit, dans la limite des places disponibles. Il n’y a pas de date de fin fixe. Les espaces existants conservent leurs propres limites.",
+    "policies": "Tarifs et politiques",
+    "home": "Retour à l’accueil du produit",
+    "megabytes": "{amount, number} Mo",
+    "gigabytes": "{amount, number} Go",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "Le contenu a été supprimé définitivement, mais la liste n’a pas pu être actualisée. Fermez cette fenêtre et rechargez la liste. Il est inutile de répéter la suppression.",
@@ -371,7 +397,7 @@
       "intro": "Les membres reçoivent les autorisations adaptées à leur rôle. Le propriétaire gère les droits et le transfert de propriété de l’espace.",
       "create": {
         "title": "Créer un espace et inviter des membres",
-        "paragraph1": "Cliquez sur le nom de l’espace actuel et sélectionnez « Créer un espace » au bas du panneau. L’option figure aussi sur la page de sélection des espaces. Chaque personne peut posséder un espace d’essai gratuit, avec jusqu’à 10 partitions actives, 50 Mo de PDF et 20 membres, propriétaire compris. L’essai n’a pas de date d’expiration fixe.",
+        "paragraph1": "Cliquez sur le nom de l’espace actuel et sélectionnez « Créer un espace » au bas du panneau. L’option figure aussi sur la page de sélection des espaces. Chaque personne peut posséder un espace d’essai gratuit, avec jusqu’à {scores, number} partitions actives, {storageMb, number} Mo de stockage pour les partitions et pièces jointes et {members, number} membres, propriétaire compris. L’essai n’a pas de date d’expiration fixe.",
         "paragraph2": "Depuis la page d’invitation de l’espace, partagez le lien ou la carte d’invitation. Le code donne accès à l’espace, transmettez-le uniquement aux personnes concernées. Générer un nouveau code invalide l’ancien. Vous pouvez définir un nom différent dans chaque espace et le modifier dans « Mon profil → Identité dans l’espace »."
       },
       "permissions": {

@@ -49,10 +49,10 @@
     "pendingDetails": "Su questo dispositivo ci sono {pending, plural, one {# modifica da sincronizzare} other {# modifiche da sincronizzare}}, {conflicts, plural, one {# conflitto locale} other {# conflitti locali}} e {errors, plural, one {# errore di sincronizzazione} other {# errori di sincronizzazione}}{drafts, plural, =0 {} one {, oltre a # bozza di documento non salvata} other {, oltre a # bozze di documenti non salvate}}. Se continui, questi contenuti verranno eliminati definitivamente."
   },
   "create": {
-    "capacity": "Prova gratuita · 10 partiture / 50 MB / 20 membri",
+    "capacity": "Prova gratuita · {scores, number} partiture / {storageMb, number} MB / {members, number} membri",
     "name": "Nome del drive",
     "displayName": "Il tuo nome visualizzato in questo drive",
-    "ownerHint": "Diventerai proprietario del drive e potrai invitare altre persone con un codice. Il limite è di 20 membri, te compreso.",
+    "ownerHint": "Diventerai proprietario del drive e potrai invitare altre persone con un codice. Il limite è di {members, number} membri, te compreso.",
     "retention": "Un drive può essere rimosso se nessun membro vi accede online per più di 30 giorni consecutivi. Avvisiamo il proprietario via e-mail con almeno 14 giorni di anticipo. Se un membro apre il drive online durante il preavviso, la rimozione viene annullata.",
     "cancel": "Annulla",
     "back": "Torna alla scelta del drive",
@@ -61,6 +61,32 @@
     "submit": "Crea gratis",
     "terms": "Puoi possedere un solo drive. Dopo un lungo periodo di inattività potremmo rimuoverlo. Ti avviseremo via e-mail con almeno 14 giorni di anticipo.",
     "rules": "Regole d’uso e rimozione"
+  },
+  "pricing": {
+    "heading": "Confronta i piani dei drive",
+    "billing": "Tariffe annuali proposte per drive in CNY, imposte incluse.",
+    "status": "Gli abbonamenti a pagamento non sono ancora disponibili.",
+    "plan": "Piano",
+    "annualPrice": "Prezzo annuo",
+    "storage": "Spazio del drive",
+    "members": "Membri",
+    "scores": "Spartiti attivi",
+    "pdfLimit": "Per PDF",
+    "notes": "Lettura e note",
+    "offline": "Lettura offline",
+    "export": "Esportazione PDF con note",
+    "playback": "Riproduzione MusicXML",
+    "included": "Incluso",
+    "scoresWithinStorage": "Entro lo spazio",
+    "limitsNote": "Il proprietario conta come membro. Ogni PDF di uno spartito può contenere fino a {pages, number} pagine.",
+    "create": "Crea un drive di prova gratuito",
+    "freeRules": "Regole della prova gratuita",
+    "freeDetails": "Ogni utente verificato può possedere un drive di prova gratuito, in base ai posti disponibili. Non c’è una scadenza fissa. I drive esistenti mantengono i rispettivi limiti.",
+    "policies": "Tariffe e condizioni",
+    "home": "Torna alla pagina iniziale",
+    "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "Il contenuto è stato eliminato definitivamente, ma non è stato possibile aggiornare l’elenco. Chiudi la finestra e ricarica l’elenco. Non serve ripetere l’eliminazione.",
@@ -371,7 +397,7 @@
       "intro": "Ogni membro riceve i permessi necessari per le sue attività. Il proprietario gestisce la proprietà e l’assegnazione dei permessi.",
       "create": {
         "title": "Crea e invita",
-        "paragraph1": "Tocca il nome del drive corrente e scegli «Crea drive» in fondo al pannello. Puoi farlo anche dalla schermata di scelta dei drive. Ogni persona può possedere un drive di prova gratuito con 10 spartiti attivi, 50 MB per i PDF e 20 membri incluso il proprietario. La prova non ha una scadenza fissa.",
+        "paragraph1": "Tocca il nome del drive corrente e scegli «Crea drive» in fondo al pannello. Puoi farlo anche dalla schermata di scelta dei drive. Ogni persona può possedere un drive di prova gratuito con {scores, number} spartiti attivi, {storageMb, number} MB per spartiti e allegati e {members, number} membri incluso il proprietario. La prova non ha una scadenza fissa.",
         "paragraph2": "Dalla funzione di invito del drive puoi condividere un link o una scheda di invito. Il codice concede l’accesso: invialo solo a chi ne ha bisogno. Generando un nuovo codice, quello precedente smette di funzionare. Puoi usare un nome diverso in ogni drive. Modificalo dalla sezione dedicata all’identità nel drive."
       },
       "permissions": {

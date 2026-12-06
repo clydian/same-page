@@ -49,10 +49,10 @@
     "pendingDetails": "Auf diesem Gerät gibt es {pending, plural, one {# ausstehende Änderung} other {# ausstehende Änderungen}}, {conflicts, plural, one {# lokalen Konflikt} other {# lokale Konflikte}} und {errors, plural, one {# Synchronisierungsfehler} other {# Synchronisierungsfehler}}{drafts, plural, =0 {} one { sowie # ungespeicherten Dokumententwurf} other { sowie # ungespeicherte Dokumententwürfe}}. Wenn du fortfährst, werden diese Inhalte dauerhaft verworfen."
   },
   "create": {
-    "capacity": "Kostenlos testen · 10 Partituren / 50 MB / 20 Mitglieder",
+    "capacity": "Kostenlos testen · {scores, number} Partituren / {storageMb, number} MB / {members, number} Mitglieder",
     "name": "Name der Ablage",
     "displayName": "Dein Anzeigename in dieser Ablage",
-    "ownerHint": "Du wirst Eigentümer der Ablage und kannst andere mit einem Einladungscode einladen. Die Ablage kann bis zu 20 Mitglieder einschließlich dir haben.",
+    "ownerHint": "Du wirst Eigentümer der Ablage und kannst andere mit einem Einladungscode einladen. Die Ablage kann bis zu {members, number} Mitglieder einschließlich dir haben.",
     "retention": "Eine Ablage kann entfernt werden, wenn länger als 30 Tage in Folge kein Mitglied online darauf zugreift. Wir benachrichtigen den Eigentümer mindestens 14 Tage vorher per E-Mail. Öffnet ein Mitglied die Ablage während dieser Frist online, wird die Entfernung storniert.",
     "cancel": "Abbrechen",
     "back": "Zur Ablagenauswahl zurück",
@@ -61,6 +61,32 @@
     "submit": "Kostenlos erstellen",
     "terms": "Du kannst eine Ablage besitzen. Bei längerer Inaktivität kann sie entfernt werden. Wir informieren dich mindestens 14 Tage vorher per E-Mail.",
     "rules": "Nutzungs- und Löschregeln"
+  },
+  "pricing": {
+    "heading": "Ablagetarife vergleichen",
+    "billing": "Vorgeschlagene Jahrespreise pro Ablage in CNY, inklusive Steuern.",
+    "status": "Kostenpflichtige Abos sind noch nicht verfügbar.",
+    "plan": "Tarif",
+    "annualPrice": "Jahrespreis",
+    "storage": "Speicherplatz",
+    "members": "Mitglieder",
+    "scores": "Aktuelle Partituren",
+    "pdfLimit": "Pro PDF",
+    "notes": "Lesen und Notizen",
+    "offline": "Offline lesen",
+    "export": "PDF-Export mit Notizen",
+    "playback": "MusicXML-Wiedergabe",
+    "included": "Enthalten",
+    "scoresWithinStorage": "Nach Speicher",
+    "limitsNote": "Der Eigentümer zählt mit. Pro Partitur-PDF sind bis zu {pages, number} Seiten möglich.",
+    "create": "Kostenlose Testablage erstellen",
+    "freeRules": "Regeln für die Testablage",
+    "freeDetails": "Verifizierte Nutzer können je eine kostenlose Testablage besitzen, sofern Plätze verfügbar sind. Es gibt kein festes Ablaufdatum. Für bestehende Ablagen gelten die jeweiligen Limits.",
+    "policies": "Preise und Richtlinien",
+    "home": "Zurück zur Produktstartseite",
+    "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "Der Inhalt wurde endgültig gelöscht, aber die Liste konnte nicht aktualisiert werden. Schließe diesen Dialog und lade die Liste neu. Du musst nichts erneut löschen.",
@@ -371,7 +397,7 @@
       "intro": "Mitglieder erhalten die benötigten Berechtigungen. Der Eigentümer verwaltet die Ablage und delegiert Berechtigungen.",
       "create": {
         "title": "Erstellen und einladen",
-        "paragraph1": "Wähle den Namen der aktuellen Ablage und unten „Ablage erstellen“ oder öffne die Ablagenauswahl. Du kannst eine kostenlose Testablage mit bis zu 10 Partituren, 50 MB PDF-Speicher und 20 Mitgliedern einschließlich des Eigentümers besitzen. Sie hat kein festes Ablaufdatum.",
+        "paragraph1": "Wähle den Namen der aktuellen Ablage und unten „Ablage erstellen“ oder öffne die Ablagenauswahl. Du kannst eine kostenlose Testablage mit bis zu {scores, number} Partituren, {storageMb, number} MB Speicher für Partituren und Anhänge und {members, number} Mitgliedern einschließlich des Eigentümers besitzen. Sie hat kein festes Ablaufdatum.",
         "paragraph2": "Teile den Einladungslink oder die Einladungskarte über die Ablage. Gib den Einladungscode nur an Personen weiter, die Zugriff benötigen. Ein erneuerter Code macht den alten ungültig. Den Anzeigenamen legst du für jede Ablage separat in deinem Profil fest."
       },
       "permissions": {

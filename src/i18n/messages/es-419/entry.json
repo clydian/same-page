@@ -49,10 +49,10 @@
     "pendingDetails": "En este dispositivo hay {pending, plural, one {# cambio pendiente de sincronizar} other {# cambios pendientes de sincronizar}}, {conflicts, plural, one {# conflicto local} other {# conflictos locales}} y {errors, plural, one {# error de sincronización} other {# errores de sincronización}}{drafts, plural, =0 {} one {, además de # borrador de documento sin guardar} other {, además de # borradores de documentos sin guardar}}. Si continúas, este contenido se descartará de forma permanente."
   },
   "create": {
-    "capacity": "Prueba gratuita · 10 partituras / 50 MB / 20 miembros",
+    "capacity": "Prueba gratuita · {scores, number} partituras / {storageMb, number} MB / {members, number} miembros",
     "name": "Nombre de la unidad",
     "displayName": "Tu nombre visible en esta unidad",
-    "ownerHint": "Serás propietario de la unidad y podrás invitar a otras personas con un código. El límite es de 20 miembros, incluyéndote.",
+    "ownerHint": "Serás propietario de la unidad y podrás invitar a otras personas con un código. El límite es de {members, number} miembros, incluyéndote.",
     "retention": "Podemos eliminar una unidad si ningún miembro accede en línea durante más de 30 días consecutivos. Avisamos al propietario por correo con al menos 14 días de antelación. Si algún miembro abre la unidad en línea durante el plazo del aviso, se cancela la eliminación.",
     "cancel": "Cancelar",
     "back": "Volver a elegir unidad",
@@ -61,6 +61,32 @@
     "submit": "Crear gratis",
     "terms": "Puedes poseer una unidad. Podríamos eliminarla tras un periodo prolongado de inactividad y te avisaríamos por correo con al menos 14 días de antelación.",
     "rules": "Reglas de uso y eliminación"
+  },
+  "pricing": {
+    "heading": "Compara los planes de unidad",
+    "billing": "Precios anuales propuestos por unidad en CNY, con impuestos incluidos.",
+    "status": "Las suscripciones de pago aún no están disponibles.",
+    "plan": "Plan",
+    "annualPrice": "Precio anual",
+    "storage": "Almacenamiento",
+    "members": "Miembros",
+    "scores": "Partituras vigentes",
+    "pdfLimit": "Por PDF",
+    "notes": "Lectura y notas",
+    "offline": "Lectura sin conexión",
+    "export": "Exportar PDF con notas",
+    "playback": "Reproducción de MusicXML",
+    "included": "Incluido",
+    "scoresWithinStorage": "Según espacio",
+    "limitsNote": "El límite de miembros incluye al propietario. Cada PDF de partitura admite hasta {pages, number} páginas.",
+    "create": "Crear una unidad de prueba gratuita",
+    "freeRules": "Condiciones de la prueba gratuita",
+    "freeDetails": "Las personas verificadas pueden tener una unidad de prueba, según la disponibilidad de cupos. No hay fecha fija de vencimiento. Las unidades existentes conservan sus propios límites.",
+    "policies": "Precios y políticas",
+    "home": "Volver a la página de inicio",
+    "megabytes": "{amount, number} MB",
+    "gigabytes": "{amount, number} GB",
+    "count": "{amount, number}"
   },
   "purge": {
     "refreshFailed": "El contenido se eliminó de forma permanente, pero la lista no se pudo actualizar. Cierra esta ventana y vuelve a cargar la lista. No hace falta repetir la eliminación.",
@@ -371,7 +397,7 @@
       "intro": "Los miembros reciben los permisos que necesitan. El propietario gestiona la titularidad y la delegación de permisos.",
       "create": {
         "title": "Crear e invitar",
-        "paragraph1": "Selecciona el nombre de la unidad y elige «Crear una unidad», o usa la página de selección. Puedes poseer una unidad de prueba gratuita con 10 partituras, 50 MB de PDF y 20 miembros contando al propietario. No hay fecha fija de vencimiento.",
+        "paragraph1": "Selecciona el nombre de la unidad y elige «Crear una unidad», o usa la página de selección. Puedes poseer una unidad de prueba gratuita con {scores, number} partituras, {storageMb, number} MB para partituras y archivos adjuntos y {members, number} miembros contando al propietario. No hay fecha fija de vencimiento.",
         "paragraph2": "Comparte el enlace o la tarjeta de invitación desde la unidad. Entrega el código solo a quienes necesiten acceso. Al cambiarlo, el anterior queda inválido. Configura por separado tu nombre visible en cada unidad desde tu perfil."
       },
       "permissions": {

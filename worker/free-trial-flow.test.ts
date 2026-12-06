@@ -58,7 +58,7 @@ it("creates a verified invite-only trial with owner/default layers and rejects d
   const results = await Promise.all([1,2].map(() => call("/choirs", json(cookie, { name: "试用", displayName: "指挥" }))));
   expect(results.map(r => r.status).sort()).toEqual([201,409]);
   const drive = await env.DB.prepare("SELECT * FROM choirs").first();
-  expect(drive).toMatchObject({ plan: "free", score_limit: 10, member_limit: 20, storage_limit_bytes: 52_428_800, guest_admission_mode: "invite", is_preview_entry: 0 });
+  expect(drive).toMatchObject({ plan: "free", score_limit: 10, member_limit: 5, storage_limit_bytes: 52_428_800, guest_admission_mode: "invite", is_preview_entry: 0 });
   expect((await env.DB.prepare("SELECT count(*) AS n FROM choir_shared_layer_settings").first())?.n).toBe(5);
   expect((await env.DB.prepare("SELECT count(*) AS n FROM memberships").first())?.n).toBe(1);
 });
@@ -137,14 +137,19 @@ it("rejects unverified creation and stale identity headers without consuming a s
   expect(await (await call("/choirs",init)).json()).toEqual({error:"identity_changed"});
   expect((await env.DB.prepare("SELECT count(*) AS n FROM choirs").first())?.n).toBe(0);
 });
-it("only admits one concurrent join into the last member slot", async () => {
-  const a=await identity();const b=await identity();const c=await identity();
-  const drive=await trial(a.cookie);
-  await env.DB.prepare("UPDATE choirs SET member_limit = 2 WHERE id = ?").bind(drive).run();
-  const {joinCode}=await (await call(`/choirs/${drive}/join-code`,{headers:{cookie:a.cookie}})).json() as {joinCode:string};
-  const responses=await Promise.all([b,c].map(user=>call("/choirs/join",json(user.cookie,{admission:"invite",joinCode,displayName:"成员"}))));
-  expect(responses.map(r=>r.status).sort()).toEqual([201,409]);
-  expect((await env.DB.prepare("SELECT count(*) AS n FROM memberships WHERE choir_id = ? AND status = 'active'").bind(drive).first())?.n).toBe(2);
+it("only admits one concurrent join into the fifth and last new free drive member slot", async () => {
+  const driveOwner = await identity();
+  const drive = await trial(driveOwner.cookie);
+  const { joinCode } = await (await call(`/choirs/${drive}/join-code`, { headers: { cookie: driveOwner.cookie } })).json() as { joinCode: string };
+  const join = (cookie: string) => call("/choirs/join", json(cookie, { admission: "invite", joinCode, displayName: "成员" }));
+  for (const member of [await identity(), await identity(), await identity()]) {
+    expect((await join(member.cookie)).status).toBe(201);
+  }
+  const b = await identity();
+  const c = await identity();
+  const responses = await Promise.all([join(b.cookie), join(c.cookie)]);
+  expect(responses.map(response => response.status).sort()).toEqual([201, 409]);
+  expect((await env.DB.prepare("SELECT count(*) AS n FROM memberships WHERE choir_id = ? AND status = 'active'").bind(drive).first())?.n).toBe(5);
 });
 it("keeps purged historical PDF inaccessible to reads and publication while preserving current notes", async () => {
   const a=await identity();const drive=await trial(a.cookie);const score=await upload(drive,1);

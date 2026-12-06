@@ -1,6 +1,7 @@
 import { hashJoinCode, generateJoinCode } from "../security/join-code";
 import { encryptJoinCode } from "../security/join-code-storage";
 import { defaultSharedLayers } from "../../src/shared/annotations";
+import { FREE_TRIAL_DRIVE_LIMITS } from "../../src/shared/free-trial-drive";
 
 export const DEFAULT_CHOIR_NAME = "小红花云盘";
 export const CHOIR_STORAGE_LIMIT_BYTES = 1_073_741_824;
@@ -49,10 +50,10 @@ export async function provisionChoir(options: {
         options.isPreviewEntry ? 1 : 0,
         joinCodeHash,
         joinCodeCiphertext,
-        options.freeTrial ? 52_428_800 : CHOIR_STORAGE_LIMIT_BYTES,
+        options.freeTrial ? FREE_TRIAL_DRIVE_LIMITS.storageMb * 1024 ** 2 : CHOIR_STORAGE_LIMIT_BYTES,
         options.freeTrial ? "free" : "configured",
-        options.freeTrial ? 10 : null,
-        options.freeTrial ? 20 : null,
+        options.freeTrial ? FREE_TRIAL_DRIVE_LIMITS.scores : null,
+        options.freeTrial ? FREE_TRIAL_DRIVE_LIMITS.members : null,
       ),
     options.binding
       .prepare(
