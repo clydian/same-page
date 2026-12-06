@@ -38,13 +38,16 @@ it("keeps Go open as Paddle requotes the billing country and closes a ready chec
   fireEvent.click(screen.getByRole("button", { name: /订阅 Go.*99.*19/ }));
   await waitFor(() => expect(sdk.open).toHaveBeenCalledOnce());
   const callback = update.mock.calls[0][0].eventCallback;
-  const event = (country: string, currency: string, subtotal: number, status = "ready", id = transactionId) => ({ data: {
-    transaction_id: id, status, currency_code: currency,
-    customer: { address: { country_code: country } }, totals: { subtotal, total: 0 },
-  } });
+  const event = (country: string, currency: string, subtotal: number, status = "ready", id = transactionId) => ({
+    name: "checkout.customer.updated", data: {
+      transaction_id: id, status, currency_code: currency,
+      customer: { address: { country_code: country } }, totals: { subtotal, total: 0 },
+    },
+  });
   act(() => {
     callback(event("CN", "USD", 19, "draft"));
     callback(event("CN", "USD", 19, "ready", `txn_${"b".repeat(26)}`));
+    callback({ ...event("CN", "USD", 19), name: "checkout.closed" });
     callback(event("CN", "CNY", 99));
     callback(event("US", "USD", 19));
   });

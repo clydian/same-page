@@ -38,7 +38,10 @@ export function PricingDocument() {
 
     <div className="pricing-comparison">
       <table aria-labelledby="plan-comparison" aria-describedby="pricing-status" className="pricing-table">
-        <colgroup><col className="pricing-label-column" /><col span={plans.length} /></colgroup>
+        <colgroup>
+          <col className="pricing-label-column" />
+          {plans.map(plan => <col key={plan.id} className={plan.id === "go" ? "pricing-go-column" : undefined} />)}
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">{t("pricing.plan")}</th>

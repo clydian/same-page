@@ -69,7 +69,9 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         if (current()) {
           const offer = billing.offers.find(offer => offer.plan === action.plan);
           if (offer?.pricingModel === goRegionalPricing.model) {
-            paddle.Update({ eventCallback: ({ data }) => {
+            paddle.Update({ eventCallback: ({ name, data }) => {
+              if (name !== "checkout.loaded" && name !== "checkout.updated" &&
+                name !== "checkout.customer.created" && name !== "checkout.customer.updated") return;
               const country = data?.customer?.address?.country_code;
               if (data?.transaction_id !== transactionId || data.status !== "ready" || !country) return;
               const expected = country === goRegionalPricing.china.country ? goRegionalPricing.china : goRegionalPricing.base;
