@@ -2,6 +2,7 @@ import { validateMusicXmlSource } from "@same-page/player/format";
 import { attachmentFormat, attachmentSchema, type ScoreAttachment } from "../../src/shared/attachments";
 import type { Env } from "../env";
 import { operationPredicate } from "../permissions/access";
+import { prepareObjectDeletionRetry } from "../storage/object-deletion-queue";
 import { putFixedLengthObject } from "../storage/put-fixed-length-object";
 
 export class AttachmentError extends Error {
@@ -119,11 +120,7 @@ export async function saveAttachmentFile(options: {
     if (reserved) {
       // Deleting the reservation durably queues R2 cleanup and releases quota.
       await env.DB.batch([
-        // Refresh the queue identity: an in-flight cleanup may have deleted
-        // before this late PUT and must not acknowledge this newer request.
-        env.DB.prepare(`INSERT INTO score_object_deletions (id, object_key, platform_bytes) VALUES (?, ?, ?)
-          ON CONFLICT(object_key) DO UPDATE SET id = excluded.id, platform_bytes = MAX(platform_bytes, excluded.platform_bytes)`)
-          .bind(crypto.randomUUID(), objectKey, platformBytes),
+        prepareObjectDeletionRetry(env.DB, objectKey, platformBytes),
         env.DB.prepare("DELETE FROM score_attachment_files WHERE id = ? AND NOT EXISTS (SELECT 1 FROM score_attachments WHERE current_file_id = ?)").bind(fileId, fileId),
         ...(creating ? [env.DB.prepare("DELETE FROM score_attachments WHERE id = ? AND current_file_id IS NULL").bind(attachmentId)] : []),
       ]).catch(() => undefined);
