@@ -178,8 +178,11 @@
 .create-drive-rules summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
 .create-drive-dialog .create-drive-rules p { margin: 8px 0; }
 
-.score-file-group[data-returned-score] { outline: 1px solid var(--ui-line, #bdd0c4); outline-offset: -1px; }
-@media (prefers-reduced-motion: no-preference) {
-  .score-file-group[data-returned-score] { animation: returned-score 1200ms ease-out; }
+.score-file-group[data-returned-score] { animation: returned-score 1200ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .score-file-group[data-returned-score] { animation-duration: 0s; }
 }
-@keyframes returned-score { from { background: var(--brand-soft); } to { background: transparent; } }
+@keyframes returned-score {
+  from { background: var(--brand-soft); outline: 1px solid var(--ui-line, #bdd0c4); outline-offset: -1px; }
+  to { background: transparent; outline: 1px solid transparent; outline-offset: -1px; }
+}

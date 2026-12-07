@@ -7,6 +7,7 @@ import path from "node:path";
 import { chromium, webkit, expect, request } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 import { withBrowserEvidence } from "./browser-evidence.mjs";
+import { expectSampleScoreContent } from "./pdf-content.mjs";
 
 // CDP drives real Chromium touch input. Synthetic WebKit pointer dispatch
 // duplicates component tests and cannot prove native iPhone long-press behavior.
@@ -184,6 +185,29 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await expect(menu).toBeFocused();
       await file.tap();
       await expect(page).toHaveURL(new RegExp(`${scorePath}$`));
+      await expectSampleScoreContent(page);
+      const viewport = page.locator(".page-reader__viewport");
+      const box = await viewport.boundingBox();
+      assert.ok(box);
+      const start = { x: box.x + box.width / 2, y: box.y + box.height / 3 };
+      const swipe = await context.newCDPSession(page);
+      try {
+        await swipe.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+        for (let step = 1; step <= 8; step++) {
+          await swipe.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: start.x, y: start.y + step * 26 }] });
+        }
+        await expect(viewport).toHaveAttribute("data-dismiss-label", /松开/);
+        await swipe.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally { await swipe.detach(); }
+      await expect(page).toHaveURL(library);
+      const row = page.locator(".score-file-group").filter({ has: file });
+      await expect(row).toHaveCSS("animation-name", "returned-score");
+      await row.evaluate(async node => {
+        await Promise.all(node.getAnimations().map(animation => animation.finished));
+      });
+      await expect(row).toHaveCSS("outline-style", "none");
+      await expect(row).not.toHaveAttribute("data-returned-score");
+      await expect(file.locator(".file-row__name")).toHaveCSS("text-decoration-line", "none");
     });
     await scenario(t, fixture, engine, browserType, "native-modifier-navigation", async ({ page, context, library, scorePath, file }) => {
       // Prove native modifier activation and its target; PDF engine readiness

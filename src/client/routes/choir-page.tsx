@@ -341,7 +341,12 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                 const presentation = attachments.forScore(score);
                 const name = scoreDisplayName(score.fileName);
                 return (
-                <article className="score-file-group" data-returned-score={openedScoreId === score.id || undefined} key={score.id}>
+                <article className="score-file-group" data-returned-score={openedScoreId === score.id || undefined} key={score.id}
+                  onAnimationEnd={event => {
+                    if (event.target === event.currentTarget && event.animationName === "returned-score") {
+                      setOpenedScoreId(current => current === score.id ? null : current);
+                    }
+                  }}>
                 <ScoreFileRow score={score} sessionId={identity.authenticatedSessionId} explainUnavailable={false}
                   experience={choir.isPreviewEntry === true} label={name} description={t("choirFileSize", { fileSize: formatFileSize(score.currentVersion.sizeBytes) })}
                   userId={userId} choirId={choirId} scoreId={score.id} local={localFilesOnly} hasGeneratedXml={presentation.hasGeneratedXml}
