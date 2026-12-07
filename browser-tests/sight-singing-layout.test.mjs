@@ -203,6 +203,11 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal((await score.boundingBox()).height, tallScore);
 
   const run = page.locator('.challenge-run');
+  await page.getByRole('button', { name: '练习设置' }).click();
+  const settings = page.getByRole('dialog', { name: '练习设置' });
+  await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
+  await settings.getByRole('combobox', { name: '人声对齐' }).selectOption('fixed');
+  await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(start).toBeEnabled();
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
   const marks = score.locator('[data-challenge-feedback]');
@@ -243,7 +248,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   const slider = page.getByRole('slider', { name: '人声对齐' });
   await expect(slider).toHaveValue('0');
   await expect(slider).toHaveAttribute('aria-valuetext', '不补偿 · 0 毫秒');
-  await page.getByRole('button', { name: '减少 10 毫秒' }).click();
+  await page.getByRole('button', { name: '增加 10 毫秒' }).click();
   await expect(slider).toHaveAttribute('aria-valuetext', '人声延后 10 毫秒');
   const measure = async index => {
     await page.getByRole('button', { name: '自动测量' }).click();
@@ -253,7 +258,7 @@ test('sight singing preserves its layout preferences and clears a completed take
     const tone = calibrationTone(rate);
     for (const time of calibrationTimes) loopback.set(tone, Math.round((time + .2) * rate));
     await page.evaluate(({ samples, index }) => window.sightSingingCalibrations[index].send(samples), { samples: Array.from(loopback), index });
-    await expect(slider).toHaveValue('200');
+    await expect(slider).toHaveValue('-200');
   };
   await measure(0);
   await expect(slider).toHaveAttribute('aria-valuetext', '人声提前 200 毫秒');
@@ -274,7 +279,9 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(zoom).toBeVisible();
   await listen.click();
   await expect(run).toHaveAttribute('data-replaying', 'true');
-  await expect(slider).toBeDisabled();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('button', { name: '完成', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '停止回听', exact: true }).click();
   await panel.getByRole('button', { name: '取消' }).click();
   await expect(align).toBeFocused();
   await expect(rating).toHaveText(initialRating);
@@ -292,9 +299,10 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(listen).toBeEnabled();
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
   await page.getByRole('button', { name: '练习设置' }).click();
-  const settings = page.getByRole('dialog', { name: '练习设置' });
   await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
-  await expect(settings.getByRole('slider', { name: '人声对齐' })).toHaveValue('200');
+  const preset = settings.getByRole('slider', { name: '人声对齐' });
+  await expect(preset).toHaveValue('0');
+  await preset.fill('200');
   if (evidence) await page.screenshot({ path: join(evidence, 'settings.png') });
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(align).toHaveAccessibleDescription('人声提前 200 毫秒');

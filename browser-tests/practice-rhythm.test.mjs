@@ -218,8 +218,10 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
 
   await retry.click();
   await run.getByRole('button', { name: 'Decrease speed' }).click();
-  await doTake();
+  await doTake(Array(8).fill(0));
   await expect(auto).toBeVisible();
   await expect(headline).toContainText('8 of 8 on time');
+  await adjust.click();
+  await expect(shift).toHaveValue('80');
   assert.equal(writes.length, 3);
 });

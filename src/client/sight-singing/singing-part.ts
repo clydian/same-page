@@ -1,5 +1,5 @@
 import type { Melody, MelodyVoice, PlaybackNote } from './melody';
-import { assessNotes, sightSingingExtraBadge, sungRests, takeScore, type PitchFrame } from './pitch-feedback';
+import { assessNotes, measureTakeScore, sightSingingExtraBadge, sungRests, takeScore, type PitchFrame } from './pitch-feedback';
 
 export type SingingLine = { voice: MelodyVoice; melody: Melody };
 export type SingingPart = {
@@ -24,26 +24,36 @@ export function selectSingingPart(parts: SingingPart[], choice: string) {
 
 type ReviewLine = SingingLine & { answer: PlaybackNote[] };
 
-export function reviewSingingPart(lines: readonly [ReviewLine, ...ReviewLine[]], rawFrames: PitchFrame[], shift: number) {
+export function scoreSingingPart(lines: readonly [ReviewLine, ...ReviewLine[]], frames: PitchFrame[], shift: number, sampleStep?: number) {
   const { leadIn, duration } = lines[0].melody;
-  const frames = rawFrames.flatMap(({ time, midi }) => {
-    const aligned = time - shift;
-    return aligned >= leadIn && aligned <= duration ? [{ time: aligned, midi }] : [];
-  });
   const compareLines = lines.length > 1;
   const candidates = lines.map(line => {
     const { notes } = line.melody;
-    const review = assessNotes(notes.filter(note => note.start >= leadIn), frames, compareLines);
+    const review = assessNotes(notes.filter(note => note.start >= leadIn), frames, compareLines, sampleStep, shift);
     // Playback includes ornaments omitted from pitch scoring. Keep them out of the gaps.
     const sounded = compareLines ? [...notes, ...line.answer].sort((a, b) => a.start - b.start) : notes;
-    const extra = compareLines ? sungRests(sounded, frames, leadIn, duration) : 0;
-    const score = takeScore(review, extra, compareLines && frames.length > 0);
+    const extra = compareLines ? sungRests(sounded, frames, leadIn, duration, shift) : 0;
+    const scoreTake = sampleStep === undefined ? takeScore : measureTakeScore;
+    const score = scoreTake(review, extra, sampleStep !== undefined || compareLines && frames.length > 0);
     return { line, review, score };
   });
   // Stable source order breaks exact ties after score, completeness, register and matched notes.
   candidates.sort((a, b) => (b.score.percent ?? -1) - (a.score.percent ?? -1) ||
     Number(b.score.perfect) - Number(a.score.perfect) ||
     Number(b.score.writtenOctave) - Number(a.score.writtenOctave) || b.score.matched - a.score.matched);
-  const { line, review, score } = candidates[0];
+  return candidates[0];
+}
+
+export function reviewSingingPart(lines: Parameters<typeof scoreSingingPart>[0], rawFrames: PitchFrame[], shift: number, sampleStep?: number) {
+  const { leadIn, duration } = lines[0].melody;
+  const frames: PitchFrame[] = [];
+  for (const { time, midi } of rawFrames) {
+    const aligned = time - shift;
+    if (aligned > duration) break;
+    if (aligned >= leadIn) frames.push({ time: aligned, midi });
+  }
+  const { line, review, score: measured } = sampleStep === undefined ? scoreSingingPart(lines, frames, 0) :
+    scoreSingingPart(lines, rawFrames, shift, sampleStep);
+  const score = { ...measured, percent: measured.percent === null ? null : Math.round(measured.percent * 100) / 100 };
   return { line, frames, review, score, badge: sightSingingExtraBadge(review, score) };
 }

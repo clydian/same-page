@@ -38,11 +38,11 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
         this.capturePort = port1;
         const { chunkFrames, durationFrames, recordFrom } = options.processorOptions;
         let phase = 0, offset = 0;
-        window.sendTakeThrough = (until, done = false) => {
+        window.sendTakeThrough = (until, done = false, lag = 0) => {
           const limit = done ? durationFrames - recordFrom : Math.round(until * audio.sampleRate - recordFrom);
           while (offset < limit) {
             const samples = Float32Array.from({ length: Math.min(chunkFrames, limit - offset) }, (_, index) => {
-              const time = (offset + index + recordFrom) / audio.sampleRate;
+              const time = (offset + index + recordFrom) / audio.sampleRate - lag;
               const midi = time < .25 ? 64 : time < .5 ? 66 : time < .75 ? 67 : time < 1 ? 64
                 : time < 2.5 ? 64 : time < 3 ? 66 : time < 3.5 ? 67 : 69;
               phase += 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / audio.sampleRate;
@@ -87,6 +87,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect.poll(solfege).toBe('La');
   await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
 
   const sheet = page.locator('.challenge-notation-sheet');
   const selectedNote = (bar, beat) => sheet.locator(`.challenge-notation-note[data-track="0"][data-bar="${bar}"][data-beat-index="${beat}"]`);
@@ -109,4 +110,51 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await page.getByRole('combobox', { name: '谱面范围' }).selectOption('full');
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"]').first()).toBeAttached();
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"][aria-description]')).toHaveCount(0);
+
+  const audio = run.locator('audio');
+  const listen = run.getByRole('button', { name: '回听', exact: true });
+  const retry = run.getByRole('button', { name: '再试一次', exact: true });
+  const adjust = run.getByRole('button', { name: '有延迟？', exact: true });
+  // Switch back to the opening measure while the last measure is playing.
+  await selectedNote(0, 0).press('Enter');
+  await expect(audio).toHaveAttribute('src', /#t=0\.000000,2\.000000$/);
+  await expect(run.getByRole('button', { name: '停止回听', exact: true })).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  await expect(adjust).toHaveCount(0);
+  if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
+  await expect(listen).toBeVisible({ timeout: 2800 });
+  assert.ok(await audio.evaluate(player => player.paused && Math.abs(player.currentTime - 2) < .08));
+  await listen.click();
+  await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
+  assert.ok(await audio.evaluate(player => player.currentTime < 1));
+  await run.getByRole('button', { name: '停止回听', exact: true }).click();
+
+  await adjust.click();
+  await run.getByRole('slider', { name: '人声对齐' }).fill('400');
+  await run.getByRole('button', { name: '完成', exact: true }).click();
+  await expect(adjust).toHaveAccessibleDescription('人声延后 400 毫秒');
+  await retry.click();
+  const finishCapture = async () => {
+    await page.evaluate(() => { delete window.sendTakeThrough; });
+    await run.getByRole('button', { name: '开始唱', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => typeof window.sendTakeThrough)).toBe('function');
+    await page.evaluate(() => window.sendTakeThrough(0, true, .23));
+  };
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      if (!Array.isArray(args[0])) return post.apply(this, args);
+      Worker.prototype.postMessage = post;
+      window.deliverLateAlignment = () => this.onmessage(new MessageEvent('message', { data: null }));
+    };
+  });
+  await finishCapture();
+  await expect(run).toHaveAttribute('data-phase', 'align');
+  await run.getByRole('button', { name: '停止', exact: true }).click();
+  await page.evaluate(() => window.deliverLateAlignment());
+  await expect(run).toHaveAttribute('data-phase', 'idle');
+
+  await finishCapture();
+  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
+  await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
 });

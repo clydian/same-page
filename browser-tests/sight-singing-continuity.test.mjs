@@ -113,6 +113,8 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await context.setOffline(false);
   await failedSession;
   await expect(run).toHaveAttribute("data-phase", "result");
+  const stopReplay = page.getByRole("button", { name: "停止回听", exact: true });
+  if (await stopReplay.isVisible()) await stopReplay.click();
   await page.getByRole("button", { name: "再试一次", exact: true }).click();
   await expect(run).toHaveAttribute("data-phase", "idle");
   await page.getByRole("button", { name: "编辑题目", exact: true }).click();

@@ -9,8 +9,8 @@ import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 type TrackProps = { review: RhythmReview; timeline: RhythmTimeline; speed: number };
 const scoreRow = 22, tapRow = 66, trackHeight = 88;
 
-const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect }: TrackProps & {
-  start: number; end: number; selected: string; onSelect: (key: string) => void;
+const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, playing }: TrackProps & {
+  start: number; end: number; selected: string; onSelect: (key: string) => void; playing: boolean;
 }) {
   const t = useMessages('practice');
   const bounds = useMemo(() => ({ start, end }), [start, end]);
@@ -28,7 +28,7 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
       const lanePoints = lane === 'score' ? review.targets : review.taps;
       return lanePoints.map(({ key, time, status }, index) => {
         return <button className="rhythm-track-point" type="button" key={`${lane}:${index}`} data-lane={lane} data-point-index={index}
-          data-status={status} aria-pressed={selected === key}
+          data-status={status} aria-pressed={selected === key} disabled={playing}
           aria-label={t('rhythm.trackPoint', { lane: label, number: index + 1, detail: t(`rhythm.${status}`) })}
           style={{ left: x(time), top: lane === 'score' ? scoreRow : tapRow }}
           onClick={event => {
@@ -47,9 +47,10 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, playing, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
+  playing: boolean;
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
   visitLabel: (visit: number) => string;
@@ -79,7 +80,7 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
       <div ref={viewport} className="rhythm-track-viewport" role="region" tabIndex={0} aria-label={t('rhythm.track')}>
         <div className="rhythm-track-strip" style={trackStripStyle({ start, end })}>
           <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }}>
-            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} />
+            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} playing={playing} />
             {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${trackPosition(playbackTime, { start, end }) * 100}%` }} />}
           </div>
         </div>

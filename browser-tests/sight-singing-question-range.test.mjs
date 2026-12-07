@@ -262,6 +262,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await firstTarget.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-replaying', 'true');
+  await page.getByRole('button', { name: '停止回听', exact: true }).click();
   await page.getByRole('button', { name: '再试一次', exact: true }).click();
   await expect(page.locator('.challenge-note-detail')).toHaveCount(0);
   const contextResponse = await contextResult;
