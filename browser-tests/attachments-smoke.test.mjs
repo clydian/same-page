@@ -42,6 +42,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "关闭", exact: true }).click();
     const scoreAttachments = page.getByRole("button", { name: /^本地链路测试：\d+ 个附件$/ });
     const secondAttachments = page.getByRole("button", { name: "另一份乐谱：1 个附件", exact: true });
+    const uploadPdf = page.getByRole("button", { name: "上传 PDF", exact: true, includeHidden: true });
     await expect(scoreAttachments).toBeVisible();
     await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toHaveCount(0);
     await scoreAttachments.click();
@@ -77,6 +78,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await expect(scoreAttachments).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toHaveCount(0);
     await scoreAttachments.click();
+    // Cached attachment rows can appear before the drive confirms online access.
+    await expect(uploadPdf).toBeEnabled();
     await page.getByRole("button", { name: "排练笔记.md", exact: true }).click();
     const editor = page.locator('[contenteditable="true"]');
     const save = page.getByRole("button", { name: "保存", exact: true });
@@ -137,7 +140,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     assert.equal(await (await context.request.get(`${api}/scores/${fixture.scoreId}/attachments/${original.id}/file`)).text(), "结尾渐弱，听指挥收音。");
 
     // The cached attachment can appear before the drive confirms write access.
-    await expect(page.getByRole("button", { name: "上传 PDF", exact: true, includeHidden: true })).toBeEnabled();
+    await expect(uploadPdf).toBeEnabled();
     await addAttachment("PDF");
     await expect(page.getByLabel("选择附件文件")).toHaveAttribute("accept", ".pdf");
     await page.getByLabel("选择附件文件").setInputFiles({ name: "歌词译文.pdf", mimeType: "application/pdf", buffer: fixture.pdf });
