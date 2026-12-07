@@ -2,6 +2,10 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
 .pitch-monitor-page {
   --pitch-monitor-background: var(--pitch-plot-background, var(--surface));
   --pitch-monitor-ink: var(--pitch-plot-ink, var(--ink));
+  --pitch-monitor-beat-ink: color-mix(in srgb, var(--pitch-monitor-ink) 14%, var(--pitch-monitor-background));
+  --pitch-monitor-trace: var(--pitch-plot-trace, var(--brand));
+  --pitch-monitor-chromatic-opacity: var(--pitch-plot-chromatic-opacity, .20);
+  --pitch-monitor-scale-opacity: var(--pitch-plot-scale-opacity, .5);
   --pitch-monitor-axis-width: 2.25rem;
   --pitch-monitor-target: 2.75rem;
   --pitch-monitor-top: calc(var(--safe-top) + .375rem);
@@ -38,36 +42,13 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
 }
 .pitch-monitor-axis .pitch-monitor-tonic-label { font-weight: 700; }
 .pitch-monitor-field { position: relative; min-inline-size: 0; min-block-size: 0; }
-.pitch-monitor-spectrum {
+.pitch-monitor-frame {
   position: absolute;
   inset: 0;
   inline-size: 100%;
   block-size: 100%;
+  color: var(--pitch-plot-ink, var(--muted));
   pointer-events: none;
-}
-.pitch-monitor-plot[data-spectrum="overlay"] .pitch-monitor-spectrum { opacity: .42; }
-.pitch-monitor-plot svg { position: relative; display: block; inline-size: 100%; block-size: 100%; }
-.pitch-monitor-plot line { stroke: color-mix(in srgb, var(--pitch-monitor-ink) 14%, var(--pitch-monitor-background)); }
-.pitch-monitor-plot :is(.pitch-monitor-chromatic, .pitch-monitor-scale, .pitch-monitor-tonic) {
-  stroke: var(--pitch-plot-ink, var(--muted));
-}
-.pitch-monitor-plot .pitch-monitor-chromatic { opacity: var(--pitch-plot-chromatic-opacity, .20); }
-.pitch-monitor-plot .pitch-monitor-scale { opacity: var(--pitch-plot-scale-opacity, .5); }
-.pitch-monitor-plot .pitch-monitor-tonic { stroke-width: 1.5px; opacity: .8; }
-.pitch-monitor-plot[data-spectrum] .pitch-monitor-chromatic { opacity: .08; }
-.pitch-monitor-plot[data-spectrum] .pitch-monitor-scale { opacity: .22; }
-.pitch-monitor-plot[data-spectrum] .pitch-monitor-tonic { stroke-width: 1px; opacity: .42; }
-.pitch-monitor-plot path {
-  fill: none;
-  stroke: var(--pitch-plot-trace, var(--brand));
-  stroke-width: 2px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.pitch-monitor-plot[data-spectrum="overlay"] path { stroke-width: 2.5px; }
-.pitch-monitor-plot[data-spectrum="overlay"] .pitch-monitor-trace-outline {
-  stroke: var(--pitch-monitor-background);
-  stroke-width: 5px;
 }
 
 .pitch-monitor-action {
