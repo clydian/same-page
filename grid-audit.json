@@ -1,0 +1,1170 @@
+{
+  "baseline-webkit-capture": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 6.466031746031746,
+      "atlasWrites": 150,
+      "topAxisLabel": [
+        "G5",
+        "4.523229%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 7.005895691609977,
+      "atlasWrites": 163,
+      "topAxisLabel": [
+        "G5",
+        "4.523229%"
+      ],
+      "checkedLines": 10,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 7.6676643990929705,
+      "atlasWrites": 180,
+      "topAxisLabel": [
+        "F5",
+        "2.006591%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 8.137868480725624,
+      "atlasWrites": 191,
+      "topAxisLabel": [
+        "A4",
+        "6.994022%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 8.581950113378685,
+      "atlasWrites": 203,
+      "topAxisLabel": [
+        "A4",
+        "0.407365%"
+      ],
+      "checkedLines": 1,
+      "maxDifferencePx": 0.007,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 9.182766439909297,
+      "atlasWrites": 218,
+      "topAxisLabel": [
+        "A4",
+        "0.407365%"
+      ],
+      "checkedLines": 2,
+      "maxDifferencePx": 0.34,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 9.626848072562359,
+      "atlasWrites": 229,
+      "topAxisLabel": [
+        "A4",
+        "6.630821%"
+      ],
+      "checkedLines": 1,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 10.384399092970522,
+      "atlasWrites": 248,
+      "topAxisLabel": [
+        "D5",
+        "4.991224%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 10.723990929705215,
+      "atlasWrites": 256,
+      "topAxisLabel": [
+        "D5",
+        "4.991224%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 11.333514739229026,
+      "atlasWrites": 271,
+      "topAxisLabel": [
+        "D5",
+        "4.991224%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 11.821133786848073,
+      "atlasWrites": 284,
+      "topAxisLabel": [
+        "D5",
+        "4.991224%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 12.413242630385488,
+      "atlasWrites": 298,
+      "topAxisLabel": [
+        "B4",
+        "2.45649%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    }
+  ],
+  "candidate-webkit-capture": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 6.370249433106576,
+      "atlasWrites": 145,
+      "topAxisLabel": [
+        "A5",
+        "1.09342%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.343,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 7.058140589569161,
+      "atlasWrites": 162,
+      "topAxisLabel": [
+        "A5",
+        "1.09342%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.311,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 7.6676643990929705,
+      "atlasWrites": 178,
+      "topAxisLabel": [
+        "F5",
+        "4.308806%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.733,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 8.007256235827665,
+      "atlasWrites": 186,
+      "topAxisLabel": [
+        "B4",
+        "1.63446%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.35,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 8.703854875283447,
+      "atlasWrites": 204,
+      "topAxisLabel": [
+        "G4",
+        "4.840111%"
+      ],
+      "checkedLines": 3,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 9.226303854875283,
+      "atlasWrites": 217,
+      "topAxisLabel": [
+        "G4",
+        "4.840111%"
+      ],
+      "checkedLines": 6,
+      "maxDifferencePx": 0.783,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 9.548480725623582,
+      "atlasWrites": 225,
+      "topAxisLabel": [
+        "B4",
+        "1.027044%"
+      ],
+      "checkedLines": 0,
+      "maxDifferencePx": 0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 10.140589569160998,
+      "atlasWrites": 240,
+      "topAxisLabel": [
+        "E5",
+        "0.621396%"
+      ],
+      "checkedLines": 10,
+      "maxDifferencePx": 0.243,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 11.046167800453516,
+      "atlasWrites": 262,
+      "topAxisLabel": [
+        "G5",
+        "1.766513%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 11.342222222222222,
+      "atlasWrites": 270,
+      "topAxisLabel": [
+        "F5",
+        "5.28452%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.867,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 11.803718820861677,
+      "atlasWrites": 281,
+      "topAxisLabel": [
+        "D5",
+        "3.137888%"
+      ],
+      "checkedLines": 10,
+      "maxDifferencePx": 0.211,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 12.587392290249433,
+      "atlasWrites": 301,
+      "topAxisLabel": [
+        "A4",
+        "3.953829%"
+      ],
+      "checkedLines": 4,
+      "maxDifferencePx": 0.507,
+      "differencesOver2Px": 0
+    }
+  ],
+  "baseline-chromium-capture": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 6.126439909297052,
+      "atlasWrites": 142,
+      "topAxisLabel": [
+        "A5",
+        "0.430354%"
+      ],
+      "checkedLines": 11,
+      "maxDifferencePx": 0.5,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 7.28453514739229,
+      "atlasWrites": 171,
+      "topAxisLabel": [
+        "F5",
+        "7.68204%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 8.24235827664399,
+      "atlasWrites": 195,
+      "topAxisLabel": [
+        "G4",
+        "5.796%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.574,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 9.243718820861679,
+      "atlasWrites": 220,
+      "topAxisLabel": [
+        "G4",
+        "5.796%"
+      ],
+      "checkedLines": 0,
+      "maxDifferencePx": 0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 10.105759637188209,
+      "atlasWrites": 242,
+      "topAxisLabel": [
+        "F5",
+        "7.42587%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.574,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 11.107120181405895,
+      "atlasWrites": 267,
+      "topAxisLabel": [
+        "A5",
+        "0.751612%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 12.134603174603175,
+      "atlasWrites": 292,
+      "topAxisLabel": [
+        "G4",
+        "6.18472%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 12.78766439909297,
+      "atlasWrites": 309,
+      "topAxisLabel": [
+        "F4",
+        "3.48566%"
+      ],
+      "checkedLines": 5,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 13.475555555555555,
+      "atlasWrites": 326,
+      "topAxisLabel": [
+        "A4",
+        "7.77886%"
+      ],
+      "checkedLines": 2,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 14.233106575963719,
+      "atlasWrites": 345,
+      "topAxisLabel": [
+        "G5",
+        "0.140527%"
+      ],
+      "checkedLines": 10,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 15.034195011337868,
+      "atlasWrites": 365,
+      "topAxisLabel": [
+        "G5",
+        "0.140527%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 15.82657596371882,
+      "atlasWrites": 385,
+      "topAxisLabel": [
+        "C5",
+        "0.84541%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.167,
+      "differencesOver2Px": 0
+    }
+  ],
+  "candidate-chromium-capture": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 6.065487528344671,
+      "atlasWrites": 140,
+      "topAxisLabel": [
+        "G5",
+        "5.14005%"
+      ],
+      "checkedLines": 7,
+      "maxDifferencePx": 0.281,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 6.640181405895691,
+      "atlasWrites": 154,
+      "topAxisLabel": [
+        "G5",
+        "6.87001%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.005,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 7.206167800453515,
+      "atlasWrites": 168,
+      "topAxisLabel": [
+        "F5",
+        "5.8722%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.61,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 7.7634467120181405,
+      "atlasWrites": 182,
+      "topAxisLabel": [
+        "B4",
+        "2.72277%"
+      ],
+      "checkedLines": 11,
+      "maxDifferencePx": 0.459,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 8.163990929705216,
+      "atlasWrites": 192,
+      "topAxisLabel": [
+        "G4",
+        "3.5804%"
+      ],
+      "checkedLines": 10,
+      "maxDifferencePx": 0.327,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 8.634195011337868,
+      "atlasWrites": 204,
+      "topAxisLabel": [
+        "G4",
+        "3.5804%"
+      ],
+      "checkedLines": 2,
+      "maxDifferencePx": 1.136,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 9.156643990929705,
+      "atlasWrites": 217,
+      "topAxisLabel": [
+        "G4",
+        "3.5804%"
+      ],
+      "checkedLines": 1,
+      "maxDifferencePx": 0.153,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 9.722630385487529,
+      "atlasWrites": 231,
+      "topAxisLabel": [
+        "B4",
+        "3.07926%"
+      ],
+      "checkedLines": 3,
+      "maxDifferencePx": 0.341,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 10.314739229024942,
+      "atlasWrites": 246,
+      "topAxisLabel": [
+        "G5",
+        "0.923592%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.023,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 10.93297052154195,
+      "atlasWrites": 261,
+      "topAxisLabel": [
+        "G5",
+        "0.923592%"
+      ],
+      "checkedLines": 11,
+      "maxDifferencePx": 0.429,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 11.472834467120181,
+      "atlasWrites": 275,
+      "topAxisLabel": [
+        "D5",
+        "5.708%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.014,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 11.969160997732427,
+      "atlasWrites": 287,
+      "topAxisLabel": [
+        "A4",
+        "4.59888%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.007,
+      "differencesOver2Px": 0
+    }
+  ],
+  "baseline-webkit-seam": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 4.071473922902494,
+      "atlasWrites": 92,
+      "topAxisLabel": [
+        "B4",
+        "2.463367%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.5,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 4.158548752834467,
+      "atlasWrites": 94,
+      "topAxisLabel": [
+        "B4",
+        "3.252996%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 4.454603174603174,
+      "atlasWrites": 101,
+      "topAxisLabel": [
+        "C5",
+        "6.911427%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.167,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 4.707120181405895,
+      "atlasWrites": 108,
+      "topAxisLabel": [
+        "E5",
+        "1.675129%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.167,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 5.020589569160998,
+      "atlasWrites": 116,
+      "topAxisLabel": [
+        "F5",
+        "5.393999%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 5.5082086167800455,
+      "atlasWrites": 128,
+      "topAxisLabel": [
+        "F5",
+        "5.393999%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.426,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 5.934875283446712,
+      "atlasWrites": 138,
+      "topAxisLabel": [
+        "F5",
+        "5.393999%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.026,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 6.2918820861678,
+      "atlasWrites": 147,
+      "topAxisLabel": [
+        "E5",
+        "0.77156%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.435,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 6.561814058956916,
+      "atlasWrites": 154,
+      "topAxisLabel": [
+        "C5",
+        "4.148437%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 6.918820861678005,
+      "atlasWrites": 163,
+      "topAxisLabel": [
+        "A4",
+        "3.248178%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.333,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 7.301950113378685,
+      "atlasWrites": 173,
+      "topAxisLabel": [
+        "A4",
+        "3.248178%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.34,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 7.737324263038548,
+      "atlasWrites": 183,
+      "topAxisLabel": [
+        "A4",
+        "3.248178%"
+      ],
+      "checkedLines": 11,
+      "maxDifferencePx": 0.007,
+      "differencesOver2Px": 0
+    }
+  ],
+  "candidate-webkit-seam": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 4.062766439909297,
+      "atlasWrites": 89,
+      "topAxisLabel": [
+        "B4",
+        "2.390093%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 4.228208616780045,
+      "atlasWrites": 93,
+      "topAxisLabel": [
+        "C5",
+        "4.586616%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.75,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 4.620045351473923,
+      "atlasWrites": 103,
+      "topAxisLabel": [
+        "E5",
+        "2.316888%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.396,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 4.9596371882086165,
+      "atlasWrites": 111,
+      "topAxisLabel": [
+        "G5",
+        "3.780277%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 5.307936507936508,
+      "atlasWrites": 120,
+      "topAxisLabel": [
+        "G5",
+        "3.780277%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 5.62140589569161,
+      "atlasWrites": 128,
+      "topAxisLabel": [
+        "G5",
+        "3.780277%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.456,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 6.082902494331066,
+      "atlasWrites": 139,
+      "topAxisLabel": [
+        "E5",
+        "2.92368%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.272,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 6.448616780045351,
+      "atlasWrites": 148,
+      "topAxisLabel": [
+        "C5",
+        "0.263664%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.542,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 7.040725623582767,
+      "atlasWrites": 163,
+      "topAxisLabel": [
+        "G4",
+        "7.570394%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.732,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 7.28453514739229,
+      "atlasWrites": 169,
+      "topAxisLabel": [
+        "G4",
+        "7.570394%"
+      ],
+      "checkedLines": 11,
+      "maxDifferencePx": 0.269,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 7.824399092970522,
+      "atlasWrites": 183,
+      "topAxisLabel": [
+        "G4",
+        "7.570394%"
+      ],
+      "checkedLines": 13,
+      "maxDifferencePx": 0.508,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 8.460045351473923,
+      "atlasWrites": 199,
+      "topAxisLabel": [
+        "C5",
+        "6.517781%"
+      ],
+      "checkedLines": 5,
+      "maxDifferencePx": 0.373,
+      "differencesOver2Px": 0
+    }
+  ],
+  "baseline-chromium-seam": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 3.8624943310657596,
+      "atlasWrites": 86,
+      "topAxisLabel": [
+        "A4",
+        "1.22323%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.17,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 4.132426303854875,
+      "atlasWrites": 92,
+      "topAxisLabel": [
+        "C5",
+        "1.43317%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 4.350113378684807,
+      "atlasWrites": 98,
+      "topAxisLabel": [
+        "D5",
+        "5.14989%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 4.559092970521542,
+      "atlasWrites": 103,
+      "topAxisLabel": [
+        "G5",
+        "0.988178%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.5,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 4.794195011337869,
+      "atlasWrites": 109,
+      "topAxisLabel": [
+        "G5",
+        "7.58588%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 5.020589569160998,
+      "atlasWrites": 115,
+      "topAxisLabel": [
+        "A5",
+        "0.297991%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 5.2818140589569165,
+      "atlasWrites": 121,
+      "topAxisLabel": [
+        "A5",
+        "0.297991%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 5.586575963718821,
+      "atlasWrites": 129,
+      "topAxisLabel": [
+        "A5",
+        "0.297991%"
+      ],
+      "checkedLines": 19,
+      "maxDifferencePx": 0.022,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 5.952290249433107,
+      "atlasWrites": 138,
+      "topAxisLabel": [
+        "F5",
+        "2.71448%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 6.309297052154195,
+      "atlasWrites": 147,
+      "topAxisLabel": [
+        "C5",
+        "6.76666%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 6.648888888888889,
+      "atlasWrites": 155,
+      "topAxisLabel": [
+        "G4",
+        "3.9362%"
+      ],
+      "checkedLines": 20,
+      "maxDifferencePx": 0.0,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 7.049433106575964,
+      "atlasWrites": 165,
+      "topAxisLabel": [
+        "F4",
+        "1.94059%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.571,
+      "differencesOver2Px": 0
+    }
+  ],
+  "candidate-chromium-seam": [
+    {
+      "frame": "live-00",
+      "analysisSeconds": 3.836371882086168,
+      "atlasWrites": 86,
+      "topAxisLabel": [
+        "G4",
+        "6.6055%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.272,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-01",
+      "analysisSeconds": 4.045351473922903,
+      "atlasWrites": 91,
+      "topAxisLabel": [
+        "B4",
+        "0.858145%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.32,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-02",
+      "analysisSeconds": 4.254331065759637,
+      "atlasWrites": 96,
+      "topAxisLabel": [
+        "C5",
+        "8.17028%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.3,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-03",
+      "analysisSeconds": 4.463310657596372,
+      "atlasWrites": 102,
+      "topAxisLabel": [
+        "E5",
+        "2.99237%"
+      ],
+      "checkedLines": 17,
+      "maxDifferencePx": 0.003,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-04",
+      "analysisSeconds": 4.72453514739229,
+      "atlasWrites": 108,
+      "topAxisLabel": [
+        "G5",
+        "4.03637%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.006,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-05",
+      "analysisSeconds": 4.968344671201814,
+      "atlasWrites": 114,
+      "topAxisLabel": [
+        "G5",
+        "4.8327%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.012,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-06",
+      "analysisSeconds": 5.220861678004535,
+      "atlasWrites": 121,
+      "topAxisLabel": [
+        "G5",
+        "4.8327%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.441,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-07",
+      "analysisSeconds": 5.464671201814059,
+      "atlasWrites": 127,
+      "topAxisLabel": [
+        "G5",
+        "4.8327%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.23,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-08",
+      "analysisSeconds": 5.7346031746031745,
+      "atlasWrites": 133,
+      "topAxisLabel": [
+        "G5",
+        "4.8327%"
+      ],
+      "checkedLines": 12,
+      "maxDifferencePx": 0.032,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-09",
+      "analysisSeconds": 6.030657596371882,
+      "atlasWrites": 141,
+      "topAxisLabel": [
+        "D5",
+        "6.89369%"
+      ],
+      "checkedLines": 14,
+      "maxDifferencePx": 0.176,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-10",
+      "analysisSeconds": 6.3441269841269845,
+      "atlasWrites": 149,
+      "topAxisLabel": [
+        "C5",
+        "4.56303%"
+      ],
+      "checkedLines": 16,
+      "maxDifferencePx": 0.004,
+      "differencesOver2Px": 0
+    },
+    {
+      "frame": "live-11",
+      "analysisSeconds": 6.683718820861678,
+      "atlasWrites": 157,
+      "topAxisLabel": [
+        "F4",
+        "5.22818%"
+      ],
+      "checkedLines": 15,
+      "maxDifferencePx": 0.522,
+      "differencesOver2Px": 0
+    }
+  ]
+}

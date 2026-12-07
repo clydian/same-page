@@ -1,0 +1,12 @@
+{
+  "webkit": {
+    "pixelsWereChanged": true,
+    "originalFrameRestored": true,
+    "followedSystemThemeWhileHeld": true
+  },
+  "chromium": {
+    "pixelsWereChanged": true,
+    "originalFrameRestored": true,
+    "followedSystemThemeWhileHeld": true
+  }
+}
