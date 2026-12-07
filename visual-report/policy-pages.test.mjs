@@ -10,6 +10,9 @@ async function verifyPlans(page, english) {
   await expect(table.getByRole("columnheader")).toHaveText([
     english ? "Plan" : "方案", "Free", "Go", "Plus", "Pro",
   ]);
+  await expect(table.locator('th[scope="rowgroup"]')).toHaveText(english
+    ? ["Drive limits", "Reading and collaboration", "Practice tools"]
+    : ["云盘规格", "读谱与协作", "练习工具"]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices).toHaveText(english
@@ -21,10 +24,19 @@ async function verifyPlans(page, english) {
   await expect(cells(english ? "Current scores" : "当前乐谱")).toHaveText([
     "10", scoresWithinStorage, scoresWithinStorage, scoresWithinStorage,
   ]);
-  for (const label of english ? ["Reading and notes", "Offline reading", "PDF export with notes", "MusicXML playback"]
-    : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
-    await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
+  const included = english ? "Included" : "包含";
+  const unlimited = english ? "Unlimited for now" : "暂不限量";
+  for (const label of english ? [/^Shared score reading and notes/, "Read downloaded scores offline", "PDF export with notes"]
+    : [/^共享读谱与笔记/, "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
+    await expect(cells(label)).toHaveText(Array(4).fill(included));
   }
+  for (const label of english ? [/^MusicXML playback/, "Sight-singing", "Rhythm practice"]
+    : [/^MusicXML 播放/, "视唱练习", "节奏练习"]) {
+    await expect(cells(label)).toHaveText([unlimited, included, included, included]);
+  }
+  await expect(table).toHaveAccessibleDescription(english
+    ? /how often you can play or practice.*access to a MusicXML practice score.*for drive members/
+    : /目前不限制播放或练习次数.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
   await expect(page.locator("#pricing-status")).toHaveText(english
     ? "Go is available for purchase when shown in your drive. Plus and Pro are not yet available to buy."
     : "Go 的购买入口以云盘内显示为准。Plus 和 Pro 尚未开放购买。");

@@ -9,6 +9,11 @@ import { createDriveHref, loginHref } from "../auth/login-return";
 import { formatPrice } from "../drives/format-price";
 import { usePricingMarket } from "../drives/use-pricing-market";
 
+const featureGroups = [
+  { label: "reading", rows: [["pricing.notes", "pricing.notesDetail"], ["pricing.offline"], ["pricing.export"]] },
+  { label: "practice", rows: [["pricing.playback", "pricing.playbackDetail"], ["showcase.practice.singing.title"], ["showcase.practice.rhythm.title"]] },
+] as const;
+
 export function PricingDocument() {
   const t = useMessages("entry");
   const common = useMessages("common");
@@ -43,10 +48,11 @@ export function PricingDocument() {
     </header>
 
     <div className="pricing-comparison">
-      <table aria-labelledby="plan-comparison" aria-describedby="pricing-status" className="pricing-table">
+      <table aria-labelledby="plan-comparison" aria-describedby="pricing-status pricing-usage-note" className="pricing-table">
         <colgroup>
           <col className="pricing-label-column" />
-          <col span={plans.length} />
+          <col className="pricing-free-column" />
+          <col span={plans.length - 1} />
         </colgroup>
         <thead>
           <tr>
@@ -57,6 +63,7 @@ export function PricingDocument() {
           </tr>
         </thead>
         <tbody>
+          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t("pricing.capacity")}</th></tr>
           <tr>
             <th scope="row">{t("pricing.annualPrice")}</th>
             {plans.map(plan => <td key={plan.id}>{priceFor(plan.id, plan.annualCny)}</td>)}
@@ -69,15 +76,24 @@ export function PricingDocument() {
             <th scope="row">{t("pricing.pdfLimit")}</th>
             {plans.map(plan => <td key={plan.name}>{megabytes(MAX_PDF_BYTES / 1024 ** 2)}</td>)}
           </tr>
-          {(["notes", "offline", "export", "playback"] as const).map(feature => <tr key={feature}>
-            <th scope="row">{t(`pricing.${feature}`)}</th>
-            {plans.map(plan => <td key={plan.name}>
-              <Check size={16} className="pricing-check" aria-hidden="true" />
-              <span className="visually-hidden">{t("pricing.included")}</span>
-            </td>)}
-          </tr>)}
         </tbody>
+        {featureGroups.map(({ label, rows }) => <tbody key={label}>
+          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t(`pricing.${label}`)}</th></tr>
+          {rows.map(([feature, detail]) => <tr key={feature}>
+            <th scope="row">
+              {t(feature)}
+              {detail && <span className="pricing-feature-detail">{t(detail)}</span>}
+            </th>
+            {plans.map(plan => label === "practice" && plan.id === "free"
+              ? <td key={plan.id} className="pricing-free-usage">{t("pricing.unlimitedForNow")}</td>
+              : <td key={plan.id}>
+                <Check size={16} className="pricing-check" aria-hidden="true" />
+                <span className="visually-hidden">{t("pricing.included")}</span>
+              </td>)}
+          </tr>)}
+        </tbody>)}
       </table>
+      <p id="pricing-usage-note" className="pricing-usage-note">{t("pricing.usageNote")}</p>
       <div className="pricing-details">
         <Link className="pricing-create" to={authenticatedUserId ? createDriveHref : loginHref(createDriveHref)}>{t("pricing.create")}</Link>
         <p>{t("pricing.limitsNote", { pages: MAX_PDF_PAGES })}</p>
