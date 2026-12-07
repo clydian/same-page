@@ -23,14 +23,8 @@ import {
 import worker from "./index";
 import { requireChoirRead } from "./auth/authorization";
 import { provisionChoir } from "./choirs/provision";
-import { createDatabase } from "./db/database";
-import {
-  account,
-  scores,
-  scoreVersions,
-  choirs,
-  user,
-} from "./db/schema";
+import { createAuthDatabase } from "./db/auth-database";
+import { account, user } from "./db/auth-schema.generated";
 import { hashRateLimitIdentity } from "./security/rate-limit";
 import {
   cookieFrom,
@@ -300,11 +294,11 @@ describe("authentication and choir boundaries", () => {
     expect(deletion.authMethod).toBe(provider);
     expect(await (await callWorker("/api/auth/get-session", { headers: { cookie: recovery } })).json()).toBeNull();
     expect((await postLifecycle("restore", recovery, { confirm: true, deletionId: deletion.deletionId })).status).toBe(204);
-    expect((await createDatabase(env.DB).select().from(user))[0].id).toBe(userId);
+    expect((await createAuthDatabase(env.DB).select().from(user))[0].id).toBe(userId);
   });
 
   it("links Google only to an existing verified email and creates a user for a different email", async () => {
-    const database = createDatabase(env.DB);
+    const database = createAuthDatabase(env.DB);
     const registration = await registerWithPassword({ callWorker, email: "verified@example.test", latestOtp });
     const session = await callWorker("/api/auth/get-session", { headers: { cookie: registration.cookie } });
     const existingUserId = ((await session.json()) as { user: { id: string } }).user.id;
@@ -359,7 +353,7 @@ describe("authentication and choir boundaries", () => {
 
   it("does not link Google to an unverified local identity", async () => {
     const email = "unverified@example.test";
-    const database = createDatabase(env.DB);
+    const database = createAuthDatabase(env.DB);
     await database.insert(user).values({ id: crypto.randomUUID(), name: "未验证用户", email, emailVerified: false });
     await completeGoogleAuthentication({ subject: "unverified-google", email, name: "Google 用户", expectLinkFailure: true });
     const response = await callWorker("/api/auth/flow", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
@@ -369,7 +363,7 @@ describe("authentication and choir boundaries", () => {
 
   it("allows exactly one open-admission preview entry", async () => {
     const ownerUserId = crypto.randomUUID();
-    await createDatabase(env.DB).insert(user).values({
+    await createAuthDatabase(env.DB).insert(user).values({
       id: ownerUserId,
       name: "Preview admin",
       email: "preview-admin@example.test",
@@ -575,7 +569,7 @@ describe("authentication and choir boundaries", () => {
     expect(unknownEmailReset.status).toBe(200);
     expect(deliveredEmails).toHaveLength(deliveredAfterRegistration);
 
-    const database = createDatabase(env.DB);
+    const database = createAuthDatabase(env.DB);
     const admin = await database.query.user.findFirst({
       where: eq(user.email, adminEmail),
     });
@@ -781,13 +775,13 @@ describe("authentication and choir boundaries", () => {
     });
     expect(choirWithOpenGuestAdmission.joinCode).toBeNull();
     const persistedChoirWithOpenGuestAdmission =
-      await database.query.choirs.findFirst({
-        where: eq(choirs.id, choirWithOpenGuestAdmission.choirId),
-      });
+      await env.DB.prepare(`SELECT guest_admission_mode AS guestAdmissionMode, guest_session_version AS guestSessionVersion,
+        is_preview_entry AS isPreviewEntry, join_code_hash AS joinCodeHash FROM choirs WHERE id = ?`)
+        .bind(choirWithOpenGuestAdmission.choirId).first();
     expect(persistedChoirWithOpenGuestAdmission).toMatchObject({
       guestAdmissionMode: "open",
       guestSessionVersion: 1,
-      isPreviewEntry: true,
+      isPreviewEntry: 1,
       joinCodeHash: null,
     });
     const previewChoirResponse = await callWorker("/api/guest/preview-choir");
@@ -1005,7 +999,7 @@ describe("authentication and choir boundaries", () => {
 
     await expect(
       requireChoirRead(
-        database,
+        env.DB,
         {
           kind: "guest",
           choirId: provisioned.choirId,
@@ -1030,12 +1024,15 @@ describe("authentication and choir boundaries", () => {
     const originalSession = await (await read("/api/auth/get-session", googleCookie)).json() as { user: { id: string } };
     const userId = originalSession.user.id;
     const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: userId, ownerDisplayName: "原显示名", inviteSecret: env.INVITE_SECRET });
-    const database = createDatabase(env.DB);
     const scoreId = crypto.randomUUID();
     const versionId = crypto.randomUUID();
-    await database.insert(scores).values({ id: scoreId, choirId, fileName: "测试.pdf", fileNameKey: "测试.pdf" });
-    await database.insert(scoreVersions).values({ id: versionId, choirId, scoreId, versionNumber: 1, objectKey: `test/${versionId}`, sizeBytes: 100, sha256: "a".repeat(64), pageCount: 1, state: "ready" });
-    await database.update(scores).set({ currentVersionId: versionId }).where(eq(scores.id, scoreId));
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO scores (id, choir_id, file_name, file_name_key) VALUES (?, ?, ?, ?)")
+        .bind(scoreId, choirId, "测试.pdf", "测试.pdf"),
+      env.DB.prepare(`INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, page_count, state)
+        VALUES (?, ?, ?, 1, ?, 100, ?, 1, 'ready')`).bind(versionId, choirId, scoreId, `test/${versionId}`, "a".repeat(64)),
+      env.DB.prepare("UPDATE scores SET current_version_id = ? WHERE id = ?").bind(versionId, scoreId),
+    ]);
     const base = `/api/choirs/${choirId}/scores/${scoreId}`;
     const layers = await (await read(`${base}/layers`, googleCookie)).json() as { layers: Array<{ id: string; kind: string }> };
     const layerId = layers.layers.find(layer => layer.kind === "personal")!.id;
@@ -1096,7 +1093,7 @@ describe("authentication and choir boundaries", () => {
   });
 
   it("replaces every unverified pre-existing credential with the mailbox owner's password", async () => {
-    const database = createDatabase(env.DB);
+    const database = createAuthDatabase(env.DB);
     const email = "pre-registered@example.test";
     const userId = crypto.randomUUID();
     const attackerPassword = "attacker chosen password";
@@ -1292,7 +1289,7 @@ describe("authentication and choir boundaries", () => {
 
   it("shares the mailbox cooldown between registration and password reset even when registration sends no email", async () => {
     const email = "reset-cooldown@example.test";
-    const database = createDatabase(env.DB);
+    const database = createAuthDatabase(env.DB);
     await database.insert(user).values({
       id: crypto.randomUUID(),
       name: "重设密码用户",

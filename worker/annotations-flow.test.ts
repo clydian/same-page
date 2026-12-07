@@ -23,8 +23,8 @@ import {
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { createScoreVersion } from "./scores/storage";
-import { createDatabase } from "./db/database";
-import { memberships, user } from "./db/schema";
+import { createAuthDatabase } from "./db/auth-database";
+import { user } from "./db/auth-schema.generated";
 import { cookieFrom, registerWithPassword } from "./test/auth";
 
 const network = setupNetwork();
@@ -373,7 +373,6 @@ describe("annotation layers and object synchronization", () => {
   it("rejects a sharing request suspended across member removal and restoration", async () => {
     const fixture = await createFixture();
     const author = await createMember(fixture.joinCode!, "delayed-share@example.test", "作者");
-    const member = await createDatabase(env.DB).query.memberships.findFirst({ where: eq(memberships.userId, author.userId) });
     const base = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
     const layers = await (await callWorker(`${base}/layers`, { headers: { cookie: author.cookie } })).json() as { layers: { id: string; kind: string }[] };
     const personal = layers.layers.find(layer => layer.kind === "personal")!;
@@ -386,7 +385,7 @@ describe("annotation layers and object synchronization", () => {
             const bound = statement.bind(...values);
             return new Proxy(bound, { get(bound, key) {
               if (key === "run") return async () => {
-                const path = `/api/choirs/${fixture.choirId}/memberships/${member!.id}`;
+                const path = `/api/choirs/${fixture.choirId}/memberships/${author.membershipId}`;
                 expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "remove", expectedRevision: 0 }))).status).toBe(204);
                 expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "restore", expectedRevision: 1 }))).status).toBe(204);
                 return bound.run();
@@ -410,14 +409,12 @@ describe("annotation layers and object synchronization", () => {
   it.each(["target", "actor"])("rejects a delayed grant across %s membership changes", async (changed) => {
     const fixture = await createFixture();
     const member = await createMember(fixture.joinCode!, "grant-target@example.test", "成员");
-    const target = await createDatabase(env.DB).query.memberships.findFirst({ where: eq(memberships.userId, member.userId) });
-    const actor = await createDatabase(env.DB).query.memberships.findFirst({ where: eq(memberships.userId, fixture.ownerUserId) });
     const another = changed === "actor" ? await createMember(fixture.joinCode!, "grant-another@example.test", "另一成员") : null;
-    const grantTarget = another ? await createDatabase(env.DB).query.memberships.findFirst({ where: eq(memberships.userId, another.userId) }) : target;
+    const grantTarget = (another ?? member).membershipId;
     const DB = new Proxy(env.DB, { get(db, key) {
       if (key === "batch") return async (statements: D1PreparedStatement[]) => {
-        if (changed === "actor") expect((await callWorker(`/api/choirs/${fixture.choirId}/ownership`, jsonRequest(fixture.adminCookie, { membershipId: target!.id, confirm: true }))).status).toBe(204);
-        const membershipId = changed === "target" ? target!.id : actor!.id;
+        if (changed === "actor") expect((await callWorker(`/api/choirs/${fixture.choirId}/ownership`, jsonRequest(fixture.adminCookie, { membershipId: member.membershipId, confirm: true }))).status).toBe(204);
+        const membershipId = changed === "target" ? member.membershipId : fixture.ownerMembershipId;
         const adminCookie = changed === "target" ? fixture.adminCookie : member.cookie;
         const path = `/api/choirs/${fixture.choirId}/memberships/${membershipId}`;
         expect((await callWorker(path, jsonRequest(adminCookie, { action: "remove", expectedRevision: 0 }))).status).toBe(204);
@@ -427,11 +424,11 @@ describe("annotation layers and object synchronization", () => {
       const value = Reflect.get(db, key); return typeof value === "function" ? value.bind(db) : value;
     }});
     const execution = createExecutionContext();
-    const response = await worker.fetch(new Request(`https://same-page.test/api/choirs/${fixture.choirId}/memberships/${grantTarget!.id}/permissions`, { ...jsonRequest(fixture.adminCookie, { expectedRevision: 0, operations: { operations: [], sharedLayers: ["E"] }, management: { operations: [], sharedLayers: [] } }), method: "PUT" }), { ...env, DB }, execution);
+    const response = await worker.fetch(new Request(`https://same-page.test/api/choirs/${fixture.choirId}/memberships/${grantTarget}/permissions`, { ...jsonRequest(fixture.adminCookie, { expectedRevision: 0, operations: { operations: [], sharedLayers: ["E"] }, management: { operations: [], sharedLayers: [] } }), method: "PUT" }), { ...env, DB }, execution);
     await waitOnExecutionContext(execution);
     expect(response.status).toBe(409);
     const grants = await callWorker(`/api/choirs/${fixture.choirId}/memberships`, { headers: { cookie: changed === "target" ? fixture.adminCookie : member.cookie } });
-    expect(await grants.json()).toMatchObject({ memberships: expect.arrayContaining([expect.objectContaining({ id: grantTarget!.id, isOwner: 0, operations: { operations: [], sharedLayers: [] } })]) });
+    expect(await grants.json()).toMatchObject({ memberships: expect.arrayContaining([expect.objectContaining({ id: grantTarget, isOwner: 0, operations: { operations: [], sharedLayers: [] } })]) });
   });
 
   it("accepts a large offline ink batch, preserves ordered updates and retries without duplicating versions", { timeout: 15_000 }, async () => {
@@ -1005,10 +1002,7 @@ describe("annotation layers and object synchronization", () => {
       ]),
     });
 
-    const memberRow = await createDatabase(env.DB).query.memberships.findFirst({
-      where: eq(memberships.userId, member.userId),
-    });
-    expect((await setLayerPermission(fixture, memberRow!.id, "E", true)).status).toBe(204);
+    expect((await setLayerPermission(fixture, member.membershipId, "E", true)).status).toBe(204);
     const grantedManagement = await callWorker(managementPath, {
       headers: { cookie: fixture.adminCookie },
     });
@@ -1017,7 +1011,7 @@ describe("annotation layers and object synchronization", () => {
     }).layers.find((layer) => layer.slot === "E")?.grantedMemberCount).toBe(1);
 
     await env.DB.prepare("UPDATE memberships SET status = 'removed' WHERE id = ?")
-      .bind(memberRow!.id)
+      .bind(member.membershipId)
       .run();
     const removedManagement = await callWorker(managementPath, {
       headers: { cookie: fixture.adminCookie },
@@ -1030,10 +1024,7 @@ describe("annotation layers and object synchronization", () => {
   it("enforces revoked grants, choir boundaries, personal privacy and guest read-only access", async () => {
     const fixture = await createFixture();
     const member = await createMember(fixture.joinCode!, "member@example.test", "小王");
-    const memberRow = await createDatabase(env.DB).query.memberships.findFirst({
-      where: eq(memberships.userId, member.userId),
-    });
-    const grant = await setLayerPermission(fixture, memberRow!.id, "E", true);
+    const grant = await setLayerPermission(fixture, member.membershipId, "E", true);
     expect(grant.status).toBe(204);
 
     const accepted = await push(
@@ -1041,7 +1032,7 @@ describe("annotation layers and object synchronization", () => {
       [operation(crypto.randomUUID(), fixture.layerId, 0, "获授权")],
     );
     expect(accepted.status).toBe(200);
-    const revoke = await setLayerPermission(fixture, memberRow!.id, "E", false);
+    const revoke = await setLayerPermission(fixture, member.membershipId, "E", false);
     expect(revoke.status).toBe(204);
     const revoked = await push(
       { ...fixture, adminCookie: member.cookie, ownerUserId: member.userId },
@@ -1174,6 +1165,7 @@ async function createFixture(onOwnerReady?: () => void) {
   return {
     adminCookie: admin.cookie,
     ownerUserId: admin.userId,
+    ownerMembershipId: owner!.id,
     choirId: provisioned.choirId,
     joinCode: provisioned.joinCode,
     scoreId,
@@ -1192,7 +1184,8 @@ async function createMember(joinCode: string, email: string, name: string) {
     }),
   );
   expect(joined.status).toBe(201);
-  return account;
+  const { membership } = await joined.json<{ membership: { id: string } }>();
+  return { ...account, membershipId: membership.id };
 }
 
 async function layerBySlot(
@@ -1216,7 +1209,7 @@ async function signIn(email: string) {
     email,
     latestOtp: () => deliveredOtp,
   });
-  const found = await createDatabase(env.DB).query.user.findFirst({
+  const found = await createAuthDatabase(env.DB).query.user.findFirst({
     where: eq(user.email, email),
   });
   return { cookie: registration.cookie, userId: found!.id };

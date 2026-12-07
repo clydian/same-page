@@ -28,7 +28,6 @@ import {
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import type { Principal } from "../auth/principal";
-import { createDatabase } from "../db/database";
 import type { AppEnvironment } from "../env";
 
 export const annotationRoutes = new Hono<AppEnvironment>();
@@ -106,7 +105,7 @@ export async function readScoreLayers(context: Context<AppEnvironment>, access: 
 annotationRoutes.get("/choirs/:choirId/shared-layer-preferences", async (context) => {
   const choirId = context.req.param("choirId");
   const principal = await resolveContextPrincipal(context);
-  const access = await requireChoirRead(createDatabase(context.env.DB), principal, choirId);
+  const access = await requireChoirRead(context.env.DB, principal, choirId);
   if (principal?.kind !== "user") {
     return context.json({ error: "guest_preferences_are_local" }, 403);
   }
@@ -263,7 +262,7 @@ annotationRoutes.put("/choirs/:choirId/shared-layers/:slot/preference", async (c
   const choirId = context.req.param("choirId");
   const slot = sharedLayerSlotSchema.safeParse(context.req.param("slot"));
   const principal = await resolveContextPrincipal(context);
-  const access = await requireChoirRead(createDatabase(context.env.DB), principal, choirId);
+  const access = await requireChoirRead(context.env.DB, principal, choirId);
   if (principal?.kind !== "user") return context.json({ error: "guest_preferences_are_local" }, 403);
   if (access.kind !== "membership" || await resolveScoreExperience(context, choirId, true)) return context.json({ error: "membership_required" }, 403);
   if (context.req.header("x-same-page-owner-user-id") && context.req.header("x-same-page-owner-user-id") !== principal.userId) return context.json({ error: "identity_changed" }, 403);

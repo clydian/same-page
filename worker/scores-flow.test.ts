@@ -9,8 +9,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
-import { createDatabase } from "./db/database";
-import { choirs, user } from "./db/schema";
+import { createAuthDatabase } from "./db/auth-database";
+import { user } from "./db/auth-schema.generated";
 import { cleanupPendingMaterials } from "./materials/routes";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { cookieFrom, registerWithPassword } from "./test/auth";
@@ -467,10 +467,9 @@ describe("PDF file library and delivery", () => {
     expect(oldVersion.status).toBe(200);
     expect((await oldVersion.arrayBuffer()).byteLength).toBe(tenPdf.byteLength);
 
-    const choir = await createDatabase(env.DB).query.choirs.findFirst({
-      where: eq(choirs.id, choirId),
-    });
-    expect(choir?.storageUsedBytes).toBeGreaterThan(replacementPdf.byteLength);
+    const usedBytes = await env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?")
+      .bind(choirId).first<number>("storage_used_bytes");
+    expect(usedBytes).toBeGreaterThan(replacementPdf.byteLength);
     await env.DB.prepare(
       "UPDATE choirs SET storage_limit_bytes = storage_used_bytes WHERE id = ?",
     )
@@ -922,7 +921,7 @@ async function createAdminChoir() {
     email,
     latestOtp: () => deliveredOtp,
   });
-  const database = createDatabase(env.DB);
+  const database = createAuthDatabase(env.DB);
   const admin = await database.query.user.findFirst({ where: eq(user.email, email) });
   const provisioned = await provisionChoir({
     binding: env.DB,
