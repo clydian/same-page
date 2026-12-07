@@ -1,7 +1,8 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
-import { LatencyStepper, PracticeDelayModeSelect, type PracticeDelayMode } from '../playback/practice-delay-controls';
+import { LatencyStepper, type PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeDisclosure, PracticeHelp } from '../playback/practice-setting';
 import { measureRecordingLatency } from './challenge-audio';
 import { recordingLatency, recordingMarginMs } from './recording-latency';
@@ -11,11 +12,15 @@ export function ChallengeLatencySetting({ value, mode, onMode, onChange, audioBu
   onMeasure: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
+  const help = useId();
   const title = t('sight.latency.title');
-  const summary = mode === 'auto' ? t('rhythm.delayAuto') : t('sight.latency.value', { ms: value });
+  const summary = t('sight.latency.value', { ms: value });
   return <div className="challenge-latency-setting"><PracticeDisclosure title={title} summary={summary}>
-    <PracticeDelayModeSelect label={title} mode={mode} onChange={onMode} disabled={audioBusy} />
-    {mode === 'auto' && <small>{t('sight.latency.autoHelp')}</small>}
+    <Switch className="challenge-settings-switch" isSelected={mode === 'auto'} isDisabled={audioBusy}
+      aria-describedby={help} onChange={enabled => onMode(enabled ? 'auto' : 'fixed')}>
+      <span>{t('sight.latency.autoAlign')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />
+    </Switch>
+    <small id={help}>{t('sight.latency.autoHelp')}</small>
     <LatencyControls value={value} onChange={onChange} audioBusy={audioBusy} onMeasure={onMeasure} />
   </PracticeDisclosure></div>;
 }

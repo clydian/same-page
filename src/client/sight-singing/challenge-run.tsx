@@ -42,11 +42,12 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
-  onMeasure: (busy: boolean) => void; onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
+  onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
+  onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -275,6 +276,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         release();
         setDrone(false);
         const complete = (alignment: SingingAlignment | null) => {
+          if (alignment) onLatency(alignment.delay);
           setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
             latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
             autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
@@ -507,7 +509,10 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
             else playFrom();
           }} />
           {!playing && (adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
-            setState({ ...take, latency, review: corrected });
+            if (latency !== take.latency) {
+              onLatency(latency);
+              setState({ ...take, latency, review: corrected });
+            }
             setLatencyDraft(null);
           }}>{t('sight.latency.done')}</button>
             : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>

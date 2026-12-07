@@ -206,7 +206,11 @@ test('sight singing preserves its layout preferences and clears a completed take
   await page.getByRole('button', { name: '练习设置' }).click();
   const settings = page.getByRole('dialog', { name: '练习设置' });
   await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
-  await settings.getByRole('combobox', { name: '人声对齐' }).selectOption('fixed');
+  const autoAlign = settings.getByRole('switch', { name: '每次唱完自动对齐' });
+  await expect(autoAlign).toBeChecked();
+  if (process.env.SIGHT_LATENCY_EVIDENCE) await page.screenshot({ path: join(process.env.SIGHT_LATENCY_EVIDENCE, 'auto-setting.png') });
+  await settings.getByText('每次唱完自动对齐', { exact: true }).click();
+  await expect(autoAlign).not.toBeChecked();
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(start).toBeEnabled();
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
@@ -301,8 +305,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await page.getByRole('button', { name: '练习设置' }).click();
   await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
   const preset = settings.getByRole('slider', { name: '人声对齐' });
-  await expect(preset).toHaveValue('0');
-  await preset.fill('200');
+  await expect(preset).toHaveValue('200');
   if (evidence) await page.screenshot({ path: join(evidence, 'settings.png') });
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(align).toHaveAccessibleDescription('人声提前 200 毫秒');

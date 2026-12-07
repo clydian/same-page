@@ -30,6 +30,15 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
     locale: 'zh-CN', viewport: { width: 390, height: 920 }, serviceWorkers: 'block', colorScheme: 'dark',
   });
   await context.addInitScript(() => {
+    const { arc, fillRect } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.arc = function (x, ...args) {
+      if (this.canvas.closest('.challenge-graph')) window.pitchTipX = x;
+      return arc.call(this, x, ...args);
+    };
+    CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+      if (width === 1.5 && this.canvas.closest('.challenge-graph')) window.pitchCursorX = x + .75;
+      return fillRect.call(this, x, y, width, height);
+    };
     const Worklet = AudioWorkletNode;
     window.AudioWorkletNode = class extends Worklet {
       constructor(audio, name, options) {
@@ -129,17 +138,13 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   assert.ok(await audio.evaluate(player => player.currentTime < 1));
   await run.getByRole('button', { name: '停止回听', exact: true }).click();
 
-  await adjust.click();
-  await run.getByRole('slider', { name: '人声对齐' }).fill('400');
-  await run.getByRole('button', { name: '完成', exact: true }).click();
-  await expect(adjust).toHaveAccessibleDescription('人声延后 400 毫秒');
   await retry.click();
-  const finishCapture = async () => {
+  const startCapture = async () => {
     await page.evaluate(() => { delete window.sendTakeThrough; });
     await run.getByRole('button', { name: '开始唱', exact: true }).click();
     await expect.poll(() => page.evaluate(() => typeof window.sendTakeThrough)).toBe('function');
-    await page.evaluate(() => window.sendTakeThrough(0, true, .23));
   };
+  const finishCapture = () => page.evaluate(() => window.sendTakeThrough(0, true, .23));
   await page.evaluate(() => {
     const post = Worker.prototype.postMessage;
     Worker.prototype.postMessage = function (...args) {
@@ -148,13 +153,56 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
       window.deliverLateAlignment = () => this.onmessage(new MessageEvent('message', { data: null }));
     };
   });
+  await startCapture();
   await finishCapture();
   await expect(run).toHaveAttribute('data-phase', 'align');
   await run.getByRole('button', { name: '停止', exact: true }).click();
   await page.evaluate(() => window.deliverLateAlignment());
   await expect(run).toHaveAttribute('data-phase', 'idle');
 
+  const liveOffset = async screenshot => {
+    await startCapture();
+    await page.evaluate(() => {
+      delete window.pitchTipX;
+      delete window.pitchCursorX;
+      window.sendTakeThrough(1.25, false, .23);
+    });
+    await expect(run).toHaveAttribute('data-phase', 'sing');
+    const offset = () => graph.locator('.challenge-measure-axis').evaluate(axis =>
+      4000 * (window.pitchCursorX - window.pitchTipX) / axis.clientWidth);
+    await expect.poll(async () => Number.isFinite(await offset())).toBe(true);
+    if (evidence) await page.screenshot({ path: join(evidence, screenshot) });
+    return offset();
+  };
+  const before = await liveOffset('live-first-delayed-take.png');
   await finishCapture();
   await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
   await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+  const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
+  const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
+  await expect.poll(savedDelay).toBeGreaterThan(100);
+  const learned = await savedDelay();
+  assert.ok(learned > 100 && learned <= 250, `expected compensation for the delayed voice, got ${learned}`);
+
+  await adjust.click();
+  const slider = run.getByRole('slider', { name: '人声对齐' });
+  await slider.fill('-400');
+  await run.getByRole('button', { name: '取消', exact: true }).click();
+  assert.equal(await savedDelay(), learned);
+  await retry.click();
+  const after = await liveOffset('live-next-delayed-take.png');
+  assert.ok(Math.abs(after - before - learned) < 15, `live trace shifted ${after - before} ms, expected ${learned} ms`);
+  await finishCapture();
+  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
+  await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+
+  await adjust.click();
+  await slider.fill('-400');
+  await run.getByRole('button', { name: '完成', exact: true }).click();
+  await expect(adjust).toHaveAccessibleDescription('人声提前 400 毫秒');
+  await expect.poll(savedDelay).toBe(400);
+  await retry.click();
+  const manual = await liveOffset('live-manual-next-take.png');
+  assert.ok(Math.abs(manual - before - 400) < 15, `live trace shifted ${manual - before} ms, expected manual compensation of 400 ms`);
+  await run.getByRole('button', { name: '停止', exact: true }).click();
 });
