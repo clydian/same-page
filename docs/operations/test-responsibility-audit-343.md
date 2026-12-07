@@ -222,7 +222,7 @@ B5 的笔记节点身份保留、C 的 Clipper 洞/岛映射和隐藏 canvas CSS
 | `scripts/diagnostic-reports.test.js` | 保留 | 查询安全、环境明确、保留期和真实迁移 schema |
 | `scripts/loading-performance-budget.test.js` | 保留 | 故意超出应用粗粒度预算会失败；不是测 JS 比较运算本身 |
 | `scripts/loading-performance-report.test.js` | 保留 | 删除三个路径到标签的词汇快照；保留完整样本和中位数报告，避免挑最好结果 |
-| `scripts/preview-reader-layers.test.mjs` | 保留 | 预览 fixture 接受笔记后，新阅读器确实读到相同内容；手动工具的接线保障。 |
+| `scripts/preview-reader-layers.test.mjs` | 随预览退役 | 原用例只验证模拟服务的接线。当前由[真实同步回归](../../browser-tests/annotations-smoke.test.mjs)验证注释读写和恢复。 |
 | `scripts/process-lifecycle.test.js` | 保留 | 释放自有进程及已退出父进程的后代，避免环境污染/端口占用 |
 | `scripts/provision-choir.test.js` | 保留 | 生产准入配置合法、邀请码加密绑定和默认不输出凭据 |
 | `scripts/release-admission.test.js` | 保留 | 串行部署不倒退、旧/分叉版本拒绝及文档提交不吞掉待发布产品 |
@@ -249,7 +249,7 @@ B5 的笔记节点身份保留、C 的 Clipper 洞/岛映射和隐藏 canvas CSS
 | `verify-auth-migration` / `verify-score-schema-migration` / `verify-lifecycle-migration` | 保留原字段/历史高水位、外键、迁移原子性、旧写入兼容；这些是应用 schema 责任。 |
 | `verify-auth-schema` / `verify-precache` | 保留部署前 schema 与发布物 decoder/Worker/offline 清单验证。 |
 | `verify-pwa-update` / `measure-loading-performance` | 保留真实两构建 SW 交接、编辑不中断和实际旅程粗粒度预算；没有恢复假定冷/热排序或单次速度常量。 |
-| `measure-production-loading` / `verify-product-info-preview` | 按需诊断/预览，不是每次 CI 门禁；不扩展为新的定时测试。 |
+| `measure-production-loading` | 保留按需诊断。一次性的 `verify-product-info-preview` 随 #260 预览退役，原验收记录见 [#260](../research/issue-260-verification.md)。 |
 | `android/verify` / `verify-domain` / publish | 保留真实 APK 身份、权限、签名、App Links 和读回校验。 |
 | CI scope、release admission/artifact、process/vite helpers | 保留自有选择、发布排序/原字节、进程资源隔离；未改重试、并发或超时门禁。 |
 

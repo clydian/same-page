@@ -1,13 +1,6 @@
 # 文字原位编辑预览 · #352
 
-对应 [GitHub issue #352](https://github.com/clydian/same-page/issues/352)。在 `codex/352-inline-text` worktree 中运行：
-
-```sh
-npm ci
-node scripts/preview-reader-editor.mjs
-```
-
-打开 http://127.0.0.1:4176/choirs/visual-choir/scores/visual-score 。此预览复用真实阅读器、编辑器和 IndexedDB，API 与谱面使用合成数据；不验证生产同步或权限。预览服务在本机 4176 端口运行，合成服务数据存于 `artifacts/editor-preview/server-state.json`。
+这是 [#352](https://github.com/clydian/same-page/issues/352) 的验收记录。[当时的预览脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/preview-reader-editor.mjs)在本机 4176 端口以合成 API 和谱面运行真实阅读器、编辑器与 IndexedDB。当前主线的[移动阅读器回归](../visual-report/reader-mobile-editing.test.mjs)覆盖原位输入和保存。
 
 ## 体验
 

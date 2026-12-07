@@ -391,8 +391,6 @@
     "memberPublisher": "Publicado por um membro",
     "publishIdentity": "Publicar como",
     "publishAsSelf": "Eu",
-    "legacyQuestions": "Exercícios anteriores neste dispositivo",
-    "legacyPublishHint": "Selecione um exercício para revisá-lo e publicar uma nova cópia nesta unidade. O original permanece neste dispositivo.",
     "publishScope": "Membros deste drive podem praticar exercícios publicados.",
     "publishError": "Não foi possível publicar ou atualizar. Reabra o exercício e confira a versão e as permissões.",
     "singVoice": "Parte a cantar",
@@ -400,7 +398,6 @@
     "fasterSpeed": "Aumentar velocidade",
     "audioGuidance": "Use fones para evitar que o microfone capte o áudio da reprodução.",
     "create": "Novo exercício",
-    "storageError": "Não foi possível acessar os exercícios deste dispositivo. Tente novamente.",
     "backToQuestions": "Voltar aos exercícios",
     "edit": "Editar exercício",
     "badges": {

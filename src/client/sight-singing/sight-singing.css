@@ -11,14 +11,6 @@
 .challenge-empty, .challenge-form { padding: clamp(.75rem, 2.5vw, 1.25rem); }
 .challenge-list { list-style: none; padding: 0; overflow: hidden; }
 .challenge-list li + li { border-block-start: 1px solid var(--line); }
-.challenge-question {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: .8rem; padding: .8rem 1rem; min-height: 52px; border: 0; width: 100%;
-  color: var(--ink); background: transparent; font: inherit; text-align: start; cursor: pointer;
-}
-.challenge-question span { overflow-wrap: anywhere; }
-.challenge-question:hover { background: var(--ui-surface-muted, var(--wash)); }
-.challenge-question:focus-visible { outline-offset: -3px; }
 .challenge-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; max-width: 36rem; }
 .challenge-form label { font-weight: 600; }
 .challenge-form-sources, .challenge-form-details { display: grid; gap: .75rem; }

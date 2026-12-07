@@ -391,8 +391,6 @@
     "memberPublisher": "Published by a member",
     "publishIdentity": "Publish as",
     "publishAsSelf": "Myself",
-    "legacyQuestions": "Earlier questions on this device",
-    "legacyPublishHint": "Select a question to review it and publish a new copy to this drive. The original stays on this device.",
     "publishScope": "Members of this drive can practise published questions.",
     "publishError": "Couldn’t publish or update. Reopen the question and check the score version and your permissions.",
     "singVoice": "Part to sing",
@@ -400,7 +398,6 @@
     "fasterSpeed": "Increase speed",
     "audioGuidance": "Wear headphones to prevent playback from leaking into the microphone.",
     "create": "New question",
-    "storageError": "Couldn’t access questions on this device. Try again.",
     "backToQuestions": "Back to questions",
     "edit": "Edit question",
     "badges": {

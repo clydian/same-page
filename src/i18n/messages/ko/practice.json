@@ -391,8 +391,6 @@
     "memberPublisher": "멤버가 게시함",
     "publishIdentity": "게시 주체",
     "publishAsSelf": "내 이름으로",
-    "legacyQuestions": "이 기기의 이전 문제",
-    "legacyPublishHint": "문제를 선택해 내용을 확인하고 이 드라이브에 새 사본을 게시할 수 있습니다. 원본은 이 기기에 남습니다.",
     "publishScope": "이 드라이브의 멤버가 게시된 문제로 연습할 수 있습니다.",
     "publishError": "게시하거나 업데이트할 수 없습니다. 문제를 다시 열고 악보 버전과 권한을 확인하세요.",
     "singVoice": "부를 파트",
@@ -400,7 +398,6 @@
     "fasterSpeed": "속도 높이기",
     "audioGuidance": "재생 소리가 마이크에 들어가지 않도록 헤드폰을 사용하세요.",
     "create": "새 문제",
-    "storageError": "이 기기의 문제에 접근할 수 없습니다. 다시 시도하세요.",
     "backToQuestions": "문제 목록으로",
     "edit": "문제 편집",
     "badges": {

@@ -135,25 +135,6 @@ export async function removeCachedPublications(workspace: LocalWorkspace) {
   await cacheAnnotationLayers(workspace, layers.filter(layer => layer.kind !== "personal" || layer.canEdit));
 }
 
-export async function updateCachedLayer(
-  workspace: LocalWorkspace,
-  layerId: string,
-  changes: Partial<AnnotationLayerSummary>,
-) {
-  await assertLocalWorkspaceActive(workspace);
-  await localDatabase.transaction(
-    "rw",
-    [localDatabase.system, localDatabase.annotationLayers],
-    async () => {
-      await assertLocalWorkspaceActive(workspace);
-      await localDatabase.annotationLayers.update(
-        localWorkspaceRecordKey(workspace, layerId),
-        changes,
-      );
-    },
-  );
-}
-
 function planDeleteBeforeCreateConfirmation(operations: readonly AnnotationOutboxRecord[]) {
   // An attempted create may already have reached the server. Replay it with the
   // same opId before sending a delete against the confirmed version.
