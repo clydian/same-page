@@ -30,24 +30,19 @@ type SyncOptions = { pull: false; signal?: AbortSignal } | {
   pull: true;
   push?: false;
   signal?: AbortSignal;
-  // Mutations and offline preparation require a layer request started after
-  // this call. A reader may join the current refresh, including its ready layers.
-  freshLayers?: boolean;
-  onLayersApplied?: (layers: AnnotationLayerSummary[]) => void;
 };
 type RefreshTask = {
   workspace: LocalWorkspace;
   controller: AbortController;
   layersStartedAt: number | null;
-  layers: AnnotationLayerSummary[] | null;
-  listeners: Set<(layers: AnnotationLayerSummary[]) => void>;
+  callers: number;
   done: Promise<SyncResult>;
 };
 const refreshTasks = new Map<string, RefreshTask[]>();
 let refreshOrder = 0;
 
-// Callers observe committed layers early, but the promise means the entire
-// synchronization succeeded. Neither a ready layer list nor a busy lock is success.
+// A pull requires a layer refresh started at or after the caller's request.
+// A successful result means the entire requested synchronization completed.
 export async function syncAnnotations(workspace: LocalWorkspace, options: SyncOptions) {
   const report = diagnosticScope();
   if (!options.pull) {
@@ -69,10 +64,10 @@ export async function syncAnnotations(workspace: LocalWorkspace, options: SyncOp
   }
   const queue = refreshTasks.get(key) ?? [];
   let task = queue.find(entry => !entry.controller.signal.aborted &&
-    (options.freshLayers === false || entry.layersStartedAt === null || entry.layersStartedAt >= requestedAt));
+    (entry.layersStartedAt === null || entry.layersStartedAt >= requestedAt));
   if (!task) {
     const controller = new AbortController();
-    task = { workspace, controller, layersStartedAt: null, layers: null, listeners: new Set(), done: Promise.resolve({ pushed: 0, pulled: 0 }) };
+    task = { workspace, controller, layersStartedAt: null, callers: 0, done: Promise.resolve({ pushed: 0, pulled: 0 }) };
     const current = task;
     const previous = queue.at(-1);
     queue.push(current);
@@ -82,12 +77,11 @@ export async function syncAnnotations(workspace: LocalWorkspace, options: SyncOp
       // Wait outside the storage lock. The cycle below acquires it exactly once.
       if (previous) await untilAborted(previous.done.catch(() => undefined), signal);
       signal.throwIfAborted();
-      const result = await withScoreSyncLock(workspace, locked => refreshAnnotations(locked, signal, () => {
+      const result = await withScoreSyncLock(workspace, async locked => {
         current.layersStartedAt = refreshOrder;
-      }, layers => {
-        current.layers = layers;
-        for (const listener of current.listeners) listener(layers);
-      }, options.push !== false, report), { signal });
+        const layers = await refreshLayerCapabilities(locked, signal, report);
+        return syncWithLayers(locked, layers, signal, options.push !== false, report);
+      }, { signal });
       if (!result) throw new Error("annotation_sync_busy");
       return result;
     });
@@ -98,60 +92,48 @@ export async function syncAnnotations(workspace: LocalWorkspace, options: SyncOp
     };
     void current.done.then(remove, remove);
   }
-  return observeRefresh(task, options);
+  return observeRefresh(task, options.signal);
 }
 
-function observeRefresh(task: RefreshTask, options: Extract<SyncOptions, { pull: true }>) {
+function observeRefresh(task: RefreshTask, signal?: AbortSignal) {
   return new Promise<SyncResult>((resolve, reject) => {
     let finished = false;
     const finish = (error: unknown, result?: SyncResult) => {
       if (finished) return;
       finished = true;
-      task.listeners.delete(layersApplied);
-      options.signal?.removeEventListener("abort", cancelled);
-      if (!task.listeners.size) task.controller.abort();
+      signal?.removeEventListener("abort", cancelled);
+      task.callers--;
+      if (task.callers === 0) task.controller.abort();
       if (result) resolve(result);
       else reject(error);
     };
-    const cancelled = () => finish(options.signal?.reason);
-    const layersApplied = (layers: AnnotationLayerSummary[]) => {
-      if (finished || options.signal?.aborted) return;
-      // A consumer error only rejects that consumer, never the shared refresh.
-      try { options.onLayersApplied?.(layers); }
-      catch (error) { finish(error); }
-    };
-    task.listeners.add(layersApplied);
-    options.signal?.addEventListener("abort", cancelled, { once: true });
+    const cancelled = () => finish(signal?.reason);
+    task.callers++;
+    signal?.addEventListener("abort", cancelled, { once: true });
     void task.done.then(result => finish(null, result), error => finish(error));
-    if (options.signal?.aborted) cancelled();
-    else if (task.layers) layersApplied(task.layers);
+    if (signal?.aborted) cancelled();
   });
 }
 
-async function refreshAnnotations(
+async function syncWithLayers(
   workspace: LocalWorkspace,
+  layers: AnnotationLayerSummary[],
   signal: AbortSignal,
-  startingLayers: () => void,
-  layersApplied: (layers: AnnotationLayerSummary[]) => void,
   push: boolean,
   report: ReturnType<typeof diagnosticScope>,
 ): Promise<SyncResult> {
   const diagnostics = { report, signal };
-  startingLayers();
-  const applied = await refreshLayerCapabilities(workspace, signal, report);
-  layersApplied(applied);
   const base = `/api/choirs/${encodeURIComponent(workspace.choirId)}/scores/${encodeURIComponent(workspace.scoreId)}`;
 
-  // Publish capability before slow pushes or paginated pulls. A rejected push
-  // still allows readable cloud changes and revocations to reach this device.
+  // A rejected push still allows readable cloud changes to reach this device.
   let pushed = 0;
   let pushError: unknown;
-  try { if (push) pushed = await diagnoseLocalOperation("sync-push", () => drainAnnotationOutbox(workspace, { signal, layers: applied }), diagnostics); }
+  try { if (push) pushed = await diagnoseLocalOperation("sync-push", () => drainAnnotationOutbox(workspace, { signal, layers }), diagnostics); }
   catch (error) { pushError = error; }
   signal.throwIfAborted();
   await assertLocalWorkspaceActive(workspace);
   const checkpoint = await diagnoseLocalOperation("sync-pull", () => localDatabase.annotationSyncCursors.get(workspace.scopeKey), diagnostics);
-  const layerIds = applied.map(layer => layer.id).sort();
+  const layerIds = layers.map(layer => layer.id).sort();
   let cursor = JSON.stringify(checkpoint?.layerIds) === JSON.stringify(layerIds) ? checkpoint?.cursor ?? 0 : 0;
   let pulled = 0;
   while (true) {
@@ -256,9 +238,13 @@ export async function moveAnnotation(workspace: LocalWorkspace, target: { id: st
   if (!workspace.ownerKey.startsWith("user:") || !navigator.onLine) throw new Error("annotation_move_requires_connection");
   return withScoreSyncLock(workspace, async locked => {
     await queueScoreDrafts(locked);
-    let layers: AnnotationLayerSummary[] = [];
-    const refresh = (push = true) => refreshAnnotations(locked, signal, () => {}, value => { layers = value; }, push, diagnosticScope());
-    await refresh();
+    const refresh = async (push: boolean) => {
+      const report = diagnosticScope();
+      const layers = await refreshLayerCapabilities(locked, signal, report);
+      await syncWithLayers(locked, layers, signal, push, report);
+      return layers;
+    };
+    const layers = await refresh(true);
     const key = annotationRecordKey(locked.scopeKey, target.id);
     const matches = (note: LocalAnnotationRecord | undefined) => note && !note.deleted && note.state === "synced"
       && JSON.stringify(annotationPayloadSchema.parse(note.payload)) === JSON.stringify(annotationPayloadSchema.parse(target.payload));

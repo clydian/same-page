@@ -13,7 +13,7 @@ export function prepareExport(workspace: LocalWorkspace, versionId: string) {
   const promise = (async () => {
     let source: string | ArrayBuffer;
     if (navigator.onLine) {
-      await syncAnnotations(workspace, { pull: true, freshLayers: true, push: false, signal });
+      await syncAnnotations(workspace, { pull: true, push: false, signal });
       source = `/api/choirs/${workspace.choirId}/scores/${workspace.scoreId}/versions/${encodeURIComponent(versionId)}/pdf`;
     } else {
       const copy = await findVerifiedOfflineScore(workspace);

@@ -216,20 +216,16 @@ it.each(["Web Locks", "lease"])("shares a refresh under %s and detaches only the
     return gate.promise;
   }));
   const controller = new AbortController();
-  const firstLayers = vi.fn();
-  const first = syncAnnotations(workspace, { pull: true, signal: controller.signal, onLayersApplied: firstLayers });
+  const first = syncAnnotations(workspace, { pull: true, push: false, signal: controller.signal });
   const rejected = expect(first).rejects.toMatchObject({ name: "AbortError" });
+  // Both callers request access before the shared layer refresh starts.
+  const second = syncAnnotations(workspace, { pull: true, push: false });
   await vi.waitFor(() => expect(pullSignal).toBeDefined());
-  expect(firstLayers).toHaveBeenCalledOnce();
-  const secondLayers = vi.fn();
-  const second = syncAnnotations(workspace, { pull: true, freshLayers: false, onLayersApplied: secondLayers });
-  await vi.waitFor(() => expect(secondLayers).toHaveBeenCalledOnce());
   controller.abort();
   await rejected;
   expect(pullSignal?.aborted).toBe(false);
   gate.resolve(emptyPull());
   await expect(second).resolves.toEqual({ pushed: 0, pulled: 0 });
-  expect(firstLayers).toHaveBeenCalledOnce();
   expect(layerRequests).toBe(1);
   if (kind === "Web Locks") expect(acquisitions).toBe(1);
   else expect(await localDatabase.syncLeases.count()).toBe(0);
@@ -237,47 +233,53 @@ it.each(["Web Locks", "lease"])("shares a refresh under %s and detaches only the
 
 it("queues fresh access after an earlier request and shares the queued refresh", async () => {
   const gate = deferred<Response>();
+  const firstPull = deferred<void>();
   let layerRequests = 0;
-  const oldLayers = vi.fn();
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).endsWith("/layers")) {
       layerRequests++;
       return Response.json({ layers: serverLayers, sharedLayerRevision: 0, permissions: { canManageLayers: false } });
     }
-    return layerRequests === 1 ? gate.promise : emptyPull();
+    if (layerRequests === 1) {
+      firstPull.resolve();
+      return gate.promise;
+    }
+    return emptyPull();
   }));
-  const reader = syncAnnotations(workspace, { pull: true, onLayersApplied: oldLayers });
-  await vi.waitFor(() => expect(oldLayers).toHaveBeenCalledOnce());
+  const earlier = syncAnnotations(workspace, { pull: true, push: false });
+  await firstPull.promise;
   serverLayers = [{ ...own }];
-  const fresh = vi.fn();
-  const offline = syncAnnotations(workspace, { pull: true, onLayersApplied: fresh });
-  const manual = syncAnnotations(workspace, { pull: true });
-  expect(fresh).not.toHaveBeenCalled();
+  const offline = syncAnnotations(workspace, { pull: true, push: false });
+  const exported = syncAnnotations(workspace, { pull: true, push: false });
+  expect((await readAnnotationLayers(workspace)).map(layer => layer.id)).toEqual([own.id, published.id]);
   gate.resolve(emptyPull());
-  await Promise.all([reader, offline, manual]);
+  await Promise.all([earlier, offline, exported]);
   expect(layerRequests).toBe(2);
-  expect(fresh).toHaveBeenCalledWith([own]);
   expect(await readAnnotationLayers(workspace)).toEqual([expect.objectContaining(own)]);
 });
 
 it("cancels an unneeded transport without blocking a new caller or applying its late response", async () => {
   const gate = deferred<Response>();
   let requests = 0;
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+  let firstSignal: AbortSignal | null | undefined;
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (!String(input).endsWith("/layers")) return emptyPull();
     requests++;
-    return requests === 1 ? gate.promise : Response.json({ layers: [own], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
+    if (requests === 1) {
+      firstSignal = init?.signal;
+      return gate.promise;
+    }
+    return Response.json({ layers: [own], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
   }));
   const controller = new AbortController();
-  const notified = vi.fn();
-  const cancelled = syncAnnotations(workspace, { pull: true, signal: controller.signal, onLayersApplied: notified });
+  const cancelled = syncAnnotations(workspace, { pull: true, signal: controller.signal });
   const rejected = expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
   await vi.waitFor(() => expect(requests).toBe(1));
   controller.abort();
+  expect(firstSignal?.aborted).toBe(true);
   await rejected;
-  await syncAnnotations(workspace, { pull: true, freshLayers: false });
+  await syncAnnotations(workspace, { pull: true });
   gate.resolve(Response.json({ layers: [own, published], sharedLayerRevision: 0, permissions: { canManageLayers: false } }));
-  expect(notified).not.toHaveBeenCalled();
   expect(await readAnnotationLayers(workspace)).toEqual([expect.objectContaining(own)]);
 });
 
@@ -289,18 +291,16 @@ it("never shares an old epoch after A to B to A, even while its response is pend
     requests++;
     return requests === 1 ? gate.promise : Response.json({ layers: [own], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
   }));
-  const notified = vi.fn();
-  const first = syncAnnotations(workspace, { pull: true, onLayersApplied: notified });
+  const first = syncAnnotations(workspace, { pull: true });
   const rejected = expect(first).rejects.toThrow("local_workspace_owner_changed");
   await vi.waitFor(() => expect(requests).toBe(1));
   await activateAuthenticatedLocalOwner("other");
   await activateAuthenticatedLocalOwner("reader");
   const current = await captureLocalWorkspaceSession(createLocalWorkspace(workspace.ownerKey, "drive", "score"));
-  await syncAnnotations(current, { pull: true, freshLayers: false });
+  await syncAnnotations(current, { pull: true });
   await rejected;
   gate.resolve(Response.json({ layers: [own, published], sharedLayerRevision: 0, permissions: { canManageLayers: false } }));
   expect(requests).toBe(2);
-  expect(notified).not.toHaveBeenCalled();
   expect(await readAnnotationLayers(current)).toEqual([expect.objectContaining(own)]);
   expect(await localDatabase.syncLeases.count()).toBe(0);
 });
@@ -311,15 +311,20 @@ it.each([0, 1])("keeps committed revocations and local drafts when content page 
     payload: { kind: "text", pageNumber: 1, x: .2, y: .3, fontScale: .024, text: "本机草稿" } });
   await saveAnnotationDraft(workspace, { id: crypto.randomUUID(), layerId: published.id,
     payload: { kind: "text", pageNumber: 1, x: .2, y: .3, fontScale: .024, text: "分享内容" } });
+  const pullStarted = deferred<void>();
+  const reply = deferred<Response>();
   let page = 0;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).endsWith("/layers")) return Response.json({ layers: [own], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
-    return page++ === failingPage ? new Response(null, { status: 503 }) : Response.json({ cursor: 1, hasMore: true, objects: [] });
+    if (page++ !== failingPage) return Response.json({ cursor: 1, hasMore: true, objects: [] });
+    pullStarted.resolve();
+    return reply.promise;
   }));
-  const applied = vi.fn();
-  await expect(syncAnnotations(workspace, { pull: true, onLayersApplied: applied })).rejects.toThrow("annotation_pull_failed");
-  expect(applied).toHaveBeenCalledWith([own]);
+  const rejected = expect(syncAnnotations(workspace, { pull: true })).rejects.toThrow("annotation_pull_failed");
+  await pullStarted.promise;
   expect(await readAnnotationLayers(workspace)).toEqual([expect.objectContaining(own)]);
+  reply.resolve(new Response(null, { status: 503 }));
+  await rejected;
   const state = await readScoreAnnotationState(workspace);
   expect(state.annotations).toEqual([expect.objectContaining({ id: draftId, state: "draft" })]);
 });
@@ -348,9 +353,8 @@ it("retains guest subscriptions but applies authenticated subscriptions from the
   const guest = await resolveLocalWorkspace({ authenticatedUserId: null, choirId: "drive", scoreId: "score" });
   await cacheAnnotationLayers(guest, [{ ...shared, subscribed: false }]);
   serverLayers = [shared];
-  const applied = vi.fn();
-  await syncAnnotations(guest, { pull: true, onLayersApplied: applied });
-  expect(applied).toHaveBeenCalledWith([{ ...shared, subscribed: false }]);
+  await syncAnnotations(guest, { pull: true });
+  expect(await readAnnotationLayers(guest)).toEqual([expect.objectContaining({ id: shared.id, subscribed: false, canEdit: false })]);
 });
 
 it("waits for a cross-tab fallback lease before refreshing and can cancel that wait", async () => {

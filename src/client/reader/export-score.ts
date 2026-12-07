@@ -13,7 +13,7 @@ export async function exportScore(workspace: LocalWorkspace, source: PDFDocument
   let offlineCopy: Awaited<ReturnType<typeof findVerifiedOfflineScore>> = null;
   if (online) {
     if (workspace.ownerKey.startsWith("user:") && workspace.ownerKey !== `user:${authenticatedUserId}`) throw new ExportError("exportSignInRequired");
-    await syncAnnotations(workspace, { pull: true, freshLayers: true, push: false, signal });
+    await syncAnnotations(workspace, { pull: true, push: false, signal });
   } else if (selected.length) {
     const copy = offlineCopy = await findVerifiedOfflineScore(workspace);
     if (!copy || copy.versionId !== versionId || selected.some(id => !copy.annotationSnapshot.layers.some(layer => layer.id === id))) throw new ExportError("exportOfflineNotesMissing");

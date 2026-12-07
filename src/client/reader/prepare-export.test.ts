@@ -23,7 +23,7 @@ beforeEach(() => {
 it("prepares an unopened score at its exact PDF version without publishing drafts or saving an offline copy", async () => {
   const task = prepareExport(workspace, "version-2");
   await expect(task.promise).resolves.toMatchObject({ source: { numPages: 2 } });
-  expect(io.sync).toHaveBeenCalledWith(workspace, { pull: true, freshLayers: true, push: false, signal: expect.any(AbortSignal) });
+  expect(io.sync).toHaveBeenCalledWith(workspace, { pull: true, push: false, signal: expect.any(AbortSignal) });
   expect(io.load).toHaveBeenCalledWith("/api/choirs/drive/scores/score/versions/version-2/pdf", "version-2");
   expect(io.verify).not.toHaveBeenCalled();
   task.destroy(); expect(io.destroy).toHaveBeenCalledOnce();
