@@ -4,9 +4,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { MAX_PDF_BYTES, scoreSummarySchema } from "../../shared/scores";
 import { PDF_UPLOAD_RECOVERY_MS } from "../../shared/pdf-uploads";
-import { uploadPdf, UPLOAD_TIMEOUT_MS, type UploadProgress } from "./upload-transport";
+import type { UploadProgress } from "./upload-transport";
 import { uploadMessage } from "./library-format";
-import { pdfUploadJournal, readPdfUpload, type PdfUploadRecord } from "./pdf-upload-recovery";
+import { pdfUploadJournal, readPdfUpload, sendPdfUpload, type PdfUploadRecord } from "./pdf-upload-recovery";
 
 type UploadStatus = "queued" | "uploading" | "success" | "error" | "unknown" | "cancelled";
 type PauseReason = "permission" | "quota" | "uncertain" | "rate-limit";
@@ -114,19 +114,16 @@ export function useUploadQueue({ enabled = true, choirId, ownerUserId, onComplet
           ? { ...entry, status: "uploading", message: t("attachmentUploading"), progress: undefined, recovery } : entry) });
         const controller = new AbortController();
         current.controller = controller;
-        const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
         let outcome: UploadOutcome;
         try {
-          outcome = await uploadOne(path, choirId, file, item.id, controller.signal, (progress) => {
+          const { response, payload } = await sendPdfUpload(path, file, item.id, controller, (progress) => {
             if (!isCurrent() || controller.signal.aborted) return;
             publish({ ...current.state, items: current.state.items.map((entry) => entry.id === item.id
               ? { ...entry, progress, message: progress.processing ? t("pdfVersionTransferCompletedSaving") : t("attachmentUploading") } : entry) });
           });
-          controller.signal.throwIfAborted();
+          outcome = uploadOutcome(response, payload, choirId, file.name);
         } catch {
           outcome = { status: "unknown", message: t("pdfUploadWaitingForResult"), pause: "uncertain" };
-        } finally {
-          window.clearTimeout(timer);
         }
         if (!isCurrent()) return;
         if (outcome.status !== "unknown") journal.remove(item.id);
@@ -248,16 +245,11 @@ interface UploadOutcome {
   pause?: PauseReason;
 }
 
-async function uploadOne(path: string, choirId: string, file: File, id: string, signal: AbortSignal, onProgress: (progress: UploadProgress) => void): Promise<UploadOutcome> {
+function uploadOutcome(response: Response, payload: unknown, choirId: string, name: string): UploadOutcome {
   const t = getMessages(getCurrentLocale(), "library");
-  const form = new FormData();
-  form.set("file", file);
-  form.set("uploadId", id);
-  const response = await uploadPdf(path, form, signal, onProgress);
-  const payload: unknown = await response.json().catch(() => null);
   const error = payload && typeof payload === "object" && "error" in payload ? payload.error : null;
   if (response.ok) {
-    if (isUploaded(payload, choirId, file.name)) {
+    if (isUploaded(payload, choirId, name)) {
       return { status: "success", message: t("useUploadQueueUploadCompleted") };
     }
   } else if (response.status === 401 || response.status === 403) {

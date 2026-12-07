@@ -36,7 +36,6 @@ const smokeCosts = {
   "admin-workbench": 35,
   "annotations-smoke": 20,
   "attachment-revision-cors": 65,
-  "attachments-recovery": 30,
   "attachments-smoke": 40,
   "connections": 70,
   "connection-sampling": 50,

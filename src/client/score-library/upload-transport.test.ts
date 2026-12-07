@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { uploadPdf } from "./upload-transport";
+import { uploadBody } from "./upload-transport";
 
 class TestXhr {
   static current: TestXhr;
@@ -22,7 +22,7 @@ it("reports real byte progress and waits for server confirmation after transfer 
   const now = vi.spyOn(performance, "now").mockReturnValue(0);
   const progress = vi.fn();
   const controller = new AbortController();
-  const promise = uploadPdf('/api/choirs/drive/scores', new FormData(), controller.signal, progress);
+  const promise = uploadBody('/api/choirs/drive/scores', new FormData(), controller.signal, progress);
   const settled = vi.fn();
   void promise.then(settled);
   now.mockReturnValue(2000);
@@ -43,7 +43,7 @@ it("reports real byte progress and waits for server confirmation after transfer 
 
 it("preserves a 503 response without retrying the POST", async () => {
   vi.stubGlobal("XMLHttpRequest", TestXhr);
-  const promise = uploadPdf('/api/choirs/drive/scores', new FormData(), new AbortController().signal, vi.fn());
+  const promise = uploadBody('/api/choirs/drive/scores', new FormData(), new AbortController().signal, vi.fn());
   TestXhr.current.status = 503;
   TestXhr.current.onload();
   expect((await promise).status).toBe(503);
@@ -53,7 +53,7 @@ it("preserves a 503 response without retrying the POST", async () => {
 it("aborts the active request when its queue deadline expires", async () => {
   vi.stubGlobal("XMLHttpRequest", TestXhr);
   const controller = new AbortController();
-  const promise = uploadPdf('/api/choirs/drive/scores', new FormData(), controller.signal, vi.fn());
+  const promise = uploadBody('/api/choirs/drive/scores', new FormData(), controller.signal, vi.fn());
   controller.abort();
   await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
   expect(TestXhr.current.abort).toHaveBeenCalledTimes(1);
@@ -62,7 +62,7 @@ it("aborts the active request when its queue deadline expires", async () => {
 it("uses indeterminate progress when the browser cannot compute the total", async () => {
   vi.stubGlobal("XMLHttpRequest", TestXhr);
   const progress = vi.fn();
-  const promise = uploadPdf('/api/choirs/drive/scores', new FormData(), new AbortController().signal, progress);
+  const promise = uploadBody('/api/choirs/drive/scores', new FormData(), new AbortController().signal, progress);
   TestXhr.current.upload.onprogress({ loaded: 100, total: 0, lengthComputable: false });
   expect(progress).toHaveBeenCalledWith(expect.objectContaining({ percent: null, processing: false }));
   TestXhr.current.onerror();
@@ -73,6 +73,6 @@ it("does not send an already aborted upload", async () => {
   vi.stubGlobal("XMLHttpRequest", TestXhr);
   const controller = new AbortController();
   controller.abort();
-  await expect(uploadPdf('/api/choirs/drive/scores', new FormData(), controller.signal, vi.fn())).rejects.toMatchObject({ name: 'AbortError' });
+  await expect(uploadBody('/api/choirs/drive/scores', new FormData(), controller.signal, vi.fn())).rejects.toMatchObject({ name: 'AbortError' });
   expect(TestXhr.current.send).not.toHaveBeenCalled();
 });

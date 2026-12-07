@@ -1,9 +1,10 @@
-export function prepareObjectDeletionRetry(db: D1Database, objectKey: string, platformBytes: number) {
+export function discardUnpublishedObject(db: D1Database, objectKey: string, platformBytes: number, ...removeReservations: D1PreparedStatement[]) {
   // An in-flight cleanup may have deleted the object before a late upload.
   // Give the retry a new ID so that cleanup cannot acknowledge it.
-  return db.prepare(`INSERT INTO score_object_deletions (id, object_key, platform_bytes) VALUES (?, ?, ?)
+  const retry = db.prepare(`INSERT INTO score_object_deletions (id, object_key, platform_bytes) VALUES (?, ?, ?)
     ON CONFLICT(object_key) DO UPDATE SET id = excluded.id, platform_bytes = MAX(platform_bytes, excluded.platform_bytes)`)
     .bind(crypto.randomUUID(), objectKey, platformBytes);
+  return db.batch([retry, ...removeReservations]);
 }
 
 export async function drainObjectDeletionQueue(db: D1Database, bucket: R2Bucket) {

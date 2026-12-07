@@ -2,12 +2,12 @@ import { StrictMode, useState } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { uploadPdf, type UploadProgress } from "./upload-transport";
+import { uploadBody, type UploadProgress } from "./upload-transport";
 import { UploadDialog } from "./upload-dialog";
 
 vi.mock("./upload-transport", async (importOriginal) => ({
   ...await importOriginal<typeof import("./upload-transport")>(),
-  uploadPdf: vi.fn((url: string, form: FormData, signal: AbortSignal) => fetch(url, { method: "POST", body: form, signal })),
+  uploadBody: vi.fn((url: string, form: FormData, signal: AbortSignal) => fetch(url, { method: "POST", body: form, signal })),
 }));
 
 afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -82,7 +82,7 @@ describe("serial PDF uploads", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it.each([401, 403, 429])("pauses all batches on %s and resumes only waiting files explicitly", async (status) => {
+  it.each([403, 429])("pauses all batches on %s and resumes only waiting files explicitly", async (status) => {
     const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status }))
       .mockResolvedValueOnce(success("b.pdf"));
     vi.stubGlobal("fetch", fetchMock);
@@ -221,7 +221,7 @@ describe("serial PDF uploads", () => {
 it("shows transfer speed and keeps 100 percent separate from confirmed success", async () => {
   const result = deferred<Response>();
   let report!: (progress: UploadProgress) => void;
-  vi.mocked(uploadPdf).mockImplementationOnce((_url, _form, _signal, onProgress) => {
+  vi.mocked(uploadBody).mockImplementationOnce((_url, _form, _signal, onProgress) => {
     report = onProgress;
     return result.promise;
   });

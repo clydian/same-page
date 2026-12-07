@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { holdUpdate } from "../updates/update-safety";
-import { uploadPdf, UPLOAD_TIMEOUT_MS, type UploadProgress } from "./upload-transport";
+import type { UploadProgress } from "./upload-transport";
 import { UploadProgressView } from "./upload-progress-view";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
@@ -11,7 +11,7 @@ import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnos
 import { LibraryTaskDialog } from "./library-task-dialog";
 import { uploadMessage } from "./library-format";
 import { PdfVersionPreview } from "./pdf-version-preview";
-import { pdfUploadJournal, readPdfUpload, type PdfUploadRecord } from "./pdf-upload-recovery";
+import { pdfUploadJournal, readPdfUpload, sendPdfUpload, type PdfUploadRecord } from "./pdf-upload-recovery";
 
 type Version = ScoreSummary["currentVersion"];
 export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId, onClose, onComplete }: {
@@ -199,30 +199,22 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
     uploadController.current = controller;
     const isCurrent = () => mounted.current && identityValid.current && uploadController.current === controller;
     const releaseUpdate = holdUpdate();
-    const timer = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
     let checkResult = false;
     setBusy(true); setMessage(null); setTransfer({ name: file.name });
     try {
-      const form = new FormData(); form.set("file", file); form.set("expectedRevision", String(history.revision));
-      form.set("uploadId", record.id);
-      const response = await uploadPdf(uploadPath, form, controller.signal, (progress) => {
+      const { response, payload } = await sendPdfUpload(uploadPath, file, record.id, controller, (progress) => {
         if (isCurrent() && !controller.signal.aborted) setTransfer({ name: file.name, progress });
-      });
+      }, history.revision);
       if (!isCurrent()) return;
       if (!response.ok && [400, 401, 403, 404, 409, 410, 413, 415, 422, 429].includes(response.status)) {
-        const payload = await response.json().catch(() => null);
-        if (isCurrent()) {
-          forgetUpload();
-          setMessage(response.status === 401 || response.status === 403 ? t("pdfVersion")
-            : response.status === 429 ? t("pdfVersionRequestTooFrequentTry")
-            : response.status === 410 ? t("pdfUploadExpired") : uploadMessage(response.status, payload));
-        }
+        forgetUpload();
+        setMessage(response.status === 401 || response.status === 403 ? t("pdfVersion")
+          : response.status === 429 ? t("pdfVersionRequestTooFrequentTry")
+          : response.status === 410 ? t("pdfUploadExpired") : uploadMessage(response.status, payload));
         return;
       }
       if (!response.ok) throw new Error("unconfirmed_upload");
-      const payload = await response.json();
-      const version = scoreVersionSummarySchema.parse(payload.version);
-      if (!isCurrent()) return;
+      const version = scoreVersionSummarySchema.parse(payload && typeof payload === "object" && "version" in payload ? payload.version : null);
       showCandidate(version);
     } catch {
       if (isCurrent()) {
@@ -231,7 +223,6 @@ export function PdfVersionDialog({ choirId, score, writable = true, ownerUserId,
         setMessage(t("pdfUploadWaitingForResult"));
       }
     } finally {
-      window.clearTimeout(timer);
       releaseUpdate();
       if (isCurrent()) {
         setBusy(false); setTransfer(null); uploadController.current = null;

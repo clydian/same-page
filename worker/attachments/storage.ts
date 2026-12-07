@@ -2,7 +2,7 @@ import { validateMusicXmlSource } from "@same-page/player/format";
 import { attachmentFormat, attachmentSchema, type ScoreAttachment } from "../../src/shared/attachments";
 import type { Env } from "../env";
 import { operationPredicate } from "../permissions/access";
-import { prepareObjectDeletionRetry } from "../storage/object-deletion-queue";
+import { discardUnpublishedObject } from "../storage/object-deletion-queue";
 import { putFixedLengthObject } from "../storage/put-fixed-length-object";
 
 export class AttachmentError extends Error {
@@ -119,11 +119,10 @@ export async function saveAttachmentFile(options: {
   } catch (error) {
     if (reserved) {
       // Deleting the reservation durably queues R2 cleanup and releases quota.
-      await env.DB.batch([
-        prepareObjectDeletionRetry(env.DB, objectKey, platformBytes),
+      await discardUnpublishedObject(env.DB, objectKey, platformBytes,
         env.DB.prepare("DELETE FROM score_attachment_files WHERE id = ? AND NOT EXISTS (SELECT 1 FROM score_attachments WHERE current_file_id = ?)").bind(fileId, fileId),
         ...(creating ? [env.DB.prepare("DELETE FROM score_attachments WHERE id = ? AND current_file_id IS NULL").bind(attachmentId)] : []),
-      ]).catch(() => undefined);
+      ).catch(() => undefined);
     }
     if (error instanceof AttachmentError) throw error;
     const messages: string[] = [];
