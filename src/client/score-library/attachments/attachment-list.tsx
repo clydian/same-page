@@ -39,13 +39,19 @@ export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSe
     {rows.map(attachment => {
       const Icon = attachment.kind === "audio" ? FileAudio : attachment.kind === "link" ? LinkIcon : FileText;
       const url = attachment.kind === "link" ? safeAttachmentUrl(attachment.url ?? "") : "";
+      const destination = url ? new URL(url) : null;
+      let source = destination?.host;
+      if (destination && attachment.name === destination.host) {
+        const path = destination.pathname === "/" ? "" : destination.pathname;
+        source = path + destination.search + destination.hash;
+      }
       const icon = <Icon size={16} aria-hidden="true" />;
       const name = <span className="attachment-name">{attachment.name}</span>;
       return <li className="attachment-row" key={attachment.id}>
         {attachment.kind === "link" ? <FileOpenLink className="attachment-open" onClick={event => { if (!available) { event.preventDefault(); unavailable(); } }} href={url} target="_blank" rel="noopener noreferrer">
           {icon}<span className="attachment-link-label">
             <span className="attachment-link-title">{name}<ExternalLink size={13} aria-hidden="true" /></span>
-            {url && url !== attachment.name && <span className="attachment-link-url" aria-hidden="true"><span>{url}</span></span>}
+            {source && url !== attachment.name && <span className="attachment-link-url" dir="ltr" aria-hidden="true" title={url}><span>{source}</span></span>}
           </span>
         </FileOpenLink>
           : <Button className="attachment-open" onPress={() => { if (!available && attachment.kind !== "musicxml") unavailable(); else onSelect({ score, attachment, action: "open" }); }}>{icon}{name}</Button>}
