@@ -48,65 +48,50 @@ export function PricingDocument() {
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
-    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members, scores: count(scores) },
+    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
     ...comparisonPaidPlans.map(({ id, name, annualCny, storageGb, members }) => ({
-      id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }), members,
+      id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
       scores: t("pricing.scoresWithinStorage"),
     })),
-  ].map(plan => ({ ...plan, price: priceFor(plan.id, plan.annualCny) }));
+  ];
 
   return <main className="privacy-document policy-document pricing-document">
-    <ul className="pricing-plans" aria-label={t("pricing.plan")} role="list">
-      {plans.map(plan => <li key={plan.id}>
-        <h2 className="pricing-plan-title">
-          <span translate="no">{plan.name}</span>
-          {plan.id === "plus" && <span id="pricing-plus-preview" className="pricing-plan-preview">{t("pricing.previewOnly")}</span>}
-        </h2>
-        <p className="pricing-plan-price">
-          <span className="pricing-plan-amount">{plan.id === "free" ? t("pricing.freePrice") : plan.price ?? pricePlaceholder}</span>
-          {plan.id !== "free" && plan.price && <span className="pricing-plan-period">{t("pricing.perYear")}</span>}
-        </p>
-        <p className="pricing-plan-limits">
-          <span>{plan.storage}</span>
-          <span>{t("pricing.memberCount", { members: plan.members })}</span>
-        </p>
-      </li>)}
-    </ul>
-    <div className="pricing-quote">
-      <p>{t("pricing.billing")}</p>
-      <PricingRegionPicker region={region} selectRegion={selectRegion} quote={{ market }} />
-    </div>
-
-    <h2 id="plan-comparison" className="pricing-comparison-heading">{t("pricing.heading")}</h2>
     <div className="pricing-comparison">
-      <table aria-labelledby="plan-comparison" aria-describedby="pricing-plus-preview pricing-usage-note" className="pricing-table">
+      <header className="pricing-comparison-header">
+        <h2 id="plan-comparison">{t("pricing.heading")}</h2>
+        <PricingRegionPicker region={region} selectRegion={selectRegion} quote={{ market }} />
+      </header>
+      <table aria-labelledby="plan-comparison" className="pricing-table">
         <colgroup>
           <col className="pricing-label-column" />
           <col span={plans.length} />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">{t("pricing.plan")}</th>
-            {plans.map(plan => <th key={plan.name} scope="col">
-              <span className="pricing-plan-name" translate="no">{plan.name}</span>
+            <th scope="col"><span className="visually-hidden">{t("pricing.plan")}</span></th>
+            {plans.map(plan => <th key={plan.id} scope="col" translate="no">
+              {plan.name}
             </th>)}
           </tr>
         </thead>
         <tbody>
-          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t("pricing.capacity")}</th></tr>
-          <tr className="pricing-key-row">
+          <tr className="pricing-price-row">
             <th scope="row">{t("pricing.annualPrice")}</th>
-            {plans.map(plan => <td key={plan.id}>{plan.price ?? pricePlaceholder}</td>)}
+            {plans.map(plan => <td key={plan.id}>
+              <span className="pricing-price-amount">{priceFor(plan.id, plan.annualCny) ?? pricePlaceholder}</span>
+              {plan.id === "plus" && <span className="pricing-plan-preview">{t("pricing.previewOnly")}</span>}
+            </td>)}
           </tr>
+        </tbody>
+        <tbody>
+          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t("pricing.capacity")}</th></tr>
           {(["storage", "members", "scores"] as const).map(row => <tr key={row} className="pricing-key-row">
             <th scope="row">{t(`pricing.${row}`)}</th>
-            {plans.map(plan => <td key={plan.name} className={row === "scores" ? "pricing-score-count" : undefined}>
-              {row === "members" ? count(plan.members) : plan[row]}
-            </td>)}
+            {plans.map(plan => <td key={plan.id} className={row === "scores" ? "pricing-score-count" : undefined}>{plan[row]}</td>)}
           </tr>)}
           <tr>
             <th scope="row">{t("pricing.pdfLimit")}</th>
-            {plans.map(plan => <td key={plan.name}>{megabytes(MAX_PDF_BYTES / 1024 ** 2)}</td>)}
+            <td colSpan={plans.length}>{t("pricing.pdfLimits", { size: megabytes(MAX_PDF_BYTES / 1024 ** 2), pages: MAX_PDF_PAGES })}</td>
           </tr>
         </tbody>
         {featureGroups.map(({ label, rows }) => <tbody key={label}>
@@ -122,18 +107,19 @@ export function PricingDocument() {
           </tr>)}
         </tbody>)}
       </table>
-      <p id="pricing-usage-note" className="pricing-usage-note">{t("pricing.usageNote")}</p>
       <div className="pricing-details">
+        <p>{t("pricing.billing")}</p>
         <Link className="pricing-create" to={authenticatedUserId ? createDriveHref : loginHref(createDriveHref)}>{t("pricing.create")}</Link>
-        <p>{t("pricing.limitsNote", { pages: MAX_PDF_PAGES })}</p>
       </div>
     </div>
 
-    <section className="pricing-free" aria-labelledby="pricing-free-rules">
-      <h2 id="pricing-free-rules">{t("pricing.freeRules")}</h2>
+    <details className="pricing-conditions">
+      <summary>{t("pricing.conditions")}</summary>
+      <p>{t("pricing.usageNote")}</p>
+      <p><strong>{t("pricing.freeRules")}</strong></p>
       <p>{t("pricing.freeDetails")}</p>
       <p>{t("create.retention")}</p>
-    </section>
+    </details>
     <nav className="policy-nav" aria-label={t("pricing.policies")}>
       <NavLink to="/terms">{common("terms")}</NavLink>
       <NavLink to="/refunds">{common("refunds")}</NavLink>
