@@ -5,6 +5,8 @@ import { keyPitchClasses, pitchClass } from '../sight-singing/staff-pitch';
 import { createPitchPlotViewport } from './pitch-plot-viewport';
 import type { PitchSpectrum } from './pitch-spectrum';
 
+const maxFramePixels = 2_000_000;
+
 export function PitchMonitorPlot({ frames, right, seconds, center, semitones, label, signature, tonic,
   beatBpm, showPitchLine, spectrum, dark }: {
   frames: PitchFrame[]; right: number; seconds: number; center: number; semitones: number; label: string;
@@ -26,8 +28,9 @@ export function PitchMonitorPlot({ frames, right, seconds, center, semitones, la
     if (!width || !height) return;
     const ctx = surface.getContext('2d', { alpha: false });
     if (!ctx) return;
-    // Bound the backing store on very dense displays, as in the sight-singing plot.
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    // A full-size tablet frame can otherwise exceed the raster budget at DPR 2.
+    const pixelBudgetRatio = Math.max(1, Math.sqrt(maxFramePixels / (width * height)));
+    const ratio = Math.min(2, window.devicePixelRatio || 1, pixelBudgetRatio);
     const pixelWidth = Math.max(1, Math.round(width * ratio)), pixelHeight = Math.max(1, Math.round(height * ratio));
     if (surface.width !== pixelWidth) surface.width = pixelWidth;
     if (surface.height !== pixelHeight) surface.height = pixelHeight;

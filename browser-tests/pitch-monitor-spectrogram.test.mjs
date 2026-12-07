@@ -112,7 +112,7 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   assert.equal(await snapshot(), held);
   assert.equal(await columnCount(), heldCount);
 
-  await page.setViewportSize({ width: 900, height: 740 });
+  await page.setViewportSize({ width: 900, height: 550 });
   await expect.poll(() => canvas.evaluate(surface => surface.width)).toBe((900 - 36) * 2);
   const resized = await snapshot();
   await page.locator('.pitch-monitor-key select').selectOption('8');
