@@ -89,43 +89,16 @@ authorization code、token、完整 profile 或 Secret。
 | 提供方确认后回到登录页并提示失败 | 先确认 `/api/health` 和邮箱登录正常，再按时间查 Worker 的非敏感状态日志；不要在日志或 Issue 中粘贴 callback URL。state 失效或重复回调应安全返回登录页，不能绕过重试。 |
 | 中国大陆网络下 Google 超时 | 记录网络、设备和时间，将 Google 判为该场景不可用；确认邮箱入口始终可见可用。不要通过放宽 OAuth 校验或增加代理回调规避。 |
 
-后续 `main` 发布必须先通过 CI 根据变更范围选择的门禁；无法识别范围时运行完整门禁，影响生产产物、migration 或常规生产工作流 `.github/workflows/ci.yml` 的变更选择 deploy job。通道首次桥接期间 repository variable `RELEASE_CHANNELS_ENABLED` 保持关闭，普通 deploy 跳过，仅下述受控首次流程部署；实机验收后才恢复日常发布。正式发布或 migration 前，本地运行全量超集 `npm run check:full`；先运行 `npm ci` 和 `npx playwright install chromium webkit`（本地 Linux 可使用 `--with-deps`；常规 CI 使用固定预装镜像，见 [环境说明](ci.md#本地浏览器检查)）。`npm run check` 不包含 PWA 更新交接及加载性能，不能作为发布前的完整集合。
+后续 `main` 发布必须先通过 CI 根据变更范围选择的门禁；无法识别范围时运行完整门禁，影响生产产物、migration 或常规生产工作流 `.github/workflows/ci.yml` 的变更选择 deploy job。日常 deploy 还要求 repository variable `RELEASE_CHANNELS_ENABLED=true`。正式发布或 migration 前，本地运行全量超集 `npm run check:full`；先运行 `npm ci` 和 `npx playwright install chromium webkit`（本地 Linux 可使用 `--with-deps`；常规 CI 使用固定预装镜像，见 [环境说明](ci.md#本地浏览器检查)）。`npm run check` 不包含 PWA 更新交接及加载性能，不能作为发布前的完整集合。
 deploy job 在生产锁内核对发布顺序，记录发布尝试，在汇总 verify 通过后，下载 integration 封存的原始产物并校验完整清单，再执行 D1 恢复点记录、旧图片 Queue consumer 定向解绑（见 [退役顺序](image-renderer-retirement.md#生产退役顺序)）、migrations、迁移后聚合/结构核查、Wrangler deploy 与线上机器验证。迁移或验证失败时 workflow 失败，不能记为发布成功。部署阶段不重新构建。
 
 构建身份、HTML meta、Worker 须匹配显式 expected SHA；实际脚本逐个核对已验证发布包 `dist/client/build.json` 中的 SHA256（包括入口、共享与延迟加载脚本及 PDF Worker）。独立验收需下载对应 artifact；CLI 第三个参数可指定该清单路径，不能使用另一版本的本地构建。全部返回同一个旧版本仍失败。验收最多 12 次、每次请求超时 15 秒、间隔 3 秒，超过传播窗口则保留失败。成功记录只能在这些检查全部完成后写入。迁移后的失败尝试仍推进发布边界；旧作业不能在它之后部署旧 Worker。
 
-### 固定来源的受控手动入口
+### 历史恢复记录
 
-`controlled-release.yml` 只接受本仓库 `main` 上的 `workflow_dispatch`，确认输入必须为完整
-`8909b335284dd4affebc4ce26bccf76f2439f6ef`。这是一次已批准来源的恢复入口，不接受任意
-SHA、run、artifact、URL 或强制降级参数，也不修改正常 CI 的范围判断。
-
-固定来源为成功 CI [39384186793](https://github.com/clydian/same-page/actions/runs/39384186793)
-attempt 1、workflow ID `345732692`、artifact `12247185579`，ZIP SHA256 为
-`17ec872271fdaf8ba3f2e72f755e7dbfe20c5dd63c296b026986c8552cd74d84`。
-校验仓库身份、push/main、源 SHA、完整成功 job 集合（deploy 应跳过）、产物归属、大小、摘要与有效期。
-该产物原定于 2026-11-03 07:05:38 UTC 到期；缺失、过期或 CI 证据改变时失败，不重新构建或静默改用其他来源。
-
-独立 `validate` job 没有 production environment 或生产 secrets，只为本次 job 的短期
-`GITHUB_TOKEN` 增加 `actions: read`，用于读取旧 run 和下载原始 ZIP；不新增长期 token。
-它校验 ZIP 和封存清单，再将原始 ZIP 字节以当前 run 的短期 artifact 转交生产 job。
-生产 job 不设置跨 run 下载 token，权限仍为 `contents: read`、`deployments: write`。
-它再次校验固定 ZIP 摘要、SHA、源 `release.json.runId` 和逐文件摘要；使用固定源码及其锁文件，
-不将 workflow 的 `GITHUB_SHA` 冒充为源 SHA，不重建产物。
-发布记录 payload 的 `runId` 指向原始封存 CI，状态记录的日志 URL 指向本次手动运行，分别保留产物与执行来源。
-
-生产 job 复用 `production` environment、`same-page-production` 锁、既有 Cloudflare secrets
-与发布记录。锁内先通过发布顺序准入，再执行原有恢复点、退役 consumer、迁移前后核查、回填、
-部署及显式目标 SHA 的线上验证，最后记录成功或失败。较新发布已准入时，旧目标明确失败，
-不会以跳过包装为发布成功；没有自动回滚或绕过开关。取消/runner 丢失可能留下 in_progress，
-仍推进发布边界，维护人员须按原 run 核查真实结果。
-
-**2026-10-20 实现时状态：** main 已推进至 `39a1a6ce012910d28856802467c35bab295ffb41`，
-既有 CI `39386745941` 已在 07:40 UTC 部署该版本；Cloudflare deployment
-`5bf6de47-cb95-420d-8bc6-e9e179afdf8a` 的 100% version 为
-`eb1ae9d7-e4a5-40fc-9379-fc687b35a149`。它比批准目标更新，因此此固定入口预期拒绝
-`8909b33`，不能用来覆盖当前生产。若要发布其他来源，必须重新批准并以代码审查更新固定策略。
-仅打开此入口的 PR 不会触发手动发布；合并与实际执行分别需要明确授权。
+一次性恢复入口固定使用 `8909b335284dd4affebc4ce26bccf76f2439f6ef` 的原 CI 制品。
+制品已到期，入口已退役。来源和审批约束见[历史工作流](https://github.com/clydian/same-page/blob/2b2d3d76803772b7b7fe7f7ef2627d7e1e2184ef/.github/workflows/controlled-release.yml)和[原始 CI](https://github.com/clydian/same-page/actions/runs/39384186793)。
+当前恢复流程见[日常发布与恢复](#日常发布与恢复)。
 
 ## 每次发布记录
 
@@ -185,66 +158,23 @@ PDF.js legacy 仍要求 `Promise.withResolvers`。发布验证包括缺失该 AP
 
 ## 稳定版／测试版前端通道（#539）
 
-实现见 ADR-0021；本地开发和首次桥接默认 `RELEASE_CHANNELS_ENABLED=false`。
-CI 固定使用 `SAME_PAGE_RELEASE_CHANNELS=1` 封存唯一通道产物；构建能力与生产路由分开控制。
-这不是部署授权。不得直接打开开关而跳过以下过渡，也不得把仓库的 research
-探针当作生产验收。WebKit 的隔离持久 profile 已通过 Blob 回切探针；真实 Safari/iOS 与 Android TWA 实机仍必须单独记录。
-关闭 runtime flag 仍会部署配置中的 R2 binding 与 Worker-first 路由；首次合并部署前一并核对 bucket、IAM 与路由，不能把开关关闭等同于没有部署影响。
+实现见 ADR-0021。本地开发默认 `RELEASE_CHANNELS_ENABLED=false`。
+CI 固定使用 `SAME_PAGE_RELEASE_CHANNELS=1` 封存通道产物，线上通道路由由 runtime 开关控制。
 
-手工执行 `upload` / `initialize` 前，运行 `npm ci`、`npm ci --prefix android` 和
-`npx playwright install --with-deps chromium webkit`，确保两引擎与系统依赖齐备。常规 CI 的发布 job 使用同版、固定 digest 的 Playwright 预装镜像，并实际验证两引擎启动，不再实时安装系统包。
+### 初始化记录
 
-### 首次桥接（需另行授权）
+Stable/Beta 已由 [首次桥接运行 39814568384](https://github.com/clydian/same-page/actions/runs/39814568384)
+的第 1 次执行完成初始化。该次运行及其部署记录是[前端清理审计](frontend-release-cleanup.md#预览与审查)的起点。
+[历史流程](https://github.com/clydian/same-page/blob/2b2d3d76803772b7b7fe7f7ef2627d7e1e2184ef/.github/workflows/bootstrap-release-channels.yml)
+记录了旧制品、数据格式和线上安装的验证方式。
 
-`bootstrap-release-channels.yml` 只提供准备流程，没有启用入口。执行必须有明确生产授权；
-合并 PR 和 CI 成功不自动执行它。整个准备及实机验收期间保留
-repository variable `RELEASE_CHANNELS_ENABLED` 关闭，普通 main push 的 deploy 会明确跳过，
-防止待验收版本被后续提交覆盖。不要为恢复普通发布而提前打开变量。
-
-准备前确认 `0034_release_channels.sql` 已通过既有发布链路应用，专用私有
-`same-page-frontend-releases` R2 bucket 已创建；关闭公共访问和全部 TTL／生命周期删除，
-部署 token 可访问该桶，不能与乐谱／APK bucket 共用清理规则。首次工作流只发布已验证产物及
-release metadata，不执行业务 migration、数据恢复、清理或发布人员授权。
-预检拒绝已启用的对象过期删除规则；中止未完成 multipart upload 的默认规则可以保留。
-旧、新封存包的 migration 清单必须相同；首次桥接不能夹带未部署的 schema 变化。
-
-1. 在 main 等待桥接提交的完整 CI 成功，记录该 run 的 SHA、attempt、artifact ID、大小、
-   ZIP SHA256，以及封存 `release.json.runId`。CI 的 deploy skipped 是预期冻结状态，
-   不记为部署成功。另确定当前 production 的完整旧 SHA 及其成功 main CI 原始包；
-   这个明确支持的旧版是 legacy 基线，不能以本地重建包或另一版本代替。
-2. 从 main 手动执行 **Prepare release channel bridge**，只接受四项输入：
-   `ci_run` 为这份桥接产物的 main CI run；`legacy_run` 为旧基线 CI run；
-   `legacy_sha` 为旧基线完整 SHA；`confirmation` 必须等于此次 main workflow 的完整 SHA。
-   workflow 拒绝 PR、其他分支、非本仓库、错误身份、失败或不完整 CI、过期或被替换的 artifact。
-   validate job 没有 production environment 或生产 secrets，只使用短期 `actions: read`
-   下载两个原始 ZIP、校验封存清单，并在 Chromium/WebKit 用两份原始 storage probe 运行实际转换矩阵。
-3. production job 复用 `production` environment、既有 secrets 和 `same-page-production` 锁。
-   它从当前 run 的短期 handoff artifact 接收同一原始 ZIP，再次核对摘要和封存身份；
-   锁内核对线上仍为批准旧 SHA（同桥接 SHA 的重试除外）、桶和 release metadata 前置条件，
-   通过正常发布顺序准入，然后 first-write 归档旧资源、上传新候选、部署原桥接包。
-   Wrangler 明确指定 `RELEASE_CHANNELS_ENABLED:false`，不重新构建、不打开 repository variable。
-   同路径不同摘要会拒绝；保留旧静态地址、`/sw.js` 注册地址和已有本机应用壳。
-4. 对原始桥接包的固定前缀资源和独立后端 SHA 完成线上验收后，执行
-   `frontend-release.mjs initialize <完整SHA> --initialize-stable`，将 stable/beta 同时初始化为该 SHA。
-   网络丢响应后的同目标重试只能重验，不可改写已变化的指针；任何线上验证失败都不能初始化。
-   再验证线上通道、全新浏览器安装与离线恢复，保存 plan、原包身份、转换矩阵和线上报告。
-   部署到初始化之间，新通道 SW 可能暂时拒绝缺失指针；必须在初始化后验证安装／重试成功，
-   不能以脚本可下载代替 SW 可用。此时两个选项版本相同属于预期。
-5. 停在真实设备验收：记录 legacy active/waiting、直接深链、全新安装、离线恢复、
-   旧页面多窗口交接，以及真实 Safari/iOS PWA 和 Android TWA 的设备、系统、浏览器与结论。
-   桌面 Chromium/WebKit 报告不替代实机。验收通过后另行受控部署，将 runtime
-   `RELEASE_CHANNELS_ENABLED:true` 应用到**同一份产物**，再设置 repository variable
-   `RELEASE_CHANNELS_ENABLED=true` 恢复日常 CI。该首次准备 workflow 不执行这一步。
-   新版本须通过下述持久格式边界检查及实际产物回切矩阵才准入 beta。
-6. `npm run admin:configure -- grant --remote <userId>` 授予完整产品管理员权限；
-   `revoke` 撤销全部后台权限。迁移 0039 与旧版本兼容见[产品后台说明](product-admin.md)。该 CLI 从不按邮箱授权、不修改成员关系；只在另行批准时运行。
-   授权者在 `/admin/releases` 查看两通道、北京时间发布时间和审计，再提升明确显示的当前目标。
-
-初始 bridge 的旧根资源需要归档并保持原地址；新版本一律使用 `/_releases/<SHA>/`。
-缺失稳定目标返回错误／重试，禁止自动使用测试版。所有角色的 API、OAuth callback、
-`.well-known/assetlinks.json` 与 APK 端点保持原协议边界。
+保留初始桥接归档的旧根资源及 `/sw.js` 注册地址。新版本使用 `/_releases/<SHA>/`。
+缺失稳定目标时返回错误并允许重试。API、OAuth callback、`.well-known/assetlinks.json` 和 APK 端点沿用原协议边界。
 
 ### 日常发布与恢复
+
+需要巡检专用 R2 桶时，可用现有运维凭据运行 `node scripts/frontend-release.mjs preflight`，
+只读核查公共访问和对象过期配置。日常上传与准入从当前 Stable 读取兼容基线。
 
 PR 的 `checks` 在安装依赖前执行 `node scripts/verify-release-contract.mjs` 及其回归测试。
 它使用 `scripts/release-storage-baseline.json` 中经审查的稳定版边界清单，调用与发布相同的
@@ -286,7 +216,7 @@ push/pull 合并器、Blob、冲突、已尝试操作和身份保留。报告绑
 后台提升仅写 D1，既不重构建也不执行 migration。
 
 提升请求具备幂等 ID；网络丢响应可重试同一次操作。409 后必须重新读取并确认版本，
-不能重用旧按钮悄悄提升新 beta。管理员授权与 session 在提交时重新校验。
+不能重用旧按钮悄悄提升新 beta。管理员授权与 session 在提交时重新校验，操作见[产品后台说明](product-admin.md#日常流程)。
 
 ### 停止故障 beta 继续分发
 

@@ -55,12 +55,6 @@ export function verifyCompatibilityReport(report, expected) {
   assert.equal(report.stableProbe,expected.stableProbe);assert.equal(report.candidateProbe,expected.candidateProbe);
   assert.deepEqual(report.engines,['chromium','webkit']);
 }
-export function assertInitialChannels(pointer, sha) {
-  assert.match(sha ?? '', /^[a-f0-9]{40}$/);
-  if (pointer == null) return;
-  assert.ok(pointer.stable === sha && pointer.beta === sha && pointer.revision === 1,
-    'Stable baseline differs from this exact first initialization');
-}
 export function assertPrivateReleaseBucket({ managed, custom, lifecycle }) {
   assert.equal(managed?.enabled, false, 'Release bucket r2.dev access must be disabled');
   assert.ok(Array.isArray(custom?.domains), 'Release bucket custom domain configuration is unavailable');
@@ -81,14 +75,6 @@ export async function preflightReleaseBucket({ account, token, bucket = 'same-pa
     return data.result;
   }));
   assertPrivateReleaseBucket({ managed: results[0], custom: results[1], lifecycle: results[2] });
-}
-export async function initializeReleaseChannels({ query, sha, pointer }) {
-  assertInitialChannels(pointer, sha);
-  if (!pointer) await query('INSERT INTO release_channels(id,stable,beta,revision) VALUES(1,?,?,1) ON CONFLICT(id) DO NOTHING', [sha, sha]);
-  const initialized = (await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0];
-  assert.ok(initialized, 'Stable baseline initialization did not complete');
-  assertInitialChannels(initialized, sha);
-  return initialized;
 }
 export async function stopBetaRelease({ query, expectedBeta, expectedRevision }) {
   assert.match(expectedBeta ?? '', /^[a-f0-9]{40}$/);
@@ -130,11 +116,20 @@ export async function verifyOnlineFrontend({origin,sha,files,fetchImpl=fetch,sle
   });
 }
 async function main() {
-  const [action,sha,baselineFlag]=process.argv.slice(2);
-  assert.ok(['preflight','upload','admit','initialize','archive-legacy','stop-beta'].includes(action));assert.match(sha??'',/^[a-f0-9]{40}$/);
-  if(action==='stop-beta') assert.match(baselineFlag??'',/^--expected-revision=[1-9]\d*$/,'Pass the observed channel revision explicitly');
+  const [action,sha,option,...extra]=process.argv.slice(2);
+  assert.ok(['preflight','upload','admit','stop-beta'].includes(action), 'Unknown frontend release action');
+  assert.equal(extra.length,0,'Unexpected frontend release arguments');
+  if(action==='preflight') assert.equal(sha,undefined,'Bucket preflight takes no build SHA');
+  else assert.match(sha??'',/^[a-f0-9]{40}$/);
+  if(action==='stop-beta') assert.match(option??'',/^--expected-revision=[1-9]\d*$/,'Pass the observed channel revision explicitly');
+  else assert.equal(option,undefined,'Unexpected frontend release option');
   const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
   assert.match(account??'',/^[a-f0-9]{32}$/);assert.ok(token);
+  if(action==='preflight') {
+    await preflightReleaseBucket({account,token});
+    console.log('Release bucket is private and retains stored objects');
+    return;
+  }
   const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
   const db=config.d1_databases[0].database_id;
   const query=async(sql,params=[])=>{
@@ -147,17 +142,11 @@ async function main() {
     assert.ok(data.success,'release catalog query rejected');return data.result[0];
   };
   if(action==='stop-beta') {
-    const pointer=await stopBetaRelease({query,expectedBeta:sha,expectedRevision:Number(baselineFlag.split('=')[1])});
+    const pointer=await stopBetaRelease({query,expectedBeta:sha,expectedRevision:Number(option.split('=')[1])});
     console.log(JSON.stringify({action,previousBeta:sha,...pointer}));return;
   }
   const pointer=(await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0];
-  if(action==='preflight' || action==='initialize' || baselineFlag==='--initialize-stable') assertInitialChannels(pointer, sha);
-  if(action==='preflight') {
-    await preflightReleaseBucket({account,token});
-    console.log(`Release preflight passed for ${sha}; bucket private, stored objects retained, first initialization state verified`);return;
-  }
-  if(action==='initialize') assert.equal(baselineFlag,'--initialize-stable','Explicit stable baseline confirmation is required');
-  else if(action!=='archive-legacy') assert.ok(pointer||baselineFlag==='--initialize-stable','Initialize the stable bridge before ordinary releases');
+  assert.ok(pointer,'Stable and Beta must already be initialized');
   const sdk=createRequire(new URL('../android/package.json',import.meta.url))('@aws-sdk/client-s3');
   const {deriveR2Credentials}=await import('../android/publish.mjs');
   const client=new sdk.S3Client({credentials:await deriveR2Credentials(account,token),region:'auto',endpoint:`https://${account}.r2.cloudflarestorage.com`,requestChecksumCalculation:'WHEN_REQUIRED',responseChecksumValidation:'WHEN_REQUIRED'});
@@ -166,66 +155,53 @@ async function main() {
     async put(Key,Body,options){try{return await client.send(new sdk.PutObjectCommand({Bucket,Key,Body,IfNoneMatch:'*',ContentType:options.customMetadata.contentType??'application/json',Metadata:options.customMetadata}))}catch(e){if(e.$metadata?.httpStatusCode!==412)throw e;return null}},
     async get(Key){return readReleaseObject(Key, signal => client.send(new sdk.GetObjectCommand({Bucket,Key}), {abortSignal:signal}));},
   };
-  if(action==='archive-legacy') {
-    assert.equal(baselineFlag,'--archive-supported-baseline');
-    const artifact=await verifyRelease({cwd:process.cwd(),sha});
-    await immutablePut(bucket,`legacy-claims/${sha}.json`,JSON.stringify(artifact));
-    for(const file of Object.keys(artifact.files).filter(f=>f.startsWith('dist/client/'))) {
-      const name=file.slice(12);
-      if(!/^(?:assets|pdfjs|font|soundfont|playback|third-party)\//.test(name)||name.endsWith('.map'))continue;
-      await immutablePut(bucket,'legacy/'+name,await readFile(file),{contentType:contentType(name)});
-    }
-    console.log(`Archived supported legacy resources ${sha}`);return;
-  }
   const manifest=await frontendManifest(process.cwd(),sha),contract=JSON.parse(await readFile('dist/release-storage.json','utf8'));
   assert.equal(contract.contract,manifest.contract);
-  let stableManifest,stableProbe;
-  if(pointer) {
-    const prior=await bucket.get(`releases/${pointer.stable}/storage.json`);assert.ok(prior);
-    const priorBytes=await prior.arrayBuffer();
-    const priorSeal=await bucket.get(`releases/${pointer.stable}/sealed.json`);assert.ok(priorSeal);
-    const priorManifest=JSON.parse(new TextDecoder().decode(await priorSeal.arrayBuffer()));
-    const stableCatalog=(await query('SELECT manifest_digest FROM frontend_releases WHERE build_id=? AND ready=1',[pointer.stable])).results[0];
-    const trustedSeal=await bucket.get(`releases/${pointer.stable}/sealed.json`);
-    assert.equal(hash(await trustedSeal.arrayBuffer()),stableCatalog?.manifest_digest,'stable seal was modified');
-    stableManifest=priorManifest;const probe=await bucket.get(`releases/${pointer.stable}/storage-probe.js`);assert.ok(probe);stableProbe=new Uint8Array(await probe.arrayBuffer());
-    assert.equal(hash(stableProbe),priorManifest.probeDigest);
-    assert.equal(hash(priorBytes),priorManifest.storageDigest,'stable storage contract was modified');
-    assertStorageCompatibility(JSON.parse(new TextDecoder().decode(priorBytes)),contract);
-  }
-  if(action==='upload'||action==='initialize'&&!pointer) {
+  const stableBase=`releases/${pointer.stable}/`;
+  const prior=await bucket.get(stableBase+'storage.json');assert.ok(prior);
+  const priorBytes=await prior.arrayBuffer();
+  const priorSeal=await bucket.get(stableBase+'sealed.json');assert.ok(priorSeal);
+  const sealBytes=await priorSeal.arrayBuffer();
+  const stableCatalog=(await query('SELECT manifest_digest FROM frontend_releases WHERE build_id=? AND ready=1',[pointer.stable])).results[0];
+  assert.equal(hash(sealBytes),stableCatalog?.manifest_digest,'stable seal was modified');
+  const stableManifest=JSON.parse(new TextDecoder().decode(sealBytes));
+  const probe=await bucket.get(stableBase+'storage-probe.js');assert.ok(probe);
+  const stableProbe=new Uint8Array(await probe.arrayBuffer());
+  assert.equal(hash(stableProbe),stableManifest.probeDigest);
+  assert.equal(hash(priorBytes),stableManifest.storageDigest,'stable storage contract was modified');
+  assertStorageCompatibility(JSON.parse(new TextDecoder().decode(priorBytes)),contract);
+  if(action==='upload') {
     const {verifyArtifactStorage}=await import('./verify-release-storage.mjs');
     const candidateProbe=await readFile('dist/release-storage-probe.js');
-    const report=await verifyArtifactStorage({stable:{id:pointer?.stable??sha,bytes:stableProbe??candidateProbe,digest:stableManifest?.probeDigest??manifest.probeDigest},candidate:{id:sha,bytes:candidateProbe,digest:manifest.probeDigest}});
+    const report=await verifyArtifactStorage({
+      stable:{id:pointer.stable,bytes:stableProbe,digest:stableManifest.probeDigest},
+      candidate:{id:sha,bytes:candidateProbe,digest:manifest.probeDigest},
+    });
     const digest=await uploadFrontend({bucket,cwd:process.cwd(),manifest,contract});
     await query('INSERT INTO frontend_releases(build_id,manifest_digest,contract,published_at,ready) VALUES(?,?,?,?,0) ON CONFLICT(build_id) DO NOTHING',[sha,digest,contract.contract,Date.now()]);
     const row=(await query('SELECT manifest_digest FROM frontend_releases WHERE build_id=?',[sha])).results[0];assert.equal(row.manifest_digest,digest);
     const reportBytes=JSON.stringify(report);
     await immutablePut(bucket,`compatibility/${sha}/${report.stable}.json`,reportBytes);
     await query('INSERT INTO release_compatibility(candidate,stable,candidate_probe,stable_probe,report_digest) VALUES(?,?,?,?,?) ON CONFLICT(candidate,stable) DO NOTHING',[sha,report.stable,report.candidateProbe,report.stableProbe,hash(reportBytes)]);
-    if(action==='upload') { console.log(`Staged immutable frontend ${sha}; channel pointers unchanged`);return; }
+    console.log(`Staged immutable frontend ${sha}; channel pointers unchanged`);
+    return;
   }
   const record=(await query('SELECT manifest_digest FROM frontend_releases WHERE build_id=?',[sha])).results[0];
   assert.equal(record?.manifest_digest,hash(JSON.stringify(manifest)),'candidate catalog mismatch');
   // This command is only called after online verification; it verifies every fixed byte again.
   const origin=process.env.SAME_PAGE_RELEASE_ORIGIN??'https://samepage.clyapps.com';
   await verifyOnlineFrontend({origin,sha,files:manifest.files});
-  const proof=(await query('SELECT * FROM release_compatibility WHERE candidate=? AND stable=?',[sha,pointer?.stable??sha])).results[0];assert.ok(proof,'artifact compatibility proof missing for current stable');
-  const proofObject=await bucket.get(`compatibility/${sha}/${pointer?.stable??sha}.json`);assert.ok(proofObject);
+  const proof=(await query('SELECT * FROM release_compatibility WHERE candidate=? AND stable=?',[sha,pointer.stable])).results[0];assert.ok(proof,'artifact compatibility proof missing for current stable');
+  const proofObject=await bucket.get(`compatibility/${sha}/${pointer.stable}.json`);assert.ok(proofObject);
   const proofBytes=await proofObject.arrayBuffer();assert.equal(hash(proofBytes),proof.report_digest);
   const proofReport=JSON.parse(new TextDecoder().decode(proofBytes));
-  verifyCompatibilityReport(proofReport,{stable:pointer?.stable??sha,candidate:sha,stableProbe:stableManifest?.probeDigest??manifest.probeDigest,candidateProbe:manifest.probeDigest});
+  verifyCompatibilityReport(proofReport,{stable:pointer.stable,candidate:sha,stableProbe:stableManifest.probeDigest,candidateProbe:manifest.probeDigest});
   assert.equal(proof.candidate_probe,manifest.probeDigest);assert.equal(proof.stable_probe,proofReport.stableProbe);
-  if(action==='initialize') {
-    if(!pointer) await query('UPDATE frontend_releases SET ready=1 WHERE build_id=?',[sha]);
-    await initializeReleaseChannels({query,sha,pointer});
-  } else {
-    await query('UPDATE frontend_releases SET ready=1 WHERE build_id=?',[sha]);
-    if (pointer.beta !== sha) {
-      const result=await query('UPDATE release_channels SET beta=?,revision=revision+1 WHERE id=1 AND revision=? AND stable=?',[sha,pointer.revision,pointer.stable]);
-      assert.ok(result.meta.changes,'Channel changed during admission; reverify against current stable');
-    }
+  await query('UPDATE frontend_releases SET ready=1 WHERE build_id=?',[sha]);
+  if (pointer.beta !== sha) {
+    const result=await query('UPDATE release_channels SET beta=?,revision=revision+1 WHERE id=1 AND revision=? AND stable=?',[sha,pointer.revision,pointer.stable]);
+    assert.ok(result.meta.changes,'Channel changed during admission; reverify against current stable');
   }
-  console.log(`Admitted frontend ${sha}; stable changes only during explicit initialization or backend promotion`);
+  console.log(`Admitted frontend ${sha} to Beta`);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();

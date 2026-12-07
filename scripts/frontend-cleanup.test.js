@@ -347,7 +347,7 @@ describe('manual cleanup workflow provenance', () => {
 
 describe('admission audit', () => {
   const repository = 'clydian/same-page';
-  const bootstrap = { id: 20, build: history, time: earlier, run: 10 };
+  const bootstrap = { id: 20, build: 'ff47dc87dc6a0f7927210687847bc36989f8dd4c', time: earlier, run: 39814568384 };
   const records = [
     { id: 23, build: beta, time: earlier + 4_000, run: 13 },
     { id: 22, build: old, time: earlier + 3_000, run: 12 },
@@ -356,7 +356,7 @@ describe('admission audit', () => {
   ];
   const iso = time => new Date(time).toISOString();
 
-  function fixtureAudit({ state = {}, headBranch = 'main', ledger = records, jobCount } = {}) {
+  function fixtureAudit({ state = {}, headBranch = 'main', initialization = {}, ledger = records, jobCount } = {}) {
     const requests = [];
     const get = async path => {
       requests.push(path);
@@ -371,17 +371,19 @@ describe('admission audit', () => {
         repository: { full_name: repository }, head_repository: { full_name: repository },
         path: `.github/workflows/${isBootstrap ? 'bootstrap-release-channels' : 'ci'}.yml`,
       });
-      if (path.startsWith('/actions/workflows/')) return { total_count: 1, workflow_runs: [identity(bootstrap, true)] };
       const record = records.find(item => path.match(/runs\/(\d+)/)?.[1] === String(item.run));
       const { id, run, build, time } = record;
       const isBootstrap = record === bootstrap;
-      if (!path.includes('/jobs?')) return identity(record, isBootstrap);
+      if (!path.includes('/jobs?')) {
+        const runEvidence = identity(record, isBootstrap);
+        return isBootstrap ? { ...runEvidence, run_attempt: 1, status: 'completed', conclusion: 'success', ...initialization } : runEvidence;
+      }
       const job = (shift, attempt) => ({
         id: id * 10 + attempt, name: isBootstrap ? 'production' : 'deploy', run_id: run, run_attempt: attempt,
-        head_sha: build, status: state[id] === 'in_progress' ? 'in_progress' : 'completed',
+        head_sha: build, status: state[id] === 'in_progress' ? 'in_progress' : 'completed', conclusion: 'success',
         steps: [
           { name: isBootstrap ? 'Admit bridge under the production lock' : 'Admit release under production lock',
-            conclusion: 'success', started_at: iso(time + shift - 1), completed_at: iso(time + shift + 1) },
+            status: 'completed', conclusion: 'success', started_at: iso(time + shift - 1), completed_at: iso(time + shift + 1) },
           { name: isBootstrap ? 'Initialize identical stable and beta targets after verification' : 'Admit verified frontend to beta',
             status: 'completed', conclusion: state[id] ?? 'success', started_at: iso(time + shift + 2), completed_at: iso(time + shift + 3) },
         ],
@@ -392,10 +394,13 @@ describe('admission audit', () => {
     return { readAudit: createAdmissionAudit(get, repository), requests };
   }
 
-  it('discovers the channel initialization and binds each deployment to the exact attempt', async () => {
+  it('reads the original initialization attempt and binds subsequent deployments to their exact attempts', async () => {
     const { readAudit, requests } = fixtureAudit({ state: { 22: 'failure', 23: 'in_progress' } });
     const audit = await readAudit();
-    expect(audit.root).toMatchObject({ build: history, deployment: bootstrap.id, run: String(bootstrap.run), attempt: 1 });
+    expect(audit.root).toMatchObject({ build: bootstrap.build, deployment: bootstrap.id, run: String(bootstrap.run), attempt: 1 });
+    const attempt = `/actions/runs/${bootstrap.run}/attempts/1`;
+    expect(requests).toContain(attempt);
+    expect(requests).toContain(`${attempt}/jobs?per_page=100&page=1`);
     expect(audit.attempts.map(entry => [entry.build, entry.attempt, entry.state]))
       .toEqual([[old, 2, 'admitted'], [old, 2, 'uncertain'], [beta, 2, 'in-flight']]);
     expect(await readAudit()).toEqual(audit);
@@ -406,6 +411,8 @@ describe('admission audit', () => {
   it('stops on an incomplete ledger, missing jobs or an untrusted run', async () => {
     await expect(fixtureAudit({ ledger: records.slice(0, -1) }).readAudit()).rejects.toThrow('Incomplete production release ledger');
     await expect(fixtureAudit({ jobCount: 101 }).readAudit()).rejects.toThrow('Incomplete GitHub audit pagination');
-    await expect(fixtureAudit({ headBranch: 'other' }).readAudit()).rejects.toThrow('Untrusted channel bootstrap');
+    await expect(fixtureAudit({ headBranch: 'other' }).readAudit()).rejects.toThrow('Untrusted channel initialization');
+    await expect(fixtureAudit({ initialization: { run_attempt: 2 } }).readAudit()).rejects.toThrow('Untrusted channel initialization');
+    await expect(fixtureAudit({ initialization: { head_sha: old } }).readAudit()).rejects.toThrow('Untrusted channel initialization');
   });
 });

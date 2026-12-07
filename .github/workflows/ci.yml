@@ -39,7 +39,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: CI scope regression tests
-        run: node --test scripts/ci-scope.test.mjs scripts/verify-bootstrap-online.test.mjs
+        run: node --test scripts/ci-scope.test.mjs
       - name: Determine verification scope
         id: scope
         run: node scripts/ci-scope.mjs
