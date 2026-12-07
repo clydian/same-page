@@ -322,7 +322,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(liveTaps).toHaveCount(1);
   const adjustedPosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
   assert.ok(Math.abs(adjustedPosition - firstLivePosition) < .001);
-  await run.getByRole('button', { name: 'Stop practice', exact: true }).click();
+  await run.getByRole('button', { name: 'Cancel take', exact: true }).click();
   await expect(run).toHaveAttribute('data-phase', 'ready');
   await expect(live).toHaveCount(0);
   await context.close();

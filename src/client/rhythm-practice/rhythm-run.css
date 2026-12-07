@@ -7,6 +7,10 @@
   --rhythm-extra: var(--feedback-wrong);
 }
 .challenge-workspace[data-rhythm][data-practice] .challenge-page { overflow-y: auto; }
+body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-region {
+  inset-block-start: calc(var(--safe-top) + 4.5rem);
+  inset-block-end: auto;
+}
 .rhythm-run [data-status='onTime'] { --rhythm-ink: var(--rhythm-on-time); }
 .rhythm-run [data-status='early'] { --rhythm-ink: var(--rhythm-early); }
 .rhythm-run [data-status='late'] { --rhythm-ink: var(--rhythm-late); }
@@ -47,7 +51,7 @@
   .rhythm-setup .challenge-practice-controls { grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) repeat(2, 44px); }
 }
 .rhythm-transport { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .45rem; min-block-size: 44px; }
-.rhythm-transport .icon-button { margin-inline-start: auto; }
+.rhythm-transport .secondary-button { gap: .35rem; margin-inline-start: auto; }
 .rhythm-transport > span { font-weight: 650; }
 .rhythm-transport .challenge-count { flex-wrap: wrap; }
 .rhythm-pad {

@@ -322,7 +322,7 @@
     "audioInterrupted": "L’audio dell’esercizio si è interrotto. Puoi ricominciare.",
     "countIn": "Preparazione",
     "playing": "Segui il ritmo",
-    "stop": "Interrompi la pratica",
+    "stop": "Annulla il tentativo",
     "tap": "Batti",
     "space": "Spazio",
     "start": "Inizia",
@@ -358,7 +358,10 @@
         "description": "Punteggio pieno per ogni obiettivo, senza tocchi in più. Persino il metronomo prende appunti."
       }
     },
-    "boardRules": "La classifica conserva il tuo miglior punteggio per questa versione e voce alla velocità originale, con il metronomo attivo e le altre voci disattivate. La classifica usa l’allineamento automatico o la compensazione fissa. Gli spostamenti manuali valgono solo per il riepilogo.",
+    "boardRules": "La classifica conserva il tuo miglior punteggio per questa versione e voce alla velocità originale, con il metronomo attivo e le altre voci disattivate. La classifica usa l’allineamento automatico o la compensazione fissa. Gli spostamenti manuali valgono solo per il riepilogo. Per entrare in classifica servono più di 0 punti.",
+    "rankSubmitted": "Punteggio inviato. La classifica conserva il tuo miglior punteggio per questa voce.",
+    "rankSettings": "Solo per il riepilogo. Per entrare in classifica usa la velocità originale, attiva il metronomo e disattiva le altre voci.",
+    "rankZero": "Il tentativo ha ottenuto 0 punti ed è disponibile per il riepilogo.",
     "track": "Cronologia di partitura e tocchi",
     "scoreLane": "Partitura",
     "youLane": "Tu",

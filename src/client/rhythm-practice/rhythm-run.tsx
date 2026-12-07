@@ -24,6 +24,7 @@ import type { RhythmTimeline } from './timeline';
 import './rhythm-run.css';
 
 export type RhythmOption = { voice: MelodyVoice; timeline: RhythmTimeline; label: string };
+export type RhythmResultOutcome = RhythmResultSubmission | 'rankSettings' | 'rankZero';
 type Run = {
   audio: RhythmAudioRun; timing: RhythmRunTiming; delay: number; targets: RhythmTargetTiming[]; taps: number[];
   startStamp: number; countDuration: number;
@@ -39,10 +40,10 @@ const deviations = ['early', 'late', 'missed', 'extra'] as const;
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, settingsOpen,
-  questionVersion, onScored, onAudioBusy }: {
+  questionVersion, onResult, onAudioBusy }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode; settingsOpen: boolean; questionVersion: number;
-  onScored: (attempt: RhythmResultSubmission) => void; onAudioBusy: (busy: boolean) => void;
+  onResult: (outcome: RhythmResultOutcome) => void; onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
   const { locale } = useAppLocale();
@@ -205,11 +206,11 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             const aligned = candidate?.kind === 'aligned' ? candidate : undefined;
             setTake({ targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned });
             const result = aligned?.score ?? original;
-            if (ranked && result.points > 0) {
-              onScored({ id: crypto.randomUUID(), version: questionVersion, score: result.points, voiceId: voice.id,
-                voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false,
-                rhythmBadge: rhythmBadgeForScore(result) });
-            }
+            if (!ranked) onResult('rankSettings');
+            else if (!(result.points > 0)) onResult('rankZero');
+            else onResult({ id: crypto.randomUUID(), version: questionVersion, score: result.points, voiceId: voice.id,
+              voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false,
+              rhythmBadge: rhythmBadgeForScore(result) });
             setView({ ...ready, phase: 'review' });
             return;
           }
@@ -276,7 +277,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           {phase === 'count' && <div className="challenge-count" aria-hidden="true">
             {Array.from({ length: timeline.countBeats }, (_, index) => <span key={index} data-passed={index < count} />)}
           </div>}
-          <button type="button" className="icon-button" aria-label={t('rhythm.stop')} onClick={cancel}><Square size={17} aria-hidden="true" /></button>
+          <button type="button" className="secondary-button" onClick={cancel}>
+            <Square size={16} aria-hidden="true" />{t('rhythm.stop')}
+          </button>
         </div>
         {view.live && <RhythmLiveTrack ref={liveTrack} timeline={timeline} {...view.live} />}
         <button ref={pad} type="button" className="primary-button rhythm-pad" onPointerDown={pointerTap}

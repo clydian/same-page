@@ -159,6 +159,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   assert.equal(await thirdTapTime(), 500);
   await expect.poll(() => writes.length).toBe(1);
   assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
+  await expect(page.getByRole('status').filter({ hasText: 'Score submitted.' })).toBeVisible();
 
   await adjust.click();
   await expect(shift).toHaveValue('-60');
@@ -197,6 +198,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(auto).toHaveCount(0);
   await expect(headline).toContainText('0 of 8 on time');
   assert.equal(await thirdTapTime(), 560);
+  await expect(page.getByRole('status').filter({ hasText: 'Score submitted.' })).toBeVisible();
   await expect.poll(() => writes.length).toBe(2);
   assert.equal(writes[1].delay, 80);
   await adjust.click();
@@ -223,5 +225,13 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(headline).toContainText('8 of 8 on time');
   await adjust.click();
   await expect(shift).toHaveValue('80');
+  await expect(page.getByRole('status').filter({ hasText: 'Ranking requires original speed' })).toBeVisible();
+  assert.equal(writes.length, 3);
+
+  await done.click();
+  await retry.click();
+  await run.getByRole('button', { name: 'Increase speed' }).click();
+  await doTake([]);
+  await expect(page.getByRole('status').filter({ hasText: 'This take scored 0' })).toBeVisible();
   assert.equal(writes.length, 3);
 });

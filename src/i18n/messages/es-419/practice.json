@@ -322,7 +322,7 @@
     "audioInterrupted": "Se interrumpió el audio de la práctica. Puedes volver a empezar.",
     "countIn": "Compás de entrada",
     "playing": "Marca el ritmo",
-    "stop": "Detener práctica",
+    "stop": "Cancelar intento",
     "tap": "Marcar",
     "space": "Espacio",
     "start": "Empezar a marcar",
@@ -358,7 +358,10 @@
         "description": "Lograste el puntaje máximo en cada objetivo, sin toques extra. Hasta el metrónomo toma apuntes."
       }
     },
-    "boardRules": "La clasificación guarda tu mejor resultado para esta versión y voz a la velocidad original, con el metrónomo activado y las otras voces desactivadas. La clasificación usa la alineación automática o la compensación fija. Los desplazamientos manuales solo afectan la revisión.",
+    "boardRules": "La clasificación guarda tu mejor resultado para esta versión y voz a la velocidad original, con el metrónomo activado y las otras voces desactivadas. La clasificación usa la alineación automática o la compensación fija. Los desplazamientos manuales solo afectan la revisión. Se requieren más de 0 puntos para clasificar.",
+    "rankSubmitted": "Resultado enviado. La clasificación conserva tu mejor resultado para esta voz.",
+    "rankSettings": "Solo para revisión. Para clasificar, usa la velocidad original, activa el metrónomo y desactiva las otras voces.",
+    "rankZero": "Este intento obtuvo 0 puntos y solo sirve para revisión.",
     "track": "Línea de tiempo de la partitura y los toques",
     "scoreLane": "Partitura",
     "youLane": "Tú",
