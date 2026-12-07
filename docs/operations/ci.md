@@ -63,11 +63,9 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 提前发现 Dexie/Zod 或共享持久格式边界变更。预检不使用生产凭据；部署仍核对实际 stable。
 基线来源和更新约束见[发布说明](production-release.md#日常发布与恢复)。
 
-日常部署仅在 `verify` 成功、本次 main 变更需要发布且 repository variable
-`RELEASE_CHANNELS_ENABLED=true` 时运行。首次通道桥接期间该变量保持关闭，main 继续完整验证并封存产物，
-`deploy` 明确跳过；只有手动 `bootstrap-release-channels.yml` 可以准备桥接版本。此冻结也防止后续 main
-覆盖尚待实机验收的基线。CI 成功和 deploy skipped 不表示已部署，首次流程见
-[首次桥接](production-release.md#首次桥接需另行授权)。
+日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
+`RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
+初始化来源见[发布记录](production-release.md#初始化记录)。
 
 视觉核心检查两片、smoke 核心检查四片（云盘小范围两片）。核心浏览器范围由变更路径决定。任一必跑分片失败都阻止 verify。PR 的相关扩展和测试版发布后的完整扩展由独立工作流报告，不阻止发布，但其失败必须被调查。
 
@@ -135,7 +133,7 @@ build_id 和已准入 manifest digest。独立工作流先验证原 CI 的指定
 | D1 migration | Worker、迁移、构建、smoke |
 | 视觉测试文件、视觉 setup | 视觉测试，不构建、不部署 |
 | 共享浏览器 fixture 代码 | 视觉、构建、加载预算、smoke |
-| 常规生产工作流 `.github/workflows/ci.yml` | 完整验证；main push 选择部署，仍受首次桥接冻结与 runtime 开关限制 |
+| 常规生产工作流 `.github/workflows/ci.yml` | 完整验证；main push 选择部署，仍受发布开关限制 |
 | 依赖、构建配置或未知路径 | 完整验证 |
 
 多个路径取检查的并集。未知事件、缺失历史、空 diff、不可识别文件均回退完整验证。文档中的 JS、未知 JSON、运行时图片仍不属于轻量白名单。如果将来运行时或构建开始消费审查证据，必须先更新分类器。
@@ -258,10 +256,10 @@ node scripts/run-browser-tests.mjs visual related 1/1 "$TEST_BASE"
 npx playwright install chromium webkit
 ```
 
-CI 的 visual、smoke、platform、常规发布、首次桥接 job 及稳定性实验使用与锁文件同版、固定 digest 的官方
+CI 的 visual、smoke、platform、常规发布、扩展浏览器检查及稳定性实验使用与锁文件同版、固定 digest 的官方
 Playwright Noble 容器，保留 Node 24；不在测试 job 临时执行 apt 或下载浏览器。
 安装 npm 依赖后执行 `.github/scripts/verify-browsers.mjs`，核对版本、Python 取证依赖和
-两引擎真实启动。Playwright 升级须同步更新 `ci.yml`、`bootstrap-release-channels.yml` 与 `browser-stability.yml` 的全部
+两引擎真实启动。Playwright 升级须同步更新 `ci.yml`、`browser-extended.yml` 与 `browser-stability.yml` 的全部
 镜像版本和 digest。原始失败、取舍与验证边界见 [环境准备记录](browser-test-stability.md#ci-环境准备--391-与-2026-10-22-后续修复)。
 
 发布容器在 checkout 后、准入前，将当前 `$GITHUB_WORKSPACE` 精确登记到作业 HOME 的

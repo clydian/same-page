@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 const sha = /^[a-f0-9]{40}$/;
 const runId = /^[1-9][0-9]*$/;
 const environment = 'production-release';
-const bootstrap = '.github/workflows/bootstrap-release-channels.yml';
+const channelInitialization = {
+  run: 39814568384,
+  attempt: 1,
+  build: 'ff47dc87dc6a0f7927210687847bc36989f8dd4c',
+  workflow: '.github/workflows/bootstrap-release-channels.yml',
+};
 const ci = '.github/workflows/ci.yml';
 
 function timestamp(value) {
@@ -14,8 +19,9 @@ function timestamp(value) {
 
 async function paginated(get, path, field) {
   const entries = [];
+  const separator = path.includes('?') ? '&' : '?';
   for (let page = 1; ; page++) {
-    const listing = await get(`${path}&per_page=100&page=${page}`);
+    const listing = await get(`${path}${separator}per_page=100&page=${page}`);
     const rows = listing[field];
     assert.ok(Array.isArray(rows) && Number.isSafeInteger(listing.total_count)
       && listing.total_count >= 0 && rows.length <= 100, 'Invalid GitHub audit page');
@@ -35,28 +41,26 @@ function step(job, name) {
   return job.steps?.find(item => item.name === name);
 }
 
-async function readBootstrap(get, repository) {
-  const runs = await paginated(get, '/actions/workflows/bootstrap-release-channels.yml/runs?branch=main&event=workflow_dispatch', 'workflow_runs');
-  const initialized = [];
-  for (const run of runs) {
-    assert.ok(isTrustedRun(run, repository, bootstrap, 'workflow_dispatch'), 'Untrusted channel bootstrap run');
-    assert.match(String(run.id), runId);
-    const jobs = await paginated(get, `/actions/runs/${run.id}/jobs?filter=all`, 'jobs');
-    for (const job of jobs.filter(job => job.name === 'production')) {
-      const init = step(job, 'Initialize identical stable and beta targets after verification');
-      if (init?.conclusion === 'skipped') continue;
-      const admission = step(job, 'Admit bridge under the production lock');
-      assert.ok(job.status === 'completed' && init?.status === 'completed' && init.conclusion === 'success'
-        && admission?.conclusion === 'success', 'Cannot confirm channel initialization');
-      assert.equal(job.run_id, run.id);
-      assert.equal(job.head_sha, run.head_sha);
-      assert.ok(Number.isSafeInteger(job.run_attempt) && job.run_attempt > 0);
-      initialized.push({ build: run.head_sha, run: String(run.id), attempt: job.run_attempt,
-        admittedAt: timestamp(init.completed_at), start: timestamp(admission.started_at), end: timestamp(admission.completed_at) });
-    }
-  }
-  assert.equal(initialized.length, 1, 'Expected one verified channel initialization');
-  const [root] = initialized;
+async function readChannelInitialization(get, repository) {
+  // The historical run and its deployment remain verifiable after the workflow is retired.
+  const { run, attempt, build, workflow } = channelInitialization;
+  const base = `/actions/runs/${run}/attempts/${attempt}`;
+  const evidence = await get(base);
+  assert.ok(isTrustedRun(evidence, repository, workflow, 'workflow_dispatch')
+    && evidence.id === run && evidence.run_attempt === attempt && evidence.head_sha === build
+    && evidence.status === 'completed' && evidence.conclusion === 'success', 'Untrusted channel initialization run');
+  const jobs = await paginated(get, `${base}/jobs`, 'jobs');
+  const production = jobs.filter(job => job.name === 'production');
+  assert.equal(production.length, 1, 'Expected one production initialization job');
+  const [job] = production;
+  const init = step(job, 'Initialize identical stable and beta targets after verification');
+  const admission = step(job, 'Admit bridge under the production lock');
+  assert.ok(job.run_id === run && job.run_attempt === attempt && job.head_sha === build
+    && job.status === 'completed' && job.conclusion === 'success'
+    && init?.status === 'completed' && init.conclusion === 'success'
+    && admission?.status === 'completed' && admission.conclusion === 'success', 'Cannot confirm channel initialization');
+  const root = { build, run: String(run), attempt, admittedAt: timestamp(init.completed_at),
+    start: timestamp(admission.started_at), end: timestamp(admission.completed_at) };
   assert.ok(root.start <= root.end && root.end < root.admittedAt, 'Invalid channel initialization order');
   return root;
 }
@@ -130,7 +134,7 @@ async function admission(get, repository, record) {
 export function createAdmissionAudit(get, repository) {
   const completed = new Map();
   return async () => {
-    const root = await readBootstrap(get, repository);
+    const root = await readChannelInitialization(get, repository);
     const [first, ...records] = await ledger(get, { ...root, repository });
     const attempts = [];
     for (let offset = 0; offset < records.length; offset += 6) {

@@ -17,7 +17,12 @@ async function checkSightSingingHint(page, driveUrl, bytes) {
   await page.locator('input[type=file]').setInputFiles({ name: '视唱.musicxml', mimeType: 'application/xml', buffer: bytes });
   const title = '视唱声音提示';
   await page.locator('input[name=title]').fill(title);
-  await page.getByRole('button', { name: '发布到云盘' }).click();
+  const [published] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/')),
+    page.getByRole('button', { name: '发布到云盘', exact: true }).click(),
+  ]);
+  assert.equal(published.status(), 200, 'sight-singing question publishes');
+  assert.equal((await published.json()).question.title, title);
 
   const tonic = page.getByRole('button', { name: '持续主音', exact: true });
   const hint = page.getByText(hintText, { exact: true });

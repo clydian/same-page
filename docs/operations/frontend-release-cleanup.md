@@ -20,8 +20,8 @@ flowchart LR
 1. 从成功运行下载 `frontend-cleanup-plan-<run>-<attempt>`，查看 `report.md` 和
    `plan.json`。只考虑私有专用桶 `same-page-frontend-releases` 内的
    `releases/<完整 SHA>/…`。乐谱、资料、APK、兼容证明、legacy、审计记录与未知路径保留。
-2. 核对 Stable/Beta 和 revision。脚本从首次桥接初始化开始，将生产 deployment 绑定到
-   确切 Actions attempt 的成功 Beta 准入，逐次推进通道；对账完整 D1 `release_promotions`
+2. 核对 Stable/Beta 和 revision。脚本核对[初始化运行 39814568384 的第 1 次执行](https://github.com/clydian/same-page/actions/runs/39814568384)，
+   再把后续 deployment 绑定到确切 Actions attempt 的成功 Beta 准入，逐次推进通道；对账完整 D1 `release_promotions`
    和最终 revision。保留每个历史 Stable、当前和上一版 Beta、发布中的版本、旧治理保护项及
    无法证实的版本。核验当前及保留的历史 Stable 的封存文件和当前兼容证明；已记录的历史
    Stable 缺失单列，预期外的缺失或损坏使运行失败。
@@ -36,11 +36,10 @@ flowchart LR
 
 ## 手动执行
 
-- 安排生产维护窗口。apply 与日常 CI、桥接和受控发布共用
+- 安排生产维护窗口。apply 与日常 CI 共用
   `same-page-production`。先确认没有正在等待的正式发布，再发起手动 apply。
   锁外写入口包括产品控制台 `/api/admin/releases/promote`，本机
-  `frontend-release.mjs` 的 `upload`、`admit`、`initialize`、`archive-legacy`、
-  `stop-beta`，以及直连 Cloudflare 的 D1 恢复、SQL、Worker 回滚和 R2 增删改。
+  `frontend-release.mjs` 的 `upload`、`admit`、`stop-beta`，以及直连 Cloudflare 的 D1 恢复、SQL、Worker 回滚和 R2 增删改。
 - 核对发布及事故记录，确认从桥接起没有未入审计的历史指针变更或 D1 恢复。协调
   所有运维和产品管理员，从复核预览开始暂停以上写入口，直到 apply 验收完成。
   R2 批量删除按键执行，暂停覆盖最后一次读校验至删除之间的间隔。若不能确认这些条件，
