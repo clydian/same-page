@@ -3,8 +3,8 @@ import type { Context } from "hono";
 import { z } from "zod";
 
 import { PASSWORD_POLICY } from "../../src/shared/auth";
-import { createDatabase } from "../db/database";
-import { account, user } from "../db/schema";
+import { createAuthDatabase } from "../db/auth-database";
+import { account, user } from "../db/auth-schema.generated";
 import type { AppEnvironment } from "../env";
 import {
   consumeRateLimit,
@@ -42,7 +42,7 @@ export async function resolveAuthFlow(context: Context<AppEnvironment>) {
   context.header("Cache-Control", "no-store");
   if (!existingUser?.emailVerified) return context.json({ flow: "sign-up" });
 
-  const identities = await createDatabase(context.env.DB).query.account.findMany({
+  const identities = await createAuthDatabase(context.env.DB).query.account.findMany({
     where: eq(account.userId, existingUser.id),
     columns: { providerId: true, password: true },
   });
@@ -139,7 +139,7 @@ async function findUserByEmail(
   context: Context<AppEnvironment>,
   email: string,
 ) {
-  return createDatabase(context.env.DB).query.user.findFirst({
+  return createAuthDatabase(context.env.DB).query.user.findFirst({
     where: eq(user.email, email),
     columns: { id: true, emailVerified: true },
   });

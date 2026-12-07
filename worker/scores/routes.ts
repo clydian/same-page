@@ -5,7 +5,6 @@ import { GUEST_SESSION_COOKIE } from "../security/guest-session";
 import { limitDriveMutation } from "../security/drive-rate-limit";
 import { readScoreLayers, readScoreAnnotations, resolveScoreExperience } from "../annotations/routes";
 import { readerSyncQuerySchema } from "../../src/shared/reader-sync";
-import { and, eq, isNull } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 
 import {
@@ -23,8 +22,6 @@ import {
   resolveContextPrincipal,
   resolveContextPrincipalCandidates,
 } from "../auth/context-principal";
-import { createDatabase } from "../db/database";
-import { scores } from "../db/schema";
 import type { AppEnvironment } from "../env";
 import { measureServerTiming } from "../performance/server-timing";
 import { pdfTrashRoutes } from "./pdf-trash-routes";
@@ -297,9 +294,9 @@ scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) =>
   const expectedRevision = parsed.expectedRevision;
   if (expectedRevision === undefined) return context.json({ error: "revision_required" }, 400);
   return savePdfUpload(context, parsed, { choirId, membershipId: membership.id, scoreId, expectedRevision }, async (pdf, operation) => {
-    const score = await createDatabase(context.env.DB).query.scores.findFirst({
-      where: and(eq(scores.id, scoreId), eq(scores.choirId, choirId), isNull(scores.trashedAt)),
-    });
+    const score = await context.env.DB.prepare(`SELECT current_version_id AS currentVersionId, version_revision AS versionRevision
+      FROM scores WHERE id = ? AND choir_id = ? AND trashed_at IS NULL`)
+      .bind(scoreId, choirId).first<{ currentVersionId: string | null; versionRevision: number }>();
     if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
     if (score.versionRevision !== expectedRevision) return context.json({ error: "version_conflict" }, 409);
     const staged = await stageScoreVersion({

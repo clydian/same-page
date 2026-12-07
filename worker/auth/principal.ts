@@ -1,10 +1,8 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { getSessionCookie } from "better-auth/cookies";
 
+import { readGuestChoir } from "../choirs/admission";
 import { AuthorizationError } from "./authorization";
 import { createAuth } from "./create-auth";
-import { createDatabase } from "../db/database";
-import { choirs } from "../db/schema";
 import type { Env, WaitUntilContext } from "../env";
 import {
   type GuestSession,
@@ -87,15 +85,7 @@ async function resolveGuestPrincipalFromClaims(options: {
   claims: GuestSession | null;
 }): Promise<Extract<Principal, { kind: "guest" }> | null> {
   if (!options.claims) return null;
-  const database = createDatabase(options.env.DB);
-  const choir = await database.query.choirs.findFirst({
-    where: and(
-      eq(choirs.id, options.claims.choirId),
-      eq(choirs.guestSessionVersion, options.claims.guestSessionVersion),
-      isNull(choirs.purgedAt),
-    ),
-    columns: { id: true },
-  });
+  const choir = await readGuestChoir(options.env.DB, options.claims);
 
   if (!choir) {
     return null;

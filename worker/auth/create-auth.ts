@@ -5,8 +5,8 @@ import { emailOTP } from "better-auth/plugins";
 
 import { PASSWORD_POLICY } from "../../src/shared/auth";
 import { sourceLocale, type AppLocale } from "../../src/i18n/locales";
-import { createDatabase } from "../db/database";
-import { schema } from "../db/schema";
+import { createAuthDatabase } from "../db/auth-database";
+import * as schema from "../db/auth-schema.generated";
 import { sendAuthOtp } from "../email/send-otp";
 import type { Env, WaitUntilContext } from "../env";
 import {
@@ -20,7 +20,7 @@ import {
 } from "./otp-delivery-rate-limit";
 
 export function createAuth(env: Env, executionContext: WaitUntilContext, locale: AppLocale = sourceLocale) {
-  const database = createDatabase(env.DB);
+  const database = createAuthDatabase(env.DB);
 
   return betterAuth({
     appName: "Same Page",

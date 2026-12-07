@@ -1,5 +1,4 @@
 import { createInstallHandoff, verifyInstallHandoff } from "../security/install-handoff";
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
@@ -9,13 +8,11 @@ import {
   joinChoirRequestSchema,
   joinCurrentGuestRequestSchema,
 } from "../../src/shared/choirs";
-import { requireOperation } from "../permissions/access";
+import { operationPredicate, requireOperation } from "../permissions/access";
 import {
   resolveContextGuestPrincipal,
   resolveContextPrincipal,
 } from "../auth/context-principal";
-import { createDatabase, type Database } from "../db/database";
-import { choirs, memberships } from "../db/schema";
 import type { AppEnvironment } from "../env";
 import { measureServerTiming } from "../performance/server-timing";
 import {
@@ -32,7 +29,7 @@ import {
   consumeRateLimit,
   hashRateLimitIdentity,
 } from "../security/rate-limit";
-import { findAdmissibleChoir } from "./admission";
+import { findAdmissibleChoir, readGuestChoir, readOpenChoir, readPreviewChoir, type ChoirEntry } from "./admission";
 import { decryptJoinCode, encryptJoinCode } from "../security/join-code-storage";
 
 export const choirRoutes = new Hono<AppEnvironment>();
@@ -51,9 +48,8 @@ choirRoutes.post("/guest/session", async (context) => {
     }
   }
 
-  const database = createDatabase(context.env.DB);
   const choir = await findAdmissibleChoir({
-    database,
+    db: context.env.DB,
     inviteSecret: context.env.INVITE_SECRET,
     request: parsed.data,
   });
@@ -100,9 +96,7 @@ choirRoutes.post("/guest/install-handoff/redeem", async (context) => {
   const body = await context.req.json<{ token?: unknown }>().catch(() => null);
   const claims = typeof body?.token === "string" ? await verifyInstallHandoff(body.token, context.env.INVITE_SECRET) : null;
   if (!claims) return context.json({ error: "expired" }, 401);
-  const choir = await createDatabase(context.env.DB).query.choirs.findFirst({
-    where: and(eq(choirs.id, claims.choirId), eq(choirs.guestSessionVersion, claims.guestSessionVersion), isNull(choirs.purgedAt)),
-  });
+  const choir = await readGuestChoir(context.env.DB, claims);
   if (!choir) return context.json({ error: "expired" }, 401);
   setCookie(context, GUEST_SESSION_COOKIE, await createGuestSessionToken(claims, context.env.INVITE_SECRET), {
     httpOnly: true, secure: new URL(context.req.url).protocol === "https:", sameSite: "Lax", path: "/",
@@ -112,32 +106,13 @@ choirRoutes.post("/guest/install-handoff/redeem", async (context) => {
 });
 
 choirRoutes.get("/guest/preview-choir", async (context) => {
-  const choir = await createDatabase(context.env.DB).query.choirs.findFirst({
-    where: and(
-      eq(choirs.isPreviewEntry, true),
-      eq(choirs.guestAdmissionMode, "open"),
-      isNull(choirs.purgedAt),
-    ),
-  });
+  const choir = await readPreviewChoir(context.env.DB);
   if (!choir) return context.json({ error: "not_found" }, 404);
   return context.json({ choir: serializeChoir(choir) });
 });
 
 choirRoutes.get("/guest/choirs/:choirId", async (context) => {
-  const database = createDatabase(context.env.DB);
-  const choir = await database.query.choirs.findFirst({
-    where: and(
-      eq(choirs.id, context.req.param("choirId")),
-      eq(choirs.guestAdmissionMode, "open"),
-      isNull(choirs.purgedAt),
-    ),
-    columns: {
-      id: true,
-      name: true,
-      guestAdmissionMode: true,
-      isPreviewEntry: true,
-    },
-  });
+  const choir = await readOpenChoir(context.env.DB, context.req.param("choirId"));
 
   if (!choir) {
     return context.json({ error: "not_found" }, 404);
@@ -156,16 +131,7 @@ choirRoutes.get("/guest/session", async (context) => {
     return context.json({ error: "unauthorized" }, 401);
   }
 
-  const database = createDatabase(context.env.DB);
-  const choir = await database.query.choirs.findFirst({
-    where: eq(choirs.id, principal.choirId),
-    columns: {
-      id: true,
-      name: true,
-      guestAdmissionMode: true,
-      isPreviewEntry: true,
-    },
-  });
+  const choir = await readGuestChoir(context.env.DB, principal);
   if (!choir) {
     deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
     return context.json({ error: "unauthorized" }, 401);
@@ -187,29 +153,18 @@ choirRoutes.get("/choirs", async (context) => {
     return context.json({ error: "unauthorized" }, 401);
   }
 
-  const database = createDatabase(context.env.DB);
   const rows = await measureServerTiming(context, "d1", () =>
-    database.select({
-      id: memberships.id,
-      displayName: memberships.displayName,
-      isOwner: sql<boolean>`${choirs.ownerMembershipId} = ${memberships.id}`,
-      choirId: choirs.id,
-      choirName: choirs.name,
-      guestAdmissionMode: choirs.guestAdmissionMode,
-    })
-    .from(memberships)
-    .innerJoin(choirs, eq(memberships.choirId, choirs.id))
-    .where(
-      and(
-        eq(memberships.userId, principal.userId),
-        eq(memberships.status, "active"),
-        eq(choirs.isPreviewEntry, false),
-        isNull(choirs.purgedAt),
-      ),
-    ));
+    context.env.DB.prepare(`SELECT m.id, m.display_name AS displayName, c.owner_membership_id = m.id AS isOwner,
+        c.id AS choirId, c.name AS choirName, c.guest_admission_mode AS guestAdmissionMode
+      FROM memberships m JOIN choirs c ON m.choir_id = c.id
+      WHERE m.user_id = ? AND m.status = 'active' AND c.is_preview_entry = 0 AND c.purged_at IS NULL`)
+      .bind(principal.userId).all<{
+        id: string; displayName: string; isOwner: number; choirId: string; choirName: string;
+        guestAdmissionMode: ChoirEntry["guestAdmissionMode"];
+      }>());
 
   return context.json({
-    memberships: rows.map((row) => ({
+    memberships: rows.results.map((row) => ({
       id: row.id,
       displayName: row.displayName,
       isOwner: Boolean(row.isOwner),
@@ -241,9 +196,8 @@ choirRoutes.post("/choirs/join", async (context) => {
     }
   }
 
-  const database = createDatabase(context.env.DB);
   const choir = await findAdmissibleChoir({
-    database,
+    db: context.env.DB,
     inviteSecret: context.env.INVITE_SECRET,
     request: parsed.data,
   });
@@ -251,7 +205,7 @@ choirRoutes.post("/choirs/join", async (context) => {
     return admissionDenied(context);
   }
 
-  return completeMembershipJoin(context, database, choir, principal.userId, parsed.data.displayName);
+  return completeMembershipJoin(context, choir, principal.userId, parsed.data.displayName);
 });
 
 choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
@@ -264,10 +218,7 @@ choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
     return context.json({ error: "guest_session_required" }, 401);
   }
 
-  const database = createDatabase(context.env.DB);
-  const choir = await database.query.choirs.findFirst({
-    where: eq(choirs.id, guest.choirId),
-  });
+  const choir = await readGuestChoir(context.env.DB, guest);
   if (!choir) {
     return context.json({ error: "guest_session_required" }, 401);
   }
@@ -275,7 +226,7 @@ choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
     return context.json({ error: "preview_membership_not_available" }, 403);
   }
 
-  const existing = await readJoinMembership(database, choir.id, principal.userId);
+  const existing = await readJoinMembership(context.env.DB, choir.id, principal.userId);
   if (existing?.status === "removed") {
     return context.json({ error: "membership_requires_admin" }, 403);
   }
@@ -303,32 +254,28 @@ choirRoutes.post("/choirs/join-current-guest", async (context) => {
     return context.json({ error: "invalid_display_name" }, 400);
   }
 
-  const database = createDatabase(context.env.DB);
-  const choir = await database.query.choirs.findFirst({
-    where: eq(choirs.id, guest.choirId),
-  });
+  const choir = await readGuestChoir(context.env.DB, guest);
   if (!choir) {
     return context.json({ error: "guest_session_required" }, 401);
   }
 
-  return completeMembershipJoin(context, database, choir, principal.userId, parsed.data.displayName, "guest-session");
+  return completeMembershipJoin(context, choir, principal.userId, parsed.data.displayName, "guest-session");
 });
 
-function readJoinMembership(database: Database, choirId: string, userId: string) {
-  return database.query.memberships.findFirst({
-    where: and(eq(memberships.choirId, choirId), eq(memberships.userId, userId)),
-  });
+function readJoinMembership(db: D1Database, choirId: string, userId: string) {
+  return db.prepare("SELECT id, display_name AS displayName, status FROM memberships WHERE choir_id = ? AND user_id = ?")
+    .bind(choirId, userId).first<{ id: string; displayName: string; status: "active" | "removed" }>();
 }
 
 async function completeMembershipJoin(
   context: Context<AppEnvironment>,
-  database: Database,
-  choir: Pick<typeof choirs.$inferSelect, "id" | "name" | "guestAdmissionMode" | "isPreviewEntry">,
+  choir: ChoirEntry,
   userId: string,
   displayName: string,
   source: "direct" | "guest-session" = "direct",
 ) {
-  const existing = await readJoinMembership(database, choir.id, userId);
+  const { DB: db } = context.env;
+  const existing = await readJoinMembership(db, choir.id, userId);
   if (existing?.status === "removed") {
     return context.json({ error: "membership_requires_admin" }, 403);
   }
@@ -336,24 +283,22 @@ async function completeMembershipJoin(
     return context.json({ error: "preview_membership_not_available" }, 403);
   }
 
-  const membership = existing ?? {
-    id: crypto.randomUUID(),
-    choirId: choir.id,
-    userId,
-    displayName,
-    status: "active" as const,
-  };
-  if (!existing) await database.insert(memberships).values(membership);
+  const membership = existing ?? { id: crypto.randomUUID(), displayName };
+  if (!existing) {
+    await db.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, ?, 'active')")
+      .bind(membership.id, choir.id, userId, displayName).run();
+  }
   if (source === "guest-session") deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
 
   return context.json({ membership: serializeMembership(membership, choir) }, existing ? 200 : 201);
 }
 
 choirRoutes.get("/choirs/:choirId/join-code", async (context) => {
-  const database = createDatabase(context.env.DB);
+  const { DB: db } = context.env;
   const choirId = context.req.param("choirId");
-  await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "manageInvites");
-  const choir = await database.query.choirs.findFirst({ where: eq(choirs.id, choirId) });
+  await requireOperation(db, await resolveContextPrincipal(context), choirId, "manageInvites");
+  const choir = await db.prepare("SELECT guest_admission_mode AS guestAdmissionMode, join_code_ciphertext AS joinCodeCiphertext FROM choirs WHERE id = ?")
+    .bind(choirId).first<{ guestAdmissionMode: ChoirEntry["guestAdmissionMode"]; joinCodeCiphertext: string | null }>();
   if (!choir || choir.guestAdmissionMode !== "invite") {
     return context.json({ error: "join_code_not_available" }, 409);
   }
@@ -366,32 +311,29 @@ choirRoutes.get("/choirs/:choirId/join-code", async (context) => {
 
 // Preserve an existing code whose original storage only retained its hash.
 choirRoutes.put("/choirs/:choirId/join-code", async (context) => {
-  const database = createDatabase(context.env.DB);
+  const { DB: db } = context.env;
   const choirId = context.req.param("choirId");
-  const actor = await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "manageInvites");
+  const actor = await requireOperation(db, await resolveContextPrincipal(context), choirId, "manageInvites");
   const body = await context.req.json().catch(() => null);
   const parsed = joinCodeSchema.safeParse(body?.joinCode);
   if (!parsed.success) return context.json({ error: "invalid_join_code" }, 400);
   const hash = await hashJoinCode(parsed.data, context.env.INVITE_SECRET);
   const ciphertext = await encryptJoinCode(parsed.data, choirId, context.env.INVITE_SECRET);
-  const [updated] = await database.update(choirs).set({ joinCodeCiphertext: ciphertext })
-    .where(and(eq(choirs.id, choirId), eq(choirs.guestAdmissionMode, "invite"),
-      isNull(choirs.purgedAt), eq(choirs.joinCodeHash, hash), sql`exists (select 1 from membership_capabilities where id = ${actor.id} and manageInvites = 1)`))
-    .returning({ id: choirs.id });
+  const updated = await db.prepare(`UPDATE choirs SET join_code_ciphertext = ?
+    WHERE id = ? AND guest_admission_mode = 'invite' AND purged_at IS NULL AND join_code_hash = ?
+      AND ${operationPredicate("manageInvites")} RETURNING id`).bind(ciphertext, choirId, hash, actor.id).first();
   if (!updated) return context.json({ error: "join_code_mismatch" }, 409);
   context.header("Cache-Control", "no-store");
   return context.body(null, 204);
 });
 
 choirRoutes.post("/choirs/:choirId/join-code/rotate", async (context) => {
-  const database = createDatabase(context.env.DB);
+  const { DB: db } = context.env;
   const principal = await resolveContextPrincipal(context);
   const choirId = context.req.param("choirId");
-  const actor = await requireOperation(context.env.DB, principal, choirId, "manageInvites");
-  const choir = await database.query.choirs.findFirst({
-    where: eq(choirs.id, choirId),
-    columns: { guestAdmissionMode: true },
-  });
+  const actor = await requireOperation(db, principal, choirId, "manageInvites");
+  const choir = await db.prepare("SELECT guest_admission_mode AS guestAdmissionMode FROM choirs WHERE id = ?")
+    .bind(choirId).first<{ guestAdmissionMode: ChoirEntry["guestAdmissionMode"] }>();
   if (!choir) {
     return context.json({ error: "not_found" }, 404);
   }
@@ -404,15 +346,11 @@ choirRoutes.post("/choirs/:choirId/join-code/rotate", async (context) => {
     joinCode,
     context.env.INVITE_SECRET,
   );
-  const [updated] = await database
-    .update(choirs)
-    .set({
-      joinCodeHash,
-      joinCodeCiphertext: await encryptJoinCode(joinCode, choirId, context.env.INVITE_SECRET),
-      guestSessionVersion: sql`${choirs.guestSessionVersion} + 1`,
-    })
-    .where(and(eq(choirs.id, choirId), sql`exists (select 1 from membership_capabilities where id = ${actor.id} and manageInvites = 1)`))
-    .returning({ id: choirs.id });
+  const ciphertext = await encryptJoinCode(joinCode, choirId, context.env.INVITE_SECRET);
+  const updated = await db.prepare(`UPDATE choirs SET join_code_hash = ?, join_code_ciphertext = ?,
+      guest_session_version = guest_session_version + 1
+    WHERE id = ? AND ${operationPredicate("manageInvites")} RETURNING id`)
+    .bind(joinCodeHash, ciphertext, choirId, actor.id).first();
 
   if (!updated) {
     return context.json({ error: "not_found" }, 404);
@@ -456,29 +394,17 @@ function serializeMembership(
     displayName: string;
     isOwner?: boolean;
   },
-  choir: {
-    id: string;
-    name: string;
-    guestAdmissionMode: "invite" | "open";
-  },
+  choir: ChoirEntry,
 ) {
   return {
     id: membership.id,
     displayName: membership.displayName,
     isOwner: membership.isOwner ?? false,
-    choir: {
-      id: choir.id,
-      name: choir.name,
-      guestAdmissionMode: choir.guestAdmissionMode,
-    },
+    choir: serializeChoir(choir),
   };
 }
 
-function serializeChoir(choir: {
-  id: string;
-  name: string;
-  guestAdmissionMode: "invite" | "open";
-}) {
+function serializeChoir(choir: ChoirEntry) {
   return {
     id: choir.id,
     name: choir.name,
