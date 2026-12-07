@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 
-export function usePracticeResult() {
+export function usePracticeResult(panelOpen: boolean) {
   const [view, setView] = useState<'sheet' | 'adjust' | 'return' | 'review'>();
   const reset = useCallback(() => setView(undefined), []);
   return {
-    sheet: view === 'sheet' || view === 'return',
+    sheet: !panelOpen && (view === 'sheet' || view === 'return'),
     returning: view === 'return',
     adjusting: view === 'adjust',
     reviewing: view === 'review',

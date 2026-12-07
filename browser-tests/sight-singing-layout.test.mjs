@@ -217,13 +217,17 @@ test('sight singing preserves its layout preferences and clears a completed take
   const marks = score.locator('[data-challenge-feedback]');
   await start.click();
   await expect.poll(() => page.evaluate(() => window.sightSingingCaptures.length)).toBe(1);
+  await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await page.evaluate(() => window.sightSingingCaptures[0].complete());
   await expect(run).toHaveAttribute('data-phase', 'result');
-  await expect(page.getByLabel('音高模式')).toHaveCount(0);
   const evidence = process.env.SIGHT_LATENCY_EVIDENCE;
   const results = page.getByRole('dialog', { name: '本次成绩' });
+  await expect(results).toHaveCount(0);
+  await settings.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.getByLabel('音高模式')).toHaveCount(0);
   const rating = results.locator('.practice-result-grade strong');
   const dismiss = results.getByRole('button', { name: '知道了' });
+  await expect(dismiss).toBeFocused();
   const align = results.getByRole('button', { name: '手动调整', exact: true });
   const initialRating = await rating.textContent();
   const audio = page.locator('.challenge-result audio');

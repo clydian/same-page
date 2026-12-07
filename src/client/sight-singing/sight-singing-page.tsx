@@ -465,11 +465,12 @@ function QuestionRanks({ rows, ready, expanded, showMetadata, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled, onOpenChange }: {
-  title: string; icon: ReactNode; compact?: boolean; children: ReactNode; disabled?: boolean; onOpenChange?: (open: boolean) => void;
+function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange }: {
+  title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
+  disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
 }) {
   const t = useMessages('practice');
-  return <DialogTrigger onOpenChange={onOpenChange}>
+  return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
     <Button className="icon-button" aria-label={title} isDisabled={disabled}>{icon}</Button>
     <ModalOverlay className="modal-overlay" isDismissable>
       <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
@@ -642,7 +643,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
-  const [rhythmSettingsOpen, setRhythmSettingsOpen] = useState(false);
+  const [panel, setPanel] = useState<'settings' | 'scores' | null>(null);
   const [measuring, setMeasuring] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
@@ -839,6 +840,10 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const downloadPercent = loaded.download?.percent;
   const preview = readingSource || Boolean(loaded.document?.visits.length);
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
+  const settingsOpen = panel === 'settings';
+  const scoresOpen = panel === 'scores';
+  const showScores = saved && canReadCloud && (!rhythm || selectedRhythm);
+  const panelOpen = settingsOpen || Boolean(showScores && scoresOpen);
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
@@ -846,16 +851,18 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       actions={!editing && <div className="challenge-header-actions">
         {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
           onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
-        {saved && canReadCloud && (!rhythm || selectedRhythm) && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}>
+        {showScores && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}
+          isOpen={scoresOpen} onOpenChange={open => setPanel(open ? 'scores' : null)}>
           <PublishedResults key={`${saved.id}:${version}`} reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
             version={version}
             rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
         </PracticePanel>}
         {rhythm && <div className="rhythm-latency-settings"><PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
-          onOpenChange={setRhythmSettingsOpen}>
-          {rhythmSettingsOpen && <RhythmLatencySetting {...rhythmLatency} />}
+          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          <RhythmLatencySetting {...rhythmLatency} />
         </PracticePanel></div>}
-        {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}>
+        {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}
+          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
             showSolfege={showSolfege} setShowSolfege={setShowSolfege}
             mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
@@ -963,10 +970,10 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
-        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} onAudioBusy={setAudioBusy}
+        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
-        selectPart={setVoiceChoice} questionVersion={version}
+        selectPart={setVoiceChoice} questionVersion={version} panelOpen={panelOpen}
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) void onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
         onLatency={latency => audioMix[1](current => current.latency === latency ? current : { ...current, latency })}
         onDelayMode={delayMode => audioMix[1](current => ({ ...current, delayMode }))}

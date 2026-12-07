@@ -40,11 +40,11 @@ type Take = Pick<Run, 'targets' | 'taps' | 'timing' | 'delay'> & {
 const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
-export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, onDelayMode,
+export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, onDelayMode, panelOpen,
   questionVersion, onResult, onAudioBusy }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode; onDelayMode: (mode: PracticeDelayMode) => void;
-  questionVersion: number; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
+  questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
   onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
@@ -57,7 +57,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [view, setView] = useState<View>(ready);
   const [take, setTake] = useState<Take>();
   const [manualShift, setManualShift] = useState<number>();
-  const result = usePracticeResult();
+  const result = usePracticeResult(panelOpen);
   const { adjusting } = result;
   const beforeAdjustment = useRef<number | undefined>(undefined);
   const shiftSlider = useRef<HTMLInputElement>(null);

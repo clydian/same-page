@@ -44,12 +44,12 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
-  onDelayMode: (mode: PracticeDelayMode) => void;
+  onDelayMode: (mode: PracticeDelayMode) => void; panelOpen: boolean;
   onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
@@ -78,7 +78,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const [playing, setPlaying] = useState(false);
   const [replayTime, setReplayTime] = useState(0);
   const [latencyDraft, setLatencyDraft] = useState<number | null>(null);
-  const result = usePracticeResult();
+  const result = usePracticeResult(panelOpen);
   const { adjusting, reset: resetResult } = result;
   const beforeAlignment = useRef(0);
   const [error, setError] = useState<CaptureError | null>(null);
