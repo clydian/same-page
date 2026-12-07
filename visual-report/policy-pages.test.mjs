@@ -8,26 +8,38 @@ import { startVisualServer } from "./setup.mjs";
 async function verifyPlans(page, english) {
   const table = page.getByRole("table", { name: english ? "Compare Drive plans" : "比较云盘方案" });
   await expect(table.getByRole("columnheader")).toHaveText([
-    english ? "Plan" : "方案", "Free", "Go", "Plus", "Pro",
+    english ? "Plan" : "方案", "Free", "Go", "Plus",
   ]);
+  await expect(table.locator('th[scope="rowgroup"]')).toHaveText(english
+    ? ["Drive limits", "Reading and collaboration", "Practice tools"]
+    : ["云盘规格", "读谱与协作", "练习工具"]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices).toHaveText(english
-    ? [/^USD\s*0$/, /^USD\s*19$/, "—No published price for this region", "—No published price for this region"]
-    : ["¥0", "¥99", "¥199", "¥399"]);
-  await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /20\sGB/, /50\sGB/]);
-  await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "50", "100"]);
+    ? [/^USD\s*0$/, /^USD\s*19$/, "—No published price for this region"]
+    : ["¥0", "¥99", "¥399"]);
+  await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /25\sGB/]);
+  await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "100"]);
   const scoresWithinStorage = english ? "No count cap" : "容量内不限";
-  await expect(cells(english ? "Current scores" : "当前乐谱")).toHaveText([
-    "10", scoresWithinStorage, scoresWithinStorage, scoresWithinStorage,
+  await expect(cells(english ? "Score count limit" : "乐谱数量上限")).toHaveText([
+    "10", scoresWithinStorage, scoresWithinStorage,
   ]);
-  for (const label of english ? ["Reading and notes", "Offline reading", "PDF export with notes", "MusicXML playback"]
-    : ["读谱与笔记", "离线读谱", "导出带笔记的 PDF", "MusicXML 播放"]) {
-    await expect(cells(label).first()).toHaveAccessibleName(english ? "Included" : "包含");
+  const included = english ? "Included" : "包含";
+  const unlimited = english ? "Unlimited for now" : "暂不限量";
+  for (const label of english ? [/^Read scores and view notes/, "Read downloaded scores offline", "PDF export with notes"]
+    : [/^读谱与查看笔记/, "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
+    await expect(cells(label)).toHaveText([included, included, included]);
   }
+  for (const label of english ? ["Write notes online", /^MusicXML playback/, "Sight-singing", "Rhythm practice"]
+    : ["在线写笔记", /^MusicXML 播放/, "视唱练习", "节奏练习"]) {
+    await expect(cells(label)).toHaveText([unlimited, included, included]);
+  }
+  await expect(table).toHaveAccessibleDescription(english
+    ? /how often you can write notes, play or practice.*permission to edit the layer.*access to a MusicXML practice score.*for drive members/
+    : /目前没有使用次数限制.*图层编辑权限.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
   await expect(page.locator("#pricing-status")).toHaveText(english
-    ? "Go is available for purchase when shown in your drive. Plus and Pro are not yet available to buy."
-    : "Go 的购买入口以云盘内显示为准。Plus 和 Pro 尚未开放购买。");
+    ? "Go is available for purchase when shown in your drive. Plus is a preview and is not yet available to buy."
+    : "Go 的购买入口以云盘内显示为准。Plus 仅供预览，尚未开放购买。");
   await expect(page.getByText(english ? /one year at a time/ : /一次付费使用一年/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
