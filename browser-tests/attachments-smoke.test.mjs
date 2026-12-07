@@ -50,7 +50,9 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await expect(scoreAttachments).toHaveAttribute("aria-expanded", "true");
     await secondAttachments.click();
     await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "另一首的参考", exact: true })).toBeVisible();
+    const secondReference = page.getByRole("link", { name: "另一首的参考", exact: true });
+    await expect(secondReference.getByText("example.org", { exact: true })).toBeVisible();
+    await expect(secondReference).toHaveAttribute("href", "https://example.org/second");
     await scoreAttachments.click();
     await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toHaveCount(0);
     await expect(scoreAttachments).toHaveAttribute("aria-expanded", "false");
@@ -196,10 +198,10 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await page.getByRole("button", { name: "添加", exact: true }).click();
     const referenceLink = page.getByRole("link", { name: "example.org", exact: true });
     await expect(referenceLink).toHaveAttribute("href", "https://example.org/rehearsal");
-    const referenceUrl = referenceLink.getByText("https://example.org/rehearsal", { exact: true });
-    await expect(referenceUrl).toBeVisible();
+    const referencePath = referenceLink.getByText("/rehearsal", { exact: true });
+    await expect(referencePath).toBeVisible();
     const [jumpIcon, address] = await Promise.all([
-      referenceLink.locator(".lucide-external-link").boundingBox(), referenceUrl.boundingBox(),
+      referenceLink.locator(".lucide-external-link").boundingBox(), referencePath.boundingBox(),
     ]);
     assert.ok(jumpIcon && address && jumpIcon.x + jumpIcon.width <= address.x);
 
