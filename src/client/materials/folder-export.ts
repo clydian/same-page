@@ -25,7 +25,7 @@ export async function readFolderLayers(choirId: string, userId: string, sources:
     signal.throwIfAborted();
     if (!score || result.has(score.id)) continue;
     const workspace = await resolveLocalWorkspace({ authenticatedUserId: userId, choirId, scoreId: score.id, signal });
-    await syncAnnotations(workspace, { pull: true, freshLayers: true, push: false, signal });
+    await syncAnnotations(workspace, { pull: true, push: false, signal });
     const state = await readScoreAnnotationState(workspace);
     if (!state.layersReady) throw new Error("folder_export_layers_unavailable");
     result.set(score.id, { workspace, layers: state.layers.filter(layer => folderLayer(layer)) });
