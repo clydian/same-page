@@ -117,7 +117,7 @@ function acceptedGoTerms(offer: LiveOffer) {
 
 async function billingUser(context: Context<AppEnvironment>) {
   context.header("Cache-Control", "no-store");
-  const settings = liveSettings(context.env, context.req.url);
+  const settings = liveSettings(context.env, context.req.url, context.req.param("choirId") ? context.req.header("Origin") : undefined);
   if (!settings) return null;
   const userId = context.req.header("x-same-page-owner-user-id");
   if (!userId) return null;

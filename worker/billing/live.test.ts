@@ -593,22 +593,36 @@ it("keeps a historical Go checkout and renewal valid after retiring recurring Go
     .toMatchObject({ results: [{ total: "0", discount_id: discountId }, { total: "10494", discount_id: null }] });
 });
 
-it("keeps checkout unavailable on the backup session route instead of deriving a second price from the relay", async () => {
+it.each([
+  ["backup", "https://samepage-alt.clyapps.com"],
+  ["backup2", "https://samepage-vps.clyapps.com"],
+])("shows offers and creates one checkout through %s", async (route, entry) => {
   const f = await fixture();
-  const backup = "https://samepage-alt.clyapps.com";
-  const connection = { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: backup };
-  const backupAuth = (path: string, init?: RequestInit) => call(path, init, { ...connection, BETTER_AUTH_URL: backup }, backup);
-  const login = await signInWithPassword({ callWorker: backupAuth, email: f.owner.email });
+  const connection = { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: "https://samepage-alt.clyapps.com",
+    CONNECTION_BACKUP2_ORIGIN: "https://samepage-vps.clyapps.com" };
+  const entryAuth = (path: string, init?: RequestInit) => call(path, init, { ...connection, BETTER_AUTH_URL: entry }, entry);
+  const login = await signInWithPassword({ callWorker: entryAuth, email: f.owner.email });
   expect(login.status).toBe(200);
   const cookie = cookieFrom(login);
-  const session = await backupAuth("/api/auth/get-session", { headers: { cookie } }).then(response => response.json<{ session: { id: string } }>());
-  const headers = { ...f.headers, cookie, origin, "x-same-page-session": session.session.id, "cf-ipcountry": "CN" };
-  const denied = await call(`/api/_entry/backup/choirs/${f.choirId}/billing/live-checkout`, {
-    method: "POST", headers, body: selectionBody("go"),
+  const session = await entryAuth("/api/auth/get-session", { headers: { cookie } }).then(response => response.json<{ session: { id: string } }>());
+  const headers = { ...f.headers, cookie, origin, "x-same-page-session": session.session.id, "cf-ipcountry": "US" };
+  const quote = await call(`/api/_entry/${route}/pricing/market?country=US`, {
+    cf: { country: "CN" }, headers: { origin, "cf-ipcountry": "US" },
   }, connection);
-  expect(denied.status).toBe(404);
+  expect(quote.status).toBe(200);
+  expect(await quote.json()).toEqual({ market: "china" });
+  const usage = await call(`/api/_entry/${route}/choirs/${f.choirId}/usage`, { headers }, connection);
+  expect(await usage.json()).toMatchObject({ billing: { status: "available", offers: expect.arrayContaining([expect.objectContaining({ plan: "go" })]) } });
+  const checkoutPath = `/api/_entry/${route}/choirs/${f.choirId}/billing/live-checkout`;
+  const init = { method: "POST", headers, body: selectionBody("go") };
+  expect((await call(checkoutPath, { ...init, headers: { ...headers, origin: entry } }, connection)).status).toBe(404);
   expect(providerPosts).toBe(0);
-  expect((await f.checkout("go")).status).toBe(201);
+  const checkout = await call(checkoutPath, init, connection);
+  expect(checkout.status).toBe(201);
   expect(providerPosts).toBe(1);
   expect(previewCountries.sort()).toEqual(["CN", "US"]);
+  const recovered = await f.checkout("go");
+  expect(recovered.status).toBe(200);
+  expect(await recovered.json()).toEqual(await checkout.json());
+  expect(providerPosts).toBe(1);
 });

@@ -63,6 +63,12 @@
     "rules": "Règles d’utilisation et de suppression"
   },
   "pricing": {
+    "region": "Région tarifaire",
+    "regions": {
+      "auto": "Automatique",
+      "china": "Chine continentale",
+      "international": "Autres régions"
+    },
     "heading": "Comparez les offres de stockage",
     "billing": "Go s’achète pour un espace, par période d’un an. Les taxes sont en sus. Vérifiez le total au paiement.",
     "unpublishedPrice": "Aucun prix publié pour cette région",

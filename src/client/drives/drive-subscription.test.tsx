@@ -5,7 +5,7 @@ import { DriveSubscription } from "./drive-subscription";
 
 const sdk = vi.hoisted(() => ({ open: vi.fn(), initialize: vi.fn() }));
 vi.mock("@paddle/paddle-js", () => ({ initializePaddle: sdk.initialize }));
-afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); vi.resetAllMocks(); });
 
 it("opens the server-created formal checkout and lets Paddle redeem a discount code", async () => {
   const transactionId = `txn_${"a".repeat(26)}`;
@@ -79,4 +79,19 @@ it("offers to cancel a pending order and refreshes only after the server confirm
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout/cancel", expect.objectContaining({ method: "POST" }));
   expect(sdk.initialize).not.toHaveBeenCalled();
+});
+
+it("shows just the selected market even when an automatic quote is pending", async () => {
+  let finishQuote!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finishQuote = resolve; })));
+  render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
+    offers: [{ plan: "go", ...goRegionalPricing.base, taxMode: "external", pricingModel: goRegionalPricing.model }] }} refresh={() => {}} />);
+  const picker = screen.getByRole("combobox", { name: "报价地区" });
+  fireEvent.change(picker, { target: { value: "international" } });
+  expect(screen.getByRole("button", { name: /订阅 Go.*19/ })).toBeInTheDocument();
+  await act(async () => finishQuote(Response.json({ market: "china" })));
+  expect(screen.queryByRole("button", { name: /订阅 Go.*99/ })).not.toBeInTheDocument();
+  fireEvent.change(picker, { target: { value: "china" } });
+  expect(screen.getByRole("button", { name: /订阅 Go.*99/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /订阅 Go.*19/ })).not.toBeInTheDocument();
 });

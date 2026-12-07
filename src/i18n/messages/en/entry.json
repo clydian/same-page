@@ -63,6 +63,12 @@
     "rules": "Usage and cleanup rules"
   },
   "pricing": {
+    "region": "Pricing region",
+    "regions": {
+      "auto": "Automatic",
+      "china": "Mainland China",
+      "international": "Other regions"
+    },
     "heading": "Compare Drive plans",
     "billing": "Go is purchased per drive for one year at a time. Taxes are additional. Check the total at checkout.",
     "unpublishedPrice": "No published price for this region",
