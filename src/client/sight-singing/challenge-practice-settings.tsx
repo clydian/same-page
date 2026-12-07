@@ -30,7 +30,7 @@ export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnab
     </div>
     <ChallengeLatencySetting value={mix.latency} mode={mix.delayMode} audioBusy={audioBusy || measuring} onMeasure={onMeasure}
       onMode={delayMode => setMix(current => ({ ...current, delayMode }))}
-      onChange={latency => setMix(current => ({ ...current, latency, automaticLatency: undefined }))} />
+      onChange={latency => setMix(current => ({ ...current, latency }))} />
     <div className="challenge-mixer">
       <PracticeDisclosure title={t('sight.mixer')}>
         <PracticeVolume title={t('sight.replayVoice')} value={mix.voice} onChange={voice => setMix(current => ({ ...current, voice }))} />

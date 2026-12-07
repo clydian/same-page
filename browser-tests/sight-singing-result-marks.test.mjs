@@ -138,10 +138,6 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   assert.ok(await audio.evaluate(player => player.currentTime < 1));
   await run.getByRole('button', { name: '停止回听', exact: true }).click();
 
-  await adjust.click();
-  await run.getByRole('slider', { name: '人声对齐' }).fill('400');
-  await run.getByRole('button', { name: '完成', exact: true }).click();
-  await expect(adjust).toHaveAccessibleDescription('人声延后 400 毫秒');
   await retry.click();
   const startCapture = async () => {
     await page.evaluate(() => { delete window.sendTakeThrough; });
@@ -183,18 +179,30 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
   await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
   const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
-  const savedMix = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), mixKey);
-  const learned = (await savedMix()).automaticLatency;
+  const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
+  await expect.poll(savedDelay).toBeGreaterThan(100);
+  const learned = await savedDelay();
   assert.ok(learned > 100 && learned <= 250, `expected compensation for the delayed voice, got ${learned}`);
 
   await adjust.click();
-  await run.getByRole('slider', { name: '人声对齐' }).fill('400');
-  await run.getByRole('button', { name: '完成', exact: true }).click();
+  const slider = run.getByRole('slider', { name: '人声对齐' });
+  await slider.fill('-400');
+  await run.getByRole('button', { name: '取消', exact: true }).click();
+  assert.equal(await savedDelay(), learned);
   await retry.click();
   const after = await liveOffset('live-next-delayed-take.png');
   assert.ok(Math.abs(after - before - learned) < 15, `live trace shifted ${after - before} ms, expected ${learned} ms`);
-  assert.equal((await savedMix()).latency, 0);
   await finishCapture();
   await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
   await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+
+  await adjust.click();
+  await slider.fill('-400');
+  await run.getByRole('button', { name: '完成', exact: true }).click();
+  await expect(adjust).toHaveAccessibleDescription('人声提前 400 毫秒');
+  await expect.poll(savedDelay).toBe(400);
+  await retry.click();
+  const manual = await liveOffset('live-manual-next-take.png');
+  assert.ok(Math.abs(manual - before - 400) < 15, `live trace shifted ${manual - before} ms, expected manual compensation of 400 ms`);
+  await run.getByRole('button', { name: '停止', exact: true }).click();
 });

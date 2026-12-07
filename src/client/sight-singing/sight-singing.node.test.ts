@@ -54,7 +54,7 @@ it('chooses a single delay by the score, recognizes zero and counts missing note
   expect(best?.review.score).toMatchObject({ total: 5, matched: 5, percent: 100 });
   expect(best?.delay).toBeGreaterThan(310);
   expect(best?.delay).toBeLessThanOrEqual(342);
-  expect(alignSingingTake(lines, capture(0, 300), 300, 0)).toMatchObject({ delay: 0, review: { score: { percent: 100 } } });
+  expect(alignSingingTake(lines, capture(0), 0)).toMatchObject({ delay: 0, review: { score: { percent: 100 } } });
   const cut = alignSingingTake(lines, capture(.342, 70, .99), 70);
   expect(cut?.review.score).toMatchObject({ total: 5, matched: 4, percent: 80 });
   expect(alignSingingTake(lines, delayed.map((frame, i) => ({ ...frame, midi: i === 400 ? 60 : null })), 70)).toBeNull();

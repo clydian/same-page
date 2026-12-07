@@ -952,7 +952,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
         selectPart={setVoiceChoice} questionVersion={version}
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
-        onAutoLatency={automaticLatency => audioMix[1](current => current.automaticLatency === automaticLatency ? current : { ...current, automaticLatency })}
+        onLatency={latency => audioMix[1](current => current.latency === latency ? current : { ...current, latency })}
         measuring={measuring} onMeasure={setMeasuring} />}
     </main>
   </div>;

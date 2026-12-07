@@ -42,11 +42,11 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onAutoLatency, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
-  onMeasure: (busy: boolean) => void; onAutoLatency: (delay: number) => void;
+  onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
   onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
@@ -235,8 +235,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   };
 
   const start = () => {
-    const preset = mix.latency;
-    const captureLatency = mix.delayMode === 'auto' ? mix.automaticLatency ?? preset : preset;
+    const captureLatency = mix.latency;
     // Transfer the audible oscillator to the capture session without restarting it.
     const preview = tonicPreview.current;
     discard(true);
@@ -277,9 +276,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         release();
         setDrone(false);
         const complete = (alignment: SingingAlignment | null) => {
-          if (alignment) onAutoLatency(alignment.delay);
+          if (alignment) onLatency(alignment.delay);
           setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
-            latency: alignment?.delay ?? preset, review: alignment?.review ?? reviewSingingPart(lines, frames, (preset - captureLatency) / 1000),
+            latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
             autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
         };
         if (!worker) { complete(null); return; }
@@ -295,7 +294,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         worker.onerror = () => receive(null);
         worker.onmessageerror = () => receive(null);
         try {
-          worker.postMessage([lines, frames, captureLatency, preset]);
+          worker.postMessage([lines, frames, captureLatency]);
         } catch {
           receive(null);
         }
@@ -510,7 +509,10 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
             else playFrom();
           }} />
           {!playing && (adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
-            setState({ ...take, latency, review: corrected });
+            if (latency !== take.latency) {
+              onLatency(latency);
+              setState({ ...take, latency, review: corrected });
+            }
             setLatencyDraft(null);
           }}>{t('sight.latency.done')}</button>
             : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>
