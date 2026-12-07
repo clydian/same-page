@@ -7,8 +7,8 @@
 注册和密码重置需要 Same Page 专属 Resend key；不得复用 Webmail 的凭据。
 不在日志或提交内容中记录 OTP、收件人、邮件正文、邀请码或 Secret。
 
-Google 是可选配置：成对设置 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
-才启用入口。平台配置及真实授权检查见
+Google 登录默认关闭。如需启用，取消 `.dev.vars` 中 `GOOGLE_CLIENT_ID` 和
+`GOOGLE_CLIENT_SECRET` 的注释，并填写自己的本地 OAuth 客户端凭据。平台配置及真实授权检查见
 [发布 runbook](../operations/production-release.md#第三方登录配置)。
 
 ```bash
