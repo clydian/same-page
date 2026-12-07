@@ -339,6 +339,8 @@
     "delayAutoHelp": "Estimate the tap offset after each take. Use the saved compensation when the estimate is uncertain.",
     "autoAligned": "Aligned automatically",
     "restoreAuto": "Restore auto alignment",
+    "adjustReplayAlignment": "Adjust replay alignment",
+    "closeReplayAdjustment": "Close adjustment",
     "shiftReviewOnly": "Manual shift affects review only",
     "shiftEarlier": "Earlier",
     "shiftLater": "Later",
@@ -359,7 +361,7 @@
       }
     },
     "boardRules": "Each board keeps your best score for this question version and voice at original speed, with the metronome on and other parts off. Ranking uses the result with automatic alignment or fixed compensation. Manual shifts affect review only. Scores must be above 0 to rank.",
-    "rankSubmitted": "Score submitted. The leaderboard keeps your best score for this part.",
+    "rankSubmitted": "Score submitted automatically. The leaderboard keeps your best score for this part.",
     "rankSettings": "Review only. Ranking requires original speed, the metronome on, and other parts off.",
     "rankZero": "This take scored 0 and is for review only.",
     "track": "Score and tap timeline",

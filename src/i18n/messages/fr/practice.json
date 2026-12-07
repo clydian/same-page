@@ -339,6 +339,8 @@
     "delayAutoHelp": "Estime le décalage des frappes après chaque essai. Si l’estimation est incertaine, la compensation enregistrée s’applique.",
     "autoAligned": "Alignement automatique appliqué",
     "restoreAuto": "Rétablir l’alignement automatique",
+    "adjustReplayAlignment": "Ajuster l’alignement à la réécoute",
+    "closeReplayAdjustment": "Fermer le réglage",
     "shiftReviewOnly": "Le décalage manuel affecte seulement le bilan",
     "shiftEarlier": "Plus tôt",
     "shiftLater": "Plus tard",
@@ -359,7 +361,7 @@
       }
     },
     "boardRules": "Le classement retient votre meilleur score pour cette version et cette voix au tempo d’origine, avec le métronome et sans les autres voix. Le classement utilise l’alignement automatique ou la compensation fixe. Les réglages manuels sont réservés au bilan. Il faut obtenir plus de 0 point pour figurer au classement.",
-    "rankSubmitted": "Score envoyé. Le classement conserve votre meilleur score pour cette voix.",
+    "rankSubmitted": "Score envoyé automatiquement. Le classement conserve votre meilleur score pour cette voix.",
     "rankSettings": "Bilan seulement. Pour figurer au classement, jouez au tempo d’origine, activez le métronome et désactivez les autres voix.",
     "rankZero": "Cette prise vaut 0 point et reste disponible pour le bilan.",
     "track": "Chronologie de la partition et des frappes",

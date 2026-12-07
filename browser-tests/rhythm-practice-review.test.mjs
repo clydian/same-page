@@ -201,7 +201,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   if (evidence) await page.screenshot({ path: `${evidence}/phone.png`, animations: 'disabled' });
   const replay = run.getByRole('button', { name: 'Replay', exact: true });
   const stopReplay = run.getByRole('button', { name: 'Stop replay', exact: true });
-  const shiftTrigger = run.getByRole('button', { name: 'Notice a delay?', exact: true });
+  const shiftTrigger = run.getByRole('button', { name: 'Adjust replay alignment', exact: true });
   const noticeSlot = () => run.locator('.rhythm-adjust-button').evaluate(button => {
     const { x, y, width, height } = button.getBoundingClientRect();
     return { x, y, width, height };
@@ -251,7 +251,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(adjustment).toBeFocused();
   await expect(retry).toHaveCount(0);
   await expect(replay).toBeInViewport();
-  const slider = adjustment.getByRole('slider', { name: 'Adjust delay' });
+  const slider = adjustment.getByRole('slider', { name: 'Adjust replay alignment' });
   const reset = adjustment.getByRole('button', { name: 'Reset to zero' });
   const xAt = lane => track.locator(`[data-lane=${lane}]`).first().evaluate(node => parseFloat(node.style.left));
   await expect(slider).toHaveValue('0');
@@ -279,7 +279,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     await replay.press('Enter');
     await expect(help).toBeHidden();
     await expect(adjustment).toBeHidden();
-    await expect(run.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
+    await expect(run.getByRole('button', { name: 'Close adjustment', exact: true })).toHaveCount(0);
     const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
     await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
     const sounds = await scheduled();
@@ -298,7 +298,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(slider).toBeFocused();
   await expect(reset).toHaveCount(0);
   await adjustment.getByRole('button', { name: 'Later', exact: true }).click();
-  await run.getByRole('button', { name: 'Done', exact: true }).click();
+  await run.getByRole('button', { name: 'Close adjustment', exact: true }).click();
   await expect(adjustment).toHaveCount(0);
   await expect(retry).toBeInViewport();
   await expect(shiftTrigger).toBeFocused();
@@ -346,7 +346,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await short.getByRole('button', { name: 'Replay', exact: true }).click();
   assert.equal((await answerAttack(wide)).attackFingerprint, first.attackFingerprint);
   await short.getByRole('button', { name: 'Stop replay', exact: true }).click();
-  await expect(short.getByRole('button', { name: 'Notice a delay?', exact: true })).toBeVisible();
+  await expect(short.getByRole('button', { name: 'Adjust replay alignment', exact: true })).toBeVisible();
   if (evidence) await wide.screenshot({ path: `${evidence}/ipad.png`, animations: 'disabled' });
   await ipad.close();
 });
@@ -395,10 +395,10 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   await scorePoints.first().focus();
   if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });
 
-  await run.getByRole('button', { name: 'Notice a delay?', exact: true }).click();
+  await run.getByRole('button', { name: 'Adjust replay alignment', exact: true }).click();
   await run.locator('.rhythm-review-adjustment').getByRole('button', { name: 'Later', exact: true }).click();
-  await expect(heading).toContainText('66.07');
-  await expect(heading).toContainText('3 of 5 on time');
+  await expect(heading).toContainText('72.24');
+  await expect(heading).toContainText('4 of 5 on time');
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(3);
   const scope = new URLSearchParams({ version: String(result.version), voiceId: result.voiceId });
   const board = await context.request.get(`${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results?${scope}`);

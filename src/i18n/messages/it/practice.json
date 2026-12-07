@@ -339,6 +339,8 @@
     "delayAutoHelp": "Stima lo scarto dei battiti dopo ogni tentativo. In caso di incertezza usa la compensazione salvata.",
     "autoAligned": "Allineamento automatico applicato",
     "restoreAuto": "Ripristina allineamento automatico",
+    "adjustReplayAlignment": "Regola l’allineamento del riascolto",
+    "closeReplayAdjustment": "Chiudi regolazione",
     "shiftReviewOnly": "Lo spostamento manuale vale solo per il riepilogo",
     "shiftEarlier": "Prima",
     "shiftLater": "Dopo",
@@ -359,7 +361,7 @@
       }
     },
     "boardRules": "La classifica conserva il tuo miglior punteggio per questa versione e voce alla velocità originale, con il metronomo attivo e le altre voci disattivate. La classifica usa l’allineamento automatico o la compensazione fissa. Gli spostamenti manuali valgono solo per il riepilogo. Per entrare in classifica servono più di 0 punti.",
-    "rankSubmitted": "Punteggio inviato. La classifica conserva il tuo miglior punteggio per questa voce.",
+    "rankSubmitted": "Punteggio inviato automaticamente. La classifica conserva il tuo miglior punteggio per questa voce.",
     "rankSettings": "Solo per il riepilogo. Per entrare in classifica usa la velocità originale, attiva il metronomo e disattiva le altre voci.",
     "rankZero": "Il tentativo ha ottenuto 0 punti ed è disponibile per il riepilogo.",
     "track": "Cronologia di partitura e tocchi",

@@ -339,6 +339,8 @@
     "delayAutoHelp": "Schätzt den Anschlagversatz nach jedem Versuch. Bei unsicherem Ergebnis gilt der gespeicherte Ausgleich.",
     "autoAligned": "Automatisch ausgerichtet",
     "restoreAuto": "Automatische Ausrichtung wiederherstellen",
+    "adjustReplayAlignment": "Wiedergabe ausrichten",
+    "closeReplayAdjustment": "Anpassung schließen",
     "shiftReviewOnly": "Manuelles Verschieben gilt nur für die Auswertung",
     "shiftEarlier": "Früher",
     "shiftLater": "Später",
@@ -359,7 +361,7 @@
       }
     },
     "boardRules": "Für diese Aufgabenfassung und Stimme zählt dein bestes Ergebnis bei Originaltempo, mit Metronom und ohne andere Stimmen. Die Wertung verwendet die automatische Ausrichtung oder den festen Ausgleich. Manuelles Verschieben gilt nur für die Auswertung. Für die Rangliste sind mehr als 0 Punkte nötig.",
-    "rankSubmitted": "Ergebnis eingereicht. Die Rangliste zeigt dein bestes Ergebnis für diese Stimme.",
+    "rankSubmitted": "Ergebnis automatisch eingereicht. Die Rangliste zeigt dein bestes Ergebnis für diese Stimme.",
     "rankSettings": "Nur zur Auswertung. Für die Rangliste brauchst du das Originaltempo, ein eingeschaltetes Metronom und ausgeschaltete andere Stimmen.",
     "rankZero": "Dieser Versuch hat 0 Punkte und dient nur zur Auswertung.",
     "track": "Zeitachse für Vorlage und Anschläge",
