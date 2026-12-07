@@ -5,8 +5,7 @@ import type { AppEnvironment } from "../env";
 import { createAuth } from "./create-auth";
 import {
   completeRegistration,
-  requestPasswordResetOtp,
-  requestRegistrationOtp,
+  requestAuthOtp,
   resolveAuthFlow,
 } from "./registration";
 import { configuredSocialProviderIds } from "./social-providers";
@@ -42,13 +41,13 @@ export async function handleAuthRequest(context: Context<AppEnvironment>) {
   const auth = createAuth(context.env, context.executionCtx, language ? localeFromAcceptLanguage(language) : undefined);
 
   if (path === REGISTRATION_REQUEST_PATH && context.req.method === "POST") {
-    return requestRegistrationOtp(context, auth);
+    return requestAuthOtp(context, auth, "registration");
   }
   if (path === REGISTRATION_COMPLETE_PATH && context.req.method === "POST") {
     return completeRegistration(context, auth);
   }
   if (path === PASSWORD_RESET_REQUEST_PATH && context.req.method === "POST") {
-    return requestPasswordResetOtp(context, auth);
+    return requestAuthOtp(context, auth, "password-reset");
   }
 
   if (

@@ -55,17 +55,24 @@ export async function resolveAuthFlow(context: Context<AppEnvironment>) {
   });
 }
 
-export async function requestRegistrationOtp(
+export async function requestAuthOtp(
   context: Context<AppEnvironment>,
   auth: Auth,
+  purpose: "registration" | "password-reset",
 ) {
   const body = await parseJson(context);
   const parsed = registrationRequestSchema.safeParse(body);
   if (!parsed.success) return context.json({ error: "invalid_request" }, 400);
 
-  const email = normalizeEmail(parsed.data.email);
+  const { email } = parsed.data;
   const limited = await enforceAuthOtpDeliveryRateLimit(context, email);
   if (limited) return limited;
+
+  if (purpose === "password-reset") {
+    return auth.handler(
+      forwardAuthRequest(context, "/api/auth/email-otp/request-password-reset", { email }),
+    );
+  }
 
   const existingUser = await findUserByEmail(context, email);
   if (existingUser?.emailVerified) {
@@ -78,25 +85,6 @@ export async function requestRegistrationOtp(
       // Better Auth's sign-in OTP primitive safely creates or promotes a user
       // after proving mailbox ownership. Its public sign-in route stays blocked.
       type: "sign-in",
-    }),
-  );
-}
-
-export async function requestPasswordResetOtp(
-  context: Context<AppEnvironment>,
-  auth: Auth,
-) {
-  const body = await parseJson(context);
-  const parsed = registrationRequestSchema.safeParse(body);
-  if (!parsed.success) return context.json({ error: "invalid_request" }, 400);
-
-  const email = normalizeEmail(parsed.data.email);
-  const limited = await enforceAuthOtpDeliveryRateLimit(context, email);
-  if (limited) return limited;
-
-  return auth.handler(
-    forwardAuthRequest(context, "/api/auth/email-otp/request-password-reset", {
-      email,
     }),
   );
 }
