@@ -317,6 +317,21 @@
     "showBeatLines": "Mostrar líneas de pulso",
     "play": "Reproducir grabación"
   },
+  "resultSheet": {
+    "title": "Tu resultado",
+    "dismiss": "Entendido",
+    "auto": "Ajustar el retraso automáticamente",
+    "autoNotApplied": "No se aplicó en este intento",
+    "earlier": "{ms} ms antes",
+    "later": "{ms} ms después",
+    "manual": "Ajustar manualmente",
+    "done": "Terminar el ajuste",
+    "restore": "Restaurar la alineación inicial",
+    "saving": "Guardando el resultado…",
+    "saved": "Resultado enviado. La clasificación conserva tu mejor puntaje.",
+    "unconfirmed": "No se pudo confirmar que el resultado se guardó.",
+    "failed": "No se pudo guardar el resultado."
+  },
   "rhythm": {
     "noTargets": "En este fragmento no hay ataques para marcar.",
     "audioInterrupted": "Se interrumpió el audio de la práctica. Puedes volver a empezar.",

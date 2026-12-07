@@ -96,10 +96,11 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     await expect.poll(() => page.evaluate(() => typeof window.sendTake)).toBe('function');
     await page.evaluate(line => window.sendTake(line), line);
     await expect(run).toHaveAttribute('data-phase', 'result');
-    await expect(button('回听')).toBeEnabled();
   };
+  const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
+  const grade = resultSheet.locator('.practice-result-grade strong');
   await sing('short');
-  await expect(run.locator('.challenge-score strong')).toHaveText(/音准 9[45]/);
+  await expect(grade).toHaveText(/9[45]/);
   const sharp = shortHeads.and(run.locator('[data-midi="67"]'));
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
   await expect(run.locator('.challenge-pitch-labels [data-status="sharp"]')).toHaveCount(1);
@@ -121,11 +122,14 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   });
   assert.ok(answer.note > 0);
   assert.equal(answer.rest, 0, 'the answer follows the matched rest, with no held chord or other part');
-  await button('有延迟？').click();
+  await resultSheet.getByText('自动调整延迟', { exact: true }).click();
+  await button('手动调整').click();
   await page.getByRole('slider', { name: '人声对齐' }).fill('260');
-  await expect(run.locator('.challenge-score strong')).not.toHaveText(/音准 9[45]/);
+  await expect(resultSheet).toHaveCount(0);
   await button('取消').click();
-  await expect(run.locator('.challenge-score strong')).toHaveText(/音准 9[45]/);
+  await expect(grade).toHaveText(/9[45]/);
+  await resultSheet.getByText('自动调整延迟', { exact: true }).click();
+  await button('知道了').click();
   await expect(button('回听')).toBeEnabled();
   await scope.selectOption('part');
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
@@ -147,7 +151,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     [{ id: old.id, voiceId: old.voiceId, voiceName: old.voiceName, score: old.score }]);
 
   await sing('long');
-  await expect(run.locator('.challenge-score strong')).toHaveText('音准 100.00 分');
+  await expect(grade).toHaveText('100.00 分');
   await expect(longHeads.and(run.locator('[data-midi="64"]'))).toHaveAttribute('aria-description', /0/);
   await expect(longHeads.and(run.locator('[data-midi="60"]'))).not.toHaveAttribute('aria-description');
   await expect(shortHeads.and(run.locator('[aria-description]'))).toHaveCount(0);

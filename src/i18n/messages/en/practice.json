@@ -317,6 +317,21 @@
     "showBeatLines": "Show beat lines",
     "play": "Play recording"
   },
+  "resultSheet": {
+    "title": "Your score",
+    "dismiss": "Got it",
+    "auto": "Auto-adjust delay",
+    "autoNotApplied": "Not applied to this take",
+    "earlier": "{ms} ms earlier",
+    "later": "{ms} ms later",
+    "manual": "Adjust manually",
+    "done": "Finish adjustment",
+    "restore": "Restore initial alignment",
+    "saving": "Saving score…",
+    "saved": "Score submitted. The leaderboard keeps your best score.",
+    "unconfirmed": "Couldn’t confirm the score was saved.",
+    "failed": "Couldn’t save the score."
+  },
   "rhythm": {
     "noTargets": "There are no attacks to tap in this section.",
     "audioInterrupted": "Practice audio was interrupted. You can start again.",

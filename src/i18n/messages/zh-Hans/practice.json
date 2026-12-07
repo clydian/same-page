@@ -317,6 +317,21 @@
     "showBeatLines": "显示拍线",
     "play": "回放录音"
   },
+  "resultSheet": {
+    "title": "本次成绩",
+    "dismiss": "知道了",
+    "auto": "自动调整延迟",
+    "autoNotApplied": "本次未应用",
+    "earlier": "提前 {ms} 毫秒",
+    "later": "延后 {ms} 毫秒",
+    "manual": "手动调整",
+    "done": "结束调整",
+    "restore": "恢复初始对齐",
+    "saving": "正在保存成绩…",
+    "saved": "成绩已提交，排行保留最佳成绩。",
+    "unconfirmed": "暂无法确认成绩已保存。",
+    "failed": "成绩保存失败。"
+  },
   "rhythm": {
     "noTargets": "所选片段没有可敲的音头。",
     "audioInterrupted": "练习音频中断了。可以重新开始。",

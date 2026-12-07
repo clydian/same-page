@@ -65,23 +65,12 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
   box-shadow: inset 0 0 0 2px #fff8;
 }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
-.rhythm-review-adjustment .icon-button {
-  min-block-size: 44px; min-inline-size: 44px;
-}
-.rhythm-counts { display: flex; flex-wrap: wrap; gap: .15rem .75rem; list-style: none; padding: 0; margin: 0; }
-.rhythm-counts li { display: flex; align-items: center; gap: .24rem; color: var(--ink); }
-
 .rhythm-run[data-phase='review'] > .challenge-score-view {
   flex: 0 1 auto;
   max-block-size: min(43dvh, 30rem);
 }
 .rhythm-run[data-adjusting] > .challenge-score-view { max-block-size: min(31dvh, 20rem); }
 .rhythm-run[data-phase='review'] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
-.rhythm-result-heading {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem 1rem; flex: none;
-  font-size: .84rem; color: var(--muted);
-}
-.rhythm-result-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .65rem; }
 .rhythm-track-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
 .rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, 44px); align-items: center; padding-inline-end: .5rem; font-size: .82rem; }
 .rhythm-track-viewport { overflow-x: auto; overscroll-behavior-inline: contain; min-inline-size: 0; direction: ltr; }
@@ -123,15 +112,10 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-track-detail output small { color: var(--muted); font-size: .86em; }
 .rhythm-track-detail .icon-button { flex: none; min-inline-size: 44px; min-block-size: 44px; }
 .rhythm-review-adjustment { display: grid; gap: .25rem; padding-block: .15rem; }
-.rhythm-review-adjustment[hidden] { display: none; }
-.rhythm-review-adjustment .practice-delay-status { margin-inline-start: auto; }
-.rhythm-review-adjustment .practice-delay-status + .icon-button { margin-inline-start: 0; }
 .rhythm-review-adjustment .challenge-latency-value { font-size: 1rem; }
-.rhythm-shift-directions, .rhythm-shift-actions { display: flex; align-items: center; gap: .35rem; }
-.rhythm-shift-directions { justify-content: space-between; padding-inline: .45rem; color: var(--muted); font-size: .78rem; }
+.rhythm-shift-actions { display: flex; align-items: center; gap: .35rem; }
 .rhythm-shift-actions { justify-content: center; flex-wrap: wrap; }
 .rhythm-shift-actions button { min-block-size: 44px; padding: .25rem .65rem; font-size: .85rem; }
-.rhythm-shift-preview { color: var(--muted); font-size: .78rem; text-align: center; }
 .rhythm-run[data-replaying] .rhythm-track-detail .icon-button { visibility: hidden; }
 
 @media (width <= 30rem) {

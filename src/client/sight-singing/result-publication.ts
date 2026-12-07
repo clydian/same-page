@@ -8,6 +8,8 @@ import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnos
 import { SettingsRequestError } from '../settings/settings-request';
 import { readSightSinging } from './read';
 
+export type PracticeResultSaveStatus = 'saved' | 'unconfirmed' | 'failed';
+
 const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
   `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
 

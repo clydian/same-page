@@ -221,7 +221,10 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
   const evidence = process.env.SIGHT_LATENCY_EVIDENCE;
-  const rating = page.locator('.challenge-score strong');
+  const results = page.getByRole('dialog', { name: '本次成绩' });
+  const rating = results.locator('.practice-result-grade strong');
+  const dismiss = results.getByRole('button', { name: '知道了' });
+  const align = results.getByRole('button', { name: '手动调整', exact: true });
   const initialRating = await rating.textContent();
   const audio = page.locator('.challenge-result audio');
   const replayEnergy = () => audio.evaluate(async player => {
@@ -233,20 +236,16 @@ test('sight singing preserves its layout preferences and clears a completed take
     }
     return energy;
   });
-  await expect(page.getByRole('button', { name: '回听' })).toBeEnabled();
+  await expect(audio).toBeAttached();
   const unalignedEnergy = await replayEnergy();
   await score.evaluate(el => { el.scrollTop = 0; });
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
-  const align = page.getByRole('button', { name: '有延迟？', exact: true });
   const listen = page.getByRole('button', { name: '回听', exact: true });
   const actions = run.locator('.practice-review-actions');
-  await expect(actions.getByRole('button')).toHaveCount(2);
-  await expect(actions).toBeInViewport({ ratio: 1 });
-  const notation = await run.locator('.challenge-score-view').boundingBox();
-  assert.ok(notation.y + notation.height <= (await rating.boundingBox()).y);
+  await expect(run.locator('.practice-review-panel')).toHaveAttribute('inert', '');
   await align.click();
-  const panel = page.getByRole('group', { name: '调整延迟', exact: true });
-  await expect(panel.getByRole('heading')).toBeFocused();
+  const panel = run.locator('.challenge-result-adjustment');
+  await expect(run.getByRole('heading', { name: '手动调整' })).toBeFocused();
   await expect(align).toHaveCount(0);
   await expect(page.getByRole('button', { name: '再试一次', exact: true })).toHaveCount(0);
   const slider = page.getByRole('slider', { name: '人声对齐' });
@@ -267,7 +266,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await measure(0);
   await expect(slider).toHaveAttribute('aria-valuetext', '人声提前 200 毫秒');
   await expect(panel.getByText('人声提前 200 毫秒', { exact: true })).toBeVisible();
-  await expect(rating).not.toHaveText(initialRating);
+  await expect(results).toHaveCount(0);
   await expect(page.getByRole('button', { name: '回听' })).toBeEnabled();
   assert.ok(await replayEnergy() > unalignedEnergy * 2 + 1, 'the same recording moves earlier in the replay');
   if (evidence) await page.screenshot({ path: join(evidence, 'adjust.png') });
@@ -275,7 +274,8 @@ test('sight singing preserves its layout preferences and clears a completed take
   await page.locator('.challenge-workspace').evaluate(el => { el.scrollTop = 0; });
   await score.evaluate(el => { el.scrollTop = 0; });
   await expect(zoom).toBeHidden();
-  for (const action of [listen, page.getByRole('button', { name: '完成', exact: true })]) {
+  const done = run.getByRole('button', { name: '结束调整', exact: true });
+  for (const action of [listen, done]) {
     await expect(action).toBeInViewport({ ratio: 1 });
   }
   if (evidence) await page.screenshot({ path: join(evidence, 'adjust-landscape.png') });
@@ -283,42 +283,33 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(zoom).toBeVisible();
   await listen.click();
   await expect(run).toHaveAttribute('data-replaying', 'true');
-  await expect(panel).toBeHidden();
-  await expect(page.getByRole('button', { name: '完成', exact: true })).toHaveCount(0);
+  await expect(slider).toBeDisabled();
+  await expect(done).toBeVisible();
   await page.getByRole('button', { name: '停止回听', exact: true }).click();
-  await panel.getByRole('button', { name: '取消' }).click();
+  await page.evaluate(() => history.back());
   await expect(align).toBeFocused();
   await expect(rating).toHaveText(initialRating);
-  await expect(listen).toBeEnabled();
+  await expect(audio).toBeAttached();
   assert.equal(await replayEnergy(), unalignedEnergy);
   await expect.poll(() => audio.evaluate(player => player.currentTime)).toBe(0);
 
   await align.click();
   await expect(slider).toHaveValue('0');
   await measure(1);
-  await page.getByRole('button', { name: '完成', exact: true }).click();
+  await done.click();
   await expect(panel).toHaveCount(0);
   await expect(rating).not.toHaveText(initialRating);
   assert.equal(publications, 0, 'finishing calibration does not publish');
-  await expect(listen).toBeEnabled();
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
-  await page.getByRole('button', { name: '练习设置' }).click();
-  await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
-  const preset = settings.getByRole('slider', { name: '人声对齐' });
-  await expect(preset).toHaveValue('200');
-  if (evidence) await page.screenshot({ path: join(evidence, 'settings.png') });
-  await settings.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(align).toHaveAccessibleDescription('人声提前 200 毫秒');
-  const alignBox = () => run.locator('.challenge-latency-trigger').evaluate(button => {
-    const { x, y, width, height } = button.getBoundingClientRect();
-    return { x, y, width, height };
-  });
-  const idlePosition = await alignBox();
+  const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
+  await dismiss.click();
+  await expect(actions.getByRole('button')).toHaveCount(2);
+  await expect(actions).toBeInViewport({ ratio: 1 });
   await listen.click();
   await expect(align).toHaveCount(0);
-  assert.deepEqual(await alignBox(), idlePosition);
+  await expect(actions.getByRole('button')).toHaveCount(1);
   await page.getByRole('button', { name: '停止回听', exact: true }).click();
-  await expect(align).toBeVisible();
+  await expect(results).toHaveCount(0);
   await score.evaluate(el => { el.scrollTop = 0; });
   await expect.poll(() => score.locator('[data-challenge-feedback="inTune"]').count()).toBeGreaterThan(0);
   await expect.poll(() => score.locator('[data-challenge-feedback="wrongNote"]').count()).toBeGreaterThan(0);
@@ -327,7 +318,6 @@ test('sight singing preserves its layout preferences and clears a completed take
   await score.evaluate(el => { el.scrollTop = el.scrollHeight; });
   await expect.poll(() => page.evaluate(() => window.reviewGlyph.isConnected)).toBe(false);
 
-  const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
   assert.equal(publications, 0, 'no score is sent while the player is reviewing or calibrating');
   const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '再试一次', exact: true }).click();

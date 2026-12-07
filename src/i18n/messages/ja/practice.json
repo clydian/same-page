@@ -317,6 +317,21 @@
     "showBeatLines": "拍の線を表示",
     "play": "録音を再生"
   },
+  "resultSheet": {
+    "title": "今回のスコア",
+    "dismiss": "わかりました",
+    "auto": "遅延を自動調整",
+    "autoNotApplied": "今回は未適用",
+    "earlier": "{ms} ミリ秒早める",
+    "later": "{ms} ミリ秒遅らせる",
+    "manual": "手動で調整",
+    "done": "調整を終了",
+    "restore": "最初の位置に戻す",
+    "saving": "スコアを保存中…",
+    "saved": "スコアを送信しました。ランキングにはベストスコアが残ります。",
+    "unconfirmed": "スコアが保存されたか確認できませんでした。",
+    "failed": "スコアを保存できませんでした。"
+  },
   "rhythm": {
     "noTargets": "選択した範囲に打つ音符がありません。",
     "audioInterrupted": "練習音声が中断されました。もう一度開始できます。",

@@ -31,7 +31,7 @@ import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings } from './challenge-practice-settings';
 import { ChallengeRun, type ChallengeResult } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
-import { RhythmRun, type RhythmOption, type RhythmResultOutcome } from '../rhythm-practice/rhythm-run';
+import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
 import { PracticeHelp } from '../playback/practice-setting';
@@ -43,8 +43,8 @@ import { readQuestions, type SightSingingQuestion } from './questions';
 import { ScoreBadges } from './score-badge';
 import { sightSingingAccess } from './access';
 import { readRhythmLeaderboard, readRhythmResults, readSightSingingLeaderboard, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
-  type SightSingingResultFilters } from './result-publication';
-import type { RhythmBadge, RhythmLeaderboard } from '../../shared/rhythm-results';
+  type PracticeResultSaveStatus, type SightSingingResultFilters } from './result-publication';
+import type { RhythmBadge, RhythmLeaderboard, RhythmResultSubmission } from '../../shared/rhythm-results';
 import type { PublishedSightSingingResult, SightSingingLeaderboard, SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { isSettingsReadDenied } from '../settings/settings-request';
 import { capturePublishedCatalog, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
@@ -226,36 +226,34 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   // across a change of identity or loss of drive access.
   const resultLifetimes = useRef(new Set<AbortController>());
   const resultFeedback = useFeedbackMessage();
-  const latestRhythmFeedback = useRef(0);
   const canPublishResult = props.canReadCloud && !denied;
   useEffect(() => {
     const pending = resultLifetimes.current;
     return () => { for (const controller of pending) controller.abort(); };
   }, [canPublishResult, props.choirId, props.userId]);
-  const recordResult = (questionId: string, attempt: SightSingingResultSubmission | RhythmResultOutcome) => {
-    const feedbackRevision = rhythm ? ++latestRhythmFeedback.current : null;
-    const showResultFeedback = (message: string) => {
-      if (feedbackRevision === null || feedbackRevision === latestRhythmFeedback.current) resultFeedback.setMessage(message, { duration: 8000 });
+  const recordResult = async (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission): Promise<PracticeResultSaveStatus | undefined> => {
+    const report = (status: PracticeResultSaveStatus) => {
+      if (!rhythm && status !== 'saved') resultFeedback.setMessage(status === 'failed' ? t('sight.resultSave.failed')
+        : libraryMessages('settingsMutationOperationResultNotConfirmed'), { duration: 8000 });
+      return status;
     };
-    if (typeof attempt === 'string') { showResultFeedback(t(`rhythm.${attempt}`)); return; }
-    if (!canPublishResult || !navigator.onLine) { showResultFeedback(t('sight.resultSave.failed')); return; }
-    resultFeedback.dismiss();
+    if (!canPublishResult || !navigator.onLine) return report('failed');
+    if (!rhythm) resultFeedback.dismiss();
     const controller = new AbortController(), current = captureNavigationIdentity();
     resultLifetimes.current.add(controller);
-    void savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal)
-      .then(confirmed => {
-        if (controller.signal.aborted || !current()) return;
-        if (confirmed) {
-          revalidatePracticeResults(props, questionId, props.exerciseType);
-          if (rhythm) showResultFeedback(t('rhythm.rankSubmitted'));
-        } else showResultFeedback(libraryMessages('settingsMutationOperationResultNotConfirmed'));
-      })
-      .catch(error => {
-        if (controller.signal.aborted || !current()) return;
-        if (isSightSingingMemberDenied(error)) memberDenied();
-        else showResultFeedback(t('sight.resultSave.failed'));
-      })
-      .finally(() => resultLifetimes.current.delete(controller));
+    try {
+      const confirmed = await savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal);
+      if (controller.signal.aborted || !current()) return;
+      if (!confirmed) return report('unconfirmed');
+      revalidatePracticeResults(props, questionId, props.exerciseType);
+      return 'saved';
+    } catch (error) {
+      if (controller.signal.aborted || !current()) return;
+      if (isSightSingingMemberDenied(error)) memberDenied();
+      else return report('failed');
+    } finally {
+      resultLifetimes.current.delete(controller);
+    }
   };
   const resultNotice = <FeedbackMessage feedback={resultFeedback} />;
   const refresh = () => {
@@ -606,7 +604,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
   question?: PublishedQuestion; legacy?: SightSingingQuestion; initialRhythmVoiceId?: string; onBack: () => void; onMemberDenied: () => void;
   canEditQuestion?: boolean; offlineReady?: boolean; onCopySaved: () => void; revalidateAccess: () => void; onQuestionChange: (id: string, question: PublishedQuestion | null, signal: AbortSignal) => Promise<void>;
-  onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultOutcome) => void; resultNotice: ReactNode;
+  onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>; resultNotice: ReactNode;
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
   showSolfege: boolean; setShowSolfege: (enabled: boolean) => void;
   audioMix: ReturnType<typeof useChallengeMix>;
@@ -853,10 +851,10 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
             version={version}
             rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
         </PracticePanel>}
-        {rhythm && <PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
+        {rhythm && <div className="rhythm-latency-settings"><PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
           onOpenChange={setRhythmSettingsOpen}>
           {rhythmSettingsOpen && <RhythmLatencySetting {...rhythmLatency} />}
-        </PracticePanel>}
+        </PracticePanel></div>}
         {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
             showSolfege={showSolfege} setShowSolfege={setShowSolfege}
@@ -965,12 +963,13 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
-        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} settingsOpen={rhythmSettingsOpen} questionVersion={version} onAudioBusy={setAudioBusy}
-        onResult={attempt => { if (saved) onResult(saved.id, attempt); }} />}
+        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} onAudioBusy={setAudioBusy}
+        onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
         selectPart={setVoiceChoice} questionVersion={version}
-        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
+        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) void onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
         onLatency={latency => audioMix[1](current => current.latency === latency ? current : { ...current, latency })}
+        onDelayMode={delayMode => audioMix[1](current => ({ ...current, delayMode }))}
         measuring={measuring} onMeasure={setMeasuring} />}
     </main>
   </div>;

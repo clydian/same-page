@@ -72,6 +72,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     while (performance.now() < until) { /* keep the main thread busy */ }
   });
   await expect(run).toHaveAttribute('data-phase', 'result', { timeout: 10_000 });
+  await page.getByRole('button', { name: '知道了', exact: true }).click();
   const clicks = await page.evaluate(() => window.sightSingingClicks);
   assert.equal(clicks.length, 12, 'four count-in clicks and eight singing clicks');
   assert.ok(clicks.every(({ when, queuedAt }) => queuedAt < when), `clicks must reach Web Audio before their beat: ${JSON.stringify(clicks)}`);

@@ -317,6 +317,21 @@
     "showBeatLines": "Taktlinien anzeigen",
     "play": "Aufnahme abspielen"
   },
+  "resultSheet": {
+    "title": "Dein Ergebnis",
+    "dismiss": "Verstanden",
+    "auto": "Verzögerung automatisch anpassen",
+    "autoNotApplied": "Für diesen Durchgang nicht angewendet",
+    "earlier": "{ms} ms früher",
+    "later": "{ms} ms später",
+    "manual": "Manuell anpassen",
+    "done": "Anpassung beenden",
+    "restore": "Ursprüngliche Ausrichtung wiederherstellen",
+    "saving": "Ergebnis wird gespeichert…",
+    "saved": "Ergebnis übermittelt. In der Rangliste zählt dein bestes Ergebnis.",
+    "unconfirmed": "Das Speichern konnte nicht bestätigt werden.",
+    "failed": "Das Ergebnis konnte nicht gespeichert werden."
+  },
   "rhythm": {
     "noTargets": "In diesem Abschnitt gibt es keine zu klopfenden Toneinsätze.",
     "audioInterrupted": "Die Übungswiedergabe wurde unterbrochen. Du kannst neu starten.",
