@@ -532,7 +532,7 @@
       "adjust": "Verzögerung anpassen",
       "done": "Fertig",
       "help": "Erhöhe den Ausgleich, wenn deine Stimme zu spät klingt. Verringere ihn, wenn sie zu früh klingt. Bleib beim Test leise, damit das Mikrofon die Testtöne hört.",
-      "autoHelp": "Richtet jede Aufnahme anhand ihrer Intonationsbewertung aus. Falls sich kein Versatz ermitteln lässt, gilt der unten eingestellte Ausgleich.",
+      "autoHelp": "Die Live-Tonhöhenkurve nutzt den zuletzt automatisch ermittelten Ausgleich. Jede Aufnahme wird nach dem Singen neu ausgerichtet. Lässt sich kein Versatz ermitteln, gilt der Ausgleich unten.",
       "shiftHelp": "Ein höherer Wert verschiebt die Stimme nach hinten, ein niedrigerer nach vorn. Bleib während der Messung leise, damit das Mikrofon die Testtöne erfassen kann.",
       "value": "{ms} ms",
       "zero": "Kein Versatz · 0 ms",

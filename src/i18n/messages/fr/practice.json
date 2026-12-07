@@ -532,7 +532,7 @@
       "adjust": "Ajuster le décalage",
       "done": "Terminé",
       "help": "Augmentez la compensation si votre voix est en retard, ou réduisez-la si elle est en avance. Durant le test, restez silencieux et vérifiez que le micro capte les sons.",
-      "autoHelp": "Aligne chaque prise selon le score de justesse. Si le décalage ne peut pas être estimé, la compensation ci-dessous s’applique.",
+      "autoHelp": "La courbe de hauteur en direct utilise la dernière compensation automatique. Chaque prise est réalignée après le chant. Si le décalage ne peut pas être estimé, la compensation ci-dessous s’applique.",
       "shiftHelp": "Augmentez la valeur pour retarder la voix ou réduisez-la pour l’avancer. Restez en silence durant la mesure pour que le microphone capte les sons de test.",
       "value": "{ms} ms",
       "zero": "Sans décalage · 0 ms",

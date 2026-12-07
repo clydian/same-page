@@ -532,7 +532,7 @@
       "adjust": "Adjust delay",
       "done": "Done",
       "help": "Increase compensation if your voice comes in late, or decrease it if it comes in early. During the test, stay quiet and make sure the microphone can hear the tones.",
-      "autoHelp": "Aligns each take using its pitch score. If no offset can be estimated, uses the compensation below.",
+      "autoHelp": "The live pitch trace uses the last automatic compensation. Each take is aligned anew after singing. If no offset can be estimated, the compensation below applies.",
       "shiftHelp": "Increase the value to move the voice later, or decrease it to move the voice earlier. Stay quiet during measurement so the microphone can hear the test tones.",
       "value": "{ms} ms",
       "zero": "No offset · 0 ms",

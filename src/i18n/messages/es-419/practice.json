@@ -532,7 +532,7 @@
       "adjust": "Ajustar retraso",
       "done": "Listo",
       "help": "Aumenta la compensación si tu voz suena tarde o redúcela si suena antes de tiempo. Durante la prueba, guarda silencio y verifica que el micrófono capte los tonos.",
-      "autoHelp": "Alinea cada toma según la puntuación de afinación. Si no se puede estimar el desfase, usa la compensación que figura abajo.",
+      "autoHelp": "La curva de tono en vivo usa la última compensación automática. Cada toma vuelve a alinearse al terminar. Si no se puede estimar el desfase, se aplica la compensación de abajo.",
       "shiftHelp": "Aumenta el valor para retrasar la voz o redúcelo para adelantarla. Durante la medición, guarda silencio para que el micrófono capte los tonos de prueba.",
       "value": "{ms} ms",
       "zero": "Sin desfase · 0 ms",

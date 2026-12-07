@@ -6,7 +6,7 @@ type Review = ReturnType<typeof reviewSingingPart>;
 type Candidate = { delay: number; percent: number | null; matched: number };
 export type SingingAlignment = { delay: number; review: Review; sampleStep: number };
 
-export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0], frames: PitchFrame[], preset: number): SingingAlignment | null {
+export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0], frames: PitchFrame[], captureLatency: number, preset = captureLatency): SingingAlignment | null {
   // Capture produces a regular grid (96 samples, about 2 ms at 44.1/48 kHz).
   const sampleStep = frames.length > 1 ? frames[1].time - frames[0].time : 0;
   if (sampleStep <= 0 || frames.filter(frame => frame.midi !== null).length * sampleStep < .06) return null;
@@ -17,7 +17,7 @@ export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0],
     delay = Math.max(-limit, Math.min(limit, delay));
     const cached = scores.get(delay);
     if (cached) return cached;
-    const { percent, matched } = scoreSingingPart(lines, frames, (delay - preset) / 1000, sampleStep).score;
+    const { percent, matched } = scoreSingingPart(lines, frames, (delay - captureLatency) / 1000, sampleStep).score;
     const candidate = { delay, percent, matched };
     scores.set(delay, candidate);
     return candidate;
@@ -41,5 +41,5 @@ export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0],
     refine(medium, 10, 2);
   }
   const { delay, matched } = [...scores.values()].sort(compare)[0];
-  return matched > 0 ? { delay, review: reviewSingingPart(lines, frames, (delay - preset) / 1000, sampleStep), sampleStep } : null;
+  return matched > 0 ? { delay, review: reviewSingingPart(lines, frames, (delay - captureLatency) / 1000, sampleStep), sampleStep } : null;
 }

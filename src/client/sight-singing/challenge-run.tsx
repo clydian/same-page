@@ -42,11 +42,12 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onAutoLatency, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
-  onMeasure: (busy: boolean) => void; onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
+  onMeasure: (busy: boolean) => void; onAutoLatency: (delay: number) => void;
+  onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -234,7 +235,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   };
 
   const start = () => {
-    const captureLatency = mix.latency;
+    const preset = mix.latency;
+    const captureLatency = mix.delayMode === 'auto' ? mix.automaticLatency ?? preset : preset;
     // Transfer the audible oscillator to the capture session without restarting it.
     const preview = tonicPreview.current;
     discard(true);
@@ -275,8 +277,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         release();
         setDrone(false);
         const complete = (alignment: SingingAlignment | null) => {
+          if (alignment) onAutoLatency(alignment.delay);
           setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
-            latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
+            latency: alignment?.delay ?? preset, review: alignment?.review ?? reviewSingingPart(lines, frames, (preset - captureLatency) / 1000),
             autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
         };
         if (!worker) { complete(null); return; }
@@ -292,7 +295,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         worker.onerror = () => receive(null);
         worker.onmessageerror = () => receive(null);
         try {
-          worker.postMessage([lines, frames, captureLatency]);
+          worker.postMessage([lines, frames, captureLatency, preset]);
         } catch {
           receive(null);
         }
