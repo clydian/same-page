@@ -9,12 +9,11 @@ import {
 } from '../../src/shared/sight-singing';
 import { AttachmentError } from '../attachments/storage';
 import { AuthorizationError } from '../auth/authorization';
-import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
-import { memberCapabilities, operationPredicate, readPermissionMember, type PermissionMember } from '../permissions/access';
+import { memberCapabilities, operationPredicate, type PermissionMember } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { assertPracticeUser } from './practice-result-storage';
+import { assertPracticeUser, readOrdinaryPracticeMember } from './practice-result-storage';
 
 const base = '/choirs/:choirId/:exerciseType{sight-singing|rhythm}/questions';
 const exerciseType = (value: string): PracticeQuestionType => value === 'rhythm' ? 'rhythm' : 'sight-singing';
@@ -108,13 +107,6 @@ async function readPublication(request: Request): Promise<Publication | null> {
   return { ...fields, source: { kind: 'library', scoreId, attachmentId, revision } };
 }
 
-async function readableMember(context: Context<AppEnvironment>, choirId: string) {
-  const db = context.env.DB;
-  const member = await readPermissionMember(db, await resolveContextPrincipal(context), choirId);
-  if (!await db.prepare(`SELECT 1 WHERE ${activeDrive}`).bind(choirId).first()) throw new AuthorizationError();
-  return member;
-}
-
 const readCurrent = (db: D1Database, choirId: string, questionId: string, kind: PracticeQuestionType) =>
   db.prepare(`${questionSelection} WHERE q.choir_id = ? AND q.id = ? AND q.exercise_type = ?`)
     .bind(choirId, questionId, kind).first<QuestionRow>();
@@ -183,7 +175,7 @@ sightSingingRoutes.use(`${base}/*`, async (context, next) => { context.header('C
 sightSingingRoutes.get(base, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readableMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   assertPracticeUser(context, member.userId, 'optional');
   const actor = actorFor(member);
   const rows = await db.prepare(`${questionSelection} WHERE q.choir_id = ? AND q.exercise_type = ?
@@ -195,7 +187,7 @@ sightSingingRoutes.get(base, async context => {
 sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readableMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   assertPracticeUser(context, member.userId, 'optional');
   const id = z.uuid().safeParse(context.req.param('id'));
   const version = z.coerce.number().int().positive().optional().safeParse(context.req.query('version'));
@@ -214,7 +206,7 @@ sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
 sightSingingRoutes.put(`${base}/:id`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readableMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   assertPracticeUser(context, member.userId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   if (!id.success) return context.json({ error: 'invalid_question' }, 400);
@@ -319,7 +311,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
 sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readableMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   assertPracticeUser(context, member.userId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   const request = z.object({ editToken: z.uuid() }).strict().safeParse(await context.req.json().catch(() => null));

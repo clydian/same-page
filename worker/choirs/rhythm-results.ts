@@ -4,7 +4,7 @@ import { rhythmResultSubmissionSchema, rhythmVoiceIdSchema, type PublishedRhythm
 import type { AppEnvironment } from '../env';
 import { limitDriveMutation } from '../security/drive-rate-limit';
 import {
-  activeResultActor, hasResultEdition, prepareResultReceipt, readLeaderboardMember, readResultMember, readResultReceipt,
+  activeResultActor, hasResultEdition, prepareResultReceipt, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
   readResultWriter, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
@@ -20,7 +20,7 @@ rhythmResultRoutes.use(path, async (context, next) => { context.header('Cache-Co
 rhythmResultRoutes.get(leaderboardPath, async context => {
   context.header('Cache-Control', 'no-store');
   const { choirId } = context.req.param(), db = context.env.DB;
-  const member = await readLeaderboardMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   // Each current edition and voice has its own bests and participant count.
   const listing = await db.prepare(`WITH ranked AS (
     SELECT result.id, result.question_id AS questionId, result.version, result.voice_id AS voiceId, result.voice_name AS voiceName,

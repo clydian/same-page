@@ -32,10 +32,9 @@ export async function readResultWriter(context: Context<AppEnvironment>, choirId
   assertPracticeUser(context, member.userId, 'required');
   return member;
 }
-export async function readLeaderboardMember(context: Context<AppEnvironment>, choirId: string) {
-  const member = await readResultMember(context, choirId);
-  if (!await context.env.DB.prepare(`SELECT 1 WHERE ${activeResultActor}`).bind(member.id).first()) throw new AuthorizationError();
-  return member;
+export async function readOrdinaryPracticeMember(context: Context<AppEnvironment>, choirId: string) {
+  const principal = await resolveContextPrincipal(context);
+  return readPermissionMember(context.env.DB, principal, choirId, { excludePreview: true });
 }
 
 type ResultReceiptKey = {
