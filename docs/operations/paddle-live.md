@@ -1,8 +1,15 @@
-# Go 一次付费使用一年
+# Go 与 Plus 一次付费使用一年
 
-已登录且加入非预览云盘的成员，可以从「基本信息 → 升级」为符合条件的云盘购买 Go。提前续买从已有有效期末接续，一次付费订单到期没有自动扣款。Go 权益属于云盘。发票和账单仅在付款人的账户中显示，退出云盘后仍可查看。
+已登录且加入非预览云盘的成员，可以从「基本信息 → 升级」为符合条件的云盘购买 Go。Plus 由云盘拥有者购买。提前续买从已有有效期末接续，一次付费订单到期没有自动扣款。权益属于云盘。发票和账单仅在付款人的账户中显示，退出云盘后仍可查看。
 
-## 发布与配置
+## 开放 Plus
+
+1. 核对 SamePage Plus 的 Live 标准价格为一次付费，`billing_cycle` 和 `trial_period` 都是 `null`，数量上下限都为 1。基础价格 USD 79，只为中国大陆（`CN`）覆盖 CNY 399，税另计（`external`）。用同一把 Live Worker API 密钥验证 CN 与 US 的未税预览，以及下方原有权限和已完成交易读回。Paddle 的地区换汇与付款方式设置沿用 Go。[地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/) · [微信支付](https://developer.paddle.com/concepts/payment-methods/wechat/)
+2. 先发布 D1 迁移 `0056_paddle_one_time_paid_terms.sql`、Worker 和客户端。确认新版客户端的用量请求携带 `billing=plus-v1`，Go 仍可用。旧 Worker 无法加载 Plus 的一次付费条目。已开立的历史 Plus 订单按其快照结算，已订阅的用户可继续管理原订阅。[合谱发布流程](production-release.md)
+3. 在原 `PADDLE_LIVE_CATALOG` 对象中加入 `"plus":{"priceId":"pri_…","productId":"pro_…","purchaseMode":"one_time"}`，其余条目原样保留。购买暂停时移除该条目，继续运行新版 Worker 来结算已创建的订单。
+4. 由获授权付款人在标准 Free 云盘的「基本信息 → 升级」选 Plus。桌面浏览器用实际大陆账单地址检查 Paddle 是否显示微信扫码，同时核对未税 ¥399。其他地区用实际账单地址检查银行卡和未税 USD 79。核对税费与最终金额后由付款人确认。确认订单完成且收款成功后，合谱应显示 25 GB、100 位成员、到期日，账户中可查看发票。已有一次付费 Go 的云盘，结账前应显示 Plus 开始日期，Go 到期接续 Plus。过渡期间保持 Go 的原额度，已排期时不再接受新订单。
+
+## Go 发布与配置
 
 1. 在 Paddle Live 的 SamePage Go 商品（`pro_01m95camwn2rr9ggg8rftbk4gs`）下新增 **One-time** 标准价格。确认 API 回读的 `billing_cycle` 和 `trial_period` 都是 `null`。基础价格 USD 19，只为中国大陆（`CN`）覆盖 CNY 99，税另计（`external`），数量上下限都为 1。记录商品和新价格的 ID，原订阅使用的价格及订单继续保留。[Paddle 地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/)
 2. 核对 Paddle Live 已启用 **WeChat Pay**。Paddle 在桌面结账、账单国家为中国且币种为 CNY 或 USD 时提供扫码。预览 CN 和 US 两个账单地址分别得到 CNY 99 和 USD 19 的未税小计。非 USD 自动换汇须关闭，修改这个商户级设置前检查其他商品。[微信支付](https://developer.paddle.com/concepts/payment-methods/wechat/) · [报价预览](https://developer.paddle.com/api-reference/transactions/preview-transaction-create/)
@@ -14,9 +21,9 @@
 
 | 权限 | Worker 用途 |
 | --- | --- |
-| `price.read`、`currency_conversion.read` | 直接读取价格与自动换汇设置，核对 Go 地区报价。 |
+| `price.read`、`currency_conversion.read` | 直接读取价格与自动换汇设置，核对 Go 和 Plus 地区报价。 |
 | `transaction.write` | 创建交易和取消待付款交易。Paddle 的写权限自动包含 `transaction.read`，覆盖报价预览、交易回读和下载发票。 |
-| `address.read`、`discount.read`、`adjustment.read` | 读取结算请求 `include=discount,adjustments,address` 中展开的关联对象。读取待付款 Go 订单 `include=address` 也需要 `address.read`。 |
+| `address.read`、`discount.read`、`adjustment.read` | 读取结算请求 `include=discount,adjustments,address` 中展开的关联对象。读取待付款的地区报价订单 `include=address` 也需要 `address.read`。 |
 | `subscription.read` | 核对历史订阅、自动续费和状态变更。 |
 | `customer_portal_session.write` | 仅用于保留历史订阅在合谱内的「管理账单」入口。Paddle 用它控制订阅响应中的 `management_urls`，合谱在交给付款人前移除登录 token。 |
 

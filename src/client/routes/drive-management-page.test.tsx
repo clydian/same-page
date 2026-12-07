@@ -36,7 +36,7 @@ it("lets nonmembers explore admission without requesting member information or i
   expect(fetch.mock.calls).toHaveLength(1);
 });
 
-it("opens plan choices from Upgrade and requires consent before members can buy Go", async () => {
+it("opens plan choices from Upgrade and requires consent before eligible buyers proceed", async () => {
   const fetch = vi.fn(async (url: string) => {
     if (url === "/api/pricing/market") return Response.json({ market: "international" });
     if (url.endsWith("/management")) return Response.json({
@@ -46,7 +46,8 @@ it("opens plan choices from Upgrade and requires consent before members can buy 
     return Response.json({ plan: "free", usedBytes: 0, limitBytes: 1024, scoreCount: 0, scoreLimit: 10,
       memberCount: 1, memberLimit: 5, billing: { status: "available", canManage: false, offers: [
         { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1" },
-        ...(url.includes("/owned-drive/") ? [{ plan: "plus", currency: "CNY", amount: "19900", taxMode: "internal" }] : []),
+        ...(url.includes("/owned-drive/") ? [{ plan: "plus", currency: "USD", amount: "7900", taxMode: "external",
+          pricingModel: "plus-country-v1", oneTime: true }] : []),
       ] } });
   });
   vi.stubGlobal("fetch", fetch);
@@ -60,7 +61,8 @@ it("opens plan choices from Upgrade and requires consent before members can buy 
   expect(fetch).not.toHaveBeenCalledWith("/api/pricing/market", expect.anything());
   fireEvent.click(upgrade);
   expect(await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ })).toBeVisible();
-  expect(screen.getByRole("button", { name: /订阅 Plus.*结账时查看价格/ })).toBeVisible();
+  expect(screen.getByRole("button", { name: /购买 Plus 一年.*USD\s*79/ })).toBeDisabled();
+  expect(fetch).toHaveBeenCalledWith("/api/choirs/owned-drive/usage?billing=plus-v1", expect.anything());
   expect(screen.queryByText(/¥99|¥199/)).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
   owner.unmount();
@@ -68,7 +70,7 @@ it("opens plan choices from Upgrade and requires consent before members can buy 
   render(routes("/choirs/member-drive/settings/subscription"));
   const go = await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ });
   expect(go).toBeDisabled();
-  expect(screen.queryByRole("button", { name: /订阅 Plus/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Plus/ })).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "服务条款" })).toHaveAttribute("href", "/terms");
   expect(screen.getByRole("link", { name: "取消与退款" })).toHaveAttribute("href", "/refunds");
   fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));

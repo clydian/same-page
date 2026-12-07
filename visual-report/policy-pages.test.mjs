@@ -19,10 +19,10 @@ async function verifyPlans(page, english) {
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices.locator(".pricing-price-amount")).toHaveText(english
-    ? [/^USD\s*0$/, /^USD\s*19$/, "—No published price for this region"]
+    ? [/^USD\s*0$/, /^USD\s*19$/, /^USD\s*79$/]
     : ["¥0", "¥99", "¥399"]);
   await expect(page.getByText(english ? /^USD\s*19$/ : /^¥99$/)).toHaveCount(1);
-  await expect(annualPrices.last().getByText(english ? "Preview only" : "仅预览")).toBeVisible();
+  await expect(page.getByText(english ? /^USD\s*79$/ : /^¥399$/)).toHaveCount(1);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /25\sGB/]);
   await expect(cells(english ? "Members (incl. owner)" : "成员（含拥有者）")).toHaveText(["5", "25", "100"]);
   await expect(cells(english ? "Per PDF" : "单份 PDF")).toHaveText(english
@@ -52,7 +52,7 @@ async function verifyPlans(page, english) {
   await expect(page.getByText(english ? "Free trial rules" : "免费体验规则", { exact: true })).toBeVisible();
   await rules.click();
   await expect(page.getByText(english
-    ? /buy a year of Go.*in your Drive when available.*Paddle.*billing address.*applicable taxes/i
+    ? /Buy Go or Plus in your Drive.*One payment covers a year.*Paddle.*billing address.*applicable taxes/
     : /一次付费使用一年.*购买入口见云盘.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
@@ -63,7 +63,7 @@ async function verifyPlans(page, english) {
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: public plans and Go purchase policies remain accessible without payment controls`, async () => {
+  test(`${name}: public plans and purchase policies remain accessible without payment controls`, async () => {
     const server = await startVisualServer({ script: "dev" });
     let browser;
     try {
@@ -83,7 +83,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             await verifyPlans(page, false);
           } else {
             const terms = path === "terms";
-            await expect(page.getByRole("heading", { name: terms ? "Free 与 Go 云盘方案" : "申请退款" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: terms ? "Free、Go 与 Plus 云盘方案" : "申请退款" })).toBeVisible();
             await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
             await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
               .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
@@ -119,7 +119,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
       const page = await english.newPage();
       await page.goto(`${server.origin}/terms`);
-      await expect(page.getByRole("heading", { name: "Free and Go drive plans" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Free, Go and Plus drive plans" })).toBeVisible();
       await expect(page.getByText(/There are no automatic charges/)).toBeVisible();
       await page.goto(`${server.origin}/pricing`);
       const create = await verifyPlans(page, true);

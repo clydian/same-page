@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { goRegionalPricing, paddleInvoiceSchema } from "../../src/shared/drive-paid-plans";
+import { goRegionalPricing, plusRegionalPricing, regionalPricingByModel, paddleInvoiceSchema, type RegionalPricingModel } from "../../src/shared/drive-paid-plans";
 import { connectionOrigins } from "../connection/config";
 import type { Env } from "../env";
 
@@ -24,15 +24,18 @@ const fixedOffer = z.object({
   amount: positiveAmount,
   taxMode,
 });
-const liveGoOffer = z.object({ priceId, productId, purchaseMode: z.literal("one_time") }).strict().transform(offer => ({
-  ...offer, ...goRegionalPricing.base, taxMode: goRegionalPricing.taxMode, pricingModel: goRegionalPricing.model,
+const oneTimeOffer = z.object({ priceId, productId, purchaseMode: z.literal("one_time") }).strict();
+const regionalOffer = (pricing: typeof regionalPricingByModel[RegionalPricingModel]) => oneTimeOffer.transform(offer => ({
+  ...offer, ...pricing.base, taxMode: pricing.taxMode, pricingModel: pricing.model,
 }));
+const liveGoOffer = regionalOffer(goRegionalPricing);
+const livePlusOffer = regionalOffer(plusRegionalPricing);
 const catalogSchema = z.object({
   go: z.unknown().optional(),
-  plus: fixedOffer.optional(),
+  plus: z.unknown().optional(),
   pro: fixedOffer.optional(),
-}).strict().transform(({ go, ...others }) => ({
-  ...others, go: liveGoOffer.safeParse(go).data,
+}).strict().transform(({ go, plus, pro }) => ({
+  pro, go: liveGoOffer.safeParse(go).data, plus: livePlusOffer.safeParse(plus).data,
 })).refine(catalog => {
   const ids = Object.values(catalog).flatMap(offer => offer ? [offer.priceId] : []);
   return new Set(ids).size === ids.length;
@@ -45,7 +48,7 @@ const credentials = z.object({
 });
 
 export type LiveOffer = z.infer<typeof fixedOffer> & {
-  pricingModel?: typeof goRegionalPricing.model;
+  pricingModel?: RegionalPricingModel;
   purchaseMode?: "one_time";
   productId?: string;
 };
@@ -93,7 +96,7 @@ function matchesPrice(price: z.infer<typeof priceTerms>, offer: LiveOffer) {
   if (offer.purchaseMode === "one_time" ? price.billing_cycle !== null || price.product_id !== offer.productId : price.billing_cycle === null) return false;
   const [override] = price.unit_price_overrides;
   if (!offer.pricingModel) return price.unit_price_overrides.length === 0;
-  const china = goRegionalPricing.china;
+  const { china } = regionalPricingByModel[offer.pricingModel];
   return price.unit_price_overrides.length === 1 && override.country_codes.length === 1 &&
     override.country_codes[0] === china.country && override.unit_price.currency_code === china.currency &&
     override.unit_price.amount === china.amount;
@@ -123,14 +126,14 @@ const previewQuote = z.object({ data: z.object({
   details: z.object({ totals: quoteTotals }),
 }) });
 
-async function regionalPreviewMatches(settings: LiveSettings, offer: LiveOffer, country: string, postalCode: string) {
+async function regionalPreviewMatches(settings: LiveSettings, priceId: string, model: RegionalPricingModel, country: string, postalCode: string) {
   const response = await requestLive("/transactions/preview", settings.apiKey, {
-    items: [{ price_id: offer.priceId, quantity: 1 }],
+    items: [{ price_id: priceId, quantity: 1 }],
     address: { country_code: country, postal_code: postalCode },
   });
   const preview = previewQuote.safeParse(response);
   return preview.success && preview.data.data.address.country_code === country &&
-    matchesQuoteTotals(preview.data.data, country);
+    matchesQuoteTotals(preview.data.data, country, model);
 }
 
 export async function livePriceMatches(settings: LiveSettings, offer: LiveOffer) {
@@ -141,12 +144,13 @@ export async function livePriceMatches(settings: LiveSettings, offer: LiveOffer)
   const result = z.object({ data: priceTerms.extend({ status: z.literal("active") }) }).safeParse(price);
   if (!result.success || !matchesPrice(result.data.data, offer)) return false;
   if (!offer.pricingModel) return true;
+  const pricing = regionalPricingByModel[offer.pricingModel];
   const parsed = currencyConversions.safeParse(conversions);
-  if (!parsed.success || !parsed.data.data.USD || Object.entries(parsed.data.data)
-    .some(([code, setting]) => code !== goRegionalPricing.base.currency && setting.enabled)) return false;
+  if (!parsed.success || !parsed.data.data[pricing.base.currency] || Object.entries(parsed.data.data)
+    .some(([code, setting]) => code !== pricing.base.currency && setting.enabled)) return false;
   const quotes = await Promise.all([
-    regionalPreviewMatches(settings, offer, goRegionalPricing.china.country, "100000"),
-    regionalPreviewMatches(settings, offer, "US", "10001"),
+    regionalPreviewMatches(settings, offer.priceId, offer.pricingModel, pricing.china.country, "100000"),
+    regionalPreviewMatches(settings, offer.priceId, offer.pricingModel, "US", "10001"),
   ]);
   return quotes.every(Boolean);
 }
@@ -217,15 +221,16 @@ export function isConfirming(order: CheckoutOrder, offer: LiveOffer, intent: str
     Boolean(order.payments?.some(payment => ["authorized", "authorized_flagged", "captured"].includes(payment.status))));
 }
 
-function matchesQuoteTotals(order: Pick<CheckoutOrder, "currency_code" | "details">, country: string) {
+function matchesQuoteTotals(order: Pick<CheckoutOrder, "currency_code" | "details">, country: string, model: RegionalPricingModel) {
   const totals = order.details?.totals;
-  const expected = country === goRegionalPricing.china.country ? goRegionalPricing.china : goRegionalPricing.base;
+  const pricing = regionalPricingByModel[model];
+  const expected = country === pricing.china.country ? pricing.china : pricing.base;
   return order.currency_code === expected.currency && totals?.currency_code === expected.currency &&
     totals.subtotal === expected.amount;
 }
 
-function matchesRegionalQuote(order: CheckoutOrder) {
-  return !!order.address && order.address.id === order.address_id && matchesQuoteTotals(order, order.address.country_code);
+function matchesRegionalQuote(order: CheckoutOrder, model: RegionalPricingModel) {
+  return !!order.address && order.address.id === order.address_id && matchesQuoteTotals(order, order.address.country_code, model);
 }
 
 export function matchesCheckout(order: CheckoutOrder, offer: LiveOffer, intent: string, id: string) {
@@ -235,7 +240,7 @@ export function matchesCheckout(order: CheckoutOrder, offer: LiveOffer, intent: 
   if (!offer.pricingModel) return order.currency_code === offer.currency;
   // Let Paddle quote an unlocated draft when the buyer supplies a billing address.
   if (order.status === "draft" && !order.address_id && !order.address) return true;
-  return matchesRegionalQuote(order);
+  return matchesRegionalQuote(order, offer.pricingModel);
 }
 
 export async function createLiveTransaction(settings: LiveSettings, offer: LiveOffer, intent: string) {
@@ -272,7 +277,7 @@ export type LivePayment = Awaited<ReturnType<typeof readLivePayment>>;
 
 export function matchesPayment(order: LivePayment, offer: LiveOffer) {
   const { totals } = order.details;
-  const quoteMatches = offer.pricingModel ? matchesRegionalQuote(order)
+  const quoteMatches = offer.pricingModel ? matchesRegionalQuote(order, offer.pricingModel)
     : order.currency_code === offer.currency && totals.currency_code === offer.currency;
   if (!quoteMatches || !matchesPrice(order.items[0].price, offer) || totals.total !== totals.grand_total) return false;
   const discountAmount = BigInt(totals.discount);

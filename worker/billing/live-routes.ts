@@ -1,13 +1,13 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { drivePaidPlanIds, drivePaidPlans, goOneTimeTermsVersion, goPurchaseTermsVersion } from "../../src/shared/drive-paid-plans";
+import { checkoutTermsVersion, drivePaidPlanIds, drivePaidPlans, goOneTimeTermsVersion, goPurchaseTermsVersion, plusOneTimeTermsVersion, plusRegionalPricing } from "../../src/shared/drive-paid-plans";
 import { AuthorizationError } from "../auth/authorization";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
 import { readPermissionMember } from "../permissions/access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
-import { goCoverage, readGoExpiry, reconcileLiveEntitlements } from "./live-entitlements";
+import { goCoverage, readOneTimeTerms, reconcileLiveEntitlements } from "./live-entitlements";
 import {
   cancelLiveCheckout, createLiveTransaction, eventReference, fullyRefunded, isConfirming, liveInvoice, livePortal, livePriceMatches, liveSettings,
   matchesCheckout, matchesPayment, PaddleRequestError, readLiveCheckout, readLivePayment, readLiveSubscription, subscriptionId,
@@ -17,7 +17,8 @@ import { verifyPaddleSignature } from "./paddle-signature";
 
 export const paddleLiveRoutes = new Hono<AppEnvironment>();
 const checkoutPath = "/choirs/:choirId/billing/live-checkout";
-const selection = z.object({ plan: z.enum(drivePaidPlanIds), acceptTerms: z.enum([goPurchaseTermsVersion, goOneTimeTermsVersion]).optional() }).strict();
+const selection = z.object({ plan: z.enum(drivePaidPlanIds),
+  acceptTerms: z.enum([goPurchaseTermsVersion, goOneTimeTermsVersion, plusOneTimeTermsVersion]).optional() }).strict();
 const currentPayerMembership = `EXISTS (SELECT 1 FROM membership_capabilities m JOIN choirs c ON c.id = m.choir_id
   WHERE m.id = paddle_live_subscriptions.owner_membership_id AND m.user_id = paddle_live_subscriptions.owner_user_id
     AND m.choir_id = paddle_live_subscriptions.drive_id
@@ -49,32 +50,45 @@ type Account = {
   entitled: number;
   purchase_mode: "subscription" | "one_time";
   product_id: string | null;
+  storage_bytes: number;
+  member_limit: number;
   confirming: number;
   created_at: number;
 };
 
 function offerFor(account: Account): LiveOffer {
+  const oneTime = account.purchase_mode === "one_time";
   return {
     priceId: account.price_id, currency: account.currency_code, amount: account.unit_amount,
-    taxMode: account.tax_mode, pricingModel: account.pricing_model ?? undefined,
-    purchaseMode: account.purchase_mode === "one_time" ? "one_time" : undefined,
+    // The original pricing_model constraint belongs to Go. A Plus one-time account always uses its launch model.
+    taxMode: account.tax_mode, pricingModel: oneTime && account.plan_key === "plus" ? plusRegionalPricing.model : account.pricing_model ?? undefined,
+    purchaseMode: oneTime ? "one_time" : undefined,
     productId: account.product_id ?? undefined,
   };
 }
 
-function visibleOffer(plan: Plan, { currency, amount, taxMode, pricingModel, purchaseMode }: LiveOffer) {
-  return { plan, currency, amount, taxMode, pricingModel, ...(purchaseMode === "one_time" && { oneTime: true as const }) };
+function visibleOffer(plan: Plan, { currency, amount, taxMode, pricingModel, purchaseMode }: LiveOffer, plusStart?: number) {
+  return { plan, currency, amount, taxMode, pricingModel, ...(purchaseMode === "one_time" && { oneTime: true as const }),
+    ...(plan === "plus" && purchaseMode === "one_time" && plusStart !== undefined && { startsAt: plusStart }) };
 }
 
 function driveAccount(db: D1Database, drive: string) {
   return db.prepare("SELECT * FROM paddle_live_subscriptions WHERE drive_id = ? AND phase <> 'closed'").bind(drive).first<Account>();
 }
 
-export async function readDriveBilling(db: D1Database, settings: LiveSettings, driveId: string, actor: { id: string; userId: string; isOwner: boolean }) {
-  const [account, expiry, granted] = await Promise.all([driveAccount(db, driveId), readGoExpiry(db, driveId),
-    db.prepare(`SELECT 1 FROM paddle_live_subscriptions WHERE drive_id = ? AND purchase_mode = 'one_time' AND entitled = 1`).bind(driveId).first()]);
-  if (account?.entitled || Boolean(expiry) !== Boolean(granted)) await db.batch(reconcileLiveEntitlements(db, { driveId }));
-  const oneTimeAccess = expiry ? { plan: "go" as const, expiresAt: expiry } : {};
+export async function readDriveBilling(db: D1Database, settings: LiveSettings, driveId: string,
+  actor: { id: string; userId: string; isOwner: boolean }, supportsPlus: boolean) {
+  const now = Date.now();
+  const [account, terms, granted] = await Promise.all([driveAccount(db, driveId), readOneTimeTerms(db, driveId, now),
+    db.prepare(`SELECT plan_key FROM paddle_live_subscriptions WHERE drive_id = ? AND purchase_mode = 'one_time' AND entitled = 1`)
+      .bind(driveId).first<Plan>("plan_key")]);
+  if (account?.entitled || (terms?.plan ?? null) !== granted) await db.batch(reconcileLiveEntitlements(db, { driveId }, now));
+  const scheduledPlusAt = terms?.plan !== "plus" ? terms?.next_plus ?? undefined : undefined;
+  const plusStart = terms?.plan !== "plus" ? terms?.horizon ?? undefined : undefined;
+  const oneTimeAccess = {
+    ...(terms?.plan && terms.expiry && { plan: terms.plan, expiresAt: terms.expiry }),
+    ...(supportsPlus && scheduledPlusAt && { scheduledPlusAt }),
+  };
   if (account) {
     const row = account.entitled ? await driveAccount(db, driveId) ?? account : account;
     const ownsBilling = actor.userId === row.owner_user_id;
@@ -87,12 +101,15 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
       canManage: ownsBilling && Boolean(row.customer_id && row.subscription_id),
       offers: [],
     };
-    const canResume = row.phase === "ready" && ownsBilling && actor.id === row.owner_membership_id;
+    const canResume = row.phase === "ready" && ownsBilling && actor.id === row.owner_membership_id &&
+      (supportsPlus || row.plan_key !== "plus" || row.purchase_mode !== "one_time");
     return {
       ...oneTimeAccess,
       status: canResume ? (row.confirming ? "confirming" as const : "ready" as const) : "processing" as const,
       canManage: false,
-      offers: canResume ? [visibleOffer(row.plan_key, offerFor(row))] : [],
+      offers: canResume ? [{ ...visibleOffer(row.plan_key, offerFor(row), plusStart),
+        limits: { storageGb: row.storage_bytes / 1024 ** 3, members: row.member_limit },
+      }] : [],
     };
   }
   const quota = await db.prepare(`SELECT plan, storage_limit_bytes, score_limit, member_limit FROM choirs
@@ -101,18 +118,20 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
   if (!quota) return undefined;
   const offers = drivePaidPlanIds.flatMap(plan => {
     const offer = settings.offers[plan];
-    const extending = plan === "go" && offer?.purchaseMode === "one_time" && expiry;
-    if (!extending && (expiry || (!actor.isOwner && (plan !== "go" || quota.plan !== "free")))) return [];
+    if (!offer || (plan === "plus" && (!supportsPlus || scheduledPlusAt)) ||
+        (plan === "go" && (terms?.plan === "plus" || scheduledPlusAt)) ||
+        (offer.purchaseMode !== "one_time" && terms?.horizon)) return [];
+    const extending = offer.purchaseMode === "one_time" && terms?.plan === plan;
+    if (!actor.isOwner && (plan !== "go" || (!extending && quota.plan !== "free"))) return [];
     const limits = drivePaidPlans[plan];
-    return offer && (extending || quota.storage_limit_bytes < limits.storageGb * 1024 ** 3 || quota.score_limit !== null ||
+    return (extending || quota.storage_limit_bytes < limits.storageGb * 1024 ** 3 || quota.score_limit !== null ||
       (quota.member_limit !== null && quota.member_limit < limits.members))
-      ? [visibleOffer(plan, offer)] : [];
+      ? [visibleOffer(plan, offer, plusStart)] : [];
   });
-  return offers.length > 0 || expiry ? { ...oneTimeAccess, status: expiry ? "active" as const : "available" as const, canManage: false, offers } : undefined;
-}
-
-function acceptedGoTerms(offer: LiveOffer) {
-  return offer.purchaseMode === "one_time" ? goOneTimeTermsVersion : goPurchaseTermsVersion;
+  if (terms?.expiry || (supportsPlus && scheduledPlusAt) || offers.length) return {
+    ...oneTimeAccess, status: terms?.expiry ? "active" as const : scheduledPlusAt ? "processing" as const : "available" as const,
+    canManage: false, offers,
+  };
 }
 
 async function billingUser(context: Context<AppEnvironment>) {
@@ -137,7 +156,9 @@ paddleLiveRoutes.post("/choirs/:choirId/billing/expiry-reminder", async context 
   const reminder = await DB.prepare(`${goCoverage}, expiry AS (SELECT MAX(ends_at) AS ends_at FROM coverage)
     INSERT INTO paddle_go_expiry_reminders(drive_id, membership_id, expires_at, days_before)
     SELECT ?1, ?3, ends_at, CASE WHEN ends_at - ?2 <= ?4 THEN 7 ELSE 60 END FROM expiry
-    WHERE ends_at - ?2 <= ?5 AND EXISTS (SELECT 1 FROM membership_capabilities
+    WHERE ends_at - ?2 <= ?5 AND NOT EXISTS (SELECT 1 FROM paddle_live_paid_terms
+      WHERE drive_id = ?1 AND plan_key = 'plus' AND ends_at > ?2)
+    AND EXISTS (SELECT 1 FROM membership_capabilities
       WHERE id = ?3 AND choir_id = ?1 AND user_id = ?6 AND is_owner = 1)
     ON CONFLICT DO NOTHING RETURNING expires_at AS expiresAt`)
     .bind(driveId, Date.now(), member.id, 7 * day, 60 * day, member.userId).first<{ expiresAt: number }>();
@@ -162,7 +183,8 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
     if (account.owner_user_id !== payer.userId || account.owner_membership_id !== payer.id || account.phase !== "ready" ||
       account.plan_key !== plan || !account.checkout_transaction_id) return context.json({ error: "checkout_in_progress" }, 409);
     const offer = offerFor(account);
-    if (plan === "go" && acceptTerms !== acceptedGoTerms(offer)) return context.json({ error: "purchase_terms_required" }, 400);
+    const terms = checkoutTermsVersion(plan, offer.purchaseMode === "one_time");
+    if (terms && acceptTerms !== terms) return context.json({ error: "purchase_terms_required" }, 400);
     const existing = await readLiveCheckout(settings, account.checkout_transaction_id, offer).catch(() => null);
     if (offer.purchaseMode === "one_time" && existing?.id === account.checkout_transaction_id && isConfirming(existing, offer, account.id)) {
       await DB.prepare("UPDATE paddle_live_subscriptions SET confirming = 1 WHERE id = ? AND phase = 'ready'").bind(account.id).run();
@@ -182,26 +204,33 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
   if (!payer.isOwner && plan !== "go") throw new AuthorizationError();
   const offer = settings.offers[plan];
   if (!offer) return context.json({ error: "not_found" }, 404);
-  if (plan === "go" && acceptTerms !== acceptedGoTerms(offer)) return context.json({ error: "purchase_terms_required" }, 400);
+  const terms = checkoutTermsVersion(plan, offer.purchaseMode === "one_time");
+  if (terms && acceptTerms !== terms) return context.json({ error: "purchase_terms_required" }, 400);
   if (!await livePriceMatches(settings, offer).catch(() => false)) return context.json({ error: "live_catalog_unavailable" }, 502);
 
   const intent = crypto.randomUUID();
   const storage = drivePaidPlans[plan].storageGb * 1024 ** 3;
   const members = drivePaidPlans[plan].members;
-  const inserted = await DB.prepare(`INSERT INTO paddle_live_subscriptions
+  const inserted = await DB.prepare(`WITH requested AS (SELECT ? AS plan_key, ? AS purchase_mode, ? AS now), paid AS (
+    SELECT p.plan_key, p.starts_at <= r.now AS active FROM paddle_live_paid_terms p CROSS JOIN requested r
+    WHERE p.drive_id = ? AND p.ends_at > r.now
+  ) INSERT INTO paddle_live_subscriptions
     (id, drive_id, owner_membership_id, owner_user_id, plan_key, price_id, currency_code, unit_amount, tax_mode,
      pricing_model, storage_bytes, member_limit, phase, created_at, purchase_terms_version, purchase_mode, product_id)
-    SELECT ?, c.id, m.id, m.user_id, ?, ?, ?, ?, ?, ?, ?, ?, 'creating', ?, ?, ?, ? FROM choirs c
+    SELECT ?, c.id, m.id, m.user_id, r.plan_key, ?, ?, ?, ?, ?, ?, ?, 'creating', r.now, ?, r.purchase_mode, ? FROM choirs c
       JOIN membership_capabilities m ON m.choir_id = c.id
-    LEFT JOIN paddle_live_subscriptions grant_purchase ON grant_purchase.drive_id = c.id AND grant_purchase.entitled = 1 AND grant_purchase.purchase_mode = 'one_time'
+      CROSS JOIN requested r
     WHERE c.id = ? AND m.id = ? AND m.user_id = ? AND c.is_preview_entry = 0
-      AND (m.is_owner = 1 OR (? = 'go' AND (c.plan = 'free' OR grant_purchase.id IS NOT NULL)))
-      AND c.purged_at IS NULL AND (c.storage_limit_bytes < ? OR c.score_limit IS NOT NULL OR c.member_limit < ? OR grant_purchase.id IS NOT NULL)
-      AND (? = 'one_time' OR NOT EXISTS (SELECT 1 FROM paddle_go_paid_terms WHERE drive_id = c.id AND ends_at > ?))
+      AND (m.is_owner = 1 OR (r.plan_key = 'go' AND (c.plan = 'free' OR EXISTS (SELECT 1 FROM paid WHERE plan_key = 'go' AND active))))
+      AND c.purged_at IS NULL AND (c.storage_limit_bytes < ? OR c.score_limit IS NOT NULL OR c.member_limit < ?
+        OR (r.purchase_mode = 'one_time' AND EXISTS (SELECT 1 FROM paid WHERE plan_key = r.plan_key AND active)))
+      AND NOT EXISTS (SELECT 1 FROM paid p WHERE r.purchase_mode <> 'one_time'
+        OR (r.plan_key = 'go' AND p.plan_key = 'plus')
+        OR (r.plan_key = 'plus' AND p.plan_key = 'plus' AND NOT EXISTS (SELECT 1 FROM paid WHERE plan_key = 'plus' AND active)))
     ON CONFLICT DO NOTHING`)
-    .bind(intent, plan, offer.priceId, offer.currency, offer.amount, offer.taxMode, offer.pricingModel ?? null,
-      storage, members, Date.now(), plan === "go" ? acceptTerms : null, offer.purchaseMode ?? "subscription", offer.productId ?? null,
-      drive, payer.id, payer.userId, plan, storage, members, offer.purchaseMode ?? "subscription", Date.now()).run();
+    .bind(plan, offer.purchaseMode ?? "subscription", Date.now(), drive, intent, offer.priceId, offer.currency, offer.amount,
+      offer.taxMode, plan === "go" ? offer.pricingModel ?? null : null, storage, members, terms ?? null, offer.productId ?? null,
+      drive, payer.id, payer.userId, storage, members).run();
   if (!inserted.meta.changes) return context.json({ error: "checkout_in_progress" }, 409);
 
   let order;
@@ -355,7 +384,7 @@ function recordPayment(db: D1Database, account: Account, payment: LivePayment, p
 
 function recordOneTimePayment(db: D1Database, account: Account, payment: LivePayment, completedAt: number) {
   return db.prepare(`WITH term AS (
-    SELECT id, MAX(?, COALESCE((SELECT MAX(ends_at) FROM paddle_go_paid_terms WHERE drive_id = s.drive_id), 0)) AS starts_at
+    SELECT id, MAX(?, COALESCE((SELECT MAX(ends_at) FROM paddle_live_paid_terms WHERE drive_id = s.drive_id), 0)) AS starts_at
     FROM paddle_live_subscriptions s WHERE id = ? AND phase = 'ready'
   ) INSERT INTO paddle_live_payments
     (transaction_id, account_id, starts_at, ends_at, discount_id, total, refunded, provider_updated_at)
@@ -443,7 +472,7 @@ async function closeMismatchedRegionalCheckout(
     if (checkout.status !== "ready" || !checkout.address || checkout.address.id !== checkout.address_id) return;
     if (account.purchase_mode === "one_time" && isConfirming(checkout, offerFor(account), account.id)) return;
     if (matchesCheckout(checkout, offerFor(account), account.id, checkout.id)) return;
-    if (!await cancelLiveCheckout(settings, checkout.id)) throw new Error("stale_go_checkout_not_canceled");
+    if (!await cancelLiveCheckout(settings, checkout.id)) throw new Error("stale_regional_checkout_not_canceled");
   }
   await db.prepare("UPDATE paddle_live_subscriptions SET phase = 'closed' WHERE id = ? AND phase = 'ready'")
     .bind(account.id).run();
@@ -451,7 +480,8 @@ async function closeMismatchedRegionalCheckout(
 
 async function checkRegionalCheckoutQuote(db: D1Database, settings: LiveSettings, id: string) {
   const account = await db.prepare(`SELECT * FROM paddle_live_subscriptions
-    WHERE checkout_transaction_id = ? AND phase = 'ready' AND pricing_model IS NOT NULL`).bind(id).first<Account>();
+    WHERE checkout_transaction_id = ? AND phase = 'ready' AND
+      (pricing_model IS NOT NULL OR (plan_key = 'plus' AND purchase_mode = 'one_time'))`).bind(id).first<Account>();
   if (!account) return;
   const checkout = await readLiveCheckout(settings, id, offerFor(account));
   if (account.purchase_mode === "one_time" && checkout.id === id) {

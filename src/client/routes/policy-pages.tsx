@@ -58,23 +58,25 @@ function Terms({ zh }: { zh: boolean }) {
       </>}
     </section>
     <section>
-      <h2>{zh ? "Free 与 Go 云盘方案" : "Free and Go drive plans"}</h2>
+      <h2>{zh ? "Free、Go 与 Plus 云盘方案" : "Free, Go and Plus drive plans"}</h2>
       {zh ? <>
-        <p>新建 Free 云盘默认有 50 MB 存储、10 份当前乐谱和 5 位成员（含拥有者），无固定到期日。已有云盘以实际配置为准。Go 为一个已有云盘提供 5 GB 存储和 25 位成员，乐谱数量受存储容量限制。<Link to="/pricing">查看方案</Link></p>
-        <p>符合条件的云盘成员可为该云盘购买 Go，权益归云盘，成员权限保持原样。Paddle 是 Go 的授权转售方，也是交易的登记商户（Merchant of Record），负责结账、收款、发票和退款。合谱提供云盘服务。购买适用 <a href={paddleBuyerTerms}>Paddle 买家条款</a>。</p>
-        <p>Go 一次付费使用一年。你可以手动再买一年，提前购买从当前有效期末接续，到期后购买从付款完成时起算，不会自动扣款。Paddle 按账单地址核价，中国大陆为 ¥99，其他地区基础价为 US$19，税费另计。结账时请核对合计。<Link to="/refunds">查看取消与退款政策</Link></p>
+        <p>新建 Free 云盘默认有 50 MB 存储、10 份当前乐谱和 5 位成员（含拥有者），无固定到期日。已有云盘以实际配置为准。Go 为一个已有云盘提供 5 GB 存储和 25 位成员，Plus 提供 25 GB 存储和 100 位成员。两档的乐谱数量受存储容量限制。<Link to="/pricing">查看方案</Link></p>
+        <p>符合条件的云盘成员可购买 Go，符合条件的云盘拥有者可购买 Plus。权益归云盘，成员权限保持原样。Paddle 是付费方案的授权转售方，也是交易的登记商户（Merchant of Record），负责结账、收款、发票和退款。合谱提供云盘服务。购买适用 <a href={paddleBuyerTerms}>Paddle 买家条款</a>。</p>
+        <p>Go 和 Plus 均一次付费使用一年，不会自动扣款。提前续买从当前有效期末接续。已有 Go 一次性付费期时，购买的 Plus 从已有已付期末开始。在没有有效或已排期的付费期时，购买从付款完成时起算。</p>
+        <p>Paddle 按账单地址核价。中国大陆 Go 为 ¥99、Plus 为 ¥399，其他地区基础价为 Go US$19、Plus US$79，税费另计。结账时请核对合计。<Link to="/refunds">查看取消与退款政策</Link></p>
         <p>原自动续费订阅仍按原订单条款执行，付款人可以在下次扣款前取消。</p>
       </> : <>
-        <p>A new Free drive includes 50 MB of storage, 10 current scores, and 5 members including its owner. It has no fixed expiry. Existing drives keep their configured limits. Go provides 5 GB and up to 25 members for one existing drive. Storage limits how many scores it can hold. <Link to="/pricing">View plans</Link></p>
-        <p>Eligible members can buy Go for their drive. The plan applies to the drive and leaves member permissions in place. Paddle is the authorized reseller and merchant of record. It handles checkout, payments, invoices, and refunds. Same Page provides the drive service. Purchases are subject to the <a href={paddleBuyerTerms}>Paddle Buyer Terms</a>.</p>
-        <p>One payment covers a year of Go. You can buy another year manually. Buying early extends the current term. After expiry, the new term starts when payment is complete. There are no automatic charges. Paddle uses the billing address to determine the price, CNY 99 in mainland China or USD 19 as the base price elsewhere, plus applicable taxes. Review the total at checkout. <Link to="/refunds">View the cancellation and refund policy</Link></p>
+        <p>A new Free drive includes 50 MB of storage, 10 current scores, and 5 members including its owner. It has no fixed expiry. Existing drives keep their configured limits. Go provides 5 GB and up to 25 members for one drive. Plus provides 25 GB and up to 100 members. Storage limits how many scores either plan can hold. <Link to="/pricing">View plans</Link></p>
+        <p>Eligible members can buy Go, and eligible drive owners can buy Plus. The plan applies to the drive and leaves member permissions in place. Paddle is the authorized reseller and merchant of record. It handles checkout, payments, invoices, and refunds. Same Page provides the drive service. Purchases are subject to the <a href={paddleBuyerTerms}>Paddle Buyer Terms</a>.</p>
+        <p>One payment covers a year of Go or Plus. There are no automatic charges. Buying early extends the current term. When a drive has a paid one-time Go term, a Plus purchase starts at the end of the existing paid term. With no current or scheduled paid term, the year starts when payment completes.</p>
+        <p>Paddle sets the price using the billing address. In mainland China, Go is CNY 99 and Plus is CNY 399. The base prices elsewhere are USD 19 for Go and USD 79 for Plus. Taxes are additional. Review the total at checkout. <Link to="/refunds">View the cancellation and refund policy</Link></p>
         <p>Existing auto-renewing subscriptions follow the original order terms. The payer can cancel before the next charge.</p>
       </>}
     </section>
     <section id="expiry">
       <h2>{zh ? "付费权益何时结束" : "When paid benefits end"}</h2>
-      {zh ? <p>有效付费期结束后，云盘恢复购买前额度。全额退款只撤销该笔 Go 一次性订单对应的期间。原订阅正常期末取消时，当期有效权益保留。额度降低可能暂时阻止新增文件、乐谱或成员，已有内容和成员会保留。<Link to="/privacy">查看隐私政策</Link></p>
-        : <p>When the valid paid term ends, the drive returns to its previous limits. A full refund removes only the term covered by that one-time Go purchase. Canceling an existing subscription at term end preserves its valid benefits until then. Lower limits may block new files, scores, or members. Existing content and memberships are retained. <Link to="/privacy">View the privacy policy</Link></p>}
+      {zh ? <p>没有有效付费期时，云盘恢复购买前额度。全额退款只撤销该笔一次性订单对应的期间。原订阅正常期末取消时，当期有效权益保留。额度降低可能暂时阻止新增文件、乐谱或成员，已有内容和成员会保留。<Link to="/privacy">查看隐私政策</Link></p>
+        : <p>With no valid paid term, the drive returns to its previous limits. A full refund removes only the term covered by that one-time purchase. Canceling an existing subscription at term end preserves its valid benefits until then. Lower limits may block new files, scores, or members. Existing content and memberships are retained. <Link to="/privacy">View the privacy policy</Link></p>}
     </section>
   </>;
 }
@@ -83,17 +85,17 @@ function Refunds({ zh }: { zh: boolean }) {
   return <>
     <section>
       <h2>{zh ? "一次性购买与原订阅" : "One-time purchases and existing subscriptions"}</h2>
-      {zh ? <p>Go 一次性购买到期不会扣款。原自动续费订阅的付款人仍可从合谱账户中的账单、Paddle 收据或订阅邮件管理续费。期末取消停止下一期扣款，本期权益保留。退出云盘后仍可管理自己的账单。</p>
-        : <p>A one-time Go purchase does not charge you at expiry. Payers with an existing auto-renewing subscription can manage renewal from billing in their Same Page account, a Paddle receipt, or a subscription email. Canceling at term end stops the next charge and keeps current benefits until then. Payers can still manage their own bills after leaving a drive.</p>}
+      {zh ? <p>Go 和 Plus 一次性购买到期不会扣款。原自动续费订阅的付款人仍可从合谱账户中的账单、Paddle 收据或订阅邮件管理续费。期末取消停止下一期扣款，本期权益保留。退出云盘后仍可管理自己的账单。</p>
+        : <p>One-time Go and Plus purchases do not charge you at expiry. Payers with an existing auto-renewing subscription can manage renewal from billing in their Same Page account, a Paddle receipt, or a subscription email. Canceling at term end stops the next charge and keeps current benefits until then. Payers can still manage their own bills after leaving a drive.</p>}
     </section>
     <section>
       <h2>{zh ? "申请退款" : "Request a refund"}</h2>
       {zh ? <>
         <p>请用结账邮箱，从 Paddle 收据、客户门户或 <a href={paddleSupport}>Paddle 买家支持</a>提交退款申请。Paddle 按<a href={paddleRefundPolicy}>退款政策</a>及适用法律处理。法定消费者权利继续适用。退款结果、返款和续费状态请在 Paddle 分别核对。</p>
-        <p>全额退款会撤销对应的 Go 付费期。其他已付期间仍有效，额度变化不会自动删除已有乐谱或成员。<Link to="/terms#expiry">查看权益结束后的安排</Link></p>
+        <p>全额退款会撤销对应的付费期。其他已付期间仍有效，额度变化不会自动删除已有乐谱或成员。<Link to="/terms#expiry">查看权益结束后的安排</Link></p>
       </> : <>
         <p>Use your checkout email to request a refund through your Paddle receipt, the customer portal, or <a href={paddleSupport}>Paddle buyer support</a>. Paddle handles requests under its <a href={paddleRefundPolicy}>refund policy</a> and applicable law. Your statutory consumer rights still apply. Check the refund decision, return of funds, and renewal status separately in Paddle.</p>
-        <p>A full refund removes the corresponding paid Go term. Other paid terms remain valid. Changes to drive limits do not automatically delete existing scores or members. <Link to="/terms#expiry">See what happens when paid benefits end</Link></p>
+        <p>A full refund removes the corresponding paid term. Other paid terms remain valid. Changes to drive limits do not automatically delete existing scores or members. <Link to="/terms#expiry">See what happens when paid benefits end</Link></p>
       </>}
     </section>
   </>;

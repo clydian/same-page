@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, goRegionalPricing } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, goRegionalPricing, plusRegionalPricing } from "../../shared/drive-paid-plans";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
 import { useApplicationIdentity } from "../auth/application-identity";
@@ -11,9 +11,8 @@ import { PricingRegionPicker } from "../drives/pricing-region-picker";
 import { usePricingMarket } from "../drives/use-pricing-market";
 
 const comparisonPaidPlans = [
-  { id: "go", ...drivePaidPlans.go },
-  // The public Plus preview keeps the former Pro price and member limit.
-  { id: "plus", ...drivePaidPlans.pro, name: "Plus", storageGb: 25 },
+  { id: "go", limits: drivePaidPlans.go, pricing: goRegionalPricing },
+  { id: "plus", limits: drivePaidPlans.plus, pricing: plusRegionalPricing },
 ] as const;
 
 const featureGroups = [
@@ -37,20 +36,14 @@ export function PricingDocument() {
   const { authenticatedUserId } = useApplicationIdentity();
   const { market, region, selectRegion } = usePricingMarket();
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
-  const priceFor = (plan: string, annualCny: number) => {
-    if (!market) return;
-    if (plan === "free") return formatPrice({ currency: go.currency, amount: "0" }, locale);
-    if (plan === "go") return formatPrice(go, locale);
-    if (market === "china") return formatPrice({ currency: "CNY", amount: String(annualCny * 100) }, locale);
-  };
-  const pricePlaceholder = <><span aria-hidden="true">—</span>{market && <span className="visually-hidden">{t("pricing.unpublishedPrice")}</span>}</>;
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
-    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
-    ...comparisonPaidPlans.map(({ id, name, annualCny, storageGb, members }) => ({
-      id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
+    { id: "free", name: "Free", price: { currency: go.currency, amount: "0" }, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
+    ...comparisonPaidPlans.map(({ id, limits: { name, storageGb, members }, pricing }) => ({
+      id, name, price: market === "china" ? pricing.china : pricing.base,
+      storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
       scores: t("pricing.scoresWithinStorage"),
     })),
   ];
@@ -78,8 +71,7 @@ export function PricingDocument() {
           <tr className="pricing-price-row">
             <th scope="row">{t("pricing.annualPrice")}</th>
             {plans.map(plan => <td key={plan.id}>
-              <span className="pricing-price-amount">{priceFor(plan.id, plan.annualCny) ?? pricePlaceholder}</span>
-              {plan.id === "plus" && <span className="pricing-plan-preview">{t("pricing.previewOnly")}</span>}
+              <span className="pricing-price-amount">{market ? formatPrice(plan.price, locale) : <span aria-hidden="true">—</span>}</span>
             </td>)}
           </tr>
         </tbody>

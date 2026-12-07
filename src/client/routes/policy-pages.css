@@ -59,8 +59,6 @@
   line-height: 1.2;
   white-space: nowrap;
 }
-.pricing-price-row td:has(.pricing-plan-preview) .pricing-price-amount { color: var(--muted); }
-.pricing-plan-preview { display: block; margin-top: .2rem; color: var(--muted); font-size: .75rem; }
 .pricing-table tbody th { font-weight: 550; }
 .pricing-table .pricing-group-title {
   padding-block: .75rem .25rem;
