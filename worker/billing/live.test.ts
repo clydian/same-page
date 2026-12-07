@@ -686,9 +686,10 @@ it("keeps a historical Go checkout and renewal valid after retiring recurring Go
 });
 
 it.each([
-  ["backup", "https://samepage-alt.clyapps.com"],
-  ["backup2", "https://samepage-vps.clyapps.com"],
-])("shows offers and creates one checkout through %s", async (route, entry) => {
+  ["go", "backup", "https://samepage-alt.clyapps.com"],
+  ["go", "backup2", "https://samepage-vps.clyapps.com"],
+  ["plus", "backup2", "https://samepage-vps.clyapps.com"],
+])("shows offers and creates one %s checkout through %s", async (plan, route, entry) => {
   const f = await fixture();
   const connection = { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: "https://samepage-alt.clyapps.com",
     CONNECTION_BACKUP2_ORIGIN: "https://samepage-vps.clyapps.com" };
@@ -703,17 +704,17 @@ it.each([
   }, connection);
   expect(quote.status).toBe(200);
   expect(await quote.json()).toEqual({ market: "china" });
-  const usage = await call(`/api/_entry/${route}/choirs/${f.choirId}/usage`, { headers }, connection);
-  expect(await usage.json()).toMatchObject({ billing: { status: "available", offers: expect.arrayContaining([expect.objectContaining({ plan: "go" })]) } });
+  const usage = await call(`/api/_entry/${route}/choirs/${f.choirId}/usage?billing=${plusBillingVersion}`, { headers }, connection);
+  expect(await usage.json()).toMatchObject({ billing: { status: "available", offers: expect.arrayContaining([expect.objectContaining({ plan })]) } });
   const checkoutPath = `/api/_entry/${route}/choirs/${f.choirId}/billing/live-checkout`;
-  const init = { method: "POST", headers, body: selectionBody("go") };
+  const init = { method: "POST", headers, body: selectionBody(plan) };
   expect((await call(checkoutPath, { ...init, headers: { ...headers, origin: entry } }, connection)).status).toBe(404);
   expect(providerPosts).toBe(0);
   const checkout = await call(checkoutPath, init, connection);
   expect(checkout.status).toBe(201);
   expect(providerPosts).toBe(1);
   expect(previewCountries.sort()).toEqual(["CN", "US"]);
-  const recovered = await f.checkout("go");
+  const recovered = await f.checkout(plan);
   expect(recovered.status).toBe(200);
   expect(await recovered.json()).toEqual(await checkout.json());
   expect(providerPosts).toBe(1);

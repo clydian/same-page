@@ -106,12 +106,12 @@
     "resume": "继续查看订单",
     "wechatDesktop": "使用中国大陆账单地址时，可在电脑结账查看微信扫码是否可用。",
     "oneTimeTerm": "一次付费使用一年。到期可手动再买，不会自动扣款。",
-    "confirming": "正在确认付款。付款完成后，Go 会自动开通。",
+    "confirming": "正在确认付款。",
     "termEnds": "{plan} 有效至 {date}。",
     "plusScheduled": "Plus 将于 {date} 开通。",
     "plusDeferred": "购买后从 {date} 开始，现有已付期照常使用。",
     "buyYear": "购买 {plan} 一年，{price}",
-    "extend": "续买 Go",
+    "extend": "续期",
     "expiryReminder": "此云盘的 Go 将于 {date} 到期，可在云盘设置中续买。",
     "invoice": "下载 Paddle 发票",
     "paddleReceipt": "请查看 Paddle 发到结账邮箱的收据。",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "订阅与付款信息",
-      "details": "使用 Go 购买入口时，Paddle 作为授权转售方，使用你在结账中提供的邮箱、账单地址和付款资料来处理付款、发票、续费和退款。请参阅<paddle>Paddle 隐私政策</paddle>。",
+      "details": "购买付费方案时，Paddle 作为授权转售方，使用你在结账中提供的邮箱、账单地址和付款资料来处理付款、发票、续费和退款。请参阅<paddle>Paddle 隐私政策</paddle>。",
       "records": "合谱使用云盘和付款账号的关联、订单和订阅标识、金额、币种、有效期及退款状态来核验付款、开通权益和处理账单问题。合谱不保存完整银行卡信息或完整账单地址。其他云盘成员和拥有者无法访问付款人的账单。"
     },
     "processors": {

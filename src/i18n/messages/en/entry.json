@@ -106,12 +106,12 @@
     "resume": "Reopen checkout",
     "wechatDesktop": "For a mainland China billing address, check for WeChat Pay in desktop checkout.",
     "oneTimeTerm": "One payment covers a year. You can buy another year manually. There are no automatic charges.",
-    "confirming": "Payment is being confirmed. Go activates once payment is complete.",
+    "confirming": "Payment is being confirmed.",
     "termEnds": "{plan} is active until {date}.",
     "plusScheduled": "Plus starts on {date}.",
     "plusDeferred": "Your Plus term will start on {date}. Your existing paid term continues until then.",
     "buyYear": "Buy one year of {plan}, {price}",
-    "extend": "Extend Go",
+    "extend": "Extend plan",
     "expiryReminder": "Go for this drive expires on {date}. You can buy another year in drive settings.",
     "invoice": "Download Paddle invoice",
     "paddleReceipt": "Check your checkout email for the Paddle receipt.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Subscription and payment information",
-      "details": "When you buy Go, Paddle acts as the authorized reseller. It uses the email, billing address, and payment information you enter at checkout to handle payments, invoices, renewals, and refunds. See <paddle>Paddle’s privacy policy</paddle>.",
+      "details": "When you buy a paid plan, Paddle acts as the authorized reseller. It uses the email, billing address, and payment information you enter at checkout to handle payments, invoices, renewals, and refunds. See <paddle>Paddle’s privacy policy</paddle>.",
       "records": "Same Page uses the link between the drive and payer account, order and subscription identifiers, amounts, currency, period, and refund status to verify payment, activate benefits, and resolve billing issues. Same Page does not store full card details or full billing addresses. Other drive members and owners cannot access the payer’s billing."
     },
     "processors": {

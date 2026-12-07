@@ -106,12 +106,12 @@
     "resume": "Kasse erneut öffnen",
     "wechatDesktop": "Bei einer Rechnungsadresse auf dem chinesischen Festland kannst du am Computer prüfen, ob WeChat Pay verfügbar ist.",
     "oneTimeTerm": "Eine Zahlung deckt ein Jahr ab. Du kannst ein weiteres Jahr manuell kaufen. Es gibt keine automatischen Abbuchungen.",
-    "confirming": "Die Zahlung wird bestätigt. Go wird nach Abschluss der Zahlung aktiviert.",
+    "confirming": "Die Zahlung wird bestätigt.",
     "termEnds": "{plan} ist bis {date} aktiv.",
     "plusScheduled": "Plus beginnt am {date}.",
     "plusDeferred": "Deine Plus-Laufzeit beginnt am {date}. Die bereits bezahlte Laufzeit bleibt bis dahin gültig.",
     "buyYear": "Ein Jahr {plan} kaufen, {price}",
-    "extend": "Go verlängern",
+    "extend": "Laufzeit verlängern",
     "expiryReminder": "Go für dieses Laufwerk läuft am {date} ab. In den Laufwerkseinstellungen kannst du ein weiteres Jahr kaufen.",
     "invoice": "Paddle-Rechnung herunterladen",
     "paddleReceipt": "Die Paddle-Quittung wurde an die beim Kauf angegebene E-Mail-Adresse gesendet.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Abo- und Zahlungsdaten",
-      "details": "Beim Kauf von Go ist Paddle der autorisierte Wiederverkäufer. Paddle verwendet deine beim Bezahlen angegebenen E-Mail-, Rechnungs- und Zahlungsdaten für Zahlungen, Rechnungen, Verlängerungen und Rückerstattungen. Siehe <paddle>Paddles Datenschutzerklärung</paddle>.",
+      "details": "Beim Kauf eines kostenpflichtigen Tarifs ist Paddle der autorisierte Wiederverkäufer. Paddle verwendet deine beim Bezahlen angegebenen E-Mail-, Rechnungs- und Zahlungsdaten für Zahlungen, Rechnungen, Verlängerungen und Rückerstattungen. Siehe <paddle>Paddles Datenschutzerklärung</paddle>.",
       "records": "Same Page verwendet die Zuordnung zwischen Laufwerk und zahlendem Konto, Bestell- und Abo-Kennungen, Betrag, Währung, Laufzeit und Erstattungsstatus, um Zahlungen zu prüfen, Leistungen freizuschalten und Abrechnungsfragen zu klären. Same Page speichert keine vollständigen Karten- oder Rechnungsadressdaten. Andere Mitglieder und Eigentümer haben keinen Zugriff auf die Abrechnung der zahlenden Person."
     },
     "processors": {

@@ -106,12 +106,12 @@
     "resume": "Riapri il pagamento",
     "wechatDesktop": "Con un indirizzo di fatturazione nella Cina continentale, verifica da computer se WeChat Pay è disponibile.",
     "oneTimeTerm": "Un pagamento copre un anno. Puoi acquistare un altro anno manualmente. Non ci sono addebiti automatici.",
-    "confirming": "Il pagamento è in fase di conferma. Go si attiva al completamento del pagamento.",
+    "confirming": "Il pagamento è in fase di conferma.",
     "termEnds": "{plan} è attivo fino al {date}.",
     "plusScheduled": "Plus inizia il {date}.",
     "plusDeferred": "Il periodo Plus inizierà il {date}. Il periodo già pagato rimane valido fino ad allora.",
     "buyYear": "Acquista un anno di {plan}, {price}",
-    "extend": "Prolunga Go",
+    "extend": "Estendi il piano",
     "expiryReminder": "Go per questo spazio scade il {date}. Puoi acquistare un altro anno dalle impostazioni dello spazio.",
     "invoice": "Scarica la fattura Paddle",
     "paddleReceipt": "Cerca la ricevuta di Paddle nell’email usata per l’acquisto.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Informazioni su abbonamenti e pagamenti",
-      "details": "Quando acquisti Go, Paddle agisce come rivenditore autorizzato. Usa l’email, l’indirizzo di fatturazione e i dati di pagamento inseriti al pagamento per gestire pagamenti, fatture, rinnovi e rimborsi. Consulta l’<paddle>informativa sulla privacy di Paddle</paddle>.",
+      "details": "Quando acquisti un piano a pagamento, Paddle agisce come rivenditore autorizzato. Usa l’email, l’indirizzo di fatturazione e i dati di pagamento inseriti al pagamento per gestire pagamenti, fatture, rinnovi e rimborsi. Consulta l’<paddle>informativa sulla privacy di Paddle</paddle>.",
       "records": "Same Page usa il collegamento tra lo spazio e l’account pagante, gli identificativi di ordine e abbonamento, gli importi, la valuta, il periodo e lo stato del rimborso per verificare il pagamento, attivare i vantaggi e gestire i problemi di fatturazione. Same Page non conserva i dati completi della carta o l’indirizzo di fatturazione completo. Gli altri membri e i proprietari non hanno accesso alla fatturazione di chi paga."
     },
     "processors": {

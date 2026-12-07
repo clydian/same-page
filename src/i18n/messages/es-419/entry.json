@@ -106,12 +106,12 @@
     "resume": "Volver al pago",
     "wechatDesktop": "Con una dirección de facturación de China continental, consulta en una computadora si WeChat Pay está disponible.",
     "oneTimeTerm": "Un pago cubre un año. Puedes comprar otro año manualmente. No hay cargos automáticos.",
-    "confirming": "Se está confirmando el pago. Go se activa cuando se complete.",
+    "confirming": "Se está confirmando el pago.",
     "termEnds": "{plan} está activo hasta el {date}.",
     "plusScheduled": "Plus comienza el {date}.",
     "plusDeferred": "Tu periodo de Plus comenzará el {date}. Tu periodo pagado actual sigue vigente hasta entonces.",
     "buyYear": "Comprar un año de {plan}, {price}",
-    "extend": "Extender Go",
+    "extend": "Extender el plan",
     "expiryReminder": "Go para esta unidad vence el {date}. Puedes comprar otro año en la configuración de la unidad.",
     "invoice": "Descargar factura de Paddle",
     "paddleReceipt": "Busca el recibo de Paddle en el correo que usaste para pagar.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Información de suscripción y pago",
-      "details": "Cuando compras Go, Paddle actúa como revendedor autorizado. Usa el correo, la dirección de facturación y los datos de pago que ingresas al pagar para procesar pagos, facturas, renovaciones y reembolsos. Consulta la <paddle>política de privacidad de Paddle</paddle>.",
+      "details": "Cuando compras un plan de pago, Paddle actúa como revendedor autorizado. Usa el correo, la dirección de facturación y los datos de pago que ingresas al pagar para procesar pagos, facturas, renovaciones y reembolsos. Consulta la <paddle>política de privacidad de Paddle</paddle>.",
       "records": "Same Page usa la relación entre la unidad y la cuenta que paga, los identificadores de pedidos y suscripciones, los importes, la moneda, el período y el estado de reembolso para verificar pagos, habilitar beneficios y resolver problemas de facturación. Same Page no guarda números de tarjeta ni direcciones de facturación completos. Los demás miembros y propietarios no tienen acceso a la facturación de quien paga."
     },
     "processors": {

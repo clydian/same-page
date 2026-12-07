@@ -53,7 +53,7 @@ async function verifyPlans(page, english) {
   await rules.click();
   await expect(page.getByText(english
     ? /Buy Go or Plus in your Drive.*One payment covers a year.*Paddle.*billing address.*applicable taxes/
-    : /一次付费使用一年.*购买入口见云盘.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
+    : /Go 和 Plus 在云盘内购买.*一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

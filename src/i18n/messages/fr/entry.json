@@ -106,12 +106,12 @@
     "resume": "Rouvrir le paiement",
     "wechatDesktop": "Avec une adresse de facturation en Chine continentale, vérifiez sur ordinateur si WeChat Pay est disponible.",
     "oneTimeTerm": "Un paiement couvre un an. Vous pouvez acheter une autre année manuellement. Aucun prélèvement automatique.",
-    "confirming": "Le paiement est en cours de confirmation. Go sera activé une fois le paiement terminé.",
+    "confirming": "Le paiement est en cours de confirmation.",
     "termEnds": "{plan} est actif jusqu’au {date}.",
     "plusScheduled": "Plus débute le {date}.",
     "plusDeferred": "Votre période Plus débutera le {date}. Votre période déjà payée reste valable jusque-là.",
     "buyYear": "Acheter un an de {plan}, {price}",
-    "extend": "Prolonger Go",
+    "extend": "Prolonger la formule",
     "expiryReminder": "Go expire le {date} pour cet espace. Vous pouvez racheter une année dans ses paramètres.",
     "invoice": "Télécharger la facture Paddle",
     "paddleReceipt": "Consultez le reçu de Paddle à l’adresse e-mail utilisée pour le paiement.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Informations d’abonnement et de paiement",
-      "details": "Lorsque vous achetez Go, Paddle est le revendeur agréé. Paddle utilise l’adresse e-mail, l’adresse de facturation et les informations de paiement saisies lors de l’achat pour gérer les paiements, les factures, les renouvellements et les remboursements. Consultez la <paddle>politique de confidentialité de Paddle</paddle>.",
+      "details": "Lorsque vous achetez une formule payante, Paddle est le revendeur agréé. Paddle utilise l’adresse e-mail, l’adresse de facturation et les informations de paiement saisies lors de l’achat pour gérer les paiements, les factures, les renouvellements et les remboursements. Consultez la <paddle>politique de confidentialité de Paddle</paddle>.",
       "records": "Same Page utilise le lien entre l’espace et le compte payeur, les identifiants des commandes et abonnements, les montants, la devise, la période et l’état du remboursement pour vérifier les paiements, activer les avantages et traiter les problèmes de facturation. Same Page ne conserve ni les données complètes de carte, ni l’adresse de facturation complète. Les autres membres et propriétaires ne peuvent pas accéder à la facturation du payeur."
     },
     "processors": {

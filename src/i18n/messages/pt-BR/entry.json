@@ -106,12 +106,12 @@
     "resume": "Reabrir checkout",
     "wechatDesktop": "Com endereço de cobrança na China continental, verifique no computador se o WeChat Pay está disponível.",
     "oneTimeTerm": "Um pagamento cobre um ano. Você pode comprar outro ano manualmente. Não há cobrança automática.",
-    "confirming": "O pagamento está sendo confirmado. O Go será ativado quando o pagamento for concluído.",
+    "confirming": "O pagamento está sendo confirmado.",
     "termEnds": "{plan} está ativo até {date}.",
     "plusScheduled": "O Plus começa em {date}.",
     "plusDeferred": "Seu período do Plus começará em {date}. O período já pago continua válido até lá.",
     "buyYear": "Comprar um ano de {plan}, {price}",
-    "extend": "Estender o Go",
+    "extend": "Estender o plano",
     "expiryReminder": "O Go desta unidade expira em {date}. Você pode comprar outro ano nas configurações da unidade.",
     "invoice": "Baixar fatura da Paddle",
     "paddleReceipt": "Confira o recibo da Paddle no e-mail usado no pagamento.",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "Informações de assinatura e pagamento",
-      "details": "Ao comprar Go, a Paddle atua como revendedora autorizada. Ela usa o e-mail, o endereço de cobrança e os dados de pagamento informados na finalização da compra para processar pagamentos, faturas, renovações e reembolsos. Consulte a <paddle>política de privacidade da Paddle</paddle>.",
+      "details": "Ao comprar um plano pago, a Paddle atua como revendedora autorizada. Ela usa o e-mail, o endereço de cobrança e os dados de pagamento informados na finalização da compra para processar pagamentos, faturas, renovações e reembolsos. Consulte a <paddle>política de privacidade da Paddle</paddle>.",
       "records": "O Same Page usa o vínculo entre o drive e a conta pagadora, identificadores de pedidos e assinaturas, valores, moeda, período e status de reembolso para verificar pagamentos, ativar benefícios e resolver questões de cobrança. O Same Page não armazena os dados completos do cartão nem o endereço de cobrança completo. Outros membros e proprietários não têm acesso à cobrança de quem pagou."
     },
     "processors": {

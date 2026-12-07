@@ -106,12 +106,12 @@
     "resume": "繼續查看訂單",
     "wechatDesktop": "使用中國大陸帳單地址時，可在電腦結帳查看是否提供微信掃碼。",
     "oneTimeTerm": "一次付費使用一年。到期可手動續買，不會自動扣款。",
-    "confirming": "正在確認付款。付款完成後，Go 會自動開通。",
+    "confirming": "正在確認付款。",
     "termEnds": "{plan} 有效至 {date}。",
     "plusScheduled": "Plus 將於 {date} 開通。",
     "plusDeferred": "購買後從 {date} 開始，現有的已付期間仍可使用。",
     "buyYear": "購買 {plan} 一年，{price}",
-    "extend": "續買 Go",
+    "extend": "延長使用期限",
     "expiryReminder": "此雲端硬碟的 Go 將於 {date} 到期，可在雲端硬碟設定中續買。",
     "invoice": "下載 Paddle 發票",
     "paddleReceipt": "請查看 Paddle 寄到結帳信箱的收據。",
@@ -549,7 +549,7 @@
     },
     "payments": {
       "title": "訂閱與付款資料",
-      "details": "透過 Go 購買入口結帳時，Paddle 作為授權轉售商，使用你提供的電子郵件、帳單地址和付款資料處理付款、發票、續訂和退款。請參閱<paddle>Paddle 隱私政策</paddle>。",
+      "details": "購買付費方案時，Paddle 作為授權轉售商，使用你提供的電子郵件、帳單地址和付款資料處理付款、發票、續訂和退款。請參閱<paddle>Paddle 隱私政策</paddle>。",
       "records": "合譜使用雲端硬碟與付款帳號的關聯、訂單與訂閱識別碼、金額、幣別、有效期間和退款狀態，以確認付款、啟用權益及處理帳單問題。合譜不會儲存完整的付款卡資訊或帳單地址。其他成員與擁有者無法存取付款人的帳單。"
     },
     "processors": {
