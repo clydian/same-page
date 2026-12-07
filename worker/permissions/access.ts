@@ -9,11 +9,18 @@ export interface PermissionMember {
 export function memberCapabilities(member: Pick<PermissionMember, "isOwner" | "permissions" | "managementScope">) {
   return effectiveCapabilities(member.isOwner, permissionSetSchema.parse(JSON.parse(member.permissions)), permissionSetSchema.parse(JSON.parse(member.managementScope)));
 }
-export async function readPermissionMember(db: D1Database, principal: Principal | null, choirId: string): Promise<PermissionMember> {
+export async function readPermissionMember(
+  db: D1Database,
+  principal: Principal | null,
+  choirId: string,
+  { excludePreview = false } = {},
+): Promise<PermissionMember> {
   if (principal?.kind !== "user") throw new AuthorizationError();
   const row = await db.prepare(`SELECT id, choir_id AS choirId, user_id AS userId, display_name AS displayName, status,
     permissions, management_scope AS managementScope, lifecycle_revision AS lifecycleRevision, is_owner
-    FROM membership_capabilities WHERE choir_id = ? AND user_id = ?`).bind(choirId, principal.userId).first<Omit<PermissionMember, "isOwner"> & { is_owner: number }>();
+    FROM membership_capabilities WHERE choir_id = ? AND user_id = ?${excludePreview ? `
+      AND EXISTS (SELECT 1 FROM choirs WHERE id = membership_capabilities.choir_id AND is_preview_entry = 0)` : ""}`)
+    .bind(choirId, principal.userId).first<Omit<PermissionMember, "isOwner"> & { is_owner: number }>();
   if (!row) throw new AuthorizationError();
   return { ...row, isOwner: row.is_owner === 1 };
 }

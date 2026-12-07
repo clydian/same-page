@@ -37,6 +37,24 @@ const score = `<score-partwise version="4.0"><part-list><score-part id="P1"><par
   <clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch>
   <duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
 
+it('denies practice questions and leaderboards even to the public preview drive owner', async () => {
+  const owner = await account('体验云盘拥有者', '192.0.2.19');
+  const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '拥有者',
+    inviteSecret: env.INVITE_SECRET, guestAdmissionMode: 'open', isPreviewEntry: true });
+  const headers = { cookie: owner.cookie, 'x-same-page-owner-user-id': owner.id };
+  const questionId = crypto.randomUUID();
+  for (const kind of ['sight-singing', 'rhythm']) {
+    const base = `/api/choirs/${choirId}/${kind}`;
+    const question = `${base}/questions/${questionId}`;
+    for (const [method, path] of [
+      ['GET', `${base}/questions`], ['GET', `${question}/score`], ['HEAD', `${question}/score`],
+      ['PUT', question], ['DELETE', question], ['GET', `${base}/leaderboard`],
+    ]) {
+      expect((await call(path, { method, headers })).status, `${method} ${kind} ${path}`).toBe(403);
+    }
+  }
+});
+
 it('keeps one best score per version, voice and speed and withdraws only the selected owned entry', async () => {
   const owner = await account('版主'), singer = await account('演唱者'), outsider = await account('访客');
   const { choirId, joinCode } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '管理员', inviteSecret: env.INVITE_SECRET });

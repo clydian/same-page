@@ -8,7 +8,7 @@ import {
 import type { AppEnvironment } from '../env';
 import { limitDriveMutation } from '../security/drive-rate-limit';
 import {
-  activeResultActor, hasResultEdition, prepareResultReceipt, readLeaderboardMember, readResultMember, readResultReceipt,
+  activeResultActor, hasResultEdition, prepareResultReceipt, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
   readResultWriter, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
@@ -30,7 +30,7 @@ sightSingingResultRoutes.use(path, async (context, next) => { context.header('Ca
 sightSingingResultRoutes.get(leaderboardPath, async context => {
   const { choirId } = context.req.param();
   const db = context.env.DB;
-  const member = await readLeaderboardMember(context, choirId);
+  const member = await readOrdinaryPracticeMember(context, choirId);
   context.header('Cache-Control', 'no-store');
   // Count every singer's best result before filtering to the podium.
   const listing = await db.prepare(`WITH per_singer AS (
