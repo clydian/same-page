@@ -1,6 +1,7 @@
 import FFT from 'fft.js';
 import { livePitchChunkSize } from '../sight-singing/live-pitch';
 import { frequency } from '../sight-singing/pitch-feedback';
+import type { PitchPlotViewport } from './pitch-plot-viewport';
 
 const windowSize = 2048;
 const halfWindow = windowSize / 2;
@@ -163,35 +164,33 @@ export function createPitchSpectrum(rate: number, seconds: number) {
       cancel?.();
       stopped = true;
     },
-    draw(canvas: HTMLCanvasElement, right: number, center: number, span: number, dark: boolean) {
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+    paint(ctx: CanvasRenderingContext2D, viewport: PitchPlotViewport, width: number, height: number, dark: boolean) {
+      if (!texture) return;
       const nextPalette = dark ? darkPalette : lightPalette;
       if (palette !== nextPalette) {
         palette = nextPalette;
-        if (texture && written >= 0) {
+        if (written >= 0) {
           // Alpha retains intensity, so a theme change can recolor the existing history.
           const pixels = texture.getImageData(0, 0, columns, rows);
           for (let offset = 0; offset < pixels.data.length; offset += 4) paintColor(pixels.data, offset);
           texture.putImageData(pixels, 0, 0);
         }
       }
-      const { width, height } = canvas;
-      ctx.clearRect(0, 0, width, height);
-      const left = (right - seconds) * rate / hop;
-      const units = seconds * rate / hop;
-      const row = (highestMidi - center - span / 2) * rowsPerSemitone;
+      const left = viewport.left * rate / hop;
+      const units = viewport.seconds * rate / hop;
+      const row = (highestMidi - viewport.top) * rowsPerSemitone;
+      const rowCount = viewport.semitones * rowsPerSemitone;
       const first = Math.max(0, written - columns + 1, Math.ceil(left - .5));
-      const last = Math.min(written, Math.floor(right * rate / hop));
+      const last = Math.min(written, Math.floor(viewport.right * rate / hop));
       const length = last - first + 1;
       if (length <= 0) return;
       const slot = first % columns;
       const beforeWrap = Math.min(length, columns - slot);
       const columnWidth = width / units;
-      const x = (first - .5 - left) * columnWidth;
-      ctx.drawImage(atlas, slot, row, beforeWrap, span * rowsPerSemitone, x, 0, beforeWrap * columnWidth, height);
+      const x = viewport.x((first - .5) * hop / rate) * width;
+      ctx.drawImage(atlas, slot, row, beforeWrap, rowCount, x, 0, beforeWrap * columnWidth, height);
       if (length > beforeWrap) {
-        ctx.drawImage(atlas, 0, row, length - beforeWrap, span * rowsPerSemitone,
+        ctx.drawImage(atlas, 0, row, length - beforeWrap, rowCount,
           x + beforeWrap * columnWidth, 0, (length - beforeWrap) * columnWidth, height);
       }
     },

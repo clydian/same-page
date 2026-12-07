@@ -18,7 +18,10 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
   });
-  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', permissions: ['microphone'] });
+  const context = await browser.newContext({
+    locale: 'zh-CN', serviceWorkers: 'block', permissions: ['microphone'],
+    viewport: { width: 740, height: 900 }, deviceScaleFactor: 2,
+  });
   await context.addInitScript(() => {
     const probe = window.spectrumProbe = { slots: [], atlasWidth: 0, tracks: [], delayIdle: false };
     const putImageData = CanvasRenderingContext2D.prototype.putImageData;
@@ -49,20 +52,32 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   const appearance = page.locator('.pitch-monitor-appearance-button');
   const pitchLine = page.getByRole('switch', { name: '音高线' });
   const spectrum = page.getByRole('switch', { name: '频谱' });
-  const canvas = page.locator('.pitch-monitor-spectrum');
-  const trace = page.locator('.pitch-monitor-plot path:not(.pitch-monitor-trace-outline)');
+  const canvas = page.locator('.pitch-monitor-frame');
   const analysisWorker = () => page.workers().find(worker => worker.url().includes('/pitch-input.worker'));
   const columnCount = () => page.evaluate(() => window.spectrumProbe.slots.length);
-  const hasSpectrum = () => canvas.evaluate(surface =>
-    surface.getContext('2d').getImageData(0, 0, surface.width, surface.height).data.some((value, index) => index % 4 === 3 && value > 32));
+  const hasLayer = layer => canvas.evaluate((surface, layer) => {
+    const { data } = surface.getContext('2d').getImageData(0, 0, surface.width, surface.height);
+    const trace = getComputedStyle(surface).getPropertyValue('--pitch-monitor-trace').trim();
+    const traceRgb = [1, 3, 5].map(offset => parseInt(trace.slice(offset, offset + 2), 16));
+    for (let i = 0; i < data.length; i += 4) {
+      const red = data[i], green = data[i + 1], blue = data[i + 2];
+      if (layer === 'trace' && red === traceRgb[0] && green === traceRgb[1] && blue === traceRgb[2]) return true;
+      // The default grid and trace have little blue relative to green. Even a
+      // faint heatmap has violet or warm pixels outside those colors.
+      if (layer === 'spectrum' && (red - green > 3 || (blue - green > 3 && blue - green > green - red))) return true;
+    }
+    return false;
+  }, layer);
+  const hasSpectrum = () => hasLayer('spectrum');
+  const hasTrace = () => hasLayer('trace');
   const snapshot = () => canvas.evaluate(surface => surface.toDataURL());
   const closeAppearance = () => page.keyboard.press('Escape');
 
   await expect(hold).toBeEnabled();
-  await expect(trace).toHaveAttribute('d', /M/);
+  await expect.poll(hasTrace).toBe(true);
   const liveWorker = analysisWorker();
   assert.ok(liveWorker, 'live pitch analysis must run off the page thread');
-  await expect(canvas).toHaveCount(0);
+  assert.equal(await hasSpectrum(), false);
   assert.equal(await columnCount(), 0);
 
   // The microphone keeps delivering windows even when idle callbacks are delayed.
@@ -77,9 +92,9 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect(pitchLine).toBeEnabled();
   await closeAppearance();
   await expect(page.getByRole('img', { name: '实时音高与频谱' })).toBeVisible();
-  await expect(trace).toHaveAttribute('d', /M/);
-  const livePath = await trace.getAttribute('d');
-  await expect(trace).not.toHaveAttribute('d', livePath);
+  await expect.poll(hasTrace).toBe(true);
+  const livePlot = await snapshot();
+  await expect.poll(snapshot).not.toBe(livePlot);
   await expect.poll(hasSpectrum).toBe(true);
   await expect.poll(columnCount).toBeGreaterThanOrEqual(8);
   const { slots, atlasWidth } = await page.evaluate(() => {
@@ -93,16 +108,22 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect(hold).toHaveAttribute('aria-pressed', 'true');
   const held = await snapshot();
   const heldCount = await columnCount();
-  const heldPath = await trace.getAttribute('d');
   await page.waitForTimeout(180);
   assert.equal(await snapshot(), held);
   assert.equal(await columnCount(), heldCount);
-  assert.equal(await trace.getAttribute('d'), heldPath);
 
+  await page.setViewportSize({ width: 900, height: 550 });
+  await expect.poll(() => canvas.evaluate(surface => surface.width)).toBe((900 - 36) * 2);
+  const resized = await snapshot();
+  await page.locator('.pitch-monitor-key select').selectOption('8');
+  await expect.poll(snapshot).not.toBe(resized);
+  assert.equal(await columnCount(), heldCount);
+
+  const beforeTheme = await snapshot();
   await appearance.click();
   await page.getByRole('radio', { name: '深色', exact: true }).check();
   await closeAppearance();
-  await expect.poll(snapshot).not.toBe(held);
+  await expect.poll(snapshot).not.toBe(beforeTheme);
   assert.equal(await hasSpectrum(), true);
   assert.equal(await columnCount(), heldCount);
 
@@ -126,7 +147,7 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   await expect(spectrum).toBeDisabled();
   await closeAppearance();
   await expect(page.getByRole('img', { name: '实时频谱' })).toBeVisible();
-  await expect(trace).toHaveCount(0);
+  await expect.poll(hasTrace).toBe(false);
   await expect(page.locator('.pitch-monitor-note')).toHaveCount(0);
   await button('回放录音').click();
   await expect.poll(() => page.locator('audio').evaluate(player => !player.paused && player.currentTime > .1)).toBe(true);
