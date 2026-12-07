@@ -13,6 +13,7 @@ async function verifyPlans(page, english) {
   await expect(table.locator('th[scope="rowgroup"]')).toHaveText(english
     ? ["Drive limits", "Reading and collaboration", "Practice tools"]
     : ["云盘规格", "读谱与协作", "练习工具"]);
+  await expect(table.getByRole("combobox", { name: english ? "Pricing region" : "报价地区" })).toHaveValue("auto");
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices).toHaveText(english
@@ -26,12 +27,12 @@ async function verifyPlans(page, english) {
   ]);
   const included = english ? "Included" : "包含";
   const unlimited = english ? "Unlimited for now" : "暂不限量";
-  for (const label of english ? [/^Read scores and view notes/, "Read downloaded scores offline", "PDF export with notes"]
-    : [/^读谱与查看笔记/, "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
+  for (const label of english ? ["Read scores and view notes", "Read downloaded scores offline", "PDF export with notes"]
+    : ["读谱与查看笔记", "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
     await expect(cells(label)).toHaveText([included, included, included]);
   }
-  for (const label of english ? ["Write notes online", /^MusicXML playback/, "Sight-singing", "Rhythm practice"]
-    : ["在线写笔记", /^MusicXML 播放/, "视唱练习", "节奏练习"]) {
+  for (const label of english ? ["Write notes online", "MusicXML playback", "Sight-singing", "Rhythm practice"]
+    : ["在线写笔记", "MusicXML 播放", "视唱练习", "节奏练习"]) {
     await expect(cells(label)).toHaveText([unlimited, included, included]);
   }
   await expect(table).toHaveAccessibleDescription(english
@@ -40,7 +41,9 @@ async function verifyPlans(page, english) {
   await expect(page.locator("#pricing-status")).toHaveText(english
     ? "Go is available for purchase when shown in your drive. Plus is a preview and is not yet available to buy."
     : "Go 的购买入口以云盘内显示为准。Plus 仅供预览，尚未开放购买。");
-  await expect(page.getByText(english ? /one year at a time/ : /一次付费使用一年/)).toBeVisible();
+  await expect(page.getByText(english
+    ? /one payment covers a year.*Paddle.*billing address.*taxes are additional/i
+    : /一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

@@ -18,13 +18,13 @@ const comparisonPaidPlans = [
 
 const featureGroups = [
   { label: "reading", rows: [
-    { label: "pricing.notes", detail: "pricing.notesDetail" },
+    { label: "pricing.notes" },
     { label: "pricing.writeNotes", unlimitedForNow: true },
     { label: "pricing.offline" },
     { label: "pricing.export" },
   ] },
   { label: "practice", rows: [
-    { label: "pricing.playback", detail: "pricing.playbackDetail", unlimitedForNow: true },
+    { label: "pricing.playback", unlimitedForNow: true },
     { label: "showcase.practice.singing.title", unlimitedForNow: true },
     { label: "showcase.practice.rhythm.title", unlimitedForNow: true },
   ] },
@@ -60,7 +60,6 @@ export function PricingDocument() {
       <h2 id="plan-comparison">{t("pricing.heading")}</h2>
       <p>{t("pricing.billing")}</p>
       <p id="pricing-status"><strong>{t("pricing.status")}</strong></p>
-      <PricingRegionPicker region={region} selectRegion={selectRegion} />
     </header>
 
     <div className="pricing-comparison">
@@ -78,8 +77,13 @@ export function PricingDocument() {
           </tr>
         </thead>
         <tbody>
-          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t("pricing.capacity")}</th></tr>
           <tr>
+            <th scope="rowgroup" className="pricing-group-title">{t("pricing.capacity")}</th>
+            <td colSpan={plans.length} className="pricing-region-cell">
+              <PricingRegionPicker region={region} selectRegion={selectRegion} />
+            </td>
+          </tr>
+          <tr className="pricing-annual-price">
             <th scope="row">{t("pricing.annualPrice")}</th>
             {plans.map(plan => <td key={plan.id}>{priceFor(plan.id, plan.annualCny)}</td>)}
           </tr>
@@ -95,10 +99,7 @@ export function PricingDocument() {
         {featureGroups.map(({ label, rows }) => <tbody key={label}>
           <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t(`pricing.${label}`)}</th></tr>
           {rows.map(feature => <tr key={feature.label}>
-            <th scope="row">
-              {t(feature.label)}
-              {"detail" in feature && <span className="pricing-feature-detail">{t(feature.detail)}</span>}
-            </th>
+            <th scope="row">{t(feature.label)}</th>
             {plans.map(plan => "unlimitedForNow" in feature && plan.id === "free"
               ? <td key={plan.id} className="pricing-free-usage">{t("pricing.unlimitedForNow")}</td>
               : <td key={plan.id}>
