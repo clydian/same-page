@@ -3,6 +3,6 @@ BETTER_AUTH_URL=http://127.0.0.1:5173
 RESEND_API_KEY_SAMEPAGE=re_replace_me
 AUTH_EMAIL_FROM=Same Page <login@samepage.example.com>
 INVITE_SECRET=replace-with-a-separate-32-character-secret
-# Optional. A provider appears only when both values in its pair are set.
-GOOGLE_CLIENT_ID=replace-with-google-web-client-id
-GOOGLE_CLIENT_SECRET=replace-with-google-web-client-secret
+# Optional. Uncomment both lines and set your own credentials to enable Google sign-in.
+# GOOGLE_CLIENT_ID=replace-with-google-web-client-id
+# GOOGLE_CLIENT_SECRET=replace-with-google-web-client-secret
