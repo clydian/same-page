@@ -1,4 +1,5 @@
 import { useMessages } from "../../i18n";
+import { useCallback } from "react";
 import { drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
 import { SettingsRequestError } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
@@ -48,7 +49,7 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
         <div className="drive-usage-actions">
           <Button className="secondary-button" onPress={() => void resource.refresh().catch(() => undefined)}>{t("usage.refresh")}</Button>
           {billing && (billing.offers.length > 0 || billing.canManage) && <Link className="secondary-button" to={`/choirs/${encodeURIComponent(choirId)}/settings/subscription`} state={state}>
-            {t(billing.status === "available" ? "billingLive.upgrade" : "billingLive.title")}
+            {t(billing.expiresAt ? "billingLive.extend" : billing.status === "available" ? "billingLive.upgrade" : "billingLive.title")}
           </Link>}
         </div>
       </div>
@@ -79,9 +80,10 @@ export function DriveSubscriptionPage({ choirId, userId, driveName, isMember, lo
   const { state } = useLocation();
   const resource = useDriveUsage(choirId, userId, isMember);
   const billing = isMember ? resource.data?.billing : undefined;
-  const refresh = () => void resource.refresh().catch(() => undefined);
+  const { refresh: refreshUsage } = resource;
+  const refresh = useCallback(() => void refreshUsage().catch(() => undefined), [refreshUsage]);
   return <div className="app-page">
-    <TaskHeader title={t(billing?.offers.length ? "billingLive.upgrade" : "billingLive.title")} subtitle={driveName}
+    <TaskHeader title={t(billing?.expiresAt ? "billingLive.extend" : billing?.offers.length ? "billingLive.upgrade" : "billingLive.title")} subtitle={driveName}
       backTo={`/choirs/${encodeURIComponent(choirId)}/settings/info`} backState={state} />
     <main className="page-shell drive-subscription-page">
       {billing ? <DriveSubscription userId={userId} choirId={choirId} billing={billing} refresh={refresh} />

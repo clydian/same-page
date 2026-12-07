@@ -1,5 +1,6 @@
 import { useReturnState } from "../navigation/navigation-context";
 import { FeedbackMessage } from "../components/feedback-message";
+import { GoExpiryReminder } from "../drives/go-expiry-reminder";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
@@ -318,6 +319,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");
       }} disabled={!online}>
       <FeedbackMessage feedback={feedback} />
+      {online && !access.local && !access.retained && !choir.isPreviewEntry && result.permissions.capabilities.isOwner &&
+        identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
         {choir.isPreviewEntry ? <InstallSuggestion /> : !identity.restoring && !access.retained &&

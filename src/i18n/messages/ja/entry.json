@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "ドライブのプランを比較",
-    "billing": "ドライブごとの年払いです。Go は税抜きです。お支払い時に合計額をご確認ください。",
+    "billing": "Go はドライブごとに1年単位で購入します。税は別途加算されます。合計額は決済時にご確認ください。",
     "unpublishedPrice": "この地域で公開されている価格はありません",
     "goRegionalNote": "Go の価格はお支払い時の請求先住所に基づきます。",
     "status": "ドライブに Go が表示されている場合は購入できます。Plus と Pro はまだ購入できません。",
@@ -91,6 +91,16 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "決済を開き直す",
+    "wechatDesktop": "中国本土では、パソコンで決済画面を開き、スマートフォンの WeChat でスキャンできます。",
+    "oneTimeTerm": "Go は一度の支払いで1年間利用できます。次の1年は手動で購入でき、自動で請求されません。",
+    "confirming": "支払いを確認しています。支払いが完了すると Go が有効になります。",
+    "termEnds": "Go の有効期限は {date} です。",
+    "buyYear": "{plan} を1年分購入（{price}）",
+    "extend": "Go を延長",
+    "expiryReminder": "このドライブの Go は {date} に期限切れになります。ドライブ設定から1年分を追加できます。",
+    "invoice": "Paddle の請求書をダウンロード",
+    "paddleReceipt": "購入時のメールアドレスに届く Paddle の領収書をご確認ください。",
     "title": "ドライブのサブスクリプション",
     "accountTitle": "サブスクリプションの請求",
     "accountHelp": "決済時のメールアドレスで Paddle にログインすると、請求書の確認、お支払い方法の変更、更新の管理ができます。",

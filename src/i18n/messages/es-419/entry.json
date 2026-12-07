@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "Compara los planes de unidad",
-    "billing": "Facturación anual por unidad. Los precios de Go no incluyen impuestos. Confirma el total al pagar.",
+    "billing": "Go se compra por unidad, por un año a la vez. Los impuestos se agregan al finalizar la compra.",
     "unpublishedPrice": "Sin precio publicado para esta región",
     "goRegionalNote": "El precio de Go depende de la dirección de facturación que indiques al pagar.",
     "status": "Puedes comprar Go cuando aparezca en tu unidad. Plus y Pro aún no se pueden comprar.",
@@ -91,6 +91,16 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "Volver al pago",
+    "wechatDesktop": "En China continental, abre el pago en una computadora y escanea con WeChat en tu teléfono.",
+    "oneTimeTerm": "Un pago cubre un año de Go. Puedes comprar otro año manualmente. No hay cobros automáticos.",
+    "confirming": "Se está confirmando el pago. Go se activa cuando se complete.",
+    "termEnds": "Go está activo hasta el {date}.",
+    "buyYear": "Comprar un año de {plan}, {price}",
+    "extend": "Extender Go",
+    "expiryReminder": "Go para esta unidad vence el {date}. Puedes comprar otro año en la configuración de la unidad.",
+    "invoice": "Descargar factura de Paddle",
+    "paddleReceipt": "Busca el recibo de Paddle en el correo que usaste para pagar.",
     "title": "Suscripción de la unidad",
     "accountTitle": "Facturación de suscripciones",
     "accountHelp": "Inicia sesión en Paddle con el correo que usaste al pagar para ver facturas, actualizar el método de pago o administrar renovaciones.",

@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "드라이브 요금제 비교",
-    "billing": "드라이브별 연간 결제입니다. Go 가격에는 세금이 포함되지 않습니다. 결제 시 총액을 확인하세요.",
+    "billing": "Go는 드라이브별로 1년씩 구매합니다. 세금은 별도입니다. 결제 시 총액을 확인하세요.",
     "unpublishedPrice": "이 지역에 공개된 가격 없음",
     "goRegionalNote": "Go 가격은 결제 시 입력한 청구지 주소를 기준으로 합니다.",
     "status": "드라이브에 Go가 표시되면 구매할 수 있습니다. Plus와 Pro는 아직 구매할 수 없습니다.",
@@ -91,6 +91,16 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "결제 다시 열기",
+    "wechatDesktop": "중국 본토에서는 컴퓨터로 결제 화면을 열고 휴대전화의 WeChat으로 스캔하세요.",
+    "oneTimeTerm": "한 번 결제하면 Go를 1년간 이용할 수 있습니다. 필요할 때 1년을 직접 추가할 수 있으며 자동 결제되지 않습니다.",
+    "confirming": "결제를 확인하고 있습니다. 결제가 완료되면 Go가 활성화됩니다.",
+    "termEnds": "Go는 {date}까지 이용할 수 있습니다.",
+    "buyYear": "{plan} 1년 구매, {price}",
+    "extend": "Go 기간 연장",
+    "expiryReminder": "이 드라이브의 Go는 {date}에 만료됩니다. 드라이브 설정에서 1년을 추가할 수 있습니다.",
+    "invoice": "Paddle 청구서 다운로드",
+    "paddleReceipt": "결제에 사용한 이메일에서 Paddle 영수증을 확인하세요.",
     "title": "드라이브 구독",
     "accountTitle": "구독 결제",
     "accountHelp": "결제에 사용한 이메일로 Paddle에 로그인하면 청구서를 확인하고, 결제 수단을 변경하거나 갱신을 관리할 수 있습니다.",

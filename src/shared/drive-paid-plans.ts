@@ -15,6 +15,7 @@ export const goRegionalPricing = {
 
 export const drivePaidPlanIds = ["go", "plus", "pro"] as const;
 export const goPurchaseTermsVersion = "go-annual-v1";
+export const goOneTimeTermsVersion = "go-one-year-v1";
 
 export const pricingMarketSchema = z.object({ market: z.enum(["china", "international"]) });
 
@@ -26,7 +27,8 @@ export const sandboxUpgradeSchema = z.object({
 
 export const driveBillingSchema = z.object({
   plan: z.enum(drivePaidPlanIds).optional(),
-  status: z.enum(["available", "ready", "processing", "active", "canceling", "past_due", "paused", "unpaid"]),
+  status: z.enum(["available", "ready", "confirming", "processing", "active", "canceling", "past_due", "paused", "unpaid"]),
+  expiresAt: z.number().optional(),
   canManage: z.boolean(),
   offers: z.array(z.object({
     plan: z.enum(drivePaidPlanIds),
@@ -34,6 +36,7 @@ export const driveBillingSchema = z.object({
     amount: z.string().regex(/^[1-9][0-9]{0,11}$/),
     taxMode: z.enum(["internal", "external"]),
     pricingModel: z.literal(goRegionalPricing.model).optional(),
+    oneTime: z.literal(true).optional(),
   })),
 });
 
@@ -45,12 +48,18 @@ export const paddlePortalSchema = z.object({
   }),
 });
 
+export const paddleInvoiceSchema = z.object({ url: z.url().refine(value => {
+  const url = new URL(value);
+  return url.origin === "https://paddle-production-invoice-service-pdfs.s3.amazonaws.com" &&
+    !url.username && !url.password && url.pathname.startsWith("/invoices/");
+}) });
+
 export const accountBillingSchema = z.object({
   subscriptions: z.array(z.object({
     id: z.uuid(),
     plan: z.enum(drivePaidPlanIds),
     createdAt: z.number(),
-    action: z.enum(["portal", "cancel"]),
+    action: z.enum(["portal", "cancel", "invoice", "receipt", "pending"]),
     driveName: z.string().nullable(),
   })),
 });

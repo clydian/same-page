@@ -64,7 +64,7 @@
   },
   "pricing": {
     "heading": "Ablagetarife vergleichen",
-    "billing": "Jährliche Abrechnung pro Laufwerk. Go-Preise verstehen sich ohne Steuern. Prüfe den Gesamtbetrag beim Bezahlen.",
+    "billing": "Go wird pro Laufwerk für jeweils ein Jahr gekauft. Steuern kommen hinzu. Der Gesamtbetrag steht an der Kasse.",
     "unpublishedPrice": "Kein veröffentlichter Preis für diese Region",
     "goRegionalNote": "Der Go-Preis richtet sich nach der Rechnungsadresse beim Bezahlen.",
     "status": "Go kann gekauft werden, wenn es in deinem Laufwerk angezeigt wird. Plus und Pro sind noch nicht erhältlich.",
@@ -91,6 +91,16 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "resume": "Kasse erneut öffnen",
+    "wechatDesktop": "In Festlandchina kannst du am Computer bezahlen und den Code mit WeChat auf dem Handy scannen.",
+    "oneTimeTerm": "Eine Zahlung deckt ein Jahr Go ab. Ein weiteres Jahr kann manuell gekauft werden. Es gibt keine automatische Abbuchung.",
+    "confirming": "Die Zahlung wird bestätigt. Go wird nach Abschluss der Zahlung aktiviert.",
+    "termEnds": "Go ist bis {date} aktiv.",
+    "buyYear": "Ein Jahr {plan} kaufen, {price}",
+    "extend": "Go verlängern",
+    "expiryReminder": "Go für dieses Laufwerk läuft am {date} ab. In den Laufwerkseinstellungen kannst du ein weiteres Jahr kaufen.",
+    "invoice": "Paddle-Rechnung herunterladen",
+    "paddleReceipt": "Die Paddle-Quittung wurde an die beim Kauf angegebene E-Mail-Adresse gesendet.",
     "title": "Drive-Abo",
     "accountTitle": "Abo-Abrechnung",
     "accountHelp": "Melde dich bei Paddle mit der beim Bezahlen verwendeten E-Mail-Adresse an, um Rechnungen anzusehen, Zahlungsmethoden zu ändern oder Verlängerungen zu verwalten.",

@@ -57,16 +57,17 @@ trialRoutes.post("/choirs/:choirId/purge", async context => {
   const limited = await limitDriveMutation(context, actor.userId, "purge", 20);
   if (limited) return limited;
   // The same transaction that tombstones the Drive must exclude open checkout reservations and subscriptions.
-  const activeBilling = "SELECT 1 FROM paddle_live_subscriptions WHERE drive_id = choirs.id AND phase <> 'closed'";
+  const activeBilling = `SELECT 1 FROM paddle_live_subscriptions WHERE drive_id = choirs.id AND phase <> 'closed'
+    UNION ALL SELECT 1 FROM paddle_go_paid_terms WHERE drive_id = choirs.id AND ends_at > ?`;
   const result = await context.env.DB.prepare(`UPDATE choirs SET purged_at = ?, guest_session_version = guest_session_version + 1
     WHERE id = ? AND owner_membership_id = ? AND name = ? AND purged_at IS NULL
     AND NOT EXISTS (${activeBilling})
     AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND is_owner = 1)`)
-    .bind(Date.now(), choirId, actor.id, body.data.name, actor.id).run();
+    .bind(Date.now(), choirId, actor.id, body.data.name, Date.now(), actor.id).run();
   if (result.meta.changes) return context.body(null, 204);
   const blocked = await context.env.DB.prepare(`SELECT 1 FROM choirs WHERE id = ? AND name = ?
     AND owner_membership_id = ? AND purged_at IS NULL AND EXISTS (${activeBilling})`)
-    .bind(choirId, body.data.name, actor.id).first();
+    .bind(choirId, body.data.name, actor.id, Date.now()).first();
   return context.json({ error: blocked ? "drive_billing_in_progress" : "confirmation_mismatch" }, 409);
 });
 
