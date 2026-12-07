@@ -3,13 +3,7 @@ import { PDF_UPLOAD_RECOVERY_MS } from "../../src/shared/pdf-uploads";
 import { drainObjectDeletionQueue } from "../storage/object-deletion-queue";
 
 const ABANDONED_UPLOAD_MS = 60 * 60 * 1000;
-
-interface CleanupCandidate {
-  id: string;
-  score_id: string;
-  object_key: string;
-  state: "pending" | "ready";
-}
+const EXPIRATION_BATCH_SIZE = 100;
 
 export async function cleanupScoreStorage(
   env: Env,
@@ -32,66 +26,35 @@ export async function cleanupScoreStorage(
       SELECT 1 FROM sight_singing_question_versions v WHERE v.choir_id = sight_singing_score_snapshots.choir_id AND v.snapshot_id = sight_singing_score_snapshots.id
     )`).bind(now - ABANDONED_UPLOAD_MS),
   ]);
+  // Select and delete each batch in the same statement so a restore or PDF
+  // publication cannot change eligibility between selection and deletion.
   const expiredScores = await env.DB.prepare(
-    `SELECT id FROM scores
-     WHERE purged_at IS NULL AND trashed_at IS NOT NULL AND trash_expires_at <= ?
-     ORDER BY trash_expires_at
-     LIMIT 100`,
+    `DELETE FROM scores WHERE id IN (
+       SELECT id FROM scores
+       WHERE purged_at IS NULL AND trashed_at IS NOT NULL AND trash_expires_at <= ?
+       ORDER BY trash_expires_at LIMIT ?
+     )`,
   )
-    .bind(now)
-    .all<{ id: string }>();
-  let removedScores = 0;
-  for (const score of expiredScores.results) {
-    const deletion = await env.DB.prepare(
-      "DELETE FROM scores WHERE purged_at IS NULL AND id = ? AND trashed_at IS NOT NULL AND trash_expires_at <= ?",
-    )
-      .bind(score.id, now)
-      .run();
-    removedScores += deletion.meta.changes;
-  }
+    .bind(now, EXPIRATION_BATCH_SIZE)
+    .run();
 
-  const result = await env.DB.prepare(
-    `SELECT versions.id, versions.score_id, versions.object_key, versions.state
-     FROM score_versions AS versions
-     INNER JOIN scores ON scores.id = versions.score_id
-     WHERE versions.purged_at IS NULL AND versions.id <> COALESCE(scores.current_version_id, '')
-       AND (
-         (versions.candidate_expires_at IS NOT NULL AND versions.candidate_expires_at <= ?)
-         OR
-         (versions.state = 'ready' AND versions.retention_expires_at IS NOT NULL
-          AND versions.retention_expires_at <= ?
-          AND (scores.trashed_at IS NULL OR scores.trash_expires_at <= ?))
-         OR
-         (versions.state = 'pending' AND versions.created_at <= ?)
-       )
-     LIMIT 100`,
-  )
-    .bind(now, now, now, now - ABANDONED_UPLOAD_MS)
-    .all<CleanupCandidate>();
-
-  let removed = 0;
-  for (const candidate of result.results) {
-    const deletion = await env.DB.prepare(
-      `DELETE FROM score_versions
-       WHERE purged_at IS NULL AND id = ?
-         AND id <> COALESCE(
-           (SELECT current_version_id FROM scores WHERE id = ?),
-           ''
-         )
+  const expiredVersions = await env.DB.prepare(
+    `DELETE FROM score_versions WHERE id IN (
+       SELECT versions.id
+       FROM score_versions AS versions
+       JOIN scores ON scores.id = versions.score_id
+       WHERE versions.purged_at IS NULL AND versions.id <> COALESCE(scores.current_version_id, '')
          AND (
-           (candidate_expires_at IS NOT NULL AND candidate_expires_at <= ?)
-           OR (state = 'pending' AND created_at <= ?)
-           OR (state = 'ready' AND retention_expires_at <= ? AND EXISTS (
-             SELECT 1 FROM scores WHERE id = score_versions.score_id
-               AND (trashed_at IS NULL OR trash_expires_at <= ?)))
-         )`,
-    )
-      .bind(candidate.id, candidate.score_id, now, now - ABANDONED_UPLOAD_MS, now, now)
-      .run();
-    if (deletion.meta.changes > 0) {
-      removed += 1;
-    }
-  }
+           versions.candidate_expires_at <= ?1
+           OR (versions.state = 'ready' AND versions.retention_expires_at <= ?1
+               AND (scores.trashed_at IS NULL OR scores.trash_expires_at <= ?1))
+           OR (versions.state = 'pending' AND versions.created_at <= ?2)
+         )
+       LIMIT ?3
+     ) RETURNING 1 AS removed`,
+  )
+    .bind(now, now - ABANDONED_UPLOAD_MS, EXPIRATION_BATCH_SIZE)
+    .all();
 
   await env.DB.prepare(
     `UPDATE scores
@@ -116,5 +79,6 @@ export async function cleanupScoreStorage(
 
   await drainObjectDeletionQueue(env.DB, env.SCORES_BUCKET);
 
-  return removedScores + removed + attachmentCleanup.reduce((total, result) => total + result.meta.changes, 0);
+  // Keep the version count to the deleted rows; D1 changes also includes trigger writes.
+  return expiredScores.meta.changes + expiredVersions.results.length + attachmentCleanup.reduce((total, result) => total + result.meta.changes, 0);
 }

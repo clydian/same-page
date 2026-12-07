@@ -256,6 +256,48 @@ describe("PDF file library and delivery", () => {
     expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}/restore`, { method: "POST", headers: { cookie: adminCookie } })).status).toBe(404);
   });
 
+  it("bounds scheduled score and PDF version expiry and expires the remaining rows on the next run", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const pdf = createMinimalPdf(200, 200);
+    const current = await upload(choirId, adminCookie, "当前谱.pdf", pdf);
+    const now = Date.now();
+    const sequence = "WITH RECURSIVE batch(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM batch WHERE n<101)";
+    await env.DB.batch([
+      env.DB.prepare(`${sequence}
+        INSERT INTO scores (id, choir_id, file_name, file_name_key, current_version_id, trashed_at, trash_expires_at)
+        SELECT 'expired-score-' || n, ?1, 'expired.pdf', 'expired.pdf', 'trashed-pdf-' || n, ?2-102, ?2-n FROM batch`)
+        .bind(choirId, now),
+      env.DB.prepare(`INSERT INTO score_versions
+        (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, page_count, state)
+        SELECT current_version_id, choir_id, id, 1, current_version_id, 1, ?1, 1, 'ready'
+        FROM scores WHERE choir_id = ?2 AND trashed_at IS NOT NULL`).bind("a".repeat(64), choirId),
+      env.DB.prepare(`${sequence}
+        INSERT INTO score_versions
+        (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, page_count, state, candidate_expires_at)
+        SELECT 'expired-candidate-' || n, ?, ?, n+1, 'expired-candidate-' || n, 1, ?, 1, 'ready', ? FROM batch`)
+        .bind(choirId, current.id, "a".repeat(64), now),
+      env.DB.prepare("UPDATE choirs SET storage_used_bytes = storage_used_bytes + 202 WHERE id = ?").bind(choirId),
+    ]);
+
+    for (const remaining of [1, 0]) {
+      const context = createExecutionContext();
+      worker.scheduled(createScheduledController(), env, context);
+      await waitOnExecutionContext(context);
+      const trash = await env.DB.prepare("SELECT id FROM scores WHERE choir_id = ? AND trashed_at IS NOT NULL")
+        .bind(choirId).all();
+      expect(trash.results).toEqual(remaining ? [{ id: "expired-score-1" }] : []);
+      const candidates = await env.DB.prepare("SELECT count(*) AS count FROM score_versions WHERE score_id = ? AND id <> ?")
+        .bind(current.id, current.versionId).first();
+      expect(candidates).toEqual({ count: remaining });
+      expect(await env.DB.prepare("SELECT storage_used_bytes AS bytes FROM choirs WHERE id = ?").bind(choirId).first())
+        .toEqual({ bytes: pdf.byteLength + 2 * remaining });
+    }
+
+    const response = await callWorker(`/api/choirs/${choirId}/scores/${current.id}/pdf`, { headers: { cookie: adminCookie } });
+    expect(response.status).toBe(200);
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdf);
+  });
+
   it("uses file names, exposes validated uploads immediately, and preserves replacement delivery", async () => {
     const { adminCookie, choirId, joinCode } = await createAdminChoir();
 
@@ -751,7 +793,7 @@ trailer << /Root 1 0 R >>
         Date.now() - 2 * 60 * 60 * 1000,
       ),
     ]);
-    await cleanupScoreStorage(env, Date.now());
+    expect(await cleanupScoreStorage(env, Date.now())).toBe(1);
     expect(
       await env.DB.prepare("SELECT COUNT(*) AS count FROM score_versions WHERE score_id = ?")
         .bind(original.id)
