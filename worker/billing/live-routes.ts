@@ -122,7 +122,9 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
         (plan === "go" && (terms?.plan === "plus" || scheduledPlusAt)) ||
         (offer.purchaseMode !== "one_time" && terms?.horizon)) return [];
     const extending = offer.purchaseMode === "one_time" && terms?.plan === plan;
-    if (!actor.isOwner && (plan !== "go" || (!extending && quota.plan !== "free"))) return [];
+    const memberCanBuy = (plan === "go" && (extending || quota.plan === "free")) ||
+      (plan === "plus" && quota.plan === "free" && !terms?.horizon);
+    if (!actor.isOwner && !memberCanBuy) return [];
     const limits = drivePaidPlans[plan];
     return (extending || quota.storage_limit_bytes < limits.storageGb * 1024 ** 3 || quota.score_limit !== null ||
       (quota.member_limit !== null && quota.member_limit < limits.members))
@@ -201,7 +203,7 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
       ? context.json({ transactionId: account.checkout_transaction_id, clientToken: settings.clientToken })
       : context.json({ error: "checkout_in_progress" }, 409);
   }
-  if (!payer.isOwner && plan !== "go") throw new AuthorizationError();
+  if (!payer.isOwner && plan === "pro") throw new AuthorizationError();
   const offer = settings.offers[plan];
   if (!offer) return context.json({ error: "not_found" }, 404);
   const terms = checkoutTermsVersion(plan, offer.purchaseMode === "one_time");
@@ -221,7 +223,9 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
       JOIN membership_capabilities m ON m.choir_id = c.id
       CROSS JOIN requested r
     WHERE c.id = ? AND m.id = ? AND m.user_id = ? AND c.is_preview_entry = 0
-      AND (m.is_owner = 1 OR (r.plan_key = 'go' AND (c.plan = 'free' OR EXISTS (SELECT 1 FROM paid WHERE plan_key = 'go' AND active))))
+      AND (m.is_owner = 1
+        OR (r.plan_key = 'go' AND (c.plan = 'free' OR EXISTS (SELECT 1 FROM paid WHERE plan_key = 'go' AND active)))
+        OR (r.plan_key = 'plus' AND r.purchase_mode = 'one_time' AND c.plan = 'free' AND NOT EXISTS (SELECT 1 FROM paid)))
       AND c.purged_at IS NULL AND (c.storage_limit_bytes < ? OR c.score_limit IS NOT NULL OR c.member_limit < ?
         OR (r.purchase_mode = 'one_time' AND EXISTS (SELECT 1 FROM paid WHERE plan_key = r.plan_key AND active)))
       AND NOT EXISTS (SELECT 1 FROM paid p WHERE r.purchase_mode <> 'one_time'

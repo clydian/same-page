@@ -61,13 +61,13 @@ function Terms({ zh }: { zh: boolean }) {
       <h2>{zh ? "Free、Go 与 Plus 云盘方案" : "Free, Go and Plus drive plans"}</h2>
       {zh ? <>
         <p>新建 Free 云盘默认有 50 MB 存储、10 份当前乐谱和 5 位成员（含拥有者），无固定到期日。已有云盘以实际配置为准。Go 为一个已有云盘提供 5 GB 存储和 25 位成员，Plus 提供 25 GB 存储和 100 位成员。两档的乐谱数量受存储容量限制。<Link to="/pricing">查看方案</Link></p>
-        <p>符合条件的云盘成员可购买 Go，符合条件的云盘拥有者可购买 Plus。权益归云盘，成员权限保持原样。Paddle 是付费方案的授权转售方，也是交易的登记商户（Merchant of Record），负责结账、收款、发票和退款。合谱提供云盘服务。购买适用 <a href={paddleBuyerTerms}>Paddle 买家条款</a>。</p>
+        <p>已加入符合条件的 Free 云盘的成员可为云盘购买 Go 或 Plus。已有一次付费 Go 的云盘由拥有者安排接续 Plus。权益归云盘，账单归付款人，成员权限保持原样。Paddle 是付费方案的授权转售方，也是交易的登记商户（Merchant of Record），负责结账、收款、发票和退款。合谱提供云盘服务。购买适用 <a href={paddleBuyerTerms}>Paddle 买家条款</a>。</p>
         <p>Go 和 Plus 均一次付费使用一年，不会自动扣款。提前续买从当前有效期末接续。已有 Go 一次性付费期时，购买的 Plus 从已有已付期末开始。在没有有效或已排期的付费期时，购买从付款完成时起算。</p>
         <p>Paddle 按账单地址核价。中国大陆 Go 为 ¥99、Plus 为 ¥399，其他地区基础价为 Go US$19、Plus US$79，税费另计。结账时请核对合计。<Link to="/refunds">查看取消与退款政策</Link></p>
         <p>原自动续费订阅仍按原订单条款执行，付款人可以在下次扣款前取消。</p>
       </> : <>
         <p>A new Free drive includes 50 MB of storage, 10 current scores, and 5 members including its owner. It has no fixed expiry. Existing drives keep their configured limits. Go provides 5 GB and up to 25 members for one drive. Plus provides 25 GB and up to 100 members. Storage limits how many scores either plan can hold. <Link to="/pricing">View plans</Link></p>
-        <p>Eligible members can buy Go, and eligible drive owners can buy Plus. The plan applies to the drive and leaves member permissions in place. Paddle is the authorized reseller and merchant of record. It handles checkout, payments, invoices, and refunds. Same Page provides the drive service. Purchases are subject to the <a href={paddleBuyerTerms}>Paddle Buyer Terms</a>.</p>
+        <p>Members of eligible Free drives can buy Go or Plus for their drive. With a paid one-time Go term in place, the drive owner can schedule Plus. The plan applies to the drive, billing stays with the payer, and member permissions stay in place. Paddle is the authorized reseller and merchant of record. It handles checkout, payments, invoices, and refunds. Same Page provides the drive service. Purchases are subject to the <a href={paddleBuyerTerms}>Paddle Buyer Terms</a>.</p>
         <p>One payment covers a year of Go or Plus. There are no automatic charges. Buying early extends the current term. When a drive has a paid one-time Go term, a Plus purchase starts at the end of the existing paid term. With no current or scheduled paid term, the year starts when payment completes.</p>
         <p>Paddle sets the price using the billing address. In mainland China, Go is CNY 99 and Plus is CNY 399. The base prices elsewhere are USD 19 for Go and USD 79 for Plus. Taxes are additional. Review the total at checkout. <Link to="/refunds">View the cancellation and refund policy</Link></p>
         <p>Existing auto-renewing subscriptions follow the original order terms. The payer can cancel before the next charge.</p>

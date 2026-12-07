@@ -316,7 +316,7 @@ it("starts a new Go term at actual completion after the previous year expires", 
   expect(await env.DB.prepare("SELECT starts_at FROM paddle_live_payments WHERE transaction_id = ?").bind(id("txn", 2)).first("starts_at")).toBe(completion);
 });
 
-it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go member purchases", async () => {
+it("offers Go and Plus to eligible Free members and rejects guests, outsiders, previews and Pro member purchases", async () => {
   const f = await fixture();
   const other = await fixture();
   expect(await f.usage()).toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }, { plan: "plus" }] } });
@@ -324,7 +324,7 @@ it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go m
   expect(await f.usage({ PADDLE_LIVE_CATALOG: "bad" })).not.toHaveProperty("billing");
   expect((await f.checkout("go", { PADDLE_LIVE_CLIENT_TOKEN: "test_synthetic" })).status).toBe(404);
   expect((await f.checkout("go", {}, "https://samepage-alt.clyapps.com")).status).toBe(404);
-  const buy = (headers: HeadersInit, plan = "go") => call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody(plan) });
+  const buy = (headers: HeadersInit, plan = "plus") => call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody(plan) });
   expect((await buy(other.headers)).status).toBe(403);
   const guest = await createGuestSessionToken({ choirId: f.choirId, guestSessionVersion: 1, expiresAt: Date.now() + 60_000 }, env.INVITE_SECRET);
   expect((await buy({ ...f.headers, cookie: `same_page_guest=${guest}` })).status).toBe(403);
@@ -333,15 +333,15 @@ it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go m
   expect(await (await call(usagePath, { headers: f.headers })).json())
     .toMatchObject({ billing: { offers: [{ plan: "go" }] } });
   expect(await (await call(`${usagePath}?billing=${plusBillingVersion}`, { headers: member.headers })).json())
-    .toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }] } });
-  const unaccepted = await call(`${f.billing}/live-checkout`, { method: "POST", headers: member.headers, body: '{"plan":"go"}' });
+    .toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }, { plan: "plus" }] } });
+  const unaccepted = await call(`${f.billing}/live-checkout`, { method: "POST", headers: member.headers, body: '{"plan":"plus"}' });
   expect(await unaccepted.json()).toEqual({ error: "purchase_terms_required" });
-  expect((await buy(member.headers, "plus")).status).toBe(403);
+  expect((await buy(member.headers, "pro")).status).toBe(403);
   const preview = await provisionChoir({ binding: env.DB, ownerUserId: f.owner.id, ownerDisplayName: "测试",
     inviteSecret: env.INVITE_SECRET, isPreviewEntry: true, guestAdmissionMode: "open" });
   expect(await (await call(`/api/choirs/${preview.choirId}/usage`, { headers: f.headers })).json()).not.toHaveProperty("billing");
   expect((await call(`/api/choirs/${preview.choirId}/billing/live-checkout`, {
-    method: "POST", headers: f.headers, body: selectionBody("go"),
+    method: "POST", headers: f.headers, body: selectionBody("plus"),
   })).status).toBe(409);
   expect(providerPosts).toBe(0);
   expect((await f.checkout("pro")).status).toBe(404);
@@ -351,7 +351,7 @@ it("keeps the owner catalog and rejects guests, outsiders, previews and non-Go m
   expect(orders.get(id("txn", 2))?.price).toBe(plus);
 });
 
-it("keeps an in-flight member checkout private when two people try to pay and the payer is removed", async () => {
+it.each(["go", "plus"])("keeps an in-flight %s member checkout private when two people try to pay and the payer is removed", async plan => {
   const f = await fixture();
   const payer = await addMember(f, await identity());
   let enter!: () => void;
@@ -360,10 +360,10 @@ it("keeps an in-flight member checkout private when two people try to pay and th
   const released = new Promise<void>(resolve => { release = resolve; });
   beforeOrderResponse = () => { enter(); return released; };
   const checkout = `${f.billing}/live-checkout`;
-  const first = call(checkout, { method: "POST", headers: payer.headers, body: selectionBody("go") });
+  const first = call(checkout, { method: "POST", headers: payer.headers, body: selectionBody(plan) });
   try {
     await Promise.race([entered, first.then(response => { throw Error(`Checkout returned ${response.status} before Paddle`); })]);
-    expect((await f.checkout("go")).status).toBe(409);
+    expect((await f.checkout(plan === "go" ? "plus" : "go")).status).toBe(409);
     expect(await f.usage()).toMatchObject({ billing: { status: "processing", canManage: false, offers: [] } });
     expect((await call(`/api/choirs/${f.choirId}/memberships/${payer.membershipId}`, {
       method: "POST", headers: f.headers, body: '{"action":"remove","expectedRevision":0}',
@@ -373,26 +373,33 @@ it("keeps an in-flight member checkout private when two people try to pay and th
   expect(providerPosts).toBe(1);
   expect((await call(`${checkout}/cancel`, { method: "POST", headers: f.headers })).status).toBe(404);
   const list = await (await call(accountBilling, { headers: payer.headers })).json<{ subscriptions: [{ id: string }] }>();
-  expect(list.subscriptions).toMatchObject([{ plan: "go", action: "cancel", driveName: null }]);
+  expect(list.subscriptions).toMatchObject([{ plan, action: "cancel", driveName: null }]);
   expect((await call(`${accountBilling}/${list.subscriptions[0].id}/cancel`, { method: "POST", headers: f.headers })).status).toBe(404);
   expect((await call(`${accountBilling}/${list.subscriptions[0].id}/cancel`, { method: "POST", headers: payer.headers })).status).toBe(204);
   expect(await f.usage()).toMatchObject({ billing: { status: "available" } });
   expect(orders.get(id("txn", 1))?.status).toBe("canceled");
 });
 
-it("grants Go after ownership transfer and self-removal and keeps billing with the payer", async () => {
+it.each([
+  { plan: "go", members: 25, terms: goOneTimeTermsVersion },
+  { plan: "plus", members: 100, terms: plusOneTimeTermsVersion },
+])("grants $plan after ownership transfer and removal and keeps billing with the payer", async ({ plan, members, terms }) => {
   const f = await fixture();
   const payer = await addMember(f, await identity());
   const newOwner = await addMember(f, await identity());
-  const checkout = { method: "POST", headers: payer.headers, body: selectionBody("go") };
+  const checkout = { method: "POST", headers: payer.headers, body: selectionBody(plan) };
   const provider = await call(`${f.billing}/live-checkout`, checkout);
   expect(provider.status).toBe(201);
   const order = orders.get(id("txn", 1))!;
   expect(await provider.json()).toMatchObject({ transactionId: order.id });
   expect(await env.DB.prepare("SELECT purchase_terms_version FROM paddle_live_subscriptions WHERE id = ?").bind(order.intent).first())
-    .toEqual({ purchase_terms_version: goOneTimeTermsVersion });
+    .toEqual({ purchase_terms_version: terms });
   expect((await call(`${f.billing}/live-checkout`, checkout)).status).toBe(200);
-  expect((await f.checkout("go")).status).toBe(409);
+  expect((await f.checkout(plan)).status).toBe(409);
+  const usagePath = `/api/choirs/${f.choirId}/usage?billing=${plusBillingVersion}`;
+  const otherUsage = await call(usagePath, { headers: newOwner.headers }).then(response => response.json<{ billing: unknown }>());
+  expect(otherUsage.billing).toEqual({ status: "processing", canManage: false, offers: [] });
+  expect(await (await call(accountBilling, { headers: newOwner.headers })).json()).toEqual({ subscriptions: [] });
   expect((await call(`/api/choirs/${f.choirId}/ownership`, { method: "POST", headers: payer.headers,
     body: JSON.stringify({ membershipId: newOwner.membershipId, confirm: true }) })).status).toBe(403);
   expect((await call(`/api/choirs/${f.choirId}/ownership`, { method: "POST", headers: f.headers,
@@ -407,12 +414,12 @@ it("grants Go after ownership transfer and self-removal and keeps billing with t
   order.country = "US";
   expect((await complete(order)).status).toBe(200);
   expect((await complete(order)).status).toBe(200);
-  expect(await f.usage()).toMatchObject({ plan: "configured", memberLimit: 25,
-    billing: { plan: "go", status: "active", canManage: false } });
+  expect(await f.usage()).toMatchObject({ plan: "configured", memberLimit: members,
+    billing: { plan, status: "active", canManage: false } });
   expect((await call(`${f.billing}/live-portal`, { method: "POST", headers: newOwner.headers })).status).toBe(404);
   expect(await (await call(accountBilling, { headers: newOwner.headers })).json()).toEqual({ subscriptions: [] });
   const list = await (await call(accountBilling, { headers: payer.headers })).json<{ subscriptions: [{ id: string }] }>();
-  expect(list.subscriptions).toEqual([{ id: order.intent, plan: "go", action: "invoice", createdAt: expect.any(Number), driveName: null }]);
+  expect(list.subscriptions).toEqual([{ id: order.intent, plan, action: "invoice", createdAt: expect.any(Number), driveName: null }]);
   const invoice = `${accountBilling}/${list.subscriptions[0].id}/invoice`;
   expect((await call(invoice, { method: "POST", headers: newOwner.headers })).status).toBe(404);
   expect((await call(invoice, { method: "POST", headers: { ...newOwner.headers, "x-same-page-owner-user-id": payer.headers["x-same-page-owner-user-id"] } })).status).toBe(403);
@@ -504,6 +511,12 @@ it("queues Plus behind a paid Go term without reducing Go time or allowing anoth
   const transition = Date.now() + day;
   await env.DB.prepare("UPDATE paddle_live_payments SET ends_at = ? WHERE transaction_id = ?").bind(transition, goOrder.id).run();
   expect(await f.usage()).toMatchObject({ billing: { plan: "go", offers: [{ plan: "go" }, { plan: "plus", startsAt: transition }] } });
+  const member = await addMember(f, await identity());
+  const memberUsage = () => call(`/api/choirs/${f.choirId}/usage?billing=${plusBillingVersion}`, { headers: member.headers }).then(response => response.json());
+  const buyAsMember = () => call(`${f.billing}/live-checkout`, { method: "POST", headers: member.headers, body: selectionBody("plus") });
+  expect(await memberUsage()).toMatchObject({ billing: { plan: "go", offers: [{ plan: "go" }] } });
+  expect((await buyAsMember()).status).toBe(409);
+  expect(providerPosts).toBe(1);
   expect((await f.checkout("plus")).status).toBe(201);
   const plusOrder = orders.get(id("txn", 2))!;
   plusOrder.country = "US";
@@ -527,6 +540,9 @@ it("queues Plus behind a paid Go term without reducing Go time or allowing anoth
   ]);
   expect(await f.usage()).toMatchObject({ plan: "configured", memberLimit: 100,
     billing: { plan: "plus", offers: [{ plan: "plus", oneTime: true }] } });
+  expect(await memberUsage()).toMatchObject({ billing: { plan: "plus", offers: [] } });
+  expect((await buyAsMember()).status).toBe(409);
+  expect(providerPosts).toBe(2);
   plusOrder.refund = 7900;
   expect((await notify("adjustment.updated", { id: id("adj", 1), transaction_id: plusOrder.id })).status).toBe(200);
   expect(await f.usage()).toMatchObject({ plan: "free", memberLimit: 5, billing: { status: "available" } });
