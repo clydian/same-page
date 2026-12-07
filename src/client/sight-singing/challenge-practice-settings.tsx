@@ -28,7 +28,8 @@ export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnab
         <span className="challenge-settings-switch-track" aria-hidden="true" />
       </Switch>
     </div>
-    <ChallengeLatencySetting value={mix.latency} audioBusy={audioBusy || measuring} onMeasure={onMeasure}
+    <ChallengeLatencySetting value={mix.latency} mode={mix.delayMode} audioBusy={audioBusy || measuring} onMeasure={onMeasure}
+      onMode={delayMode => setMix(current => ({ ...current, delayMode }))}
       onChange={latency => setMix(current => ({ ...current, latency }))} />
     <div className="challenge-mixer">
       <PracticeDisclosure title={t('sight.mixer')}>

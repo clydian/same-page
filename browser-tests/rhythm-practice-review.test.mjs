@@ -222,6 +222,8 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   if (evidence) await page.screenshot({ path: `${evidence}/phone-replay.png`, animations: 'disabled' });
   await expect(stopReplay).toBeVisible();
   await expect(shiftTrigger).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(actions.getByRole('button')).toHaveCount(1);
   assert.deepEqual(await noticeSlot(), idleSlot);
   const first = await answerAttack(page);
   assert.notEqual(first.attackFingerprint, 0);
@@ -276,9 +278,8 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     const number = await page.evaluate(() => window.rhythmEvidence.contexts) + 1;
     await replay.press('Enter');
     await expect(help).toBeHidden();
-    await expect(adjustment).toBeVisible();
-    await expect(slider).toBeDisabled();
-    await expect(slider).toHaveValue(value);
+    await expect(adjustment).toBeHidden();
+    await expect(run.getByRole('button', { name: 'Done', exact: true })).toHaveCount(0);
     const scheduled = () => page.evaluate(context => window.rhythmEvidence.attacks.filter(sound => sound.context === context), number);
     await expect.poll(async () => (await scheduled()).length).toBeGreaterThan(1);
     const sounds = await scheduled();

@@ -287,6 +287,16 @@ it.each([60, -60])('aligns a residual of %s ms after the locked 80 ms compensati
   expect(original.targets[0].errorMs).toBeCloseTo(shift);
 });
 
+it('finds zero across a distant preset, keeping a missed edge and an outlier in the score', () => {
+  const targets = [0, .5, 1.25, 1.75, 2, 2.5, 3.25, 4].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 4.5, targets), preset = 280;
+  const raw = targets.slice(1).map(({ time }, index) => time + (index === 3 ? .1 : 0));
+  const original = scoreRhythm(targets, raw, timing, preset);
+  expect(alignRhythmTake(targets, raw, timing, preset, original)).toMatchObject({
+    kind: 'aligned', delay: 0, shift: -preset, score: { counts: { onTime: 6, missed: 1, late: 1 } },
+  });
+});
+
 it('rejects short, sparse, drifting and ambiguous alignment, and reports range without clipping', () => {
   const evaluate = (times: number[], offsets: number[], baseline = 80) => {
     const targets = times.map(time => ({ time, beatSeconds: .5 }));
@@ -296,12 +306,12 @@ it('rejects short, sparse, drifting and ambiguous alignment, and reports range w
   };
   const grid = Array.from({ length: 8 }, (_, i) => i * .5);
   expect(evaluate(grid.slice(0, 5), Array(5).fill(60))).toEqual({ kind: 'unclear' });
-  expect(evaluate(grid, Array(6).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid, Array(4).fill(60))).toEqual({ kind: 'unclear' });
   expect(evaluate(grid, [40, 46, 52, 58, 64, 70, 76, 82])).toEqual({ kind: 'unclear' });
-  expect(evaluate(grid.map(time => time / 4), Array(8).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid.map(time => time / 4), Array(7).fill(60))).toEqual({ kind: 'unclear' });
   expect(evaluate(grid, Array(8).fill(60), 250)).toEqual({ kind: 'outOfRange' });
   expect(evaluate(grid, Array(8).fill(-60), -250)).toEqual({ kind: 'outOfRange' });
-  expect(evaluate(grid, Array(8).fill(0))).toEqual({ kind: 'unneeded' });
+  expect(evaluate(grid, Array(8).fill(0))).toMatchObject({ kind: 'aligned', delay: 80, shift: 0 });
 });
 
 it('schedules all taps at the cap and skips only expired taps at a late refill above the cap', () => {

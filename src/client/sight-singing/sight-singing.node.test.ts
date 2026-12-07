@@ -16,6 +16,7 @@ import { octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { calibrationTimes, calibrationTone, estimateRecordingLatency, recordingOffsetFrames } from './recording-latency';
 import { keyPitchClasses, staffPitchY } from './staff-pitch';
 import { groupSingingParts, reviewSingingPart, selectSingingPart } from './singing-part';
+import { alignSingingTake } from './take-alignment';
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const pitch = (step: string, octave = 4) => `<pitch><step>${step}</step><octave>${octave}</octave></pitch>`;
@@ -35,6 +36,29 @@ function melodyOf(input: string | Uint8Array = xml, first = 0, last = 4) {
   if (typeof melody === 'string') throw new Error(melody);
   return { document, melody };
 }
+
+it('chooses a single delay by the score, recognizes zero and counts missing notes at a capture edge', () => {
+  const { document, melody } = melodyOf();
+  const notes = [60, 64, 67, 62, 69].map((midi, i) => ({ midi, start: i * .16, end: (i + 1) * .16, bar: 0, visit: 0 }));
+  const lines: Parameters<typeof reviewSingingPart>[0] = [{ voice: document.voices[0], melody: { ...melody, notes, duration: .8 }, answer: [] }];
+  const capture = (delay: number, preset = 0, end = 1.5) =>
+    Array.from({ length: Math.floor((end + .7) / .002) }, (_, i) => {
+      const time = i * .002 - .7;
+      const sungTime = time - delay;
+      const note = notes.find(note => sungTime >= note.start + .052 && sungTime < note.end - .052);
+      return { time: time - preset / 1000, midi: note?.midi ?? null };
+    });
+  const delayed = capture(.342, 70);
+  expect(reviewSingingPart(lines, delayed, 0).score.percent).toBeLessThan(100);
+  const best = alignSingingTake(lines, delayed, 70);
+  expect(best?.review.score).toMatchObject({ total: 5, matched: 5, percent: 100 });
+  expect(best?.delay).toBeGreaterThan(310);
+  expect(best?.delay).toBeLessThanOrEqual(342);
+  expect(alignSingingTake(lines, capture(0), 0)).toMatchObject({ delay: 0, review: { score: { percent: 100 } } });
+  const cut = alignSingingTake(lines, capture(.342, 70, .99), 70);
+  expect(cut?.review.score).toMatchObject({ total: 5, matched: 4, percent: 80 });
+  expect(alignSingingTake(lines, delayed.map((frame, i) => ({ ...frame, midi: i === 400 ? 60 : null })), 70)).toBeNull();
+});
 
 it('engraves incoming ties and phrase slurs within the selected practice measures', () => {
   const slur = (step: string, type: 'start' | 'stop') => note(step)

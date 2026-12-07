@@ -532,6 +532,8 @@
       "adjust": "Ajustar atraso",
       "done": "Concluir",
       "help": "Aumente a compensação se sua voz estiver atrasada ou diminua se estiver adiantada. Durante o teste, fique em silêncio e confira se o microfone capta os sons.",
+      "autoHelp": "Alinha cada gravação pela pontuação de afinação. Se não for possível estimar o desvio, usa a compensação abaixo.",
+      "shiftHelp": "Aumente o valor para atrasar a voz ou diminua para adiantá-la. Durante a medição, fique em silêncio para que o microfone capte os tons de teste.",
       "value": "{ms} ms",
       "zero": "Sem ajuste · 0 ms",
       "ahead": "Adiantar a voz em {ms} ms",

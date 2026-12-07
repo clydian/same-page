@@ -90,11 +90,11 @@ function persistentFrame<T>(frames: PitchFrame[], first: number, end: number, re
   }
 }
 
-export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLines = false) {
+export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLines = false, sampleStep?: number, shift = 0) {
   let cursor = 0;
   return notes.map(note => {
     const edge = noteEdge(note.end - note.start);
-    const insideStart = note.start + edge, insideEnd = note.end - edge;
+    const insideStart = note.start + edge + shift, insideEnd = note.end - edge + shift;
     const pitches: number[] = [];
     while (cursor < frames.length && frames[cursor].time < insideStart) cursor++;
     const first = cursor;
@@ -104,7 +104,7 @@ export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLi
     }
     const sampled = cursor - first;
     // A short note's scoring window may fall between pitch analysis frames.
-    if (sampled === 0) {
+    if (sampled === 0 || sampleStep !== undefined && sampled < Math.max(3, Math.floor(.8 * (insideEnd - insideStart) / sampleStep))) {
       return { note, target: null, octave: null, sung: null, cents: null, status: 'insufficientData' } as const;
     }
     if (pitches.length / sampled < .5) {
@@ -137,13 +137,13 @@ export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLi
 }
 
 /** Count gaps with a sustained extra vocal event, allowing room for note transitions. */
-export function sungRests(notes: readonly { start: number; end: number }[], frames: PitchFrame[], start: number, end: number) {
+export function sungRests(notes: readonly { start: number; end: number }[], frames: PitchFrame[], start: number, end: number, shift = 0) {
   let cursor = 0, extra = 0;
   const checkGap = (until: number) => {
     const edge = noteEdge(until - start);
-    while (cursor < frames.length && frames[cursor].time < start + edge) cursor++;
+    while (cursor < frames.length && frames[cursor].time < start + edge + shift) cursor++;
     const first = cursor;
-    while (cursor < frames.length && frames[cursor].time < until - edge) cursor++;
+    while (cursor < frames.length && frames[cursor].time < until - edge + shift) cursor++;
     if (persistentFrame(frames, first, cursor, frame => frame.midi ?? undefined) !== undefined) extra++;
   };
   for (const note of notes) {
@@ -154,7 +154,7 @@ export function sungRests(notes: readonly { start: number; end: number }[], fram
   return extra;
 }
 
-export function takeScore(review: ReturnType<typeof assessNotes>, extraMisses = 0, requireCoverage = false) {
+export function measureTakeScore(review: ReturnType<typeof assessNotes>, extraMisses = 0, requireCoverage = false) {
   let total = extraMisses, matched = 0, points = 0;
   for (const { cents, status } of review) {
     if (status === 'insufficientData' && !requireCoverage) continue;
@@ -166,7 +166,12 @@ export function takeScore(review: ReturnType<typeof assessNotes>, extraMisses = 
   }
   const perfect = extraMisses === 0 && matched > 0 && matched === review.length;
   return { total, matched, perfect, writtenOctave: perfect && review.every(row => row.octave === 0),
-    percent: total ? Math.round(points * 100 / total) / 100 : null };
+    percent: total ? points / total : null };
+}
+
+export function takeScore(...args: Parameters<typeof measureTakeScore>) {
+  const score = measureTakeScore(...args);
+  return { ...score, percent: score.percent === null ? null : Math.round(score.percent * 100) / 100 };
 }
 
 /** Extra evidence for badges that the original publication flags cannot establish. */

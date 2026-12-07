@@ -4,6 +4,21 @@ import { useMessages } from '../../i18n';
 
 const latencyStepMs = 10;
 
+export type PracticeDelayMode = 'auto' | 'fixed';
+
+export function PracticeDelayModeSelect({ label, mode, onChange, disabled }: {
+  label: string; mode: PracticeDelayMode; onChange: (mode: PracticeDelayMode) => void; disabled?: boolean;
+}) {
+  const t = useMessages('practice');
+  return <label className="practice-delay-mode">
+    {label}
+    <select value={mode} disabled={disabled} onChange={event => onChange(event.currentTarget.value === 'fixed' ? 'fixed' : 'auto')}>
+      <option value="auto">{t('rhythm.delayAuto')}</option>
+      <option value="fixed">{t('rhythm.delayFixed')}</option>
+    </select>
+  </label>;
+}
+
 export function LatencyStepper({ value, onChange, min, max, label, direction,
   displayValue = direction, stepLabels, sliderRef, disabled, showDirection }: {
   value: number; onChange: (n: number) => void; min: number; max: number; label: string; direction: string;

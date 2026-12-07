@@ -12,10 +12,11 @@ import { ChallengeNotation, type NotationNoteHit } from './challenge-notation';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
-import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyScore } from './melody';
+import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
 import { ScoreBadges } from './score-badge';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
+import type { SingingAlignment } from './take-alignment';
 import { useChallengeAnswer } from './use-challenge-answer';
 import type { ChallengeMix } from './use-challenge-mix';
 
@@ -35,16 +36,17 @@ function claimAudioHint() {
 
 const TuningFork = createLucideIcon('TuningFork', [['path', { d: 'M7 3v8a5 5 0 0 0 10 0V3M12 16v5', key: 'fork' }]]);
 export type ChallengeResult = { finish: () => void };
-type RunState = { phase: 'idle' | 'permission' }
+type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'count'; count: number }
   | { phase: 'sing'; frame: PitchFrame; frames: PitchFrame[] }
-  | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob };
+  | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
+    latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
-  onMeasure: (busy: boolean) => void; onLatency: (value: number) => void; onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
+  onMeasure: (busy: boolean) => void; onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -73,18 +75,18 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const [replayTime, setReplayTime] = useState(0);
   const [latencyDraft, setLatencyDraft] = useState<number | null>(null);
   const adjusting = latencyDraft !== null;
+  const showAdjustment = adjusting && !playing;
   const latencyTitle = useId();
   const latencyStatus = useId();
   const latencyTrigger = useRef<HTMLButtonElement>(null);
-  const replayControl = useRef<HTMLButtonElement>(null);
   const beforeAlignment = useRef(0);
   const latencyHeading = useRef<HTMLHeadingElement>(null);
   const wasAdjusting = useRef(false);
   useLayoutEffect(() => {
-    if (adjusting && !wasAdjusting.current) latencyHeading.current?.focus({ preventScroll: true });
-    else if (!adjusting && wasAdjusting.current) (playing ? replayControl : latencyTrigger).current?.focus({ preventScroll: true });
+    if (showAdjustment && !wasAdjusting.current) latencyHeading.current?.focus({ preventScroll: true });
+    else if (!adjusting && wasAdjusting.current) latencyTrigger.current?.focus({ preventScroll: true });
     wasAdjusting.current = adjusting;
-  }, [adjusting, playing]);
+  }, [adjusting, showAdjustment]);
   const [error, setError] = useState<CaptureError | null>(null);
   const [audioHint, setAudioHint] = useState(false);
   const [audioSession] = useState(() => playbackAudioSession());
@@ -98,15 +100,18 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const run = useRef<{ stop: () => void; setMix?: (mix: Pick<ChallengeMix, 'backing' | 'tonic' | 'metronome'>) => void } | null>(null);
   const tonicPreview = useRef<ReturnType<typeof playSustainedTonic> | null>(null);
   const replay = useRef<HTMLAudioElement>(null);
+  const replayClip = useRef<Pick<MelodyMeasure, 'start' | 'end'>>(null);
+  const replayRequest = useRef(0);
   const take = state.phase === 'result' ? state : undefined;
-  const latency = latencyDraft ?? mix.latency;
-  const corrected = useMemo(() => take ? reviewSingingPart(lines, take.frames, (latency - take.captureLatency) / 1000) : undefined,
+  const latency = latencyDraft ?? take?.latency ?? mix.latency;
+  const corrected = useMemo(() => take && (latency === take.latency ? take.review :
+    reviewSingingPart(lines, take.frames, (latency - take.captureLatency) / 1000, take.sampleStep)),
     [take, latency, lines]);
   const { voice, melody, answer: answerNotes } = corrected?.line ?? preview;
   const pendingMatch = !corrected && lines.length > 1;
   const { answer, retryAnswer } = useChallengeAnswer(take?.recording, corrected?.review, answerNotes, mix, melody.duration, latency);
   const recording = state.phase === 'permission' || state.phase === 'count' || state.phase === 'sing';
-  const audioBusy = recording || playing || drone;
+  const audioBusy = recording || state.phase === 'align' || playing || drone;
   useEffect(() => { onAudioBusy(audioBusy); return () => onAudioBusy(false); }, [audioBusy, onAudioBusy]);
   const release = useCallback(() => {
     const active = run.current;
@@ -126,6 +131,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       }
       audioSession.release();
       replay.current = null;
+      replayClip.current = null;
     };
   }, [audioSession]);
   const stopTonic = useCallback(() => {
@@ -145,7 +151,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       stopTonic();
       setDrone(false);
       setHeadphoneHint(false);
-      setState(current => current.phase === 'permission' || current.phase === 'count' || current.phase === 'sing' ? { phase: 'idle' } : current);
+      setState(current => current.phase === 'permission' || current.phase === 'count' || current.phase === 'sing' || current.phase === 'align' ? { phase: 'idle' } : current);
     };
     const pageHide = () => { discard(); setDrone(false); setHeadphoneHint(false); setLatencyDraft(null); setState({ phase: 'idle' }); };
     window.document.addEventListener('visibilitychange', interrupt);
@@ -159,6 +165,15 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   useEffect(() => { tonicPreview.current?.setPitch(melody.tonic); }, [melody.tonic]);
   const { backing: backingVolume, tonic: tonicVolume, metronome } = mix;
+  const updateReplayPosition = useCallback((audio: HTMLAudioElement) => {
+    if (audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || audio.seeking) return;
+    const clip = replayClip.current;
+    if (clip && audio.currentTime >= clip.end) {
+      audio.pause();
+      // Keep the final cursor on the measure just heard.
+      setReplayTime(Math.max(clip.start, clip.end - .001));
+    } else setReplayTime(audio.currentTime);
+  }, []);
   useEffect(() => {
     tonicPreview.current?.setVolume(tonicVolume);
     run.current?.setMix?.({ backing: backingVolume, tonic: tonicVolume, metronome });
@@ -170,22 +185,21 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const follow = () => {
       const audio = replay.current;
       if (!audio || audio.paused) return;
-      if (Math.abs(audio.currentTime - last) >= .02) {
+      if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !audio.seeking && (Math.abs(audio.currentTime - last) >= .02 ||
+        replayClip.current && audio.currentTime >= replayClip.current.end)) {
         last = audio.currentTime;
-        setReplayTime(last);
+        updateReplayPosition(audio);
       }
       frame = requestAnimationFrame(follow);
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [playing, state.phase]);
+  }, [playing, state.phase, updateReplayPosition]);
 
   const finish = () => {
     if (!take) return;
     // Leaving without finishing an adjustment submits the last applied score.
-    const result = latency === mix.latency ? corrected : reviewSingingPart(lines, take.frames, (mix.latency - take.captureLatency) / 1000);
-    if (!result) return;
-    const { score, badge, line: { voice } } = result;
+    const { score, badge, line: { voice } } = take.review;
     if (score.percent === null) return;
     // Publication keeps the matched line's existing identity and filter label.
     const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
@@ -234,6 +248,15 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const releaseUpdate = holdUpdate();
     let paint = 0;
     let latest: Extract<RunState, { phase: 'sing' }>;
+    let analysis: Worker | undefined;
+    if (mix.delayMode === 'auto') {
+      try {
+        // Load the scorer while recording, including if the connection drops during the take.
+        const worker = new Worker(new URL('./take-alignment.worker.ts', import.meta.url), { type: 'module' });
+        worker.onerror = () => { worker.terminate(); analysis = undefined; };
+        analysis = worker;
+      } catch { /* The preset still gives a usable review without a worker. */ }
+    }
     const capture = beginCapture(melody, {
       onCount: count => {
         if (count === melody.beats) showAudioHint(advice);
@@ -247,14 +270,37 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         });
       },
       onComplete: (frames, recording) => {
+        const worker = analysis;
+        analysis = undefined;
         release();
         setDrone(false);
-        setState({ phase: 'result', id: takeId, frames, captureLatency, recording });
+        const complete = (alignment: SingingAlignment | null) => {
+          setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
+            latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
+            autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
+        };
+        if (!worker) { complete(null); return; }
+        setState({ phase: 'align' });
+        const alignmentRun = { stop: () => worker.terminate() };
+        run.current = alignmentRun;
+        const receive = (alignment: SingingAlignment | null) => {
+          if (run.current !== alignmentRun) return;
+          release();
+          complete(alignment);
+        };
+        worker.onmessage = ({ data }: MessageEvent<SingingAlignment | null>) => receive(data);
+        worker.onerror = () => receive(null);
+        worker.onmessageerror = () => receive(null);
+        try {
+          worker.postMessage([lines, frames, captureLatency]);
+        } catch {
+          receive(null);
+        }
       },
       onError: reason => { releaseUpdate(); discard(); setDrone(false); setError(reason); setState({ phase: 'idle' }); },
     }, accompaniment, mix, captureLatency, preview?.context);
     run.current = {
-      stop: () => { cancelAnimationFrame(paint); capture.stop(); releaseUpdate(); },
+      stop: () => { cancelAnimationFrame(paint); capture.stop(); analysis?.terminate(); releaseUpdate(); },
       setMix: next => { capture.setMix(next); preview?.setVolume(next.tonic); },
     };
   };
@@ -264,12 +310,14 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     setAttemptReset(value => value + 1);
     setState({ phase: 'idle' });
   };
-  const pauseForAlignment = () => {
+  const stopReplay = () => {
     const audio = replay.current;
-    if (!audio || audio.paused) return;
+    if (!audio) return;
+    replayRequest.current++;
     audio.pause();
+    audioSession.release();
     setPlaying(false);
-    setReplayTime(audio.currentTime);
+    updateReplayPosition(audio);
   };
   const seek = useCallback((time: number) => {
     const audio = replay.current;
@@ -278,27 +326,34 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     setReplayTime(time);
   }, []);
   const cancelAlignment = () => {
-    pauseForAlignment();
     seek(beforeAlignment.current);
     setReplayTime(beforeAlignment.current);
     setLatencyDraft(null);
   };
-  const playFrom = useCallback((time?: number) => {
+  const playFrom = useCallback((clip?: Pick<MelodyMeasure, 'start' | 'end'>) => {
     const audio = replay.current;
-    if (!audio) return;
+    if (!audio || answer.status !== 'ready') return;
     setError(null);
-    if (time !== undefined) seek(time);
+    const source = clip ? `${answer.url}#t=${clip.start.toFixed(6)},${clip.end.toFixed(6)}` : answer.url;
+    replayClip.current = clip ?? null;
+    if (audio.src !== source) {
+      audio.src = source;
+      setReplayTime(clip?.start ?? 0);
+    } else if (clip) seek(clip.start);
     else if (audio.ended) seek(0);
     setFollowRun(value => value + 1);
+    const request = ++replayRequest.current;
+    setPlaying(true);
     const advice = audioSession.request();
     void audio.play().then(() => {
-      if (replay.current === audio && !audio.paused) showAudioHint(advice);
+      if (replayRequest.current === request && replay.current === audio && !audio.paused) showAudioHint(advice);
     }).catch((reason: unknown) => {
-      if (replay.current !== audio || reason instanceof DOMException && reason.name === 'AbortError') return;
-      if (audio.paused) audioSession.release();
+      if (replayRequest.current !== request || replay.current !== audio) return;
+      if (audio.paused) { audioSession.release(); setPlaying(false); }
+      if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError('audioFailure');
     });
-  }, [audioSession, seek, showAudioHint]);
+  }, [answer, audioSession, seek, showAudioHint]);
 
   const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result' ? replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
@@ -314,8 +369,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const visit = measure.visit;
     const bar = melody.measures.filter(candidate => candidate.bar === index).reduce<(typeof melody.measures)[number] | undefined>(
       (closest, candidate) => !closest || Math.abs(candidate.visit - visit) < Math.abs(closest.visit - visit) ? candidate : closest, undefined);
-    if (bar) playFrom(bar.start);
-  }, [measure.visit, melody, playFrom]);
+    if (!measuring && bar) playFrom(bar);
+  }, [measure.visit, measuring, melody, playFrom]);
   const selectNote = useCallback((hit: NotationNoteHit) => {
     if (measuring) return;
     if (state.phase === 'result') { playMeasure(hit.bar); return; }
@@ -341,7 +396,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const positioned = state.phase === 'count' && !cropped || state.phase === 'sing' || state.phase === 'result' && (playing || replayTime > 0);
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answer.status === 'ready'));
 
-  return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing}>
+  return <div className="challenge-run" data-phase={state.phase} data-adjusting={showAdjustment || undefined} data-replaying={playing || undefined}>
     <ChallengeNotation score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
@@ -388,10 +443,10 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t('sight.start')}</button>
     </div>}
 
-    {recording && <div className="challenge-controls challenge-transport">
+    {(recording || state.phase === 'align') && <div className="challenge-controls challenge-transport">
       <div className={state.phase === 'sing' ? 'visually-hidden' : 'challenge-stage'} role="status">
         {state.phase === 'count' ? t('sight.count', { count: state.count }) : state.phase === 'permission' ? t('sight.waitingMicrophone')
-          : inLeadIn ? t('sight.leadIn') : null}
+          : state.phase === 'align' ? t('preparing') : inLeadIn ? t('sight.leadIn') : null}
         {state.phase === 'count' && <div className="challenge-count" aria-hidden="true">
           {Array.from({ length: melody.beats }, (_, index) => <span key={index} data-passed={index <= melody.beats - state.count} />)}
         </div>}
@@ -401,19 +456,22 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </button>}
     </div>}
 
-    {state.phase === 'result' && corrected && <section className="challenge-controls challenge-result" aria-label={t('sight.review')}
+    {take && corrected && <section className="challenge-controls challenge-result" aria-label={t('sight.review')}
       onKeyDown={event => {
-        if (adjusting && event.key === 'Escape' && !event.defaultPrevented) cancelAlignment();
+        if (showAdjustment && event.key === 'Escape' && !event.defaultPrevented) cancelAlignment();
       }}>
       {answer.status === 'ready' && <audio ref={attachReplay} src={answer.url} preload="auto"
-        onLoadedMetadata={event => { if (replayTime > 0) event.currentTarget.currentTime = replayTime; }}
+        onLoadedMetadata={event => {
+          const start = replayClip.current?.start ?? replayTime;
+          if (start > 0) event.currentTarget.currentTime = start;
+        }}
         onPlay={() => setPlaying(true)} onPause={event => {
           if (!event.currentTarget.paused) return;
-          audioSession.release(); setPlaying(false); setReplayTime(event.currentTarget.currentTime);
+          audioSession.release(); setPlaying(false); updateReplayPosition(event.currentTarget);
         }}
-        onTimeUpdate={event => setReplayTime(event.currentTarget.currentTime)}
+        onTimeUpdate={event => updateReplayPosition(event.currentTarget)}
         onEnded={() => { audioSession.release(); setPlaying(false); }}
-        onError={() => { audioSession.release(); setError('audioFailure'); }} />}
+        onError={() => { audioSession.release(); setPlaying(false); setError('audioFailure'); }} />}
       <div className="practice-review-panel challenge-result-dock">
         <div className="practice-review-summary">
           <div className="challenge-score">
@@ -422,41 +480,39 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
             {corrected.score.total > 0 && !corrected.score.perfect && <span>{t('sight.matchedNotes', { matched: corrected.score.matched, total: corrected.score.total })}</span>}
           </div>
           {!adjusting && <button ref={latencyTrigger} className="practice-delay-trigger challenge-latency-trigger" type="button"
-            aria-labelledby={`${latencyStatus}-label`} aria-describedby={mix.latency ? latencyStatus : undefined}
+            aria-labelledby={`${latencyStatus}-label`} aria-describedby={take.latency || take.autoDelay === 0 ? latencyStatus : undefined}
             onClick={() => {
               beforeAlignment.current = replay.current?.currentTime ?? replayTime;
-              setLatencyDraft(mix.latency);
+              setLatencyDraft(take.latency);
             }}><SlidersHorizontal size={15} aria-hidden="true" /><span>
               <span id={`${latencyStatus}-label`}>{t('sight.latency.problem')}</span>
-              {mix.latency !== 0 && <small id={latencyStatus} className="practice-delay-status">
-                {t(mix.latency > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(mix.latency) })}
+              {(take.latency !== 0 || take.autoDelay === 0) && <small id={latencyStatus} className="practice-delay-status">
+                {take.autoDelay === take.latency ? t('rhythm.autoAligned') :
+                  t(take.latency > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(take.latency) })}
               </small>}
             </span></button>}
         </div>
-        {adjusting && <div className="challenge-result-adjustment" role="group" aria-labelledby={latencyTitle}>
+        {showAdjustment && <div className="challenge-result-adjustment" role="group" aria-labelledby={latencyTitle}>
           <div className="challenge-latency-heading">
             <h2 id={latencyTitle} tabIndex={-1} ref={latencyHeading}>{t('sight.latency.adjust')}</h2>
             <button type="button" className="icon-button" aria-label={t('cancel')} onClick={cancelAlignment}><X size={18} aria-hidden="true" /></button>
           </div>
-          <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} replaying={playing} onMeasure={onMeasure} onChange={value => {
-            pauseForAlignment();
-            setLatencyDraft(value);
-          }} />
+          <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={setLatencyDraft} />
         </div>}
         <div className="practice-review-actions">
-          <PracticeReviewPlay ref={replayControl} playing={playing} secondary={adjusting} disabled={measuring || answer.status === 'preparing'}
+          <PracticeReviewPlay playing={playing} secondary={showAdjustment} disabled={measuring || answer.status === 'preparing'}
             preparing={answer.status === 'preparing'} onClick={() => {
             if (answer.status === 'failed') retryAnswer();
-            else if (playing) replay.current?.pause();
+            else if (playing) stopReplay();
             else playFrom();
           }} />
-          {adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
-            onLatency(latency);
+          {!playing && (adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
+            setState({ ...take, latency, review: corrected });
             setLatencyDraft(null);
           }}>{t('sight.latency.done')}</button>
             : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>
               <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-            </button>}
+            </button>)}
         </div>
       </div>
     </section>}

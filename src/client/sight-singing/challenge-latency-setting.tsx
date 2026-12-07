@@ -1,24 +1,27 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { useEffect, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
-import { LatencyStepper } from '../playback/practice-delay-controls';
+import { LatencyStepper, PracticeDelayModeSelect, type PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeDisclosure, PracticeHelp } from '../playback/practice-setting';
 import { measureRecordingLatency } from './challenge-audio';
 import { recordingLatency, recordingMarginMs } from './recording-latency';
 
-export function ChallengeLatencySetting({ value, onChange, audioBusy, onMeasure }: {
-  value: number; onChange: (value: number) => void; audioBusy: boolean;
+export function ChallengeLatencySetting({ value, mode, onMode, onChange, audioBusy, onMeasure }: {
+  value: number; mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; onChange: (value: number) => void; audioBusy: boolean;
   onMeasure: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
-  const summary = t('sight.latency.value', { ms: value });
-  return <div className="challenge-latency-setting"><PracticeDisclosure title={t('sight.latency.title')} summary={summary}>
+  const title = t('sight.latency.title');
+  const summary = mode === 'auto' ? t('rhythm.delayAuto') : t('sight.latency.value', { ms: value });
+  return <div className="challenge-latency-setting"><PracticeDisclosure title={title} summary={summary}>
+    <PracticeDelayModeSelect label={title} mode={mode} onChange={onMode} disabled={audioBusy} />
+    {mode === 'auto' && <small>{t('sight.latency.autoHelp')}</small>}
     <LatencyControls value={value} onChange={onChange} audioBusy={audioBusy} onMeasure={onMeasure} />
   </PracticeDisclosure></div>;
 }
 
-export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDirection, replaying }: {
-  value: number; onChange: (value: number) => void; audioBusy: boolean; onMeasure: (busy: boolean) => void; showDirection?: boolean; replaying?: boolean;
+export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDirection }: {
+  value: number; onChange: (value: number) => void; audioBusy: boolean; onMeasure: (busy: boolean) => void; showDirection?: boolean;
 }) {
   const t = useMessages('practice');
   const [status, setStatus] = useState<'idle' | 'measuring' | 'failed'>('idle');
@@ -61,13 +64,14 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   const direction = value === 0 ? t('sight.latency.zero')
     : t(value > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(value) });
   return <div className="challenge-latency-controls" data-show-direction={showDirection || undefined}>
-    <LatencyStepper value={value} onChange={set} min={-recordingMarginMs} max={recordingMarginMs} label={title} direction={direction}
-      disabled={measuring || replaying} showDirection={showDirection} />
+    <LatencyStepper value={showDirection ? -value : value} onChange={next => set(showDirection ? -next : next)}
+      min={-recordingMarginMs} max={recordingMarginMs} label={title} direction={direction}
+      disabled={audioBusy || measuring} showDirection={showDirection} />
     <div className="challenge-latency-actions">
       <button type="button" className="secondary-button" disabled={audioBusy || measuring} onClick={() => void measure()}>
         {t(measuring ? 'sight.latency.measuring' : 'sight.latency.measure')}</button>
-      <PracticeHelp title={title}>{t('sight.latency.help')}</PracticeHelp>
-      <button type="button" className="secondary-button challenge-latency-reset" disabled={measuring || replaying || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
+      <PracticeHelp title={title}>{t(showDirection ? 'sight.latency.shiftHelp' : 'sight.latency.help')}</PracticeHelp>
+      <button type="button" className="secondary-button challenge-latency-reset" disabled={audioBusy || measuring || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
     </div>
     {status === 'failed' && <small role="status">{t('sight.latency.failed')}</small>}
   </div>;

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { rhythmLatencyLimit } from '../../shared/rhythm-results';
 import { numericPracticeDelay } from '../sight-singing/recording-latency';
-
-export type RhythmDelayMode = 'auto' | 'fixed';
+import type { PracticeDelayMode } from '../playback/practice-delay-controls';
 
 export function useRhythmLatency(userId: string) {
   const key = `same-page:rhythm-latency:v1:${userId}`;
@@ -11,7 +10,7 @@ export function useRhythmLatency(userId: string) {
     try { return numericPracticeDelay(Number(localStorage.getItem(key)), rhythmLatencyLimit); }
     catch { return 0; }
   });
-  const [mode, setMode] = useState<RhythmDelayMode>(() => {
+  const [mode, setMode] = useState<PracticeDelayMode>(() => {
     try { return localStorage.getItem(modeKey) === 'fixed' ? 'fixed' : 'auto'; }
     catch { return 'auto'; }
   });
@@ -22,7 +21,7 @@ export function useRhythmLatency(userId: string) {
       setValue(saved);
       try { localStorage.setItem(key, String(saved)); } catch { /* Practice still works without storage. */ }
     },
-    setMode(next: RhythmDelayMode) {
+    setMode(next: PracticeDelayMode) {
       setMode(next);
       try { localStorage.setItem(modeKey, next); } catch { /* Practice still works without storage. */ }
     },
