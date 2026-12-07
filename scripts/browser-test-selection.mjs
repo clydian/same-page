@@ -28,16 +28,15 @@ export function selectBrowserTests({ suite, group = "all", shard = "1/1", entrie
   return files;
 }
 
-// Rounded CI file costs (seconds), refreshed for the heavy core files from
-// run 43882380232. Core smoke is sharded to retain six-minute deadlines;
-// filename round-robin and unmeasured default costs can overload one shard.
+// Rounded CI file costs (seconds) keep the core shards within six minutes.
+// Connections and preview notes reflect runs 47796425028 and 47796649628.
 const smokeCosts = {
   "access-smoke": 25,
   "admin-workbench": 35,
   "annotations-smoke": 20,
   "attachment-revision-cors": 65,
   "attachments-smoke": 40,
-  "connections": 70,
+  "connections": 100,
   "connection-sampling": 50,
   "diagnostic-reports": 20,
   "file-touch-links": 40,
@@ -68,7 +67,7 @@ const smokeCosts = {
   "practice-rhythm": 50,
   "practice-score-entry": 30,
   "practice-unified-controls": 30,
-  "preview-notes-smoke": 75,
+  "preview-notes-smoke": 50,
   "resilient-update": 130,
   "storage-smoke": 15
 };
