@@ -75,7 +75,6 @@
 
 @media (max-width: 36rem) {
   .pricing-label-column { width: 32%; }
-  .pricing-table th[scope="row"] { text-wrap: balance; }
 }
 
 .pricing-comparison .pricing-usage-note {
