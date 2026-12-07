@@ -1343,11 +1343,18 @@ h1 {
   text-decoration: none;
 }
 
-.file-row__open:hover .file-row__name,
 .file-row__open:focus-visible .file-row__name {
   color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+
+@media (hover: hover) {
+  .file-row__open:hover .file-row__name {
+    color: var(--brand);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .file-type-icon {
