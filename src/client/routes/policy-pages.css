@@ -73,6 +73,11 @@
 .pricing-table .pricing-free-usage { font-size: .94em; font-weight: 650; }
 .pricing-check { display: block; margin-inline: auto; color: var(--brand); }
 
+@media (max-width: 36rem) {
+  .pricing-label-column { width: 32%; }
+  .pricing-table th[scope="row"] { text-wrap: balance; }
+}
+
 .pricing-comparison .pricing-usage-note {
   margin: 0;
   padding: .65rem clamp(.75rem, 2.2vw, 1.25rem);
