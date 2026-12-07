@@ -123,10 +123,10 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   };
   await enter();
   const run = page.locator('.rhythm-run'), headline = run.locator('.rhythm-result-heading');
-  const adjust = run.getByRole('button', { name: 'Notice a delay?', exact: true });
-  const shift = run.getByRole('slider', { name: 'Adjust delay' });
+  const adjust = run.getByRole('button', { name: 'Adjust replay alignment', exact: true });
+  const shift = run.getByRole('slider', { name: 'Adjust replay alignment' });
   const moveLater = run.getByRole('button', { name: 'Later', exact: true });
-  const done = run.getByRole('button', { name: 'Done', exact: true });
+  const closeAdjustment = run.getByRole('button', { name: 'Close adjustment', exact: true });
   const retry = run.getByRole('button', { name: 'Try again', exact: true });
   const auto = run.getByText('Aligned automatically', { exact: true });
   const settings = page.getByRole('dialog', { name: 'Practice settings' });
@@ -155,16 +155,21 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await page.keyboard.press('Escape');
   await doTake();
   await expect(auto).toBeVisible();
+  await expect(closeAdjustment).toHaveCount(0);
   await expect(headline).toContainText('8 of 8 on time');
   assert.equal(await thirdTapTime(), 500);
   await expect.poll(() => writes.length).toBe(1);
   assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
+  await expect(page.getByRole('status').filter({ hasText: 'Score submitted automatically.' })).toBeVisible();
 
   await adjust.click();
   await expect(shift).toHaveValue('-60');
   await moveLater.click();
   await expect(shift).toHaveValue('-50');
   assert.equal(await thirdTapTime(), 510);
+  await expect(headline).toContainText('100.00 points');
+  await expect(headline).toContainText('8 of 8 on time');
+  await expect(headline.getByRole('button', { name: 'Perfect score' })).toBeVisible();
   await run.getByRole('button', { name: 'Replay', exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.rhythmAudio.runs.at(-1).length)).toBeGreaterThan(2);
   const sounds = await page.evaluate(() => window.rhythmAudio.runs.at(-1));
@@ -175,7 +180,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await run.getByRole('button', { name: 'Restore auto alignment' }).click();
   await expect(shift).toHaveValue('-60');
   assert.equal(await thirdTapTime(), 500);
-  await done.click();
+  await closeAdjustment.click();
   await page.getByRole('button', { name: 'Best scores', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Best scores' }).locator('[data-own=true]')).toContainText('100');
   await page.keyboard.press('Escape');
@@ -197,12 +202,13 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(auto).toHaveCount(0);
   await expect(headline).toContainText('0 of 8 on time');
   assert.equal(await thirdTapTime(), 560);
+  await expect(page.getByRole('status').filter({ hasText: 'Score submitted automatically.' })).toBeVisible();
   await expect.poll(() => writes.length).toBe(2);
   assert.equal(writes[1].delay, 80);
   await adjust.click();
   await moveLater.click();
   assert.equal(await thirdTapTime(), 570);
-  await done.click();
+  await closeAdjustment.click();
   await retry.click();
 
   await openSettings();
@@ -223,5 +229,13 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(headline).toContainText('8 of 8 on time');
   await adjust.click();
   await expect(shift).toHaveValue('80');
+  await expect(page.getByRole('status').filter({ hasText: 'Ranking requires original speed' })).toBeVisible();
+  assert.equal(writes.length, 3);
+
+  await closeAdjustment.click();
+  await retry.click();
+  await run.getByRole('button', { name: 'Increase speed' }).click();
+  await doTake([]);
+  await expect(page.getByRole('status').filter({ hasText: 'This take scored 0' })).toBeVisible();
   assert.equal(writes.length, 3);
 });
