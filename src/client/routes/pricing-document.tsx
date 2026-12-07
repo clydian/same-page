@@ -38,32 +38,48 @@ export function PricingDocument() {
   const { market, region, selectRegion } = usePricingMarket();
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const priceFor = (plan: string, annualCny: number) => {
-    if (!market) return <span aria-hidden="true">—</span>;
+    if (!market) return;
     if (plan === "free") return formatPrice({ currency: go.currency, amount: "0" }, locale);
     if (plan === "go") return formatPrice(go, locale);
     if (market === "china") return formatPrice({ currency: "CNY", amount: String(annualCny * 100) }, locale);
-    return <><span aria-hidden="true">—</span><span className="visually-hidden">{t("pricing.unpublishedPrice")}</span></>;
   };
+  const pricePlaceholder = <><span aria-hidden="true">—</span>{market && <span className="visually-hidden">{t("pricing.unpublishedPrice")}</span>}</>;
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
-    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
+    { id: "free", name: "Free", annualCny: 0, storage: megabytes(storageMb), members, scores: count(scores) },
     ...comparisonPaidPlans.map(({ id, name, annualCny, storageGb, members }) => ({
-      id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }),
-      members: count(members), scores: t("pricing.scoresWithinStorage"),
+      id, name, annualCny, storage: t("pricing.gigabytes", { amount: storageGb }), members,
+      scores: t("pricing.scoresWithinStorage"),
     })),
-  ];
+  ].map(plan => ({ ...plan, price: priceFor(plan.id, plan.annualCny) }));
 
   return <main className="privacy-document policy-document pricing-document">
-    <header className="pricing-intro">
-      <h2 id="plan-comparison">{t("pricing.heading")}</h2>
+    <ul className="pricing-plans" aria-label={t("pricing.plan")} role="list">
+      {plans.map(plan => <li key={plan.id}>
+        <h2 className="pricing-plan-title">
+          <span translate="no">{plan.name}</span>
+          {plan.id === "plus" && <span id="pricing-plus-preview" className="pricing-plan-preview">{t("pricing.previewOnly")}</span>}
+        </h2>
+        <p className="pricing-plan-price">
+          <span className="pricing-plan-amount">{plan.id === "free" ? t("pricing.freePrice") : plan.price ?? pricePlaceholder}</span>
+          {plan.id !== "free" && plan.price && <span className="pricing-plan-period">{t("pricing.perYear")}</span>}
+        </p>
+        <p className="pricing-plan-limits">
+          <span>{plan.storage}</span>
+          <span>{t("pricing.memberCount", { members: plan.members })}</span>
+        </p>
+      </li>)}
+    </ul>
+    <div className="pricing-quote">
       <p>{t("pricing.billing")}</p>
-      <p id="pricing-status"><strong>{t("pricing.status")}</strong></p>
-    </header>
+      <PricingRegionPicker region={region} selectRegion={selectRegion} quote={{ market }} />
+    </div>
 
+    <h2 id="plan-comparison" className="pricing-comparison-heading">{t("pricing.heading")}</h2>
     <div className="pricing-comparison">
-      <table aria-labelledby="plan-comparison" aria-describedby="pricing-status pricing-usage-note" className="pricing-table">
+      <table aria-labelledby="plan-comparison" aria-describedby="pricing-plus-preview pricing-usage-note" className="pricing-table">
         <colgroup>
           <col className="pricing-label-column" />
           <col span={plans.length} />
@@ -77,19 +93,16 @@ export function PricingDocument() {
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <th scope="rowgroup" className="pricing-group-title">{t("pricing.capacity")}</th>
-            <td colSpan={plans.length} className="pricing-region-cell">
-              <PricingRegionPicker region={region} selectRegion={selectRegion} />
-            </td>
-          </tr>
-          <tr className="pricing-annual-price">
+          <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t("pricing.capacity")}</th></tr>
+          <tr className="pricing-key-row">
             <th scope="row">{t("pricing.annualPrice")}</th>
-            {plans.map(plan => <td key={plan.id}>{priceFor(plan.id, plan.annualCny)}</td>)}
+            {plans.map(plan => <td key={plan.id}>{plan.price ?? pricePlaceholder}</td>)}
           </tr>
-          {(["storage", "members", "scores"] as const).map(row => <tr key={row}>
+          {(["storage", "members", "scores"] as const).map(row => <tr key={row} className="pricing-key-row">
             <th scope="row">{t(`pricing.${row}`)}</th>
-            {plans.map(plan => <td key={plan.name} className={row === "scores" ? "pricing-score-count" : undefined}>{plan[row]}</td>)}
+            {plans.map(plan => <td key={plan.name} className={row === "scores" ? "pricing-score-count" : undefined}>
+              {row === "members" ? count(plan.members) : plan[row]}
+            </td>)}
           </tr>)}
           <tr>
             <th scope="row">{t("pricing.pdfLimit")}</th>

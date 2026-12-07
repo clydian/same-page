@@ -6,6 +6,14 @@ import { createVisualFixtureSession } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
 
 async function verifyPlans(page, english) {
+  const summary = page.getByRole("list", { name: english ? "Plan" : "方案" });
+  await expect(summary.getByRole("heading", { name: english ? /Plus.*Preview only/ : /Plus.*仅预览/ })).toBeVisible();
+  await expect(summary.locator(".pricing-plan-amount")).toHaveText(english
+    ? ["Free", /^USD\s*19$/, "—No published price for this region"]
+    : ["免费", "¥99", "¥399"]);
+  const region = page.getByRole("combobox", { name: english ? "Pricing region" : "报价地区" });
+  await expect(region).toHaveValue("auto");
+  await expect(region).toHaveAccessibleDescription(english ? "Other regions reference prices" : "中国大陆参考价");
   const table = page.getByRole("table", { name: english ? "Compare Drive plans" : "比较云盘方案" });
   await expect(table.getByRole("columnheader")).toHaveText([
     english ? "Plan" : "方案", "Free", "Go", "Plus",
@@ -13,7 +21,6 @@ async function verifyPlans(page, english) {
   await expect(table.locator('th[scope="rowgroup"]')).toHaveText(english
     ? ["Drive limits", "Reading and collaboration", "Practice tools"]
     : ["云盘规格", "读谱与协作", "练习工具"]);
-  await expect(table.getByRole("combobox", { name: english ? "Pricing region" : "报价地区" })).toHaveValue("auto");
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices).toHaveText(english
@@ -38,12 +45,9 @@ async function verifyPlans(page, english) {
   await expect(table).toHaveAccessibleDescription(english
     ? /how often you can write notes, play or practice.*permission to edit the layer.*access to a MusicXML practice score.*for drive members/
     : /目前没有使用次数限制.*图层编辑权限.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
-  await expect(page.locator("#pricing-status")).toHaveText(english
-    ? "Go is available for purchase when shown in your drive. Plus is a preview and is not yet available to buy."
-    : "Go 的购买入口以云盘内显示为准。Plus 仅供预览，尚未开放购买。");
   await expect(page.getByText(english
-    ? /one payment covers a year.*Paddle.*billing address.*taxes are additional/i
-    : /一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
+    ? /one payment covers a year.*shown in your drive.*Paddle.*billing address.*taxes are additional/i
+    : /一次付费使用一年.*购买入口以云盘内显示为准.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

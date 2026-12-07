@@ -11,13 +11,78 @@
   padding-top: clamp(1.5rem, 4.5vw, 3.5rem);
 }
 
-.pricing-intro h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
-.pricing-intro p { margin: .45rem 0 0; line-height: 1.5; }
-.pricing-intro p + p { margin-top: .6rem; font-size: .9rem; }
+.pricing-document .pricing-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: .45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pricing-plans li {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  align-items: start;
+  padding-inline: clamp(.6rem, 2vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.pricing-plans li:first-child { padding-inline-start: 0; }
+.pricing-plans li:last-child { padding-inline-end: 0; }
+.pricing-document .pricing-plans li + li { margin: 0; border-inline-start: 1px solid var(--line); }
+.pricing-document .pricing-plan-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .5rem;
+  font-size: clamp(1.075rem, 2.5vw, 1.5rem);
+  line-height: 1.2;
+}
+.pricing-plan-preview { color: var(--muted); font-size: .72rem; font-weight: 550; letter-spacing: normal; }
+.pricing-plan-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .2rem .35rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.pricing-plan-amount {
+  color: var(--ink);
+  font-size: clamp(1.175rem, 5vw, 2.125rem);
+  font-weight: 720;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.pricing-plan-title:has(.pricing-plan-preview) + .pricing-plan-price .pricing-plan-amount { color: var(--muted); }
+.pricing-plan-period { font-size: .78rem; line-height: 1.25; }
+.pricing-document .pricing-plan-limits {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: .75rem;
+  margin: .15rem 0 0;
+  font-size: clamp(.82rem, 2vw, .97rem);
+  line-height: 1.4;
+}
+.pricing-quote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin-top: 1rem;
+  padding-top: .35rem;
+  border-top: 1px solid var(--line);
+}
+.pricing-document .pricing-quote p { flex: 1 1 25rem; margin: 0; font-size: .84rem; line-height: 1.5; }
+.pricing-quote .pricing-region-picker { margin-inline-start: auto; }
+.pricing-document .pricing-comparison-heading {
+  margin-top: clamp(1.25rem, 3.75vw, 2.75rem);
+  font-size: clamp(1.15rem, 2.25vw, 1.55rem);
+}
 
 .pricing-comparison {
   --pricing-gutter: clamp(.625rem, 1.5vw, 1rem);
-  margin-top: 1.25rem;
+  margin-top: .75rem;
   border: 1px solid var(--line);
   border-radius: .85rem;
   background: var(--surface);
@@ -40,40 +105,24 @@
   overflow-wrap: anywhere;
 }
 .pricing-table th:first-child { padding-inline-start: var(--pricing-gutter); text-align: start; }
-.pricing-table thead th { background: var(--canvas); }
-.pricing-table thead th:first-child { border-start-start-radius: .85rem; color: var(--muted); }
-.pricing-table thead th:last-child { border-start-end-radius: .85rem; }
-.pricing-table tr > :nth-child(2):not([colspan]) { background: color-mix(in srgb, var(--brand-soft) 62%, var(--surface)); }
-.pricing-table tbody :is(th, td) { border-top: 1px solid var(--line); }
+.pricing-table thead th { border-bottom: 1px solid var(--line); }
+.pricing-table thead th:first-child { color: var(--muted); }
 .pricing-table tbody th { font-weight: 550; }
 .pricing-table .pricing-group-title {
-  padding-block: .4rem;
-  background: var(--canvas);
+  padding-block: .75rem .25rem;
   color: var(--muted);
   font-size: .9em;
   font-weight: 700;
 }
+.pricing-table tbody + tbody .pricing-group-title { border-top: 1px solid var(--line); }
 .pricing-plan-name { font-size: clamp(1rem, 2.65vw, 1.3rem); font-weight: 720; color: var(--ink); }
-.pricing-table .pricing-region-cell {
-  padding: .25rem var(--pricing-gutter) .25rem .25rem;
-  background: var(--canvas);
-}
-.pricing-region-cell .pricing-region-picker {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: end;
-  align-items: center;
-  gap: 0 .5rem;
-  color: var(--muted);
-  font-size: .875rem;
-  text-align: end;
-}
-.pricing-annual-price td { font-size: 1.13em; font-weight: 700; }
+.pricing-key-row td { font-weight: 650; }
 .pricing-table :is(.pricing-score-count, .pricing-free-usage) { text-wrap: balance; }
 .pricing-table .pricing-free-usage { font-size: .94em; font-weight: 650; }
 .pricing-check { display: block; margin-inline: auto; color: var(--brand); }
 
 @media (max-width: 36rem) {
+  .pricing-document .pricing-plan-limits { display: grid; gap: .15rem; }
   .pricing-label-column { width: 32%; }
 }
 
