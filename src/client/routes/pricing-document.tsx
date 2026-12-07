@@ -7,6 +7,7 @@ import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { createDriveHref, loginHref } from "../auth/login-return";
 import { formatPrice } from "../drives/format-price";
+import { PricingRegionPicker } from "../drives/pricing-region-picker";
 import { usePricingMarket } from "../drives/use-pricing-market";
 
 const comparisonPaidPlans = [
@@ -34,7 +35,7 @@ export function PricingDocument() {
   const common = useMessages("common");
   const { locale } = useAppLocale();
   const { authenticatedUserId } = useApplicationIdentity();
-  const market = usePricingMarket();
+  const { market, region, selectRegion } = usePricingMarket();
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const priceFor = (plan: string, annualCny: number) => {
     if (!market) return <span aria-hidden="true">—</span>;
@@ -59,6 +60,7 @@ export function PricingDocument() {
       <h2 id="plan-comparison">{t("pricing.heading")}</h2>
       <p>{t("pricing.billing")}</p>
       <p id="pricing-status"><strong>{t("pricing.status")}</strong></p>
+      <PricingRegionPicker region={region} selectRegion={selectRegion} />
     </header>
 
     <div className="pricing-comparison">

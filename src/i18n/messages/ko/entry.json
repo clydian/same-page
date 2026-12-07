@@ -63,6 +63,12 @@
     "rules": "이용 및 정리 규칙"
   },
   "pricing": {
+    "region": "가격 적용 지역",
+    "regions": {
+      "auto": "자동",
+      "china": "중국 본토",
+      "international": "그 외 지역"
+    },
     "heading": "드라이브 요금제 비교",
     "billing": "Go는 드라이브별로 1년씩 구매합니다. 세금은 별도입니다. 결제 시 총액을 확인하세요.",
     "unpublishedPrice": "이 지역에 공개된 가격 없음",

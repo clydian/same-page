@@ -63,6 +63,12 @@
     "rules": "Reglas de uso y eliminación"
   },
   "pricing": {
+    "region": "Región de precios",
+    "regions": {
+      "auto": "Automática",
+      "china": "China continental",
+      "international": "Otras regiones"
+    },
     "heading": "Compara los planes de unidad",
     "billing": "Go se compra por unidad, por un año a la vez. Los impuestos se agregan al finalizar la compra.",
     "unpublishedPrice": "Sin precio publicado para esta región",

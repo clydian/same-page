@@ -63,6 +63,12 @@
     "rules": "使用与清理规则"
   },
   "pricing": {
+    "region": "报价地区",
+    "regions": {
+      "auto": "自动",
+      "china": "中国大陆",
+      "international": "其他地区"
+    },
     "heading": "比较云盘方案",
     "billing": "Go 按云盘购买，一次付费使用一年。税费另计，结账时核对应付金额。",
     "unpublishedPrice": "该地区暂无公布价格",

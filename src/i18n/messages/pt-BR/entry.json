@@ -63,6 +63,12 @@
     "rules": "Regras de uso e remoção"
   },
   "pricing": {
+    "region": "Região de preços",
+    "regions": {
+      "auto": "Automática",
+      "china": "China continental",
+      "international": "Outras regiões"
+    },
     "heading": "Compare os planos de drive",
     "billing": "O Go é comprado por unidade, por um ano de cada vez. Impostos são adicionados no checkout. Confira o total antes de pagar.",
     "unpublishedPrice": "Sem preço publicado para esta região",

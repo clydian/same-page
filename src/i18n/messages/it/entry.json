@@ -63,6 +63,12 @@
     "rules": "Regole d’uso e rimozione"
   },
   "pricing": {
+    "region": "Regione dei prezzi",
+    "regions": {
+      "auto": "Automatica",
+      "china": "Cina continentale",
+      "international": "Altre regioni"
+    },
     "heading": "Confronta i piani dei drive",
     "billing": "Go si acquista per singolo spazio, un anno alla volta. Le imposte sono escluse. Verifica il totale al pagamento.",
     "unpublishedPrice": "Nessun prezzo pubblicato per questa regione",
