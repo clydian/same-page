@@ -16,7 +16,7 @@ import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity
 import { readAvailableOfflineSession } from '../auth/offline-session';
 import { loginHref } from '../auth/login-return';
 import { FloatingAddButton } from '../components/floating-add-button';
-import { LoadingStatus } from '../components/loading-status';
+import { LoadingStatus, PendingText } from '../components/loading-status';
 import { TaskHeader } from '../components/task-header';
 import { useNetworkStatus } from '../platform/use-network-status';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
@@ -829,6 +829,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const badUpload = invalidUpload || loaded.invalidUpload;
   const retryUpload = source?.kind === 'upload' && loaded.failed && !badUpload;
   const readingSource = status === 'loading' || Boolean(source && !loaded.failed && !loaded.document);
+  const openingMessage = t(loaded.download ? 'downloadingScore' : 'sight.loading');
+  const downloadPercent = loaded.download?.percent;
   const preview = readingSource || Boolean(loaded.document?.visits.length);
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
@@ -929,7 +931,15 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
           </div>
         </div>
       </form>}
-      {!editing && readingSource && <LoadingStatus>{t('sight.loading')}</LoadingStatus>}
+      {!editing && readingSource && <div className="challenge-source-loading">
+        <LoadingStatus>{openingMessage}</LoadingStatus>
+        {source?.kind === 'cloud' && <PendingText>
+          <progress aria-label={openingMessage} max={100} value={downloadPercent} />
+          {downloadPercent !== undefined && <span aria-hidden="true">
+            {new Intl.NumberFormat(locale, { style: 'percent' }).format(downloadPercent / 100)}
+          </span>}
+        </PendingText>}
+      </div>}
       {(status === 'error' || status === 'unavailable') && <div>
         <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>
         <button type="button" className="secondary-button" disabled={!online} onClick={canReadCloud ? attachments.retry : retryConnection}>{t('sight.tryLoad')}</button>

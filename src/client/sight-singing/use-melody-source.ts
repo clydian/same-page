@@ -28,7 +28,9 @@ export type MelodySource =
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
 type LoadFailure = 'unavailable' | 'invalid-upload';
-type Loaded = { key: string; attempt: number } & ({ document: MelodyScore; bytes: Uint8Array<ArrayBuffer>; name: string } | { error: LoadFailure });
+type SourceState = { key: string; attempt: number } & (
+  { document: MelodyScore; bytes: Uint8Array<ArrayBuffer>; name: string } | { error: LoadFailure } | { phase: 'download'; percent?: number }
+);
 type SourceRead = { bytes: Uint8Array; name: string; library?: Awaited<ReturnType<typeof resolveMusicXmlSource>>; save?: (bytes: Uint8Array<ArrayBuffer>, task: AbortSignal) => Promise<void> };
 const attachmentChanged = (error: unknown) => error instanceof PracticeOpeningError && error.code === 'attachmentUpdated';
 
@@ -52,10 +54,11 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
 }) {
   const key = sourceKey(source);
   const currentSource = useEffectEvent(() => source);
-  const [loaded, setLoaded] = useState<Loaded>();
+  const [state, setState] = useState<SourceState>();
   const [attempt, setAttempt] = useState(0);
-  if (loaded && loaded.key !== key) setLoaded(undefined);
-  const current = loaded?.key === key && loaded.attempt === attempt && 'document' in loaded ? loaded : null;
+  if (state && state.key !== key) setState(undefined);
+  const active = state?.key === key && state.attempt === attempt ? state : undefined;
+  const current = active && 'document' in active ? active : null;
   const waitingForConnection = !current && !canReadCloud && source?.kind === 'library' && navigator.onLine;
   const cloudAvailable = useEffectEvent(() => canReadCloud);
   const memberDenied = useEffectEvent(handlers.onMemberDenied);
@@ -66,7 +69,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
   const verifyLibrary = useRef<() => void>(undefined);
   const verifyOnReconnect = useEffectEvent(() => { if (canReadCloud && current) verifyLibrary.current?.(); });
   const retryCloudOnReconnect = useEffectEvent(() => {
-    if (canReadCloud && source?.kind === 'cloud' && loaded?.key === key && 'error' in loaded) retry();
+    if (canReadCloud && source?.kind === 'cloud' && active && 'error' in active) retry();
   });
   useEffect(() => {
     verifyOnReconnect();
@@ -82,7 +85,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
     const choirId = source.kind === 'library' ? source.playback.choirId : source.kind === 'cloud' ? source.scope.choirId : source.choirId;
     const lease = playback ? acquirePlaybackPreparation(playback) : null;
     const navigationCurrent = captureNavigationIdentity();
-    const revoke = () => { lifetime.abort(); setLoaded({ key, attempt, error: 'unavailable' }); };
+    const revoke = () => { lifetime.abort(); setState({ key, attempt, error: 'unavailable' }); };
     const unobserve = onDriveChange(change => { if (playback && change.driveId === choirId && change.dropAuthority) revoke(); });
     const verify = () => {
       if (!playback || !cloudAvailable() || document.visibilityState !== 'visible' || lifetime.signal.aborted) return;
@@ -122,10 +125,32 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
         signal.throwIfAborted();
         if (bytes && (cloudAvailable() || await offlinePlayerAssetsReady())) return { bytes, name: question.snapshot.name };
         if (!cloudAvailable()) throw new Error('question_source_unavailable');
+        const reportDownload = (percent?: number) => {
+          if (!signal.aborted) setState({ key, attempt, phase: 'download', percent });
+        };
+        reportDownload();
         const { response, body } = await diagnosticRead(`${publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`,
-          { signal, headers: { 'x-same-page-owner-user-id': scope.userId } }, (response, attempt) => readBody(response, attempt, undefined, loaded => {
-            if (loaded > SIGHT_SINGING_SCORE_MAX_BYTES) throw new Error('question_source_too_large');
-          }));
+          { signal, headers: { 'x-same-page-owner-user-id': scope.userId } }, async (response, readSignal) => {
+            const length = Number(response.headers.get('Content-Length'));
+            const encoding = response.headers.get('Content-Encoding');
+            // Fetch delivers decoded bytes. On a CORS fallback the encoding header may be hidden.
+            const known = response.type === 'basic' && (!encoding || encoding === 'identity') &&
+              Number.isSafeInteger(length) && length > 0 && length <= SIGHT_SINGING_SCORE_MAX_BYTES;
+            let lastPercent: number | undefined;
+            try {
+              return await readBody(response, readSignal, undefined, loaded => {
+                if (loaded > SIGHT_SINGING_SCORE_MAX_BYTES) throw new Error('question_source_too_large');
+                const percent = known && loaded <= length ? Math.floor(loaded / length * 100) : undefined;
+                if (percent === lastPercent) return;
+                lastPercent = percent;
+                reportDownload(percent);
+              });
+            } catch (error) {
+              // A backup entry starts a fresh body, so discard this attempt's percentage.
+              if (lastPercent !== undefined) reportDownload();
+              throw error;
+            }
+          });
         if (!response.ok) {
           if (response.status === 404 && !signal.aborted) questionMissing(question.id, lifetime.signal);
           throw new SettingsRequestError(response.status);
@@ -143,7 +168,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       const cached = library?.prepared;
       const prepared = cached && !('kind' in cached) ? cached : prepareMusicXmlForPlaybackBytes(bytes);
       const document = loadMelodyScore(prepared);
-      setLoaded({ key, attempt, document, bytes, name });
+      setState({ key, attempt, document, bytes, name });
       if (save) void prepareOfflinePlayerAssets(lifetime.signal).then(() => save(bytes, lifetime.signal))
         .then(() => { if (!lifetime.signal.aborted) copySaved(); }).catch(() => undefined);
       if (cached !== prepared) library?.retainPreparation?.(prepared);
@@ -152,7 +177,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       if (playback && navigationCurrent() && (isSettingsReadDenied(error) || attachmentChanged(error))) clearPlaybackPreparation(playback);
       if (source.kind === 'cloud' && isSightSingingMemberDenied(error)) memberDenied();
       const invalidUpload = source.kind === 'upload' && (error instanceof InvalidMusicXmlFileError || error instanceof MusicXmlError);
-      setLoaded({ key, attempt, error: invalidUpload ? 'invalid-upload' : 'unavailable' });
+      setState({ key, attempt, error: invalidUpload ? 'invalid-upload' : 'unavailable' });
       if (source.kind === 'upload' && !invalidUpload) uploadUnavailable();
     });
     return () => {
@@ -162,9 +187,10 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       window.removeEventListener('online', verify);
     };
   }, [key, attempt, waitingForConnection]);
-  const failure = loaded?.key === key && loaded.attempt === attempt && 'error' in loaded ? loaded.error : undefined;
+  const failure = active && 'error' in active ? active.error : undefined;
   return {
     document: current?.document ?? null, bytes: current?.bytes ?? null, name: current?.name ?? null,
     failed: waitingForConnection || Boolean(failure), invalidUpload: failure === 'invalid-upload', retry,
+    download: active && 'phase' in active ? active : null,
   };
 }
