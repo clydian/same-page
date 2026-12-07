@@ -21,6 +21,7 @@ async function hold(page, file, moveTo) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
     await expect(file).toHaveAttribute("data-touch-active", "");
     await expect(menu).toBeVisible();
+    await expect(file).not.toHaveAttribute("data-touch-active");
     assert.equal(await page.evaluate(() => getSelection().toString()), "");
     if (moveTo) {
       const end = await moveTo.boundingBox(); assert.ok(end);

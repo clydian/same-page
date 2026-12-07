@@ -47,6 +47,8 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
           const timer = window.setTimeout(() => {
             cancelHold.current?.();
             current.blocked = true;
+            // The open menu can receive the release instead of the file link.
+            target.current?.removeAttribute("data-touch-active");
             onLongPress();
           }, MAX_TAP_MS);
           cancelHold.current = () => {
