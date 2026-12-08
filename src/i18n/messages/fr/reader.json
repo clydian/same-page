@@ -442,8 +442,6 @@
   "viewOnly": "Visualisation uniquement",
   "viewReaderGuide": "Afficher les instructions",
   "visibleLayerCount": "{visible} calques visibles sur {total}",
-  "visibleOnlyToYou": "Visible uniquement par vous-même",
-  "visibleToDriveMembers": "Les membres du espace sont visibles",
   "workspaceOpenFailed": "L'espace de travail local ne peut pas être ouvert temporairement, veuillez réessayer ; le contenu enregistré sera toujours conservé.",
   "workspaceOpenTimeout": "L'ouverture de l'espace de travail local prend beaucoup de temps. Vous pouvez réessayer ou revenir au espace.",
   "zoomControls": "Contrôle du zoom",

@@ -200,7 +200,6 @@ it("keeps sharing private until the server confirms and preserves privacy after 
   fireEvent.click(sharing);
   await waitFor(() => expect(sharing).toBeDisabled());
   expect(sharing).not.toBeChecked();
-  expect(screen.getByText("仅自己可见")).toBeInTheDocument();
   await waitFor(() => expect(fetch).toHaveBeenCalledWith(`/api/choirs/drive/scores/score/personal-layers/${own.id}`, expect.objectContaining({ method: "PUT" })));
   respond(new Response(null, { status: 403 }));
   await waitFor(() => expect(sharing).not.toBeDisabled());
@@ -340,6 +339,7 @@ it("groups layers by ownership and keeps only frequent personal layer controls v
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
   expect(screen.getByRole("checkbox", { name: "显示 我的笔记" })).toBeChecked();
   expect(screen.getByRole("switch", { name: "分享 我的笔记" })).toBeInTheDocument();
+  expect(screen.queryByText(/^(仅自己可见|云盘成员可见)$/)).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox", { name: "显示 声部长的笔记" })).not.toBeInTheDocument();
   expect(screen.queryAllByRole("button", { name: /^(重命名|删除) / })).toHaveLength(0);
   expect(screen.getByRole("button", { name: "新建个人层" })).toBeEnabled();

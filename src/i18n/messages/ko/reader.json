@@ -442,8 +442,6 @@
   "viewOnly": "보기 전용",
   "viewReaderGuide": "지침 보기",
   "visibleLayerCount": "{total}개 중 {visible}개 표시",
-  "visibleOnlyToYou": "본인에게만 표시됩니다.",
-  "visibleToDriveMembers": "드라이브 구성원이 표시됩니다.",
   "workspaceOpenFailed": "로컬 작업공간을 일시적으로 열 수 없습니다. 다시 시도해 주세요. 저장된 콘텐츠는 계속 유지됩니다.",
   "workspaceOpenTimeout": "로컬 작업공간을 여는 데 시간이 오래 걸립니다. 다시 시도하거나 드라이브로 돌아갈 수 있습니다.",
   "zoomControls": "줌 제어",

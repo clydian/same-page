@@ -442,8 +442,6 @@
   "viewOnly": "僅可查看",
   "viewReaderGuide": "查看操作指引",
   "visibleLayerCount": "顯示 {visible} / {total}",
-  "visibleOnlyToYou": "僅自己可見",
-  "visibleToDriveMembers": "雲端盤成員可見",
   "workspaceOpenFailed": "本機工作區暫時無法開啟，請重試；已儲存的內容仍保留。",
   "workspaceOpenTimeout": "開啟本機工作區用時較長，可重試或返回雲端硬碟。",
   "zoomControls": "縮放控制",

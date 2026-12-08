@@ -42,7 +42,7 @@ export function PersonalLayerCard({ layer, canManage, localExperience, pending, 
     <div className="personal-layer-card__heading">
       <div className="personal-layer-identity" {...longPressProps}>
         <strong>{layer.name}</strong>
-        <p className="personal-layer-audience">{localExperience ? t("browserOnly") : layer.sharing ? t("visibleToDriveMembers") : t("visibleOnlyToYou")}</p>
+        {localExperience && <p className="personal-layer-audience">{t("browserOnly")}</p>}
       </div>
       {canManage && <DialogTrigger isOpen={action !== null} onOpenChange={open => {
         if (open) setAction("actions");

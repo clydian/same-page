@@ -442,8 +442,6 @@
   "viewOnly": "閲覧のみ",
   "viewReaderGuide": "閲覧ガイドを表示",
   "visibleLayerCount": "{total} 個中 {visible} 個を表示",
-  "visibleOnlyToYou": "自分だけに表示",
-  "visibleToDriveMembers": "ドライブのメンバーに公開",
   "workspaceOpenFailed": "端末の作業領域を開けませんでした。保存済みのデータは残っています。再試行してください。",
   "workspaceOpenTimeout": "端末の作業領域を開くのに時間がかかっています。再試行するか、ドライブに戻ってください。",
   "zoomControls": "拡大・縮小",

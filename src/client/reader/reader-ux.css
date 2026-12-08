@@ -341,7 +341,7 @@
 .personal-layer-list { border: 1px solid var(--reader-line); border-radius: 16px; background: var(--ui-surface); }
 .personal-layer-card { padding: 6px 12px 4px; }
 .personal-layer-card + .personal-layer-card { border-top: 1px solid var(--reader-line); }
-.personal-layer-card__heading { display: flex; align-items: start; justify-content: space-between; gap: 6px; }
+.personal-layer-card__heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .personal-layer-identity { flex: 1; min-width: 0; padding: 8px 2px 4px; overflow-wrap: anywhere; }
 .personal-layer-identity strong { font-size: 15px; font-weight: 650; }
 .personal-layer-card__controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 20px; }

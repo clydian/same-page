@@ -442,8 +442,6 @@
   "viewOnly": "Somente visualizar",
   "viewReaderGuide": "Ver instruções",
   "visibleLayerCount": "{visible} de {total} camadas visíveis",
-  "visibleOnlyToYou": "Visível apenas para você",
-  "visibleToDriveMembers": "Os membros do drive estão visíveis",
   "workspaceOpenFailed": "O espaço de trabalho local não pode ser aberto temporariamente. Tente novamente; o conteúdo salvo ainda será retido.",
   "workspaceOpenTimeout": "Demora muito para abrir o espaço de trabalho local. Você pode tentar novamente ou retornar ao drive.",
   "zoomControls": "Controle de zoom",

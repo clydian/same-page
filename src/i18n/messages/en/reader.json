@@ -442,8 +442,6 @@
   "viewOnly": "View only",
   "viewReaderGuide": "View reader guide",
   "visibleLayerCount": "Showing {visible} of {total}",
-  "visibleOnlyToYou": "Visible only to you",
-  "visibleToDriveMembers": "Visible to Drive members",
   "workspaceOpenFailed": "Could not open the local workspace. Your saved data is still on this device. Try again.",
   "workspaceOpenTimeout": "The local workspace is taking longer than expected. Try again or go back to Drive.",
   "zoomControls": "Zoom control",

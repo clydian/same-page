@@ -442,8 +442,6 @@
   "viewOnly": "Nur ansehen",
   "viewReaderGuide": "Anleitung ansehen",
   "visibleLayerCount": "{visible} von {total} sichtbar",
-  "visibleOnlyToYou": "Nur für Sie selbst sichtbar",
-  "visibleToDriveMembers": "Ablage-Mitglieder sind sichtbar",
   "workspaceOpenFailed": "Der lokale Arbeitsbereich kann vorübergehend nicht geöffnet werden. Bitte versuchen Sie es erneut. Gespeicherte Inhalte bleiben weiterhin erhalten.",
   "workspaceOpenTimeout": "Das Öffnen des lokalen Arbeitsbereichs dauert lange. Sie können es erneut versuchen oder zur Ablage zurückkehren.",
   "zoomControls": "Zoomsteuerung",
