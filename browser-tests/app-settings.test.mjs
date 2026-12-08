@@ -63,7 +63,7 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(language).toBeFocused();
 
   await page.getByRole("link", { name: "Appearance", exact: true }).tap();
-  await expect(page.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "light color", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await page.goBack();
 
