@@ -33,7 +33,7 @@ test("language menu dismisses without leaving settings, and product introduction
   t.after(() => fixture.stop());
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const context = await browser.newContext({ ...devices["iPhone 13"], locale: "zh-CN", reducedMotion: "reduce", serviceWorkers: "block" });
+  const context = await browser.newContext({ ...devices["iPhone 13"], locale: "zh-CN", colorScheme: "dark", reducedMotion: "reduce", serviceWorkers: "block" });
   await servePublishedIntro(context, fixture.origin);
   const { email, password } = fixture.accounts[0];
   const response = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
@@ -83,9 +83,14 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(page).toHaveURL(settings);
   await expect(language).toBeFocused();
 
+  await page.getByRole("link", { name: "Appearance", exact: true }).tap();
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
+  await page.goBack();
+
   const product = page.getByRole("link", { name: "Explore Same Page" });
   await product.tap();
   await expect(page).toHaveURL(`${settings}/product`);
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await expect(page.getByRole("heading", { level: 1, name: "Explore Same Page" })).toBeVisible();
   for (const name of ["Score notes", "MusicXML player", "Practice"]) {
     await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
@@ -110,4 +115,16 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(direct.getByRole("heading", { level: 2, name: "Score notes" })).toBeVisible();
   await direct.getByRole("button", { name: "Back", exact: true }).tap();
   await expect(direct).toHaveURL(settings);
+
+  await page.goto(fixture.origin);
+  const drives = page.getByRole("link", { name: "My Drives", exact: true });
+  await expect(drives).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveCSS("color-scheme", "light");
+  await drives.tap();
+  await expect(page).toHaveURL(`${fixture.origin}/drives`);
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await page.goBack();
+  await expect(drives).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
 });
