@@ -22,7 +22,9 @@ import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
-import { FileMusic } from "lucide-react";
+import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
+import { FileRowMenu } from "../score-library/file-row-menu";
+import { ScorePlaybackPicker } from "../playback/score-playback-picker";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Button,
@@ -31,11 +33,8 @@ import {
   Label,
 
   MenuItem,
-  MenuTrigger,
-  Popover,
   TextField,
 } from "react-aria-components";
-import { Menu } from "../navigation/overlays";
 import { Link, useParams, useNavigate, useLocation, useMatch } from "react-router-dom";
 
 import type { ScoreSummary } from "../../shared/scores";
@@ -114,6 +113,17 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [quotaBlocked, setQuotaBlocked] = useState(false);
   const [exportScore, setExportScore] = useState<ScoreSummary | null>(null);
   const [attachmentSelection, setAttachmentSelection] = useState<(AttachmentSelection & { sessionId: string | null }) | null>(null);
+  const [playbackSelection, setPlaybackSelection] = useState<{ scoreId: string; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
+  const playbackFocus = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (playbackSelection || !playbackFocus.current) return;
+    // Wait until the upload dialog or picker has released its focus scope.
+    const frame = requestAnimationFrame(() => {
+      playbackFocus.current?.focus({ preventScroll: true });
+      playbackFocus.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playbackSelection]);
   const selectAttachment = (selection: AttachmentSelection) => {
     if (selection.action === "open" && (selection.attachment?.kind === "musicxml" || selection.attachment?.kind === "audio")) {
       setAttachmentSelection(null);
@@ -188,6 +198,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     if (scoreAction) setScoreAction(null);
     if (attachmentSelection) setAttachmentSelection(null);
   }
+  if (sessionChanged && playbackSelection) setPlaybackSelection(null);
 
   useRememberOpenedDrive(userId, choirId, access);
 
@@ -311,6 +322,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   };
   const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
+  const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
+  const closePlaybackPicker = () => {
+    playbackFocus.current = playbackSelection?.trigger ?? null;
+    setPlaybackSelection(null);
+  };
 
   return (
     <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={header}>
@@ -350,27 +366,23 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                 <ScoreFileRow score={score} sessionId={identity.authenticatedSessionId} explainUnavailable={false}
                   experience={choir.isPreviewEntry === true} label={name} description={t("choirFileSize", { fileSize: formatFileSize(score.currentVersion.sizeBytes) })}
                   userId={userId} choirId={choirId} scoreId={score.id} local={localFilesOnly} hasGeneratedXml={presentation.hasGeneratedXml}
-                  onOpen={scrollY => beforeScoreOpen(score, scrollY)} menu={
-                  <Popover className="file-menu-popover">
-                    <Menu
-                      aria-label={t("choirOperation", { name: String(name) })}
-                      disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
-                      onAction={key => {
-                        if (key === "export") setExportScore(score);
-                        else if (key === "attachment-add") selectAttachment({ score, action: "add" });
-                        else openScoreAction(score, key as ScoreAction);
-                      }}
-                    >
-                      <MenuItem id="export">{t("sharePdf")}</MenuItem>
-                      {visible("uploadFiles") && <MenuItem id="attachment-add">{t("addAttachment")}</MenuItem>}
-                      {managementVisible && <>
-                      {visible("modifyFiles") && <MenuItem id="rename">{t("rename")}</MenuItem>}
-                      {visible("modifyFiles") && <MenuItem id="replace">{t("replacePdf")}</MenuItem>}
-                      {visible("trashFiles") && <MenuItem id="trash">{t("moveToTrash")}</MenuItem>}
-                      </>}
-                    </Menu>
-                  </Popover>
-                }>
+                  onOpen={scrollY => beforeScoreOpen(score, scrollY)}
+                  disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
+                  onAction={(key, trigger) => {
+                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: identity.authenticatedSessionId, trigger });
+                    else if (key === "export") setExportScore(score);
+                    else if (key === "attachment-add") selectAttachment({ score, action: "add" });
+                    else openScoreAction(score, key as ScoreAction);
+                  }} menu={<>
+                    <MenuItem id="playback"><Play aria-hidden="true" />{t("playScore")}</MenuItem>
+                    <MenuItem id="export"><Share2 aria-hidden="true" />{t("share")}</MenuItem>
+                    {visible("uploadFiles") && <MenuItem id="attachment-add"><Paperclip aria-hidden="true" />{t("addAttachment")}</MenuItem>}
+                    {managementVisible && <>
+                      {visible("modifyFiles") && <MenuItem id="rename"><Pencil aria-hidden="true" />{t("rename")}</MenuItem>}
+                      {visible("modifyFiles") && <MenuItem id="replace"><FileUp aria-hidden="true" />{t("replace")}</MenuItem>}
+                      {visible("trashFiles") && <MenuItem id="trash"><Trash2 aria-hidden="true" />{t("moveToTrash")}</MenuItem>}
+                    </>}
+                  </>}>
                   <AttachmentCount score={score} count={presentation.count} expanded={expandedScoreIds.has(score.id)} disabled={false}
                     onToggle={() => {
                       const expanding = !expandedScoreIds.has(score.id);
@@ -429,37 +441,41 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           }}
         />
       ) : null}
-    </DrivePage>{attachmentDialog}</>
+    </DrivePage>{attachmentDialog}
+    {playbackScore && playbackSelection && <ScorePlaybackPicker
+      key={`${playbackSelection.sessionId}:${playbackScore.id}`}
+      source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
+      availability={access.retained ? "unavailable" : online && !access.local ? "online" : "offline"} canUpload={can("uploadFiles") && !access.retained}
+      onClose={closePlaybackPicker} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }}
+      onPlay={() => {
+        beforeScoreOpen(playbackScore);
+        void navigate(readerHref({ choirId, scoreId: playbackScore.id, experience: choir.isPreviewEntry === true }, location.search));
+      }} />}</>
   );
 }
 
-function ScoreFileRow({ label, hasGeneratedXml, menu, children, ...openProps }: Omit<ComponentProps<typeof PreparedScoreLink>, "children" | "onLongPress"> & {
-  hasGeneratedXml: boolean; menu: ReactNode; children: ReactNode;
-}) {
+function ScoreFileRow({ label, hasGeneratedXml, menu, disabledKeys, onAction, children, ...openProps }: Omit<ComponentProps<typeof PreparedScoreLink>, "children" | "onLongPress"> &
+  Pick<ComponentProps<typeof FileRowMenu>, "disabledKeys" | "onAction"> & { hasGeneratedXml: boolean; menu: ReactNode; children: ReactNode }) {
   const t = useMessages("library");
-  const trigger = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   return <div className="file-row">
-    <PreparedScoreLink {...openProps} label={label} onLongPress={() => {
-      trigger.current?.focus({ preventScroll: true });
-      setMenuOpen(true);
-    }}>
-      {(opening, percent) => <>
-        <PdfFileIcon opening={opening && percent === null} />
-        <span className="file-row__info">
-          <span className="file-row__name" title={label}>{label}</span>
-          <span className="file-row__size">
-            {opening ? t(percent !== null ? "scoreDownloading" : "scoreOpening") : formatFileSize(openProps.score.currentVersion.sizeBytes)}
-            {hasGeneratedXml && <span className="file-row__practice" role="img" aria-label={t("choirThereAutomaticallyGeneratedPractice")} title={t("choirExerciseVersionHasBeen")}><FileMusic size={12} aria-hidden="true" /></span>}
-          </span>
-        </span>
+    <FileRowMenu label={t("choirMoreOperations", { name: label })} menuLabel={t("choirOperation", { name: label })}
+      items={menu} disabledKeys={disabledKeys} onAction={onAction}>
+      {openMenu => <>
+        <PreparedScoreLink {...openProps} label={label} onLongPress={openMenu}>
+          {(opening, percent) => <>
+            <PdfFileIcon opening={opening && percent === null} />
+            <span className="file-row__info">
+              <span className="file-row__name" title={label}>{label}</span>
+              <span className="file-row__size">
+                {opening ? t(percent !== null ? "scoreDownloading" : "scoreOpening") : formatFileSize(openProps.score.currentVersion.sizeBytes)}
+                {hasGeneratedXml && <span className="file-row__practice" role="img" aria-label={t("choirThereAutomaticallyGeneratedPractice")} title={t("choirExerciseVersionHasBeen")}><FileMusic size={12} aria-hidden="true" /></span>}
+              </span>
+            </span>
+          </>}
+        </PreparedScoreLink>
+        {children}
       </>}
-    </PreparedScoreLink>
-    {children}
-    <MenuTrigger isOpen={menuOpen} onOpenChange={setMenuOpen}>
-      <Button ref={trigger} className="file-menu-button" aria-label={t("choirMoreOperations", { name: label })}>···</Button>
-      {menu}
-    </MenuTrigger>
+    </FileRowMenu>
   </div>;
 }
 

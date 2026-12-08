@@ -1,14 +1,38 @@
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, type ComponentProps } from "react";
 import { Link, type LinkProps } from "react-router-dom";
 import "./file-open-link.css";
 
+type Point = { x: number; y: number };
+export type OpenFileMenu = (point?: Point) => void;
 type Props = Pick<LinkProps, "children" | "className" | "onClick" | "aria-label" | "aria-description" | "target" | "rel"> &
-  ({ to: string; href?: never; unavailable?: string; onLongPress?: () => void } | { href: string; to?: never; unavailable?: never; onLongPress?: never });
+  ({ to: string; href?: never; unavailable?: string; onLongPress?: OpenFileMenu } | { href: string; to?: never; unavailable?: never; onLongPress?: never });
 type TouchPress = { pointerId: number; started: number; x: number; y: number; contacts: Set<number>; blocked: boolean };
 const MAX_TAP_MS = 500;
 const MAX_TAP_MOVEMENT = 10;
 
 export function FileOpenLink({ className = "", onClick, to, href, unavailable, onLongPress, ...props }: Props) {
+  const { events, withdrawClick } = useFilePress<HTMLAnchorElement>(to ?? href, unavailable, onLongPress);
+  const shared = { ...props, ...events, className: `file-open-link ${className}` };
+  if (unavailable) return <div {...shared} aria-disabled="true" title={unavailable} />;
+  const anchor = { ...shared,
+    draggable: onLongPress ? false : undefined,
+    onDragStart: onLongPress ? (event: React.DragEvent<HTMLAnchorElement>) => event.preventDefault() : undefined,
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (withdrawClick(event)) return;
+      onClick?.(event);
+    },
+  };
+  return to !== undefined ? <Link {...anchor} to={to} /> : <a {...anchor} href={href} />;
+}
+
+export function FileOpenButton({ className = "", onClick, onLongPress, ...props }: Pick<ComponentProps<"button">, "className" | "onClick" | "children"> & { onLongPress?: OpenFileMenu }) {
+  const { events, withdrawClick } = useFilePress<HTMLButtonElement>(undefined, undefined, onLongPress);
+  return <button {...props} {...events} type="button" className={`file-open-link ${className}`} onClick={event => {
+    if (!withdrawClick(event)) onClick?.(event);
+  }} />;
+}
+
+function useFilePress<T extends HTMLElement>(destination?: string, unavailable?: string, openMenu?: OpenFileMenu) {
   const target = useRef<HTMLElement>(null);
   const setTarget = useCallback((node: HTMLElement | null) => { target.current = node; }, []);
   const press = useRef<TouchPress | null>(null);
@@ -18,7 +42,7 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
     if (press.current) press.current.blocked = true;
     target.current?.removeAttribute("data-touch-active");
     return () => cancelHold.current?.();
-  }, [to, href, unavailable]);
+  }, [destination, unavailable, openMenu]);
   const clear = () => {
     cancelHold.current?.();
     press.current = null;
@@ -32,7 +56,7 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
     current.contacts.delete(event.pointerId);
     if (!current.contacts.size) event.currentTarget.removeAttribute("data-touch-active");
   };
-  const shared = { ...props, ref: setTarget, className: `file-open-link ${className}`,
+  const events = { ref: setTarget,
     onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
       if (event.pointerType !== "touch") { clear(); return; }
       cancelHold.current?.();
@@ -42,14 +66,14 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
       } else {
         const current = { pointerId: event.pointerId, started: performance.now(), x: event.clientX, y: event.clientY, contacts: new Set([event.pointerId]), blocked: !event.isPrimary };
         press.current = current;
-        if (onLongPress && event.isPrimary) {
+        if (openMenu && event.isPrimary) {
           const controller = new AbortController();
           const timer = window.setTimeout(() => {
             cancelHold.current?.();
             current.blocked = true;
             // The open menu can receive the release instead of the file link.
             target.current?.removeAttribute("data-touch-active");
-            onLongPress();
+            openMenu({ x: current.x, y: current.y });
           }, MAX_TAP_MS);
           cancelHold.current = () => {
             window.clearTimeout(timer);
@@ -76,35 +100,43 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => finish(event, false),
     onPointerCancel: (event: React.PointerEvent<HTMLElement>) => finish(event, true),
     onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
-      // Unknown/keyboard/mouse sources retain the browser menu, including on
-      // hybrid devices. A coarse pointer media query cannot identify a press.
       const source = event.nativeEvent as MouseEvent & Partial<PointerEvent> & { sourceCapabilities?: { firesTouchEvents: boolean } };
-      if (source.pointerType !== "touch" && !(onLongPress && !source.pointerType && source.sourceCapabilities?.firesTouchEvents)) return;
+      const current = press.current;
+      const touch = source.pointerType === "touch" || (!source.pointerType && openMenu &&
+        (source.sourceCapabilities?.firesTouchEvents || current?.contacts.size));
+      if (!touch) {
+        if (openMenu && (source.pointerType === "mouse" || source.button === 2)) {
+          event.preventDefault();
+          openMenu({ x: event.clientX, y: event.clientY });
+        }
+        return;
+      }
       event.preventDefault();
       // A delayed menu from an older contact cannot withdraw a fresh input.
       // The hold timer may still open the app menu for a stationary touch.
-      const current = press.current;
       if (current && (source.pointerId === undefined || source.pointerId === current.pointerId || current.contacts.has(source.pointerId))) current.blocked = true;
     },
-    onKeyDown: clear,
+    onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+      clear();
+      if (openMenu && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+        event.preventDefault();
+        openMenu();
+      }
+    },
   };
-  if (unavailable) return <div {...shared} aria-disabled="true" title={unavailable} />;
-  const anchor = { ...shared,
-    draggable: onLongPress ? false : undefined,
-    onDragStart: onLongPress ? (event: React.DragEvent<HTMLAnchorElement>) => event.preventDefault() : undefined,
-    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
-      if (event.defaultPrevented) return;
+  return { events,
+    withdrawClick: (event: React.MouseEvent<T>) => {
+      if (event.defaultPrevented) return true;
       const current = press.current;
       // Keyboard/assistive activation and modified clicks keep their semantics.
       // Retain the withdrawal until a fresh down: some UAs emit no trailing click.
       if (event.detail !== 0 && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
         current && (current.blocked || (current.contacts.size > 0 && performance.now() - current.started >= MAX_TAP_MS))) {
         event.preventDefault();
-        return;
+        return true;
       }
       // Run before PreparedScoreLink's callback, which can start preparation.
-      onClick?.(event);
+      return false;
     },
   };
-  return to !== undefined ? <Link {...anchor} to={to} /> : <a {...anchor} href={href} />;
 }

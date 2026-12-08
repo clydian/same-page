@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Upload,
+  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -16,6 +16,8 @@ import { readerHref } from "../reader/reader-entry";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-task-dialog";
 import { PdfFileIcon } from "../score-library/pdf-file-icon";
+import { FileOpenButton, FileOpenLink } from "../score-library/file-open-link";
+import { FileRowMenu } from "../score-library/file-row-menu";
 import { holdUpdate } from "../updates/update-safety";
 import { MaterialEditor, type MaterialKind } from "./material-editor";
 import { MaterialFileDialog } from "./material-file-dialog";
@@ -217,25 +219,27 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
             </small>
           </span></>;
+          const ordering = reordering && canReorder;
+          const hasActions = !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
           return <li className="file-row material-row" key={item.id}>
-            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
-            : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
-            : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
-            : item.kind === "score" ? <div className="file-row__open">{content}</div>
-            : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
-            {reordering && canReorder ? <div className="material-reorder">
+            <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
+              if (action === "edit" || action === "remove") show({ action, entry: item });
+            }} items={hasActions && <>
+              {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
+              {canEdit && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
+              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{reader("delete")}</MenuItem>}
+            </>}>
+              {openMenu => item.kind === "folder" ? <FileOpenLink className="file-row__open" to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
+                : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
+                : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
+                : item.kind === "score" ? <div className="file-row__open">{content}</div>
+                : isMaterialPdf(item) ? <FileOpenButton className="file-row__open material-open" onLongPress={openMenu} onClick={() => show({ action: "view", entry: item })}>{content}</FileOpenButton>
+                : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
+            </FileRowMenu>
+            {ordering && <div className="material-reorder">
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
               <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
-            </div> : (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete) && <MenuTrigger>
-              <Button className="file-menu-button" aria-label={t("materials.actions", { name })} isDisabled={busy}>···</Button>
-              <Popover className="file-menu-popover"><Menu aria-label={t("materials.actions", { name })} onAction={action => {
-                if (action === "edit" || action === "remove") show({ action, entry: item });
-              }}>
-                {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}>{t("attachmentListDownload")}</MenuItem>}
-                {canEdit && item.kind !== "score" && <MenuItem id="edit">{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
-                {canDelete && <MenuItem id="remove">{reader("delete")}</MenuItem>}
-              </Menu></Popover>
-            </MenuTrigger>}
+            </div>}
           </li>;
         })}
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : "materials.empty")}</p>)}

@@ -38,6 +38,6 @@ export function AttachmentEntry(props: AttachmentDialogProps) {
   return <AttachmentErrorBoundary key={`${kind}:${composing}`} fallback={<AttachmentShell title={t("attachmentEntryOpenAttachment")} subtitle={scoreDisplayName(props.selection.score.fileName)} onClose={props.onClose} onBack={adding ? back : undefined}>
     <AttachmentRecovery />
   </AttachmentShell>}>
-    <AttachmentDialog {...props} selection={selection} uploadKind={kind && kind !== "link" ? kind : undefined} onBack={adding ? back : undefined} onCompose={() => setComposing(true)} />
+    <AttachmentDialog {...props} selection={selection} uploadKind={kind && kind !== "link" ? kind : props.uploadKind} onBack={adding ? back : props.onBack} onCompose={() => setComposing(true)} />
   </AttachmentErrorBoundary>;
 }

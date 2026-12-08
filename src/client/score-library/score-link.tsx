@@ -2,13 +2,13 @@ import { useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, type ReactNode, type MouseEvent } from "react";
-import { FileOpenLink } from "./file-open-link";
+import { FileOpenLink, type OpenFileMenu } from "./file-open-link";
 import { useOfflineScore } from "../offline/use-offline-score";
 import { experienceOwnerKey, authenticatedLocalOwnerKey, createLocalWorkspace, currentLocalOwnerKey } from "../platform/local-workspace";
 
 export function ScoreLink({ userId, choirId, scoreId, local, experience = false, explainUnavailable = true, label, description, children, onOpen, onClick, onLongPress }: {
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
-  onLongPress?: () => void;
+  onLongPress?: OpenFileMenu;
   explainUnavailable?: boolean; label: string; description: string; experience?: boolean; userId?: string; choirId: string; scoreId: string; local: boolean; children: ReactNode; onOpen: () => void;
 }) {
   const t = useMessages("library");

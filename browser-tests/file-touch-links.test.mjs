@@ -22,6 +22,15 @@ async function hold(page, file, moveTo) {
     await expect(file).toHaveAttribute("data-touch-active", "");
     await expect(menu).toBeVisible();
     await expect(file).not.toHaveAttribute("data-touch-active");
+    const popover = page.locator('.file-menu-popover');
+    await expect.poll(async () => {
+      const bounds = await popover.boundingBox();
+      const { width, height } = page.viewportSize();
+      return bounds && bounds.x >= 12 && bounds.x + bounds.width <= width - 12 &&
+        bounds.y >= 12 && bounds.y + bounds.height <= height - 12 &&
+        point.x >= bounds.x - 12 && point.x <= bounds.x + bounds.width + 12 &&
+        Math.min(Math.abs(point.y - bounds.y), Math.abs(point.y - bounds.y - bounds.height)) <= 12;
+    }).toBe(true);
     assert.equal(await page.evaluate(() => getSelection().toString()), "");
     if (moveTo) {
       const end = await moveTo.boundingBox(); assert.ok(end);
@@ -87,6 +96,12 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         assert.equal((await seed.post(`${api}/scores/${fixture.scoreId}/attachments/links`, {
           data: { id: crypto.randomUUID(), name: "参考外链", url: "https://example.org/reference" },
         })).status(), 201);
+        const owner = fixture.accounts[0];
+        const headers = { "X-Same-Page-Owner-User-Id": owner.id };
+        for (const name of ["合成资料文件夹", "排序占位甲", "排序占位乙", "排序占位丙"]) {
+          const folder = await seed.post(api + "/materials", { headers, data: { id: crypto.randomUUID(), parentId: null, kind: "folder", name } });
+          assert.equal(folder.status(), 201, await folder.text());
+        }
         for (let index = 0; index < 10; index++) {
           assert.equal((await seed.post(api + "/scores", {
             multipart: { file: { name: `滚动测试${index}.pdf`, mimeType: "application/pdf", buffer: fixture.pdf } },
@@ -115,7 +130,9 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await expect(page).toHaveURL(library);
       await expect(search).toHaveValue("");
       const heldActions = await page.getByRole("menuitem").allTextContents();
-      assert.ok(heldActions.includes("分享 PDF"));
+      assert.equal(heldActions[0], "播放乐谱");
+      assert.ok(heldActions.includes("分享"));
+      await expect(page.getByRole("menuitem").locator('svg[aria-hidden="true"]')).toHaveCount(heldActions.length);
       assert.deepEqual(fileRequests, [], "holding must not start PDF or annotation preparation");
       await page.keyboard.press("Escape");
       await expect(menu).toBeFocused();
@@ -161,23 +178,27 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       assert.deepEqual(fileRequests, [], "scrolling and multiple contacts must not prepare a score");
 
       // Source-specific menu handling, including unknown/keyboard sources.
-      for (const [selector, type, cancelled] of [[".file-open-link", "touch", true], [".file-open-link", "mouse", false], [".file-open-link", "", false], ["input[type=search]", "touch", false]]) {
+      for (const [selector, type, cancelled] of [[".file-open-link", "touch", true], [".file-open-link", "", false], ["input[type=search]", "touch", false]]) {
         assert.equal(await page.locator(selector).first().evaluate((node, pointerType) => {
           const event = new PointerEvent("contextmenu", { bubbles: true, cancelable: true, pointerType });
           node.dispatchEvent(event); return event.defaultPrevented;
         }, type), cancelled);
       }
       await menu.tap();
-      await expect(page.getByRole("menuitem", { name: "分享 PDF", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "分享", exact: true })).toBeVisible();
       assert.deepEqual(await page.getByRole("menuitem").allTextContents(), heldActions);
       await page.keyboard.press("Escape");
       await expect(menu).toBeFocused();
       await menu.press("Enter");
-      await expect(page.getByRole("menuitem", { name: "分享 PDF", exact: true })).toBeFocused();
+      await expect(page.getByRole("menuitem", { name: "播放乐谱", exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
       const rightMenu = page.evaluate(() => new Promise(resolve => document.querySelector(".file-open-link").addEventListener("contextmenu", event => setTimeout(() => resolve(event.defaultPrevented), 0), { once: true })));
       await file.click({ button: "right" });
-      assert.equal(await rightMenu, false);
+      assert.equal(await rightMenu, true);
+      await expect(page.getByRole("menuitem", { name: "播放乐谱", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await file.press("Shift+F10");
+      await expect(page.getByRole("menuitem", { name: "播放乐谱", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await hold(page, file);
       await expect(page).toHaveURL(library);
@@ -209,6 +230,33 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await expect(row).toHaveCSS("outline-style", "none");
       await expect(row).not.toHaveAttribute("data-returned-score");
       await expect(file.locator(".file-row__name")).toHaveCSS("text-decoration-line", "none");
+
+      await page.getByRole("navigation", { name: "云盘栏目" }).getByRole("link", { name: "资料" }).tap();
+      await page.getByRole("button", { name: "新建资料" }).tap();
+      await page.getByRole("button", { name: "上传文件" }).tap();
+      await page.locator('input[type="file"]').setInputFiles({ name: "待检查资料.pdf", mimeType: "application/pdf", buffer: fixture.pdf });
+      await page.getByRole("button", { name: "保存", exact: true }).click();
+      const materialPdf = page.getByRole("button", { name: /^待检查资料/ }).filter({ has: page.getByText("待检查资料.pdf", { exact: true }) });
+      await materialPdf.scrollIntoViewIfNeeded();
+      await hold(page, materialPdf);
+      await expect(page.getByRole("menuitem", { name: "下载" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "播放乐谱" })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("button", { name: "待检查资料.pdf 的操作" })).toBeFocused();
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "21px"));
+      const folder = page.getByRole("link", { name: /^排序占位乙/ });
+      await folder.evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 272));
+      await hold(page, folder);
+      await expect(page.getByRole("menuitem", { name: "重命名" })).toBeVisible();
+      await expect(page.locator(".file-row-menu-popover")).toHaveAttribute("data-placement", "top");
+      const flipped = await page.getByRole("menu").boundingBox();
+      assert.ok(flipped.y >= 33 && flipped.y + flipped.height <= 390 - 33);
+      await page.getByRole("menuitem", { name: "重命名" }).tap();
+      await expect(page.getByRole("dialog", { name: "重命名" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await folder.tap();
+      await expect(page).toHaveURL(/\/materials\/[^/]+$/);
     });
     await scenario(t, fixture, engine, browserType, "native-modifier-navigation", async ({ page, context, library, scorePath, file }) => {
       // Prove native modifier activation and its target; PDF engine readiness

@@ -62,7 +62,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
     assert.equal(await page.locator(".file-row").count(), 1);
     await page.getByRole("button", { name: /更多操作/ }).focus();
     await page.keyboard.press("Enter");
-    const exportItem = page.getByRole("menuitem", { name: "分享 PDF", exact: true });
+    const exportItem = page.getByRole("menuitem", { name: "分享", exact: true });
     await exportItem.waitFor();
     await exportItem.focus();
     await page.keyboard.press("Escape");

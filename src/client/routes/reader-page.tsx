@@ -16,6 +16,7 @@ import { loginHref } from "../auth/login-return";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useReturnState } from "../navigation/navigation-context";
 import { useReaderSync } from "../reader/use-reader-sync";
+import { syncReader } from "../reader/sync-reader";
 import { useToolColor } from "../reader/use-tool-color";
 import { offlinePreparationDescription } from "../offline/offline-score-status";
 import { ExportDialog } from "../reader/export-dialog";
@@ -143,7 +144,6 @@ function ReaderPageContent() {
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
   const [layerPanelTab, setLayerPanelTab] = useState<"display" | "manage">("display");
   const [playbackEntryOpen, setPlaybackEntryOpen] = useState(false);
-  useExitLayer(playbackEntryOpen, "overlay", () => { setPlaybackEntryOpen(false); return true; });
   const [moreOpen, setMoreOpen] = useState(false);
   const [dismissedUploadNotice, setDismissedUploadNotice] = useState<string | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -618,8 +618,14 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
-      {!practicing && !editing && chromeVisible && !guide.visible && (score.musicXmlCount !== undefined ? score.musicXmlCount > 0 : score.attachmentCount === undefined || Boolean(score.attachmentCount)) && workspace && <Suspense fallback={null}>
-        <ReaderPracticeLauncher source={{ score, choirId, ownerKey: workspace.ownerKey, sessionId: identity.authenticatedSessionId }} enabled={online && cloudState === 'active'} open={playbackEntryOpen} onOpenChange={setPlaybackEntryOpen} />
+      {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && <Suspense fallback={null}>
+        <ReaderPracticeLauncher key={`${workspace.scopeKey}:${identity.authenticatedSessionId}`}
+          source={{ score, choirId, ownerKey: workspace.ownerKey, sessionId: identity.authenticatedSessionId, experience: workspace.ownerKey.startsWith("experience:") }}
+          availability={cloudState === "trashed" || reader.snapshot.accessDenied ? "unavailable" : !online ? "offline" : cloudState === "checking" ? "checking" :
+            cloudState === "active" ? "online" : loadedOffline ? "offline" : "unavailable"}
+          canUpload={reader.snapshot.canUploadAttachments === true && !guestExperience}
+          open={playbackEntryOpen} onOpenChange={setPlaybackEntryOpen}
+          onChanged={async () => { await syncReader(workspace, { push: false, fresh: true }); }} />
       </Suspense>}
 
       {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (

@@ -189,10 +189,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
               // The reader owns the tap gesture; its double-buffered PDF canvases
               // can change while a background render completes after practice.
               await page.locator('.reader-shell .page-reader__viewport').click();
-              await expect(page.getByRole('button', { name: '练习谱', exact: true })).toBeVisible();
             }
-            // Reader chrome mounts its own directory consumer after practice ends.
-            await expect(page.locator('.reader-playback-entries')).toHaveAttribute('aria-busy', 'false');
+            await expect(page.getByRole('button', { name: '练习谱', exact: true })).toBeVisible();
           };
           if (scenario === 'audio-only') {
             await page.goto(library);

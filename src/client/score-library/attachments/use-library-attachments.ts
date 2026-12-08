@@ -7,7 +7,7 @@ import { isSettingsReadDenied } from "../../settings/settings-request";
 
 const FRESH_MS = 30_000;
 const MAX_SCORES = 100;
-type ScoreRevision = [string, number, number];
+type ScoreRevision = [string, number, number | null];
 type Entry = { revision: string; items: ScoreAttachment[]; readAt: number; attempt: number };
 type Snapshot = { key: string; entries: Map<string, Entry>; failed: boolean; refreshing: boolean };
 
@@ -49,7 +49,7 @@ class AttachmentMetadata {
       for (let start = 0; start < requested.length; start += 100) {
         const batch = requested.slice(start, start + 100);
         const attachments = await refreshLibraryAttachmentDirectories(this.choirId,
-          batch.map(([id, updatedAt, attachmentCount]) => ({ id, updatedAt, attachmentCount })), this.owner, abort.signal);
+          batch.map(([id, updatedAt, attachmentCount]) => ({ id, updatedAt, attachmentCount: attachmentCount ?? undefined })), this.owner, abort.signal);
         if (abort.signal.aborted) return;
         for (const row of batch) {
           this.entries.delete(row[0]);
@@ -67,11 +67,11 @@ class AttachmentMetadata {
   }
 }
 
-export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], active: boolean, generation: string, owner?: string) {
+export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], active: boolean, generation: string, owner?: string, { includeEmpty = false } = {}) {
   const resource = useMemo(() => new AttachmentMetadata(choirId, generation, owner), [choirId, generation, owner]);
   const snapshot = useSyncExternalStore(resource.subscribe, resource.getSnapshot);
   const [attempt, setAttempt] = useState(0);
-  const scoreKey = JSON.stringify(scores.filter(score => (score.attachmentCount ?? 0) > 0).map(score => [score.id, score.updatedAt, score.attachmentCount]));
+  const scoreKey = JSON.stringify(scores.filter(score => includeEmpty || (score.attachmentCount ?? 0) > 0).map(score => [score.id, score.updatedAt, score.attachmentCount ?? null]));
   const key = JSON.stringify([owner ?? null, generation, scoreKey, attempt]);
   useEffect(() => {
     if (active) return resource.load(scoreKey, attempt);
@@ -80,7 +80,7 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
   const restored = useLiveQuery(async () => {
     const entries = new Map<string, Entry>();
     if (owner) for (const row of JSON.parse(scoreKey) as ScoreRevision[]) {
-      const score = { id: row[0], updatedAt: row[1], attachmentCount: row[2] };
+      const score = { id: row[0], updatedAt: row[1], attachmentCount: row[2] ?? undefined };
       const workspace = await attachmentWorkspace(owner, choirId, row[0]).catch(() => null);
       const items = workspace ? await readAttachmentDirectory(workspace, score).catch(() => null) : null;
       if (items) entries.set(row[0], { revision: JSON.stringify(row), items, readAt: 0, attempt: -1 });
@@ -100,6 +100,7 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     itemsFor: (scoreId: string): readonly ScoreAttachment[] => visible.get(scoreId)?.items ?? [],
     statusFor,
     loading: active && scores.some(score => (score.attachmentCount ?? 0) > 0 && statusFor(score.id) === "loading"),
+    pending: active && (!current || current.refreshing),
     refreshing: current?.refreshing ?? false, error: current?.failed ?? false,
     retry: () => setAttempt(value => value + 1),
   };
