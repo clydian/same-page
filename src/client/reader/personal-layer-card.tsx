@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { isLocalExperience } from "../annotations/guest-notes";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay, Switch } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
@@ -23,7 +23,16 @@ export function PersonalLayerCard({ layer, editing, workspace, pending, blocked,
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
-  const closeRename = () => { setRenaming(false); requestAnimationFrame(() => renameButton.current?.focus()); };
+  const restoreRenameFocus = useRef(false);
+  const closeRename = () => {
+    restoreRenameFocus.current = true;
+    setRenaming(false);
+  };
+  useLayoutEffect(() => {
+    if (renaming || pending || !restoreRenameFocus.current) return;
+    restoreRenameFocus.current = false;
+    if (!blocked) renameButton.current?.focus();
+  }, [blocked, pending, renaming]);
   const remove = async () => {
     if (await onChange({ action: "delete" })) setConfirming(false);
   };
