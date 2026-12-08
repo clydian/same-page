@@ -2,9 +2,9 @@ import { z } from "zod";
 import { goRegionalPricing, plusRegionalPricing, regionalPricingByModel, paddleInvoiceSchema, type RegionalPricingModel } from "../../src/shared/drive-paid-plans";
 import { connectionOrigins } from "../connection/config";
 import type { Env } from "../env";
+import { requestLive } from "./paddle-request";
 
 const serviceOrigin = "https://samepage.clyapps.com";
-const apiOrigin = "https://api.paddle.com";
 const paddleId = (prefix: string) => z.string().regex(new RegExp(`^${prefix}_[a-z0-9]{26}$`));
 const priceId = paddleId("pri");
 const productId = paddleId("pro");
@@ -100,22 +100,6 @@ function matchesPrice(price: z.infer<typeof priceTerms>, offer: LiveOffer) {
   return price.unit_price_overrides.length === 1 && override.country_codes.length === 1 &&
     override.country_codes[0] === china.country && override.unit_price.currency_code === china.currency &&
     override.unit_price.amount === china.amount;
-}
-
-export class PaddleRequestError extends Error {
-  constructor(readonly status: number) { super("paddle_live_request_failed"); }
-}
-
-async function requestLive(path: string, apiKey: string, body?: unknown, method = body ? "POST" : "GET"): Promise<unknown> {
-  const response = await fetch(`${apiOrigin}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Paddle-Version": "1" },
-    body: body ? JSON.stringify(body) : undefined,
-    redirect: "manual",
-    signal: AbortSignal.timeout(3_000),
-  });
-  if (!response.ok) throw new PaddleRequestError(response.status);
-  return response.json();
 }
 
 const currencyConversions = z.object({ data: z.record(currency, z.object({ enabled: z.boolean() })) });
