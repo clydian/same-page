@@ -4,7 +4,7 @@ import { sourceLocale, type AppLocale } from "./locales";
 
 type CatalogPack = Record<string, AbstractIntlMessages>;
 const source = import.meta.glob<AbstractIntlMessages>(
-  "/src/i18n/messages/zh-Hans/{common,entry,language,library,practice,reader,system}.json",
+  "/src/i18n/messages/zh-Hans/{common,entry,glossary,language,library,practice,reader,system}.json",
   { eager: true, import: "default" },
 );
 const loaders = import.meta.glob<CatalogPack>("./packs/*.ts", { import: "default" });
