@@ -1,0 +1,82 @@
+[
+  {
+    "device": "iPhone 13",
+    "build": "a914dad7017a9b21ddf360f37eb8d95445919c26",
+    "label": "before",
+    "path": "/",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": false
+  },
+  {
+    "device": "iPhone 13",
+    "build": "a914dad7017a9b21ddf360f37eb8d95445919c26",
+    "label": "before",
+    "path": "/mine/product",
+    "osTheme": "dark",
+    "appTheme": "dark",
+    "rendered": false
+  },
+  {
+    "device": "iPhone 13",
+    "build": "0054acb41776c74b8ff5998161fff31a3a67143c",
+    "label": "after",
+    "path": "/",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": true
+  },
+  {
+    "device": "iPhone 13",
+    "build": "0054acb41776c74b8ff5998161fff31a3a67143c",
+    "label": "after",
+    "path": "/mine/product",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": true
+  },
+  {
+    "device": "iPad Pro 11",
+    "build": "a914dad7017a9b21ddf360f37eb8d95445919c26",
+    "label": "before",
+    "path": "/",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": false
+  },
+  {
+    "device": "iPad Pro 11",
+    "build": "a914dad7017a9b21ddf360f37eb8d95445919c26",
+    "label": "before",
+    "path": "/mine/product",
+    "osTheme": "dark",
+    "appTheme": "dark",
+    "rendered": false
+  },
+  {
+    "device": "iPad Pro 11",
+    "build": "0054acb41776c74b8ff5998161fff31a3a67143c",
+    "label": "after",
+    "path": "/",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": true
+  },
+  {
+    "device": "iPad Pro 11",
+    "build": "0054acb41776c74b8ff5998161fff31a3a67143c",
+    "label": "after",
+    "path": "/mine/product",
+    "osTheme": "dark",
+    "appTheme": "light",
+    "rendered": true
+  },
+  {
+    "check": "offline browser reloads both routes with images and replays a cached versioned animation"
+  },
+  {
+    "legacyApi": "503 from fixture",
+    "beforeRequests": 4,
+    "afterRequests": 0
+  }
+]
