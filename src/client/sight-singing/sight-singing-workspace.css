@@ -111,7 +111,11 @@
   background: var(--ui-surface-muted, var(--wash)); color: var(--ink);
 }
 .challenge-score-menu [role="menuitem"].challenge-withdraw-item { color: var(--ui-danger, #a33535); }
-.challenge-header-actions, .challenge-standard-actions { display: flex; align-items: center; gap: .25rem; }
+.challenge-header-actions { display: grid; grid-template-columns: auto auto; align-items: center; gap: .25rem; }
+.challenge-standard-actions { display: flex; align-items: center; gap: .25rem; }
+.challenge-standard-actions, .practice-review-mixer { grid-area: 1 / 1; }
+.challenge-header-actions > .icon-button { grid-area: 1 / 2; }
+.practice-review-mixer { justify-self: end; }
 .challenge-header-actions .icon-button {
   inline-size: 44px; block-size: 44px; border-radius: .6rem; background: transparent; color: var(--ink);
 }

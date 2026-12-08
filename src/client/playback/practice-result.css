@@ -42,9 +42,10 @@
 .practice-result-dismiss { inline-size: 100%; min-block-size: 48px; border-radius: .75rem; }
 
 .challenge-workspace:has(.challenge-run[data-adjusting]) > .task-header { display: none; }
-.practice-review-mixer { display: none; }
+.practice-review-mixer { display: none; visibility: hidden; }
 .challenge-workspace:has(.challenge-run[data-reviewing]) .practice-review-mixer { display: block; }
-.challenge-workspace:has(.challenge-run[data-replaying]) .challenge-standard-actions { visibility: hidden; }
+.challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .practice-review-mixer { visibility: visible; }
+.challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .challenge-standard-actions { visibility: hidden; }
 .challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .task-header {
   min-block-size: 48px; padding-block: .125rem; padding-inline: .35rem;
 }
@@ -86,10 +87,15 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
   inline-size: auto; margin: 0; padding: 0; border: 0; background: transparent;
 }
 .challenge-run[data-reviewing] .practice-review-actions > button {
-  padding-inline: .55rem; font-size: .85rem; border-color: transparent; background: transparent; color: var(--ink);
+  padding-inline: .55rem; font-size: .85rem;
+  border-color: color-mix(in srgb, var(--muted) 70%, var(--line));
 }
-.challenge-run[data-reviewing] .practice-review-actions > button:hover {
-  background: var(--ui-surface-muted, var(--wash));
+.challenge-run[data-reviewing] .practice-review-actions > .primary-button {
+  background: var(--brand-soft); color: var(--brand);
+}
+.challenge-run[data-reviewing] .practice-review-actions > button:enabled:is(:hover, :active) {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, var(--brand-soft));
 }
 @media (max-width: 40rem) {
   .modal-overlay.practice-result-overlay {

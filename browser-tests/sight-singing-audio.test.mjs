@@ -61,7 +61,11 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     await settings.getByRole('button', { name: '混音台', exact: true }).click();
   };
   const mixer = page.getByRole('dialog', { name: '混音台', exact: true });
-  const openMixer = () => button('混音台').click();
+  const openMixer = async () => {
+    await expect(button('混音台')).toBeHidden();
+    await button('回听').click();
+    await button('混音台').click();
+  };
   const voice = mixer.getByRole('slider', { name: '回放人声音量' });
   const piano = mixer.getByRole('slider', { name: '正确解答钢琴音量' });
   const run = page.locator('.challenge-run');
@@ -90,7 +94,10 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   await openMixer();
   await expect(piano).toHaveValue('1');
   await piano.fill('0');
+  await expect(run).not.toHaveAttribute('data-replaying');
+  await expect(mixer).toBeVisible();
   await button('关闭').click();
+  await expect(button('练习设置')).toBeFocused();
   assert.ok(await peak() > 0, 'the microphone recording stays audible with the piano muted');
   await openMixer();
   await voice.fill('0');

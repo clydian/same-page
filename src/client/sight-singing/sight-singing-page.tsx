@@ -2,7 +2,7 @@ import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, SlidersHorizontal, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { Link, useParams } from 'react-router-dom';
@@ -429,13 +429,14 @@ function QuestionRanks({ rows, ready, expanded, showMetadata, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange }: {
+function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange, triggerRef }: {
   title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
   disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
+  triggerRef?: Ref<HTMLButtonElement>;
 }) {
   const t = useMessages('practice');
   return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button className="icon-button" aria-label={title} isDisabled={disabled}>
+    <Button ref={triggerRef} className="icon-button" aria-label={title} isDisabled={disabled}>
       {icon}
     </Button>
     <ModalOverlay className="modal-overlay" isDismissable>
@@ -632,6 +633,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const id = useId();
   const heading = useRef<HTMLSpanElement>(null);
   const rankingButton = useRef<HTMLButtonElement>(null);
+  const mixerButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(question);
   const [publication, setPublication] = useState<QuestionPublication>('member');
   const [sourceMode, setSourceMode] = useState<SourceMode>(question ? 'saved' : 'library');
@@ -851,6 +854,14 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const scoresOpen = panel === 'scores';
   const showScores = saved && canReadCloud && playable;
   const mixerOpen = panel === 'mixer';
+  const changeMixer = (open: boolean) => {
+    setPanel(open ? 'mixer' : null);
+    if (!open) requestAnimationFrame(() => {
+      // Replay can finish while the mixer dialog is still open.
+      const trigger = mixerButton.current;
+      if (trigger && getComputedStyle(trigger).visibility === 'hidden') settingsButton.current?.focus({ preventScroll: true });
+    });
+  };
   const panelOpen = settingsOpen || mixerOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
     open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
@@ -874,7 +885,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         </div>
         <div className="practice-review-mixer">
           <PracticePanel title={t('sight.mixer')} compact icon={<SlidersHorizontal size={19} aria-hidden="true" />}
-            isOpen={mixerOpen} onOpenChange={open => setPanel(open ? 'mixer' : null)}>
+            triggerRef={mixerButton} isOpen={mixerOpen} onOpenChange={changeMixer}>
             <div className="practice-mixer">
               {rhythm ? <>
                 <PracticeVolume title={t('rhythm.replayTaps')} value={rhythmMix.taps} onChange={taps => setRhythmMix(current => ({ ...current, taps }))} />
@@ -884,7 +895,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
           </PracticePanel>
         </div>
         <PracticePanel title={t('settings')} compact disabled={rhythm && audioBusy} icon={<Settings size={20} aria-hidden="true" />}
-          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          triggerRef={settingsButton} isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
           {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
             : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
               showSolfege={showSolfege} setShowSolfege={setShowSolfege}

@@ -146,6 +146,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const audio = run.locator('audio');
   const listen = run.getByRole('button', { name: '回听', exact: true });
   const retry = run.getByRole('button', { name: '再试一次', exact: true });
+  const mixer = page.getByRole('button', { name: '混音台', exact: true });
   // Switching bars cuts off the previous clip and plays the aligned mix
   // without seeking or starting the full replay element.
   await selectedNote(0, 0).press('Enter');
@@ -154,7 +155,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   assert.ok(await audio.evaluate(player => player.paused && player.currentTime === 0));
   await expect(retry).toHaveCount(0);
   await expect(run.getByRole('button', { name: '停止回听' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '混音台', exact: true })).toBeVisible();
+  await expect(mixer).toBeVisible();
   await expect(adjust).toHaveCount(0);
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
   const scheduled = await audio.evaluate(async player => {
@@ -174,6 +175,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   assert.ok(scheduled.peak > 0 && scheduled.error < .00007, JSON.stringify(scheduled));
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).ended)).toBe(true);
   await expect(retry).toBeVisible();
+  await expect(mixer).toBeHidden();
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
   await expect(run.getByRole('alert')).toHaveCount(0);
   await listen.click();
