@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "Piano",
+    "layout": "Disposition du clavier",
+    "single": "Simple",
+    "double": "Double",
+    "duet": "Duo",
+    "range": "Étendue jouable",
+    "lowerOctave": "Descendre d’une octave",
+    "higherOctave": "Monter d’une octave",
+    "keys": "Touches {first}–{last}",
+    "upperKeys": "Touches du haut {first}–{last}",
+    "lowerKeys": "Touches du bas {first}–{last}",
+    "loading": "Chargement du son du piano…",
+    "audioError": "Le son du piano est indisponible. Appuyez de nouveau sur une touche."
+  },
   "standaloneMetronome": {
     "playback": "Lecture du métronome",
     "start": "Démarrer",

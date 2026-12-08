@@ -38,6 +38,7 @@ const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page")
 const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
 const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
 const MetronomePage = lazy(() => import("./metronome/metronome-page"));
+const PianoPage = lazy(() => import("./piano/piano-page"));
 const WorkspacePage = lazy(() => import("./routes/workspace-page"));
 const PersonalSettingsPage = lazy(() => import("./routes/personal-settings-page"));
 const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
@@ -136,6 +137,8 @@ export function AppRoutes() {
           {/* Only edge-to-edge views own their insets outside the ordinary layout. */}
           {["", "/choirs/:choirId"].map(scope => <Route key={scope} path={`${scope}/tools/pitch-monitor`}
             element={<RouteContent><PitchMonitorPage /></RouteContent>} />)}
+          {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/piano`} path={`${scope}/tools/piano`}
+            element={<RouteContent><PianoPage /></RouteContent>} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
             element={<RouteContent><ReaderPage /></RouteContent>}

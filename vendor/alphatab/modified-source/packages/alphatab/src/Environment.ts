@@ -697,6 +697,17 @@ export class Environment {
     }
 
     /**
+     * Opens realtime acoustic grand piano output on the caller's audio context.
+     * The caller owns context activation and cleanup.
+     * @target web
+     * @public
+     */
+    public static createLivePiano(context: AudioContext, settings: Settings, soundFont: Uint8Array,
+        signal: AbortSignal, onError: () => void) {
+        return AlphaSynthWebWorklet.createLivePiano(context, settings, soundFont, signal, onError);
+    }
+
+    /**
      * @target web
      */
     private static _detectWebPack(): boolean {

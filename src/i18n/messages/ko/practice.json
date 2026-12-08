@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "피아노",
+    "layout": "건반 배열",
+    "single": "한 줄",
+    "double": "두 줄",
+    "duet": "마주 연주",
+    "range": "연주 가능 음역",
+    "lowerOctave": "한 옥타브 내리기",
+    "higherOctave": "한 옥타브 올리기",
+    "keys": "건반 {first}–{last}",
+    "upperKeys": "위쪽 건반 {first}–{last}",
+    "lowerKeys": "아래쪽 건반 {first}–{last}",
+    "loading": "피아노 음색 불러오는 중…",
+    "audioError": "피아노 소리를 재생할 수 없습니다. 건반을 다시 눌러 보세요."
+  },
   "standaloneMetronome": {
     "playback": "메트로놈 재생",
     "start": "시작",

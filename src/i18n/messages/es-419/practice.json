@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "Piano",
+    "layout": "Distribución del teclado",
+    "single": "Una fila",
+    "double": "Dos filas",
+    "duet": "A dúo",
+    "range": "Rango disponible",
+    "lowerOctave": "Bajar una octava",
+    "higherOctave": "Subir una octava",
+    "keys": "Teclas {first}–{last}",
+    "upperKeys": "Teclas superiores {first}–{last}",
+    "lowerKeys": "Teclas inferiores {first}–{last}",
+    "loading": "Cargando el sonido del piano…",
+    "audioError": "No se pudo reproducir el piano. Pulsa una tecla para reintentar."
+  },
   "standaloneMetronome": {
     "playback": "Reproducción del metrónomo",
     "start": "Iniciar",
