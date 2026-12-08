@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "复制链接，粘贴到{browser}打开。",
     "systemBrowser": "浏览器",
-    "apkVersion": "版本 {version} · {size} MB",
-    "resourceLink": "添加桌面图标与离线资源准备分别进行。<check>查看资源准备与更新状态</check>"
+    "apkVersion": "版本 {version} · {size} MB"
   },
   "update": {
     "currentBuild": "当前构建：<value>{build}</value>",

@@ -1,11 +1,11 @@
 .rhythm-run {
-  min-block-size: 18rem;
   --rhythm-on-time: var(--muted);
   --rhythm-early: var(--brand);
   --rhythm-late: var(--feedback-detuned);
   --rhythm-missed: var(--feedback-wrong);
   --rhythm-extra: var(--feedback-wrong);
 }
+.rhythm-run:not([data-reviewing]) { min-block-size: 18rem; }
 .challenge-workspace[data-rhythm][data-practice] .challenge-page { overflow-y: auto; }
 body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-region {
   inset-block-start: calc(var(--safe-top) + 4.5rem);
@@ -65,12 +65,8 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
   box-shadow: inset 0 0 0 2px #fff8;
 }
 .rhythm-pad kbd { border: 1px solid currentColor; border-radius: .3rem; padding: .05rem .35rem; font: inherit; font-size: .75em; opacity: .85; }
-.rhythm-run[data-phase='review'] > .challenge-score-view {
-  flex: 0 1 auto;
-  max-block-size: min(43dvh, 30rem);
-}
-.rhythm-run[data-adjusting] > .challenge-score-view { max-block-size: min(31dvh, 20rem); }
-.rhythm-run[data-phase='review'] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
+.rhythm-run[data-adjusting] > .challenge-score-view { flex: 0 1 auto; max-block-size: min(31dvh, 20rem); }
+.rhythm-run[data-adjusting] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
 .rhythm-track-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
 .rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, 44px); align-items: center; padding-inline-end: .5rem; font-size: .82rem; }
 .rhythm-track-viewport { overflow-x: auto; overscroll-behavior-inline: contain; min-inline-size: 0; direction: ltr; }
@@ -116,7 +112,17 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-shift-actions { display: flex; align-items: center; gap: .35rem; }
 .rhythm-shift-actions { justify-content: center; flex-wrap: wrap; }
 .rhythm-shift-actions button { min-block-size: 44px; padding: .25rem .65rem; font-size: .85rem; }
-.rhythm-run[data-replaying] .rhythm-track-detail .icon-button { visibility: hidden; }
+.rhythm-run[data-adjusting][data-replaying] .rhythm-track-detail .icon-button { display: none; }
+@media (min-width: 30rem) and (max-height: 27rem) {
+  .rhythm-run[data-reviewing] .rhythm-track {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(9rem, 26vw, 14rem); gap: .35rem;
+  }
+  .rhythm-run[data-reviewing] .rhythm-track-detail {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 0; inline-size: 100%;
+  }
+  .rhythm-run[data-reviewing] .rhythm-track-detail output { grid-column: 1 / -1; }
+  .rhythm-run[data-reviewing] .rhythm-track-detail > button { justify-self: center; }
+}
 
 @media (width <= 30rem) {
   .rhythm-track-strip { --rhythm-track-density: 126px; }

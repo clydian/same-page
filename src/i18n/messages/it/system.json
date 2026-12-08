@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "Copia il link e incollalo in {browser} per aprirlo.",
     "systemBrowser": "Navigatore",
-    "apkVersion": "Versione {version} · {size} MB",
-    "resourceLink": "L’aggiunta di un’icona alla schermata Home e la preparazione delle risorse offline sono due passaggi distinti. <check>Visualizza lo stato della preparazione e dell’aggiornamento</check>."
+    "apkVersion": "Versione {version} · {size} MB"
   },
   "update": {
     "currentBuild": "Build attuale: <value>{build}</value>",

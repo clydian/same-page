@@ -1,8 +1,8 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, SlidersHorizontal, Trophy, UsersRound, X } from 'lucide-react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { Link, useParams } from 'react-router-dom';
@@ -29,10 +29,12 @@ import { invalidateReadResources, revalidateReadResources } from '../settings/re
 import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
-import { ChallengePracticeSettings } from './challenge-practice-settings';
+import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
 import { ChallengeRun, type ChallengeResult } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
+import type { RhythmReviewMix } from '../rhythm-practice/replay';
+import { PracticeVolume } from '../playback/practice-setting';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
 import type { PracticeBoard, PracticeBoardAttempt } from '../playback/practice-result';
@@ -427,13 +429,14 @@ function QuestionRanks({ rows, ready, expanded, showMetadata, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange }: {
+function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange, triggerRef }: {
   title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
   disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
+  triggerRef?: Ref<HTMLButtonElement>;
 }) {
   const t = useMessages('practice');
   return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button className="icon-button" aria-label={title} isDisabled={disabled}>
+    <Button ref={triggerRef} className="icon-button" aria-label={title} isDisabled={disabled}>
       {icon}
     </Button>
     <ModalOverlay className="modal-overlay" isDismissable>
@@ -630,6 +633,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const id = useId();
   const heading = useRef<HTMLSpanElement>(null);
   const rankingButton = useRef<HTMLButtonElement>(null);
+  const mixerButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(question);
   const [publication, setPublication] = useState<QuestionPublication>('member');
   const [sourceMode, setSourceMode] = useState<SourceMode>(question ? 'saved' : 'library');
@@ -649,7 +654,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
-  const [panel, setPanel] = useState<'settings' | 'scores' | null>(null);
+  const [panel, setPanel] = useState<'settings' | 'scores' | 'mixer' | null>(null);
+  const [rhythmMix, setRhythmMix] = useState<RhythmReviewMix>({ taps: 1, answer: 1 });
   const [measuring, setMeasuring] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
@@ -847,7 +853,16 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const settingsOpen = panel === 'settings';
   const scoresOpen = panel === 'scores';
   const showScores = saved && canReadCloud && playable;
-  const panelOpen = settingsOpen || Boolean(showScores && scoresOpen);
+  const mixerOpen = panel === 'mixer';
+  const changeMixer = (open: boolean) => {
+    setPanel(open ? 'mixer' : null);
+    if (!open) requestAnimationFrame(() => {
+      // Replay can finish while the mixer dialog is still open.
+      const trigger = mixerButton.current;
+      if (trigger && getComputedStyle(trigger).visibility === 'hidden') settingsButton.current?.focus({ preventScroll: true });
+    });
+  };
+  const panelOpen = settingsOpen || mixerOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
     open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
     render: (voiceId, completion, attempt) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${completion}`}
@@ -861,21 +876,31 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
       backTo={`/choirs/${choirId}`} onBack={() => { currentResult.current?.finish(); onBack(); }} backLabel={t('sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
-        {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
-          onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
-        {board && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
-          title={t('sight.bestResults')} aria-haspopup="dialog" disabled={audioBusy || measuring}
-          onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
-        {rhythm && <div className="rhythm-latency-settings"><PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
-          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
-          <RhythmLatencySetting {...rhythmLatency} />
-        </PracticePanel></div>}
-        {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}
-          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
-          <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
-            showSolfege={showSolfege} setShowSolfege={setShowSolfege}
-            mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
-        </PracticePanel>}
+        <div className="challenge-standard-actions">
+          {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
+            onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
+          {board && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
+            title={t('sight.bestResults')} aria-haspopup="dialog" disabled={audioBusy || measuring}
+            onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
+        </div>
+        <div className="practice-review-mixer">
+          <PracticePanel title={t('sight.mixer')} compact icon={<SlidersHorizontal size={19} aria-hidden="true" />}
+            triggerRef={mixerButton} isOpen={mixerOpen} onOpenChange={changeMixer}>
+            <div className="practice-mixer">
+              {rhythm ? <>
+                <PracticeVolume title={t('rhythm.replayTaps')} value={rhythmMix.taps} onChange={taps => setRhythmMix(current => ({ ...current, taps }))} />
+                <PracticeVolume title={t('sight.replayAnswer')} value={rhythmMix.answer} onChange={answer => setRhythmMix(current => ({ ...current, answer }))} />
+              </> : <SingingReviewVolumes mix={audioMix[0]} setMix={audioMix[1]} />}
+            </div>
+          </PracticePanel>
+        </div>
+        <PracticePanel title={t('settings')} compact disabled={rhythm && audioBusy} icon={<Settings size={20} aria-hidden="true" />}
+          triggerRef={settingsButton} isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
+            : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+              showSolfege={showSolfege} setShowSolfege={setShowSolfege}
+              mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />}
+        </PracticePanel>
       </div>} />
     <main className="page-shell challenge-page">
       {resultNotice}
@@ -978,7 +1003,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun
-        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
+        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel} mix={rhythmMix}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}

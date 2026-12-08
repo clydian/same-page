@@ -156,11 +156,13 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
   refreshIntro: boolean;
 }) {
   const t = useMessages("entry");
+  const { pathname } = useLocation();
+  const runningInApp = useInstall()?.runningInApp;
   const { content, pending, retry } = useProductIntro(refreshIntro);
   const online = useNetworkStatus();
   const introUnavailableOffline = refreshIntro && !content && !online;
   return (
-    <div className="marketing-page">
+    <div className="marketing-page" data-public-home={pathname === "/" && !runningInApp ? "" : undefined}>
       <AppHeader
         actions={
           introUnavailableOffline || session.data?.user || session.isPending ? null : (

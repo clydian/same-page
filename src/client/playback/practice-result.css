@@ -42,7 +42,21 @@
 .practice-result-dismiss { inline-size: 100%; min-block-size: 48px; border-radius: .75rem; }
 
 .challenge-workspace:has(.challenge-run[data-adjusting]) > .task-header { display: none; }
-.challenge-workspace:has(.challenge-run[data-replaying]) .challenge-header-actions { display: none; }
+.practice-review-mixer { display: none; visibility: hidden; }
+.challenge-workspace:has(.challenge-run[data-reviewing]) .practice-review-mixer { display: block; }
+.challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .practice-review-mixer { visibility: visible; }
+.challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .challenge-standard-actions { visibility: hidden; }
+.challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .task-header {
+  min-block-size: 48px; padding-block: .125rem; padding-inline: .35rem;
+}
+.challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .challenge-page {
+  inline-size: 100%; overflow: visible;
+}
+.challenge-run[data-reviewing] > .challenge-score-view { min-block-size: 4rem; --score-tools-height: 44px; }
+.challenge-run[data-reviewing] .challenge-notation-tools {
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr);
+}
+.challenge-run[data-reviewing] .challenge-notation-tools > select { justify-self: end; }
 body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { display: none; }
 .practice-adjustment-header {
   display: flex; align-items: center; gap: .45rem; flex: none; min-block-size: 52px;
@@ -56,28 +70,32 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
   padding: .55rem .65rem .65rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface);
 }
 .practice-review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.practice-review-actions > :only-child { grid-column: 1 / -1; }
 .practice-review-actions > button {
   display: flex; align-items: center; justify-content: center; gap: .4rem; min-block-size: 44px;
   min-inline-size: 0; padding-block: .35rem; overflow-wrap: anywhere; border-radius: .75rem;
 }
 .practice-review-actions > button > svg { flex: none; }
-.practice-review-actions > :only-child { grid-column: 1 / -1; }
 .practice-review-play-label { display: grid; }
 .practice-review-play-label > span { grid-area: 1 / 1; }
 .practice-review-play-label > [data-inactive] { visibility: hidden; }
 .practice-adjustment-note { margin: 0; text-align: center; color: var(--muted); font-size: .8rem; }
-.challenge-result:not(:has(.practice-adjustment-controls)) { padding-block-start: .2rem; padding-block-end: calc(.2rem + var(--safe-bottom)); }
-.challenge-result .practice-review-panel:not(:has(.practice-adjustment-controls)) {
+.challenge-run[data-reviewing] > .practice-review-controls {
+  gap: .15rem; padding: .2rem .35rem calc(.2rem + var(--safe-bottom));
+}
+.challenge-run[data-reviewing] .practice-review-panel {
   inline-size: auto; margin: 0; padding: 0; border: 0; background: transparent;
 }
-.challenge-result .practice-review-panel:not(:has(.practice-adjustment-controls)) .practice-review-actions {
-  display: flex; justify-content: center; gap: .35rem;
+.challenge-run[data-reviewing] .practice-review-actions > button {
+  padding-inline: .55rem; font-size: .85rem;
+  border-color: color-mix(in srgb, var(--muted) 70%, var(--line));
 }
-.challenge-result .practice-review-panel:not(:has(.practice-adjustment-controls)) .practice-review-actions > button {
-  min-inline-size: 6rem; padding-inline: .55rem; font-size: .85rem; border-color: transparent; background: transparent; color: var(--ink);
+.challenge-run[data-reviewing] .practice-review-actions > .primary-button {
+  background: var(--brand-soft); color: var(--brand);
 }
-.challenge-result .practice-review-panel:not(:has(.practice-adjustment-controls)) .practice-review-actions > button:hover {
-  background: var(--ui-surface-muted, var(--wash));
+.challenge-run[data-reviewing] .practice-review-actions > button:enabled:is(:hover, :active) {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 12%, var(--brand-soft));
 }
 @media (max-width: 40rem) {
   .modal-overlay.practice-result-overlay {

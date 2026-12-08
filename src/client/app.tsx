@@ -64,7 +64,7 @@ export function AppRoutes() {
   const legacyLaunch = rootEntryKey === location.key && location.state?.home !== true;
   return (
     <>
-      <AppearanceProvider><FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider>
+      <FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider><AppearanceProvider>
       <RouteScrollReset />
       <DriveVisitReporter />
 
@@ -132,7 +132,7 @@ export function AppRoutes() {
             element={<RouteContent><ReaderPage /></RouteContent>}
           />
         </Routes>
-      <ConnectionControl /><PlaybackGate /></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider></AppearanceProvider>
+      <ConnectionControl /><PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
 
     </>
   );

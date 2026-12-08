@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "複製連結並貼到{browser}開啟。",
     "systemBrowser": "瀏覽器",
-    "apkVersion": "版本 {version} · {size} MB",
-    "resourceLink": "新增桌面圖示與準備離線資源是分開進行的。<check>查看資源準備與更新狀態</check>"
+    "apkVersion": "版本 {version} · {size} MB"
   },
   "update": {
     "currentBuild": "目前組建：<value>{build}</value>",

@@ -16,7 +16,7 @@ import { RhythmAudioRun } from './audio-run';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { buildRhythmReview } from './review-points';
 import { RhythmReviewTrack } from './review-track';
-import { useRhythmReplay } from './replay';
+import { useRhythmReplay, type RhythmReviewMix } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
@@ -42,11 +42,11 @@ const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, onDelayMode, panelOpen,
-  questionVersion, onResult, board, onAudioBusy }: {
+  questionVersion, onResult, board, onAudioBusy, mix }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode; onDelayMode: (mode: PracticeDelayMode) => void;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
-  board?: PracticeBoard;
+  board?: PracticeBoard; mix: RhythmReviewMix;
   onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
@@ -86,7 +86,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const playingBacking = backing && hasBacking;
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
-  const { time: replayTime, playing, stop: stopReplay, toggle: toggleReplay } = useRhythmReplay(() => setFailure(true));
+  const { time: replayTime, playing, stop: stopReplay, toggle: toggleReplay } = useRhythmReplay(mix, () => setFailure(true));
   const reviewView = useMemo(() => review && take ? buildRhythmReview(review, timeline, take.timing.speed) : null, [review, take, timeline]);
   const points = reviewView?.points;
   const selectedPoint = points?.find(point => point.key === reviewPick?.key) ?? points?.find(point => point.status !== 'onTime') ?? points?.[0];
@@ -260,7 +260,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     ? t(`rhythm.${take.status}`) : t(`resultSheet.${take.status}`))
     : undefined;
   const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
-  return <section className="challenge-run rhythm-run" data-phase={phase} data-adjusting={adjusting || undefined} data-replaying={playing || undefined}
+  return <section className="challenge-run rhythm-run" data-phase={phase} data-adjusting={adjusting || undefined}
+    data-reviewing={result.reviewing || undefined} data-replaying={playing || undefined}
     onKeyDown={event => {
       if (adjusting && event.key === 'Escape' && !event.defaultPrevented) {
         event.preventDefault();
@@ -273,7 +274,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
       tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks}
       rhythmInspection={inspecting ? `${selectedPoint.key}:${reviewPick?.revision ?? 0}` : undefined} />
-    <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup' : 'rhythm-controls'}>
+    <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
+      : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
       {busy ? <>
         <div className="rhythm-transport">
