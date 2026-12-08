@@ -93,7 +93,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await simulateStandalone(fresh);
   const freshLaunch = await fresh.newPage();
   const anonymousSession = freshLaunch.waitForResponse(response => isGuestLookup(response.request()));
-  await freshLaunch.goto(fixture.origin);
+  await freshLaunch.goto(`${fixture.origin}/app`);
   assert.equal((await anonymousSession).status(), 401);
   await expect(freshLaunch.getByRole("heading", { name: "欢迎使用合谱", exact: true })).toBeVisible();
   await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");

@@ -1,3 +1,5 @@
+export const appLaunchPath = "/app";
+
 export const navigationFallbackDenylist = [/^\/api(?:\/|$)/];
 
 export function isApiPath(pathname: string) {

@@ -157,7 +157,7 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         else await context.route("**/api/**", route => route.abort("internetdisconnected"));
         await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
         const offline = await context.newPage();
-        await offline.goto(fixture.origin);
+        await offline.goto(`${fixture.origin}/app`);
         await offline.getByRole("link").filter({ hasText: fixture.fileName.replace(/\.pdf$/i, "") }).waitFor({ timeout: 10_000 });
         assert.equal(new URL(offline.url()).pathname, `/choirs/${fixture.choirId}`);
         await offline.getByRole("searchbox", { name: /搜索.*中的乐谱/ }).waitFor();

@@ -22,7 +22,7 @@ function NavigationProbe() {
   const navigate = useNavigate();
   return <><output aria-label="当前位置">{location.pathname}{location.search}</output><button onClick={() => void navigate(-1)}>返回测试</button><button onClick={() => void navigate("/drives")}>选择页测试</button></>;
 }
-function tree(entries = ["/"]) { return <MemoryRouter initialEntries={entries}><AppRoutes /><NavigationProbe /></MemoryRouter>; }
+function tree(entries = ["/app"]) { return <MemoryRouter initialEntries={entries}><AppRoutes /><NavigationProbe /></MemoryRouter>; }
 function expectPath(path: string) { expect(screen.getByLabelText("当前位置").textContent).toBe(path); }
 
 beforeEach(() => {
@@ -46,7 +46,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("replaces the default entry with the only membership, even with a remembered preview", async () => {
   rememberDriveSummary(driveCacheOwnerKey("user-a", "preview"), { id: "preview", name: "公开体验", guestAdmissionMode: "open" });
-  render(tree(["/privacy", "/"]));
+  render(tree(["/privacy", "/app"]));
   // This test verifies entry routing and history, not the destination's
   // independent asynchronous bootstrap.
   await waitFor(() => expectPath("/choirs/one"));
@@ -83,7 +83,7 @@ it("shows a retry instead of using cached metadata as membership authorization",
   vi.mocked(fetch).mockImplementation((input, init) => input === "/api/choirs" && fail ? Promise.resolve(new Response(null, { status: 503 })) : original(input, init));
   render(tree());
   await screen.findByText("暂时无法加载已加入的云盘。");
-  expectPath("/");
+  expectPath("/app");
   expect(screen.queryByRole("link", { name: /云盘 one/ })).not.toBeInTheDocument();
   fail = false;
   fireEvent.click(screen.getByRole("button", { name: "重试" }));
@@ -181,7 +181,7 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
   await screen.findByRole("heading", { name: "产品介绍" });
-  expectPath("/");
+  expectPath("/app");
   expect(screen.queryByRole("link", { name: /公开体验/ })).not.toBeInTheDocument();
 });
 
@@ -227,10 +227,12 @@ it("cancels a delayed invitation without late navigation and clears its guest se
 });
 
 
-it("shows the homepage after the local check without waiting for the first online identity check", async () => {
-  session(null, true);
-  render(tree());
+it("keeps a signed-in browser at the public homepage", async () => {
+  render(tree(["/"]));
   expect(await screen.findByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/drives");
+  expectPath("/");
+  expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
 });
 
 
@@ -253,10 +255,10 @@ it("keeps the homepage when the user cancels startup before memberships resolve"
 
 it("keeps a first visitor on the homepage even when session checking fails", async () => {
   session(null, true);
-  const view = render(tree());
+  const view = render(tree(["/"]));
   expect(await screen.findByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
-  view.rerender(tree());
+  view.rerender(tree(["/"]));
   await act(async () => {});
   expectPath("/");
   expect(screen.getByRole("heading", { name: "产品介绍" })).toBeInTheDocument();

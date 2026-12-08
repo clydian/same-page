@@ -12,6 +12,7 @@ import { playbackAssets, playbackFontDirectory } from "./scripts/playback-assets
 import { shellManifest } from "./scripts/shell-manifest";
 import { pdfJsAssets } from "./scripts/pdfjs-assets-plugin.ts";
 import { formatBuildVersion } from "./scripts/build-version.mjs";
+import { appLaunchPath } from "./src/client/pwa-navigation";
 
 const buildId = process.env.SAME_PAGE_BUILD_ID
   ?? process.env.GITHUB_SHA
@@ -138,7 +139,7 @@ export default defineConfig(({ isPreview, command }) => {
         display: "standalone",
         id: "/",
         scope: "/",
-        start_url: "/",
+        start_url: appLaunchPath,
         shortcuts: [{ name: "音高仪", url: "/tools/pitch-monitor" }],
         icons: [
           {

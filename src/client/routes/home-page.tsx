@@ -35,15 +35,17 @@ import {
 } from "../score-library/drive-library-cache";
 
 
-export function HomePage({ startup = false }: { startup?: boolean }) {
+export function HomePage({ startup = false, legacyLaunch = false }: { startup?: boolean; legacyLaunch?: boolean }) {
   const identity = useApplicationIdentity();
   const location = useLocation();
   const { invitation, finishInvitation } = useDriveInvitation();
   const t = useMessages("entry");
+  const installed = useInstall()?.runningInApp === true;
+  const startupIntent = (startup || (legacyLaunch && installed)) && !location.search && !location.hash;
   const inviteEntry = new URLSearchParams(location.search).get("join") === "1" || Boolean(invitation.link && location.hash);
   if (!inviteEntry && invitation.link) finishInvitation();
   // Explicit admission owns its lifetime even when it replaces the local owner.
-  const owner = startup && !location.search && !location.hash && !invitation.link
+  const owner = startupIntent && !invitation.link
     ? identity.localUserId : identity.session.data?.user.id;
   if (inviteEntry) {
     return <div className="app-page drive-entry-page startup-entry">
@@ -57,7 +59,7 @@ export function HomePage({ startup = false }: { startup?: boolean }) {
       </main>
     </div>;
   }
-  return <HomeContent key={owner ?? "guest"} identity={identity} startup={startup} />;
+  return <HomeContent key={owner ?? "guest"} identity={identity} startup={startupIntent} />;
 }
 
 function HomeContent({ identity, startup }: { identity: ApplicationIdentity; startup: boolean }) {
@@ -65,15 +67,13 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   const t = useMessages("entry");
   const location = useLocation();
   const navigate = useNavigate();
-  const install = useInstall();
-  const startupIntent = startup && location.pathname === "/" && !location.search && !location.hash;
   const [previewChoir, setPreviewChoir] = useState<ChoirSummary | null>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const previewFeedback = useFeedbackMessage();
   const { setMessage: setPreviewMessage, dismiss: dismissPreviewMessage } = previewFeedback;
   const openPreviewOnLoad = useRef(false);
   const hasDriveIdentity = Boolean(identity.authenticatedUserId || identity.localUserId);
-  const appEntry = Boolean(startupIntent && install?.runningInApp && !hasDriveIdentity);
+  const appEntry = startup && !hasDriveIdentity;
   const showsPreview = appEntry || hasDriveIdentity;
   const userId = session.data?.user.id;
   useEffect(() => {
@@ -139,11 +139,11 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
     </div>
   ) : (
     <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction}
-      refreshIntro={(!startup || !install?.runningInApp) && !new URLSearchParams(location.search).has("experience")
+      refreshIntro={!startup && !new URLSearchParams(location.search).has("experience")
         && (!location.hash || /^#(?:home|features|feature-(?:notes|player|practice))$/.test(location.hash))} />
   );
   return <>
-    {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
+    {startup ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
     <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
   </>;
 }
