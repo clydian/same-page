@@ -411,8 +411,6 @@
     "memberPublisher": "Von einem Mitglied veröffentlicht",
     "publishIdentity": "Veröffentlichen als",
     "publishAsSelf": "Ich selbst",
-    "legacyQuestions": "Frühere Aufgaben auf diesem Gerät",
-    "legacyPublishHint": "Wähle eine Aufgabe aus, um sie zu prüfen und eine neue Kopie in diesem Laufwerk zu veröffentlichen. Das Original bleibt auf diesem Gerät.",
     "publishScope": "Mitglieder dieses Laufwerks können veröffentlichte Aufgaben üben.",
     "publishError": "Veröffentlichen oder Aktualisieren fehlgeschlagen. Öffne die Aufgabe erneut und prüfe Notenversion und Berechtigungen.",
     "singVoice": "Singstimme",
@@ -420,7 +418,6 @@
     "fasterSpeed": "Tempo erhöhen",
     "audioGuidance": "Trage Kopfhörer, damit die Wiedergabe nicht ins Mikrofon gelangt.",
     "create": "Neue Aufgabe",
-    "storageError": "Die lokalen Aufgaben konnten nicht geladen oder gespeichert werden. Versuche es erneut.",
     "backToQuestions": "Zurück zu den Aufgaben",
     "edit": "Aufgabe bearbeiten",
     "badges": {

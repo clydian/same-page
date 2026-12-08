@@ -19,13 +19,6 @@
 
 `capture.json` 记录每格的浏览器信号、检查状态、入口身份和最后样本状态，没有保存 Cookie、会话 ID 或用户凭证。`*-entry.png` 与 `*-panel.png` 是原图；`same-page-652-connection-state-gallery.png` 是排版拼图。
 
-重跑：
-
-```sh
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/local-chromium \
-  node scripts/capture-connection-states.mjs
-```
-
-脚本只使用本地隔离 fixture；故障请求被测试注入，不连接生产数据库或用户缓存。登录一次后复用该测试会话的浏览器 storageState，避免通过重复登录触碰认证限速；身份冲突格独立登录另一测试用户。没有降低或绕过产品限速。
+[当时的采集脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/capture-connection-states.mjs)使用本地隔离夹具注入故障请求，复用合成登录会话，身份冲突格独立使用第二个测试用户。主线验证见[线路采样浏览器回归](../../../../browser-tests/connection-sampling.test.mjs)。
 
 本轮浏览器时区为 Asia/Shanghai。脚本对每格入口的实际 textContent 断言为空；没有只靠截图标题掩盖残留文字。

@@ -27,14 +27,6 @@
 
 `before-capture.json` 与 `after-capture.json` 保存来源和条件，不包含 Cookie、凭证或真实用户内容。
 
-在选定源码 worktree 中复现：
-
-```sh
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/local-chromium \
-  node /path/to/pr-worktree/scripts/capture-connection-status.mjs \
-  before /absolute/path/to/screenshots
-```
-
-PR worktree 使用 `after`。旧源码 worktree 只需共用 PR 版本的两个测试 fixture 文件，以启用合成后台与更新目录；不替换产品源码。测试主机应只解析到 127.0.0.1，浏览器仅忽略本地合成 HTTPS 证书。
+截图由[当时的采集脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/capture-connection-status.mjs)在两个固定版本上生成。旧版共用 PR 的隔离后台和更新目录夹具。当前主线用[线路采样浏览器回归](../../../browser-tests/connection-sampling.test.mjs)验证健康采样和线路切换。
 
 完整状态与触发条件见 [states.md](states.md)。当前默认面板没有新增的两段长说明；具体身份冲突与恢复操作仍按原条件可见。

@@ -64,9 +64,6 @@
 }
 .challenge-badge-explanation { outline: none; }
 .challenge-card-empty { color: var(--muted); font-size: .82rem; }
-.challenge-legacy-questions { margin-block: 1.6rem; }
-.challenge-legacy-questions summary { cursor: pointer; }
-.challenge-legacy-questions p { color: var(--muted); }
 .challenge-publish-role {
   display: flex; flex-wrap: wrap; gap: 0 .85rem; min-inline-size: 0;
   margin: .6rem 0 0; padding: .15rem 0 0; border: 0;

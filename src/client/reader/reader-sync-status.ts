@@ -1,5 +1,4 @@
 import { getCurrentLocale, getMessages, type AppLocale } from "../../i18n";
-import type { AnnotationConflictRecord } from "../platform/local-database";
 
 export type ReaderSyncOutcome =
   | "none"
@@ -69,29 +68,4 @@ export function deriveReaderSyncStatus({
   // A completed request, empty query or network connection is not acceptance.
   if (acceptedCount > 0) return { kind: "quiet", message: t("noPendingUploads") };
   return { kind: "quiet", message: t("noChangesYet") };
-}
-
-export function describeAnnotationConflict(
-  conflict: AnnotationConflictRecord,
-  layerName: string,
-) {
-  const t = getMessages(getCurrentLocale(), "reader");
-  const payload = conflict.localPayload ?? conflict.canonical?.payload ?? null;
-  const pageNumber = payload?.pageNumber ?? 1;
-  let summary = t("noteContent");
-  if (conflict.localDeleted) {
-    summary = t("deleteNote");
-  } else if (payload?.kind === "text") {
-    summary = truncateSummary(payload.text);
-  } else if (payload?.kind === "ink") {
-    summary = t("strokePointCount", { count: payload.points.length });
-  }
-  return { pageNumber, layerName, summary };
-}
-
-function truncateSummary(value: string) {
-  const t = getMessages(getCurrentLocale(), "reader");
-  const normalized = value.replace(/\s+/g, " ").trim();
-  if (!normalized) return t("emptyTextNote");
-  return normalized.length > 28 ? `${normalized.slice(0, 28)}…` : normalized;
 }

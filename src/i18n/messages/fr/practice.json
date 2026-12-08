@@ -411,8 +411,6 @@
     "memberPublisher": "Publié par un membre",
     "publishIdentity": "Publier en tant que",
     "publishAsSelf": "Moi-même",
-    "legacyQuestions": "Anciens exercices sur cet appareil",
-    "legacyPublishHint": "Choisissez un exercice pour le vérifier et publier une nouvelle copie sur ce disque. L’original reste sur cet appareil.",
     "publishScope": "Les membres du disque ont accès aux exercices publiés.",
     "publishError": "Échec de la publication ou de la mise à jour. Rouvrez l’exercice et vérifiez la version et vos droits.",
     "singVoice": "Partie à chanter",
@@ -420,7 +418,6 @@
     "fasterSpeed": "Augmenter la vitesse",
     "audioGuidance": "Portez un casque pour que le micro ne capte pas le son diffusé.",
     "create": "Nouvel exercice",
-    "storageError": "Impossible d’accéder aux exercices sur cet appareil. Réessayez.",
     "backToQuestions": "Retour aux exercices",
     "edit": "Modifier l’exercice",
     "badges": {

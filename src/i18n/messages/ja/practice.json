@@ -411,8 +411,6 @@
     "memberPublisher": "メンバーが公開",
     "publishIdentity": "公開者",
     "publishAsSelf": "自分として",
-    "legacyQuestions": "この端末の以前の課題",
-    "legacyPublishHint": "課題を選んで内容を確認し、このドライブに新しい課題として公開できます。元の課題は端末に残ります。",
     "publishScope": "このドライブのメンバーが公開した課題を練習できます。",
     "publishError": "公開または更新できませんでした。課題を開き直し、楽譜の版と権限を確認してください。",
     "singVoice": "歌うパート",
@@ -420,7 +418,6 @@
     "fasterSpeed": "速度を上げる",
     "audioGuidance": "再生音をマイクが拾わないよう、ヘッドホンを使ってください。",
     "create": "新しい課題",
-    "storageError": "端末上の課題を読み書きできませんでした。もう一度お試しください。",
     "backToQuestions": "課題一覧に戻る",
     "edit": "課題を編集",
     "badges": {

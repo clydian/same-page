@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -283,6 +283,39 @@ describe("AuthPage", () => {
     expect(await screen.findByText("你此前通过 Google 登录，尚未设置合谱密码")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "更换邮箱" }));
     expect(await screen.findByLabelText("邮箱")).toHaveValue("google@example.test");
+  });
+
+  it.each([
+    ["sign-up", "/api/auth/registration/request-otp", "发送验证码", "新的验证码已经发送。"],
+    ["sign-in", "/api/auth/email-otp/request-password-reset", "发送密码重置验证码", "新的密码重置验证码已经发送。"],
+  ])("resends through the same endpoint and keeps the typed code for %s", async (flow, path, sendLabel, resentMessage) => {
+    const fetchMock = vi.mocked(fetch);
+    const previous = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (input === "/api/auth/flow") return Response.json({ flow });
+      if (input === path) return Response.json({ success: true });
+      return previous(input, init);
+    });
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      renderAuthPage();
+      await identify("singer@example.test");
+      if (flow === "sign-up") {
+        fireEvent.change(await screen.findByLabelText("密码（至少 8 位）"), { target: { value: "abcdefgh" } });
+        fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "abcdefgh" } });
+      } else {
+        fireEvent.click(await screen.findByRole("button", { name: "忘记密码" }));
+      }
+      fireEvent.click(await screen.findByRole("button", { name: sendLabel }));
+      fireEvent.change(await screen.findByLabelText("六位验证码"), { target: { value: "123456" } });
+      act(() => vi.advanceTimersByTime(60_000));
+      fireEvent.click(screen.getByRole("button", { name: "重新发送验证码" }));
+      await vi.waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(resentMessage));
+      expect(screen.getByLabelText("六位验证码")).toHaveValue("123456");
+      expect(fetchMock.mock.calls.filter(([url]) => url === path)).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([400, 403, 429, 503, "network"])("keeps mailbox verification retryable after %s", async (failure) => {

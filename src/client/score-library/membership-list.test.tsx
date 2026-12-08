@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { MembershipDirectoryList } from './membership-list';
 import { useMembershipDirectory } from './use-membership-directory';
 import { observeNavigationResponse } from '../settings/navigation-events';
+import { getReadResource } from '../settings/read-resource';
 import { localDatabase } from '../platform/local-database';
 import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey } from '../platform/local-workspace';
 import { effectiveCapabilities, emptyPermissions } from '../../shared/drive-permissions';
@@ -52,6 +53,33 @@ it('reopening picker reuses recently confirmed roles without another cloud read'
   await screen.findByRole('link', { name: /PPOE.*成员/ });
   expect(screen.getByRole('link', { name: /PPOE.*成员/ })).toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it('revalidates after a membership write and defers unobserved refreshes until reopening', async () => {
+  const { finish, fetch } = await setup();
+  const memberships = (name: string) => [{
+    id: 'member-b', displayName: '歌者', isOwner: false, choir: { id: 'b', name, guestAdmissionMode: 'invite' },
+  }];
+  const driveRenamed = () => observeNavigationResponse('/api/choirs/b/name', { method: 'PATCH' }, new Response(null, { status: 200 }));
+  const otherDriveRoster = getReadResource({ owner: 'singer', driveId: 'a', kind: 'memberships' });
+  otherDriveRoster.confirm([]);
+
+  fetch.mockResolvedValueOnce(Response.json({ memberships: memberships('新盘名') }));
+  act(driveRenamed);
+  expect(await screen.findByRole('link', { name: /新盘名.*成员/ })).toBeInTheDocument();
+  await act(async () => finish(Response.json({ memberships: memberships('旧盘名') })));
+  expect(screen.queryByRole('link', { name: /旧盘名/ })).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(otherDriveRoster.fresh(Infinity)).toBe(true);
+
+  cleanup();
+  await act(async () => driveRenamed());
+  expect(fetch).toHaveBeenCalledTimes(2);
+
+  fetch.mockResolvedValueOnce(Response.json({ memberships: memberships('重开后盘名') }));
+  render(<MemoryRouter><CurrentDriveDirectory /></MemoryRouter>);
+  expect(await screen.findByRole('link', { name: /重开后盘名.*成员/ })).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
 
 it('keeps a revoked cached drive disabled when reopening while the next read is delayed', async () => {

@@ -13,17 +13,9 @@
 - 公开等修改须服务端确认。修改成功但刷新失败时只重试刷新；即使删除后目标行消失，仍保留其名称、反馈与重试入口。
 - 手机首页主入口独占首行；示例、安装入口在次行，任一或同时隐藏均自然排布。
 
-## 截图复现
+## 历史截图
 
-使用仓库现有受控 API/PDF fixtures，原始截图仅写入被忽略的 `artifacts/verification/issue-226/`，不包含生产账号数据。
-
-```sh
-# 基线 worktree 固定在 ed42f40259353cebb90e5d9dcc89578fb79137f0，且已安装依赖。
-ISSUE_226_BASELINE=/path/to/baseline node scripts/capture-issue-226.mjs before
-node scripts/capture-issue-226.mjs after
-```
-
-打开 `artifacts/verification/issue-226/index.html` 对比首页、抽屉、个人菜单、成员、共享层、个人层以及本机存储空/有文件状态；覆盖 320、360、390、430、1440px，自动记录横向溢出检查。
+[当时的截图脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/capture-issue-226.mjs)以 `ed42f40259353cebb90e5d9dcc89578fb79137f0` 为基线，使用受控 API/PDF 夹具，将 320、360、390、430、1440px 的前后对比和横向溢出记录写入 `artifacts/verification/issue-226/`。当前主线的入口和焦点行为由[云盘导航回归](../../visual-report/drive-navigation.test.mjs)验证。
 
 ## 自动化验证
 

@@ -39,7 +39,6 @@ import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
 import { QuestionRangeEditor } from './question-range-editor';
-import { readQuestions, type SightSingingQuestion } from './questions';
 import { ScoreBadges } from './score-badge';
 import { rankScores } from './practice-ranking';
 import { PracticeStandingPreview, RankBadge } from './practice-standing';
@@ -199,7 +198,6 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   // The stored copy was committed after auditing the installed player assets.
   // A cold open independently rechecks the current shell before using it.
   const available = navigator.serviceWorker?.controller ? copies : undefined;
-  const questions = useLiveQuery(() => rhythm ? [] : readQuestions(props.owner, props.choirId).catch(() => null), [rhythm, props.owner, props.choirId]);
   const published = useChallengeRead(props, { variant: questionsVariant }, async signal => {
     const remember = rhythm ? null : await capturePublishedCatalog(scope, signal).catch(() => null);
     try {
@@ -221,7 +219,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   const reads = { ...props, onMemberDenied: memberDenied };
   const board = useChallengeRead<PracticeLeaderboard>(reads, { variant: leaderboardVariant(props.exerciseType) }, signal =>
     rhythm ? readRhythmLeaderboard(props.choirId, signal) : readSightSingingLeaderboard(props.choirId, signal), !denied);
-  const [selection, setSelection] = useState<{ question?: PublishedQuestion; legacy?: SightSingingQuestion; fromCache?: boolean; rhythmVoiceId?: string } | null>(null);
+  const [selection, setSelection] = useState<{ question?: PublishedQuestion; fromCache?: boolean; rhythmVoiceId?: string } | null>(null);
   const [pitchTraceEnabled, setPitchTraceEnabled] = useState(false);
   const [showSolfege, setShowSolfege] = useState(false);
   const mix = useChallengeMix(props.userId);
@@ -292,7 +290,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
       && copy.question.version === selection.question.version) && (!props.canReadCloud || !selectedQuestion)));
   if (removed) setSelection(null);
   const activeQuestion = selectedQuestion ?? selection?.question;
-  if (selection && !removed) return <QuestionWorkspace {...reads} legacy={selection.legacy}
+  if (selection && !removed) return <QuestionWorkspace {...reads}
     question={activeQuestion} initialRhythmVoiceId={selection.rhythmVoiceId} pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
     showSolfege={showSolfege} setShowSolfege={setShowSolfege}
     audioMix={mix} canEditQuestion={selectedQuestion?.canEdit}
@@ -310,7 +308,6 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     }} onBack={() => { setSelection(null); refresh(); }} />;
   const cachedQuestions = available?.map(copy => copy.question).sort((a, b) => a.title.localeCompare(b.title));
   const shown = online && catalog ? catalog : cachedQuestions?.length ? cachedQuestions : undefined;
-  const legacyQuestions = questions?.filter(question => !catalog?.some(item => item.id === question.id));
   const listPending = props.canReadCloud && !catalog && !published.error && !shown?.length;
   const boardPending = props.canReadCloud && !board.data && !board.error;
   const readMessage = !online || !props.canReadCloud ? entry('identity.unreachable')
@@ -331,16 +328,6 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
           leaderboard={props.canReadCloud ? board.data ?? (boardPending ? undefined : null) : null}
           reads={reads} open={(question, rhythmVoiceId) => setSelection({ question, rhythmVoiceId, fromCache: !catalog || !online })} />}
       </section>
-      {questions === null ? <p role="alert">{t('sight.storageError')}</p> : props.canReadCloud && Boolean(legacyQuestions?.length) &&
-        <details className="challenge-legacy-questions">
-          <summary>{t('sight.legacyQuestions')}</summary>
-          <p>{t('sight.legacyPublishHint')}</p>
-          <ul className="challenge-list">{legacyQuestions?.map(legacy => <li key={legacy.id}>
-            <button type="button" className="challenge-question" onClick={() => setSelection({ legacy })}>
-              <Pencil size={17} aria-hidden="true" /><span>{legacy.title}</span><ChevronRight size={18} aria-hidden="true" />
-            </button>
-          </li>)}</ul>
-        </details>}
     </main>
     {props.canReadCloud && <FloatingAddButton label={t('sight.create')} onPress={() => setSelection({})} />}
   </div>;
@@ -601,9 +588,9 @@ function PublishedResults({ reads, questionId, version, userId, rhythmScope, sig
   </div>;
 }
 
-function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, legacy, initialRhythmVoiceId, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
+function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, initialRhythmVoiceId, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
   onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
-  question?: PublishedQuestion; legacy?: SightSingingQuestion; initialRhythmVoiceId?: string; onBack: () => void; onMemberDenied: () => void;
+  question?: PublishedQuestion; initialRhythmVoiceId?: string; onBack: () => void; onMemberDenied: () => void;
   canEditQuestion?: boolean; offlineReady?: boolean; onCopySaved: () => void; revalidateAccess: () => void; onQuestionChange: (id: string, question: PublishedQuestion | null, signal: AbortSignal) => Promise<void>;
   onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>; resultNotice: ReactNode;
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
@@ -625,20 +612,19 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const heading = useRef<HTMLSpanElement>(null);
   const rankingButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(question);
-  const draft = question ?? legacy;
   const [publication, setPublication] = useState<QuestionPublication>('member');
-  const [sourceMode, setSourceMode] = useState<SourceMode>(draft?.snapshot ? 'saved' : 'library');
+  const [sourceMode, setSourceMode] = useState<SourceMode>(question ? 'saved' : 'library');
   const [upload, setUpload] = useState<{ key: string; file: File } | null>(null);
   const [invalidUpload, setInvalidUpload] = useState(false);
   const [questionId] = useState(() => question?.id ?? crypto.randomUUID());
   const [editing, setEditing] = useState(!question);
   useEffect(() => { heading.current?.focus(); }, [editing]);
-  const [titleOverride, setTitleOverride] = useState(draft?.title);
-  const [scoreId, setScoreId] = useState(draft?.scoreId ?? '');
-  const [fileChoice, setFileChoice] = useState(draft?.attachmentId ? `${draft.attachmentId}:${draft.revision}` : '');
-  const [voiceChoice, setVoiceChoice] = useState(legacy?.voice ?? initialRhythmVoiceId ?? '');
-  const [first, setFirst] = useState(draft?.first ?? 0);
-  const [lastChoice, setLastChoice] = useState<number | undefined>(draft?.last);
+  const [titleOverride, setTitleOverride] = useState(question?.title);
+  const [scoreId, setScoreId] = useState(question?.scoreId ?? '');
+  const [fileChoice, setFileChoice] = useState(question?.attachmentId ? `${question.attachmentId}:${question.revision}` : '');
+  const [voiceChoice, setVoiceChoice] = useState(initialRhythmVoiceId ?? '');
+  const [first, setFirst] = useState(question?.first ?? 0);
+  const [lastChoice, setLastChoice] = useState<number | undefined>(question?.last);
   const [beats, setBeats] = useState<QuestionBeats>({ firstBeat: question?.firstBeat, lastBeat: question?.lastBeat });
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -681,11 +667,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const attachment = files.find(file => fileKey(file) === fileChoice) ?? (!fileChoice && files.length === 1 ? files[0] : undefined);
   const version = saved?.version ?? 1;
   const { standing, sightScope, showStanding, clearStanding } = usePracticeStanding(choirId, saved?.id, version);
-  const savedSource = saved ?? legacy;
   let source: MelodySource | null = null;
-  if (visibleSource === 'saved' && savedSource?.snapshot) {
-    const snapshot = { choirId, questionId: savedSource.id, version: savedSource.version ?? 1, name: savedSource.snapshot.name };
-    source = saved ? { kind: 'cloud', scope: { userId, choirId, sessionId }, question: saved } : { kind: 'local', owner, ...snapshot };
+  if (visibleSource === 'saved' && saved) {
+    source = { kind: 'cloud', scope: { userId, choirId, sessionId }, question: saved };
   } else if (visibleSource === 'upload' && upload) source = { kind: 'upload', choirId, locale, ...upload };
   else if (visibleSource === 'library' && score && attachment) source = { kind: 'library', playback: { attachment, score, choirId, ownerKey: owner, sessionId } };
   const loaded = useMelodySource(source, canReadCloud, {
@@ -726,9 +710,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const resetRange = () => { setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); feedback.dismiss(); };
   const changeSourceMode = (mode: SourceMode) => {
     setSourceMode(mode); resetRange(); setInvalidUpload(false); setUpload(null);
-    if (mode === 'saved' && savedSource) {
-      setFirst(savedSource.first); setLastChoice(savedSource.last);
-      setBeats({ firstBeat: saved?.firstBeat, lastBeat: saved?.lastBeat });
+    if (mode === 'saved' && saved) {
+      setFirst(saved.first); setLastChoice(saved.last);
+      setBeats({ firstBeat: saved.firstBeat, lastBeat: saved.lastBeat });
     }
   };
   const changeUpload = (file: File | null) => {
@@ -884,13 +868,13 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
           <div className="challenge-form-field">
             <label htmlFor={`${id}-source`}>{t('sight.questionSource')}</label>
             <select id={`${id}-source`} name="source" value={sourceMode} disabled={saving} onChange={event => changeSourceMode(event.target.value as SourceMode)}>
-              {savedSource?.snapshot && <option value="saved">{t('sight.keepSnapshot')}</option>}
+              {saved && <option value="saved">{t('sight.keepSnapshot')}</option>}
               <option value="library">{t('sight.chooseLibrarySource')}</option>
               <option value="upload">{t('sight.uploadSource')}</option>
             </select>
           </div>
-          {sourceMode === 'saved' && savedSource?.snapshot && <p className="challenge-source-file">
-            <span>{t('sight.savedSource')}{versionSuffix}</span><strong>{savedSource.snapshot.name}</strong>
+          {sourceMode === 'saved' && saved && <p className="challenge-source-file">
+            <span>{t('sight.savedSource')}{versionSuffix}</span><strong>{saved.snapshot.name}</strong>
           </p>}
           {sourceMode === 'upload' && <div className="challenge-form-field">
             <label htmlFor={`${id}-upload`}>{t('sight.uploadSource')}</label>
@@ -965,8 +949,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       {needsSource && <p role="alert" className="challenge-error">{t('sight.sourceChanged')}</p>}
       {loaded.failed && source?.kind !== 'upload' && <div>
         <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>
-        <button type="button" className="secondary-button" disabled={!online && source?.kind !== 'local'}
-          onClick={canReadCloud || source?.kind === 'local' ? loaded.retry : retryConnection}>{t('sight.tryLoad')}</button>
+        <button type="button" className="secondary-button" disabled={!online}
+          onClick={canReadCloud ? loaded.retry : retryConnection}>{t('sight.tryLoad')}</button>
       </div>}
       {typeof issue === 'string' && <p role="alert" className="challenge-error">{t(issue === 'noTargets' ? 'rhythm.noTargets' : `sight.${issue}`)}</p>}
       <ConfirmDialog busy={deleting} onClose={() => setConfirmingDelete(false)} confirmation={confirmingDelete && saved ? {

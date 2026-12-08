@@ -411,8 +411,6 @@
     "memberPublisher": "團員發布",
     "publishIdentity": "發布身分",
     "publishAsSelf": "以我的身分",
-    "legacyQuestions": "舊本機題",
-    "legacyPublishHint": "選擇一道舊題，可以檢查內容後把它作為新題發布到目前的雲端硬碟。原本機題會保留。",
     "publishScope": "發布後，雲端硬碟成員可以練習這道題。",
     "publishError": "無法發布或更新。請重新開啟題目，確認樂譜版本和權限。",
     "singVoice": "我要唱的聲部",
@@ -420,7 +418,6 @@
     "fasterSpeed": "提高速度",
     "audioGuidance": "播放時請戴耳機，避免串音。",
     "create": "新增題目",
-    "storageError": "無法讀寫本機題目，請重試。",
     "backToQuestions": "返回題目列表",
     "edit": "編輯題目",
     "badges": {

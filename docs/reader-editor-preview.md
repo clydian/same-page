@@ -1,6 +1,6 @@
 # 阅读器编辑预览 · #237
 
-在 `codex/reader-editor-preview` worktree 运行 `node scripts/preview-reader-editor.mjs`，打开 http://127.0.0.1:4176/choirs/visual-choir/scores/visual-score 。使用原创 SATB 排版样本、合成身份与本地模拟 API；编辑器与 IndexedDB 使用真实实现。模拟服务只用于效果预览，不代表云端权限或并发同步验收，模拟服务把预览数据保存在 `artifacts/editor-preview/server-state.json`，可在重启后继续体验。
+这是 #237 的一次性验收记录。[原预览脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/preview-reader-editor.mjs)使用原创 SATB 样本、合成身份、本地模拟 API 以及真实编辑器和 IndexedDB，预览数据存于 `artifacts/editor-preview/server-state.json`。当前主线使用[移动阅读器回归](../visual-report/reader-mobile-editing.test.mjs)和[真实 Worker 同步回归](../browser-tests/annotations-smoke.test.mjs)。
 
 ## 体验路径
 
@@ -20,7 +20,7 @@
 - TypeScript、ESLint、生产构建。
 - 单元/客户端原有测试通过，新增几何和本机迁移测试通过；Worker 单元和集成测试通过。
 - Chromium/WebKit 的 8 项导出及移动端回归通过，包含旋转裁剪 PDF、原始内容保留、透明荧光笔、文字输入布局。
-- `node scripts/check-editor-preview.mjs` 验证调整样式、绘制、选择、自动保存、撤销、完成与刷新；截图输出到 `artifacts/editor-preview/`。
+- [当时的验收脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/check-editor-preview.mjs)验证了调整样式、绘制、选择、自动保存、撤销、完成与刷新，截图写入 `artifacts/editor-preview/`。
 - SQL 迁移已用 SQLite 验证普通笔、荧光笔、文字和删除记录。
 
 ## 仍需验收
