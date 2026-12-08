@@ -375,11 +375,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                     else openScoreAction(score, key as ScoreAction);
                   }} menu={<>
                     <MenuItem id="playback"><Play aria-hidden="true" />{t("playScore")}</MenuItem>
-                    <MenuItem id="export"><Share2 aria-hidden="true" />{t("sharePdf")}</MenuItem>
+                    <MenuItem id="export"><Share2 aria-hidden="true" />{t("share")}</MenuItem>
                     {visible("uploadFiles") && <MenuItem id="attachment-add"><Paperclip aria-hidden="true" />{t("addAttachment")}</MenuItem>}
                     {managementVisible && <>
                       {visible("modifyFiles") && <MenuItem id="rename"><Pencil aria-hidden="true" />{t("rename")}</MenuItem>}
-                      {visible("modifyFiles") && <MenuItem id="replace"><FileUp aria-hidden="true" />{t("replacePdf")}</MenuItem>}
+                      {visible("modifyFiles") && <MenuItem id="replace"><FileUp aria-hidden="true" />{t("replace")}</MenuItem>}
                       {visible("trashFiles") && <MenuItem id="trash"><Trash2 aria-hidden="true" />{t("moveToTrash")}</MenuItem>}
                     </>}
                   </>}>

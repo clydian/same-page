@@ -74,13 +74,13 @@ for (const [engine, browserType, width] of [["chromium", chromium, 1280], ["webk
     await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    for (const [name, module] of [["替换 PDF", "pdf-version-dialog"], ["分享 PDF", "library-export-dialog"]]) {
+    for (const [name, title, module] of [["替换", "替换 PDF", "pdf-version-dialog"], ["分享", "分享 PDF", "library-export-dialog"]]) {
       const gate = await hold(page, chunk(module));
       await openAction(name); await gate.wait();
       const dialog = page.getByRole("dialog");
-      await expect(dialog.getByRole("heading", { name, exact: true })).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: title, exact: true })).toBeVisible();
       await expect(dialog.getByRole("button", { name: "关闭", exact: true })).toBeVisible();
-      if (name === "替换 PDF") {
+      if (name === "替换") {
         await dialog.getByRole("button", { name: "关闭", exact: true }).click();
         await expect(dialog).toHaveCount(0);
         const response = page.waitForResponse(response => chunk(module)(new URL(response.url())));

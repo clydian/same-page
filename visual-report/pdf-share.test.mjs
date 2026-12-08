@@ -24,7 +24,7 @@ test("PDF generation separates sharing activation, preserves cancelled files, an
   const page = await context.newPage();
   await page.goto(`${app.origin}/choirs/visual-choir`);
   await page.locator(".file-row").filter({ hasText: "排练示例" }).getByRole("button", { name: /更多操作/ }).click();
-  await page.getByRole("menuitem", { name: "分享 PDF", exact: true }).click();
+  await page.getByRole("menuitem", { name: "分享", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "分享 PDF" });
   const ready = dialog.getByRole("status");
   const original = dialog.getByRole("radio", { name: "仅原谱", exact: true });
@@ -90,7 +90,7 @@ for (const blockedLayerRequest of [1, 2]) test(`changed choices finish while obs
   await page.goto(`${app.origin}/choirs/visual-choir`);
   const more = page.locator(".file-row").filter({ hasText: "排练示例" }).getByRole("button", { name: /更多操作/ });
   await more.click();
-  await page.getByRole("menuitem", { name: "分享 PDF", exact: true }).click();
+  await page.getByRole("menuitem", { name: "分享", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "分享 PDF" });
   const download = dialog.getByRole("button", { name: "下载 PDF", exact: true });
   const original = dialog.getByRole("radio", { name: "仅原谱", exact: true });
@@ -110,7 +110,7 @@ for (const blockedLayerRequest of [1, 2]) test(`changed choices finish while obs
   releaseLayers();
   await expect(dialog).toHaveCount(0);
   await more.click();
-  await page.getByRole("menuitem", { name: "分享 PDF", exact: true }).click();
+  await page.getByRole("menuitem", { name: "分享", exact: true }).click();
   await expect(download).toBeEnabled();
   await expect(original).toBeChecked();
   await expect(dialog.getByRole("alert")).toHaveCount(0);

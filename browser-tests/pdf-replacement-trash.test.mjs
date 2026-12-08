@@ -57,7 +57,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     await expect(page.getByRole("img", { name: "有自动生成练习版", exact: true })).toBeVisible();
     const openReplacement = async () => {
       await page.getByRole("button", { name: "本地链路测试 更多操作", exact: true }).click();
-      await page.getByRole("menuitem", { name: "替换 PDF", exact: true }).click();
+      await page.getByRole("menuitem", { name: "替换", exact: true }).click();
     };
     const replace = async (keep, loseReceipt = false) => {
       await openReplacement();

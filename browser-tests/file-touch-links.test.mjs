@@ -131,7 +131,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await expect(search).toHaveValue("");
       const heldActions = await page.getByRole("menuitem").allTextContents();
       assert.equal(heldActions[0], "播放乐谱");
-      assert.ok(heldActions.includes("分享 PDF"));
+      assert.ok(heldActions.includes("分享"));
       await expect(page.getByRole("menuitem").locator('svg[aria-hidden="true"]')).toHaveCount(heldActions.length);
       assert.deepEqual(fileRequests, [], "holding must not start PDF or annotation preparation");
       await page.keyboard.press("Escape");
@@ -185,7 +185,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         }, type), cancelled);
       }
       await menu.tap();
-      await expect(page.getByRole("menuitem", { name: "分享 PDF", exact: true })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "分享", exact: true })).toBeVisible();
       assert.deepEqual(await page.getByRole("menuitem").allTextContents(), heldActions);
       await page.keyboard.press("Escape");
       await expect(menu).toBeFocused();
