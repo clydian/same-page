@@ -1,0 +1,1571 @@
+{
+  "xmlBytes": 21693,
+  "runs": {
+    "sight-singing": {
+      "list": [
+        {
+          "kind": "sight-singing",
+          "route": "leaderboard",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 14
+        },
+        {
+          "kind": "sight-singing",
+          "route": "catalog",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 14
+        }
+      ],
+      "first": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            21,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            40,
+            null
+          ],
+          [
+            "idb-get-done",
+            40,
+            null
+          ],
+          [
+            "indeterminate",
+            193,
+            [
+              null,
+              [
+                16,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            876,
+            [
+              "0",
+              [
+                16,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4787,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4787,
+            null
+          ],
+          [
+            "idb-put",
+            4946,
+            null
+          ],
+          [
+            "idb-put-done",
+            4947,
+            21693
+          ],
+          [
+            "sheet",
+            4968,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "sight-singing",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 816,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3830
+          }
+        ]
+      },
+      "return": [
+        {
+          "kind": "sight-singing",
+          "route": "leaderboard",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 21
+        },
+        {
+          "kind": "sight-singing",
+          "route": "catalog",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 31
+        }
+      ],
+      "second": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            13,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            18,
+            null
+          ],
+          [
+            "idb-get-done",
+            18,
+            21693
+          ],
+          [
+            "idb-get",
+            21,
+            null
+          ],
+          [
+            "idb-get-done",
+            21,
+            21693
+          ],
+          [
+            "geometry",
+            56,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            56,
+            null
+          ],
+          [
+            "sheet",
+            196,
+            null
+          ]
+        ],
+        "requests": []
+      },
+      "soft": {
+        "same": 1,
+        "other": 0,
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            12,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            18,
+            null
+          ],
+          [
+            "idb-get-done",
+            18,
+            21693
+          ],
+          [
+            "idb-get",
+            20,
+            null
+          ],
+          [
+            "idb-get-done",
+            21,
+            21693
+          ],
+          [
+            "geometry",
+            150,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                211.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            150,
+            null
+          ],
+          [
+            "sheet",
+            296,
+            null
+          ]
+        ],
+        "requests": []
+      },
+      "openedOtherOnline": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            12,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            17,
+            null
+          ],
+          [
+            "idb-get-done",
+            17,
+            null
+          ],
+          [
+            "indeterminate",
+            196,
+            [
+              null,
+              [
+                16,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            846,
+            [
+              "0",
+              [
+                16,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4750,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4750,
+            null
+          ],
+          [
+            "idb-put",
+            4893,
+            null
+          ],
+          [
+            "idb-put-done",
+            4893,
+            21693
+          ],
+          [
+            "sheet",
+            4948,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "sight-singing",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 20
+          },
+          {
+            "kind": "sight-singing",
+            "route": "catalog",
+            "method": "GET"
+          },
+          {
+            "kind": "sight-singing",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 33
+          },
+          {
+            "kind": "sight-singing",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 34
+          },
+          {
+            "kind": "sight-singing",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 813,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3848
+          }
+        ]
+      },
+      "cold": {
+        "same": 1,
+        "other": 1,
+        "unopened": 0,
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            18,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                246,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            31,
+            null
+          ],
+          [
+            "idb-get-done",
+            31,
+            21693
+          ],
+          [
+            "idb-get",
+            35,
+            null
+          ],
+          [
+            "idb-get-done",
+            36,
+            21693
+          ],
+          [
+            "geometry",
+            272,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                255.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            272,
+            null
+          ],
+          [
+            "sheet",
+            503,
+            null
+          ]
+        ],
+        "otherEvents": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            12,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                246,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            16,
+            null
+          ],
+          [
+            "idb-get-done",
+            17,
+            21693
+          ],
+          [
+            "idb-get",
+            20,
+            null
+          ],
+          [
+            "idb-get-done",
+            20,
+            21693
+          ],
+          [
+            "geometry",
+            153,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                255.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            153,
+            null
+          ],
+          [
+            "sheet",
+            299,
+            null
+          ]
+        ],
+        "requests": []
+      },
+      "ipad": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            14,
+            [
+              [
+                18,
+                0,
+                784,
+                80
+              ],
+              [
+                50,
+                20,
+                40,
+                40
+              ],
+              [
+                102,
+                16,
+                564,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            21,
+            null
+          ],
+          [
+            "idb-get-done",
+            21,
+            null
+          ],
+          [
+            "indeterminate",
+            196,
+            [
+              null,
+              [
+                18,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            864,
+            [
+              "0",
+              [
+                18,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4825,
+            [
+              [
+                0,
+                0,
+                820,
+                64
+              ],
+              [
+                32,
+                12,
+                40,
+                40
+              ],
+              [
+                79.2,
+                8,
+                561.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4825,
+            null
+          ],
+          [
+            "sheet",
+            5005,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "sight-singing",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 15
+          },
+          {
+            "kind": "sight-singing",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 19
+          },
+          {
+            "kind": "sight-singing",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 817,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3865
+          }
+        ]
+      },
+      "desktop": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            12,
+            [
+              [
+                328,
+                0,
+                784,
+                87.8
+              ],
+              [
+                360,
+                23.9,
+                40,
+                40
+              ],
+              [
+                412,
+                16,
+                564,
+                33.6
+              ]
+            ]
+          ],
+          [
+            "idb-get",
+            21,
+            null
+          ],
+          [
+            "idb-get-done",
+            21,
+            null
+          ],
+          [
+            "indeterminate",
+            196,
+            [
+              null,
+              [
+                328,
+                119,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            864,
+            [
+              "0",
+              [
+                328,
+                125.2,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4781,
+            [
+              [
+                0,
+                0,
+                1440,
+                65.4
+              ],
+              [
+                32,
+                12.7,
+                40,
+                40
+              ],
+              [
+                79.2,
+                4.8,
+                1181.6,
+                33.6
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4781,
+            null
+          ],
+          [
+            "sheet",
+            4989,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "sight-singing",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 13
+          },
+          {
+            "kind": "sight-singing",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 10
+          },
+          {
+            "kind": "sight-singing",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 819,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3831
+          }
+        ]
+      }
+    },
+    "rhythm": {
+      "list": [
+        {
+          "kind": "rhythm",
+          "route": "catalog",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 18
+        },
+        {
+          "kind": "rhythm",
+          "route": "leaderboard",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 29
+        }
+      ],
+      "first": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            36,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "indeterminate",
+            214,
+            [
+              null,
+              [
+                16,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            905,
+            [
+              "0",
+              [
+                16,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4846,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4846,
+            null
+          ],
+          [
+            "sheet",
+            5039,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "rhythm",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 854,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3863
+          }
+        ]
+      },
+      "return": [
+        {
+          "kind": "rhythm",
+          "route": "catalog",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 30
+        },
+        {
+          "kind": "rhythm",
+          "route": "leaderboard",
+          "method": "GET",
+          "status": 200,
+          "headersMs": 27
+        }
+      ],
+      "second": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            12,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "indeterminate",
+            195,
+            [
+              null,
+              [
+                16,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            922,
+            [
+              "0",
+              [
+                16,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4743,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4744,
+            null
+          ],
+          [
+            "sheet",
+            4894,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "rhythm",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 851,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3837
+          }
+        ]
+      },
+      "soft": {
+        "same": 0,
+        "other": 0,
+        "requests": []
+      },
+      "openedOtherOnline": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            10,
+            [
+              [
+                0,
+                0,
+                390,
+                80
+              ],
+              [
+                16,
+                20,
+                40,
+                40
+              ],
+              [
+                68,
+                16,
+                202,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "indeterminate",
+            193,
+            [
+              null,
+              [
+                16,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            844,
+            [
+              "0",
+              [
+                16,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4763,
+            [
+              [
+                0,
+                0,
+                390,
+                64
+              ],
+              [
+                16,
+                12,
+                40,
+                40
+              ],
+              [
+                63.2,
+                8,
+                163.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4763,
+            null
+          ],
+          [
+            "sheet",
+            4943,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "rhythm",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 24
+          },
+          {
+            "kind": "rhythm",
+            "route": "leaderboard",
+            "method": "GET"
+          },
+          {
+            "kind": "rhythm",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 19
+          },
+          {
+            "kind": "rhythm",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 29
+          },
+          {
+            "kind": "rhythm",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 816,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3870
+          }
+        ]
+      },
+      "cold": {
+        "same": 0,
+        "other": 0,
+        "unopened": 0,
+        "requests": []
+      },
+      "ipad": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            15,
+            [
+              [
+                18,
+                0,
+                784,
+                80
+              ],
+              [
+                50,
+                20,
+                40,
+                40
+              ],
+              [
+                102,
+                16,
+                564,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "indeterminate",
+            197,
+            [
+              null,
+              [
+                18,
+                111.1,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            831,
+            [
+              "0",
+              [
+                18,
+                117.3,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4717,
+            [
+              [
+                0,
+                0,
+                820,
+                64
+              ],
+              [
+                32,
+                12,
+                40,
+                40
+              ],
+              [
+                79.2,
+                8,
+                561.6,
+                25.8
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4717,
+            null
+          ],
+          [
+            "sheet",
+            4880,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "rhythm",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 13
+          },
+          {
+            "kind": "rhythm",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 20
+          },
+          {
+            "kind": "rhythm",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 817,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3838
+          }
+        ]
+      },
+      "desktop": {
+        "events": [
+          [
+            "click",
+            0,
+            null
+          ],
+          [
+            "geometry",
+            11,
+            [
+              [
+                328,
+                0,
+                784,
+                87.8
+              ],
+              [
+                360,
+                23.9,
+                40,
+                40
+              ],
+              [
+                412,
+                16,
+                564,
+                33.6
+              ]
+            ]
+          ],
+          [
+            "indeterminate",
+            194,
+            [
+              null,
+              [
+                328,
+                119,
+                288,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "determinate",
+            845,
+            [
+              "0",
+              [
+                328,
+                125.2,
+                260.4,
+                5.6
+              ],
+              "正在下载乐谱…"
+            ]
+          ],
+          [
+            "geometry",
+            4698,
+            [
+              [
+                0,
+                0,
+                1440,
+                65.4
+              ],
+              [
+                32,
+                12.7,
+                40,
+                40
+              ],
+              [
+                79.2,
+                4.8,
+                1181.6,
+                33.6
+              ]
+            ]
+          ],
+          [
+            "prepared",
+            4698,
+            null
+          ],
+          [
+            "sheet",
+            4830,
+            null
+          ]
+        ],
+        "requests": [
+          {
+            "kind": "rhythm",
+            "route": "catalog",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 22
+          },
+          {
+            "kind": "rhythm",
+            "route": "leaderboard",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 24
+          },
+          {
+            "kind": "rhythm",
+            "route": "xml",
+            "method": "GET",
+            "status": 200,
+            "headersMs": 820,
+            "bytes": 21693,
+            "version": 1,
+            "bodyMs": 3809
+          }
+        ]
+      }
+    }
+  },
+  "audit": {},
+  "beforeColdReconnect": []
+}
