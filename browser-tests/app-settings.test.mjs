@@ -1,14 +1,40 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium, devices, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
+import { productIntro } from "../src/shared/public-intro.ts";
+import { publicIntroMediaPrefix, publicIntroPath } from "../src/shared/public-intro-paths.ts";
+
+async function servePublishedIntro(context, origin) {
+  const media = new Map();
+  const asset = name => {
+    const body = readFileSync(new URL(`../src/client/assets/home/${name}`, import.meta.url));
+    const url = publicIntroMediaPrefix + createHash("sha256").update(body).digest("hex") + ".webp";
+    media.set(url, body);
+    return url;
+  };
+  const locales = Object.fromEntries(["zh-Hans", "en"].map(locale => {
+    const catalog = name => JSON.parse(readFileSync(new URL(`../src/i18n/messages/${locale}/${name}.json`, import.meta.url), "utf8"));
+    const entry = catalog("entry");
+    const intro = catalog("public-intro");
+    const valueAt = (messages, key) => key.split(".").reduce((message, part) => message?.[part], messages);
+    return [locale, productIntro(key => valueAt(intro, key) ?? valueAt(entry, key), asset, locale)];
+  }));
+  await context.route(origin + publicIntroPath, route =>
+    route.fulfill({ json: { version: 1, revision: 1, source: "a".repeat(40), locales } }));
+  await context.route(origin + publicIntroMediaPrefix + "*", route =>
+    route.fulfill({ contentType: "image/webp", body: media.get(new URL(route.request().url()).pathname) }));
+}
 
 test("language menu dismisses without leaving settings, and product introduction returns to those settings", { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   t.after(() => fixture.stop());
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const context = await browser.newContext({ ...devices["iPhone 13"], locale: "zh-CN", reducedMotion: "reduce" });
+  const context = await browser.newContext({ ...devices["iPhone 13"], locale: "zh-CN", reducedMotion: "reduce", serviceWorkers: "block" });
+  await servePublishedIntro(context, fixture.origin);
   const { email, password } = fixture.accounts[0];
   const response = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
     headers: { origin: fixture.origin }, data: { email, password },
