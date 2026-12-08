@@ -3,13 +3,14 @@ import { hashPassword } from "better-auth/crypto";
 import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import worker from "../index";
+import type { Env } from "../env";
 import { releaseContract } from "../../src/shared/release-channels";
 import { extendedVerification, releaseVersion } from "./catalog";
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);
 const digest = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), b => b.toString(16).padStart(2, "0")).join("");
-const call = async (path: string, init?: RequestInit) => {
+const call = async (path: string, init?: RequestInit, DB: Env["DB"] = env.DB) => {
   const context = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://same-page.test${path}`, init), { ...env, RELEASE_CHANNELS_ENABLED: "true" }, context);
+  const response = await worker.fetch(new Request(`https://same-page.test${path}`, init), { ...env, DB, RELEASE_CHANNELS_ENABLED: "true" }, context);
   await waitOnExecutionContext(context); return response;
 };
 async function release(id: string, ready = 1, identity: { buildId: string; version?: string } | null = { buildId: id, version: id === A ? "v26.10.22.1200" : "v26.10.22.1530" }) {
@@ -38,6 +39,50 @@ it("keeps cold navigation stable while beta advances and selects one matching SW
   expect((await call("/" )).headers.get("cache-control")).toBe("private, no-store");
   const target = await (await call("/api/client-release",{headers:{Cookie:`same-page-channel=beta.${intent}`}})).json();
   expect(target).toMatchObject({channel:"beta",target:C,intent});
+});
+
+it("uses one primary D1 lookup per current channel request", async () => {
+  await storageBaseline(A);
+  const queryConstraints: string[] = [];
+  const DB = new Proxy(env.DB, {
+    get(db, key) {
+      if (key === "withSession") return (constraint?: string) => {
+        const session = db.withSession(constraint);
+        return new Proxy(session, {
+          get(target, method) {
+            if (method === "prepare") return (sql: string) => {
+              queryConstraints.push(constraint ?? "");
+              return target.prepare(sql);
+            };
+            const value = Reflect.get(target, method);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      };
+      const value = Reflect.get(db, key);
+      return typeof value === "function" ? value.bind(db) : value;
+    },
+  });
+  const intent = crypto.randomUUID();
+  const selectBeta = {
+    method: "POST",
+    headers: { Origin: "https://same-page.test", "Content-Type": "application/json" },
+    body: JSON.stringify({ channel: "beta", intent }),
+  };
+  const beta = { headers: { Cookie: `same-page-channel=beta.${intent}` } };
+  for (const [path, status, init] of [
+    ["/app", 200],
+    ["/sw.js", 200, beta],
+    ["/api/client-release", 200, beta],
+    ["/api/client-release", 204, selectBeta],
+    ["/api/release-storage-baseline", 200, beta],
+  ] as const) {
+    queryConstraints.length = 0;
+    const response = await call(path, init, DB);
+    expect(response.status, path).toBe(status);
+    expect.soft(queryConstraints, `${init && "method" in init ? init.method : "GET"} ${path}`).toEqual(["first-primary"]);
+    await response.text();
+  }
 });
 it("permits a same-origin microphone prompt on the release shell and its PWA precache copy", async () => {
   for (const path of ["/", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
@@ -90,6 +135,13 @@ it("allows fixed staged verification but never selects it through a pointer", as
   await env.DB.prepare("UPDATE release_channels SET beta=?").bind(C).run();
   expect((await call("/sw.js",{headers:{Cookie:`same-page-channel=beta.${crypto.randomUUID()}`}})).status).toBe(404);
   expect((await call("/api/client-release",{headers:{Cookie:`same-page-channel=beta.${crypto.randomUUID()}`}})).status).toBe(503);
+  const selection = await call("/api/client-release", {
+    method: "POST",
+    headers: { Origin: "https://same-page.test", "Content-Type": "application/json" },
+    body: JSON.stringify({ channel: "beta", intent: crypto.randomUUID() }),
+  });
+  expect(selection.status).toBe(503);
+  expect(selection.headers.has("set-cookie")).toBe(false);
 });
 it("requires same-origin explicit selection with a durable separate cookie", async () => {
   const body=JSON.stringify({channel:"beta",intent:crypto.randomUUID()});
@@ -101,6 +153,8 @@ it("fails closed for a missing or corrupt stable release",async()=>{
   await env.FRONTEND_RELEASES!.put(`releases/${A}/sealed.json`,"{}");
   expect((await call("/")).status).toBe(404);
   expect((await call("/api/client-release")).status).toBe(503);
+  await env.DB.prepare("DELETE FROM release_channels").run();
+  expect((await call("/")).status).toBe(503);
 });
 it("uses a single SQL operation to reject stale promotions and recheck product admin authority",async()=>{
   const id=crypto.randomUUID(),session=crypto.randomUUID(),now=Date.now();

@@ -2,7 +2,7 @@ import { connectionOrigins } from "../connection/config";
 import { releasePrefix } from "../../src/shared/release-channels";
 import type { Env } from "../env";
 import { appShellPermissions } from "../static-assets";
-import { channels, manifest, preference } from "./catalog";
+import { manifest, preference, selectChannelRelease } from "./catalog";
 const security = {
   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN",
   "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "Origin-Agent-Cluster": "?1",
@@ -30,19 +30,16 @@ async function releaseAssetResponse(request: Request, env: Env): Promise<Respons
   const url = new URL(request.url);
   const fixed = /^\/_releases\/([a-f0-9]{40})\/(.+)$/.exec(url.pathname);
   if (url.pathname.startsWith("/_releases/") && !fixed) return unavailable(404);
-  let id = fixed?.[1], file = fixed?.[2];
-  if (!id) {
-    const pointers = await channels(env);
-    if (!pointers) return unavailable();
-    id = pointers[preference(request).channel];
-    const name = url.pathname.slice(1);
-    // Legacy public resources have exact names; unknown files are never HTML.
-    file = name === "sw.js" || name === "build.json" || name === "manifest.webmanifest" || /\.[a-z0-9]+$/i.test(name) || /^(?:assets|pdfjs|font|soundfont|playback|third-party)\//.test(name) ? name : "index.html";
-  }
+  const selected = fixed ? null : await selectChannelRelease(env, preference(request).channel);
+  if (!fixed && !selected) return unavailable();
+  const name = url.pathname.slice(1);
+  // Legacy public resources have exact names; unknown files are never HTML.
+  const file = fixed?.[2] ?? (name === "sw.js" || name === "build.json" || name === "manifest.webmanifest" || /\.[a-z0-9]+$/i.test(name) || /^(?:assets|pdfjs|font|soundfont|playback|third-party)\//.test(name) ? name : "index.html");
   if (!file || file.includes("..") || file.includes("%") || file.startsWith("/") || file.startsWith("_")) return unavailable(404);
-  const release = await manifest(env, id, Boolean(fixed));
+  const release = fixed ? await manifest(env, fixed[1], true) : await selected?.readManifest();
   const entry = release?.files[file];
-  if (!entry) return !fixed && file !== "index.html" ? await legacyAsset(request, env) ?? unavailable(404) : unavailable(404);
+  if (!release || !entry) return !fixed && file !== "index.html" ? await legacyAsset(request, env) ?? unavailable(404) : unavailable(404);
+  const id = release.buildId;
   const object = await env.FRONTEND_RELEASES!.get(`releases/${id}/${file}`);
   if (!object || object.size !== entry.bytes || object.customMetadata?.sha256 !== entry.sha256) return unavailable(404);
   const headers = new Headers({ ...security, "Content-Type": entry.contentType, "Content-Length": String(object.size), ETag: object.httpEtag,
