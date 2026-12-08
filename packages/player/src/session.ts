@@ -3,6 +3,7 @@ export type { PartTimbre } from './part-timbre.ts';
 import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
 import { createSolfegeOverlay } from './solfege-degree.ts';
+import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { applyTimbreProfile, classifyTimbreRoles } from './timbre-profile.ts';
 import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPointerDrag } from './score-follow.ts';
@@ -38,7 +39,7 @@ export interface PlayerState {
   audioHint?: string;
   parts: PlayerPart[]; measures: PlayerMeasure[]; measure: number; speed: number;
   tempo?: { bpm: number; unit: number }; metronome?: boolean; beatVolume?: number; countIn?: boolean; countInBeat?: number; countInBeats?: number;
-  notationScale: number; previewing?: boolean; solfege?: boolean; solfegePart?: number | null; focus: number | null | 'custom'; otherVolume?: number; focusVolume?: number; following?: boolean;
+  notationScale: number; previewing?: boolean; hybridNotation?: boolean; solfege?: boolean; solfegePart?: number | null; focus: number | null | 'custom'; otherVolume?: number; focusVolume?: number; following?: boolean;
   loop: { start: number; end: number } | null;
 }
 export interface PlayerSession {
@@ -51,6 +52,7 @@ export interface PlayerSession {
   lyricSize?(value: number): void;
   /** Display only; keeps the existing playback and source model. */
   notationTheme?(theme: "original" | "inverted"): void;
+  hybridNotation?(visible: boolean): void;
   solfege(visible: boolean, part?: number | null): void;
   focus(id: number | null): void; focusOther(volume: number): void; follow(): void; suspendFollow(): void;
   /** Preview a notation range, scrolling to index without seeking audio. Null cancels. */
@@ -220,21 +222,29 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   api.renderer.partialRenderFinished.on(result => {
     if (disposed || result.firstMasterBarIndex < 0 || typeof result.renderResult !== 'string' || !/<svg(?:\s|>)/.test(result.renderResult)) return;
     musicalSystemRendered = true; reportReadableSystem();
+    if (!api.isCollection && !layingOut && state.hybridNotation) renderHybrid();
   });
   const notationObserver = options.onFirstReadableSystem || options.onLoadingStage ? new MutationObserver(reportReadableSystem) : null;
   notationObserver?.observe(element, { childList: true, subtree: true });
   let measureOverlay: HTMLDivElement | null = null;
   let degreeOverlay: HTMLDivElement | null = null;
-  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, scores: readonly alphaTab.model.Score[]) {
-    for (const score of scores) for (const track of score.tracks.filter(track => state.solfegePart === null || track.index === (state.solfegePart ?? 0))) for (const staff of track.staves) for (const bar of staff.bars)
+  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, scores: readonly alphaTab.model.Score[], part: number | null = null) {
+    for (const score of scores) for (const track of score.tracks.filter(track => part === null || track.index === part)) for (const staff of track.staves) for (const bar of staff.bars)
       for (const voice of bar.voices) for (const beat of voice.beats)
         for (const bounds of lookup.findBeats(beat) ?? []) yield* bounds.notes ?? [];
   }
+  const renderHybrid = () => {
+    const lookup = api.boundsLookup, score = api.score;
+    if (disposed || !state.hybridNotation || !lookup || !score) return;
+    const scores = api.isCollection ? api.renderedScores : [score];
+    renderHybridNotation(element, () => renderedNoteHeads(lookup, scores), state.notationScale);
+  };
   const renderDegrees = () => {
     degreeOverlay?.remove(); degreeOverlay = null;
+    if (state.hybridNotation) { renderHybrid(); return; }
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
     const scores = api.isCollection && state.solfegePart === null ? api.renderedScores : [api.score];
-    degreeOverlay = createSolfegeOverlay(element.ownerDocument, renderedNoteHeads(api.boundsLookup, scores), state.notationScale);
+    degreeOverlay = createSolfegeOverlay(element.ownerDocument, renderedNoteHeads(api.boundsLookup, scores, state.solfegePart === null ? null : state.solfegePart ?? 0), state.notationScale);
     element.append(degreeOverlay);
   };
   const renderMeasureLabels = () => {
@@ -265,7 +275,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const system = api.boundsLookup.staffSystems.find(system => origin + system.realBounds.y + system.realBounds.h > top);
     if (system?.bars[0]) anchor = { bar: system.bars[0].index, offset: origin + system.realBounds.y - top };
   };
-  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); degreeOverlay?.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
+  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (state.hybridNotation) clearHybridNotation(element); degreeOverlay?.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
   api.postRenderFinished.on(() => {
     layingOut = false;
     renderDegrees(); renderMeasureLabels();
@@ -689,6 +699,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       }
       captureAnchor(); api.updateSettings();
       if (api.score) api.render();
+    },
+    hybridNotation(visible) {
+      if (disposed || visible === Boolean(state.hybridNotation)) return;
+      if (!visible) clearHybridNotation(element);
+      update({ hybridNotation: visible }); renderDegrees();
     },
     solfege(visible, part) { if (!disposed && (part === undefined || part === null || state.parts.some(item => item.id === part))) {
       update({ solfege: visible, solfegePart: part === undefined ? state.solfegePart : part }); renderDegrees();

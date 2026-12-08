@@ -147,6 +147,8 @@
   "metronomeHelp": "Riproduce un clic a tempo. I volumi delle parti non cambiano.",
   "countInAfterSeek": "Conteggio di una battuta dopo lo spostamento",
   "countInHelp": "Dopo lo spostamento conta una battuta nella metrica di destinazione. Alla ripresa o a ogni ripetizione non si aggiunge un conteggio.",
+  "hybridNotation": "Notazione numerica ibrida",
+  "hybridNotationHelp": "Mostra le altezze con i numeri del do mobile e mette in verde le note in riproduzione.",
   "scaleDegrees": "Gradi della scala",
   "scaleDegreeSize": "Dimensione dei gradi della scala",
   "scaleDegreesHelp": "Mostra i gradi della tonalità corrente. Audio e mix restano invariati. Scegli tutte le parti o una sola.",

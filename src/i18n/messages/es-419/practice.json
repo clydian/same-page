@@ -147,6 +147,8 @@
   "metronomeHelp": "Reproduce un clic con el pulso. El volumen de cada voz se mantiene.",
   "countInAfterSeek": "Cuenta previa de un compás al saltar",
   "countInHelp": "Cuenta un compás con la métrica de destino al saltar. Al reanudar o repetir un bucle no se añade una cuenta previa.",
+  "hybridNotation": "Notación numérica híbrida",
+  "hybridNotationHelp": "Muestra las alturas con números de do móvil y resalta en verde las notas actuales.",
   "scaleDegrees": "Grados de la escala",
   "scaleDegreeSize": "Tamaño de los grados de la escala",
   "scaleDegreesHelp": "Muestra los grados según la tonalidad actual. El audio y la mezcla se mantienen. Elige todas las voces o una sola.",

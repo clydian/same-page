@@ -147,6 +147,8 @@
   "metronomeHelp": "Play a click with the beat. Part volumes stay as set.",
   "countInAfterSeek": "One-measure count-in after seeking",
   "countInHelp": "Count in for one measure in the destination time signature after seeking. Resuming or repeating a loop adds no count-in.",
+  "hybridNotation": "Hybrid numeric notation",
+  "hybridNotationHelp": "Show pitches as movable-do numbers and highlight the current notes in green.",
   "scaleDegrees": "Scale degree numbers",
   "scaleDegreeSize": "Scale degree size",
   "scaleDegreesHelp": "Show scale degrees relative to the current key. Audio and mix stay as set. Choose all parts or one part.",

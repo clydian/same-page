@@ -147,6 +147,8 @@
   "metronomeHelp": "Gibt beim Abspielen einen hörbaren Taktschlag. Die Lautstärken bleiben gleich.",
   "countInAfterSeek": "Einen Takt nach dem Springen einzählen",
   "countInHelp": "Zählt nach dem Springen einen Takt im Zielmetrum ein. Beim Fortsetzen oder Wiederholen einer Schleife wird nicht eingezählt.",
+  "hybridNotation": "Hybride Ziffernnotation",
+  "hybridNotationHelp": "Zeigt Tonhöhen als relative Stufenzahlen und markiert aktuelle Noten grün.",
   "scaleDegrees": "Tonstufen",
   "scaleDegreeSize": "Größe der Stufenziffern",
   "scaleDegreesHelp": "Zeigt die Tonstufen der aktuellen Tonart an. Audio und Mischung bleiben gleich. Alle oder eine Stimme auswählen.",

@@ -147,6 +147,8 @@
   "metronomeHelp": "Joue un clic sur le temps. Le volume des pupitres ne change pas.",
   "countInAfterSeek": "Décompte d’une mesure après un saut",
   "countInHelp": "Compte une mesure dans la métrique de destination après un saut. La reprise et le retour de boucle se font sans décompte.",
+  "hybridNotation": "Notation chiffrée hybride",
+  "hybridNotationHelp": "Affiche les hauteurs en chiffres de do mobile et surligne les notes en cours en vert.",
   "scaleDegrees": "Degrés de la gamme",
   "scaleDegreeSize": "Taille des degrés de la gamme",
   "scaleDegreesHelp": "Affiche les degrés selon la tonalité actuelle. La lecture et le mixage sont conservés. Sélectionnez tous les pupitres ou un seul.",
