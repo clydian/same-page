@@ -43,7 +43,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
     return workspace ? readAttachmentDirectory(workspace, score, true).catch(() => null) : null;
   }, [offline, owner, choirId, score.id, score.updatedAt, score.attachmentCount]);
   const directoryStatus = metadata.statusFor(score.id);
-  const loading = checking || (active && (metadata.pending || directoryStatus === 'loading') && !metadata.error);
+  const readingCache = offline && (score.attachmentCount === undefined ? retained === undefined : directoryStatus === 'loading');
+  const loading = checking || readingCache || (active && (metadata.pending || directoryStatus === 'loading') && !metadata.error);
   const items = (loading || availability === 'unavailable' || (active && metadata.error) ? [] : (offline ? retained : null) ?? metadata.items)
     .filter(item => item.kind === 'musicxml' && !item.trashExpiresAt)
     .sort((left, right) => Number(right.source === 'generated') - Number(left.source === 'generated'));
@@ -57,7 +58,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   return <LibraryTaskDialog title={t('practiceScores')} size="compact" onClose={onClose}>
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
-      {offline && <p role="status">{t('offlineAvailable')}</p>}
+      {offline && !loading && <p role="status">{t(items.length ? 'offlineAvailable' : 'listUnavailable')}</p>}
       {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
       {active && metadata.error && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>

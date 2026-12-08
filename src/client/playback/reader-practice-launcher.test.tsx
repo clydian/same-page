@@ -53,10 +53,10 @@ it('keeps a single playable file in the list after retrying a directory error', 
   expect(await screen.findByRole('button', { name: '练习.xml' })).toBeVisible();
 });
 
-it('shows offline availability when the session service is unreachable on an online device', () => {
+it('shows an unavailable list when the session service is unreachable and the device has no cached directory', async () => {
   onlineState = 'unreachable';
   render(<ReaderPracticeLauncher {...props} open />);
-  expect(screen.getByText('已完成离线准备的练习谱可直接打开。')).toBeVisible();
+  expect(await screen.findByText('暂时无法读取练习谱。')).toBeVisible();
   expect(screen.queryByText('正在读取练习谱…')).toBeNull();
   expect(screen.queryByText(empty)).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
