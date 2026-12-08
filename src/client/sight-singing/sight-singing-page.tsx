@@ -468,16 +468,18 @@ function PracticePanel({ title, icon, label, triggerRef, compact, children, disa
   </DialogTrigger>;
 }
 
-function PublishedResultRow({ row, place, tied, showVersions, onRemove }: {
-  row: PublishedPracticeRow; place: number; tied: boolean; showVersions: boolean; onRemove: () => void;
+function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpeed, onRemove }: {
+  row: PublishedPracticeRow; place: number; tied: boolean; showVersions: boolean; showVoice: boolean; showSpeed: boolean; onRemove: () => void;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
   const [open, setOpen] = useState(false);
+  const details = [showVoice && row.voiceName, showVersions && versionTag(row.version), showSpeed && `${row.speed.toFixed(2)}×`]
+    .filter(Boolean).join(' · ');
   const person = <>
     <RankBadge place={place} tied={tied} />
-    <span><strong>{row.displayName}</strong><small>{row.voiceName}{showVersions && ` · ${versionTag(row.version)}`}
-      {` · ${row.speed.toFixed(2)}×`}</small></span>
+    <span><strong>{row.displayName}</strong>{row.own && <span className="practice-own-label">{t('resultSheet.you')}</span>}
+      {details && <small>{details}</small>}</span>
   </>;
   return <li data-own={row.own || undefined} onContextMenu={row.own ? event => {
     if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest('.challenge-score-badge-button')) return;
@@ -579,7 +581,11 @@ function PublishedResults({ reads, questionId, version, userId, rhythmScope, sig
         : !rows ? <p role="status">{t('sight.publishedResultsError')} <button type="button" className="text-button" onClick={refreshResults}>{t('sight.retryLoad')}</button></p>
         : rows.length === 0 ? <p className="challenge-empty">{t('sight.publishedResultsEmpty')}</p>
           : <ul className="challenge-list challenge-score-list">{rankScores(rows).map(({ row, place, tied }) =>
-            <PublishedResultRow key={row.id} row={row} place={place} tied={tied} showVersions={showVersions} onRemove={() => { if (results.canMutate) setRemoving(row); }} />
+            <PublishedResultRow key={row.id} row={row} place={place} tied={tied}
+              showVersions={!rhythmScope && showVersions && filters.version === undefined}
+              showVoice={!rhythmScope && !filters.voiceId && !filters.voice}
+              showSpeed={!rhythmScope && filters.speed === undefined}
+              onRemove={() => { if (results.canMutate) setRemoving(row); }} />
           )}</ul>}
       <ConfirmDialog busy={busy} onClose={() => setRemoving(null)} confirmation={removing && {
         title: removeLabel(removing.version), message: t('sight.withdrawDescription'),

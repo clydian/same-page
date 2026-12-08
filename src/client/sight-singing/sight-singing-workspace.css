@@ -96,7 +96,8 @@
 }
 .challenge-score-list small { display: block; margin-block-start: .2rem; color: var(--muted); }
 .challenge-ranked-person { display: flex; align-items: center; gap: .55rem; min-inline-size: 0; }
-.challenge-score-list li[data-own] { position: relative; }
+.challenge-score-list li[data-own] { position: relative; background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+.practice-own-label { margin-inline-start: .45rem; color: var(--brand); font-size: .76rem; font-weight: 550; }
 .challenge-score-menu-trigger {
   text-align: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: context-menu;
   overflow-wrap: anywhere; user-select: none; -webkit-touch-callout: none; touch-action: pan-y;
@@ -110,7 +111,7 @@
 }
 .challenge-header-actions .icon-button:is(:hover, [data-pressed]) { background: var(--ui-surface-muted, var(--wash)); }
 .challenge-header-actions .icon-button:is(:focus-visible, [data-focus-visible]) { outline-offset: -3px; }
-.challenge-workspace[data-practice] .task-header { position: relative; z-index: 3; }
+.challenge-workspace[data-practice] .task-header { position: relative; z-index: 5; }
 .practice-ranking-button {
   display: inline-flex; align-items: center; justify-content: center; gap: .34rem; flex: none;
   min-block-size: 44px; min-inline-size: 44px; padding: .25rem .6rem;
