@@ -72,7 +72,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await signInPracticeFixture(fixture, context.request);
   const questionTitle = '视唱布局测试';
   const xml = musicXmlFixture(24).toString().replaceAll('<measure number="1">', '<measure number="0">');
-  await seedPracticeQuestion(fixture, context.request, {
+  const question = await seedPracticeQuestion(fixture, context.request, {
     kind: 'sight-singing', title: questionTitle, last: 23, bytes: Buffer.from(xml),
   });
   const page = await context.newPage();
@@ -222,12 +222,24 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(run).toHaveAttribute('data-phase', 'result');
   const evidence = process.env.SIGHT_LATENCY_EVIDENCE;
   const results = page.getByRole('dialog', { name: '本次成绩' });
-  await expect(results).toHaveCount(0);
-  await settings.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(page.getByLabel('音高模式')).toHaveCount(0);
-  const rating = results.locator('.practice-result-grade strong');
   const dismiss = results.getByRole('button', { name: '知道了' });
+  await expect(results).toHaveCount(0);
+  const ownRank = results.locator('li[data-own]');
+  const failedBoard = url => url.pathname.endsWith(`/sight-singing/questions/${question.id}/results`)
+    && url.searchParams.has('voiceId') && !url.searchParams.has('speed');
+  await page.route(failedBoard, route => route.fulfill({ status: 503 }));
+  await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(dismiss).toBeFocused();
+  await expect(page.getByLabel('音高模式')).toHaveCount(0);
+  await expect(results.getByText('无法加载已发布成绩。')).toBeVisible();
+  await expect(ownRank).toHaveCount(0);
+  await page.unroute(failedBoard);
+  await results.getByRole('button', { name: '重新加载' }).click();
+  await expect(ownRank.locator('.challenge-rank')).toHaveAttribute('data-place', '1');
+  await expect(results.getByText('Soprano · 全部速度', { exact: true })).toBeVisible();
+  await expect(results.getByRole('combobox')).toHaveCount(0);
+  assert.equal(publications, 0);
+  const rating = results.locator('.practice-result-grade strong');
   const align = results.getByRole('button', { name: '手动调整', exact: true });
   const initialRating = await rating.textContent();
   const audio = page.locator('.challenge-result audio');
@@ -306,10 +318,63 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal(publications, 0, 'finishing calibration does not publish');
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
   const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
+  await expect(ownRank).toContainText(`${visibleScore.toFixed(2)} 分`);
   const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
+  const reviewEvidence = process.env.PRACTICE_RESULT_EVIDENCE;
+  const trophy = page.getByRole('button', { name: '最佳成绩', exact: true });
+  if (reviewEvidence) {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(1100);
+    await expect(ownRank).toBeVisible();
+    await page.screenshot({ path: join(reviewEvidence, 'sight-ipad-landscape-result.png') });
+  }
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    const target = document.querySelector('.challenge-header-actions [aria-haspopup="dialog"]');
+    window.resultMotion = { landsOnTrophy: false, holds: false, flights: 0, pulses: 0 };
+    Element.prototype.animate = function (frames, options) {
+      if (this.matches('.practice-result-modal') && target) {
+        window.resultMotion.flights++;
+        const from = this.getBoundingClientRect(), to = target.getBoundingClientRect();
+        const { e, f } = new DOMMatrix(frames[1].transform);
+        window.resultMotion.landsOnTrophy = Math.abs(from.x + from.width / 2 + e - to.x - to.width / 2) < 1
+          && Math.abs(from.y + from.height / 2 + f - to.y - to.height / 2) < 1;
+        window.resultMotion.holds = frames[1].transform === frames[2].transform && frames[2].offset > frames[1].offset;
+      } else if (this === target) window.resultMotion.pulses++;
+      return animate.call(this, frames, options);
+    };
+  });
   await dismiss.click();
   assert.equal((await submitted).request().postDataJSON().score, visibleScore);
-  await expect(page.locator('[data-practice-standing]')).toContainText('第 1 名');
+  await expect(trophy).toBeFocused();
+  await expect(results).toHaveCount(0);
+  assert.deepEqual(await page.evaluate(() => window.resultMotion), { landsOnTrophy: true, holds: true, flights: 1, pulses: 1 });
+  for (const [orientation, width, height] of [['landscape', 1180, 820], ['portrait', 820, 1180]]) {
+    await page.setViewportSize({ width, height });
+    await score.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(() => score.evaluate(el => el.clientWidth)).toBeGreaterThan(width - 30);
+    await expect.poll(() => score.evaluate(el => el.clientHeight)).toBeGreaterThan(height * .75);
+    await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width - 80);
+    if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, `sight-ipad-${orientation}-score.png`) });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await trophy.click();
+  const ranking = page.getByRole('dialog', { name: '最佳成绩', exact: true });
+  await expect(ranking.locator('li[data-own]')).toHaveCount(1);
+  const rate = ranking.getByLabel('成绩速度');
+  await expect(rate).toHaveValue('');
+  await rate.selectOption('0.75');
+  await expect(ranking.getByText('当前筛选下暂无成绩。')).toBeVisible();
+  await rate.selectOption('');
+  await expect(ranking.locator('li[data-own]')).toHaveCount(1);
+  if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, 'sight-phone-ranking.png') });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ranking.getByRole('button', { name: '知道了' }).click();
+  await expect(trophy).toBeFocused();
+  assert.deepEqual(await page.evaluate(() => [window.resultMotion.flights, window.resultMotion.pulses]), [1, 1]);
+  await page.emulateMedia({ reducedMotion: null });
+  await page.setViewportSize({ width: 320, height: 650 });
+  assert.equal(publications, 1);
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions).toBeInViewport({ ratio: 1 });
   await listen.click();
@@ -333,7 +398,10 @@ test('sight singing preserves its layout preferences and clears a completed take
     el.scrollTop = 0;
     return scrollTop;
   });
-  await expect.poll(() => page.evaluate(() => window.reviewGlyph.isConnected)).toBe(true);
+  // Returning to setup can reflow the score to a different width and
+  // replace the SVG, but the review marks also need to clear on cached glyphs.
+  await expect(score.locator('svg.at-surface-svg').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.reviewGlyph.hasAttribute('data-challenge-feedback'))).toBe(false);
   await expect(marks).toHaveCount(0);
   assert.equal(retryScrollTop, 0);
   await expect(scope).toHaveValue('part');

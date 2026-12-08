@@ -2,21 +2,21 @@ import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
-import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
+import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import type { PracticeDelayMode } from '../playback/practice-delay-controls';
-import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions } from '../playback/practice-result';
+import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
-import { beginCapture, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
+import { beginCapture, playNote, playPianoClip, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
 import { ChallengeNotation, type NotationNoteHit } from './challenge-notation';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
-import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
+import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
-import type { PracticePublication, PracticeResultSaveStatus } from './result-publication';
+import type { PracticeResultSaveStatus } from './result-publication';
 import { ScoreBadges } from './score-badge';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
 import type { SingingAlignment } from './take-alignment';
@@ -46,14 +46,14 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
 export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, onScored, onStanding, clearStanding, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
+  mix, onScored, board, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
   onDelayMode: (mode: PracticeDelayMode) => void; panelOpen: boolean;
   onScored: (take: SightSingingResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
-  onStanding?: (publication: PracticePublication) => void; clearStanding: () => void; ref: Ref<ChallengeResult>;
+  board?: PracticeBoard; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -79,6 +79,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const [state, setState] = useState<RunState>({ phase: 'idle' });
   const [headphoneHint, setHeadphoneHint] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [answerPlaying, setAnswerPlaying] = useState(false);
   const [replayTime, setReplayTime] = useState(0);
   const [latencyDraft, setLatencyDraft] = useState<number | null>(null);
   const result = usePracticeResult(panelOpen);
@@ -97,9 +98,11 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const run = useRef<{ stop: () => void; setMix?: (mix: Pick<ChallengeMix, 'backing' | 'tonic' | 'metronome'>) => void } | null>(null);
   const tonicPreview = useRef<ReturnType<typeof playSustainedTonic> | null>(null);
   const replay = useRef<HTMLAudioElement>(null);
-  const replayClip = useRef<Pick<MelodyMeasure, 'start' | 'end'>>(null);
+  const answerRun = useRef<(() => void) | null>(null);
+  const recordedPosition = useRef(0);
   const replayRequest = useRef(0);
-  const submitted = useRef<PracticePublication>(null);
+  const submitted = useRef<string>(null);
+  const [submission, setSubmission] = useState<{ id: string; status: 'saving' | PracticeResultSaveStatus }>();
   const take = state.phase === 'result' ? state : undefined;
   const latency = latencyDraft ?? take?.latency ?? mix.latency;
   const corrected = useMemo(() => take && (latency === take.latency ? take.review :
@@ -109,15 +112,23 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const pendingMatch = !corrected && lines.length > 1;
   const { answer, retryAnswer } = useChallengeAnswer(take?.recording, corrected?.review, answerNotes, mix, melody.duration, latency);
   const recording = state.phase === 'permission' || state.phase === 'count' || state.phase === 'sing';
-  const audioBusy = recording || state.phase === 'align' || playing || drone;
+  const audioBusy = recording || state.phase === 'align' || playing || answerPlaying || drone;
   useEffect(() => { onAudioBusy(audioBusy); return () => onAudioBusy(false); }, [audioBusy, onAudioBusy]);
+  const stopAnswer = useCallback(() => {
+    if (!answerRun.current) return;
+    answerRun.current();
+    answerRun.current = null;
+    setAnswerPlaying(false);
+    audioSession.release();
+  }, [audioSession]);
   const release = useCallback(() => {
+    stopAnswer();
     const active = run.current;
     run.current = null;
     active?.stop();
     replay.current?.pause();
     if (!tonicPreview.current) audioSession.release();
-  }, [audioSession]);
+  }, [audioSession, stopAnswer]);
   const attachReplay = useCallback((audio: HTMLAudioElement | null) => {
     replay.current = audio;
     if (!audio) return;
@@ -125,11 +136,11 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       if (!audio.paused) {
         audio.pause();
         setPlaying(false);
-        setReplayTime(audio.currentTime);
+        recordedPosition.current = audio.currentTime;
+        if (!answerRun.current) setReplayTime(audio.currentTime);
       }
-      audioSession.release();
+      if (!answerRun.current) audioSession.release();
       replay.current = null;
-      replayClip.current = null;
     };
   }, [audioSession]);
   const stopTonic = useCallback(() => {
@@ -165,12 +176,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const { backing: backingVolume, tonic: tonicVolume, metronome } = mix;
   const updateReplayPosition = useCallback((audio: HTMLAudioElement) => {
     if (audio.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || audio.seeking) return;
-    const clip = replayClip.current;
-    if (clip && audio.currentTime >= clip.end) {
-      audio.pause();
-      // Keep the final cursor on the measure just heard.
-      setReplayTime(Math.max(clip.start, clip.end - .001));
-    } else setReplayTime(audio.currentTime);
+    recordedPosition.current = audio.currentTime;
+    if (!answerRun.current) setReplayTime(audio.currentTime);
   }, []);
   useEffect(() => {
     tonicPreview.current?.setVolume(tonicVolume);
@@ -183,8 +190,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const follow = () => {
       const audio = replay.current;
       if (!audio || audio.paused) return;
-      if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !audio.seeking && (Math.abs(audio.currentTime - last) >= .02 ||
-        replayClip.current && audio.currentTime >= replayClip.current.end)) {
+      if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !audio.seeking && Math.abs(audio.currentTime - last) >= .02) {
         last = audio.currentTime;
         updateReplayPosition(audio);
       }
@@ -194,19 +200,23 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     return () => cancelAnimationFrame(frame);
   }, [playing, state.phase, updateReplayPosition]);
 
-  const finish = () => {
-    if (!take) return;
-    if (submitted.current?.attempt.id === take.id) return submitted.current;
-    // Leaving without finishing an adjustment submits the last applied score.
+  const attempt = useMemo((): SightSingingResultSubmission | undefined => {
+    if (!take) return undefined;
+    // Both the preview and the save use the last applied alignment.
     const { score, badge, line: { voice } } = take.review;
-    if (score.percent === null) return;
-    // Publication keeps the matched line's existing identity and filter label.
+    if (score.percent === null) return undefined;
     const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
-    const attempt = { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
+    return { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
       version: questionVersion, voiceId: voice.id, voiceName };
-    const publication = { attempt, saved: onScored(attempt) };
-    submitted.current = publication;
-    return publication;
+  }, [take, questionVersion, selected.label, speed, t]);
+  const finish = () => {
+    if (!attempt || submitted.current === attempt.id) return;
+    const { id } = attempt;
+    submitted.current = id;
+    setSubmission({ id, status: 'saving' });
+    void onScored(attempt).then(status => {
+      setSubmission(current => current?.id === id ? { id, status: status ?? 'unconfirmed' } : current);
+    });
   };
   useImperativeHandle(ref, () => ({ finish }));
 
@@ -241,6 +251,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const preview = tonicPreview.current;
     discard(true);
     tonicPreview.current = null;
+    recordedPosition.current = 0;
     setPlaying(false); setReplayTime(0); setError(null); setHeadphoneHint(false);
     setFollowRun(value => value + 1);
     // Declare simultaneous output and capture before the gesture starts Web Audio and getUserMedia.
@@ -309,14 +320,14 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     };
   };
   const reset = () => {
-    clearStanding();
     discard(); setDrone(false); setPlaying(false); setReplayTime(0); setError(null); setHeadphoneHint(false);
+    recordedPosition.current = 0;
     setLatencyDraft(null);
     resetResult();
     setAttemptReset(value => value + 1);
     setState({ phase: 'idle' });
   };
-  const stopReplay = () => {
+  const stopReplay = useCallback(() => {
     const audio = replay.current;
     if (!audio) return;
     replayRequest.current++;
@@ -324,32 +335,29 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     audioSession.release();
     setPlaying(false);
     updateReplayPosition(audio);
-  };
+  }, [audioSession, updateReplayPosition]);
   const seek = useCallback((time: number) => {
     const audio = replay.current;
     if (!audio) return;
     audio.currentTime = time;
+    recordedPosition.current = time;
     setReplayTime(time);
   }, []);
   const cancelAlignment = () => {
+    stopAnswer();
     stopReplay();
     seek(beforeAlignment.current);
     setReplayTime(beforeAlignment.current);
     setLatencyDraft(null);
     result.backToSheet();
   };
-  const playFrom = useCallback((clip?: Pick<MelodyMeasure, 'start' | 'end'>) => {
+  const playRecording = () => {
     const audio = replay.current;
     if (!audio || answer.status !== 'ready') return;
-    clearStanding();
+    stopAnswer();
     setError(null);
-    const source = clip ? `${answer.url}#t=${clip.start.toFixed(6)},${clip.end.toFixed(6)}` : answer.url;
-    replayClip.current = clip ?? null;
-    if (audio.src !== source) {
-      audio.src = source;
-      setReplayTime(clip?.start ?? 0);
-    } else if (clip) seek(clip.start);
-    else if (audio.ended) seek(0);
+    if (audio.ended) seek(0);
+    setReplayTime(audio.currentTime);
     setFollowRun(value => value + 1);
     const request = ++replayRequest.current;
     setPlaying(true);
@@ -362,7 +370,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError('audioFailure');
     });
-  }, [answer, audioSession, clearStanding, seek, showAudioHint]);
+  };
 
   const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result' ? replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
@@ -378,8 +386,34 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const visit = measure.visit;
     const bar = melody.measures.filter(candidate => candidate.bar === index).reduce<(typeof melody.measures)[number] | undefined>(
       (closest, candidate) => !closest || Math.abs(candidate.visit - visit) < Math.abs(closest.visit - visit) ? candidate : closest, undefined);
-    if (!measuring && bar) playFrom(bar);
-  }, [measure.visit, measuring, melody, playFrom]);
+    if (measuring || !bar) return;
+    stopReplay();
+    stopAnswer();
+    setError(null);
+    const advice = audioSession.request();
+    const duration = bar.end - bar.start;
+    const notes = answerNotes.flatMap(note => {
+      const start = Math.max(note.start, bar.start) - bar.start;
+      const end = Math.min(note.end, bar.end) - bar.start;
+      return end > start ? [{ ...note, start, end }] : [];
+    });
+    try {
+      answerRun.current = playPianoClip(notes, duration, failed => {
+        answerRun.current = null;
+        audioSession.release();
+        setAnswerPlaying(false);
+        if (failed) setError('audioFailure');
+        else setReplayTime(bar.end - .001);
+      }, elapsed => setReplayTime(bar.start + Math.min(elapsed, duration - .001)));
+      setReplayTime(bar.start);
+      setFollowRun(value => value + 1);
+      setAnswerPlaying(true);
+      showAudioHint(advice);
+    } catch {
+      audioSession.release();
+      setError('audioFailure');
+    }
+  }, [answerNotes, audioSession, measure.visit, measuring, melody, showAudioHint, stopAnswer, stopReplay]);
   const selectNote = useCallback((hit: NotationNoteHit) => {
     if (measuring) return;
     if (state.phase === 'result') { playMeasure(hit.bar); return; }
@@ -402,8 +436,13 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   const bpm = melody.tempoMarks.reduce((tempo, mark) => mark.start <= position ? mark.bpm : tempo, melody.tempo.bpm * speed);
   const cropped = melody.measures.some(bar => bar.clip);
-  const positioned = state.phase === 'count' && !cropped || state.phase === 'sing' || state.phase === 'result' && (playing || replayTime > 0);
-  const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answer.status === 'ready'));
+  const positioned = state.phase === 'count' && !cropped || state.phase === 'sing'
+    || state.phase === 'result' && (playing || answerPlaying || replayTime > 0);
+  const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answerNotes.length > 0));
+  const assessableNotes = take?.review.review.filter(note => note.status !== 'insufficientData').length ?? 0;
+  const rankStatus = submission && submission.id === attempt?.id ? submission.status
+    : result.sheet && assessableNotes > 0 && sightSingingResultSubmissionSchema.safeParse(attempt).success ? 'preview' : undefined;
+  const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
 
   return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing || undefined}
     onKeyDown={event => {
@@ -430,7 +469,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       visits={document.visits} measure={measure} attemptReset={attemptReset}
       measureSpan={pitchSpan} onMeasureSpanChange={setPitchSpan} rangeZoom={pitchRangeZoom} onRangeZoomChange={setPitchRangeZoom}
       frames={displayFrames ?? emptyFrames} elapsed={position}
-      following={recording || playing} singing={state.phase === 'sing'} reviewing={state.phase === 'result'}
+      following={recording || playing || answerPlaying} singing={state.phase === 'sing'} reviewing={state.phase === 'result'}
       activeTarget={target ? targetPitches(target).map(pitchName).join(' / ') : undefined} />}
 
     {error && <p className="challenge-error" role="alert">{t(`sight.${error}`)}</p>}
@@ -475,43 +514,30 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     {take && corrected && <section className="challenge-controls challenge-result" aria-label={t('sight.review')}>
       {answer.status === 'ready' && <audio ref={attachReplay} src={answer.url} preload="auto"
         onLoadedMetadata={event => {
-          const start = replayClip.current?.start ?? replayTime;
+          const start = recordedPosition.current;
           if (start > 0) event.currentTarget.currentTime = start;
         }}
         onPlay={() => setPlaying(true)} onPause={event => {
           if (!event.currentTarget.paused) return;
-          audioSession.release(); setPlaying(false); updateReplayPosition(event.currentTarget);
+          if (!answerRun.current) audioSession.release();
+          setPlaying(false); updateReplayPosition(event.currentTarget);
         }}
         onTimeUpdate={event => updateReplayPosition(event.currentTarget)}
-        onEnded={() => { audioSession.release(); setPlaying(false); }}
-        onError={() => { audioSession.release(); setPlaying(false); setError('audioFailure'); }} />}
-      <PracticeResultSheet open={result.sheet} returning={result.returning}
-        score={take.review.score.percent === null ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) })}
-        badges={<ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />}
-        mode={mix.delayMode} onMode={onDelayMode}
-        autoShift={take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined}
-        onDismiss={result.dismiss} onAcknowledge={() => {
-          result.dismiss();
-          if (!onStanding || !navigator.onLine) return;
-          const publication = finish();
-          if (publication) onStanding(publication);
-        }} onAdjust={() => {
-          beforeAlignment.current = replay.current?.currentTime ?? replayTime;
-          setLatencyDraft(take.latency);
-          result.adjust();
-        }} />
+        onEnded={() => { if (!answerRun.current) audioSession.release(); setPlaying(false); }}
+        onError={() => { if (!answerRun.current) audioSession.release(); setPlaying(false); setError('audioFailure'); }} />}
       <div className="practice-review-panel" inert={result.sheet}>
         {adjusting && <div className="practice-adjustment-controls challenge-result-adjustment">
           <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={setLatencyDraft} />
         </div>}
-        <PracticeReviewActions reviewing={result.reviewing} playing={playing} disabled={measuring || answer.status === 'preparing'}
+        <PracticeReviewActions reviewing={result.reviewing && !board} playing={playing} disabled={measuring || answer.status === 'preparing'}
           preparing={answer.status === 'preparing'} onReplay={() => {
             if (answer.status === 'failed') retryAnswer();
             else if (playing) stopReplay();
-            else playFrom();
+            else playRecording();
           }} onRetry={() => { finish(); reset(); }} doneDisabled={measuring}
           onDone={adjusting ? () => {
             stopReplay();
+            stopAnswer();
             if (latency !== take.latency) {
               onLatency(latency);
               setState({ ...take, latency, review: corrected });
@@ -522,5 +548,25 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </div>
     </section>}
 
+    <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
+      attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
+      grade={take && {
+        score: take.review.score.percent === null ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
+        badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
+        detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
+          : t('resultSheet.noScorableNotes'),
+      }}
+      delay={take && result.sheet ? { mode: mix.delayMode, onMode: onDelayMode,
+        autoShift: take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined,
+        onAdjust: () => {
+          beforeAlignment.current = recordedPosition.current;
+          setLatencyDraft(take.latency);
+          result.adjust();
+        },
+      } : undefined}
+      onDismiss={settle} onAcknowledge={() => {
+        if (result.sheet && board && navigator.onLine) finish();
+        settle();
+      }} />
   </div>;
 }

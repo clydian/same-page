@@ -233,7 +233,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const firstTarget = page.locator('.challenge-notation-note[data-track="0"][data-bar="1"][data-beat-index="2"]');
   const excludedEnd = page.locator('.challenge-notation-note[data-track="0"][data-bar="2"][data-beat-index="2"]');
   const targetX = await firstTarget.evaluate(element => Number.parseFloat(element.style.left));
-  const excludedX = await excludedEnd.evaluate(element => Number.parseFloat(element.style.left));
   await capture('practice-context.png');
   const startSinging = page.getByRole('button', { name: '开始唱', exact: true });
   const transport = page.locator('.challenge-transport');
@@ -259,12 +258,17 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(cursor).toBeVisible();
   await audio.evaluate(element => { element.currentTime = element.duration - .02; });
   await expect.poll(() => audio.evaluate(element => element.ended)).toBe(true);
-  assert.ok(await cursor.evaluate(element => Number.parseFloat(element.style.left)) < excludedX);
+  // Review can reflow to a wider score. Compare the cursor and the excluded
+  // beat in the same layout.
+  await expect.poll(async () => {
+    const x = await cursor.evaluate(element => Number.parseFloat(element.style.left));
+    const excludedX = await excludedEnd.evaluate(element => Number.parseFloat(element.style.left));
+    return x < excludedX;
+  }).toBe(true);
   await capture('scored-crop-replay.png');
   await firstTarget.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
-  await expect(page.locator('.challenge-run')).toHaveAttribute('data-replaying', 'true');
-  await page.getByRole('button', { name: '停止回听', exact: true }).click();
+  assert.ok(await audio.evaluate(element => element.paused), 'the score note does not start the recorded take');
   await page.getByRole('button', { name: '再试一次', exact: true }).click();
   await expect(page.locator('.challenge-note-detail')).toHaveCount(0);
   const contextResponse = await contextResult;

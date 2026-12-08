@@ -323,10 +323,10 @@
     "play": "Play recording"
   },
   "resultSheet": {
-    "voiceBoard": "{voice} rankings",
-    "currentVoice": "This part · {voice}",
-    "you": "You",
     "personalBest": "Personal best",
+    "sungNotes": "{matched} / {total} notes in pitch",
+    "noScorableNotes": "No scorable notes",
+    "you": "You",
     "title": "Your score",
     "dismiss": "Got it",
     "auto": "Auto-adjust delay",
@@ -336,8 +336,6 @@
     "manual": "Adjust manually",
     "done": "Finish adjustment",
     "restore": "Restore initial alignment",
-    "saving": "Saving score…",
-    "saved": "Score submitted. The leaderboard keeps your best score.",
     "unconfirmed": "Couldn’t confirm the score was saved.",
     "failed": "Couldn’t save the score."
   },
@@ -384,9 +382,7 @@
         "description": "Full points on every target, with zero extra taps. Even the metronome is taking notes."
       }
     },
-    "boardRules": "Each board keeps your best score for this question version and voice at original speed, with the metronome on and other parts off. Ranking uses the result with automatic alignment or fixed compensation. Manual shifts affect review only. Scores must be above 0 to rank.",
     "rankSubmitted": "Score submitted automatically. The leaderboard keeps your best score for this part.",
-    "rankSettings": "Review only. Ranking requires original speed, the metronome on, and other parts off.",
     "rankZero": "This take scored 0 and is for review only.",
     "track": "Score and tap timeline",
     "scoreLane": "Score",

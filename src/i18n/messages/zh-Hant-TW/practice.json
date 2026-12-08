@@ -323,10 +323,10 @@
     "play": "播放錄音"
   },
   "resultSheet": {
-    "voiceBoard": "{voice} · 排行",
-    "currentVoice": "本次聲部 · {voice}",
-    "you": "你",
     "personalBest": "個人最佳",
+    "sungNotes": "唱準 {matched} / {total} 個音",
+    "noScorableNotes": "這次沒有可評分的音",
+    "you": "你",
     "title": "本次成績",
     "dismiss": "知道了",
     "auto": "自動調整延遲",
@@ -336,8 +336,6 @@
     "manual": "手動調整",
     "done": "結束調整",
     "restore": "恢復初始對齊",
-    "saving": "正在儲存成績…",
-    "saved": "成績已提交，排行榜保留最佳成績。",
     "unconfirmed": "暫時無法確認成績已儲存。",
     "failed": "成績儲存失敗。"
   },
@@ -384,9 +382,7 @@
         "description": "每次敲擊都拿到滿分，一次也沒多敲。連節拍器都想跟你學。"
       }
     },
-    "boardRules": "排行榜依題目版本與聲部收錄最佳成績，條件是原速、開啟節拍器、關閉其他聲部。排行榜使用本次自動對齊或固定補償所得的分數。手動移動只影響複盤。上榜成績須大於 0。",
     "rankSubmitted": "成績已自動送出。排行榜保留同聲部的最佳成績。",
-    "rankSettings": "本次僅供複盤。上榜須使用原速、開啟節拍器並關閉其他聲部伴奏。",
     "rankZero": "本次為 0 分，僅供複盤。",
     "track": "譜上與實敲的時間軌道",
     "scoreLane": "譜上",

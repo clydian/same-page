@@ -7,23 +7,13 @@ export function rankScores<T extends { score: number }>(rows: T[]) {
   });
 }
 
-export type PracticeStanding = {
-  voice: string;
-  place: number;
-  tied: boolean;
-  personalBest: boolean;
-  neighbors: ReturnType<typeof rankScores<RankedPracticeResult>>;
-};
-
-type RankedPracticeResult = { id: string; displayName: string; score: number; own: boolean };
-
-export function practiceStanding(rows: RankedPracticeResult[], attempt: { id: string; voiceName: string }): PracticeStanding | undefined {
-  const own = rows.findIndex(row => row.own);
-  if (own < 0) return;
-  const ranked = rankScores(rows);
-  const { place, tied, row } = ranked[own];
-  return {
-    voice: attempt.voiceName, place, tied, personalBest: row.id !== attempt.id,
-    neighbors: ranked.slice(Math.max(0, own - 2), own + 3),
-  };
+export function nearbyPracticeRanks<T extends { score: number; own: boolean }>(rows: T[], attempt?: T) {
+  const own = rows.find(row => row.own);
+  // Keep the saved personal best on ties. A new best follows existing scores
+  // of equal value, matching the server's achievement order.
+  const projected = attempt && (!own || attempt.score > own.score)
+    ? [...rows.filter(row => !row.own), attempt].sort((a, b) => b.score - a.score) : rows;
+  const ranked = rankScores(projected);
+  const index = ranked.findIndex(({ row }) => row.own);
+  return index === -1 ? [] : ranked.slice(Math.max(0, index - 2), index + 3);
 }

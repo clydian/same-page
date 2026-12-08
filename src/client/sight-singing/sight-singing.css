@@ -67,6 +67,10 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
   display: flex; flex-direction: column; flex: 1; min-block-size: 0;
   width: calc(100% - 2rem); max-width: none; padding: 0;
 }
+.challenge-workspace:not([data-rhythm]):has(.challenge-run[data-phase='result']:not([data-adjusting])) .challenge-page {
+  width: calc(100% - 1rem);
+}
+.challenge-run[data-phase='result']:not([data-adjusting]) .challenge-graph { margin-inline: 0; }
 .challenge-run {
   display: flex; flex-direction: column; flex: 1; min-block-size: 0;
   --score-paper: #fff;
@@ -112,6 +116,8 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-notation-tempo { color: var(--ink); font: 1rem Georgia, serif; white-space: nowrap; }
 .challenge-notation-sheet { position: relative; flex: none; }
 .challenge-notation-sheet > div:first-child { position: relative; }
+.challenge-run[data-phase='result']:not([data-adjusting]) .challenge-notation { background: transparent; }
+.challenge-run[data-phase='result']:not([data-adjusting]) .challenge-notation-sheet { background: var(--score-paper); }
 [data-ui-theme="dark"] .challenge-notation-sheet > div:first-child svg { filter: invert(.9) hue-rotate(180deg); }
 .challenge-controls {
   flex: none; padding-block-end: calc(.5rem + var(--safe-bottom)); border-block-start: 1px solid var(--line);
@@ -273,9 +279,8 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-history-detail { padding: 0 1rem 1rem; }
 .challenge-history-detail p { margin: .45rem 0; }
 
-.challenge-run[data-phase='result'] > .challenge-score-view { flex: 0 1 auto; max-block-size: min(50dvh, 32rem); }
-.challenge-run[data-phase='result'][data-adjusting] > .challenge-score-view { max-block-size: min(34dvh, 20rem); }
-.challenge-run[data-phase='result'] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
+.challenge-run[data-phase='result'][data-adjusting] > .challenge-score-view { flex: 0 1 auto; max-block-size: min(34dvh, 20rem); }
+.challenge-run[data-phase='result'][data-adjusting] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
 .challenge-run[data-phase='result'][data-adjusting] .challenge-graph-body { --pitch-base-height: clamp(2rem, 10dvh, 6rem); }
 .challenge-result { border-block-start: 0; }
 .challenge-latency-controls { display: grid; gap: .25rem; }

@@ -61,6 +61,7 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   await expect(backing).toHaveAttribute('aria-pressed', 'true');
   await expect(unranked).toHaveCount(0);
   await page.getByRole('button', { name: 'Best scores', exact: true }).click();
-  await page.getByRole('button', { name: /About Best scores/i }).click();
-  await expect(page.getByText(/Ranking uses the result with automatic alignment or fixed compensation/)).toBeVisible();
+  const scores = page.getByRole('dialog', { name: 'Best scores', exact: true });
+  await expect(scores.getByLabel('Score voice part')).toBeVisible();
+  await expect(scores.getByLabel('Score speed')).toHaveValue('');
 });

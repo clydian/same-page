@@ -323,10 +323,10 @@
     "play": "Reproduzir gravação"
   },
   "resultSheet": {
-    "voiceBoard": "Classificação de {voice}",
-    "currentVoice": "Esta voz · {voice}",
-    "you": "Você",
     "personalBest": "Melhor pontuação pessoal",
+    "sungNotes": "{matched} / {total} notas afinadas",
+    "noScorableNotes": "Nenhuma nota avaliável",
+    "you": "Você",
     "title": "Seu resultado",
     "dismiss": "Entendi",
     "auto": "Ajustar o atraso automaticamente",
@@ -336,8 +336,6 @@
     "manual": "Ajustar manualmente",
     "done": "Concluir ajuste",
     "restore": "Restaurar o alinhamento inicial",
-    "saving": "Salvando o resultado…",
-    "saved": "Resultado enviado. A classificação mantém sua melhor pontuação.",
     "unconfirmed": "Não foi possível confirmar se o resultado foi salvo.",
     "failed": "Não foi possível salvar o resultado."
   },
@@ -384,9 +382,7 @@
         "description": "Pontuação máxima em todos os alvos, sem toques extras. Até o metrônomo está tomando nota."
       }
     },
-    "boardRules": "A classificação guarda sua melhor nota para esta versão e voz na velocidade original, com o metrônomo ligado e as outras vozes desligadas. A classificação usa o alinhamento automático ou a compensação fixa. Os deslocamentos manuais valem apenas para a revisão. É preciso obter mais de 0 pontos para entrar na classificação.",
     "rankSubmitted": "Nota enviada automaticamente. A classificação guarda sua melhor nota para esta voz.",
-    "rankSettings": "Somente para revisão. Para entrar na classificação, use a velocidade original, ligue o metrônomo e desligue as outras vozes.",
     "rankZero": "Esta tentativa recebeu 0 pontos e serve apenas para revisão.",
     "track": "Linha do tempo da partitura e dos toques",
     "scoreLane": "Partitura",
