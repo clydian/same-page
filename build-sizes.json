@@ -1,9 +1,9 @@
 {
   "baseline": {
-    "buildId": "5751960af546742ca7301b782f55f76154cd5353",
+    "buildId": "dbe0c50a1e5805c81596540feaef87b5e865b889",
     "shell": {
-      "entries": 217,
-      "bytes": 16766755
+      "entries": 218,
+      "bytes": 16771600
     },
     "files": {
       "every-device-D0hhARM3.webp": {
@@ -30,9 +30,9 @@
         "brotli": 243709,
         "shell": false
       },
-      "help-page-DHczdVL9.js": {
+      "help-page-Wv8eMKFN.js": {
         "bytes": 6393,
-        "gzip": 1537,
+        "gzip": 1538,
         "brotli": 1316,
         "shell": true
       },
@@ -123,10 +123,10 @@
     }
   },
   "candidate": {
-    "buildId": "911da90551a53daf2a8b78e931625966ca3f90c8",
+    "buildId": "e4fd1b0cc3480abd57017eb5f47d5609b2d16be5",
     "shell": {
-      "entries": 219,
-      "bytes": 16615629
+      "entries": 220,
+      "bytes": 16620475
     },
     "files": {
       "every-device-D0hhARM3.webp": {
@@ -153,10 +153,10 @@
         "brotli": 243709,
         "shell": false
       },
-      "help-page-BAV3Z1Wq.js": {
+      "help-page-DW02ittp.js": {
         "bytes": 5829,
-        "gzip": 2171,
-        "brotli": 1914,
+        "gzip": 2169,
+        "brotli": 1911,
         "shell": true
       },
       "help-page-kuLioDHh.css": {
