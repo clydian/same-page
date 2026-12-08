@@ -1,5 +1,10 @@
 export type InterfaceTheme = "system" | "light" | "dark";
 export type PaperTheme = "original" | "soft" | "inverted";
+export type XmlSolfegePart = {
+  id: number;
+  name: string | null;
+  source?: string;
+};
 export type AppearancePreferences = {
   interfaceTheme: InterfaceTheme;
   lightPaper: PaperTheme;
@@ -8,6 +13,8 @@ export type AppearancePreferences = {
   /** Native lyric font units; standard remains 16 for older saved preferences. */
   lyricSize?: number;
   solfegeSize?: number;
+  xmlSolfegeMode?: "annotation" | "hybrid";
+  xmlSolfegePart?: XmlSolfegePart;
 };
 export const solfegeSizeRange = { minValue: .5, maxValue: 1.5, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
@@ -20,10 +27,18 @@ const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: AppearancePreferences }>();
 const volatile = new Map<string, AppearancePreferences>();
 
+function parseXmlSolfegePart(part: unknown): XmlSolfegePart | undefined {
+  if (!part || typeof part !== "object" || !("id" in part) || typeof part.id !== "number"
+    || !Number.isSafeInteger(part.id) || part.id < 0 || !("name" in part)
+    || (part.name !== null && typeof part.name !== "string")) return;
+  return { id: part.id, name: part.name, source: "source" in part && typeof part.source === "string" ? part.source : undefined };
+}
+
 export function parseAppearance(raw: string | null): AppearancePreferences {
   try {
     const value = JSON.parse(raw ?? "null");
     if (!value || typeof value !== "object") return defaultAppearance;
+    const xmlSolfegePart = parseXmlSolfegePart(value.xmlSolfegePart);
     const paper = (candidate: unknown, fallback: PaperTheme): PaperTheme =>
       candidate === "original" || candidate === "soft" || candidate === "inverted" ? candidate : fallback;
     return {
@@ -33,6 +48,8 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
       lyricSize: typeof value.lyricSize === 'number' && Number.isFinite(value.lyricSize) && value.lyricSize >= 12 && value.lyricSize <= 18 ? Math.round(value.lyricSize * 2) / 2 : 16,
       solfegeSize: typeof value.solfegeSize === 'number' && value.solfegeSize >= solfegeSizeRange.minValue && value.solfegeSize <= solfegeSizeRange.maxValue
         ? Math.round(value.solfegeSize * 10) / 10 : 1,
+      ...(value.xmlSolfegeMode === "hybrid" || value.xmlSolfegeMode === "annotation" ? { xmlSolfegeMode: value.xmlSolfegeMode } : {}),
+      ...(xmlSolfegePart && { xmlSolfegePart }),
     };
   } catch { return defaultAppearance; }
 }

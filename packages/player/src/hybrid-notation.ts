@@ -4,6 +4,8 @@ import { solfegeDegreeLabel } from './solfege-degree.ts';
 const svgNamespace = 'http://www.w3.org/2000/svg';
 // Bravura's standard whole, half and black noteheads. Leave special heads alone.
 const standardHeads = new Set(['\uE0A2', '\uE0A3', '\uE0A4']);
+type NativeHead = { glyph: SVGGElement; x: number; y: number };
+type NumberHead = NativeHead & { center: number; degree: string };
 
 export function clearHybridNotation(root: HTMLElement) {
   root.querySelectorAll('.hybrid-native-head').forEach(head => head.classList.remove('hybrid-native-head'));
@@ -18,7 +20,7 @@ export function renderHybridNotation(root: HTMLElement, heads: () => Iterable<re
   if (!zoom) return;
 
   // Match the native glyph by beat and pitch height before replacing a symbol.
-  const glyphs = new Map<number, { glyph: SVGGElement; x: number; y: number }[]>();
+  const glyphs = new Map<number, NativeHead[]>();
   for (const svg of surfaces) {
     const rect = svg.getBoundingClientRect();
     for (const group of svg.querySelectorAll<SVGGElement>('g[class^="b"]')) {
@@ -38,52 +40,71 @@ export function renderHybridNotation(root: HTMLElement, heads: () => Iterable<re
   }
 
   if (!glyphs.size) return;
-  const document = root.ownerDocument;
-  const size = 12.25 * scale;
-  for (const { note, noteHeadBounds: head, beatBounds } of heads()) {
-    const beat = note.beat;
-    const matches = glyphs.get(beat.id);
-    if (!matches || !note.isVisible || note.isPercussion || note.isSmall || beat.graceType !== model.GraceType.None) continue;
-    const key = beat.voice.bar.keySignature;
-    const degree = solfegeDegreeLabel(note.displayValue, key, note.accidentalMode);
-    if (degree.length !== 1) continue;
-    const match = matches.find(({ glyph, y }) => !glyph.classList.contains('hybrid-native-head')
-      && Math.abs(y - head.y - head.h / 2) < 1);
-    if (!match) continue;
-    const dashes = beat.duration === model.Duration.Whole ? 3 : beat.duration === model.Duration.Half ? 1 : 0;
-    const right = beatBounds.realBounds.x + beatBounds.realBounds.w;
-    // AlphaTab can shift one of two unison heads sideways during voicing.
-    const x = match.glyph.firstElementChild?.getAttribute('text-anchor') === 'middle' ? 0 : head.w / 2;
-    const spacing = (right - match.x - x) / (dashes + 1);
-    if (dashes && (beat.dots || beat.notes.length > 1 || spacing < size * .75)) continue;
+  const beats = new Set<rendering.BeatBounds>();
+  for (const { beatBounds } of heads()) if (glyphs.has(beatBounds.beat.id)) beats.add(beatBounds);
+  for (const bounds of beats) renderBeat(root.ownerDocument, bounds, glyphs.get(bounds.beat.id)!, 12.25 * scale);
+}
 
+function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: NativeHead[], size: number) {
+  const { beat } = bounds;
+  const dashes = beat.duration === model.Duration.Whole ? 3 : beat.duration === model.Duration.Half ? 1 : 0;
+  if (beat.graceType !== model.GraceType.None || (dashes && beat.dots)) return;
+
+  const notes: NumberHead[] = [];
+  const used = new Set<SVGGElement>();
+  for (const { note, noteHeadBounds: head } of bounds.notes ?? []) {
+    if (!note.isVisible) continue;
+    if (note.isPercussion || note.isSmall) return;
+    const degree = solfegeDegreeLabel(note.displayValue, beat.voice.bar.keySignature, note.accidentalMode);
+    if (degree.length !== 1) return;
+    // Seconds and unisons can sit on opposite sides of the stem.
+    const match = glyphs.find(({ glyph, x, y }) => !used.has(glyph) && !glyph.classList.contains('hybrid-native-head')
+      && Math.abs(x - head.x) < 1 && Math.abs(y - head.y - head.h / 2) < 1);
+    if (!match) return;
+    const center = match.glyph.firstElementChild?.getAttribute('text-anchor') === 'middle' ? 0 : head.w / 2;
+    used.add(match.glyph);
+    notes.push({ ...match, center, degree });
+  }
+  if (!notes.length) return;
+
+  // Keep the whole beat in staff notation when any head cannot be replaced
+  // or a shared duration cue would run into the next beat.
+  const right = bounds.realBounds.x + bounds.realBounds.w;
+  const chordRight = Math.max(...notes.map(note => note.x + note.center));
+  const spacing = (right - chordRight) / (dashes + 1);
+  let maxSize = dashes ? spacing / .75 : Infinity;
+  for (const [index, first] of notes.entries()) {
+    for (const second of notes.slice(index + 1)) {
+      const horizontal = Math.abs(first.x + first.center - second.x - second.center);
+      const vertical = Math.abs(first.y - second.y);
+      // Use the width or height of a digit, whichever separates this pair.
+      maxSize = Math.min(maxSize, Math.max(horizontal / .7, vertical / .72));
+    }
+  }
+  if (maxSize < size) return;
+
+  const top = notes.reduce((first, second) => first.y <= second.y ? first : second);
+  for (const note of notes) {
     const number = document.createElementNS(svgNamespace, 'g');
     number.classList.add('hybrid-number');
-    number.setAttribute('transform', match.glyph.getAttribute('transform')!);
-    const cue = document.createElementNS(svgNamespace, 'rect');
-    cue.classList.add('hybrid-note-cue');
-    cue.setAttribute('x', String(x - size * .85));
-    cue.setAttribute('y', String(-size * .68));
-    cue.setAttribute('width', String(size * 1.7));
-    cue.setAttribute('height', String(size * 1.36));
-    cue.setAttribute('rx', String(size * .28));
-    number.append(cue);
+    number.setAttribute('transform', note.glyph.getAttribute('transform')!);
+    number.style.setProperty('--hybrid-base-size', `${size}px`);
+    if (Number.isFinite(maxSize)) number.style.setProperty('--hybrid-max-size', `${maxSize}px`);
     const text = document.createElementNS(svgNamespace, 'text');
-    text.setAttribute('x', String(x));
-    text.setAttribute('y', String(size * .36));
-    text.setAttribute('font-size', String(size));
-    text.textContent = degree;
+    text.setAttribute('x', String(note.center));
+    text.setAttribute('dy', '.36em');
+    text.textContent = note.degree;
     number.append(text);
-    for (let dash = 1; dash <= dashes; dash++) {
+    for (let dash = 1; note === top && dash <= dashes; dash++) {
       const line = document.createElementNS(svgNamespace, 'rect');
       const width = size * .48;
-      line.setAttribute('x', String(x + dash * spacing - width / 2));
+      line.setAttribute('x', String(chordRight - note.x + dash * spacing - width / 2));
       line.setAttribute('y', String(-size * .06));
       line.setAttribute('width', String(width));
       line.setAttribute('height', String(size * .12));
       number.append(line);
     }
-    match.glyph.classList.add('hybrid-native-head');
-    match.glyph.after(number);
+    note.glyph.classList.add('hybrid-native-head');
+    note.glyph.after(number);
   }
 }

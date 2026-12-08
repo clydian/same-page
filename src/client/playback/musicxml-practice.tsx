@@ -1,5 +1,5 @@
 import { useAppLocale, useMessages } from "../../i18n";
-import { readAppearance, saveAppearance, solfegeSizeRange } from "../appearance/appearance-store";
+import { readAppearance, saveAppearance, solfegeSizeRange, type AppearancePreferences, type XmlSolfegePart } from "../appearance/appearance-store";
 import { useAppearance } from "../appearance/appearance-context";
 import {
   useEffect,
@@ -39,6 +39,19 @@ const preparing: PlayerState = {
 const noSubscribe = () => () => {};
 const initialSnapshot = () => preparing;
 const defaultSolfegeMagnification = 1.2;
+
+function solfegePartName(part: PlayerState["parts"][number]) {
+  return part.unnamed === undefined ? part.name.trim().normalize().toLowerCase() : null;
+}
+
+function restoreSolfegePart(parts: PlayerState["parts"], saved: XmlSolfegePart | undefined, source: string | undefined) {
+  if (!saved) return null;
+  if (source && saved.source === source && parts.some(part => part.id === saved.id)) return saved.id;
+  if (!saved.name) return null;
+  const matches = parts.filter(part => solfegePartName(part) === saved.name);
+  return matches.length === 1 ? matches[0].id : null;
+}
+
 // Both the reader and the product review page use this exact notation/control UI.
 // Source authorization, fetching, cache ownership and disposal remain with callers.
 export function MusicXmlPractice({
@@ -71,9 +84,10 @@ export function MusicXmlPractice({
   const { preferences, owner, dark } = useAppearance();
   const lyricSize = preferences.lyricSize ?? 16;
   const solfegeSize = preferences.solfegeSize ?? 1;
-  const [sizeSaveFailed, setSizeSaveFailed] = useState<"lyricSize" | "solfegeSize" | null>(null);
-  const saveSize = (field: "lyricSize" | "solfegeSize", size: number) => {
-    setSizeSaveFailed(saveAppearance(owner, { ...readAppearance(owner), [field]: size }) ? null : field);
+  const [lyricSizeSaveFailed, setLyricSizeSaveFailed] = useState(false);
+  const [solfegeSaveFailed, setSolfegeSaveFailed] = useState(false);
+  const saveSolfege = (patch: Partial<Pick<AppearancePreferences, "xmlSolfegeMode" | "xmlSolfegePart" | "solfegeSize">>) => {
+    setSolfegeSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), ...patch }));
   };
   const systemMessages = useMessages("system");
   const { locale } = useAppLocale();
@@ -104,6 +118,17 @@ export function MusicXmlPractice({
     session?.playPause();
   };
   const ready = state.status === "ready" && !state.timbreLoading && !error;
+  const solfegeDisabled = !ready || view === "pdf";
+  const solfegeSource = source && JSON.stringify([source.choirId, source.attachment.id, source.attachment.revision]);
+  const toggleSolfege = (visible: boolean) => {
+    if (visible) session?.solfege(true, restoreSolfegePart(state.parts, preferences.xmlSolfegePart, solfegeSource), preferences.xmlSolfegeMode ?? "annotation");
+    else session?.solfege(false);
+  };
+  const selectSolfegePart = (value: string) => {
+    const part = state.parts.find(item => String(item.id) === value);
+    session?.solfege(true, part?.id ?? null);
+    saveSolfege({ xmlSolfegePart: part && { id: part.id, name: solfegePartName(part), source: solfegeSource } });
+  };
   useEffect(() => { if (ready) session?.lyricSize?.(lyricSize); }, [session, ready, lyricSize]);
   const formatMeasure = useMeasureLabel();
   const measureLabel = (index: number) => formatMeasure(state.measures[index], "—");
@@ -118,7 +143,6 @@ export function MusicXmlPractice({
         data-visible={view !== "pdf" || undefined}
         data-compare={view === "compare" || undefined}
         data-controls-collapsed={focus.toolsCollapsed || undefined}
-        data-playing={state.playing || undefined}
         aria-label={t("musicXmlScore")}
         aria-hidden={view === "pdf"}
         inert={view === "pdf"}
@@ -138,7 +162,7 @@ export function MusicXmlPractice({
           tabIndex={0}
         >
           <div className="practice-notation-extent"><div className="practice-notation-paper">
-            <div ref={container} style={{ "--solfege-size": solfegeSize * defaultSolfegeMagnification } as CSSProperties} />
+            <div ref={container} style={{ "--solfege-size": solfegeSize * defaultSolfegeMagnification, "--hybrid-size": solfegeSize } as CSSProperties} />
           </div></div>
         </div>
       </section>
@@ -290,35 +314,26 @@ export function MusicXmlPractice({
         </PracticeDisclosure>
         <LoopRangeEditor rememberedRange={savedLoop?.session === session ? savedLoop?.range : null} onRememberRange={range => setSavedLoop({ session, range })} session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
         <div className="practice-flat-settings">
-          <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={!ready || view === 'pdf'} onChange={visible => session?.solfege(visible)} />
-          {state.solfege && <label className="practice-field practice-inline-field">
-            <span>{t("scaleDegreeMode")}</span>
-            <select
-              value={state.solfegeMode ?? "annotation"}
-              disabled={!ready || view === "pdf"}
-              onChange={event => session?.solfege(true, undefined, event.target.value === "hybrid" ? "hybrid" : "annotation")}
-            >
-              <option value="annotation">{t("scaleDegreesBesideNotes")}</option>
-              <option value="hybrid">{t("hybridNotation")}</option>
-            </select>
-          </label>}
-          {state.solfege && state.solfegeMode !== "hybrid" && <>
+          <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={solfegeDisabled} onChange={toggleSolfege} />
+          {state.solfege && <div className="practice-solfege-settings">
+            <label className="practice-field practice-inline-field">
+              <span>{t("scaleDegreeMode")}</span>
+              <select aria-label={t("scaleDegreeMode")} value={state.solfegeMode ?? "annotation"} disabled={solfegeDisabled} onChange={event => {
+                const mode = event.target.value === "hybrid" ? "hybrid" : "annotation";
+                session?.solfege(true, undefined, mode);
+                saveSolfege({ xmlSolfegeMode: mode });
+              }}>
+                <option value="annotation">{t("scaleDegreesBesideNotes")}</option>
+                <option value="hybrid">{t("hybridNotation")}</option>
+              </select>
+            </label>
             <label className="practice-field practice-inline-field">
               <span>{t("annotationRange")}</span>
               <select
                 aria-label={t("annotationRange")}
-                value={
-                  state.solfegePart === null ? "all" : (state.solfegePart ?? 0)
-                }
-                disabled={!ready || view === "pdf"}
-                onChange={(event) =>
-                  session?.solfege(
-                    true,
-                    event.target.value === "all"
-                      ? null
-                      : Number(event.target.value),
-                  )
-                }
+                value={state.solfegePart ?? "all"}
+                disabled={solfegeDisabled}
+                onChange={event => selectSolfegePart(event.target.value)}
               >
                 <option value="all">{t("allParts")}</option>
                 {state.parts.map((part) => (
@@ -329,9 +344,9 @@ export function MusicXmlPractice({
               </select>
             </label>
             <PracticeSizeControl key={owner} label={t("scaleDegreeSize")} value={solfegeSize} {...solfegeSizeRange}
-              formatOptions={{ style: 'percent' }} disabled={!ready || view === 'pdf'} onChange={size => saveSize("solfegeSize", size)} />
-            {sizeSaveFailed === "solfegeSize" && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
-          </>}
+              formatOptions={{ style: 'percent' }} disabled={solfegeDisabled} onChange={solfegeSize => saveSolfege({ solfegeSize })} />
+            {solfegeSaveFailed && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
+          </div>}
           {view === "pdf" && <p className="practice-hint">{t("scaleDegreesReflowHint")}</p>}
         </div>
         <PracticeDisclosure title={t("advancedSettings")}>
@@ -340,9 +355,9 @@ export function MusicXmlPractice({
 
           <PracticeSizeControl key={owner} label={t("lyricSize")} minValue={12} maxValue={18} step={.5} value={lyricSize} disabled={!ready || view === 'pdf'} onChange={size => {
             session?.lyricSize?.(size);
-            saveSize("lyricSize", size);
+            setLyricSizeSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), lyricSize: size }));
           }} />
-          {sizeSaveFailed === "lyricSize" && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
+          {lyricSizeSaveFailed && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
           {offlineStatus && <p className="practice-hint" role="status">{offlineStatus === 'ready' ? t("offlineReady") : offlineStatus === 'preparing' ? t("offlinePreparing") : <>{t("offlineIncomplete")}<Button className="practice-inline-action" onPress={retryOffline}>{t("retryOffline")}</Button></>}</p>}
         </PracticeDisclosure>
       </PracticePlayerShell>

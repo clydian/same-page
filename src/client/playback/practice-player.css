@@ -58,7 +58,7 @@
 .practice-notation .at-cursor-bar { background: rgba(212,165,94,.13) !important; border: 1px solid rgba(185,126,72,.16); border-radius: 6px; }
 /* Keep alphaTab's inline width: its transform scales the playback line to 3 visible pixels. */
 .practice-notation .at-cursor-beat { background: #bd7740 !important; border-radius: 3px; box-shadow: 0 0 0 2px rgba(189,119,64,.13); }
-.practice-notation .at-highlight * { fill: #bd6f39 !important; stroke: #bd6f39 !important; }
+.practice-notation .at-highlight * { fill: #bd6f39 !important; stroke: var(--practice-highlight-stroke, #bd6f39) !important; }
 .practice-notation .at-selection div { background: rgba(92,127,173,.12) !important; border-radius: 3px; }
 .reader-shell { margin-top: var(--practice-top-inset,0px); height: calc(100dvh - var(--practice-inset,0px) - var(--practice-top-inset,0px)); }
 .reader-shell[data-playback-view=xml] { visibility: hidden; }
@@ -378,8 +378,15 @@
 .practice-preparation-slow button { flex-shrink: 0; font: inherit; text-decoration: underline; }
 
 /* Compact expanded settings retain the existing 44px controls. */
-.practice-inline-field { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,auto); align-items: center; gap: 8px; min-height: 52px; }
-.practice-inline-field select { min-width: 0; width: 100%; min-height: 44px; }
+.practice-solfege-settings { display: grid; grid-template-columns: minmax(5rem,.7fr) minmax(0,1.3fr) auto; column-gap: 8px; }
+.practice-solfege-settings > * { grid-column: 1/-1; }
+.practice-solfege-settings > :is(.practice-inline-field, .practice-size-slider) {
+  grid-template-columns: subgrid; align-items: center; column-gap: inherit; min-height: 52px; font-size: 12px; color: var(--ui-muted, #607267);
+}
+.practice-inline-field select { grid-column: 2/-1; min-width: 0; }
+.practice-solfege-settings .practice-control-label { display: contents; }
+.practice-solfege-settings .practice-size-track { grid-area: 1 / 2; }
+.practice-solfege-settings .practice-control-value { grid-area: 1 / 3; }
 .practice-disclosure-summary { margin-inline-start: 8px; color: var(--ui-muted, #607267); font-size: 12px; font-weight: 400; }
 .practice-focus-content { display: grid; gap: 8px; padding-bottom: 8px; }
 .practice-focus-content .practice-field:has(select) { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,1fr); align-items: center; }
@@ -407,11 +414,17 @@
 .practice-timbre .practice-hint:not(:empty) { margin-top: 8px; }
 
 .practice-notation .hybrid-native-head { display: none; }
-.practice-notation .hybrid-number { fill: #26392e; pointer-events: none; }
-.practice-notation .hybrid-number text { font-family: system-ui, sans-serif; font-weight: 750; text-anchor: middle; }
-.practice-notation .at-highlight .hybrid-number > :not(.hybrid-note-cue) { fill: #08754e !important; stroke: none !important; }
+/* The native beat line can cover a whole digit at small score scales. Keep the cursor behind the hybrid score ink. */
+.practice-notation .at-cursors:has(~ .at-surface .hybrid-number) { z-index: 0 !important; }
+.practice-notation .hybrid-number { fill: #26392e; stroke-width: 0; pointer-events: none; }
+.practice-notation .hybrid-number text {
+  font-family: system-ui, sans-serif; font-weight: 750; text-anchor: middle;
+  font-size: min(var(--hybrid-max-size, 100px), calc(var(--hybrid-base-size) * var(--hybrid-size, 1)));
+}
+/* Separate the highlighted digit from the native cursor where their ink overlaps. */
+.practice-notation .at-highlight .hybrid-number text {
+  --practice-highlight-stroke: var(--paper-background);
+  paint-order: stroke;
+  stroke-width: 2px;
+}
 :root[data-paper-theme="inverted"] .practice-notation .hybrid-number { fill: #e6e6e6; }
-:root[data-paper-theme="inverted"] .practice-notation .at-highlight .hybrid-number > :not(.hybrid-note-cue) { fill: #86dbb3 !important; }
-.practice-notation .hybrid-note-cue { visibility: hidden; }
-.practice-notation[data-playing] .at-highlight .hybrid-note-cue { visibility: visible; fill: #a1ddb9 !important; stroke: none !important; opacity: .82; }
-:root[data-paper-theme="inverted"] .practice-notation[data-playing] .at-highlight .hybrid-note-cue { fill: #3d7758 !important; }
