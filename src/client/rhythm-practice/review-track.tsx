@@ -96,9 +96,9 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
           : t(`rhythm.${selected.status}`)}
       </output>
       <button type="button" className="icon-button" aria-label={t('rhythm.previousPoint')}
-        disabled={index === 0} onClick={() => onSelect(points[index - 1].key)}><ChevronLeft size={18} aria-hidden="true" /></button>
+        disabled={playing || index === 0} onClick={() => onSelect(points[index - 1].key)}><ChevronLeft size={18} aria-hidden="true" /></button>
       <button type="button" className="icon-button" aria-label={t('rhythm.nextPoint')}
-        disabled={index >= points.length - 1} onClick={() => onSelect(points[index + 1].key)}><ChevronRight size={18} aria-hidden="true" /></button>
+        disabled={playing || index >= points.length - 1} onClick={() => onSelect(points[index + 1].key)}><ChevronRight size={18} aria-hidden="true" /></button>
     </div>
   </div>;
 }

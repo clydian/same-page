@@ -61,6 +61,11 @@
   padding: .25rem .5rem; background: var(--score-paper); color: var(--ink);
   font-size: .85rem;
 }
+.challenge-run[data-reviewing] .challenge-note-detail {
+  position: absolute; z-index: 4; inset-block-end: .25rem; inset-inline: .5rem;
+  inline-size: fit-content; margin-inline: auto; border: 1px solid var(--line); border-radius: .5rem;
+  pointer-events: none;
+}
 .challenge-notation-sheet :is([data-challenge-feedback="inTune"], [data-challenge-feedback="sharp"], [data-challenge-feedback="flat"]) {
   --note-feedback-ink: var(--score-in-tune);
 }

@@ -1,4 +1,5 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
+import { TimerReset } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -15,7 +16,7 @@ export function ChallengeLatencySetting({ value, mode, onMode, onChange, audioBu
   const help = useId();
   const title = t('sight.latency.title');
   const summary = t('sight.latency.value', { ms: value });
-  return <div className="challenge-latency-setting"><PracticeDisclosure title={title} summary={summary}>
+  return <div className="challenge-latency-setting"><PracticeDisclosure title={title} summary={summary} icon={<TimerReset size={18} aria-hidden="true" />}>
     <Switch className="challenge-settings-switch" isSelected={mode === 'auto'} isDisabled={audioBusy}
       aria-describedby={help} onChange={enabled => onMode(enabled ? 'auto' : 'fixed')}>
       <span>{t('sight.latency.autoAlign')}</span><span className="challenge-settings-switch-track" aria-hidden="true" />

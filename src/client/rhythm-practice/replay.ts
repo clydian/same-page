@@ -21,13 +21,17 @@ function reviewPlaybackBounds(score: RhythmScore, duration: number) {
   };
 }
 
-export function useRhythmReplay(onError: () => void) {
+export type RhythmReviewMix = { taps: number; answer: number };
+
+export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () => void) {
   const active = useRef<RhythmAudioRun>(null);
+  const outputs = useRef<{ taps: GainNode; answer: GainNode }>(null);
   const [time, setTime] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const dispose = useCallback(() => {
     const replay = active.current;
     active.current = null;
+    outputs.current = null;
     replay?.close();
   }, []);
   const stop = useCallback((reset = false) => {
@@ -41,6 +45,13 @@ export function useRhythmReplay(onError: () => void) {
     document.addEventListener('visibilitychange', hide);
     return () => { document.removeEventListener('visibilitychange', hide); dispose(); };
   }, [dispose, stop]);
+  useEffect(() => {
+    const current = outputs.current;
+    if (!current) return;
+    const now = current.taps.context.currentTime;
+    current.taps.gain.setTargetAtTime(taps, now, .01);
+    current.answer.gain.setTargetAtTime(answer, now, .01);
+  }, [taps, answer]);
 
   const toggle = async (score: RhythmScore, duration: number, part: PlaybackNote[]) => {
     if (active.current) { stop(); return; }
@@ -51,6 +62,12 @@ export function useRhythmReplay(onError: () => void) {
     try {
       const audio = replay = active.current = new RhythmAudioRun(interrupt);
       const { context } = audio;
+      const tapGain = context.createGain(), answerGain = context.createGain();
+      tapGain.gain.value = taps;
+      answerGain.gain.value = answer;
+      tapGain.connect(context.destination);
+      answerGain.connect(context.destination);
+      outputs.current = { taps: tapGain, answer: answerGain };
       setTime(from);
       setPlaying(true);
       const notes = rhythmReplayNotes(part, from);
@@ -58,8 +75,8 @@ export function useRhythmReplay(onError: () => void) {
         const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, ACOUSTIC_PIANO) : null;
         const startAt = context.currentTime + .12;
         const origin = audio.clockOrigin(startAt);
-        audio.own(scheduleRhythmReplayTaps(context, reviewClick(context), startAt, rhythmReplayEvents(score, from)));
-        if (answer) audio.own(scheduleChoirBacking(context, answer, startAt, context.destination, audio.interrupt));
+        audio.own(scheduleRhythmReplayTaps(context, reviewClick(context), startAt, rhythmReplayEvents(score, from), tapGain));
+        if (answer) audio.own(scheduleChoirBacking(context, answer, startAt, answerGain, audio.interrupt));
         audio.animate(now => {
           const elapsed = Math.max(0, rhythmElapsed(now, origin));
           setTime(Math.min(bounds.end, from + elapsed));

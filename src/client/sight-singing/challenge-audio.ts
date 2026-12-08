@@ -10,7 +10,8 @@ import { calibrationDuration, calibrationTimes, calibrationTone, estimateRecordi
   recordingOffsetFrames } from './recording-latency';
 import type { ChallengeMix } from './use-challenge-mix';
 
-export type CaptureError = 'microphoneUnavailable' | 'microphoneDenied' | 'audioInterrupted' | 'audioFailure';
+type MicrophoneError = 'microphoneUnavailable' | 'microphoneDenied' | 'microphoneBlocked' | 'microphoneUnreadable' | 'microphoneUnsupported';
+export type CaptureError = MicrophoneError | 'audioInterrupted' | 'audioFailure';
 type CaptureCallbacks = {
   onCount(count: number): void;
   onFrame(frame: PitchFrame, pitchFrames: PitchFrame[]): void;
@@ -24,6 +25,26 @@ const microphoneConstraints: MediaStreamConstraints = {
   audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   video: false,
 };
+
+async function microphoneError(reason: unknown): Promise<CaptureError> {
+  switch (reason instanceof DOMException ? reason.name : '') {
+    case 'NotFoundError': return 'microphoneUnavailable';
+    case 'NotSupportedError': return 'microphoneUnsupported';
+    case 'AbortError':
+    case 'NotReadableError': return 'microphoneUnreadable';
+    case 'SecurityError': return 'microphoneBlocked';
+    case 'NotAllowedError': {
+      // Browsers can use this error for a dismissed prompt, site permissions,
+      // browser policy or OS privacy settings. Query only after the request.
+      try {
+        const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName });
+        if (status && status.state !== 'prompt') return 'microphoneBlocked';
+      } catch { /* Some browsers don't expose a microphone permission status. */ }
+      return 'microphoneDenied';
+    }
+    default: return 'audioFailure';
+  }
+}
 
 export async function measureRecordingLatency(signal: AbortSignal) {
   const context = new AudioContext();
@@ -125,29 +146,34 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     callbacks.onError(reason);
   };
   void (async () => {
-    if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' || typeof AudioWorkletNode === 'undefined') {
-      queueMicrotask(() => fail('microphoneUnavailable'));
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' ||
+      typeof AudioWorkletNode === 'undefined') {
+      queueMicrotask(() => fail('microphoneUnsupported'));
+      return;
+    }
+    const page = document as Document & { permissionsPolicy?: { allowsFeature(feature: string): boolean }; featurePolicy?: { allowsFeature(feature: string): boolean } };
+    if ((page.permissionsPolicy ?? page.featurePolicy)?.allowsFeature('microphone') === false) {
+      queueMicrotask(() => fail('microphoneBlocked'));
       return;
     }
     context ??= new AudioContext();
-    const resumed = context.resume();
-    const prepared = context.audioWorklet.addModule(workletUrl);
-    const clicks = loadPracticeClicks(context);
-    // Permission can outlive cancellation. Claim its stream independently of
-    // the worklet and stop late tracks even if another setup step failed.
-    const microphone = navigator.mediaDevices.getUserMedia(microphoneConstraints).then(opened => {
-      if (!active) opened.getTracks().forEach(track => track.stop());
-      else {
-        stream = opened;
-        deadline = setTimeout(() => fail('audioFailure'), 5000);
-      }
-      return opened;
-    });
-    const [,, opened, clickBuffers, soundFont] = await Promise.all([resumed, prepared, microphone, clicks, backing.length ? loadPracticeSoundFont() : null]);
-    if (!active) return;
+    // Unlock output and ask for the microphone in the same Start gesture.
+    // Late permission grants still need to release their tracks after cancellation.
+    void context.resume().catch(() => {});
+    let opened: MediaStream;
+    try {
+      opened = await navigator.mediaDevices.getUserMedia(microphoneConstraints);
+    } catch (reason) {
+      if (active) fail(await microphoneError(reason));
+      return;
+    }
+    if (!active) { opened.getTracks().forEach(track => track.stop()); return; }
+    stream = opened;
+    deadline = setTimeout(() => fail('audioFailure'), 5000);
     // Opening the microphone can restart the output route after the initial
     // gesture has unlocked Web Audio. Wait for output again before counting in.
-    await context.resume();
+    const [,, clickBuffers, soundFont] = await Promise.all([context.resume(), context.audioWorklet.addModule(workletUrl),
+      loadPracticeClicks(context), backing.length ? loadPracticeSoundFont() : null]);
     if (!active) return;
     clearTimeout(deadline);
     const { sampleRate } = context;
@@ -214,10 +240,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       backingGain = outputGain(context, mix.backing);
       cancelBacking = scheduleChoirBacking(context, choirBacking, start, backingGain, () => fail('audioFailure'));
     }
-  })().catch((reason: unknown) => {
-    const name = reason instanceof DOMException ? reason.name : '';
-    fail(name === 'NotAllowedError' || name === 'SecurityError' ? 'microphoneDenied' : name === 'NotFoundError' ? 'microphoneUnavailable' : 'audioFailure');
-  });
+  })().catch(() => fail('audioFailure'));
   return {
     stop: dispose,
     setMix(next: CaptureMix) {
@@ -293,14 +316,15 @@ export async function mixPianoAnswer(recording: Blob, notes: PlaybackNote[], voi
   source.start();
   if (pianoVolume > 0) schedulePiano(context, notes, 0, .18, outputGain(context, pianoVolume));
   const mixed = await context.startRendering();
-  return waveFile([pcm16(mixed.getChannelData(0))], length, sampleRate);
+  return { buffer: mixed, file: waveFile([pcm16(mixed.getChannelData(0))], length, sampleRate) };
 }
 
 export function playNote(midi: number, onFinish: (failed: boolean) => void) {
-  return playPianoClip([{ midi, start: 0, end: .6 }], .655, onFinish);
+  return playAnswerClip({ notes: [{ midi, start: 0, end: .6 }], level: 1 }, .655, onFinish);
 }
 
-export function playPianoClip(notes: PlaybackNote[], duration: number, onFinish: (failed: boolean) => void,
+export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | { notes: PlaybackNote[]; level: number },
+  duration: number, onFinish: (failed: boolean) => void,
   onPosition?: (elapsed: number) => void) {
   const context = new AudioContext();
   let active = true;
@@ -318,7 +342,16 @@ export function playPianoClip(notes: PlaybackNote[], duration: number, onFinish:
   void context.resume().then(() => {
     if (!active) return;
     const start = context.currentTime + .04;
-    schedulePiano(context, notes, start, .23);
+    if ('buffer' in clip) {
+      const source = context.createBufferSource();
+      source.buffer = clip.buffer;
+      source.connect(context.destination);
+      source.start(start, clip.offset, duration);
+    } else if (clip.level > 0) {
+      const gain = outputGain(context, clip.level);
+      gain.gain.setValueAtTime(0, start + duration);
+      schedulePiano(context, clip.notes, start, .23, gain);
+    }
     const sentinel = context.createConstantSource();
     sentinel.offset.value = 0;
     sentinel.connect(context.destination);

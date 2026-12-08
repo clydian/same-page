@@ -52,7 +52,7 @@ async function answerAttack(page) {
 function observeRhythm() {
   const NativeAudioContext = window.AudioContext, timestamp = NativeAudioContext.prototype.getOutputTimestamp;
   const animate = Element.prototype.animate;
-  window.rhythmEvidence = { contexts: 0, attacks: [], flashes: 0 };
+  window.rhythmEvidence = { contexts: 0, attacks: [], flashes: 0, outputs: {} };
   const pinTimestamp = event => {
     if (window.rhythmEvidence.nextInput === undefined) return;
     if (event instanceof KeyboardEvent && event.code !== 'Space') return;
@@ -77,10 +77,14 @@ function observeRhythm() {
     }
     createBufferSource() {
       const node = super.createBufferSource(), start = node.start.bind(node);
+      const connect = node.connect.bind(node);
+      let output;
+      node.connect = (target, ...args) => { output = target; return connect(target, ...args); };
       node.start = (when, ...args) => {
         const { performanceTime, contextTime } = this.firstStamp ?? this.getOutputTimestamp();
         const samples = node.buffer.getChannelData(0);
         const onset = samples.findIndex(sample => Math.abs(sample) > .001);
+        if (output instanceof GainNode) window.rhythmEvidence.outputs[node.buffer.numberOfChannels] = output;
         let attackFingerprint = 0;
         // Compare the first 120 ms of the same note in the full and short takes.
         if (node.buffer.numberOfChannels === 2 && onset >= 0) {
@@ -299,9 +303,23 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
   await expect(detail).toContainText('Early -65 ms');
   await expect(retry).toBeInViewport();
+  const mixer = page.getByRole('button', { name: 'Mixer', exact: true });
+  await expect(mixer).toBeHidden();
   await replay.click();
   await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(mixer).toBeVisible();
+  const settings = page.getByRole('button', { name: 'Practice settings', exact: true });
+  assert.ok((await mixer.boundingBox()).x < (await settings.boundingBox()).x);
+  await mixer.click();
+  const mixDialog = page.getByRole('dialog', { name: 'Mixer' });
+  await expect(mixDialog.getByRole('slider')).toHaveCount(2);
+  await mixDialog.getByRole('slider', { name: 'Your taps volume', exact: true }).fill('0');
+  await expect.poll(() => page.evaluate(() => window.rhythmEvidence.outputs[1]?.gain.value)).toBeLessThan(.02);
+  assert.equal(await page.evaluate(() => window.rhythmEvidence.outputs[2]?.gain.value), 1);
+  await mixDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await stopReplay.click();
+  await expect(actions.getByRole('button')).toHaveCount(2);
+  await expect(mixer).toBeHidden();
   await expect(resultSheet).toHaveCount(0);
   await retry.click();
   await expect(run).toHaveAttribute('data-phase', 'ready');

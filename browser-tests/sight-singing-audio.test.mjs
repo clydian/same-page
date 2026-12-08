@@ -56,12 +56,18 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   await openQuestion.click();
   const button = name => page.getByRole('button', { name, exact: true });
   const settings = page.getByRole('dialog', { name: '练习设置' });
-  const openMixer = async () => {
+  const openSettingsMixer = async () => {
     await button('练习设置').click();
     await settings.getByRole('button', { name: '混音台', exact: true }).click();
   };
-  const voice = settings.getByRole('slider', { name: '回放人声音量' });
-  const piano = settings.getByRole('slider', { name: '正确解答钢琴音量' });
+  const mixer = page.getByRole('dialog', { name: '混音台', exact: true });
+  const openMixer = async () => {
+    await expect(button('混音台')).toBeHidden();
+    await button('回听').click();
+    await button('混音台').click();
+  };
+  const voice = mixer.getByRole('slider', { name: '回放人声音量' });
+  const piano = mixer.getByRole('slider', { name: '正确解答钢琴音量' });
   const run = page.locator('.challenge-run');
   await button('开始唱').click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 8_000 });
@@ -88,7 +94,10 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   await openMixer();
   await expect(piano).toHaveValue('1');
   await piano.fill('0');
+  await expect(run).not.toHaveAttribute('data-replaying');
+  await expect(mixer).toBeVisible();
   await button('关闭').click();
+  await expect(button('练习设置')).toBeFocused();
   assert.ok(await peak() > 0, 'the microphone recording stays audible with the piano muted');
   await openMixer();
   await voice.fill('0');
@@ -104,8 +113,75 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     await page.reload();
     await openQuestion.click();
     await expect(run).toHaveAttribute('data-phase', 'idle');
-    await openMixer();
-    await expect(piano).toHaveValue('0.5');
-    await expect(voice).toHaveValue('0');
+    await openSettingsMixer();
+    await expect(settings.getByRole('slider', { name: '正确解答钢琴音量' })).toHaveValue('0.5');
+    await expect(settings.getByRole('slider', { name: '回放人声音量' })).toHaveValue('0');
   });
+});
+
+test('Start requests the microphone from the click and explains actionable capture failures', { timeout: 45_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream'] });
+  t.after(async () => { try { await browser.close(); } finally { await fixture.stop(); } });
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  const { origin, choirId } = fixture;
+  await signInPracticeFixture(fixture, context.request);
+  const title = '麦克风权限谱例';
+  await seedPracticeQuestion(fixture, context.request, { kind: 'sight-singing', title, bytes: Buffer.from(practiceMusicXml) });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  const { targetInfo: { browserContextId } } = await cdp.send('Target.getTargetInfo');
+  const permission = setting => cdp.send('Browser.setPermission', { permission: { name: 'microphone' }, setting, origin, browserContextId });
+  await page.addInitScript(() => {
+    const actual = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    window.microphoneRequests = [];
+    navigator.permissions.query = async descriptor => {
+      if (window.unsupportedMicrophoneQuery && descriptor.name === 'microphone') throw new TypeError('Unsupported permission name');
+      return query(descriptor);
+    };
+    navigator.mediaDevices.getUserMedia = constraints => {
+      window.microphoneRequests.push(navigator.userActivation.isActive);
+      return window.captureRejection ? Promise.reject(new DOMException('', window.captureRejection)) : actual(constraints);
+    };
+  });
+  await page.goto(`${origin}/app`);
+  await page.waitForURL(`${origin}/choirs/${choirId}`);
+  await enterSightSinging(page);
+  await page.getByRole('button', { name: title }).click();
+  const run = page.locator('.challenge-run');
+  const start = run.getByRole('button', { name: '开始唱' });
+  const alert = run.getByRole('alert');
+  await expect(start).toBeVisible();
+  assert.equal(await page.evaluate(async () => (await navigator.permissions.query({ name: 'microphone' })).state), 'prompt');
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), []);
+  await start.click();
+  await expect(alert).toHaveText(/浏览器未取得麦克风权限|麦克风访问受限/);
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true]);
+
+  await permission('granted');
+  await page.evaluate(() => { window.unsupportedMicrophoneQuery = true; });
+  await start.click();
+  await expect(run).toHaveAttribute('data-phase', 'count');
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true]);
+  await expect(run).toHaveAttribute('data-phase', 'sing');
+  await run.getByRole('button', { name: '停止' }).click();
+
+  await permission('denied');
+  await page.evaluate(() => { window.unsupportedMicrophoneQuery = false; });
+  await start.click();
+  await expect(alert).toHaveText(/麦克风访问受限.*系统/);
+  await page.evaluate(() => { window.unsupportedMicrophoneQuery = true; });
+  await start.click();
+  await expect(alert).toHaveText(/浏览器未取得麦克风权限/);
+
+  for (const [error, message] of [['NotFoundError', /未检测到麦克风/], ['NotReadableError', /无法打开麦克风/]]) {
+    await page.evaluate(name => { window.captureRejection = name; }, error);
+    await start.click();
+    await expect(alert).toHaveText(message);
+  }
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true, true, true, true, true]);
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });
+  await start.click();
+  await expect(alert).toHaveText(/此页面或浏览器无法录音/);
 });
