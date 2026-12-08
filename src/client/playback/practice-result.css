@@ -44,7 +44,7 @@
 .challenge-workspace:has(.challenge-run[data-adjusting]) > .task-header { display: none; }
 .practice-review-mixer { display: none; }
 .challenge-workspace:has(.challenge-run[data-reviewing]) .practice-review-mixer { display: block; }
-.challenge-workspace:has(.challenge-run[data-replaying]) .challenge-standard-actions { display: none; }
+.challenge-workspace:has(.challenge-run[data-replaying]) .challenge-standard-actions { visibility: hidden; }
 .challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .task-header {
   min-block-size: 48px; padding-block: .125rem; padding-inline: .35rem;
 }
@@ -69,6 +69,7 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
   padding: .55rem .65rem .65rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface);
 }
 .practice-review-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
+.practice-review-actions > :only-child { grid-column: 1 / -1; }
 .practice-review-actions > button {
   display: flex; align-items: center; justify-content: center; gap: .4rem; min-block-size: 44px;
   min-inline-size: 0; padding-block: .35rem; overflow-wrap: anywhere; border-radius: .75rem;

@@ -871,16 +871,6 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
           {board && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
             title={t('sight.bestResults')} aria-haspopup="dialog" disabled={audioBusy || measuring}
             onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
-          {rhythm && <div className="rhythm-latency-settings"><PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
-            isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
-            <RhythmLatencySetting {...rhythmLatency} />
-          </PracticePanel></div>}
-          {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}
-            isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
-            <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
-              showSolfege={showSolfege} setShowSolfege={setShowSolfege}
-              mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
-          </PracticePanel>}
         </div>
         <div className="practice-review-mixer">
           <PracticePanel title={t('sight.mixer')} compact icon={<SlidersHorizontal size={19} aria-hidden="true" />}
@@ -893,6 +883,13 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
             </div>
           </PracticePanel>
         </div>
+        <PracticePanel title={t('settings')} compact disabled={rhythm && audioBusy} icon={<Settings size={20} aria-hidden="true" />}
+          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
+            : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+              showSolfege={showSolfege} setShowSolfege={setShowSolfege}
+              mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />}
+        </PracticePanel>
       </div>} />
     <main className="page-shell challenge-page">
       {resultNotice}

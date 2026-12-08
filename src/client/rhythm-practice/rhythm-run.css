@@ -112,7 +112,7 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-shift-actions { display: flex; align-items: center; gap: .35rem; }
 .rhythm-shift-actions { justify-content: center; flex-wrap: wrap; }
 .rhythm-shift-actions button { min-block-size: 44px; padding: .25rem .65rem; font-size: .85rem; }
-.rhythm-run[data-replaying] .rhythm-track-detail .icon-button { display: none; }
+.rhythm-run[data-adjusting][data-replaying] .rhythm-track-detail .icon-button { display: none; }
 @media (min-width: 30rem) and (max-height: 27rem) {
   .rhythm-run[data-reviewing] .rhythm-track {
     display: grid; grid-template-columns: minmax(0, 1fr) clamp(9rem, 26vw, 14rem); gap: .35rem;

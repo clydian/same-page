@@ -149,7 +149,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect.poll(() => page.evaluate(() => window.measureClips.length)).toBe(2);
   await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
   assert.ok(await audio.evaluate(player => player.paused && player.currentTime === 0));
-  await expect(retry).toBeVisible();
+  await expect(retry).toHaveCount(0);
   await expect(run.getByRole('button', { name: '停止回听' })).toBeVisible();
   await expect(page.getByRole('button', { name: '混音台', exact: true })).toBeVisible();
   await expect(adjust).toHaveCount(0);
@@ -170,12 +170,15 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   assert.equal(scheduled.previousState, 'closed');
   assert.ok(scheduled.peak > 0 && scheduled.error < .00007, JSON.stringify(scheduled));
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).ended)).toBe(true);
+  await expect(retry).toBeVisible();
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
   await expect(run.getByRole('alert')).toHaveCount(0);
   await listen.click();
   await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
   assert.ok(await audio.evaluate(player => player.currentTime < 1));
   await run.getByRole('button', { name: '停止回听', exact: true }).click();
+  await expect(listen).toBeVisible();
+  await expect(retry).toBeVisible();
 
   await retry.click();
   const startCapture = async () => {

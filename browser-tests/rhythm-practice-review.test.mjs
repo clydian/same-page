@@ -304,8 +304,10 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(detail).toContainText('Early -65 ms');
   await expect(retry).toBeInViewport();
   await replay.click();
-  await expect(actions.getByRole('button')).toHaveCount(2);
+  await expect(actions.getByRole('button')).toHaveCount(1);
   const mixer = page.getByRole('button', { name: 'Mixer', exact: true });
+  const settings = page.getByRole('button', { name: 'Practice settings', exact: true });
+  assert.ok((await mixer.boundingBox()).x < (await settings.boundingBox()).x);
   await mixer.click();
   const mixDialog = page.getByRole('dialog', { name: 'Mixer' });
   await expect(mixDialog.getByRole('slider')).toHaveCount(2);
@@ -314,6 +316,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   assert.equal(await page.evaluate(() => window.rhythmEvidence.outputs[2]?.gain.value), 1);
   await mixDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await stopReplay.click();
+  await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(resultSheet).toHaveCount(0);
   await retry.click();
   await expect(run).toHaveAttribute('data-phase', 'ready');
