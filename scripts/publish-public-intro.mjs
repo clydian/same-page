@@ -24,9 +24,14 @@ export function preparePublicIntro(source, revision, cwd = process.cwd()) {
     urls.set(name, url);
     return url;
   };
+  // Previously published commits stored these messages in entry.json.
+  const hasPublicCatalog = Boolean(execFileSync("git", ["ls-tree", "--name-only", source,
+    "src/i18n/messages/zh-Hans/public-intro.json"], { cwd, encoding: "utf8" }).trim());
   const locales = Object.fromEntries(supportedLocales.map(locale => {
     const entry = JSON.parse(read(`src/i18n/messages/${locale}/entry.json`));
-    const text = key => key.split(".").reduce((message, part) => message?.[part], entry);
+    const catalog = hasPublicCatalog ? JSON.parse(read(`src/i18n/messages/${locale}/public-intro.json`)) : entry;
+    const valueAt = (messages, key) => key.split(".").reduce((message, part) => message?.[part], messages);
+    const text = key => valueAt(catalog, key) ?? valueAt(entry, key);
     return [locale, productIntro(text, asset, locale)];
   }));
   return { snapshot: publicIntroSchema.parse({ version: 1, revision, source, locales }), media };

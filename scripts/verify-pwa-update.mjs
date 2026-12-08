@@ -9,8 +9,16 @@ import process from "node:process";
 
 import { chromium, expect, webkit } from "@playwright/test";
 import { observeInitialUpdateCheck, waitForInitialUpdateCheck } from "./pwa-update-readiness.mjs";
+import { preparePublicIntro } from "./publish-public-intro.mjs";
+import { publicIntroMediaPrefix, publicIntroPath } from "../src/shared/public-intro-paths.ts";
 
 const repositoryRoot = process.cwd();
+const source = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const intro = preparePublicIntro(source, 1);
+const { overview, notes, player, practice } = intro.snapshot.locales["zh-Hans"];
+const animationPaths = [overview, ...notes.items, player, ...practice.items].map(item => item.animation);
+const sharedAnimation = notes.items.find(item => item.id === "shared").animation;
+const personalAnimation = notes.items.find(item => item.id === "personal").animation;
 const temporaryRoot = await mkdtemp(path.join(tmpdir(), "same-page-pwa-update-"));
 const builds = {
   first: path.join(temporaryRoot, "first"),
@@ -272,6 +280,10 @@ async function verifyAnimationCaching(browser, origin) {
   try {
     const page = await context.newPage();
     const requestStart = animationRequests.length;
+    const countCachedAnimations = () => page.evaluate(async paths => {
+      const cache = await caches.open("same-page-public-intro-media-v1");
+      return (await cache.keys()).filter(request => paths.includes(new URL(request.url).pathname)).length;
+    }, animationPaths);
     // An explicit landing-page visit skips drive restoration, which can remount the demos.
     await page.goto(`${origin}/#home`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
@@ -316,8 +328,8 @@ async function verifyAnimationCaching(browser, origin) {
     // Keep the next illustration below the viewport while the first plays.
     await shared.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
     await waitForImage(shared, true);
-    await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 1);
-    assert.equal(animationRequests.length, requestStart + 1, "only the visible animation should download");
+    await expect.poll(countCachedAnimations).toBe(1);
+    assert.deepEqual(animationRequests.slice(requestStart), [sharedAnimation], "only the visible animation should download");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await waitForImage(shared, false);
 
@@ -333,25 +345,25 @@ async function verifyAnimationCaching(browser, origin) {
 
     await personal.scrollIntoViewIfNeeded();
     const offlineFailure = page.waitForEvent("requestfailed", {
-      predicate: request => request.url().includes("personal-layer-animation-"),
+      predicate: request => new URL(request.url()).pathname === personalAnimation,
     });
     await playPersonal.click();
     await offlineFailure;
     await waitForImage(personal, false);
-    assert.equal(await page.evaluate(async () => (await (await caches.open("same-page-home-animations")).keys()).length), 1);
+    assert.equal(await countCachedAnimations(), 1);
 
     await context.setOffline(false);
     await restartSource(origin);
     sourceStopped = false;
     failAnimationRequests = true;
-    const failedResponse = page.waitForResponse(response => response.url().includes("personal-layer-animation-") && response.status() === 503);
+    const failedResponse = page.waitForResponse(response => new URL(response.url()).pathname === personalAnimation && response.status() === 503);
     await playPersonal.click();
     await failedResponse;
     await waitForImage(personal, false);
     failAnimationRequests = false;
     await playPersonal.click();
     await waitForImage(personal, true);
-    await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 2);
+    await expect.poll(countCachedAnimations).toBe(2);
     process.stdout.write(`Verified on-demand animation cache and static offline fallback (${browser.browserType().name()})\n`);
   } finally {
     failAnimationRequests = false;
@@ -416,17 +428,21 @@ FetchEvent.prototype.respondWith = function(response) {
       return;
     }
     if (root === builds.second && requestUrl.pathname === "/") await preparationGate;
-    if (requestUrl.pathname.startsWith("/api/")) {
-      serveApi(requestUrl.pathname, response);
+    const pathname = requestUrl.pathname;
+    if (pathname.startsWith(publicIntroMediaPrefix)) {
+      const bytes = intro.media.get(pathname.slice(publicIntroMediaPrefix.length));
+      if (!bytes) { response.writeHead(404).end(); return; }
+      if (animationPaths.includes(pathname)) {
+        animationRequests.push(pathname);
+        if (failAnimationRequests) { response.writeHead(503).end(); return; }
+      }
+      response.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" });
+      response.end(bytes);
       return;
     }
-    if (/-animation-[^/]+\.webp$/.test(requestUrl.pathname)) {
-      animationRequests.push(requestUrl.pathname);
-      if (failAnimationRequests) {
-        response.statusCode = 503;
-        response.end("Animation temporarily unavailable");
-        return;
-      }
+    if (pathname.startsWith("/api/")) {
+      serveApi(pathname, response);
+      return;
     }
 
     const requestedPath = requestUrl.pathname === "/"
@@ -467,6 +483,10 @@ function serveApi(pathname, response) {
   response.statusCode = 200;
   response.setHeader("Content-Type", "application/json");
   response.setHeader("Cache-Control", "no-store");
+  if (pathname === publicIntroPath) {
+    response.end(JSON.stringify(intro.snapshot));
+    return;
+  }
   if (pathname === "/api/auth/get-session") {
     response.end("null");
     return;

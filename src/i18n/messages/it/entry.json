@@ -186,31 +186,15 @@
     "enter": "Apri un drive",
     "myDrives": "I miei drive",
     "preview": "Apri una partitura di esempio",
-    "more": "Scopri le funzionalità",
-    "features": "Caratteristiche del prodotto",
-    "summary": "Uno spazio per gli spartiti del coro. Leggete e annotate insieme, ascoltate la vostra parte in MusicXML ed esercitatevi nel canto a prima vista e nel ritmo.",
-    "title": "Provate insieme sullo stesso spartito"
+    "more": "Scopri le funzionalità"
   },
   "showcase": {
-    "notes": {
-      "title": "Annotazioni sullo spartito"
-    },
-    "player": {
-      "title": "Lettore MusicXML",
-      "description": "Regola il volume di ogni voce, leggi i numeri del solfeggio relativo e ripeti i passaggi difficili.",
-      "alt": "I tre pentagrammi riprendono i colori dei cursori del volume. Sotto ogni nota c’è il numero del solfeggio relativo. La barra di avanzamento si muove insieme al cursore sullo spartito."
-    },
     "practice": {
-      "title": "Esercizi",
       "singing": {
-        "title": "Canto a prima vista",
-        "description": "Dopo aver cantato, controlla intonazione, punteggio e classifica dell’esercizio.",
-        "alt": "La traccia del canto segue le note sul pentagramma ed è confrontata con le altezze previste nel grafico sottostante. Alla fine, la quarta nota è rossa perché è stata cantata troppo bassa. Le altre sono verdi."
+        "title": "Canto a prima vista"
       },
       "rhythm": {
-        "title": "Esercizio ritmico",
-        "description": "Scopri quali tocchi erano in anticipo o in ritardo e consulta punteggio e classifica dell’esercizio.",
-        "alt": "A ogni tocco compare un punto mentre il cursore avanza. Alla fine le linee indicano i tocchi puntuali, anticipati o in ritardo."
+        "title": "Esercizio ritmico"
       }
     },
     "stopDemo": "Interrompi la dimostrazione: {label}"
@@ -240,28 +224,6 @@
     "working": "Utilizzo della lettura...",
     "trash": "I file nel cestino e i PDF in attesa occupano spazio.",
     "refresh": "Aggiorna utilizzo"
-  },
-  "feature": {
-    "shared": {
-      "title": "Voci diverse, condividi note a strati",
-      "description": "I requisiti per le prove sono condivisi gerarchicamente dalla voce. Le persone autorizzate possono lasciare note e tutti possono visualizzarle sullo stesso spartito."
-    },
-    "personal": {
-      "title": "Visualizza le note condivise su richiesta e conserva le note personali da solo",
-      "description": "Seleziona le note della parte che desideri visualizzare e puoi anche scrivere i tuoi promemoria a livello personale. Per impostazione predefinita, solo tu puoi vederli."
-    },
-    "replace": {
-      "title": "Sostituisci gli spartiti e conserva le note",
-      "description": "Dopo aver sostituito il PDF, le note esistenti verranno conservate e verranno comunque visualizzate secondo il numero e la posizione della pagina originale; dopo la modifica del layout, controllare la posizione delle note."
-    },
-    "offline": {
-      "title": "Disponibile offline, sincronizzato online",
-      "description": "Salva in anticipo per l'utilizzo offline. Puoi continuare a leggere gli spartiti musicali e prendere appunti anche se Internet è disconnesso. Dopo il ripristino di Internet, le note continueranno a essere sincronizzate."
-    },
-    "devices": {
-      "title": "Uno spartito, disponibile su più dispositivi",
-      "description": "Installa Same Page su Android, iPhone, iPad, Windows o Mac per aprire le stesse partiture e annotazioni sui tuoi dispositivi."
-    }
   },
   "notFound": {
     "title": "Pagina non trovata",
@@ -316,6 +278,7 @@
     "recovery": "Ripristina il lettore",
     "recoveryHint": "Se i file necessari sono già su questo dispositivo, puoi ricaricare il lettore offline. Se mancano, collegati a Internet per scaricarli. Le annotazioni e i dati locali verranno conservati.",
     "product": "Presentazione del prodotto",
+    "productUnavailable": "Connettiti a Internet per visualizzare la presentazione del prodotto.",
     "manual": "Guida all’uso",
     "feedback": "Segnala un problema",
     "privacy": "Informativa sulla privacy",

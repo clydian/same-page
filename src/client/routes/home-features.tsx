@@ -6,8 +6,8 @@ import { InstallButton } from "../install/install-entry";
 import { useInstall } from "../install/install-context";
 const sections = ["notes", "player", "practice"] as const;
 
-export function HomeFeatureOverview({ content, bundled }: { content: ProductIntro; bundled: ProductIntro }) {
-  return <FeatureAnimation {...content.overview} fallbackIllustration={bundled.overview.illustration}
+export function HomeFeatureOverview({ content }: { content: ProductIntro }) {
+  return <FeatureAnimation {...content.overview}
     label={content.features} eager autoplay={false} />;
 }
 
@@ -27,18 +27,19 @@ function HomeInstall() {
   );
 }
 
-export function HomeFeatures({ content, bundled }: { content: ProductIntro; bundled: ProductIntro }) {
+export function HomeFeatures({ content }: { content?: ProductIntro }) {
   return (
     <div id="features" className="home-features">
-      <nav className="home-feature-nav" aria-label={content.features}>
-        {sections.map(section => (
-          <a key={section} href={`#feature-${section}`}>
-            {content[section].title}
-          </a>
-        ))}
-      </nav>
-
-      <ProductFeatureSections content={content} bundled={bundled} />
+      {content && <>
+        <nav className="home-feature-nav" aria-label={content.features}>
+          {sections.map(section => (
+            <a key={section} href={`#feature-${section}`}>
+              {content[section].title}
+            </a>
+          ))}
+        </nav>
+        <ProductFeatureSections content={content} />
+      </>}
       <HomeInstall />
     </div>
   );

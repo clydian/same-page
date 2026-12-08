@@ -30,8 +30,7 @@ export const publicIntroSchema = z.object({
   locales: z.record(z.string(), intro).refine(locales => Boolean(locales["zh-Hans"])),
 });
 
-// The explicit catalogue is shared by the app snapshot and the publisher.
-// Each media name resolves to a Vite URL in the app or a digest in the public release.
+// Export only the fields and media designated for the public introduction.
 export function productIntro(t: (key: string) => string, asset: (name: string) => string, locale: string): ProductIntro {
   const media = (name: string) => ({ illustration: asset(name + ".webp"), animation: asset(name + "-animation.webp") });
   const card = (id: string, key: string, name: string, hasAlt = false) =>

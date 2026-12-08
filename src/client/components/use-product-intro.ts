@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { useAppLocale, useMessages } from "../../i18n";
-import { productIntro, publicIntroSchema } from "../../shared/public-intro";
+import { useEffect, useState } from "react";
+import { sourceLocale, useAppLocale } from "../../i18n";
+import { publicIntroSchema } from "../../shared/public-intro";
 import { publicIntroPath } from "../../shared/public-intro-paths";
 
-const images = import.meta.glob<string>("../assets/home/*.webp", { eager: true, query: "?url", import: "default" });
 const cacheName = "same-page-public-intro-v1";
 
 async function readSnapshot(response?: Response) {
@@ -39,12 +38,12 @@ async function loadIntro(signal: AbortSignal) {
   try {
     const cache = await caches.open(cacheName);
     return await readSnapshot(await cache.match(publicIntroPath));
-  } catch { /* The built-in snapshot remains available without persistent storage. */ }
+  } catch { /* With no usable storage, the introduction requires a connection. */ }
 }
 
 export function useProductIntro(enabled = true) {
   const { locale } = useAppLocale();
-  const t = useMessages("entry");
+  const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ snapshot: Awaited<ReturnType<typeof loadIntro>> }>();
   useEffect(() => {
     if (!enabled) return;
@@ -64,11 +63,14 @@ export function useProductIntro(enabled = true) {
       controller.abort();
       window.removeEventListener("pageshow", restore);
     };
-  }, [enabled]);
-  const bundled = useMemo(() => productIntro(t, name => images["../assets/home/" + name], locale), [t, locale]);
+  }, [enabled, attempt]);
+  const locales = enabled ? loaded?.snapshot?.locales : undefined;
   return {
-    bundled,
-    content: (enabled ? loaded?.snapshot?.locales[locale] : undefined) ?? bundled,
+    content: locales?.[locale] ?? locales?.[sourceLocale],
     pending: enabled && !loaded,
+    retry: () => {
+      setLoaded(undefined);
+      setAttempt(current => current + 1);
+    },
   };
 }

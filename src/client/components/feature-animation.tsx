@@ -5,9 +5,8 @@ import { useMessages } from "../../i18n";
 // The existing illustrations play for 4.8 seconds, then return to their cover.
 const DURATION_MS = 4_800;
 
-export function FeatureAnimation({ illustration, animation, label, fallbackIllustration, alt = "", eager = false, autoplay = true }: {
+export function FeatureAnimation({ illustration, animation, label, alt = "", eager = false, autoplay = true }: {
   illustration: string;
-  fallbackIllustration?: string;
   animation: string;
   label: string;
   alt?: string;
@@ -67,9 +66,9 @@ export function FeatureAnimation({ illustration, animation, label, fallbackIllus
   }, [animation, requested]);
 
   const [failedIllustration, setFailedIllustration] = useState<string>();
-  const image = source ?? (failedIllustration === illustration ? fallbackIllustration : undefined) ?? illustration;
+  const image = source ?? illustration;
   return (
-    <div ref={container} className="home-demo home-demo--illustration">
+    <div ref={container} className="home-demo home-demo--illustration" style={{ visibility: !source && failedIllustration === illustration ? "hidden" : undefined }}>
       <img
         key={image}
         src={image}
@@ -88,7 +87,7 @@ export function FeatureAnimation({ illustration, animation, label, fallbackIllus
           }, DURATION_MS);
         }}
         onError={() => {
-          if (!source && image === illustration && fallbackIllustration) setFailedIllustration(illustration);
+          if (!source) setFailedIllustration(illustration);
           setPlayback(null);
         }}
       />

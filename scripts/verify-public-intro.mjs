@@ -16,7 +16,7 @@ const source = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).
 const intro = preparePublicIntro(source, 1);
 const pair = await prepareSameOriginReleasePair({ previousDist: process.env.SAME_PAGE_PREVIOUS_INTRO_DIST });
 const title = letter => `同一份谱，一起排练 · 介绍 ${letter}`;
-const bundledTitle = "同一份谱，一起排练";
+const legacyTitle = "同一份谱，一起排练";
 const cacheName = "same-page-public-intro-v1";
 const nativeChromium = process.env.SAME_PAGE_INTRO_NATIVE_CHROMIUM === "1";
 const evidence = [];
@@ -119,7 +119,7 @@ async function verifyLegacy(browser, options) {
   try {
     await publish("A");
     const page = await open(context, "/");
-    await expect(mainTitle(page)).toHaveText(bundledTitle);
+    await expect(mainTitle(page)).toHaveText(legacyTitle);
     await waitForShell(page);
     const warm = page;
     const cachedNavigation = await warm.reload({ waitUntil: "domcontentloaded" });
@@ -130,11 +130,11 @@ async function verifyLegacy(browser, options) {
     }))));
     await publish("B");
     await warm.reload({ waitUntil: "domcontentloaded" });
-    await expect(mainTitle(warm)).toHaveText(bundledTitle);
+    await expect(mainTitle(warm)).toHaveText(legacyTitle);
     assert.equal(await buildOf(warm), pair.previous);
     assert.equal((await context.request.get(fixture.origin + publicIntroPath)).headers()["cache-control"], "no-store");
     await screenshot(warm, "before-chromium");
-    evidence.push({ phase: "legacy", build: pair.previous, published: "B", displayed: bundledTitle });
+    evidence.push({ phase: "legacy", build: pair.previous, published: "B", displayed: legacyTitle });
   } finally {
     await context.close();
     await flip(pair.stable);
@@ -285,13 +285,24 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await appCold.close();
     await offline.evaluate(name => caches.delete(name), cacheName);
     const firstOffline = await open(context, "/");
-    await expect(mainTitle(firstOffline)).toHaveText(bundledTitle);
+    await expect(mainTitle(firstOffline)).toHaveText("产品介绍");
+    await expect(firstOffline.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
+    await expect(firstOffline.locator("#feature-notes")).toHaveCount(0);
+    await expect(firstOffline.getByRole("link", { name: "创建免费云盘" })).toBeVisible();
     await screenshot(firstOffline, engine + "-public-no-copy");
+    const introOffline = await open(context, "/mine/product");
+    await expect(introOffline.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
+    await expect(introOffline.locator("#feature-notes")).toHaveCount(0);
     await context.setOffline(false);
+    await firstOffline.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(mainTitle(firstOffline)).toHaveText(title("B"));
+    await expect.poll(() => currentRevision(firstOffline)).toBe(revision);
+    await introOffline.getByRole("button", { name: "重试", exact: true }).click();
+    await expect(introOffline.getByRole("heading", { name: "乐谱笔记 · B" })).toBeVisible();
     evidence.push({ engine, version: browser.version(), build: pair.stable, beta: pair.candidate,
       appMode: engine === "chromium" && nativeChromium ? "Chromium installed PWA" : "simulated installed display-mode",
       checked: ["anonymous cold A & B", "warm B", "open reader and draft preserved", "continued edit persisted",
-        "in-app same introduction", "invalid responses keep B", "offline B and reader", "offline bundled fallback"] });
+        "in-app same introduction", "invalid responses keep B", "offline B and reader", "offline with no copy prompts to connect", "retry reads published B"] });
   } finally {
     try { await context.close(); }
     finally { await rm(profile, { recursive: true, force: true }); }

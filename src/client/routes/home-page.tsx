@@ -19,6 +19,7 @@ import {
   type ChoirSummary,
 } from "../../shared/choirs";
 import { useProductIntro } from "../components/use-product-intro";
+import { ProductIntroStatus } from "../components/product-feature-sections";
 import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
@@ -154,8 +155,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
   refreshIntro: boolean;
 }) {
   const t = useMessages("entry");
-  const common = useMessages("common");
-  const intro = useProductIntro(refreshIntro);
+  const { content, pending, retry } = useProductIntro(refreshIntro);
   return (
     <div className="marketing-page">
       <AppHeader
@@ -171,10 +171,9 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
       <main className="marketing-content">
         <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
-            {intro.pending ? <p id="page-title" role="status">{common("routeLoading", { title: t("about.product") })}</p> : <>
-              <h1 id="page-title">{intro.content.title}</h1>
-              <div className="hero-description"><p>{intro.content.summary}</p></div>
-            </>}
+            <h1 id="page-title">{content?.title ?? t("about.product")}</h1>
+            {content ? <div className="hero-description"><p>{content.summary}</p></div>
+              : refreshIntro && <ProductIntroStatus pending={pending} retry={retry} />}
             <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
@@ -184,11 +183,11 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
               )}
             </div>
           </div>
-          {!intro.pending && <div className="marketing-hero__art">
-            <HomeFeatureOverview {...intro} />
+          {content && <div className="marketing-hero__art">
+            <HomeFeatureOverview content={content} />
           </div>}
         </section>
-        {!intro.pending && <HomeFeatures {...intro} />}
+        <HomeFeatures content={content} />
       </main>
 
       {session.data?.user && <BottomNavigation />}

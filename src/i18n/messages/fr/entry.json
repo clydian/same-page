@@ -186,31 +186,15 @@
     "enter": "Ouvrir un espace",
     "myDrives": "Mes espaces",
     "preview": "Ouvrir une partition d’exemple",
-    "more": "Découvrir les fonctionnalités",
-    "features": "Caractéristiques du produit",
-    "summary": "Un espace de partitions pour les chorales. Lisez et annotez ensemble, écoutez votre voix en MusicXML et travaillez le chant à vue et le rythme.",
-    "title": "Répétez sur la même partition"
+    "more": "Découvrir les fonctionnalités"
   },
   "showcase": {
-    "notes": {
-      "title": "Annotations de partition"
-    },
-    "player": {
-      "title": "Lecteur MusicXML",
-      "description": "Règle le volume de chaque voix, lis les chiffres de solmisation relative et reprends les passages difficiles en boucle.",
-      "alt": "Chacune des trois portées reprend la couleur de son curseur de volume. Chaque note porte un chiffre de solmisation relative. La barre de progression avance au même rythme que le curseur sur la partition."
-    },
     "practice": {
-      "title": "Exercices",
       "singing": {
-        "title": "Chant à vue",
-        "description": "Après avoir chanté, consulte la justesse, ton score et le classement de l’exercice.",
-        "alt": "La courbe de la voix suit les notes sur la portée et s’affiche sous celle-ci, en regard des hauteurs cibles. À la fin, la quatrième note apparaît en rouge car elle a été chantée trop bas. Les autres notes apparaissent en vert."
+        "title": "Chant à vue"
       },
       "rhythm": {
-        "title": "Exercice de rythme",
-        "description": "Repère les frappes en avance ou en retard, puis consulte ton score et le classement de l’exercice.",
-        "alt": "Le curseur avance et chaque frappe laisse un point. À la fin, les traits montrent les frappes justes, en avance ou en retard."
+        "title": "Exercice de rythme"
       }
     },
     "stopDemo": "Arrêter la démonstration : {label}"
@@ -240,28 +224,6 @@
     "working": "Utilisation en lecture...",
     "trash": "La corbeille et les PDF en attente occupent de l’espace.",
     "refresh": "Actualiser l’utilisation"
-  },
-  "feature": {
-    "shared": {
-      "title": "Différentes voix, partagez des notes en couches",
-      "description": "Les exigences des répétitions sont partagées hiérarchiquement par voix. Les personnes autorisées peuvent laisser des notes et tout le monde peut les consulter sur la même partition."
-    },
-    "personal": {
-      "title": "Consultez les notes partagées à la demande et conservez vous-même vos notes personnelles",
-      "description": "Sélectionnez les notes de pièce que vous souhaitez afficher et vous pouvez également écrire vos propres rappels au niveau personnel. Par défaut, vous seul pouvez les voir."
-    },
-    "replace": {
-      "title": "Remplacez les partitions et conservez des notes",
-      "description": "Après avoir remplacé le PDF, les notes existantes seront conservées et seront toujours affichées en fonction du numéro et de la position de la page d'origine ; après les changements de mise en page, veuillez vérifier la position des notes."
-    },
-    "offline": {
-      "title": "Disponible hors ligne, synchronisé en ligne",
-      "description": "Enregistrez à l'avance pour une utilisation hors ligne. Vous pouvez continuer à lire des partitions musicales et à prendre des notes même si Internet est déconnecté. Une fois Internet restauré, les notes continueront à être synchronisées."
-    },
-    "devices": {
-      "title": "Une partition, disponible sur plusieurs appareils",
-      "description": "Installez Same Page sur Android, iPhone, iPad, Windows ou Mac pour retrouver les mêmes partitions et annotations sur vos appareils."
-    }
   },
   "notFound": {
     "title": "Page introuvable",
@@ -316,6 +278,7 @@
     "recovery": "Restaurer le lecteur",
     "recoveryHint": "Si toutes les ressources sont présentes sur cet appareil, vous pouvez recharger le lecteur hors connexion. Une connexion est nécessaire si des ressources manquent. Vos notes et le contenu local sont conservés.",
     "product": "Présentation de Same Page",
+    "productUnavailable": "Connectez-vous à Internet pour consulter la présentation du produit.",
     "manual": "Guide d’utilisation",
     "feedback": "Signaler un problème",
     "privacy": "Politique de confidentialité",
