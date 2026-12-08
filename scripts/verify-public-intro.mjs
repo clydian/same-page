@@ -14,7 +14,9 @@ const output = process.env.SAME_PAGE_INTRO_EVIDENCE ?? "artifacts/verification/p
 await mkdir(output, { recursive: true });
 const source = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const intro = preparePublicIntro(source, 1);
-const pair = await prepareSameOriginReleasePair({ previousDist: process.env.SAME_PAGE_PREVIOUS_INTRO_DIST });
+const [stableDist, candidateWorkspace, ...extra] = process.argv.slice(2);
+assert.ok(!extra.length && Boolean(stableDist) === Boolean(candidateWorkspace), "Expected both fixture paths");
+const pair = await prepareSameOriginReleasePair({ stableDist, candidateWorkspace, previousDist: process.env.SAME_PAGE_PREVIOUS_INTRO_DIST });
 const title = letter => `同一份谱，一起排练 · 介绍 ${letter}`;
 const legacyTitle = "同一份谱，一起排练";
 const cacheName = "same-page-public-intro-v1";
@@ -319,7 +321,7 @@ async function verifyBrowser(engine, type, browser, options, launch) {
 }
 
 try {
-  fixture = await startStorageFixture({ authenticated: true, seedFrontendReleases: async (env, signal, paths) => {
+  fixture = await startStorageFixture({ authenticated: true, cwd: pair.cwd, seedFrontendReleases: async (env, signal, paths) => {
     store = paths;
     await pair.seed(env, signal);
   } });
@@ -348,5 +350,5 @@ try {
   if (failures.length) throw new AggregateError(failures, "Public intro browser verification failed");
 } finally {
   try { await fixture?.stop(); }
-  finally { await pair.restore(); }
+  finally { await pair.dispose(); }
 }

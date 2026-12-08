@@ -3,26 +3,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, webkit, expect, request } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture, seedPracticeMusicXml, signInPracticeFixture } from './musicxml-fixture.mjs';
+import { enterSightSinging, musicXmlFixture, seedPracticeMusicXml, seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 
 const hintText = '此设备在静音模式下可能无法播放练习音频。若无声，请关闭静音模式并检查媒体音量。';
 
-async function checkSightSingingHint(page, driveUrl, bytes) {
+async function checkSightSingingHint(page, driveUrl, title) {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(driveUrl);
-  await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).click();
-  await page.getByRole('link', { name: '视唱练习', exact: true }).click();
-  await page.getByRole('button', { name: '新建题目' }).click();
-  await page.locator('select[name=source]').selectOption('upload');
-  await page.locator('input[type=file]').setInputFiles({ name: '视唱.musicxml', mimeType: 'application/xml', buffer: bytes });
-  const title = '视唱声音提示';
-  await page.locator('input[name=title]').fill(title);
-  const [published] = await Promise.all([
-    page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/')),
-    page.getByRole('button', { name: '发布到云盘', exact: true }).click(),
-  ]);
-  assert.equal(published.status(), 200, 'sight-singing question publishes');
-  assert.equal((await published.json()).question.title, title);
+  await enterSightSinging(page);
+  const question = page.getByRole('button', { name: new RegExp(`^${title}`) });
+  await question.click();
 
   const tonic = page.getByRole('button', { name: '持续主音', exact: true });
   const hint = page.getByText(hintText, { exact: true });
@@ -40,7 +30,7 @@ async function checkSightSingingHint(page, driveUrl, bytes) {
   await expect(hint).toHaveCount(0);
 
   await page.getByRole('button', { name: '返回题目列表', exact: true }).click();
-  await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+  await question.click();
   await tonic.click();
   await expect(tonic).toHaveAttribute('aria-pressed', 'true');
   await expect(hint).toHaveCount(0);
@@ -55,11 +45,13 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     browser = await type.launch();
     const bytes = musicXmlFixture();
     const name = '播放声音.musicxml';
+    const title = '视唱声音提示';
     const seed = await request.newContext();
     let cookies;
     try {
       await signInPracticeFixture(fixture, seed);
       await seedPracticeMusicXml(fixture, seed, name, bytes);
+      await seedPracticeQuestion(fixture, seed, { kind: 'sight-singing', title, bytes });
       ({ cookies } = await seed.storageState());
     } finally { await seed.dispose(); }
     for (const supported of [true, false]) {
@@ -106,7 +98,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
         }
         await closePractice(page);
         await expect.poll(() => page.evaluate(() => window.__testAudioSession.type)).toBe('auto');
-        if (!supported) await checkSightSingingHint(page, driveUrl, bytes);
+        if (!supported) await checkSightSingingHint(page, driveUrl, title);
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     }

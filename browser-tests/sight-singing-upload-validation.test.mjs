@@ -136,4 +136,15 @@ test('a first offline local score selection can be retried after reconnecting', 
   }
   assert.equal(await page.evaluate(() => window.validationWorkerErrors), 3);
   assert.deepEqual(writes, []);
+
+  await file.setInputFiles(xmlFile);
+  await expect(notation).toBeVisible();
+  const title = '本机上传练习';
+  await form.getByLabel('题目名称', { exact: true }).fill(title);
+  const [published] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/')),
+    submit.click(),
+  ]);
+  assert.equal(published.status(), 200);
+  assert.equal((await published.json()).question.title, title);
 });

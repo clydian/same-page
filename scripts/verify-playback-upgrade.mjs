@@ -1,41 +1,33 @@
 import { closePractice } from '../browser-tests/practice-controls.mjs';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { chromium, expect } from '@playwright/test';
 import { zipSync, strToU8 } from 'fflate';
 import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
 import { polyphonicMusicXmlFixture } from '../browser-tests/musicxml-fixture.mjs';
+import { buildBrowserPair, createBrowserBuildWorkspace, readBrowserBuildPair } from './browser-build-workspace.mjs';
 
-// Run with the other sequential PWA lifecycle scripts: builds own immutable
-// output copies and browser storage, using synthetic API data and actual players.
-// Restore the caller's exact build: later lifecycle fixtures consume dist and
-// must not accidentally inherit this test's release-channel configuration.
-// Keep the backup on dist's filesystem, including mounted CI workspaces, so
-// saving/restoring the original output can use rename without EXDEV failures.
-const run = promisify(execFile), temporary = await mkdtemp(path.resolve('.same-page-playback-upgrade-'));
-const ids = ['a'.repeat(40),'b'.repeat(40)];
-const roots = new Map(ids.map(id=>[id,path.join(temporary,id)]));
+const temporary = await mkdtemp(path.join(tmpdir(), 'same-page-playback-upgrade-'));
 const mxl = Buffer.from(zipSync({'META-INF/container.xml':strToU8('<container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>'),'score.musicxml':strToU8(polyphonicMusicXmlFixture())}));
-const fixtures = new Map(ids.map(buildId=>[buildId,createVisualFixtureSession({id:'reader-practice-upgrade',buildId})]));
-let selected = ids[0], online = true, failPlayer = false, context, server, page;
+let online = true, failPlayer = false, context, server, page, workspace;
 let releaseInitial, releaseUpdate;
 const initialGate=new Promise(resolve=>{releaseInitial=resolve;}), updateGate=new Promise(resolve=>{releaseUpdate=resolve;});
 let holdInitial=true, holdUpdate=true;
-let ownsOutput=false, savedOutput=false;
 const options = {headless:true,serviceWorkers:'allow',viewport:{width:1024,height:768},...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})};
 try {
-  try { await rename('dist',path.join(temporary,'original-dist')); savedOutput=true; }
-  catch(error) { if(error.code!=='ENOENT') throw error; }
-  ownsOutput=true;
-  for(const id of ids) {
-    await run('npm',['run','build'],{env:{...process.env,SAME_PAGE_BUILD_ID:id,SAME_PAGE_RELEASE_CHANNELS:'1'},timeout:180000,maxBuffer:4*1024*1024});
-    await cp('dist/client',roots.get(id),{recursive:true});
-    console.log('Built release',id[0]);
+  const paths = process.argv.slice(2);
+  if (!paths.length) {
+    workspace = await createBrowserBuildWorkspace();
+    paths.push(...await buildBrowserPair(workspace, true));
   }
+  const releases = await readBrowserBuildPair(paths, true);
+  const ids = releases.map(release => release.buildId);
+  const roots = new Map(releases.map(({ buildId, client }) => [buildId, client]));
+  const fixtures = new Map(ids.map(buildId => [buildId, createVisualFixtureSession({ id: 'reader-practice-upgrade', buildId })]));
+  let selected = ids[0];
   server = createServer(async(request,response)=>{
     if(!online) { response.destroy(); return; }
     try {
@@ -180,11 +172,7 @@ try {
     await context?.close();
     await new Promise(resolve=>server ? server.close(resolve) : resolve());
   } finally {
-    if(ownsOutput) {
-      await rm('dist',{recursive:true,force:true});
-      if(savedOutput) await rename(path.join(temporary,'original-dist'),'dist');
-    }
-    await rm(temporary,{recursive:true,force:true});
+    await Promise.all([workspace?.dispose(), rm(temporary,{recursive:true,force:true})]);
   }
 }
 async function originalRecords(page) {

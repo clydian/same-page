@@ -28,7 +28,7 @@ node scripts/publish-public-intro.mjs check <已认可的完整GitSHA> --expecte
 
 ## 浏览器验证
 
-先构建启用发布通道的前端，再运行验证脚本。脚本使用同域的本地 Worker、合成云盘和实际发布桶接口，每个浏览器的双标签使用同一上下文。
+平台 CI 运行 `npm run test:pwa-update -- --public-intro`，公开介绍和离线播放器升级共用一对通道构建。单独验收时可先构建稳定端，再运行验证脚本。候选端在隔离目录生成。脚本使用同域的本地 Worker、合成云盘和实际发布桶接口，每个浏览器的双标签使用同一上下文。
 
 ```sh
 SAME_PAGE_RELEASE_CHANNELS=1 VITE_CONNECTIONS_ENABLED=false npm run build
