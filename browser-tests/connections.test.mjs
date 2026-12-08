@@ -21,6 +21,8 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     assert.equal(status, 200);
     await page.goto(`${origins.direct}/choirs/${fixture.choirId}`);
     await expect(page.locator('.file-row__open').first()).toBeVisible();
+    await expect(page.locator('.connection-fab')).toHaveCount(0);
+    await page.getByRole('link', { name: '我的', exact: true }).click();
     await page.getByRole('button', { name: /^连接线路/ }).click();
     await expect.poll(() => page.evaluate(async () => {
       const { connections } = await import('/src/client/connection/connection.ts');
@@ -168,7 +170,7 @@ test('chromium: identity and practice share entry recovery through to the saved 
   assert.deepEqual(entries('/user/lifecycle'), ['direct', 'backup']);
   await page.getByRole('button', { name: '返回', exact: true }).click();
   await nav.getByRole('link', { name: '文件', exact: true }).click();
-  await page.getByRole('button', { name: /^连接线路/ }).click();
+  await page.getByRole('button', { name: /连接线路，连接异常/ }).click();
   await expect(page.getByText('当前线路：备用')).toBeVisible();
 
   truncate('/sight-singing/questions');

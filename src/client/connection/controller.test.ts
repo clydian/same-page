@@ -1,9 +1,47 @@
 import { expect, it, vi } from 'vitest';
-import { ConnectionController, EntryIdentityConflictError } from './controller';
+import { ConnectionController, EntryIdentityConflictError, type ManualConnection } from './controller';
 
 const origins = { direct: 'https://same-page.test', backup: 'https://alt.same-page.test' };
 const requestPath = (input: RequestInfo | URL) => new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
 const make = (send: typeof fetch, extra: Partial<ConstructorParameters<typeof ConnectionController>[0]> = {}) => new ConnectionController({ origins, pageOrigin: origins.direct, send, random: () => .5, ...extra });
+
+it('honors the saved two-hour deadline across reload and resumes automatic business reads even if timers have not run', async () => {
+  vi.useFakeTimers();
+  let now = 100_000;
+  const changedMode = vi.fn<(selection: ManualConnection | null) => void>();
+  const send = vi.fn<typeof fetch>(async input => {
+    const url = new URL(String(input));
+    if (url.origin === origins.direct) throw new TypeError('direct offline');
+    if (url.pathname.endsWith('/connection/status')) return Response.json({ sessionId: null });
+    return Response.json({ scores: [] });
+  });
+  try {
+    const first = make(send, { now: () => now, changedMode });
+    first.setMode('direct');
+    const selection = { route: 'direct', expiresAt: now + 7_200_000 } as const;
+    expect(changedMode).toHaveBeenCalledExactlyOnceWith(selection);
+    now = selection.expiresAt - 1;
+    const reopened = make(send, { now: () => now, changedMode });
+    reopened.restoreMode(selection);
+    await expect(reopened.fetch('/api/choirs/a/scores')).rejects.toThrow('direct offline');
+    expect(send.mock.calls.map(([url]) => new URL(String(url)).origin)).toEqual([origins.direct]);
+    expect(reopened.getSnapshot().mode).toBe('direct');
+
+    now = selection.expiresAt;
+    await expect(reopened.fetch('/api/choirs/a/scores')).resolves.toMatchObject({ ok: true });
+    expect(send.mock.calls.at(-1)?.[0]).toBe(`${origins.backup}/api/_entry/backup/choirs/a/scores`);
+    expect(reopened.getSnapshot()).toMatchObject({ mode: 'auto', active: 'backup' });
+    expect(changedMode).toHaveBeenCalledTimes(1);
+
+    const later = make(send, { now: () => now });
+    later.restoreMode(selection);
+    expect(later.getSnapshot().mode).toBe('auto');
+    later.setMode('backup');
+    now += 7_200_000;
+    await vi.advanceTimersByTimeAsync(7_200_000);
+    expect(later.getSnapshot().mode).toBe('auto');
+  } finally { vi.useRealTimers(); }
+});
 
 it('fails over only a safe read after network failure, shares cooldown and remains on backup', async () => {
   const send = vi.fn<typeof fetch>(async input => {

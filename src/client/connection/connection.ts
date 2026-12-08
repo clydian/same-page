@@ -1,25 +1,36 @@
-import { ConnectionController } from "./controller";
+import { ConnectionController, type ManualConnection } from "./controller";
 import { isConnectionRoute, type ConnectionMode } from "../../shared/connection";
 
 import { configuredAssetReader, connectionOrigins, connectionsEnabledFor } from "../../shared/public-asset-fetch";
 const { direct: primary, backup } = connectionOrigins;
 export const connectionWebsites = { direct: primary, backup };
 export const connectionsEnabled = typeof location !== "undefined" && connectionsEnabledFor(location.origin);
-const modeKey = "same-page.connection-mode.v1", sessionKey = "same-page.connection-session.v1";
+const modeKey = "same-page.connection-mode.v2", sessionKey = "same-page.connection-session.v1";
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const write = (key: string, value: string | null) => { try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* Preferences cannot prevent access. */ } };
+function readMode(value: string | null): ManualConnection | null {
+  if (!value) return null;
+  try {
+    const stored: unknown = JSON.parse(value);
+    if (stored && typeof stored === "object" && "route" in stored && typeof stored.route === "string" && isConnectionRoute(stored.route) &&
+      "expiresAt" in stored && typeof stored.expiresAt === "number") return { route: stored.route, expiresAt: stored.expiresAt };
+  } catch { /* An invalid preference uses automatic routing. */ }
+  return null;
+}
 export const connections = new ConnectionController({
   origins: connectionOrigins, pageOrigin: typeof location !== "undefined" ? location.origin : primary,
   send: (...args) => globalThis.fetch(...args), sessionId: connectionsEnabled ? read(sessionKey) : null,
   changedIdentity: id => write(sessionKey, id),
+  changedMode: selection => write(modeKey, selection ? JSON.stringify(selection) : null),
 });
-export function setConnectionMode(mode: ConnectionMode) { connections.setMode(mode); write(modeKey, mode); }
+export function setConnectionMode(mode: ConnectionMode) { connections.setMode(mode); }
 if (connectionsEnabled) {
-  const mode = read(modeKey);
-  if (mode && isConnectionRoute(mode)) connections.setMode(mode);
+  connections.restoreMode(readMode(read(modeKey)));
+  window.addEventListener("pageshow", connections.expireMode);
+  document.addEventListener("visibilitychange", connections.expireMode);
   window.addEventListener("storage", event => {
     if (event.key === sessionKey) connections.invalidateIdentity(event.newValue);
-    if (event.key === modeKey) connections.setMode(event.newValue && isConnectionRoute(event.newValue) ? event.newValue : "auto");
+    if (event.key === modeKey || event.key === null) connections.restoreMode(readMode(read(modeKey)));
   });
 }
 export const connectionFetch: typeof fetch = (...args) => connectionsEnabled ? connections.fetch(...args) : globalThis.fetch(...args);

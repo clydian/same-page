@@ -21,6 +21,7 @@ import { clearDriveLibraryCache } from "../score-library/drive-library-cache";
 // ConnectionControl's own tests cover the closed/open panel boundary.
 vi.mock("../connection/connection-control", () => ({
   ConnectionControl: () => null,
+  ConnectionSettings: () => null,
   ConnectionHelpProvider: ({ children }: { children?: import("react").ReactNode }) => children,
   ConnectionHelp: ({ children }: { children?: import("react").ReactNode }) => <aside>{children}</aside>,
 }));

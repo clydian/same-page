@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
-import { ConnectionControl, ConnectionHelp, ConnectionHelpProvider } from './connection-control';
+import { ConnectionControl, ConnectionHelp, ConnectionHelpProvider, ConnectionSettings } from './connection-control';
 import { connections } from './connection';
 import { IdentityNotice } from '../auth/local-entry';
 import type { ApplicationIdentity } from '../auth/application-identity';
@@ -9,10 +9,10 @@ import type { ApplicationIdentity } from '../auth/application-identity';
 vi.mock('./connection', async () => {
   const { ConnectionController } = await import('./controller');
   const origins = { direct: 'https://app.test', backup: 'https://alt.test' };
-  return { connectionsEnabled: true, connectionWebsites: origins,
-    connections: new ConnectionController({ origins, pageOrigin: origins.direct, now: () => Date.now(),
-      send: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args) }),
-    setConnectionMode: vi.fn() };
+  const connections = new ConnectionController({ origins, pageOrigin: origins.direct, now: () => Date.now(),
+    send: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args) });
+  return { connectionsEnabled: true, connectionWebsites: origins, connections,
+    setConnectionMode: connections.setMode.bind(connections) };
 });
 vi.mock('../auth/auth-client', () => ({ authClient: { useSession: () => ({ data: { user: { id: 'local-user' } }, refetch: vi.fn(), isRefetching: false }) } }));
 
@@ -26,10 +26,12 @@ it('keeps open-panel text subscribed to attempted, confirmed and failed business
     if (path.includes('/direct/') && failDirect || path.includes('/backup/') && failBackup) throw new TypeError('offline');
     return new Promise(resolve => { resolveBackup.push(resolve); });
   }));
-  render(<MemoryRouter initialEntries={['/login']}><ConnectionControl /></MemoryRouter>);
+  render(<MemoryRouter><ConnectionSettings /></MemoryRouter>);
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
   await screen.findByText('当前线路：直连');
   expect(screen.queryByRole('button', { name: '重新检测' })).not.toBeInTheDocument();
+  expect(screen.getByText('手动选择线路', { exact: true }).closest('details')).not.toHaveAttribute('open');
+  expect(screen.getAllByText('线路可达', { selector: '.connection-health' })).toHaveLength(2);
   const details = screen.getByLabelText(/^直连检测详情/);
   expect(details.tagName).toBe('SUMMARY');
   expect(details).toHaveAccessibleName(/1 次采样/);
@@ -67,7 +69,7 @@ it('shows newer evidence, conservatively resolves ties and expires old evidence 
   try {
     connections.setMode('backup');
     await connections.check();
-    render(<MemoryRouter initialEntries={['/login']}><ConnectionControl /></MemoryRouter>);
+    render(<MemoryRouter><ConnectionSettings /></MemoryRouter>);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
     const current = () => screen.getByText(/^当前线路：/);
     expect(current()).toHaveTextContent('当前线路：备用');
@@ -135,6 +137,7 @@ it('keeps identity failure visible when health succeeds and the browser reports 
 });
 
 it('shows drive recovery details only while the connection panel is open', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ status: 'ok', sessionId: null })));
   const view = render(<MemoryRouter initialEntries={['/choirs/drive']}><ConnectionHelpProvider><ConnectionHelp key="first"><p>已保存的乐谱可以继续打开。</p><button>重试列表</button></ConnectionHelp><ConnectionControl /></ConnectionHelpProvider></MemoryRouter>);
   expect(screen.queryByText('已保存的乐谱可以继续打开。')).not.toBeInTheDocument();
@@ -145,4 +148,6 @@ it('shows drive recovery details only while the connection panel is open', async
   expect(screen.getByRole('dialog', { name: '连接线路' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭连接面板' }));
   await waitFor(() => expect(screen.queryByText('已保存的乐谱可以继续打开。')).not.toBeInTheDocument());
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });

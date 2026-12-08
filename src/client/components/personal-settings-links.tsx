@@ -8,6 +8,7 @@ import { adminSession } from "../admin/api";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
 import { useLogout } from "../auth/logout-context";
+import { ConnectionSettings } from "../connection/connection-control";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { SettingsLanguageMenu } from "./settings-language-menu";
 
@@ -41,6 +42,7 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
           : signedOut && <SettingLink to={choirId ? loginHref(`/choirs/${choirId}`) : "/login"} icon={LogIn}>{t("signIn")}</SettingLink>}
         <SettingsLanguageMenu />
         {identity.localUserId && <SettingLink to={experience ? "/appearance?experience=1" : "/appearance"} icon={Palette}>{t("appearance")}</SettingLink>}
+        <ConnectionSettings />
         <SettingLink to="/help" icon={BookOpen}>{t("help")}</SettingLink>
         <SettingLink to="/diagnostics" icon={MessageSquare}>{t("feedback")}</SettingLink>
         <SettingLink to="/about" icon={Info} version={buildVersion}>{t("about")}</SettingLink>

@@ -7,6 +7,7 @@ import { untilAborted } from "../platform/abortable";
 export type EntryReadiness = "unknown" | "ready" | "unprepared" | "conflict";
 export interface RouteHealth { state: "unknown" | "reachable" | "unreachable"; checkedAt: number | null; latency: number | null }
 export interface HealthSample { at: number; state: "reachable" | "unreachable"; latency: number | null }
+export interface ManualConnection { route: ConnectionRoute; expiresAt: number }
 export interface ConnectionSnapshot {
   samples: Record<ConnectionRoute, readonly HealthSample[]>;
   attempting: ConnectionRoute | null;
@@ -24,11 +25,13 @@ export interface ConnectionOptions {
   now?: () => number;
   random?: () => number;
   changedIdentity?: (sessionId: string | null) => void;
+  changedMode?: (selection: ManualConnection | null) => void;
   sessionId?: string | null;
 }
 const entryVerificationMs = 3000;
 const readAttemptMs = 4000;
 const recentReadMs = 120_000;
+const manualModeMs = 2 * 60 * 60 * 1000;
 const isBusinessPath = (path: string) => path === pricingMarketPath ||
   (!path.startsWith("/api/auth/") && path !== "/api/client-release" && !isPublicConnectionPath(path));
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
@@ -69,6 +72,8 @@ export class ConnectionController {
   private lastForegroundProbe = 0;
   private now: () => number;
   private random: () => number;
+  private modeExpiresAt: number | null = null;
+  private modeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private options: ConnectionOptions) {
     this.routes = configuredRoutes(options.origins);
@@ -100,16 +105,36 @@ export class ConnectionController {
     if (token && this.attemptToken === token) { this.attemptToken = null; this.update({ attempting: null }); }
   }
   setMode(mode: ConnectionMode) {
-    if (mode !== "auto" && !this.routes.includes(mode)) mode = "auto";
+    const selection = mode !== "auto" && this.routes.includes(mode) ? { route: mode, expiresAt: this.now() + manualModeMs } : null;
+    this.restoreMode(selection);
+    this.options.changedMode?.(selection);
+  }
+  restoreMode(selection: ManualConnection | null) {
+    const now = this.now();
+    const manual = selection && this.routes.includes(selection.route) && Number.isFinite(selection.expiresAt) && selection.expiresAt > now ? selection : null;
+    const mode = manual?.route ?? "auto";
+    const active = manual?.route ?? this.availableRoute();
+    clearTimeout(this.modeTimer);
+    this.modeExpiresAt = manual?.expiresAt ?? null;
+    if (manual) this.scheduleModeExpiry(manual.expiresAt - now);
+    if (mode === this.snapshot.mode && active === this.snapshot.active) return;
     this.generation++;
     this.attemptToken = null;
-    this.update({ attempting: null });
     this.preparationAbort.abort();
     this.preparationAbort = new AbortController();
     this.preparation = null;
     this.recovery = null;
-    this.update({ mode, active: mode === "auto" ? this.availableRoute() : mode, preparing: false });
+    this.update({ mode, active, attempting: null, preparing: false });
   }
+  private scheduleModeExpiry(delay: number) {
+    this.modeTimer = setTimeout(() => {
+      this.expireMode();
+      if (this.modeExpiresAt !== null) this.scheduleModeExpiry(this.modeExpiresAt - this.now());
+    }, delay);
+  }
+  expireMode = () => {
+    if (this.modeExpiresAt !== null && this.modeExpiresAt <= this.now()) this.restoreMode(null);
+  };
   private availableRoute(): ConnectionRoute {
     if (this.cooldown[this.snapshot.active] <= this.now()) return this.snapshot.active;
     return this.availableAlternatives(this.snapshot.active)[0] ?? this.snapshot.active;
@@ -139,7 +164,9 @@ export class ConnectionController {
     const origin = this.options.origins[route];
     return origin ? `${origin}${connectionPath(route, url.pathname)}${url.search}` : path;
   }
-  nativeEndpoint(path: string, route = this.snapshot.active) {
+  nativeEndpoint(path: string, route?: ConnectionRoute) {
+    this.expireMode();
+    route = this.snapshot.mode === "auto" ? route ?? this.snapshot.active : this.snapshot.mode;
     const source = new URL(path, this.options.pageOrigin);
     if (source.origin !== this.options.pageOrigin || !source.pathname.startsWith("/api/") || source.pathname.startsWith("/api/_entry/")) return path;
     if (isPublicConnectionPath(source.pathname)) return this.endpoint(path, route);
@@ -152,6 +179,7 @@ export class ConnectionController {
     return url.href;
   }
   async writeEndpoint(path: string, signal: AbortSignal, fresh = false) {
+    this.expireMode();
     const generation = this.generation;
     const revision = this.routeRevision;
     const choices = this.readRoutes();
@@ -161,6 +189,7 @@ export class ConnectionController {
       const token = this.beginAttempt(route);
       try {
         await readAttempt(attempt => this.authorize(route, attempt, fresh), signal, entryVerificationMs);
+        this.expireMode();
         if (generation !== this.generation || revision !== this.routeRevision || signal.aborted) throw abortError();
         if (this.snapshot.mode === "auto" && route !== this.snapshot.active) this.update({ active: route });
         return { url: this.nativeEndpoint(path, route), route };
@@ -173,6 +202,7 @@ export class ConnectionController {
     throw new Error("connection_unavailable");
   }
   async readEndpoint(path: string, signal: AbortSignal) {
+    this.expireMode();
     const url = new URL(path, this.options.pageOrigin);
     if (url.origin !== this.options.pageOrigin || !url.pathname.startsWith("/api/")) return { url: path, route: this.snapshot.active };
     if (this.snapshot.identity[this.snapshot.active] !== "ready") {
@@ -183,6 +213,7 @@ export class ConnectionController {
     return { url: this.nativeEndpoint(path, route), route };
   }
   async recoverMedia(route: ConnectionRoute, signal?: AbortSignal, tried: ReadonlySet<ConnectionRoute> = new Set()) {
+    this.expireMode();
     if (signal?.aborted) return false;
     this.reportFailure(route);
     const generation = this.generation;
@@ -343,6 +374,7 @@ export class ConnectionController {
   };
 
   check = (): Promise<void> => {
+    this.expireMode();
     if (this.probe) {
       const requestedGeneration = this.generation;
       return this.probe.then((): void | Promise<void> => {
@@ -392,17 +424,22 @@ export class ConnectionController {
     return this.probe;
   };
 
-  readRoutes = (route = this.preferredRoute(), fallback = true) => {
-    return fallback && this.snapshot.mode === "auto" ? [route, ...this.availableAlternatives(route)] : [route];
+  readRoutes = (route?: ConnectionRoute, fallback = true) => {
+    this.expireMode();
+    if (this.snapshot.mode !== "auto") return [this.snapshot.mode];
+    route ??= this.preferredRoute();
+    return fallback ? [route, ...this.availableAlternatives(route)] : [route];
   };
 
   fetch: typeof fetch = (input, init) => this.request(input, init);
 
   async write(path: string, init: RequestInit) {
+    this.expireMode();
     const signal = init.signal ?? new AbortController().signal;
     const generation = this.generation;
     // Reuse the upload preflight. It may activate the entry it verifies.
     const { route } = await this.writeEndpoint(path, signal, true);
+    this.expireMode();
     if (generation !== this.generation || this.snapshot.active !== route) throw abortError();
     return this.request(path, init, undefined, route);
   }
@@ -427,6 +464,7 @@ export class ConnectionController {
       if (consume && response.ok) await consume(response, init?.signal ?? new AbortController().signal);
       return response;
     }
+    this.expireMode();
     const admission = method === "POST" && url.pathname === "/api/guest/session";
     const bounded = read || admission;
     const business = isBusinessPath(url.pathname);
@@ -591,7 +629,7 @@ export class ConnectionController {
           this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
           // Prepare other usable entries after admission, without retrying a
           // route that just failed. Each guest cookie is host-specific.
-          const targets = this.availableAlternatives(chosen);
+          const targets = this.snapshot.mode === "auto" ? this.availableAlternatives(chosen) : [];
           if (targets.length) {
             const signal = AbortSignal.any([admissionSignal, this.preparationAbort.signal, AbortSignal.timeout(3000)]);
             const preparation = Promise.all(targets.map(target =>

@@ -3,10 +3,8 @@
 .connection-fab[data-hovered] { background: var(--canvas); color: var(--ink); }
 .connection-fab[data-pressed] { transform: translateY(1px); }
 .connection-fab[data-focus-visible] { outline: 2px solid var(--muted); outline-offset: 4px; }
-.connection-fab[data-visible="false"] { opacity: 0; transform: translateY(1rem); visibility: hidden; pointer-events: none; }
-.connection-fab[data-attention] { color: var(--ui-danger, #8d402a); background: var(--ui-surface, #fff7ef); border-color: var(--ui-line, #d5af98); }
-.connection-fab[data-attention][data-hovered] { background: var(--ui-soft, #fcebdc); }
-body:has(.connection-fab[data-visible="true"]) .drive-connection-notice { bottom: calc(5rem + var(--safe-bottom)); }
+.connection-fab { color: var(--ui-danger, #8d402a); background: var(--ui-surface, #fff7ef); border-color: var(--ui-line, #d5af98); }
+.connection-fab[data-hovered] { background: var(--ui-soft, #fcebdc); }
 .connection-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .connection-heading h2 { margin: 0; }
 .connection-heading .icon-button { flex: none; width: 44px; height: 44px; min-width: 44px; }
