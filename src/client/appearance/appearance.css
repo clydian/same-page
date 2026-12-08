@@ -99,7 +99,7 @@
 :root[data-paper-theme="inverted"] .solfege-degree-label { color: #86dbb3; text-shadow: -1px -1px 0 #202622,1px -1px 0 #202622,-1px 1px 0 #202622,1px 1px 0 #202622; }
 :root[data-paper-theme="inverted"] .practice-measure-label { color: #b3c6b8; }
 :root[data-paper-theme="inverted"] .practice-notation .at-cursor-beat { background: #f3bf81 !important; }
-:root[data-paper-theme="inverted"] .practice-notation .at-highlight * { fill: #f3bf81 !important; stroke: #f3bf81 !important; }
+:root[data-paper-theme="inverted"] .practice-notation .at-highlight * { fill: #f3bf81 !important; stroke: var(--practice-highlight-stroke, #f3bf81) !important; }
 :root[data-paper-theme="inverted"] .practice-notation .at-cursor-bar { background: #edc48426 !important; border-color: #edc48466; }
 :root[data-paper-theme="inverted"] .practice-notation .at-selection div { background: #9cc7f044 !important; }
 :root[data-ui-theme="dark"] .brand-link { color: var(--ink); }

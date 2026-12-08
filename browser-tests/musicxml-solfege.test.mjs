@@ -82,6 +82,7 @@ for (const [engine, type, viewport] of [
   assert.deepEqual(chords.sort(), [[2, '', 0], [2, '', 0], [2, '51', 3], [3, '531', 3], [3, '642', 1], [3, '743', 0]]);
   await pause.click();
   await expect(play).toBeVisible();
+  await expect(highlighted).toHaveCount(0);
 
   await openSettings();
   const fullCount = await numbers.count();

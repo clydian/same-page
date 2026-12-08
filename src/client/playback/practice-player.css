@@ -58,7 +58,7 @@
 .practice-notation .at-cursor-bar { background: rgba(212,165,94,.13) !important; border: 1px solid rgba(185,126,72,.16); border-radius: 6px; }
 /* Keep alphaTab's inline width: its transform scales the playback line to 3 visible pixels. */
 .practice-notation .at-cursor-beat { background: #bd7740 !important; border-radius: 3px; box-shadow: 0 0 0 2px rgba(189,119,64,.13); }
-.practice-notation .at-highlight * { fill: #bd6f39 !important; stroke: #bd6f39 !important; }
+.practice-notation .at-highlight * { fill: #bd6f39 !important; stroke: var(--practice-highlight-stroke, #bd6f39) !important; }
 .practice-notation .at-selection div { background: rgba(92,127,173,.12) !important; border-radius: 3px; }
 .reader-shell { margin-top: var(--practice-top-inset,0px); height: calc(100dvh - var(--practice-inset,0px) - var(--practice-top-inset,0px)); }
 .reader-shell[data-playback-view=xml] { visibility: hidden; }
@@ -420,5 +420,11 @@
 .practice-notation .hybrid-number text {
   font-family: system-ui, sans-serif; font-weight: 750; text-anchor: middle;
   font-size: min(var(--hybrid-max-size, 100px), calc(var(--hybrid-base-size) * var(--hybrid-size, 1)));
+}
+/* Separate the highlighted digit from the native cursor where their ink overlaps. */
+.practice-notation .at-highlight .hybrid-number text {
+  --practice-highlight-stroke: var(--paper-background);
+  paint-order: stroke;
+  stroke-width: 2px;
 }
 :root[data-paper-theme="inverted"] .practice-notation .hybrid-number { fill: #e6e6e6; }
