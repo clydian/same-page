@@ -142,7 +142,7 @@ function ReaderPageContent() {
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
-  const [layerPanelTab, setLayerPanelTab] = useState<"display" | "manage">("display");
+  const [layerPanelTab, setLayerPanelTab] = useState<"shared" | "personal">("shared");
   const [playbackEntryOpen, setPlaybackEntryOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [dismissedUploadNotice, setDismissedUploadNotice] = useState<string | null>(null);
@@ -410,7 +410,7 @@ function ReaderPageContent() {
   };
   const openReaderPanel = (panel: ReaderPanel) => {
     setMoreOpen(false);
-    setLayerPanelTab("display");
+    setLayerPanelTab("shared");
     setReaderPanel(panel);
   };
   const selectEditingLayer = (layerId: string) => {
@@ -688,7 +688,6 @@ function ReaderPageContent() {
                 </Button>
               </header>
               <ReaderLayerPanel
-                key={`${workspace.scopeKey}:${layerPanelTab}`}
                 page={currentPage}
                 initialTab={layerPanelTab}
                 workspace={workspace}

@@ -409,7 +409,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       await page.getByRole("button", { name: /当前编辑层/ }).click();
       await page.getByRole("button", { name: shortcut }).click();
       await expect(page.getByRole("dialog", { name: "笔记图层", exact: true })).toBeVisible();
-      await expect(page.getByRole("tab", { name: shortcut === "显示参考笔记" ? "显示" : "管理", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab", { name: shortcut === "显示参考笔记" ? "共享层" : "个人层", exact: true })).toHaveAttribute("aria-selected", "true");
       assert.ok(await properties.evaluate(dock => {
         const backdrop = document.querySelector('.reader-layers-backdrop');
         const box = dock.getBoundingClientRect();

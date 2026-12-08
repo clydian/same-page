@@ -2068,17 +2068,6 @@ h1 {
   background: var(--ui-surface, #fff);
 }
 
-.layer-section--personal .layer-card {
-  overflow: hidden;
-  border: 1px solid rgb(0 0 0 / 8%);
-  border-radius: 0.9rem;
-  box-shadow: 0 0.35rem 1.25rem rgb(0 0 0 / 5%);
-}
-
-.layer-section--personal .layer-card__main {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
 .layer-card__main {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto auto;

@@ -1,16 +1,17 @@
+import { Plus, RotateCcw, X } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { Button, DialogTrigger, Heading, Modal, ModalOverlay, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
+import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { GUEST_NOTE_LAYER_ID, isLocalExperience } from "../annotations/guest-notes";
 import { loginHref } from "../auth/login-return";
-import { useId, useRef, useState } from "react";
+import { Dialog } from "../navigation/overlays";
+import type { LocalWorkspace } from "../platform/local-workspace";
 import { PersonalLayerCard } from "./personal-layer-card";
-import { Link } from "react-router-dom";
-import { Button, Tabs, TabList, Tab, TabPanel } from "react-aria-components";
-
-import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { usePersonalLayerManagement } from "./use-personal-layer-management";
 import { useScoreReadingPreferences } from "./use-reading-preferences";
-import { type LocalWorkspace } from "../platform/local-workspace";
 import "./reader-ux.css";
 
 type PreferenceChange = { layer: AnnotationLayerSummary; subscribed?: boolean | null; colorOverride?: string | null };
@@ -20,30 +21,34 @@ type ReaderLayerPanelProps = {
   layers: AnnotationLayerSummary[];
   signedIn: boolean;
   page?: number;
-  initialTab?: "display" | "manage";
+  initialTab?: "shared" | "personal";
 };
 
 export function ReaderLayerPanel(props: ReaderLayerPanelProps) {
-  return <ReaderLayerPanelContent key={`${props.workspace.scopeKey}:${props.workspace.sessionEpoch ?? ""}`} {...props} />;
+  return <ReaderLayerPanelContent key={`${props.workspace.scopeKey}:${props.workspace.sessionEpoch ?? ""}:${props.initialTab ?? "shared"}`} {...props} />;
 }
 
-function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, page, initialTab = "display" }: ReaderLayerPanelProps) {
+function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, page, initialTab = "shared" }: ReaderLayerPanelProps) {
   const t = useMessages("reader");
   const visibilityPrefix = useId();
-  const managementTrigger = useRef<HTMLButtonElement>(null);
+  const newNameInput = useRef<HTMLInputElement>(null);
   const personal = usePersonalLayerManagement(workspace, signedIn);
-  const { creating, pending, deleted, deletedLoaded, feedback } = personal;
-  const [panel, setPanel] = useState<string>(initialTab);
-  const editing = panel === "manage";
-  const [managing, setManaging] = useState(false);
+  const { creating, pending, blocked, deleted, deletedLoaded, feedback } = personal;
+  const localExperience = isLocalExperience(workspace);
+  const canManage = signedIn && !localExperience;
+  const [managingDeleted, setManagingDeleted] = useState(false);
   const [newName, setNewName] = useState("");
   const preferences = useScoreReadingPreferences(workspace, signedIn, storedLayers);
   const layers = preferences.layers
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer);
-  const { shared: sharedLayers, personal: personalLayers, memberShares: publishedLayers } = groupReaderLayers(layers);
-  const overriddenLayers = sharedLayers.filter((layer) => layer.scoreSubscriptionOverride !== null || layer.scoreColorOverride != null);
+  const { shared, personal: own, memberShares } = groupReaderLayers(layers);
+  const overrides = shared.filter(layer => layer.scoreSubscriptionOverride !== null || layer.scoreColorOverride != null);
 
-  const save = (changes: PreferenceChange[]) => Promise.all(changes.map(({ layer, ...change }) =>
+  useLayoutEffect(() => {
+    if (creating) newNameInput.current?.focus();
+  }, [creating]);
+
+  const saveShared = (changes: PreferenceChange[]) => Promise.all(changes.map(({ layer, ...change }) =>
     preferences.save({ kind: "shared", id: layer.sharedSlot! }, change)));
   const preferenceFeedback = (kind: "shared" | "personal", id: string) => {
     const result = preferences.feedback({ kind, id });
@@ -51,93 +56,131 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
       {result.retry && <Button onPress={result.retry}>{t("retry")}</Button>}</div> : null;
   };
 
-  const mutationFeedback = (target: string | null, inManagement = false, showName = false) => feedback?.target === target && feedback.inDeleted === inManagement && (pending || feedback.message)
-    ? <div className="reader-layer-feedback">{showName && feedback.name && <strong>{feedback.name}</strong>}<p role="status">{pending ? t("processing") : feedback.message}</p>{personal.retry && <Button isDisabled={pending} onPress={() => void personal.retry?.()}>{t("retry")}</Button>}</div> : null;
-
-  const managementOpen = editing && managing;
-  const missingFeedbackRow = feedback?.target != null && !(feedback.inDeleted ? (managing ? deleted : []) : personalLayers).some(layer => layer.id === feedback.target);
-  const feedbackOutsideManagement = feedback?.inDeleted && !managementOpen;
-
-  const personalSection = (personalLayers.length > 0 || signedIn) && <div className="layer-section layer-section--personal">
-        <div className="layer-section__heading"><h3>{t("personalLayer")}</h3></div>
-        {mutationFeedback(null)}{(feedbackOutsideManagement || (!feedback?.inDeleted && missingFeedbackRow)) && mutationFeedback(feedback?.target ?? null, feedback?.inDeleted, true)}
-        {personalLayers.map(layer => <div key={layer.id}><PersonalLayerCard key={`${layer.id}-${editing}`} editing={editing} layer={layer} workspace={workspace} pending={pending} blocked={personal.blocked} feedback={mutationFeedback(layer.id)}
-          onChange={change => personal.change(layer, change)}
-          onSubscribe={subscribed => void preferences.save({ kind: "personal", id: layer.id }, { subscribed })} />{preferenceFeedback("personal", layer.id)}</div>)}
-        {signedIn && editing && <>
-          <div className="personal-layer-footer">
-            {editing && <Button ref={managementTrigger} className="personal-layer-more" isDisabled={personal.blocked} onPress={() => { setManaging(true); void personal.loadDeleted(); }}>{t("deletedPersonalLayers")}</Button>}
-            {!creating && <Button className="personal-layer-create" isDisabled={personal.blocked} onPress={() => { setNewName(""); personal.startCreation(); }}>{t("addPersonalLayer")}</Button>}
-
-          </div>
-          {creating && <form onSubmit={event => { event.preventDefault(); void personal.create(newName); }}>
-            <input aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName} onChange={event => setNewName(event.target.value)} />
-            <button disabled={personal.blocked || !newName.trim()}>{t("createPersonalLayer")}</button>
-          <Button isDisabled={pending} onPress={personal.cancelCreation}>{t("cancel")}</Button>
-          </form>}
-          {editing && managing && <section className="personal-layer-management" aria-label={t("deletedPersonalLayers")}>
-            <div className="layer-section__heading"><h4>{t("deletedPersonalLayers")}</h4><Button onPress={() => { setManaging(false); requestAnimationFrame(() => managementTrigger.current?.focus()); }}>{t("close")}</Button></div>
-            {mutationFeedback(null, true)}{feedback?.inDeleted && missingFeedbackRow && mutationFeedback(feedback?.target ?? null, true, true)}{managing && pending && <p role="status">{t("updatingPersonalLayers")}</p>}
-          {managing && deletedLoaded && !pending && deleted.length === 0 && <p className="reader-layer-help" role="status">{t("noDeletedPersonalLayers")}</p>}
-          {managing && deleted.map(layer => <div key={layer.id}>{layer.name}<Button isDisabled={personal.blocked}
-            onPress={() => void personal.change(layer, { action: "restore" })}>{t("restoreNamedLayer", { name: layer.name })}</Button>{mutationFeedback(layer.id, true)}</div>)}
-          </section>}
-
-        </>}
-      </div>;
+  const mutationFeedback = (target: string | null, inDeleted = false, showName = false) => {
+    if (feedback?.target !== target || feedback.inDeleted !== inDeleted || (!pending && !feedback.message)) return null;
+    return <div className="reader-layer-feedback">
+      {showName && feedback.name && <strong>{feedback.name}</strong>}
+      <p role="status">{pending ? t("processing") : feedback.message}</p>
+      {personal.retry && <Button isDisabled={pending} onPress={() => void personal.retry?.()}>{t("retry")}</Button>}
+    </div>;
+  };
+  const missingFeedbackRow = feedback?.target != null && !(feedback.inDeleted ? deleted : own)
+    .some(layer => layer.id === feedback.target);
 
   return (
     <section className="reader-layer-panel" aria-label={t("noteLayers")} aria-busy={pending}>
-      <Tabs selectedKey={panel} onSelectionChange={key => setPanel(String(key))} className="reader-layer-tabs">
-        <TabList aria-label={t("layerOptions")}><Tab id="display">{t("show")}</Tab><Tab id="manage">{t("manage")}</Tab></TabList>
-        <TabPanel id="display">
-      <p className="reader-layer-help">{t("layerDisplayHelp")}</p>
-      <div className="layer-section">
-        <div className="layer-section__heading">
-          <div><h3>{t("sharedLayer")}</h3></div>
-          <div className="layer-section__actions">
-            <span>{t("visibleLayerCount", { visible: sharedLayers.filter((layer) => layer.subscribed).length, total: sharedLayers.length })}</span>
-            {overriddenLayers.length > 0 ? (
-              <Button className="layer-section__restore"
+      <Tabs defaultSelectedKey={initialTab} className="reader-layer-tabs">
+        <TabList aria-label={t("layerOptions")}>
+          <Tab id="shared">{t("sharedLayer")}</Tab>
+          <Tab id="members">{t("memberShares")}</Tab>
+          <Tab id="personal">{t("personalLayer")}</Tab>
+        </TabList>
+        <TabPanel id="shared">
+          {shared.length > 0 ? <>
+            <div className="reader-layer-tab-bar">
+              <span>{t("visibleLayerCount", { visible: shared.filter(layer => layer.subscribed).length, total: shared.length })}</span>
+              {overrides.length > 0 && <Button className="layer-section__restore"
                 aria-description={t("resetLayerDisplayDescription")}
-                onPress={() => void save(overriddenLayers.map((layer) => ({ layer, subscribed: null, colorOverride: null })))}>
+                onPress={() => void saveShared(overrides.map(layer => ({ layer, subscribed: null, colorOverride: null })))}>
                 {t("resetLayerDisplay")}
-              </Button>
-            ) : null}
+              </Button>}
+            </div>
+            <div className="layer-card-list">
+              {shared.map(layer => (
+                <article className="layer-card" key={layer.id}>
+                  <div className="layer-card__main reader-layer-row">
+                    <label className="layer-row__name" htmlFor={`${visibilityPrefix}-${layer.id}`}><strong>{layer.name}</strong></label>
+                    <label className="reader-layer-color" title={t("displayColor")}><span style={{ background: layer.displayColor }} />
+                      <input type="color" aria-label={t("namedLayerColor", { name: layer.name })} value={layer.displayColor}
+                        onChange={event => void saveShared([{ layer, colorOverride: event.target.value }])} />
+                    </label>
+                    <label className="layer-row__visibility">
+                      <input id={`${visibilityPrefix}-${layer.id}`} aria-label={t("showNamedLayer", { name: layer.name })}
+                        checked={layer.subscribed} type="checkbox"
+                        onChange={event => void saveShared([{ layer, subscribed: event.target.checked }])} />
+                    </label>
+                  </div>
+                  {preferenceFeedback("shared", layer.sharedSlot!)}
+                </article>
+              ))}
+            </div>
+          </> : <p className="reader-layer-help">{t("noReaderSharedLayers")}</p>}
+          <div className="reader-layer-preferences">
+            {localExperience ? <span>{t("localPreviewDisplay")}</span> : signedIn
+              ? <Link to={`/choirs/${workspace.choirId}/preferences`}>{t("driveDisplayDefaults")}</Link>
+              : <Link to={loginHref(`/choirs/${workspace.choirId}/scores/${workspace.scoreId}`, { panel: "layers", page })}>{t("signInForDisplayDefaults")}</Link>}
           </div>
-        </div>
-        <div className="layer-card-list">
-          {sharedLayers.map((layer) => (
-            <article className="layer-card" key={layer.id}>
+        </TabPanel>
+        <TabPanel id="members">
+          {memberShares.length > 0 ? <>
+            <p className="reader-layer-help">{t("memberSharesReadOnly")}</p>
+            <div className="layer-card-list">{memberShares.map(layer => <article className="layer-card" key={layer.id}>
               <div className="layer-card__main reader-layer-row">
                 <label className="layer-row__name" htmlFor={`${visibilityPrefix}-${layer.id}`}><strong>{layer.name}</strong></label>
-                <label className="reader-layer-color" title={t("displayColor")}><span style={{ background: layer.displayColor }} /><input type="color" aria-label={t("namedLayerColor", { name: layer.name })} value={layer.displayColor}
-                  onChange={event => void save([{ layer, colorOverride: event.target.value }])} /></label>
-                <label className="layer-row__visibility"><input id={`${visibilityPrefix}-${layer.id}`} aria-label={t("showNamedLayer", { name: layer.name })}
-                  checked={layer.subscribed} type="checkbox"
-                  onChange={event => void save([{ layer, subscribed: event.target.checked }])} /></label>
+                <label className="layer-row__visibility">
+                  <input id={`${visibilityPrefix}-${layer.id}`} type="checkbox" aria-label={t("showNamedLayer", { name: layer.name })} checked={layer.subscribed}
+                    onChange={event => void preferences.save({ kind: "personal", id: layer.id }, { subscribed: event.target.checked })} />
+                </label>
               </div>
-              {preferenceFeedback("shared", layer.sharedSlot!)}
-            </article>
-          ))}
-        </div>
-      </div>
-      <div className="reader-layer-preferences">{isLocalExperience(workspace) ? <span>{t("localPreviewDisplay")}</span> : signedIn ? <Link to={`/choirs/${workspace.choirId}/preferences`}>{t("driveDisplayDefaults")}</Link> : <Link to={loginHref(`/choirs/${workspace.choirId}/scores/${workspace.scoreId}`, { panel: "layers", page })}>{t("signInForDisplayDefaults")}</Link>}</div>
-      {personalSection}
-      {publishedLayers.length ? <div className="layer-section"><h3>{t("memberShares")}</h3>
-        <p className="reader-layer-help">{t("memberSharesReadOnly")}</p>
-        <div className="layer-card-list">{publishedLayers.map(layer => <article className="layer-card" key={layer.id}>
-          <div className="layer-card__main reader-layer-row"><label className="layer-row__name" htmlFor={`${visibilityPrefix}-${layer.id}`}><strong>{layer.name}</strong></label>
-            <label className="layer-row__visibility"><input id={`${visibilityPrefix}-${layer.id}`} type="checkbox" aria-label={t("showNamedLayer", { name: layer.name })} checked={layer.subscribed}
-              onChange={event => void preferences.save({ kind: "personal", id: layer.id }, { subscribed: event.target.checked })} /></label>
-          </div>{preferenceFeedback("personal", layer.id)}
-        </article>)}</div>
-      </div> : null}
+              {preferenceFeedback("personal", layer.id)}
+            </article>)}</div>
+          </> : <p className="reader-layer-help">{t("noReaderMemberShares")}</p>}
         </TabPanel>
-        <TabPanel id="manage">
-          <p className="reader-layer-help">{t("managePersonalLayersHelp")}</p>
-          {!signedIn && <p className="reader-layer-help">{isLocalExperience(workspace) ? t("localPreviewLayersHelp") : t("signInToManageLayers")}</p>}
-          {personalSection}
+        <TabPanel id="personal" className="reader-personal-layers">
+          {!canManage && <p className="reader-layer-help">{localExperience ? t("localPreviewLayersHelp") : t("signInToManageLayers")}</p>}
+          {mutationFeedback(null)}
+          {feedback && (feedback.inDeleted ? !managingDeleted : missingFeedbackRow) && mutationFeedback(feedback.target, feedback.inDeleted, true)}
+          {own.length > 0 ? <div className="personal-layer-list">{own.map(layer => <PersonalLayerCard key={layer.id}
+            layer={layer} canManage={canManage} localExperience={localExperience} pending={pending} blocked={blocked}
+            feedback={mutationFeedback(layer.id)} preferenceFeedback={preferenceFeedback("personal", layer.id)}
+            onChange={change => personal.change(layer, change)}
+            onSubscribe={subscribed => void preferences.save({ kind: "personal", id: layer.id }, { subscribed })} />)}</div>
+            : canManage && !creating && <p className="reader-layer-help">{t("noReaderPersonalLayers")}</p>}
+          {canManage && <div className="personal-layer-footer">
+            {creating ? <form className="personal-layer-create-form" onSubmit={event => {
+              event.preventDefault();
+              void personal.create(newName);
+            }}>
+              <input ref={newNameInput} aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName}
+                onChange={event => setNewName(event.target.value)} />
+              <div className="settings-actions">
+                <Button className="secondary-button" isDisabled={pending} onPress={personal.cancelCreation}>{t("cancel")}</Button>
+                <button className="primary-button" disabled={blocked || !newName.trim()}>{t("createPersonalLayer")}</button>
+              </div>
+            </form> : <Button className="primary-button personal-layer-add" isDisabled={blocked}
+              onPress={() => { setNewName(""); personal.startCreation(); }}>
+              <Plus size={19} aria-hidden="true" />{t("createPersonalLayer")}
+            </Button>}
+            <DialogTrigger isOpen={managingDeleted} onOpenChange={open => {
+              setManagingDeleted(open);
+              if (open) void personal.loadDeleted();
+            }}>
+              <Button className="personal-layer-recovery" isDisabled={blocked}>
+                <RotateCcw size={15} aria-hidden="true" />{t("deletedPersonalLayers")}
+              </Button>
+              <ModalOverlay className="modal-overlay personal-layer-overlay" isDismissable>
+                <Modal className="app-modal personal-layer-sheet">
+                  <Dialog className="app-dialog">{({ close }) => <>
+                    <div className="dialog-heading">
+                      <Heading slot="title">{t("deletedPersonalLayers")}</Heading>
+                      <Button className="personal-layer-sheet-close" aria-label={t("close")} onPress={close}>
+                        <X size={20} aria-hidden="true" />
+                      </Button>
+                    </div>
+                    {mutationFeedback(null, true)}
+                    {feedback?.inDeleted && missingFeedbackRow && mutationFeedback(feedback.target, true, true)}
+                    {deletedLoaded && !pending && deleted.length === 0 && <p className="reader-layer-help" role="status">{t("noDeletedPersonalLayers")}</p>}
+                    {deleted.map(layer => <div key={layer.id} className="personal-layer-deleted-row">
+                      <span>{layer.name}</span>
+                      <Button className="personal-layer-restore" aria-label={t("restoreNamedLayer", { name: layer.name })} isDisabled={blocked}
+                        onPress={() => void personal.change(layer, { action: "restore" })}>{t("restorePersonalLayer")}</Button>
+                      {mutationFeedback(layer.id, true)}
+                    </div>)}
+                  </>}</Dialog>
+                </Modal>
+              </ModalOverlay>
+            </DialogTrigger>
+          </div>}
         </TabPanel>
       </Tabs>
     </section>
