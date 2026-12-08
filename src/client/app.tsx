@@ -77,11 +77,14 @@ export function AppRoutes() {
             <Route path="/admin/scores/:scoreId" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/" element={<RouteContent><HomePage legacyLaunch={legacyLaunch} /></RouteContent>} />
             <Route path={appLaunchPath} element={<RouteContent><HomePage startup /></RouteContent>} />
-            <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
-            <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
-            {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
-              key={`${scope}/${page}`} path={`${scope}/${page}`}
-              element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
+            <Route element={<WorkspaceConnectionLayout />}>
+              <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
+              <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
+              <Route path="/choirs/:choirId" element={<DriveFilesRoute />} />
+              {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
+                key={`${scope}/${page}`} path={`${scope}/${page}`}
+                element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
+            </Route>
             {["", "/choirs/:choirId"].map(scope => <Route
               key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<ProductIntroPage />} />)}
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
@@ -105,10 +108,7 @@ export function AppRoutes() {
               <RouteContent showHeader={false}><PrivacyPage /></RouteContent>
             </div>} />
             <Route path="/diagnostics" element={<RouteContent><DiagnosticsPage /></RouteContent>} />
-            <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
-              <Route index element={<></>} />
-              <Route path="materials/:folderId?" element={<></>} />
-            </Route>
+            <Route path="/choirs/:choirId/materials/:folderId?" element={<DriveFilesRoute />} />
             <Route
               path="/choirs/:choirId/preferences"
               element={<RouteContent><DriveLayerPreferencesPage /></RouteContent>}
@@ -132,10 +132,14 @@ export function AppRoutes() {
             element={<RouteContent><ReaderPage /></RouteContent>}
           />
         </Routes>
-      <ConnectionControl /><PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
+      <PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
 
     </>
   );
+}
+
+function WorkspaceConnectionLayout() {
+  return <><Outlet /><ConnectionControl /></>;
 }
 
 function DriveFilesRoute() {

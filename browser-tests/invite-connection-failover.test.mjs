@@ -32,19 +32,23 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
             await page.goto(`${origins.direct}/?join=1#${new URLSearchParams({ invite: fixture.joinCode })}`);
             await expect(page.getByRole('button', { name: '正在验证…', exact: true })).toBeVisible();
           } else {
-            await page.goto(origins.direct + '/drives');
             if (scenario === 'manual') {
+              await page.goto(origins.direct + '/mine');
               await page.getByRole('button', { name: /^连接线路/ }).click();
+              await page.getByText('高级线路设置', { exact: true }).click();
               await page.getByRole('radio', { name: '直连', exact: true }).check();
               await page.getByRole('button', { name: '关闭连接面板' }).click();
             }
+            await page.goto(origins.direct + '/drives');
             const input = page.getByRole('textbox', { name: '邀请码', exact: true });
             await input.fill(fixture.joinCode);
             if (scenario === 'recheck') {
               const entered = await input.inputValue();
-              await page.getByRole('button', { name: /^连接线路/ }).click();
+              await page.evaluate(async () => {
+                const { recoverSession } = await import('/src/client/auth/session-recovery.ts');
+                void recoverSession();
+              });
               await expect.poll(() => sessionReads).toBeGreaterThan(1);
-              await page.getByRole('button', { name: '关闭连接面板' }).click();
               assert.equal(await input.inputValue() === entered, true, 'pending recheck must retain the invitation');
               await expect(page.getByRole('button', { name: '进入云盘', exact: true })).toBeDisabled();
               assert.equal(posts('direct') + posts('backup'), 0);

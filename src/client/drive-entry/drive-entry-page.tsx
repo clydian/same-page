@@ -51,7 +51,7 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
   return <div className="app-page drive-entry-page">
     <AppHeader actions={identity.session.data?.user ? <InstallButton className="header-action" /> : !identity.session.isPending && <Link className="header-action" to="/login">{t("drive.login")}</Link>} />
     <main className="drive-entry-main">
-      <IdentityNotice identity={identity} />
+      <IdentityNotice identity={identity} showConnectionIssue={false} />
       {identity.localUserId ? <MemberEntry identity={identity} userId={identity.localUserId} create={create} onJoin={() => { setManualEntry(true); setJoinOpen(true); }} admissionOpen={manualEntry || joinOpen || createOpen} />
         : firstDriveShown ? <FirstDrive identity={identity} create={create} />
         : identity.restoring || identity.onlineState === "checking" ? <p role="status">{t("drive.restoreLocal")}</p>

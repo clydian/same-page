@@ -19,6 +19,7 @@ export async function verifyConnectionHistory(page, name) {
     await route.fulfill({ status: outcomes[entry] ? 200 : 503, contentType: 'application/json', body: JSON.stringify({ status: outcomes[entry] ? 'ok' : 'unavailable' }) });
   });
   await page.getByRole('button', { name: /^连接线路/ }).click();
+  await page.getByText('高级线路设置', { exact: true }).click();
   const samples = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().samples);
   await expect.poll(async () => (await samples()).direct.length).toBe(startCount + 1);
   await expect(page.locator('.connection-spinner')).toHaveCount(0);
@@ -73,8 +74,9 @@ export async function verifyConnectionHistory(page, name) {
     await connections.check();
     await connections.sample(new AbortController().signal);
   });
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
   await page.route('**/api/_entry/backup/choirs', route => route.abort('failed'));
-  await page.clock.fastForward(1000);
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
   const failure = await page.evaluate(async () => {
     const { connections } = await import('/src/client/connection/connection.ts');
     let failed = false;
@@ -86,7 +88,7 @@ export async function verifyConnectionHistory(page, name) {
   assert.equal(failure.business.state, 'unreachable', JSON.stringify(failure));
   assert.ok(failure.business.checkedAt >= failure.sample.at, JSON.stringify(failure));
   await expect(page.getByText('当前线路：备用（暂时连不上）', { exact: true })).toBeVisible();
-  await page.clock.fastForward(1000);
+  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
   await page.evaluate(async () => { const { connections } = await import('/src/client/connection/connection.ts'); await connections.sample(new AbortController().signal); });
   await expect(page.getByText('当前线路：备用', { exact: true })).toBeVisible();
   assert.equal(await page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().health.backup.state), 'unreachable');
