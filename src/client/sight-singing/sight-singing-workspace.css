@@ -111,7 +111,7 @@
   background: var(--ui-surface-muted, var(--wash)); color: var(--ink);
 }
 .challenge-score-menu [role="menuitem"].challenge-withdraw-item { color: var(--ui-danger, #a33535); }
-.challenge-header-actions { display: flex; align-items: center; gap: .25rem; }
+.challenge-header-actions, .challenge-standard-actions { display: flex; align-items: center; gap: .25rem; }
 .challenge-header-actions .icon-button {
   inline-size: 44px; block-size: 44px; border-radius: .6rem; background: transparent; color: var(--ink);
 }
@@ -119,6 +119,9 @@
 .challenge-header-actions .icon-button:is(:focus-visible, [data-focus-visible]) { outline-offset: -3px; }
 .challenge-workspace[data-practice] .task-header { position: relative; z-index: 5; }
 .challenge-panel > .dialog-heading { margin-block-end: .75rem; }
+.practice-review-mixer .icon-button { color: var(--muted); }
+.practice-setting-label { display: inline-flex; align-items: center; gap: .45rem; }
+.practice-setting-label > svg { color: var(--muted); flex: none; }
 .challenge-settings-switch {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;
   min-block-size: 44px; padding: .35rem .1rem; cursor: pointer;

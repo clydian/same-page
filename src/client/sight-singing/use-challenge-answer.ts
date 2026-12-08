@@ -5,7 +5,7 @@ import type { assessNotes } from './pitch-feedback';
 import type { ChallengeMix } from './use-challenge-mix';
 
 type Review = ReturnType<typeof assessNotes>;
-type Answer = { status: 'ready'; url: string } | { status: 'failed' };
+type Answer = { status: 'ready'; url: string; buffer: AudioBuffer } | { status: 'failed' };
 
 function pianoNotes(notes: PlaybackNote[], review: Review) {
   const octaves = new Map<number, number>();
@@ -30,16 +30,16 @@ export function useChallengeAnswer(recording: Blob | undefined, review: Review |
     prepared.notes === notes && prepared.voice === voice && prepared.piano === piano && prepared.attempt === attempt;
   if (prepared && !current) setPrepared(undefined);
   useEffect(() => {
-    if (!recording || !review) return;
+    if (!recording || recording.size <= 44 || !review) return;
     let active = true;
     let url: string | undefined;
     // Coalesce range input events before rendering another full recording.
     const timer = setTimeout(async () => {
       try {
-        const mixed = await mixPianoAnswer(recording, pianoNotes(notes, review), voice, piano, duration, latency);
+        const { buffer, file } = await mixPianoAnswer(recording, pianoNotes(notes, review), voice, piano, duration, latency);
         if (!active) return;
-        url = URL.createObjectURL(mixed);
-        setPrepared({ recording, review, notes, voice, piano, latency, attempt, answer: { status: 'ready', url } });
+        url = URL.createObjectURL(file);
+        setPrepared({ recording, review, notes, voice, piano, latency, attempt, answer: { status: 'ready', url, buffer } });
       } catch {
         if (active) setPrepared({ recording, review, notes, voice, piano, latency, attempt, answer: { status: 'failed' } });
       }
@@ -51,6 +51,6 @@ export function useChallengeAnswer(recording: Blob | undefined, review: Review |
     };
   }, [recording, review, notes, voice, piano, duration, latency, attempt]);
 
-  const answer = current ? prepared.answer : { status: 'preparing' as const };
+  const answer = current ? prepared.answer : { status: recording && recording.size > 44 ? 'preparing' as const : 'unavailable' as const };
   return { answer, retryAnswer: () => setAttempt(value => value + 1) };
 }

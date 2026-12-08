@@ -67,9 +67,6 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
   display: flex; flex-direction: column; flex: 1; min-block-size: 0;
   width: calc(100% - 2rem); max-width: none; padding: 0;
 }
-.challenge-workspace:not([data-rhythm]):has(.challenge-run[data-phase='result']:not([data-adjusting])) .challenge-page {
-  width: calc(100% - 1rem);
-}
 .challenge-run[data-phase='result']:not([data-adjusting]) .challenge-graph { margin-inline: 0; }
 .challenge-run {
   display: flex; flex-direction: column; flex: 1; min-block-size: 0;

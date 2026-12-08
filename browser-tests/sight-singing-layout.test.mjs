@@ -379,7 +379,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(actions).toBeInViewport({ ratio: 1 });
   await listen.click();
   await expect(align).toHaveCount(0);
-  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(actions.getByRole('button')).toHaveCount(2);
   await page.getByRole('button', { name: '停止回听', exact: true }).click();
   await expect(results).toHaveCount(0);
   await score.evaluate(el => { el.scrollTop = 0; });

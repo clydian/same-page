@@ -157,7 +157,7 @@ export function PracticeReviewActions({ reviewing, playing, disabled, preparing,
     <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
-      : !playing && <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
+      : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
         <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
       </button>}
   </div>;

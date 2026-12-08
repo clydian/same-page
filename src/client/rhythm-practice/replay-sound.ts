@@ -8,12 +8,13 @@ export function rhythmReplayEvents(score: Pick<RhythmScore, 'taps'>, from: numbe
   return score.taps.filter(({ time }) => time >= from).map(({ time }) => ({ time: time - from, accent: 0 }));
 }
 
-export function scheduleRhythmReplayTaps(context: AudioContext, buffer: AudioBuffer, start: number, taps: PracticeClick[]) {
+export function scheduleRhythmReplayTaps(context: AudioContext, buffer: AudioBuffer, start: number, taps: PracticeClick[],
+  output: AudioNode = context.destination) {
   if (taps.length > maxPrescheduledTaps) {
-    return schedulePracticeClicks(context, [buffer], start, taps, context.destination, { skipExpired: true });
+    return schedulePracticeClicks(context, [buffer], start, taps, output, { skipExpired: true });
   }
   // Bound the upfront source count. Closing the replay's context cancels even taps far in the future.
-  for (const { time } of taps) schedulePracticeClick(context, buffer, start + time);
+  for (const { time } of taps) schedulePracticeClick(context, buffer, start + time, output);
 }
 
 export function rhythmReplayNotes(notes: PlaybackNote[], from: number) {
