@@ -40,7 +40,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       const waitForRememberedDrive = () => expect.poll(() => page.evaluate(
         () => Object.keys(localStorage).some(key => key.startsWith("same-page:last-drive:") && localStorage.getItem(key) === "visual-choir"),
       )).toBe(true);
-      await page.goto(app.origin);
+      await page.goto(`${app.origin}/app`);
       await expect(page.getByRole("heading", { name: "先加入你的云盘", exact: true })).toBeVisible();
       assert.equal(new URL(page.url()).pathname, "/drives");
       await expect(page.getByRole("button", { name: "扫一扫", exact: true })).toBeVisible();

@@ -528,7 +528,7 @@ describe("AppRoutes", () => {
     const original = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/guest/session" && !init?.method
       ? new Promise<Response>(resolve => { finish = resolve; }) : original(input, init));
-    render(<MemoryRouter><Link to="/?join=1">打开邀请入口</Link><AppRoutes /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/app"]}><Link to="/?join=1">打开邀请入口</Link><AppRoutes /></MemoryRouter>);
     await waitFor(() => expect(finish).toBeDefined());
     fireEvent.click(screen.getByRole("link", { name: "打开邀请入口" }));
     const input = await screen.findByLabelText("邀请码");

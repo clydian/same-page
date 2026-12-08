@@ -22,7 +22,9 @@ interface InstallPromptEvent extends Event {
 const modes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"];
 function inAppMode() {
   return modes.some(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches)
-    || ("standalone" in navigator && navigator.standalone === true);
+    || ("standalone" in navigator && navigator.standalone === true)
+    // Older APKs can still open / in a Custom Tab.
+    || /^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
 }
 
 export function InstallProvider({ children }: { children: ReactNode }) {

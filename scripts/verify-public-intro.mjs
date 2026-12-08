@@ -7,6 +7,7 @@ import { chromium, devices, expect, webkit } from "@playwright/test";
 import { getPlatformProxy } from "wrangler";
 import { startStorageFixture } from "../browser-tests/storage-fixture.mjs";
 import { publicIntroKey, publicIntroPath } from "../src/shared/public-intro-paths.ts";
+import { appLaunchPath } from "../src/client/pwa-navigation.ts";
 import { prepareSameOriginReleasePair } from "./same-origin-release-fixture.mjs";
 import { preparePublicIntro, publishPublicIntro } from "./publish-public-intro.mjs";
 
@@ -105,7 +106,7 @@ async function launchApp(context, home, engine, initial = false) {
   }
   const app = await context.newPage();
   await configureAppMode(app, engine);
-  await app.goto(fixture.origin, { waitUntil: "domcontentloaded" });
+  await app.goto(fixture.origin + appLaunchPath, { waitUntil: "domcontentloaded" });
   return app;
 }
 
@@ -164,10 +165,16 @@ async function verifyBrowser(engine, type, browser, options, launch) {
 
     const cold = await open(context, "/");
     await expect(mainTitle(cold)).toHaveText(title("A"));
+    const manifestUrl = await cold.locator('link[rel="manifest"]').getAttribute("href");
+    const manifest = await (await context.request.get(new URL(manifestUrl, fixture.origin).href)).json();
+    assert.equal(manifest.id, "/");
+    assert.equal(manifest.scope, "/");
+    assert.equal(manifest.start_url, appLaunchPath);
     await expect.poll(() => currentRevision(cold)).toBe(revision);
     await waitForShell(cold);
     const app = await launchApp(context, cold, engine, true);
     await expect(app.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
+    assert.equal(pathOf(app.url()), appLaunchPath);
     await app.getByRole("link", { name: "打开示例乐谱", exact: true }).click();
     await expect(app.getByRole("heading", { name: "本地链路云盘" })).toBeVisible();
     const saveOffline = app.getByRole("button", { name: /^离线副本：/ });
@@ -257,7 +264,7 @@ async function verifyBrowser(engine, type, browser, options, launch) {
       assert.deepEqual(await cached(login), []);
       await waitForShell(login);
       await loginContext.setOffline(true);
-      await login.goto(fixture.origin + "/?home=1", { waitUntil: "domcontentloaded" });
+      await login.goto(fixture.origin, { waitUntil: "domcontentloaded" });
       await expect(login.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
       await expect(login.getByRole("link", { name: "我的云盘", exact: true })).toHaveAttribute("href", "/drives");
     } finally { await loginContext.close(); }
@@ -285,9 +292,18 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await app.close();
     const appCold = await launchApp(context, cold, engine);
     await expect(appCold.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
+    assert.equal(pathOf(appCold.url()), appLaunchPath);
     assert.equal(await buildOf(appCold), pair.stable);
     await screenshot(appCold, engine + "-app-start-offline");
     await appCold.close();
+    const legacy = await context.newPage();
+    if (engine === "chromium") await legacy.addInitScript(() => Object.defineProperty(document, "referrer", { value: "android-app://com.clyapps.samepage" }));
+    else await configureAppMode(legacy, engine);
+    const legacyNavigation = await legacy.goto(fixture.origin, { waitUntil: "domcontentloaded" });
+    assert.ok(legacyNavigation.fromServiceWorker());
+    await expect(legacy.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
+    assert.equal(pathOf(legacy.url()), "/");
+    await legacy.close();
     await offline.evaluate(name => caches.delete(name), cacheName);
     const firstOffline = await open(context, "/");
     await expect(mainTitle(firstOffline)).toHaveText("产品介绍");

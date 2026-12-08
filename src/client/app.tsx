@@ -10,8 +10,9 @@ import { NavigationProvider } from "./navigation/navigation";
 import { RouteContent } from "./components/route-content";
 import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
-import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useNavigationType, useParams } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../i18n";
+import { appLaunchPath } from "./pwa-navigation";
 
 import { AppFooter } from "./components/app-footer";
 import { ReloadPrompt } from "./components/reload-prompt";
@@ -57,10 +58,10 @@ const DiagnosticsPage = lazy(() => import("./diagnostics/diagnostics-page"));
 export function AppRoutes() {
   const t = useMessages("language");
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const [startupKey, setStartupKey] = useState<string | null>(() => location.pathname === "/" ? location.key : null);
-  if (startupKey !== null && location.pathname !== "/") setStartupKey(null);
-  const startup = location.state?.home !== true && (startupKey === location.key || (location.state?.startup === true && navigationType !== "POP"));
+  // Existing home-screen icons can still open /. Only a fresh installed launch runs startup there.
+  const [rootEntryKey, setRootEntryKey] = useState<string | null>(() => location.pathname === "/" ? location.key : null);
+  if (rootEntryKey !== null && location.pathname !== "/") setRootEntryKey(null);
+  const legacyLaunch = rootEntryKey === location.key && location.state?.home !== true;
   return (
     <>
       <AppearanceProvider><FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider>
@@ -74,7 +75,8 @@ export function AppRoutes() {
             <Route path="/admin/reports" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/reports/:reportId" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/scores/:scoreId" element={<RouteContent><AdminPage /></RouteContent>} />
-            <Route path="/" element={<RouteContent><HomePage startup={startup} /></RouteContent>} />
+            <Route path="/" element={<RouteContent><HomePage legacyLaunch={legacyLaunch} /></RouteContent>} />
+            <Route path={appLaunchPath} element={<RouteContent><HomePage startup /></RouteContent>} />
             <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
             <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
             {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
@@ -145,7 +147,7 @@ function PageWithFooter() {
   const { pathname } = useLocation();
   const identity = useApplicationIdentity();
   const showPolicies = pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId;
-  const showsFooter = ["/", "/drives"].includes(pathname);
+  const showsFooter = ["/", appLaunchPath, "/drives"].includes(pathname);
   return <div className="page-with-footer"><Outlet />
     {showsFooter && <AppFooter showPolicies={showPolicies} />}
   </div>;

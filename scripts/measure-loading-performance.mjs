@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import process from "node:process";
 
 import { webkit } from "@playwright/test";
+import { appLaunchPath } from "../src/client/pwa-navigation.ts";
 import { classifyPerformanceRequest } from "./loading-performance-report.mjs";
 import { startViteServer } from "./vite-server.mjs";
 
@@ -49,8 +50,8 @@ try {
   const pdfWorkerPrepared = page.waitForResponse((response) =>
     /\/assets\/pdf\.worker-.*\.mjs$/.test(new URL(response.url()).pathname),
   );
-  await page.goto(origin, { waitUntil: "domcontentloaded" });
-  // A single confirmed membership enters directly from the default route.
+  await page.goto(origin + appLaunchPath, { waitUntil: "domcontentloaded" });
+  // A single confirmed membership enters directly from the app launcher.
   await page.waitForURL(`${origin}/choirs/visual-choir`);
   await page.locator(".file-list").waitFor({ state: "visible" });
   const enterRequests = [...requestOrder];

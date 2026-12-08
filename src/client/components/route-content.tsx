@@ -3,6 +3,7 @@ import { diagnosticErrorType, recordFailure } from "../diagnostics/diagnostics";
 import { ReaderLoading } from "../navigation/reader-loading";
 import { driveSettingsParent } from "../navigation/drive-history";
 import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell";
+import { appLaunchPath } from "../pwa-navigation";
 import { Component, Suspense, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { DrivePage } from "../score-library/drive-page";
@@ -50,7 +51,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/about" ? t("about")
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
-  const home = pathname === "/" || pathname === "/drives";
+  const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
   const backTo = metronome ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   return <div className="app-page">

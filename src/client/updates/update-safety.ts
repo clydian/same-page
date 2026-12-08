@@ -1,3 +1,5 @@
+import { appLaunchPath } from "../pwa-navigation";
+
 // A route is only a candidate. Editors, operations and interaction veto reloads.
 const tasks = new Set<symbol>();
 let lastInteraction = Date.now();
@@ -11,7 +13,7 @@ export function holdUpdate() {
 export function noteUpdateInteraction() { lastInteraction = Date.now(); }
 export function setUpdateRoute(path: string) { pathname = path; noteUpdateInteraction(); }
 function operationBlocker() {
-  const candidate = pathname === "/" || pathname === "/drives" || pathname === "/about" || /^\/choirs\/[^/]+$/.test(pathname);
+  const candidate = pathname === "/" || pathname === appLaunchPath || pathname === "/drives" || pathname === "/about" || /^\/choirs\/[^/]+$/.test(pathname);
   if (!candidate) return "updateSafety.leaveEditor";
   if (tasks.size) return "updateSafety.finishing";
   if (document.querySelector('[role="dialog"], [role="menu"], [data-update-busy]')) return "updateSafety.closeDialog";

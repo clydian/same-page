@@ -41,7 +41,7 @@ async function saved(userId = "a") {
     versionId: "version", fileName: `${userId}.pdf`, sha256: await sha256Hex(await blob.arrayBuffer()), pageCount: 1, blob, active: 1, verifiedAt: 1,
     annotationSnapshot: { layers: [{ ...workspace, key: "personal", id: "00000000-0000-4000-8000-000000000001", kind: "personal", sharedSlot: null, name: "我的笔记", sortOrder: 0, subscribed: true, subscriptionSource: "personal", displayColor: "#000000", colorSource: "personal", adminDefaultColor: null, driveSubscribed: null, driveColorOverride: null, scoreSubscriptionOverride: null, canEdit: true }], annotations: [], cursor: 0, verifiedAt: 1 } });
 }
-function open(path = "/") {
+function open(path = "/app") {
   const view = render(<MemoryRouter initialEntries={[path]}><LocalIdentityObserver /><AppRoutes /></MemoryRouter>);
   act(() => { void authClient.$store.atoms.session.get().refetch(); });
   return view;
@@ -182,7 +182,7 @@ it("does not recover the previous user's directory after explicit local logout c
   await clearPrivateLocalDataAfterLogout();
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(null)));
   open();
-  await screen.findByRole("heading", { name: "产品介绍" });
+  await screen.findByRole("heading", { name: "欢迎使用合谱" });
   expect(screen.queryByText("a")).not.toBeInTheDocument();
 });
 

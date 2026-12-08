@@ -1,4 +1,5 @@
 import { useInputVisibility } from "../platform/use-input-visibility";
+import { appLaunchPath } from "../pwa-navigation";
 import { createDriveHref, loginHref, loginReturn } from "../auth/login-return";
 import { joinDrive, resumeDriveEntry, cancelDriveEntry, type DriveEntryResult } from "../auth/drive-entry";
 import { invalidateSettingsLifetime, useSettingsLifetime, captureSettingsLifetime } from "../settings/use-settings-lifetime";
@@ -381,7 +382,7 @@ export default function AuthPage() {
     const result = await pending;
     if (!isCurrent()) return;
     if (result.kind === "none") {
-      await navigate(returnTarget ?? "/", { replace: true, state: returnTarget ? { readerReturn: returnReader } : { startup: true } });
+      await navigate(returnTarget ?? appLaunchPath, { replace: true, state: returnTarget ? { readerReturn: returnReader } : undefined });
     } else if (result.kind === "enter") {
       const target = returnTarget?.startsWith(`/choirs/${result.choir.id}/`) ? returnTarget : `/choirs/${result.choir.id}`;
       await navigate(target, { replace: Boolean(returnTarget), state: target === returnTarget ? { readerReturn: returnReader } : undefined });
