@@ -192,14 +192,20 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(language).toHaveAccessibleDescription("简体中文");
 
       for (const [label, path, heading] of [
-        ["使用手册", "/help", "第一次使用：准备一场排练"],
+        ["使用手册", "/help", "找到并打开乐谱"],
         ["问题反馈", "/diagnostics", "哪里不太顺利？"],
         ["隐私政策", "/privacy", "我们处理的信息"],
         ["服务条款", "/terms", "服务条款"],
       ]) {
         await settings.getByRole("link", { name: label, exact: true }).press("Enter");
         await expect(page).toHaveURL(app.origin + path);
-        await expect(page.getByRole("main").getByRole("heading", { name: heading, exact: true })).toBeVisible();
+        const main = page.getByRole("main");
+        await expect(main.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+        if (path === "/help") {
+          await main.getByRole("navigation", { name: "手册目录" }).getByRole("link", { name: "写一条笔记" }).press("Enter");
+          await expect(page).toHaveURL(app.origin + "/help#notes");
+          await expect(main.getByRole("heading", { name: "写一条笔记", exact: true })).toBeFocused();
+        }
         await page.goBack();
         await expect(trigger).toHaveAttribute("aria-current", "page");
       }
