@@ -131,9 +131,12 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light.png') });
   await dismiss.click();
   await expect(page.getByRole('button', { name: '最佳成绩' })).toBeFocused();
+  const viewport = run.locator('.challenge-notation');
+  const scoreHeight = (await viewport.boundingBox()).height;
   await tail.focus();
   await tail.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
+  assert.equal((await viewport.boundingBox()).height, scoreHeight);
   await expect.poll(solfege).toBe('Re');
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1)?.offset)).toBe(2);
   await page.getByRole('combobox', { name: '谱面范围' }).selectOption('full');
