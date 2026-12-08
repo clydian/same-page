@@ -234,6 +234,7 @@
     "configured": "Custom limits",
     "sandboxPlan": "{plan} (sandbox)",
     "storage": "Storage",
+    "breakdownUnavailable": "Storage breakdown is temporarily unavailable.",
     "scores": "Current scores",
     "members": "Members",
     "error": "Could not load usage.",

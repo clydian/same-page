@@ -101,6 +101,57 @@ it("enforces file count on uploads and restores, releases capacity once and reta
   expect(await env.DB.prepare("SELECT id FROM scores WHERE id = ?").bind(score).first()).toBeNull();
   expect((await env.DB.prepare("SELECT storage_used_bytes AS n FROM choirs WHERE id = ?").bind(drive).first())?.n).toBe(100);
 });
+
+it("reports reconciled file bytes through drive usage and withholds a mismatched breakdown", async () => {
+  const { cookie } = await identity();
+  const drive = await trial(cookie);
+  const score = await upload(drive, 1);
+  const trashed = await upload(drive, 2, 40);
+  expect((await call(`/choirs/${drive}/scores/${trashed.id}`, { method: "DELETE", headers: { cookie } })).status).toBe(204);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE choirs SET storage_used_bytes = storage_used_bytes + 30 WHERE id = ?").bind(drive),
+    env.DB.prepare(`INSERT INTO score_versions(id, choir_id, score_id, version_number, object_key, size_bytes, sha256, page_count)
+      VALUES ('pending-pdf', ?, ?, 2, 'pending.pdf', 30, 'fixture', 1)`).bind(drive, score.id),
+    env.DB.prepare(`INSERT INTO score_attachments(id, choir_id, score_id, kind, name, created_at, updated_at)
+      VALUES ('attachment', ?, ?, 'markdown', 'fixture.md', 1, 1)`).bind(drive, score.id),
+    env.DB.prepare(`INSERT INTO score_attachment_files(id, choir_id, attachment_id, object_key, size_bytes, content_type, created_at)
+      VALUES ('pending-md', ?, 'attachment', 'pending.md', 20, 'text/markdown', 1)`).bind(drive),
+    env.DB.prepare(`INSERT INTO sight_singing_score_snapshots(choir_id, id, object_key, name, size_bytes, content_type, created_at)
+      VALUES (?, 'snapshot', 'snapshot.xml', 'fixture', 50, 'application/xml', 1)`).bind(drive),
+    env.DB.prepare(`INSERT INTO drive_materials(choir_id, id, kind, name, position, object_key, size_bytes, ready, updated_at)
+      VALUES (?, 'pending-file', 'file', 'fixture', 0, 'material', 40, 0, 1)`).bind(drive),
+    env.DB.prepare(`INSERT INTO drive_materials(choir_id, id, kind, name, position, score_id, updated_at)
+      VALUES (?, 'reference', 'score', 'reference', 1, ?, 1)`).bind(drive, score.id),
+    env.DB.prepare("INSERT INTO score_object_deletions(id, object_key, platform_bytes) VALUES ('queued', 'queued', 70)"),
+  ]);
+  const usagePath = `/choirs/${drive}/usage`;
+  const expected = { usedBytes: 280, limitBytes: 52_428_800, storageBreakdown: { scoresBytes: 240, materialsBytes: 40 } };
+  expect(await (await call(usagePath, { headers: { cookie } })).json()).toMatchObject(expected);
+  expect(await (await call(usagePath + "?billing=plus-v1", { headers: { cookie } })).json()).toMatchObject(expected);
+
+  await env.DB.prepare("UPDATE choirs SET storage_used_bytes = storage_used_bytes + 1 WHERE id = ?").bind(drive).run();
+  expect(await (await call(usagePath, { headers: { cookie } })).json())
+    .toMatchObject({ usedBytes: 281, limitBytes: 52_428_800, storageBreakdown: null });
+});
+
+it("allows staged quota reductions while a drive remains above its lowered limit", async () => {
+  const { cookie } = await identity();
+  const drive = await trial(cookie);
+  const [largest, middle, smallest] = [await upload(drive, 1), await upload(drive, 2, 40), await upload(drive, 3, 20)];
+  await env.DB.prepare("UPDATE choirs SET storage_limit_bytes = 80 WHERE id = ?").bind(drive).run();
+  const usage = async () => (await call(`/choirs/${drive}/usage`, { headers: { cookie } })).json();
+  for (const [score, remaining] of [[smallest, 140], [middle, 100], [largest, 0]] as const) {
+    const path = `/choirs/${drive}/scores/${score.id}`;
+    expect((await call(path, { method: "DELETE", headers: { cookie } })).status).toBe(204);
+    expect((await call(`${path}/purge`, json(cookie, { confirm: true }))).status).toBe(204);
+    expect(await usage()).toMatchObject({ usedBytes: remaining, limitBytes: 80, storageBreakdown: { scoresBytes: remaining, materialsBytes: 0 } });
+    if (remaining > 80) await expect(upload(drive, 4, 1)).rejects.toThrow("Storage quota exceeded");
+  }
+  await upload(drive, 4, 80);
+  await expect(upload(drive, 5, 1)).rejects.toThrow("Storage quota exceeded");
+  expect(await usage()).toMatchObject({ usedBytes: 80, limitBytes: 80 });
+});
+
 it("enforces member restoration/transfer limits and owner-only purge", async () => {
   const a = await identity(); const b = await identity(); const c = await identity();
   const drive = await trial(a.cookie); await trial(b.cookie);

@@ -234,6 +234,7 @@
     "configured": "独立配置",
     "sandboxPlan": "{plan}（沙盒）",
     "storage": "存储空间",
+    "breakdownUnavailable": "暂时无法显示分类用量。",
     "scores": "当前乐谱",
     "members": "成员",
     "error": "暂时无法读取用量。",

@@ -234,6 +234,7 @@
     "configured": "個別設定",
     "sandboxPlan": "{plan}（サンドボックス）",
     "storage": "ストレージ",
+    "breakdownUnavailable": "ストレージの内訳を一時的に表示できません。",
     "scores": "現在の楽譜",
     "members": "メンバー",
     "error": "現在、使用状況が読み取れません。",

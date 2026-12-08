@@ -234,6 +234,7 @@
     "configured": "Limites personnalisées",
     "sandboxPlan": "{plan} (test)",
     "storage": "Stockage",
+    "breakdownUnavailable": "Le détail du stockage est temporairement indisponible.",
     "scores": "Partitions actuelles",
     "members": "Membres",
     "error": "L'utilisation ne peut pas être lue pour le moment.",

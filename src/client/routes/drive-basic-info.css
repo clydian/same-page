@@ -105,6 +105,24 @@
   background: var(--brand);
 }
 
+.drive-usage-breakdown {
+  display: grid;
+  gap: .25rem;
+  margin: .625rem 0 0;
+}
+
+.drive-usage-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 .75rem;
+}
+
+.drive-usage-breakdown dt { font-weight: 400; }
+.drive-usage-breakdown dd { margin: 0; font-size: .9375rem; }
+.drive-usage-breakdown-note { margin: .625rem 0 0; font-size: .875rem; font-weight: 400; color: var(--muted); }
+
 .drive-basic-info .drive-usage-note { margin-top: .75rem; }
 .drive-basic-info .drive-usage-note,
 .drive-info-removal > p { color: var(--muted); font-size: .9375rem; }

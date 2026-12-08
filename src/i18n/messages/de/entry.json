@@ -234,6 +234,7 @@
     "configured": "Individuelle Limits",
     "sandboxPlan": "{plan} (Sandbox)",
     "storage": "Speicher",
+    "breakdownUnavailable": "Die Speicheraufteilung ist vorübergehend nicht verfügbar.",
     "scores": "Aktuelle Partituren",
     "members": "Mitglieder",
     "error": "Die Nutzung kann derzeit nicht gelesen werden.",

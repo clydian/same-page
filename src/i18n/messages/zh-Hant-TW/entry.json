@@ -234,6 +234,7 @@
     "configured": "個別設定",
     "sandboxPlan": "{plan}（沙盒）",
     "storage": "儲存空間",
+    "breakdownUnavailable": "暫時無法顯示分類用量。",
     "scores": "目前樂譜",
     "members": "成員",
     "error": "暫時無法讀取用量。",
