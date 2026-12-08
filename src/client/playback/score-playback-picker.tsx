@@ -27,7 +27,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   const settled = identity.onlineState === 'authenticated' || identity.onlineState === 'signed-out';
   const current = identity.authenticatedSessionId === source.sessionId;
   const active = settled && current && availability === 'online';
-  const checking = availability === 'checking' || (availability === 'online' && !settled);
+  const offline = availability === 'offline' || (availability !== 'unavailable' && !settled && identity.onlineState !== 'checking');
+  const checking = !offline && (availability === 'checking' || (availability === 'online' && !settled));
   const owner = source.ownerKey.replace(/^experience:/, '');
   const [uploading, setUploading] = useState(false);
   const writable = active && canUpload && Boolean(identity.authenticatedUserId);
@@ -37,13 +38,13 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   // Retained PDFs have no current counters. Scope their directory to this
   // owner and use it only when cloud reads are unavailable.
   const retained = useLiveQuery(async () => {
-    if (availability !== 'offline' || score.attachmentCount !== undefined) return null;
+    if (!offline || score.attachmentCount !== undefined) return null;
     const workspace = await attachmentWorkspace(owner, choirId, score.id).catch(() => null);
     return workspace ? readAttachmentDirectory(workspace, score, true).catch(() => null) : null;
-  }, [availability, owner, choirId, score.id, score.updatedAt, score.attachmentCount]);
+  }, [offline, owner, choirId, score.id, score.updatedAt, score.attachmentCount]);
   const directoryStatus = metadata.statusFor(score.id);
   const loading = checking || (active && (metadata.pending || directoryStatus === 'loading') && !metadata.error);
-  const items = (loading || availability === 'unavailable' || (active && metadata.error) ? [] : (availability === 'offline' ? retained : null) ?? metadata.items)
+  const items = (loading || availability === 'unavailable' || (active && metadata.error) ? [] : (offline ? retained : null) ?? metadata.items)
     .filter(item => item.kind === 'musicxml' && !item.trashExpiresAt)
     .sort((left, right) => Number(right.source === 'generated') - Number(left.source === 'generated'));
   const empty = active && !loading && !metadata.error && directoryStatus === 'ready' && items.length === 0;
@@ -56,7 +57,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   return <LibraryTaskDialog title={t('practiceScores')} size="compact" onClose={onClose}>
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
-      {availability === 'offline' && <p role="status">{t('offlineAvailable')}</p>}
+      {offline && <p role="status">{t('offlineAvailable')}</p>}
       {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
       {active && metadata.error && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>

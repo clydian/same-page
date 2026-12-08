@@ -283,6 +283,7 @@ export class ReaderSession {
       rememberReaderScore(this.identity, lookup.score);
       this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, ...("layers" in lookup ? {
         cloudState: "active" as const,
+        accessDenied: false,
         canUploadAttachments: lookup.permissions?.capabilities.operations.operations.includes("uploadFiles") ?? false,
       } : {}), ...(this.pdfFailed ? {} : { error: null }) });
       if (this.state.document && this.opening.getSnapshot().phase === "score") this.loadingPhase("page");
@@ -307,7 +308,8 @@ export class ReaderSession {
         invalidateReaderDocument({ ...this.workspace, sourceKind: "cloud" });
         if (scoreConfirmedWhileSyncing) this.discardCloudDisplay();
       }
-      this.publish({ cloudState: lookup.state === "trashed" ? "trashed" : "unavailable", ...(lookup.state === "trashed" ? { capability: "trashed" as const } : {}) });
+      this.publish({ cloudState: lookup.state === "trashed" ? "trashed" : "unavailable", ...(!unavailable ? { accessDenied: lookup.state === "permission-denied" } : {}),
+        ...(lookup.state === "trashed" ? { capability: "trashed" as const } : {}) });
       if (this.localMatches()) void this.openOffline(this.state.offline!);
       this.publish({ capability: lookup.state === "trashed" ? "trashed" : this.state.offline ? this.state.capability : "failed" });
     }

@@ -1,10 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { ScoreSummary } from '../../shared/scores';
+import type { OnlineIdentityState } from '../auth/application-identity';
 import { diagnosticFetch } from '../diagnostics/diagnostics';
 import { ReaderPracticeLauncher } from './reader-practice-launcher';
 
-vi.mock('../auth/application-identity', () => ({ useApplicationIdentity: () => ({ onlineState: 'authenticated', authenticatedSessionId: 'session', authenticatedUserId: 'review' }) }));
+let onlineState: OnlineIdentityState;
+vi.mock('../auth/application-identity', () => ({ useApplicationIdentity: () => ({
+  onlineState, authenticatedSessionId: onlineState === 'authenticated' ? 'session' : null, authenticatedUserId: onlineState === 'authenticated' ? 'review' : null,
+}) }));
 vi.mock('../diagnostics/diagnostics', () => ({ diagnosticFetch: vi.fn() }));
 const fetchMock = vi.mocked(diagnosticFetch);
 const score: ScoreSummary = { id: 'score', choirId: 'drive', fileName: '排练.pdf', updatedAt: 1, attachmentCount: 2, musicXmlCount: 1, currentVersion: { id: 'version', versionNumber: 1, sizeBytes: 100, sha256: 'a'.repeat(64), etag: 'v', pageCount: 1, createdAt: 1 } };
@@ -12,7 +16,7 @@ const source = { score, choirId: 'drive', ownerKey: 'user:review', sessionId: 's
 const audio = { id: 'audio', scoreId: score.id, name: '排练.wav', kind: 'audio', source: 'user', url: null, sizeBytes: 10, revision: 1, updatedAt: 1, trashExpiresAt: null };
 const props = { source, availability: 'online' as const, canUpload: false, onOpenChange: vi.fn(), onChanged: vi.fn() };
 const empty = '暂无手动上传或自动生成的可播放版本。';
-beforeEach(() => fetchMock.mockReset());
+beforeEach(() => { fetchMock.mockReset(); onlineState = 'authenticated'; });
 
 it('keeps the reader entry visible and loads the directory only when opened', async () => {
   let resolve!: (response: Response) => void;
@@ -49,6 +53,15 @@ it('keeps a single playable file in the list after retrying a directory error', 
   expect(await screen.findByRole('button', { name: '练习.xml' })).toBeVisible();
 });
 
+it('shows offline availability when the session service is unreachable on an online device', () => {
+  onlineState = 'unreachable';
+  render(<ReaderPracticeLauncher {...props} open />);
+  expect(screen.getByText('已完成离线准备的练习谱可直接打开。')).toBeVisible();
+  expect(screen.queryByText('正在读取练习谱…')).toBeNull();
+  expect(screen.queryByText(empty)).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it('restores practice choices for a retained PDF with no attachment counters after an offline refresh', async () => {
   const { localDatabase } = await import('../platform/local-database');
   const { activateAuthenticatedLocalOwner, createLocalWorkspace } = await import('../platform/local-workspace');
@@ -59,11 +72,15 @@ it('restores practice choices for a retained PDF with no attachment counters aft
   const xml = { ...audio, id: 'xml', name: '练习.xml', kind: 'musicxml' as const, source: 'user' as const };
   await (await captureAttachmentDirectoryWrite(createLocalWorkspace(owner, 'drive', 'score')))(score, [xml], new AbortController().signal);
   const retained = { ...score, updatedAt: 999, attachmentCount: undefined, musicXmlCount: undefined };
-  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: retained }} availability="offline" open />);
+  const retainedSource = { ...source, score: retained };
+  const { rerender } = render(<ReaderPracticeLauncher {...props} source={retainedSource} availability="offline" open />);
   const button = await screen.findByRole('button', { name: '练习.xml' });
   expect(button).toBeEnabled();
   fireEvent.click(button);
   expect(playbackStore.getSnapshot()?.attachment.id).toBe('xml');
   expect(fetchMock).not.toHaveBeenCalled();
   stopPlayback();
+  rerender(<ReaderPracticeLauncher {...props} source={retainedSource} availability="unavailable" open />);
+  expect(screen.queryByRole('button', { name: '练习.xml' })).toBeNull();
+  expect(screen.getByText('暂时无法读取练习谱。')).toBeVisible();
 });

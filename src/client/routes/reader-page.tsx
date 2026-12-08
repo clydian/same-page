@@ -621,7 +621,7 @@ function ReaderPageContent() {
       {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && <Suspense fallback={null}>
         <ReaderPracticeLauncher key={`${workspace.scopeKey}:${identity.authenticatedSessionId}`}
           source={{ score, choirId, ownerKey: workspace.ownerKey, sessionId: identity.authenticatedSessionId, experience: workspace.ownerKey.startsWith("experience:") }}
-          availability={cloudState === "trashed" ? "unavailable" : !online ? "offline" : cloudState === "checking" ? "checking" :
+          availability={cloudState === "trashed" || reader.snapshot.accessDenied ? "unavailable" : !online ? "offline" : cloudState === "checking" ? "checking" :
             cloudState === "active" ? "online" : loadedOffline ? "offline" : "unavailable"}
           canUpload={reader.snapshot.canUploadAttachments === true && !guestExperience}
           open={playbackEntryOpen} onOpenChange={setPlaybackEntryOpen}
