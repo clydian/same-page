@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { publishedQuestionSchema, SIGHT_SINGING_SCORE_MAX_BYTES, type PublishedQuestion } from '../../shared/sight-singing';
+import { publishedQuestionSchema, SIGHT_SINGING_SCORE_MAX_BYTES, type PracticeQuestionType, type PublishedQuestion } from '../../shared/sight-singing';
 import { readAvailableOfflineSession } from '../auth/offline-session';
 import { captureOfflineFileFence } from '../offline/local-files';
 import { readOfflineFileBytes, sha256Hex } from '../offline/offline-score-verification';
@@ -9,8 +9,11 @@ import { publishedQuestionFilePrefix, publishedQuestionFiles, publishedQuestionS
 
 export type PublishedQuestionScope = { userId: string; choirId: string; sessionId: string };
 const prefix = (scope: PublishedQuestionScope) => publishedQuestionFilePrefix(authenticatedLocalOwnerKey(scope.userId), scope.choirId);
-const catalogKey = (scope: PublishedQuestionScope) => prefix(scope) + '"catalog"]';
+// Keep the deployed sight-singing keys. Question IDs are unique within a drive.
+const catalogKey = (scope: PublishedQuestionScope, type: PracticeQuestionType) => prefix(scope) + (type === 'rhythm' ? '"rhythm-catalog"]' : '"catalog"]');
 const copyKey = (scope: PublishedQuestionScope, { id, version }: Pick<PublishedQuestion, 'id' | 'version'>) => prefix(scope) + `${JSON.stringify(id)},${version}]`;
+const questionType = (question: PublishedQuestion) => question.exerciseType ?? 'sight-singing';
+const driveKey = (scope: PublishedQuestionScope) => JSON.stringify([authenticatedLocalOwnerKey(scope.userId), scope.choirId]);
 
 type Catalog = { sessionId: string; expiresAt: number; checkedAt: number; versions: Record<string, number> };
 type Copy = { sessionId: string; question: PublishedQuestion; sha256: string; savedAt: number };
@@ -27,8 +30,8 @@ function decodeCopy(row: SystemRecord | undefined, scope: PublishedQuestionScope
   } catch { return null; }
 }
 
-function readCatalog(scope: PublishedQuestionScope) {
-  return localDatabase.system.get(catalogKey(scope)).then((row): Catalog | null => {
+function readCatalog(scope: PublishedQuestionScope, type: PracticeQuestionType) {
+  return localDatabase.system.get(catalogKey(scope, type)).then((row): Catalog | null => {
     try { return row ? JSON.parse(row.value) : null; }
     catch { return null; }
   });
@@ -42,65 +45,78 @@ function currentSession(scope: PublishedQuestionScope) {
   return readAvailableOfflineSession(scope.userId).then(session => session?.sessionId === scope.sessionId ? session : null);
 }
 
-function currentCatalog(scope: PublishedQuestionScope) {
-  return Dexie.Promise.all([currentSession(scope), readCatalog(scope)]).then(([session, catalog]) =>
+function currentCatalog(scope: PublishedQuestionScope, type: PracticeQuestionType) {
+  return Dexie.Promise.all([currentSession(scope), readCatalog(scope, type)]).then(([session, catalog]) =>
     session && catalog?.sessionId === session.sessionId && Math.min(session.expiresAt, catalog.expiresAt) > Date.now()
       ? { ...catalog, expiresAt: Math.min(session.expiresAt, catalog.expiresAt) } : null);
 }
 
-export async function capturePublishedCatalog(scope: PublishedQuestionScope, signal: AbortSignal) {
+export async function capturePublishedCatalog(scope: PublishedQuestionScope, type: PracticeQuestionType, signal: AbortSignal) {
   const checkedAt = Date.now();
   const workspace = await captureWorkspace(scope);
   return (questions: PublishedQuestion[]) => withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
     signal.throwIfAborted();
     const session = await currentSession(scope);
     if (!session) return;
-    const previous = await readCatalog(scope);
+    const previous = await readCatalog(scope, type);
     if (previous?.sessionId === scope.sessionId && previous.checkedAt > checkedAt) return;
     const versions = Object.fromEntries(questions.map(question => [question.id, question.version]));
     const catalog: Catalog = { sessionId: scope.sessionId, expiresAt: session.expiresAt, checkedAt, versions };
-    await localDatabase.system.put({ key: catalogKey(scope), value: JSON.stringify(catalog) });
+    await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify(catalog) });
     const obsolete = await publishedQuestionFiles(workspace.ownerKey, scope.choirId).filter(row => {
-      if (row.key === catalogKey(scope)) return false;
+      if (!row.blob) return false;
       const copy = decodeCopy(row, scope);
-      return !copy || versions[copy.question.id] !== copy.question.version;
+      return !copy || questionType(copy.question) === type && versions[copy.question.id] !== copy.question.version;
     }).primaryKeys();
     await localDatabase.system.bulkDelete(obsolete);
     signal.throwIfAborted();
   });
 }
 
+export async function forgetPublishedQuestionAccess(scope: PublishedQuestionScope, signal: AbortSignal) {
+  const forget = async (type: PracticeQuestionType) => (await capturePublishedCatalog(scope, type, signal))([]);
+  // Both catalogs share the same membership gate. An empty list only replaces its own catalog.
+  await Promise.all([forget('sight-singing'), forget('rhythm')]);
+}
+
 // A confirmed write invalidates the exact old tuple even if the subsequent
 // background list request cannot reach the server.
-export async function recordPublishedQuestionChange(scope: PublishedQuestionScope, id: string, question: PublishedQuestion | null, signal: AbortSignal) {
+export async function recordPublishedQuestionChange(scope: PublishedQuestionScope, type: PracticeQuestionType, id: string, question: PublishedQuestion | null, signal: AbortSignal) {
   const checkedAt = Date.now();
   const workspace = await captureWorkspace(scope);
   await withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
     signal.throwIfAborted();
-    const catalog = await currentCatalog(scope);
+    const catalog = await currentCatalog(scope, type);
     if (!catalog || catalog.checkedAt > checkedAt) return;
     if (!question || catalog.versions[id] !== question.version) await publishedQuestionFiles(workspace.ownerKey, scope.choirId, id).delete();
     if (question) catalog.versions[id] = question.version;
     else delete catalog.versions[id];
-    await localDatabase.system.put({ key: catalogKey(scope), value: JSON.stringify({ ...catalog, checkedAt }) });
+    await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify({ ...catalog, checkedAt }) });
     signal.throwIfAborted();
   });
 }
 
-export function readPublishedQuestionCopies(scope: PublishedQuestionScope) {
+function hasDriveMembership(scope: PublishedQuestionScope) {
+  return localDatabase.driveDirectories.get(driveKey(scope)).then(drive =>
+    Boolean(drive?.membership && !drive.accessRevoked && !drive.choir.isPreviewEntry));
+}
+
+export function readPublishedQuestionCopies(scope: PublishedQuestionScope, type?: PracticeQuestionType) {
   const owner = authenticatedLocalOwnerKey(scope.userId);
   // Schedule the IndexedDB reads together so the transaction stays alive
   // inside Dexie's live query on browsers with native async/await.
   return localDatabase.transaction('r', [localDatabase.system, localDatabase.driveDirectories], () =>
     Dexie.Promise.all([
-      localDatabase.system.get(ACTIVE_LOCAL_OWNER_KEY), currentCatalog(scope),
-      localDatabase.driveDirectories.get(JSON.stringify([owner, scope.choirId])),
+      localDatabase.system.get(ACTIVE_LOCAL_OWNER_KEY), hasDriveMembership(scope),
+      type === 'rhythm' ? null : currentCatalog(scope, 'sight-singing'),
+      type === 'sight-singing' ? null : currentCatalog(scope, 'rhythm'),
       publishedQuestionFiles(owner, scope.choirId).toArray(),
-    ]).then(([active, catalog, drive, rows]) => {
-      if (active?.value !== owner || !catalog || !drive?.membership || drive.accessRevoked || drive.choir.isPreviewEntry) return null;
+    ]).then(([active, member, singing, rhythm, rows]) => {
+      if (active?.value !== owner || !member || (!singing && !rhythm)) return null;
+      const catalogs = { 'sight-singing': singing, rhythm };
       const copies = rows.map(row => decodeCopy(row, scope)).filter(copy => copy !== null)
-        .filter(copy => catalog.versions[copy.question.id] === copy.question.version);
-      return { expiresAt: catalog.expiresAt, copies };
+        .filter(copy => catalogs[questionType(copy.question)]?.versions[copy.question.id] === copy.question.version);
+      return { expiresAt: Math.min(singing?.expiresAt ?? Infinity, rhythm?.expiresAt ?? Infinity), copies };
     }));
 }
 
@@ -110,24 +126,25 @@ export async function capturePublishedQuestionCopy(scope: PublishedQuestionScope
   const key = copyKey(scope, question);
   const hasAccess = async () => {
     signal.throwIfAborted();
-    return (await currentCatalog(scope))?.versions[question.id] === question.version &&
+    return await hasDriveMembership(scope) &&
+      (await currentCatalog(scope, questionType(question)))?.versions[question.id] === question.version &&
       fence === await captureOfflineFileFence(workspace);
   };
   return {
     async read() {
-      const copy = await withLocalWorkspaceTransaction(workspace, 'r', [], async () =>
+      const copy = await withLocalWorkspaceTransaction(workspace, 'r', [localDatabase.driveDirectories], async () =>
         await hasAccess() ? decodeCopy(await localDatabase.system.get(key), scope) : null);
       if (!copy) return null;
       const bytes = await readOfflineFileBytes(copy.blob);
       if (await sha256Hex(bytes) !== copy.sha256) return null;
-      return await withLocalWorkspaceTransaction(workspace, 'r', [], async () =>
+      return await withLocalWorkspaceTransaction(workspace, 'r', [localDatabase.driveDirectories], async () =>
         await hasAccess() && Boolean(await localDatabase.system.get(key)) ? new Uint8Array(bytes) : null);
     },
     async save(bytes: Uint8Array<ArrayBuffer>, task: AbortSignal) {
       task.throwIfAborted();
       const blob = new Blob([bytes]);
       const value = JSON.stringify({ sessionId: scope.sessionId, question: { ...question, canEdit: false }, sha256: await sha256Hex(await blob.arrayBuffer()), savedAt: Date.now() } satisfies Copy);
-      await withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
+      await withLocalWorkspaceTransaction(workspace, 'rw', [localDatabase.driveDirectories], async () => {
         task.throwIfAborted();
         if (!await hasAccess()) return;
         await localDatabase.system.put({ key, value, blob });

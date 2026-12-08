@@ -8,7 +8,7 @@ import { localDatabase } from '../platform/local-database';
 import { activateAuthenticatedLocalOwner, createLocalWorkspace } from '../platform/local-workspace';
 import { publishedQuestionFiles, publishedQuestionStorageId } from '../platform/published-question-files';
 import { rememberDriveAccessRevoked, rememberLocalDriveDirectory } from '../score-library/local-drive-directory';
-import { capturePublishedCatalog, capturePublishedQuestionCopy, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
+import { capturePublishedCatalog, capturePublishedQuestionCopy, forgetPublishedQuestionAccess, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
 
 const scope = { userId: 'singer', sessionId: 'session', choirId: 'drive' };
 const score: PublishedQuestion = { id: 'd6cd0fb9-ea47-48fe-8ef3-86ac8993b1c3', title: 'Synthesized', first: 0, last: 0,
@@ -31,7 +31,7 @@ beforeEach(async () => {
   await localDatabase.system.clear();
   await setupDrive();
   await storeOfflineSession({ userId: scope.userId, sessionId: scope.sessionId, expiresAt: expiresAt() });
-  await (await capturePublishedCatalog(scope, signal()))([score]);
+  await (await capturePublishedCatalog(scope, 'sight-singing', signal()))([score]);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,7 +54,7 @@ it('invalidates obsolete copies and fences a pending save after replacement, del
   const copy = await capturePublishedQuestionCopy(scope, score, signal());
   await copy.save(bytes, signal());
   const version2 = { ...score, version: 2 };
-  await (await capturePublishedCatalog(scope, signal()))([version2]);
+  await (await capturePublishedCatalog(scope, 'sight-singing', signal()))([version2]);
   await copy.save(bytes, signal());
   expect(await copy.read()).toBeNull();
   expect((await readPublishedQuestionCopies(scope))?.copies).toEqual([]);
@@ -68,9 +68,36 @@ it('invalidates obsolete copies and fences a pending save after replacement, del
   await newOpen.save(bytes, signal());
   expect(await newOpen.read()).toEqual(bytes);
 
-  await recordPublishedQuestionChange(scope, score.id, null, signal());
+  await recordPublishedQuestionChange(scope, 'sight-singing', score.id, null, signal());
   await newOpen.save(bytes, signal());
   expect(await newOpen.read()).toBeNull();
+});
+
+it('keeps separate exercise catalogs while sharing the copy store', async () => {
+  const rhythm = { ...score, id: '2b79e80e-99d7-4744-92a1-252011ee3c2c', exerciseType: 'rhythm' } as const;
+  const singingCopy = await capturePublishedQuestionCopy(scope, score, signal());
+  await singingCopy.save(bytes, signal());
+  await (await capturePublishedCatalog(scope, 'rhythm', signal()))([rhythm]);
+  const rhythmCopy = await capturePublishedQuestionCopy(scope, rhythm, signal());
+  await rhythmCopy.save(bytes, signal());
+
+  const list = async (type?: 'sight-singing' | 'rhythm') =>
+    (await readPublishedQuestionCopies(scope, type))?.copies.map(copy => copy.question.id);
+  expect(await list('sight-singing')).toEqual([score.id]);
+  expect(await list('rhythm')).toEqual([rhythm.id]);
+  expect(await list()).toHaveLength(2);
+
+  await (await capturePublishedCatalog(scope, 'rhythm', signal()))([{ ...rhythm, version: 2 }]);
+  await rhythmCopy.save(bytes, signal());
+  expect(await rhythmCopy.read()).toBeNull();
+  expect(await singingCopy.read()).toEqual(bytes);
+  expect(await list()).toEqual([score.id]);
+
+  const nextRhythm = await capturePublishedQuestionCopy(scope, { ...rhythm, version: 2 }, signal());
+  await nextRhythm.save(bytes, signal());
+  await forgetPublishedQuestionAccess(scope, signal());
+  await nextRhythm.save(bytes, signal());
+  expect(await list()).toEqual([]);
 });
 
 it('drops protected copies after denial and rejects storage reads across expiry, logout and user changes', async () => {
@@ -86,7 +113,7 @@ it('drops protected copies after denial and rejects storage reads across expiry,
   expect(await readPublishedQuestionCopies(scope)).toBeNull();
 
   await setupDrive();
-  await (await capturePublishedCatalog(scope, signal()))([score]);
+  await (await capturePublishedCatalog(scope, 'sight-singing', signal()))([score]);
   await copy.save(bytes, signal());
   await beginLogout(scope.userId, scope.sessionId);
   expect(await readPublishedQuestionCopies(scope)).toBeNull();
@@ -109,7 +136,7 @@ it('discards copies on a replacement session and when another user signs in', as
   expect(await copy.read()).toBeNull();
   expect(await publishedQuestionFiles('user:singer').count()).toBe(0);
 
-  await (await capturePublishedCatalog(nextScope, signal()))([score]);
+  await (await capturePublishedCatalog(nextScope, 'sight-singing', signal()))([score]);
   const nextCopy = await capturePublishedQuestionCopy(nextScope, score, signal());
   await nextCopy.save(bytes, signal());
   expect(await nextCopy.read()).toEqual(bytes);

@@ -109,8 +109,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       }
       if (source.kind === 'cloud') {
         const { question, scope } = source;
-        const cache = question.exerciseType === 'rhythm' ? null
-          : await capturePublishedQuestionCopy(scope, question, lifetime.signal).catch(() => null);
+        const cache = await capturePublishedQuestionCopy(scope, question, lifetime.signal).catch(() => null);
         const bytes = await cache?.read().catch(() => null);
         signal.throwIfAborted();
         if (bytes && (cloudAvailable() || await offlinePlayerAssetsReady())) return { bytes, name: question.snapshot.name };
@@ -118,7 +117,6 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
         const reportDownload = (percent?: number) => {
           if (!signal.aborted) setState({ key, attempt, phase: 'download', percent });
         };
-        reportDownload();
         const { response, body } = await diagnosticRead(`${publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`,
           { signal, headers: { 'x-same-page-owner-user-id': scope.userId } }, async (response, readSignal) => {
             const length = Number(response.headers.get('Content-Length'));
@@ -130,7 +128,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
             try {
               return await readBody(response, readSignal, undefined, loaded => {
                 if (loaded > SIGHT_SINGING_SCORE_MAX_BYTES) throw new Error('question_source_too_large');
-                const percent = known && loaded <= length ? Math.floor(loaded / length * 100) : undefined;
+                const percent = known && loaded > 0 && loaded <= length ? Math.floor(loaded / length * 100) : undefined;
                 if (percent === lastPercent) return;
                 lastPercent = percent;
                 reportDownload(percent);
