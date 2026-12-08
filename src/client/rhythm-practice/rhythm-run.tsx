@@ -1,5 +1,5 @@
 import { Drum, Play, Square, Timer, UsersRound } from 'lucide-react';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { useMessages } from '../../i18n';
 import { rhythmLatencyLimit, type RhythmResultSubmission } from '../../shared/rhythm-results';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
@@ -7,7 +7,7 @@ import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { ChallengeNotation } from '../sight-singing/challenge-notation';
 import { LatencyStepper, type PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
-import { usePracticeResult, usePracticeSubmission, type PracticeResultHandle } from '../playback/use-practice-result';
+import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
@@ -47,12 +47,18 @@ function scoreAtShift(take: Take, shift: number) {
   return shift === 0 ? take.original : scoreRhythm(take.targets, take.taps, take.timing, delay);
 }
 
+function autoAlignTake(take: Take): Take {
+  const result = alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
+  if (result.kind !== 'aligned') return { ...take, delayMode: 'auto', aligned: undefined };
+  return { ...take, delayMode: 'auto', aligned: result, appliedShift: take.delay - result.delay };
+}
+
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
-  questionVersion, onResult, board, onAudioBusy, mix, ref }: {
+  questionVersion, onResult, board, onAudioBusy, mix }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
-  board?: PracticeBoard; mix: RhythmReviewMix; ref: Ref<PracticeResultHandle>;
+  board?: PracticeBoard; mix: RhythmReviewMix;
   onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
@@ -79,8 +85,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const submission: RhythmResultSubmission | undefined = take && takeScore && takeScore.points > 0 ? {
     ...take.setup, score: takeScore.points, delay: take.delay - take.appliedShift, rhythmBadge: rhythmBadgeForScore(takeScore),
   } : undefined;
-  const { finish, status: submissionStatus } = usePracticeSubmission(submission, onResult);
-  useImperativeHandle(ref, () => ({ finish }));
+  const { confirm, status: submissionStatus } = usePracticeSubmission(submission, onResult);
   const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
@@ -198,14 +203,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           if (time >= captureEnd(timing) + .05) {
             stop();
             const original = scoreRhythm(run.targets, run.taps, timing, startDelay);
-            const candidate = delayMode === 'auto' ? alignRhythmTake(run.targets, run.taps, timing, startDelay, original) : undefined;
-            const aligned = candidate?.kind === 'aligned' ? candidate : undefined;
-            setTake({
-              targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned, delayMode,
-              appliedShift: aligned ? startDelay - aligned.delay : 0,
+            const completed: Take = {
+              targets: run.targets, taps: run.taps, timing, delay: startDelay, original, delayMode, appliedShift: 0,
               setup: { id: crypto.randomUUID(), version: questionVersion, voiceId: voice.id, voiceName: selected.label.trim().slice(0, 240),
                 speed: nextSpeed, metronome, backing: playingBacking },
-            });
+            };
+            setTake(delayMode === 'auto' ? autoAlignTake(completed) : completed);
             setView({ ...ready, phase: 'review' });
             result.complete();
             return;
@@ -233,7 +236,6 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const position = phase === 'review' ? Math.max(0, (replayTime ?? selectedPoint?.time ?? 0) * displayedSpeed) : elapsed;
   const measure = timeline.measures.find(item => inspecting ? item.visit === selectedPoint.visit : position < item.end) ?? timeline.measures.at(-1)!;
   const retry = () => {
-    finish();
     stopReplay(true);
     setTake(undefined);
     setManualShift(undefined);
@@ -345,7 +347,8 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         detail: t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }),
         badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus }}
       delay={take && selectedPoint && result.sheet ? {
-        mode: take.delayMode, onMode: delayMode => setTake({ ...take, delayMode }),
+        mode: take.delayMode, onMode: delayMode => setTake(current => current &&
+          (delayMode === 'auto' ? autoAlignTake(current) : { ...current, delayMode })),
         autoShift: take.aligned && take.appliedShift === defaultShift ? defaultShift : undefined,
         onAdjust: () => {
           setReviewPick(previous => previous?.key === selectedPoint.key ? previous : { key: selectedPoint.key, revision: 0 });
@@ -353,7 +356,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         },
       } : undefined}
       onDismiss={settle} onAcknowledge={() => {
-        if (result.sheet && board && navigator.onLine) finish();
+        if (result.sheet && board && navigator.onLine) confirm();
         settle();
       }} />
   </section>;

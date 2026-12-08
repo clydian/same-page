@@ -410,9 +410,28 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   await expect(resultSheet.locator('.practice-result-detail')).toHaveText('3 of 5 on time');
   const score = Number.parseFloat(await heading.locator('strong').textContent());
   await expect(resultSheet.locator('li[data-own=true]')).toContainText(score.toFixed(2));
-  await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
+  const endpoint = `${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results`;
+  const release = Promise.withResolvers();
+  let publications = 0;
+  await page.route(endpoint, async route => {
+    if (route.request().method() === 'POST') {
+      publications++;
+      await release.promise;
+    }
+    await route.continue();
+  });
+  try {
+    const posting = page.waitForRequest(request => request.url() === endpoint && request.method() === 'POST');
+    await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
+    await posting;
+    await page.getByRole('button', { name: 'Back to questions', exact: true }).click();
+    await expect(run).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
   const published = await submitted;
   assert.equal(published.status(), 204);
+  assert.equal(publications, 1);
   const result = published.request().postDataJSON();
   assert.equal(result.score, score);
   assert.equal(result.delay, -10);

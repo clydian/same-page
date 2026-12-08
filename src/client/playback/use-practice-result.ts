@@ -1,13 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
 
-export type PracticeResultHandle = { finish: () => void };
-
 export function usePracticeSubmission<T extends { id: string }>(attempt: T | undefined,
   submit: (attempt: T) => Promise<PracticeResultSaveStatus | undefined>) {
   const submitted = useRef<string>(null);
   const [submission, setSubmission] = useState<{ id: string; status: 'saving' | PracticeResultSaveStatus }>();
-  const finish = () => {
+  const confirm = () => {
     if (!attempt || submitted.current === attempt.id) return;
     const { id } = attempt;
     submitted.current = id;
@@ -16,7 +14,7 @@ export function usePracticeSubmission<T extends { id: string }>(attempt: T | und
       setSubmission(current => current?.id === id ? { id, status: status ?? 'unconfirmed' } : current);
     });
   };
-  return { finish, status: attempt && submission?.id === attempt.id ? submission.status : undefined };
+  return { confirm, status: attempt && submission?.id === attempt.id ? submission.status : undefined };
 }
 
 export function usePracticeResult(panelOpen: boolean) {

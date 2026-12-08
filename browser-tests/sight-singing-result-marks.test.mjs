@@ -287,4 +287,18 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(results.locator('.practice-result-ranking')).toHaveCount(0);
   await dismiss.click();
   await expect(run.locator('.challenge-staff-trace-curve')).toHaveCount(0);
+
+  await retry.click();
+  await startCapture();
+  await page.evaluate(() => window.sendTakeThrough(0, true));
+  await expect(grade).toHaveText(/88\.89/);
+  await expect(results.locator('.practice-result-ranking')).toBeVisible();
+  await results.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(results).toHaveCount(0);
+  await Promise.all([
+    assert.rejects(page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/results'),
+      { timeout: 2000 }), { name: 'TimeoutError' }),
+    page.getByRole('button', { name: '返回题目列表', exact: true }).click(),
+  ]);
+  await expect(run).toHaveCount(0);
 });

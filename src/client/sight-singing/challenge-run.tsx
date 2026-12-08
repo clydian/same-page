@@ -1,12 +1,12 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import type { PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
-import { usePracticeResult, usePracticeSubmission, type PracticeResultHandle } from '../playback/use-practice-result';
+import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, playAnswerClip, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
@@ -45,13 +45,13 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
     latency: number; review: ReturnType<typeof reviewSingingPart>; delayMode: PracticeDelayMode; autoDelay?: number; sampleStep?: number };
 
 export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen, ref }: {
+  mix, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; panelOpen: boolean;
   onScored: (take: SightSingingResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
-  board?: PracticeBoard; ref: Ref<PracticeResultHandle>;
+  board?: PracticeBoard;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -211,8 +211,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     return { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
       version: questionVersion, voiceId: voice.id, voiceName };
   }, [take, assessableNotes, questionVersion, selected.label, speed, t]);
-  const { finish, status: submissionStatus } = usePracticeSubmission(attempt, onScored);
-  useImperativeHandle(ref, () => ({ finish }));
+  const { confirm, status: submissionStatus } = usePracticeSubmission(attempt, onScored);
 
   const toggleTonic = () => {
     if (tonicPreview.current) {
@@ -542,7 +541,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
             else if (answer.status === 'failed') retryAnswer();
             else if (playing) stopReplay();
             else playRecording();
-          }} onRetry={() => { finish(); reset(); }} doneDisabled={measuring}
+          }} onRetry={reset} doneDisabled={measuring}
           onDone={adjusting ? () => {
             stopReplay();
             stopAnswer();
@@ -570,7 +569,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         },
       } : undefined}
       onDismiss={settle} onAcknowledge={() => {
-        if (result.sheet && board && navigator.onLine) finish();
+        if (result.sheet && board && navigator.onLine) confirm();
         settle();
       }} />
   </div>;
