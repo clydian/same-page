@@ -317,24 +317,31 @@
     "reload": "Recharger la page"
   },
   "help": {
-    "lead": "Choisissez une tâche et suivez les étapes, de la recherche d’une partition à la répétition hors ligne.",
+    "lead": "Choisissez un sujet et essayez-le sur l’une de vos partitions.",
     "contents": "Sommaire du guide",
     "more": "Autorisations, comptes et dépannage",
-    "read": {
-      "title": "Trouver et ouvrir une partition",
-      "alt": "Le nom du disque et la recherche se trouvent au-dessus de la liste. Une fois la partition ouverte, touchez le centre de la page.",
-      "drive": "Ouvrez le lien d’invitation et suivez les instructions pour rejoindre le disque. Pour changer de disque, touchez son nom en haut de l’écran.",
-      "search": "Saisissez une partie du nom du fichier dans « {search} », puis ouvrez la partition trouvée.",
-      "reveal": "Touchez le centre de la partition pour afficher les outils. Au clavier, placez le focus sur « {tools} », puis appuyez sur Entrée ou Espace.",
-      "layout": "Touchez un bord ou balayez horizontalement pour tourner les pages. Pour défiler verticalement, changez la disposition dans « {more} → {layout} »."
+    "layers": {
+      "title": "Calques de notes et partage",
+      "alt": "Le bouton des calques ouvre le panneau d’affichage. En mode édition, choisissez le calque d’écriture en bas. Un interrupteur permet de partager un calque personnel.",
+      "display": "Touchez le centre de la partition pour afficher les outils. Ouvrez « {layers} » en haut à droite et cochez les calques à afficher.",
+      "edit": "Touchez le crayon pour modifier la partition. Touchez le nom du calque actif en bas et choisissez où écrire, par exemple « {layer} ».",
+      "share": "Touchez « {done} » pour revenir à la lecture. Activez le partage dans « {layers} → {manage} ». Les autres membres peuvent choisir le calque dans « {shared} » pour le lire.",
+      "visibility": "Les calques personnels sont privés par défaut. Vous seul pouvez modifier le vôtre après l’avoir partagé. Pour écrire dans un calque partagé, il faut le droit de le modifier."
     },
     "notes": {
-      "title": "Écrire une note",
-      "alt": "Le crayon se trouve en haut à droite. En mode édition, choisissez un calque personnel en bas et terminez en haut à droite.",
-      "edit": "Touchez le centre de la partition pour afficher les outils, puis le crayon en haut à droite.",
-      "mark": "Touchez le nom du calque actif en bas, choisissez « {layer} » et marquez la partition.",
-      "finish": "Touchez « {done} » en haut à droite. Vérifiez l’envoi dans « {more} → {sync} ».",
-      "visibility": "Choisissez les calques visibles dans « {layers} ». Les calques personnels sont privés par défaut. La modification d’un calque partagé exige une autorisation."
+      "title": "Ajuster les notes avec l’outil de sélection",
+      "alt": "La flèche en bas sert à sélectionner. Partez d’une zone vide et entourez plusieurs notes de texte. En relâchant, vous verrez la poignée de déplacement et les réglages du texte.",
+      "select": "Touchez le crayon puis « {select} » en bas. Touchez une note pour la sélectionner, puis faites-la glisser ou modifiez son style dans la barre de propriétés.",
+      "group": "Partez d’une zone vide et entourez plusieurs notes. Faites glisser la poignée à côté de la sélection pour déplacer le groupe.",
+      "textGroup": "Si la sélection contient uniquement du texte, vous pouvez unifier sa taille ou utiliser « {align} » pour aligner les notes.",
+      "scope": "La sélection s’applique aux notes de la page et du calque en cours d’édition."
+    },
+    "toolbar": {
+      "title": "Barres d’outils de lecture et d’annotation",
+      "read": "Touchez le centre de la partition pour afficher les outils. Sous « {more} → {layout} », réglez la disposition et le zoom. Au clavier, placez le focus sur « {tools} », puis appuyez sur Entrée ou Espace.",
+      "write": "Utilisez « {pen} » pour écrire à la main, « {highlight} » pour mettre en évidence et « {text} » pour ajouter une indication. « {shapes} » contient des signes de respiration, des flèches et des crescendos.",
+      "change": "Sélectionnez une note de texte, puis touchez « {edit} ». Pour utiliser « {move} », connectez-vous à Internet et assurez-vous de pouvoir modifier les deux calques.",
+      "correct": "Effacez les traits avec « {eraser} » ou parcourez vos modifications avec « {undo} » et « {redo} ». Touchez « {done} » en haut à droite pour revenir à la lecture."
     },
     "offline": {
       "title": "Préparer une répétition hors ligne",
@@ -360,8 +367,7 @@
       "retention": "Consulter les règles de conservation des données"
     },
     "sharing": {
-      "title": "Partager ou restaurer un calque personnel",
-      "share": "Activez le partage dans « {layers} → {manage} ». Les autres membres peuvent choisir ce calque dans « {shared} » pour le lire. Vous seul pouvez le modifier.",
+      "title": "Restaurer un calque personnel supprimé",
       "restore": "Restaurez un calque dans les 30 jours sous « {manage} → {deleted} ». Réactivez le partage si nécessaire."
     },
     "files": {

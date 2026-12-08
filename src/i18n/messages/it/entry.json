@@ -317,24 +317,31 @@
     "reload": "Ricarica la pagina"
   },
   "help": {
-    "lead": "Scegli un’attività e segui i passaggi, dalla ricerca di uno spartito alle prove offline.",
+    "lead": "Scegli un argomento e provalo su un tuo spartito.",
     "contents": "Indice del manuale",
     "more": "Permessi, account e risoluzione dei problemi",
-    "read": {
-      "title": "Trovare e aprire uno spartito",
-      "alt": "Il nome del drive e la ricerca sono sopra l’elenco. Dopo aver aperto lo spartito, tocca il centro della pagina.",
-      "drive": "Apri il link di invito e segui le istruzioni per entrare. Per cambiare drive, tocca il nome del drive in alto.",
-      "search": "Inserisci parte del nome del file in «{search}» e apri lo spartito dai risultati.",
-      "reveal": "Tocca al centro dello spartito per mostrare gli strumenti. Con la tastiera, porta il focus su «{tools}» e premi Invio o Spazio.",
-      "layout": "Tocca un bordo o scorri di lato per cambiare pagina. Per scorrere in verticale, cambia la disposizione in «{more} → {layout}»."
+    "layers": {
+      "title": "Livelli delle note e condivisione",
+      "alt": "Il pulsante dei livelli del lettore apre il pannello di visibilità. In modifica, scegli dove scrivere dalla barra in basso. L’interruttore condivide il livello personale.",
+      "display": "Tocca il centro dello spartito per visualizzare gli strumenti. Apri «{layers}» in alto a destra e spunta i livelli da vedere.",
+      "edit": "Tocca la matita per modificare. Tocca il nome del livello corrente in basso e scegli dove scrivere, ad esempio «{layer}».",
+      "share": "Tocca «{done}» per tornare alla lettura. Attiva la condivisione in «{layers} → {manage}». Gli altri membri possono spuntare il livello in «{shared}» per leggerlo.",
+      "visibility": "I livelli personali sono privati per impostazione predefinita. Dopo averli condivisi, solo tu puoi modificarli. Per scrivere su un livello condiviso serve il permesso di modifica."
     },
     "notes": {
-      "title": "Scrivere una nota",
-      "alt": "La matita è in alto a destra. In modifica, scegli un livello personale dalla barra in basso e termina in alto a destra.",
-      "edit": "Tocca al centro dello spartito per mostrare gli strumenti, poi tocca la matita in alto a destra.",
-      "mark": "Tocca il nome del livello corrente in basso, scegli «{layer}» e segna lo spartito.",
-      "finish": "Tocca «{done}» in alto a destra. Controlla l’invio in «{more} → {sync}».",
-      "visibility": "In «{layers}» scegli i livelli da vedere. I livelli personali sono privati per impostazione predefinita. Per scrivere su un livello condiviso serve il permesso di modifica."
+      "title": "Regolare le note con Seleziona",
+      "alt": "La freccia in basso è lo strumento di selezione. Parti da un’area vuota e circonda più note di testo. Al rilascio appaiono la maniglia di spostamento e i controlli del testo.",
+      "select": "Tocca la matita per modificare e scegli «{select}» in basso. Tocca una nota e trascinala, oppure regola lo stile nella barra delle proprietà.",
+      "group": "Parti da un’area vuota e circonda più note. Trascina la maniglia accanto alla selezione per spostare il gruppo.",
+      "textGroup": "Se le note selezionate sono tutte di testo, puoi uniformare la dimensione dei caratteri o allinearle con «{align}».",
+      "scope": "Puoi selezionare le note della pagina corrente e del livello che stai modificando."
+    },
+    "toolbar": {
+      "title": "Barre di lettura e annotazione",
+      "read": "Tocca il centro dello spartito per mostrare gli strumenti. In «{more} → {layout}» puoi regolare la disposizione e lo zoom. Con la tastiera, porta il focus su «{tools}» e premi Invio o Spazio.",
+      "write": "Usa «{pen}» per scrivere a mano, «{highlight}» per evidenziare e «{text}» per aggiungere indicazioni. «{shapes}» include segni di respiro, frecce e crescendo.",
+      "change": "Seleziona una nota di testo e tocca «{edit}». Per usare «{move}» servono la connessione e il permesso di modificare entrambi i livelli.",
+      "correct": "Cancella i tratti con «{eraser}» o scorri le modifiche con «{undo}» e «{redo}». Tocca «{done}» in alto a destra per tornare alla lettura."
     },
     "offline": {
       "title": "Preparare una prova offline",
@@ -360,8 +367,7 @@
       "retention": "Leggere le regole di conservazione dei dati"
     },
     "sharing": {
-      "title": "Condividere o ripristinare un livello personale",
-      "share": "Attiva la condivisione in «{layers} → {manage}». Gli altri membri possono scegliere il livello in «{shared}» per leggerlo. Solo tu puoi modificarlo.",
+      "title": "Ripristinare un livello personale eliminato",
       "restore": "Ripristina il livello entro 30 giorni da «{manage} → {deleted}». Riattiva la condivisione se vuoi condividerlo di nuovo."
     },
     "files": {

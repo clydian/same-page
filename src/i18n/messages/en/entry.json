@@ -317,24 +317,31 @@
     "reload": "Reload page"
   },
   "help": {
-    "lead": "Pick a task and follow the steps, from finding a score to rehearsing offline.",
+    "lead": "Pick a topic and try it on a score of your own.",
     "contents": "Manual contents",
     "more": "Permissions, accounts, and troubleshooting",
-    "read": {
-      "title": "Find and open a score",
-      "alt": "The drive name and search box sit above the list. Tap the center of the score after opening it.",
-      "drive": "Open your invite link and follow the prompts to join. To switch drives, tap the drive name at the top of the page.",
-      "search": "Enter part of the filename in “{search}” and open the score from the results.",
-      "reveal": "Tap the center of the score to show the tools. With a keyboard, focus “{tools}” and press Enter or Space.",
-      "layout": "Tap either side or swipe sideways to turn pages. To scroll vertically, switch layouts in “{more} → {layout}”."
+    "layers": {
+      "title": "Annotation layers and sharing",
+      "alt": "The layers button in the reader opens the visibility panel. In editing mode, choose where to write from the bottom bar. A switch shares a personal layer.",
+      "display": "Tap the center of the score to reveal the tools, then open “{layers}” at the top right and check the layers you want to see.",
+      "edit": "Tap the pencil to edit. Tap the current layer name in the bottom bar and choose where to write, such as “{layer}”.",
+      "share": "Tap “{done}” to return to reading. Turn on sharing for a personal layer in “{layers} → {manage}”. Other drive members can check it under “{shared}” to read it.",
+      "visibility": "Personal layers are private by default. You alone can edit yours after sharing it. Writing to a shared layer requires editing permission for that layer."
     },
     "notes": {
-      "title": "Write a note",
-      "alt": "The pencil is at the top right. In editing mode, choose a personal layer from the bottom toolbar and finish at the top right.",
-      "edit": "Tap the center of the score to show the tools, then tap the pencil at the top right.",
-      "mark": "Tap the current layer name at the bottom, choose “{layer}”, and mark the score.",
-      "finish": "Tap “{done}” at the top right. To confirm the upload, check “{more} → {sync}”.",
-      "visibility": "Use “{layers}” to choose what you see. Personal layers are private by default. Shared layers require editing permission."
+      "title": "Adjust notes with Select",
+      "alt": "Select is the arrow in the bottom bar. Draw a loop from a blank area around several text notes. Release to see the move handle and text controls.",
+      "select": "Tap the pencil to edit, then choose “{select}” in the bottom bar. Tap a note to select it, then drag it or adjust its style in the properties bar.",
+      "group": "Start in a blank area and draw a loop around several notes. Drag the handle next to the selection to move the group together.",
+      "textGroup": "When all the selected notes are text, set one font size for them or choose “{align}” to line them up.",
+      "scope": "Select works on the current page and editing layer."
+    },
+    "toolbar": {
+      "title": "Reader and annotation toolbars",
+      "read": "Tap the middle of the score to show the tools. Use “{more} → {layout}” to switch page layouts and change zoom. With a keyboard, focus “{tools}” and press Enter or Space.",
+      "write": "Use “{pen}” to write by hand, “{highlight}” to emphasize a passage, and “{text}” to add a note. “{shapes}” includes breath marks, arrows, and crescendos.",
+      "change": "Choose “{edit}” after selecting a text note. To use “{move}”, connect to the internet and make sure you can edit both layers.",
+      "correct": "Use “{eraser}” to erase strokes, or use “{undo}” and “{redo}” to step through your changes. Tap “{done}” at the top right to return to reading."
     },
     "offline": {
       "title": "Prepare for offline rehearsal",
@@ -360,8 +367,7 @@
       "retention": "Read the data retention policy"
     },
     "sharing": {
-      "title": "Share or restore a personal layer",
-      "share": "In “{layers} → {manage}”, turn sharing on for the layer. Other members can choose it under “{shared}” to read it. Only you can edit it.",
+      "title": "Restore a deleted personal layer",
       "restore": "Restore a layer within 30 days in “{manage} → {deleted}”. Turn sharing back on if you want to share it again."
     },
     "files": {

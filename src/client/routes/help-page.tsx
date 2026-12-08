@@ -1,10 +1,10 @@
-import { ArrowDownRight, BookOpen, ChevronDown, ChevronRight, HardDrive, MessageCircle, Music2, Pencil } from "lucide-react";
+import { ArrowDownRight, ChevronDown, ChevronRight, HardDrive, Layers, MessageCircle, MousePointer2, Music2 } from "lucide-react";
 import { useLayoutEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
-import findScore from "../assets/help/manual-find-score.svg?no-inline";
-import notes from "../assets/help/manual-notes.svg?no-inline";
+import layers from "../assets/help/manual-layers.svg?no-inline";
+import selection from "../assets/help/manual-selection.svg?no-inline";
 import offline from "../assets/help/manual-offline.svg?no-inline";
 import practice from "../assets/help/manual-practice.svg?no-inline";
 import { TaskHeader } from "../components/task-header";
@@ -21,13 +21,12 @@ function ManualIllustration({ src, alt }: { src: string; alt: string }) {
 export default function HelpPage() {
   const t = useMessages("entry");
   const common = useMessages("common");
-  const library = useMessages("library");
   const reader = useMessages("reader");
   const player = useMessages("practice");
   const { hash, key } = useLocation();
 
   useLayoutEffect(() => {
-    const target = document.getElementById(hash === "#start" ? "read" : hash.slice(1));
+    const target = document.getElementById(["#start", "#read", "#sharing"].includes(hash) ? "layers" : hash.slice(1));
     if (!target) return;
     const detail = target.closest("details");
     if (detail) detail.open = true;
@@ -37,22 +36,22 @@ export default function HelpPage() {
 
   const tasks = [
     {
-      id: "read", icon: BookOpen, src: findScore,
+      id: "layers", icon: Layers, src: layers,
       steps: [
-        t("help.read.drive"),
-        t("help.read.search", { search: library("driveHeaderSearchSheetMusic") }),
-        t("help.read.reveal", { tools: reader("showReaderTools") }),
+        t("help.layers.display", { layers: reader("noteLayers") }),
+        t("help.layers.edit", { layer: reader("myNotes") }),
+        t("help.layers.share", { done: reader("done"), layers: reader("noteLayers"), manage: reader("manage"), shared: reader("memberShares") }),
       ],
-      hint: t("help.read.layout", { more: reader("more"), layout: reader("layoutAndZoom") }),
+      hint: t("help.layers.visibility"),
     },
     {
-      id: "notes", icon: Pencil, src: notes,
+      id: "notes", icon: MousePointer2, src: selection,
       steps: [
-        t("help.notes.edit"),
-        t("help.notes.mark", { layer: reader("myNotes") }),
-        t("help.notes.finish", { done: reader("done"), more: reader("more"), sync: reader("noteSaveAndSync") }),
+        t("help.notes.select", { select: reader("select") }),
+        t("help.notes.group"),
+        t("help.notes.textGroup", { align: reader("alignTextBaselines") }),
       ],
-      hint: t("help.notes.visibility", { layers: reader("noteLayers") }),
+      hint: t("help.notes.scope"),
     },
     {
       id: "offline", icon: HardDrive, src: offline,
@@ -74,15 +73,21 @@ export default function HelpPage() {
     },
   ] as const;
 
+  const readerTools = [
+    t("help.toolbar.read", { tools: reader("showReaderTools"), more: reader("more"), layout: reader("layoutAndZoom") }),
+    t("help.toolbar.write", { pen: reader("pen"), highlight: reader("highlighter"), text: reader("text"), shapes: reader("shapeTools") }),
+    t("help.toolbar.change", { edit: reader("editText"), move: reader("moveNoteToLayer") }),
+    t("help.toolbar.correct", { eraser: reader("eraser"), undo: reader("undo"), redo: reader("redo"), done: reader("done") }),
+  ];
+
   const topics = [
     { id: "members", title: t("help.members.title"), items: [
       t("help.members.permissions", { settings: common("driveSettings"), members: common("membership") }),
       t("help.members.create", FREE_TRIAL_DRIVE_LIMITS),
       t("help.members.guest"),
     ] },
-    { id: "sharing", title: t("help.sharing.title"), items: [
-      t("help.sharing.share", { layers: reader("noteLayers"), manage: reader("managePersonalLayers"), shared: reader("memberShares") }),
-      t("help.sharing.restore", { manage: reader("managePersonalLayers"), deleted: reader("deletedPersonalLayers") }),
+    { id: "restore-layer", title: t("help.sharing.title"), items: [
+      t("help.sharing.restore", { manage: `${reader("noteLayers")} → ${reader("manage")}`, deleted: reader("deletedPersonalLayers") }),
     ] },
     { id: "files", title: t("help.files.title"), items: [
       t("help.files.replace"),
@@ -131,6 +136,12 @@ export default function HelpPage() {
                   <p className="help-task-hint">{hint}</p>
                 </div>
               </div>
+              {id === "notes" && <div className="help-topics-list help-reader-tools">
+                <details>
+                  <summary id="reader-tools">{t("help.toolbar.title")}<ChevronDown size={18} aria-hidden="true" /></summary>
+                  <ul>{readerTools.map(item => <li key={item}>{item}</li>)}</ul>
+                </details>
+              </div>}
             </section>
           ))}
         </div>

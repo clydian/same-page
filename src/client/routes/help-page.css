@@ -191,6 +191,20 @@
   margin-bottom: 0;
 }
 
+.help-reader-tools {
+  margin-top: 1rem;
+}
+
+.help-reader-tools ul {
+  max-width: 72ch;
+  margin: 0;
+  padding: 0 .875rem .875rem 2rem;
+}
+
+.help-reader-tools li + li {
+  margin-top: .5rem;
+}
+
 .help-feedback {
   margin-top: .75rem;
 }

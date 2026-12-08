@@ -317,24 +317,31 @@
     "reload": "Seite neu laden"
   },
   "help": {
-    "lead": "Wähle eine Aufgabe und folge den Schritten, von der Notensuche bis zur Offline-Probe.",
+    "lead": "Wähle ein Thema und probiere es an deinen eigenen Noten aus.",
     "contents": "Inhalt des Handbuchs",
     "more": "Berechtigungen, Konten und Hilfe",
-    "read": {
-      "title": "Noten finden und öffnen",
-      "alt": "Name und Suchfeld des Laufwerks stehen über der Liste. Tippe nach dem Öffnen in die Mitte der Notenseite.",
-      "drive": "Öffne den Einladungslink und folge den Anweisungen. Tippe oben auf den Laufwerksnamen, um das Laufwerk zu wechseln.",
-      "search": "Gib unter „{search}“ einen Teil des Dateinamens ein und öffne die Noten aus den Ergebnissen.",
-      "reveal": "Tippe in die Mitte der Notenseite, um die Werkzeuge anzuzeigen. Wähle per Tastatur „{tools}“ und drücke die Eingabe- oder Leertaste.",
-      "layout": "Tippe zum Umblättern an den Rand oder wische zur Seite. Für vertikales Scrollen ändere das Layout unter „{more} → {layout}“."
+    "layers": {
+      "title": "Notizebenen und Freigabe",
+      "alt": "Die Ebenenschaltfläche in der Leseansicht öffnet die Anzeigeoptionen. Beim Bearbeiten wählst du die Zielebene unten. Ein Schalter gibt die persönliche Ebene frei.",
+      "display": "Tippe in die Mitte der Notenseite und öffne oben rechts „{layers}“. Setze ein Häkchen bei den Ebenen, die du sehen möchtest.",
+      "edit": "Tippe zum Bearbeiten auf den Stift. Tippe unten auf den Namen der aktiven Ebene und wähle, wohin du schreiben willst, zum Beispiel „{layer}“.",
+      "share": "Tippe auf „{done}“, um zur Leseansicht zurückzukehren. Aktiviere unter „{layers} → {manage}“ die Freigabe. Andere Mitglieder können die persönliche Ebene unter „{shared}“ zum Lesen auswählen.",
+      "visibility": "Persönliche Ebenen sind standardmäßig privat. Auch nach der Freigabe kannst nur du sie bearbeiten. Zum Schreiben auf einer gemeinsamen Ebene brauchst du das entsprechende Bearbeitungsrecht."
     },
     "notes": {
-      "title": "Eine Notiz schreiben",
-      "alt": "Der Stift ist oben rechts. Wähle beim Bearbeiten unten eine persönliche Ebene und schließe oben rechts ab.",
-      "edit": "Tippe in die Mitte der Notenseite und dann oben rechts auf den Stift.",
-      "mark": "Tippe unten auf den Namen der aktiven Ebene, wähle „{layer}“ und markiere eine Stelle.",
-      "finish": "Tippe oben rechts auf „{done}“. Prüfe den Upload unter „{more} → {sync}“.",
-      "visibility": "Unter „{layers}“ stellst du sichtbare Ebenen ein. Persönliche Ebenen sind standardmäßig privat. Für Änderungen an gemeinsamen Ebenen brauchst du die passende Berechtigung."
+      "title": "Notizen mit dem Auswahlwerkzeug ändern",
+      "alt": "Der Pfeil unten ist das Auswahlwerkzeug. Kreise von einer freien Stelle aus mehrere Textnotizen ein. Beim Loslassen erscheinen der Verschiebegriff und die Textoptionen.",
+      "select": "Tippe zum Bearbeiten auf den Stift und wähle unten „{select}“. Tippe auf eine Notiz und ziehe sie an die neue Stelle oder passe ihren Stil in der Eigenschaftsleiste an.",
+      "group": "Beginne an einer freien Stelle und kreise mehrere Notizen ein. Ziehe am Griff an der Auswahl, um die Gruppe zu verschieben.",
+      "textGroup": "Besteht die Auswahl aus Textnotizen, kannst du ihre Schriftgröße vereinheitlichen oder sie mit „{align}“ ausrichten.",
+      "scope": "Die Auswahl gilt für Notizen auf der aktuellen Seite und Bearbeitungsebene."
+    },
+    "toolbar": {
+      "title": "Werkzeugleisten zum Lesen und Bearbeiten",
+      "read": "Tippe in die Mitte der Notenseite, um die Werkzeuge einzublenden. Unter „{more} → {layout}“ stellst du Seitenansicht und Zoom ein. Wähle per Tastatur „{tools}“ und drücke die Eingabe- oder Leertaste.",
+      "write": "Verwende „{pen}“ zum Freihandschreiben, „{highlight}“ zum Markieren und „{text}“ für Erläuterungen. Unter „{shapes}“ findest du Atemzeichen, Pfeile und Crescendi.",
+      "change": "Wähle eine Textnotiz aus und tippe auf „{edit}“. Für „{move}“ brauchst du eine Internetverbindung und Bearbeitungsrechte auf beiden Ebenen.",
+      "correct": "Entferne Striche mit „{eraser}“ oder gehe mit „{undo}“ und „{redo}“ durch deine Änderungen. Tippe oben rechts auf „{done}“, um zur Leseansicht zurückzukehren."
     },
     "offline": {
       "title": "Eine Offline-Probe vorbereiten",
@@ -360,8 +367,7 @@
       "retention": "Regeln zur Datenspeicherung lesen"
     },
     "sharing": {
-      "title": "Eine persönliche Ebene teilen oder wiederherstellen",
-      "share": "Aktiviere die Freigabe unter „{layers} → {manage}“. Andere Mitglieder können die Ebene unter „{shared}“ zum Lesen auswählen. Nur du kannst sie bearbeiten.",
+      "title": "Eine gelöschte persönliche Ebene wiederherstellen",
       "restore": "Unter „{manage} → {deleted}“ kannst du die Ebene 30 Tage lang wiederherstellen. Schalte die Freigabe bei Bedarf erneut ein."
     },
     "files": {

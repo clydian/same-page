@@ -317,24 +317,31 @@
     "reload": "Volver a cargar la página"
   },
   "help": {
-    "lead": "Elige una tarea y sigue los pasos, desde buscar una partitura hasta ensayar sin conexión.",
+    "lead": "Elige un tema y pruébalo en una de tus partituras.",
     "contents": "Índice del manual",
     "more": "Permisos, cuentas y solución de problemas",
-    "read": {
-      "title": "Buscar y abrir una partitura",
-      "alt": "El nombre de la unidad y el buscador están encima de la lista. Toca el centro de la partitura después de abrirla.",
-      "drive": "Abre el enlace de invitación y sigue las indicaciones para unirte. Para cambiar de unidad, toca su nombre arriba.",
-      "search": "Escribe parte del nombre del archivo en «{search}» y abre la partitura desde los resultados.",
-      "reveal": "Toca el centro para mostrar las herramientas. Con el teclado, enfoca «{tools}» y presiona Enter o la barra espaciadora.",
-      "layout": "Toca un borde o desliza hacia un lado para pasar de página. Cambia la vista en «{more} → {layout}» para desplazarte en vertical."
+    "layers": {
+      "title": "Capas de notas y uso compartido",
+      "alt": "El botón de capas del lector abre el panel de visibilidad. Al editar, elige dónde escribir en la barra inferior. Comparte una capa personal con su interruptor.",
+      "display": "Toca el centro de la partitura para mostrar las herramientas. Abre «{layers}» arriba a la derecha y marca las capas que quieras ver.",
+      "edit": "Toca el lápiz para editar. Toca el nombre de la capa actual abajo y elige dónde escribir, por ejemplo, en «{layer}».",
+      "share": "Toca «{done}» para volver a la lectura. Activa el uso compartido de la capa personal en «{layers} → {manage}». Otros miembros pueden marcarla en «{shared}» para leerla.",
+      "visibility": "Las capas personales son privadas de forma predeterminada. Si las compartes, solo tú puedes editarlas. Para escribir en una capa compartida necesitas permiso de edición."
     },
     "notes": {
-      "title": "Escribir una nota",
-      "alt": "El lápiz está arriba a la derecha. Al editar, elige una capa personal en la barra inferior y termina arriba a la derecha.",
-      "edit": "Toca el centro de la partitura para mostrar las herramientas y luego el lápiz arriba a la derecha.",
-      "mark": "Toca el nombre de la capa actual en la barra inferior, elige «{layer}» y haz una marca.",
-      "finish": "Toca «{done}» arriba a la derecha. Confirma la subida en «{more} → {sync}».",
-      "visibility": "Elige qué capas ver en «{layers}». Las capas personales son privadas de forma predeterminada. Para editar una capa compartida necesitas permiso."
+      "title": "Ajustar notas con Seleccionar",
+      "alt": "La flecha de la barra inferior es la herramienta de selección. Rodea varias notas de texto desde un área en blanco. Al soltar aparecen el control de movimiento y las opciones de texto.",
+      "select": "Toca el lápiz para editar y elige «{select}» abajo. Toca una nota para seleccionarla. Arrástrala o ajusta su estilo en la barra de propiedades.",
+      "group": "Empieza en un área en blanco y rodea varias notas. Arrastra el control junto a la selección para mover el grupo.",
+      "textGroup": "Si todas las notas seleccionadas son de texto, puedes unificar su tamaño o usar «{align}» para alinearlas.",
+      "scope": "Puedes seleccionar notas de la página actual y de la capa que estás editando."
+    },
+    "toolbar": {
+      "title": "Barras de lectura y anotación",
+      "read": "Toca el centro de la partitura para ver las herramientas. Cambia la disposición de las páginas y el zoom en «{more} → {layout}». Con el teclado, enfoca «{tools}» y presiona Enter o la barra espaciadora.",
+      "write": "Usa «{pen}» para escribir a mano, «{highlight}» para resaltar y «{text}» para añadir indicaciones. En «{shapes}» hay marcas de respiración, flechas y crescendos.",
+      "change": "Selecciona una nota de texto y toca «{edit}». Para usar «{move}» necesitas conexión y permisos de edición en ambas capas.",
+      "correct": "Borra trazos con «{eraser}» o recorre los cambios con «{undo}» y «{redo}». Toca «{done}» arriba a la derecha para volver a la lectura."
     },
     "offline": {
       "title": "Preparar un ensayo sin conexión",
@@ -360,8 +367,7 @@
       "retention": "Consultar la política de conservación de datos"
     },
     "sharing": {
-      "title": "Compartir o restaurar una capa personal",
-      "share": "Activa el uso compartido en «{layers} → {manage}». Los demás miembros podrán elegir la capa en «{shared}» para leerla. Solo tú puedes editarla.",
+      "title": "Restaurar una capa personal eliminada",
       "restore": "Puedes restaurarla durante 30 días en «{manage} → {deleted}». Vuelve a activar el uso compartido si quieres compartirla de nuevo."
     },
     "files": {

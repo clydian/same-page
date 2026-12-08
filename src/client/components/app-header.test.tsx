@@ -35,11 +35,9 @@ it("opens diagnostics through help from the footer without losing the current se
 it("keeps the manual steps available when an illustration cannot load", () => {
   render(<MemoryRouter><HelpPage /></MemoryRouter>);
 
-  const task = screen.getByRole("region", { name: "找到并打开乐谱" });
-  const read = within(task);
-  fireEvent.error(read.getByRole("img", { name: /云盘名称和搜索框/ }));
+  const task = within(screen.getByRole("region", { name: "用选择工具改笔记" }));
+  fireEvent.error(task.getByRole("img", { name: /从谱面空白处圈选/ }));
 
-  expect(read.queryByRole("img")).not.toBeInTheDocument();
-  expect(read.getAllByRole("listitem")).toHaveLength(3);
-  expect(read.getByText(/搜索乐谱/)).toBeInTheDocument();
+  expect(task.queryByRole("img")).not.toBeInTheDocument();
+  expect(task.getByText(/拖选框旁的移动手柄/).closest("ol")?.children).toHaveLength(3);
 });

@@ -317,24 +317,31 @@
     "reload": "Recarregar página"
   },
   "help": {
-    "lead": "Escolha uma tarefa e siga os passos, da busca por uma partitura ao ensaio offline.",
+    "lead": "Escolha um tema e experimente em uma de suas partituras.",
     "contents": "Índice do manual",
     "more": "Permissões, contas e solução de problemas",
-    "read": {
-      "title": "Encontrar e abrir uma partitura",
-      "alt": "O nome do drive e a busca ficam acima da lista. Depois de abrir a partitura, toque no centro da página.",
-      "drive": "Abra o link do convite e siga as instruções para entrar. Para trocar de drive, toque no nome dele no topo.",
-      "search": "Digite parte do nome do arquivo em “{search}” e abra a partitura nos resultados.",
-      "reveal": "Toque no centro da partitura para mostrar as ferramentas. Com o teclado, focalize “{tools}” e pressione Enter ou Espaço.",
-      "layout": "Toque nas bordas ou deslize para os lados para virar a página. Para rolar na vertical, altere o layout em “{more} → {layout}”."
+    "layers": {
+      "title": "Camadas de anotações e compartilhamento",
+      "alt": "O botão de camadas do leitor abre o painel de visibilidade. Na edição, escolha onde escrever na barra inferior. Um interruptor compartilha a camada pessoal.",
+      "display": "Toque no centro da partitura para mostrar as ferramentas. Abra “{layers}” no canto superior direito e marque as camadas que quer ver.",
+      "edit": "Toque no lápis para editar. Toque no nome da camada atual na parte inferior e escolha onde escrever, como “{layer}”.",
+      "share": "Toque em “{done}” para voltar à leitura. Ative o compartilhamento em “{layers} → {manage}”. Outros integrantes podem marcar a camada em “{shared}” para ler.",
+      "visibility": "As camadas pessoais são privadas por padrão. Só você pode editar a sua depois de compartilhá-la. Para escrever em uma camada compartilhada, é preciso ter permissão de edição."
     },
     "notes": {
-      "title": "Escrever uma anotação",
-      "alt": "O lápis fica no canto superior direito. Ao editar, escolha uma camada pessoal na barra inferior e conclua no canto superior direito.",
-      "edit": "Toque no centro da partitura para mostrar as ferramentas e depois no lápis no canto superior direito.",
-      "mark": "Toque no nome da camada atual na parte inferior, escolha “{layer}” e faça uma marca na partitura.",
-      "finish": "Toque em “{done}” no canto superior direito. Para verificar o envio, consulte “{more} → {sync}”.",
-      "visibility": "Escolha as camadas visíveis em “{layers}”. As camadas pessoais são privadas por padrão. Para alterar camadas compartilhadas, é preciso ter permissão de edição."
+      "title": "Ajustar anotações com Selecionar",
+      "alt": "A seta na barra inferior é a ferramenta de seleção. Comece em um espaço em branco e contorne várias anotações de texto. Ao soltar, aparecem a alça de movimento e os controles de texto.",
+      "select": "Toque no lápis para editar e escolha “{select}” na barra inferior. Toque em uma anotação e arraste-a ou ajuste seu estilo na barra de propriedades.",
+      "group": "Comece em um espaço em branco e contorne várias anotações. Arraste a alça ao lado da seleção para mover o grupo inteiro.",
+      "textGroup": "Se todas as anotações selecionadas forem de texto, padronize o tamanho da fonte ou use “{align}” para alinhá-las.",
+      "scope": "A seleção funciona na página atual e na camada em edição."
+    },
+    "toolbar": {
+      "title": "Barras de leitura e anotação",
+      "read": "Toque no centro da partitura para mostrar as ferramentas. Ajuste o layout e o zoom em “{more} → {layout}”. Com o teclado, focalize “{tools}” e pressione Enter ou Espaço.",
+      "write": "Use “{pen}” para escrever à mão, “{highlight}” para destacar e “{text}” para acrescentar uma indicação. “{shapes}” inclui marcas de respiração, setas e crescendos.",
+      "change": "Selecione uma anotação de texto e toque em “{edit}”. Para usar “{move}”, você precisa de conexão e de permissão para editar as duas camadas.",
+      "correct": "Apague traços com “{eraser}” ou percorra suas alterações usando “{undo}” e “{redo}”. Toque em “{done}” no canto superior direito para voltar à leitura."
     },
     "offline": {
       "title": "Preparar um ensaio offline",
@@ -360,8 +367,7 @@
       "retention": "Consultar as regras de retenção de dados"
     },
     "sharing": {
-      "title": "Compartilhar ou restaurar uma camada pessoal",
-      "share": "Ative o compartilhamento em “{layers} → {manage}”. Outros integrantes podem escolher a camada em “{shared}” para ler. Só você pode editá-la.",
+      "title": "Restaurar uma camada pessoal excluída",
       "restore": "Restaure a camada em até 30 dias em “{manage} → {deleted}”. Ative o compartilhamento novamente se quiser compartilhá-la."
     },
     "files": {
