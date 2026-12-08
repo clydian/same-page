@@ -317,6 +317,25 @@
     "showBeatLines": "Afficher les lignes de pulsation",
     "play": "Écouter l’enregistrement"
   },
+  "resultSheet": {
+    "voiceBoard": "Classement · {voice}",
+    "currentVoice": "Cette voix · {voice}",
+    "you": "Vous",
+    "personalBest": "Record personnel",
+    "title": "Votre résultat",
+    "dismiss": "Compris",
+    "auto": "Ajuster automatiquement le décalage",
+    "autoNotApplied": "Non appliqué à cet essai",
+    "earlier": "{ms} ms plus tôt",
+    "later": "{ms} ms plus tard",
+    "manual": "Ajuster manuellement",
+    "done": "Terminer le réglage",
+    "restore": "Rétablir l’alignement initial",
+    "saving": "Enregistrement du résultat…",
+    "saved": "Résultat envoyé. Le classement conserve votre meilleur score.",
+    "unconfirmed": "Impossible de confirmer l’enregistrement du résultat.",
+    "failed": "Impossible d’enregistrer le résultat."
+  },
   "rhythm": {
     "noTargets": "Ce passage ne contient aucune attaque à frapper.",
     "audioInterrupted": "Le son de la pratique a été interrompu. Vous pouvez recommencer.",

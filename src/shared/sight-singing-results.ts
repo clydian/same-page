@@ -6,11 +6,12 @@ export const sightSingingSpeedSchema = z.literal(sightSingingSpeeds);
 export const sightSingingScoreSchema = z.number().min(0).max(100)
   .refine(score => Math.round(score * 100) / 100 === score, { message: 'Use at most two decimal places' });
 export const sightSingingVoiceNameSchema = z.string().trim().min(1).max(240);
+export const sightSingingVoiceIdSchema = z.string().max(64).regex(/^\d+:\d+:\d+$/);
 const sightSingingResultFields = z.object({
   id: z.uuid(),
   version: z.number().int().positive(),
   score: sightSingingScoreSchema,
-  voiceId: z.string().max(64).regex(/^\d+:\d+:\d+$/),
+  voiceId: sightSingingVoiceIdSchema,
   voiceName: sightSingingVoiceNameSchema,
   speed: sightSingingSpeedSchema,
 }).strict();
@@ -49,6 +50,7 @@ export const sightSingingResultResponseSchema = z.object({
 export const sightSingingResultsResponseSchema = z.object({
   results: z.array(publishedSightSingingResultSchema),
   voices: z.array(sightSingingVoiceNameSchema),
+  voiceId: sightSingingVoiceIdSchema.optional(),
 });
 const leaderboardEntry = publishedSightSingingResultSchema.pick({
   id: true, questionId: true, version: true, score: true, voiceName: true, displayName: true, speed: true, perfect: true, writtenOctave: true, badge: true,

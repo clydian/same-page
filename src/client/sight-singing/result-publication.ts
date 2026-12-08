@@ -8,6 +8,10 @@ import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnos
 import { SettingsRequestError } from '../settings/settings-request';
 import { readSightSinging } from './read';
 
+export type PracticeResultSaveStatus = 'saved' | 'unconfirmed' | 'failed';
+export type PracticeResultSubmission = SightSingingResultSubmission | RhythmResultSubmission;
+export type PracticePublication = { attempt: PracticeResultSubmission; saved: Promise<PracticeResultSaveStatus | undefined> };
+
 const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
   `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
 
@@ -39,15 +43,19 @@ export async function savePracticeResult(choirId: string, questionId: string, us
   return receipt?.status === 204;
 }
 
-export type SightSingingResultFilters = { version?: number; voice?: string; speed?: SightSingingResultSubmission['speed'] };
+export type SightSingingResultFilters = { version?: number; voice?: string; voiceId?: string; speed?: SightSingingResultSubmission['speed'] };
 
 export async function readSightSingingResults(choirId: string, questionId: string,
-  { version, voice, speed }: SightSingingResultFilters, signal?: AbortSignal) {
+  { version, voice, voiceId, speed }: SightSingingResultFilters, signal?: AbortSignal) {
   const query = new URLSearchParams({ badges: '1' });
   if (version !== undefined) query.set('version', String(version));
   if (voice) query.set('voice', voice);
+  if (voiceId) query.set('voiceId', voiceId);
   if (speed !== undefined) query.set('speed', String(speed));
-  return readSightSinging(resultPath(choirId, questionId) + (query.size ? `?${query}` : ''), sightSingingResultsResponseSchema, signal);
+  const results = await readSightSinging(`${resultPath(choirId, questionId)}?${query}`, sightSingingResultsResponseSchema, signal);
+  // Older Workers ignore the ID filter. An unfiltered rank would give the wrong position.
+  if (voiceId && results.voiceId !== voiceId) throw new Error('Voice ranking unavailable');
+  return results;
 }
 
 export async function readSightSingingLeaderboard(choirId: string, signal?: AbortSignal) {

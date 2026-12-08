@@ -79,6 +79,11 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await page.getByRole('switch', { name: '音高轨迹' }).press('Space');
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   const run = page.locator('.challenge-run');
+  const results = page.getByRole('dialog', { name: '本次成绩' });
+  const grade = results.locator('.practice-result-grade strong');
+  const dismiss = results.getByRole('button', { name: '知道了' });
+  const auto = results.getByText('自动调整延迟', { exact: true });
+  const adjust = results.getByRole('button', { name: '手动调整' });
   const graph = page.locator('.challenge-graph');
   const pitch = graph.locator('.challenge-pitch-axis').first().getByText('E4', { exact: true });
   const row = await pitch.evaluate(label => label.style.top);
@@ -95,8 +100,9 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await page.evaluate(() => window.sendTakeThrough(0, true));
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect.poll(solfege).toBe('La');
-  await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
-  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
+  await expect(grade).toHaveText(/88\.89/);
+  await expect(results.locator('.practice-result-offset')).toHaveText('0 毫秒');
+  await expect(dismiss).toBeFocused();
 
   const sheet = page.locator('.challenge-notation-sheet');
   const selectedNote = (bar, beat) => sheet.locator(`.challenge-notation-note[data-track="0"][data-bar="${bar}"][data-beat-index="${beat}"]`);
@@ -108,10 +114,11 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(sheet.locator('svg.at-surface-svg > path[data-challenge-feedback]')).toHaveCount(1);
   await expect(sheet.locator('svg.at-surface-svg g > path[data-challenge-feedback]')).toHaveCount(0);
   const evidence = process.env.SIGHT_RESULT_MARKS_EVIDENCE;
-  if (evidence) await run.screenshot({ path: join(evidence, 'result-dark.png') });
+  if (evidence) await page.screenshot({ path: join(evidence, 'result-dark.png') });
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-ui-theme', 'light');
-  if (evidence) await run.screenshot({ path: join(evidence, 'result-light.png') });
+  if (evidence) await page.screenshot({ path: join(evidence, 'result-light.png') });
+  await dismiss.click();
   await tail.focus();
   await tail.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
@@ -123,7 +130,6 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const audio = run.locator('audio');
   const listen = run.getByRole('button', { name: '回听', exact: true });
   const retry = run.getByRole('button', { name: '再试一次', exact: true });
-  const adjust = run.getByRole('button', { name: '有延迟？', exact: true });
   // Switch back to the opening measure while the last measure is playing.
   await selectedNote(0, 0).press('Enter');
   await expect(audio).toHaveAttribute('src', /#t=0\.000000,2\.000000$/);
@@ -159,6 +165,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await run.getByRole('button', { name: '停止', exact: true }).click();
   await page.evaluate(() => window.deliverLateAlignment());
   await expect(run).toHaveAttribute('data-phase', 'idle');
+  await expect(results).toHaveCount(0);
 
   const liveOffset = async screenshot => {
     await startCapture();
@@ -176,31 +183,39 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   };
   const before = await liveOffset('live-first-delayed-take.png');
   await finishCapture();
-  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
-  await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+  await expect(grade).toHaveText(/88\.89/);
   const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
   const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
   await expect.poll(savedDelay).toBeGreaterThan(100);
   const learned = await savedDelay();
   assert.ok(learned > 100 && learned <= 250, `expected compensation for the delayed voice, got ${learned}`);
+  await expect(results.locator('.practice-result-offset')).toHaveText(`提前 ${learned} 毫秒`);
 
+  await auto.click();
   await adjust.click();
   const slider = run.getByRole('slider', { name: '人声对齐' });
   await slider.fill('-400');
   await run.getByRole('button', { name: '取消', exact: true }).click();
   assert.equal(await savedDelay(), learned);
+  await expect(adjust).toBeFocused();
+  await auto.click();
+  await dismiss.click();
   await retry.click();
   const after = await liveOffset('live-next-delayed-take.png');
   assert.ok(Math.abs(after - before - learned) < 15, `live trace shifted ${after - before} ms, expected ${learned} ms`);
   await finishCapture();
-  await expect(run.getByText('已自动对齐', { exact: true })).toBeVisible();
-  await expect(run.locator('.challenge-score strong')).toHaveText(/88\.89/);
+  await expect(grade).toHaveText(/88\.89/);
 
+  await auto.click();
   await adjust.click();
   await slider.fill('-400');
-  await run.getByRole('button', { name: '完成', exact: true }).click();
-  await expect(adjust).toHaveAccessibleDescription('人声提前 400 毫秒');
+  await run.getByRole('button', { name: '结束调整', exact: true }).click();
+  await expect(adjust).toBeFocused();
   await expect.poll(savedDelay).toBe(400);
+  await auto.click();
+  await expect(results.locator('.practice-result-offset')).toHaveText('本次未应用');
+  await auto.click();
+  await dismiss.click();
   await retry.click();
   const manual = await liveOffset('live-manual-next-take.png');
   assert.ok(Math.abs(manual - before - 400) < 15, `live trace shifted ${manual - before} ms, expected manual compensation of 400 ms`);

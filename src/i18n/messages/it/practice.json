@@ -317,6 +317,25 @@
     "showBeatLines": "Mostra le linee dei battiti",
     "play": "Riproduci registrazione"
   },
+  "resultSheet": {
+    "voiceBoard": "Classifica · {voice}",
+    "currentVoice": "Questa voce · {voice}",
+    "you": "Tu",
+    "personalBest": "Record personale",
+    "title": "Il tuo risultato",
+    "dismiss": "Ho capito",
+    "auto": "Regola automaticamente il ritardo",
+    "autoNotApplied": "Non applicato a questo tentativo",
+    "earlier": "{ms} ms prima",
+    "later": "{ms} ms dopo",
+    "manual": "Regola manualmente",
+    "done": "Termina la regolazione",
+    "restore": "Ripristina l’allineamento iniziale",
+    "saving": "Salvataggio del risultato…",
+    "saved": "Risultato inviato. La classifica conserva il tuo punteggio migliore.",
+    "unconfirmed": "Impossibile confermare il salvataggio del risultato.",
+    "failed": "Impossibile salvare il risultato."
+  },
   "rhythm": {
     "noTargets": "In questo passaggio non ci sono attacchi da battere.",
     "audioInterrupted": "L’audio dell’esercizio si è interrotto. Puoi ricominciare.",
