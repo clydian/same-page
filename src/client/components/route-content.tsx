@@ -23,6 +23,7 @@ export function RouteContent({ children, showHeader = true, resetKey }: { childr
 function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
+  const glossary = useMessages("glossary");
   const { pathname, search, state } = useLocation();
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
@@ -32,7 +33,9 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   }
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
+  const musicGlossary = /\/tools\/music-glossary\/?$/.test(pathname);
   const title = metronome ? practice("metronome")
+    : musicGlossary ? glossary("title")
     : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
@@ -52,7 +55,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
-  const backTo = metronome ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
+  const backTo = metronome || musicGlossary ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   return <div className="app-page">
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}

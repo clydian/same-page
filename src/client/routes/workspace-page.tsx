@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { createLucideIcon, Drum, Mic } from "lucide-react";
+import { BookOpen, createLucideIcon, Drum, Mic } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -34,6 +34,7 @@ export default function WorkspacePage({ page }: { page: Page }) {
 function ToolsWorkspace({ choirId }: { choirId?: string }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
+  const glossary = useMessages("glossary");
   const statusId = useId();
   const { search } = useLocation();
   const experience = new URLSearchParams(search).get("experience") === "1";
@@ -60,6 +61,10 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
         <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
           <MechanicalMetronome size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("metronome")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
+          <BookOpen size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{glossary("title")}</strong>
         </Link></li>
       </ul>
     </main>
