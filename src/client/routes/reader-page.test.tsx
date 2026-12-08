@@ -1420,7 +1420,7 @@ it("keeps a single exit while the PDF never settles", async () => {
     expect(screen.getByText("此乐谱为只读状态")).toHaveAttribute("role", "status");
   });
 
-  it("keeps the score layer panel focused on read subscriptions and effective colors", async () => {
+  it("shows shared color and personal visibility controls in their own layer groups", async () => {
     vi.mocked(fetch).mockImplementation((input: string | URL | Request) => {
       const url = String(input);
       if ((url.includes("/layers") || url.includes("/sync?"))) {
@@ -1477,12 +1477,12 @@ it("keeps a single exit while the PDF never settles", async () => {
     fireEvent.click(screen.getByRole("button", { name: "笔记图层" }));
     const panel = await screen.findByRole("dialog", { name: "笔记图层" });
 
-    await within(panel).findByText("Ensemble");
-    expect(panel).toHaveTextContent("Ensemble");
-    expect(panel).toHaveTextContent("我的笔记");
-    expect(within(panel).getByText("我的笔记")).toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "恢复默认显示与颜色" })).toBeInTheDocument();
-    expect(within(panel).getByRole("checkbox", { name: "显示 我的笔记" })).toBeChecked();
+    const shared = within(panel).getByRole("tabpanel", { name: "共享层" });
+    expect(await within(shared).findByLabelText("Ensemble颜色")).toHaveValue("#a12652");
+    expect(within(shared).getByRole("button", { name: "恢复默认显示与颜色" })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("tab", { name: "个人层" }));
+    const personal = within(panel).getByRole("tabpanel", { name: "个人层" });
+    expect(within(personal).getByRole("checkbox", { name: "显示 我的笔记" })).toBeChecked();
   });
 
   it("opens a persisted object conflict for explicit comparison and keeps it after editing", async () => {

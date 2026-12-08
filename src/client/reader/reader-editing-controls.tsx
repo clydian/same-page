@@ -53,7 +53,7 @@ export function ReaderEditingControls({
   activeLayerId: string | null;
   onToolChange(tool: AnnotationTool): void;
   onLayerChange(layerId: string): void;
-  onOpenLayers?(tab: "display" | "manage"): void;
+  onOpenLayers?(tab: "shared" | "personal"): void;
 }) {
   const t = useMessages("reader");
   const panelAnchor = useRef<Element | null>(null);
@@ -128,8 +128,8 @@ export function ReaderEditingControls({
               {personalLayers.map(layer => <LayerSlotButton key={layer.id} isDisabled={isDisabled} layer={layer} activeLayerId={activeLayerId} onLayerChange={chooseLayer} />)}
             </div>
             <div className="reader-layer-shortcuts">
-              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("display"); }}>{t("showReferenceNotes")}<span aria-hidden="true">→</span></Button>
-              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("manage"); }}>{t("managePersonalLayers")}<span aria-hidden="true">→</span></Button>
+              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("shared"); }}>{t("showReferenceNotes")}<span aria-hidden="true">→</span></Button>
+              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("personal"); }}>{t("managePersonalLayers")}<span aria-hidden="true">→</span></Button>
             </div>
           </Dialog>
         </Popover>

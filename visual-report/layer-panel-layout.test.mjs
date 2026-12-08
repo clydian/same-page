@@ -11,13 +11,19 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     t.after(async () => { await browser.close(); await app.stop(); });
     const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
     const fixture = createVisualFixtureSession();
+    let ownName = "我的笔记";
     await page.route('**/api/**', async route => {
       const request = route.request(), pathname = new URL(request.url()).pathname;
+      if (request.method() === 'PUT' && pathname.endsWith('/personal-layers/00000000-0000-4000-8000-000000000006')) {
+        ownName = request.postDataJSON().name;
+        return route.fulfill({ json: {} });
+      }
       const result = fixture.resolve({ pathname, method: request.method(), identity: 'admin', cookie: '' });
       if ((pathname.endsWith('/layers') || pathname.endsWith('/sync')) && request.method() === 'GET') {
         const body = JSON.parse(result.body);
         const readerLayers = pathname.endsWith('/sync') ? body.layers : body;
         const own = readerLayers.layers.find(layer => layer.kind === 'personal');
+        own.name = ownName;
         readerLayers.layers.push({ ...own, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: '成员分享的演出笔记', canEdit: false, canShare: false, sharing: true });
         result.body = JSON.stringify(body);
       }
@@ -30,7 +36,10 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const bounds = await viewport.boundingBox();
     await viewport.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
     await page.getByRole('button', { name: '笔记图层', exact: true }).click();
-    await page.getByRole('checkbox', { name: '显示 成员分享的演出笔记' }).waitFor();
+    await expect(page.getByRole('tab', { name: '共享层', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: '成员分享', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: '显示 成员分享的演出笔记' })).toBeVisible();
+    await page.getByRole('tab', { name: '个人层', exact: true }).click();
     for (const width of [320, 390, 834]) {
       await page.setViewportSize({ width, height: 844 });
       const panel = page.locator('.reader-layer-panel');
@@ -38,25 +47,34 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     }
     await page.setViewportSize({ width: 834, height: 1400 });
     await page.setViewportSize({ width: 390, height: 844 });
-    const actions = page.getByRole('tab', { name: '管理', exact: true });
-    await expect(page.getByRole('button', { name: '重命名 我的笔记' })).toHaveCount(0);
-    await actions.click();
     await expect(page.getByRole('switch', { name: '分享 我的笔记' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: '显示 我的笔记', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: '重命名 我的笔记', exact: true }).scrollIntoViewIfNeeded();
-    await page.getByRole('button', { name: '重命名 我的笔记', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: '显示 我的笔记', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '重命名 我的笔记', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '删除 我的笔记', exact: true })).toHaveCount(0);
+    const tools = page.getByRole('button', { name: '我的笔记的工具', exact: true });
+    await tools.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: '重命名 我的笔记', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
     const input = page.getByRole('textbox', { name: '我的笔记的名称' });
     await expect(input).toBeFocused();
     const inputBounds = await input.boundingBox();
     assert.ok(inputBounds.y >= 0 && inputBounds.y + inputBounds.height <= 844);
-    await input.press('Escape');
-    await page.getByRole('button', { name: '删除 我的笔记', exact: true }).click();
+    await input.fill('排练标记');
+    await input.press('Enter');
+    const renamedTools = page.getByRole('button', { name: '排练标记的工具', exact: true });
+    await expect(renamedTools).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const deleteAction = page.getByRole('button', { name: '删除 排练标记', exact: true });
+    await expect(deleteAction).toBeFocused();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: '确认删除此层' })).toBeVisible();
     const confirmBounds = await page.getByRole('button', { name: '确认删除', exact: true }).boundingBox();
     assert.ok(confirmBounds.width >= 44 && confirmBounds.height >= 44);
-    await page.getByRole('dialog', { name: '确认删除此层' }).getByRole('button', { name: '取消' }).click();
-    await expect(page.getByRole('button', { name: '删除 我的笔记', exact: true })).toBeFocused();
-    await page.getByRole('tab', { name: '显示', exact: true }).click();
-    await expect(page.getByRole('checkbox', { name: '显示 我的笔记', exact: true })).toBeVisible();
+    await page.getByRole('dialog', { name: '确认删除此层' }).getByRole('button', { name: '取消' }).press('Enter');
+    await expect(deleteAction).toBeFocused();
+    await expect(page.getByRole('checkbox', { name: '显示 排练标记', exact: true })).toBeVisible();
   });
 }
