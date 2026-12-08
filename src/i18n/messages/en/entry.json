@@ -329,12 +329,12 @@
       "visibility": "Personal layers are private by default. You alone can edit yours after sharing it. Writing to a shared layer requires editing permission for that layer."
     },
     "notes": {
-      "title": "Adjust notes with Select",
-      "alt": "Select is the arrow in the bottom bar. Draw a loop from a blank area around several text notes. Release to see the move handle and text controls.",
-      "select": "Tap the center of the score, then the pencil to edit. Choose “{select}” in the bottom bar. Tap a note to select it, then drag it or adjust its style in the properties bar.",
+      "title": "Select and adjust notes",
+      "alt": "The arrow in the bottom bar is the selection tool. Draw a loop from a blank area around several text notes. Release to see the move handle and text controls.",
+      "select": "Tap the center of the score, then the pencil to edit. In the bottom bar, tap “{select}”. Tap a note to select it, then drag it or adjust its style in the properties bar.",
       "group": "Start in a blank area and draw a loop around several notes. Drag the handle next to the selection to move the group together.",
       "textGroup": "When all the selected notes are text, set one font size for them or choose “{align}” to line them up.",
-      "scope": "Select works on the current page and editing layer."
+      "scope": "You can select notes on the current page and editing layer."
     },
     "toolbar": {
       "title": "Reader and annotation toolbars",

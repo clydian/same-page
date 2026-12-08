@@ -329,9 +329,9 @@
       "visibility": "As camadas pessoais são privadas por padrão. Só você pode editar a sua depois de compartilhá-la. Para escrever em uma camada compartilhada, é preciso ter permissão de edição."
     },
     "notes": {
-      "title": "Ajustar anotações com Selecionar",
+      "title": "Selecionar e ajustar anotações",
       "alt": "A seta na barra inferior é a ferramenta de seleção. Comece em um espaço em branco e contorne várias anotações de texto. Ao soltar, aparecem a alça de movimento e os controles de texto.",
-      "select": "Toque no centro da partitura e depois no lápis para editar. Escolha “{select}” na barra inferior. Toque em uma anotação e arraste-a ou ajuste seu estilo na barra de propriedades.",
+      "select": "Toque no centro da partitura e depois no lápis para editar. Toque em “{select}” na barra inferior. Toque em uma anotação e arraste-a ou ajuste seu estilo na barra de propriedades.",
       "group": "Comece em um espaço em branco e contorne várias anotações. Arraste a alça ao lado da seleção para mover o grupo inteiro.",
       "textGroup": "Se todas as anotações selecionadas forem de texto, padronize o tamanho da fonte ou use “{align}” para alinhá-las.",
       "scope": "A seleção funciona na página atual e na camada em edição."
