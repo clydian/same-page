@@ -331,7 +331,7 @@
     "notes": {
       "title": "Regolare le note con Seleziona",
       "alt": "La freccia in basso è lo strumento di selezione. Parti da un’area vuota e circonda più note di testo. Al rilascio appaiono la maniglia di spostamento e i controlli del testo.",
-      "select": "Tocca la matita per modificare e scegli «{select}» in basso. Tocca una nota e trascinala, oppure regola lo stile nella barra delle proprietà.",
+      "select": "Tocca al centro dello spartito, poi la matita per modificare. Scegli «{select}» in basso. Tocca una nota e trascinala, oppure regola lo stile nella barra delle proprietà.",
       "group": "Parti da un’area vuota e circonda più note. Trascina la maniglia accanto alla selezione per spostare il gruppo.",
       "textGroup": "Se le note selezionate sono tutte di testo, puoi uniformare la dimensione dei caratteri o allinearle con «{align}».",
       "scope": "Puoi selezionare le note della pagina corrente e del livello che stai modificando."

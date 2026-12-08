@@ -331,7 +331,7 @@
     "notes": {
       "title": "Adjust notes with Select",
       "alt": "Select is the arrow in the bottom bar. Draw a loop from a blank area around several text notes. Release to see the move handle and text controls.",
-      "select": "Tap the pencil to edit, then choose “{select}” in the bottom bar. Tap a note to select it, then drag it or adjust its style in the properties bar.",
+      "select": "Tap the center of the score, then the pencil to edit. Choose “{select}” in the bottom bar. Tap a note to select it, then drag it or adjust its style in the properties bar.",
       "group": "Start in a blank area and draw a loop around several notes. Drag the handle next to the selection to move the group together.",
       "textGroup": "When all the selected notes are text, set one font size for them or choose “{align}” to line them up.",
       "scope": "Select works on the current page and editing layer."

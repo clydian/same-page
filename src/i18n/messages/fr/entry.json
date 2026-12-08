@@ -331,7 +331,7 @@
     "notes": {
       "title": "Ajuster les notes avec l’outil de sélection",
       "alt": "La flèche en bas sert à sélectionner. Partez d’une zone vide et entourez plusieurs notes de texte. En relâchant, vous verrez la poignée de déplacement et les réglages du texte.",
-      "select": "Touchez le crayon puis « {select} » en bas. Touchez une note pour la sélectionner, puis faites-la glisser ou modifiez son style dans la barre de propriétés.",
+      "select": "Touchez le centre de la partition, puis le crayon. Choisissez « {select} » en bas. Touchez une note pour la sélectionner, puis faites-la glisser ou modifiez son style dans la barre de propriétés.",
       "group": "Partez d’une zone vide et entourez plusieurs notes. Faites glisser la poignée à côté de la sélection pour déplacer le groupe.",
       "textGroup": "Si la sélection contient uniquement du texte, vous pouvez unifier sa taille ou utiliser « {align} » pour aligner les notes.",
       "scope": "La sélection s’applique aux notes de la page et du calque en cours d’édition."

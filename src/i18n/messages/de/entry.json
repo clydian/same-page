@@ -331,7 +331,7 @@
     "notes": {
       "title": "Notizen mit dem Auswahlwerkzeug ändern",
       "alt": "Der Pfeil unten ist das Auswahlwerkzeug. Kreise von einer freien Stelle aus mehrere Textnotizen ein. Beim Loslassen erscheinen der Verschiebegriff und die Textoptionen.",
-      "select": "Tippe zum Bearbeiten auf den Stift und wähle unten „{select}“. Tippe auf eine Notiz und ziehe sie an die neue Stelle oder passe ihren Stil in der Eigenschaftsleiste an.",
+      "select": "Tippe in die Mitte der Notenseite und dann zum Bearbeiten auf den Stift. Wähle unten „{select}“. Tippe auf eine Notiz und ziehe sie an die neue Stelle oder passe ihren Stil in der Eigenschaftsleiste an.",
       "group": "Beginne an einer freien Stelle und kreise mehrere Notizen ein. Ziehe am Griff an der Auswahl, um die Gruppe zu verschieben.",
       "textGroup": "Besteht die Auswahl aus Textnotizen, kannst du ihre Schriftgröße vereinheitlichen oder sie mit „{align}“ ausrichten.",
       "scope": "Die Auswahl gilt für Notizen auf der aktuellen Seite und Bearbeitungsebene."

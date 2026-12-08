@@ -331,7 +331,7 @@
     "notes": {
       "title": "Ajustar notas con Seleccionar",
       "alt": "La flecha de la barra inferior es la herramienta de selección. Rodea varias notas de texto desde un área en blanco. Al soltar aparecen el control de movimiento y las opciones de texto.",
-      "select": "Toca el lápiz para editar y elige «{select}» abajo. Toca una nota para seleccionarla. Arrástrala o ajusta su estilo en la barra de propiedades.",
+      "select": "Toca el centro de la partitura y luego el lápiz para editar. Elige «{select}» abajo. Toca una nota para seleccionarla. Arrástrala o ajusta su estilo en la barra de propiedades.",
       "group": "Empieza en un área en blanco y rodea varias notas. Arrastra el control junto a la selección para mover el grupo.",
       "textGroup": "Si todas las notas seleccionadas son de texto, puedes unificar su tamaño o usar «{align}» para alinearlas.",
       "scope": "Puedes seleccionar notas de la página actual y de la capa que estás editando."

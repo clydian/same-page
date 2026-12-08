@@ -74,7 +74,7 @@ export default function HelpPage() {
   ] as const;
 
   const readerTools = [
-    t("help.toolbar.read", { tools: reader("showReaderTools"), more: reader("more"), layout: reader("layoutAndZoom") }),
+    t("help.toolbar.read", { tools: reader("showReaderTools"), more: reader("more"), layout: reader("readingMode") }),
     t("help.toolbar.write", { pen: reader("pen"), highlight: reader("highlighter"), text: reader("text"), shapes: reader("shapeTools") }),
     t("help.toolbar.change", { edit: reader("editText"), move: reader("moveNoteToLayer") }),
     t("help.toolbar.correct", { eraser: reader("eraser"), undo: reader("undo"), redo: reader("redo"), done: reader("done") }),
