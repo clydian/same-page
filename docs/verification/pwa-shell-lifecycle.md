@@ -39,9 +39,9 @@ Chromium覆盖自动和明确激活B；WebKit不提供后台worker执行上下�
 28.5s→9.7s；5次热导航首字节中位数408ms→14ms，5次终止worker后的冷导航
 322ms→31ms。调整后数据来自提交前工作树；这是共享容器上的受控基准，不能
 代表手机或生产延迟。安装峰值并发1→3（上限4），120项资源均完成。
-重跑：先build，再执行 `node scripts/benchmark-shell-lifecycle.mjs`；可设置
-SHELL_RTT（每响应延迟ms）、SHELL_BUILD、SHELL_BENCH_OUTPUT。默认产物放在
-artifacts/verification/shell-lifecycle/performance.json。单测另覆盖唤醒不在HTML
+上述样本由[当时的基准脚本](https://github.com/clydian/same-page/blob/e2dc0c016af593990a2bee4e155dfadbdde1616d/scripts/benchmark-shell-lifecycle.mjs)生成，默认写入
+`artifacts/verification/shell-lifecycle/performance.json`。主线使用
+`npm run test:pwa-update` 和 `npm run test:loading-performance` 验证当前构建。单测另覆盖唤醒不在HTML
 首字节前读取全部资产、完整后台审核、必需资源缺失、已激活壳registry配额失败、
 读取与驱逐竞争，以及有界并发安装。
 

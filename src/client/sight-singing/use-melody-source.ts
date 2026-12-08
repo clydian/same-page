@@ -17,14 +17,11 @@ import { loadMelodyScore, type MelodyScore } from './melody';
 import { prepareOfflinePlayerAssets, offlinePlayerAssetsReady } from '../playback/offline-player-assets';
 import type { PublishedQuestion } from '../../shared/sight-singing';
 import { capturePublishedQuestionCopy, type PublishedQuestionScope } from './published-question-cache';
-import { readQuestionSnapshot } from './questions';
 import { isSightSingingMemberDenied, publishedPath } from './read';
 
-type QuestionSnapshot = { choirId: string; questionId: string; version: number; name: string };
 export type MelodySource =
   | { kind: 'library'; playback: PlaybackSource }
   | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion }
-  | ({ kind: 'local'; owner: string } & QuestionSnapshot)
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
 type LoadFailure = 'unavailable' | 'invalid-upload';
@@ -41,11 +38,8 @@ function sourceKey(source: MelodySource | null) {
     return JSON.stringify([source.kind, ownerKey, sessionId, choirId, score.id, attachment.id, attachment.revision]);
   }
   if (source.kind === 'upload') return JSON.stringify([source.kind, source.key]);
-  if (source.kind === 'cloud') {
-    const { userId, choirId, sessionId } = source.scope;
-    return JSON.stringify([source.kind, userId, choirId, sessionId, source.question.id, source.question.version]);
-  }
-  return JSON.stringify([source.kind, source.owner, source.choirId, source.questionId, source.version]);
+  const { userId, choirId, sessionId } = source.scope;
+  return JSON.stringify([source.kind, userId, choirId, sessionId, source.question.id, source.question.version]);
 }
 
 export function useMelodySource(source: MelodySource | null, canReadCloud: boolean, handlers: {
@@ -112,10 +106,6 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       if (source.kind === 'upload') {
         await validateMusicXmlFile(source.file, signal, source.locale);
         return { bytes: new Uint8Array(await source.file.arrayBuffer()), name: source.file.name };
-      }
-      if (source.kind === 'local') {
-        const blob = await readQuestionSnapshot(source.owner, choirId, source.questionId, source.version);
-        if (blob) return { bytes: new Uint8Array(await blob.arrayBuffer()), name: source.name };
       }
       if (source.kind === 'cloud') {
         const { question, scope } = source;
