@@ -1,6 +1,6 @@
 # 合谱播放入口与文件菜单
 
-修改前取自 `dbe0c50a1e5805c81596540feaef87b5e865b889`，修改后取自 `81b51908dc5c156100c4fe42b3fc15ebc779c1d7`。以相同合成数据在 Chromium 中使用 iPhone 14、iPad Pro 11 视口分别采集。录制使用 Playwright 的触摸设备配置，设备为模拟。
+修改前取自 `dbe0c50a1e5805c81596540feaef87b5e865b889`，修改后取自 `801a20f3d53e88101a8fc71f727cda2cc528de84`。以相同合成数据在 Chromium 中使用 iPhone 14、iPad Pro 11 视口分别采集。录制使用 Playwright 的触摸设备配置，设备为模拟。
 
 | 场景 | 修改前 | 修改后 |
 | --- | --- | --- |
