@@ -1,0 +1,447 @@
+[
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "device": "iPhone 13",
+    "locale": "zh-CN",
+    "consoleErrors": [],
+    "startup": {
+      "manual": [],
+      "product": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/every-device-D0hhARM3.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/feature-overview-CocLny_I.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/offline-sync-BBiuvo7J.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/personal-layer-Dlt9E33K.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-4t7VSnCN.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/replace-pdf-BvjraHTz.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/rhythm-practice-CJYwc2eK.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/shared-layers-KOvvjLM5.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/singing-practice-DQN-VDvl.webp"
+      ],
+      "route": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-DncGZHDo.js",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-kuLioDHh.css"
+      ]
+    },
+    "startupWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/every-device-D0hhARM3.webp",
+        "status": 200,
+        "encoded": 6504,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/feature-overview-CocLny_I.webp",
+        "status": 200,
+        "encoded": 21036,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/offline-sync-BBiuvo7J.webp",
+        "status": 200,
+        "encoded": 47730,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/personal-layer-Dlt9E33K.webp",
+        "status": 200,
+        "encoded": 18850,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-4t7VSnCN.webp",
+        "status": 200,
+        "encoded": 16502,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/replace-pdf-BvjraHTz.webp",
+        "status": 200,
+        "encoded": 11294,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/rhythm-practice-CJYwc2eK.webp",
+        "status": 200,
+        "encoded": 7956,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/shared-layers-KOvvjLM5.webp",
+        "status": 200,
+        "encoded": 19380,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/singing-practice-DQN-VDvl.webp",
+        "status": 200,
+        "encoded": 8094,
+        "encoding": "identity"
+      }
+    ],
+    "firstViewport": [
+      "manual-find-score-CtgHGkwo.svg",
+      "manual-notes-DiFb4REI.svg",
+      "manual-offline-DnQEhAOS.svg",
+      "manual-practice-c71tnWS3.svg",
+      "manual-find-score-CtgHGkwo.svg",
+      "manual-notes-DiFb4REI.svg",
+      "manual-offline-DnQEhAOS.svg",
+      "manual-practice-c71tnWS3.svg"
+    ],
+    "first": [
+      {
+        "name": "help-page-DncGZHDo.js",
+        "encoded": 5829,
+        "transfer": 0,
+        "decoded": 5829
+      },
+      {
+        "name": "help-page-kuLioDHh.css",
+        "encoded": 3158,
+        "transfer": 0,
+        "decoded": 3158
+      },
+      {
+        "name": "manual-find-score-CtgHGkwo.svg",
+        "encoded": 2898,
+        "transfer": 0,
+        "decoded": 2898
+      },
+      {
+        "name": "manual-practice-c71tnWS3.svg",
+        "encoded": 3115,
+        "transfer": 0,
+        "decoded": 3115
+      },
+      {
+        "name": "manual-offline-DnQEhAOS.svg",
+        "encoded": 3018,
+        "transfer": 0,
+        "decoded": 3018
+      },
+      {
+        "name": "manual-notes-DiFb4REI.svg",
+        "encoded": 3359,
+        "transfer": 0,
+        "decoded": 3359
+      }
+    ],
+    "firstWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-find-score-CtgHGkwo.svg",
+        "status": 200,
+        "encoded": 2898,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-practice-c71tnWS3.svg",
+        "status": 200,
+        "encoded": 3115,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-notes-DiFb4REI.svg",
+        "status": 200,
+        "encoded": 3359,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-offline-DnQEhAOS.svg",
+        "status": 200,
+        "encoded": 3018,
+        "encoding": "identity"
+      }
+    ],
+    "shellCache": {
+      "diagrams": [],
+      "routes": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-DncGZHDo.js",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-kuLioDHh.css"
+      ]
+    },
+    "warm": [],
+    "warmWire": [],
+    "productReducedWire": [],
+    "productReduced": [
+      "every-device-D0hhARM3.webp",
+      "feature-overview-CocLny_I.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "player-overview-4t7VSnCN.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "every-device-D0hhARM3.webp",
+      "player-overview-4t7VSnCN.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "rhythm-practice-CJYwc2eK.webp"
+    ],
+    "productManualPlayWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-animation-BHEeHXuw.webp",
+        "status": 200,
+        "encoded": 126572,
+        "encoding": "identity"
+      }
+    ],
+    "productManualPlay": [
+      "every-device-D0hhARM3.webp",
+      "feature-overview-CocLny_I.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "player-overview-4t7VSnCN.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "every-device-D0hhARM3.webp",
+      "player-overview-4t7VSnCN.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "player-overview-animation-BHEeHXuw.webp",
+      "player-overview-animation-BHEeHXuw.webp"
+    ],
+    "productRuntimeCache": [],
+    "failures": []
+  },
+  {
+    "engine": "chromium",
+    "version": "159.0.8154.6",
+    "device": "iPad (gen 7)",
+    "locale": "en-US",
+    "consoleErrors": [],
+    "startup": {
+      "manual": [],
+      "product": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/every-device-D0hhARM3.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/feature-overview-CocLny_I.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/offline-sync-BBiuvo7J.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/personal-layer-Dlt9E33K.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-4t7VSnCN.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/replace-pdf-BvjraHTz.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/rhythm-practice-CJYwc2eK.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/shared-layers-KOvvjLM5.webp",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/singing-practice-DQN-VDvl.webp"
+      ],
+      "route": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-DncGZHDo.js",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-kuLioDHh.css"
+      ]
+    },
+    "startupWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/every-device-D0hhARM3.webp",
+        "status": 200,
+        "encoded": 6504,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/feature-overview-CocLny_I.webp",
+        "status": 200,
+        "encoded": 21036,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/offline-sync-BBiuvo7J.webp",
+        "status": 200,
+        "encoded": 47730,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/personal-layer-Dlt9E33K.webp",
+        "status": 200,
+        "encoded": 18850,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-4t7VSnCN.webp",
+        "status": 200,
+        "encoded": 16502,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/replace-pdf-BvjraHTz.webp",
+        "status": 200,
+        "encoded": 11294,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/rhythm-practice-CJYwc2eK.webp",
+        "status": 200,
+        "encoded": 7956,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/shared-layers-KOvvjLM5.webp",
+        "status": 200,
+        "encoded": 19380,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/singing-practice-DQN-VDvl.webp",
+        "status": 200,
+        "encoded": 8094,
+        "encoding": "identity"
+      }
+    ],
+    "firstViewport": [
+      "manual-find-score-CtgHGkwo.svg",
+      "manual-notes-DiFb4REI.svg",
+      "manual-offline-DnQEhAOS.svg",
+      "manual-practice-c71tnWS3.svg",
+      "manual-find-score-CtgHGkwo.svg",
+      "manual-notes-DiFb4REI.svg",
+      "manual-offline-DnQEhAOS.svg",
+      "manual-practice-c71tnWS3.svg"
+    ],
+    "first": [
+      {
+        "name": "help-page-DncGZHDo.js",
+        "encoded": 5829,
+        "transfer": 0,
+        "decoded": 5829
+      },
+      {
+        "name": "help-page-kuLioDHh.css",
+        "encoded": 3158,
+        "transfer": 0,
+        "decoded": 3158
+      },
+      {
+        "name": "manual-find-score-CtgHGkwo.svg",
+        "encoded": 2898,
+        "transfer": 0,
+        "decoded": 2898
+      },
+      {
+        "name": "manual-offline-DnQEhAOS.svg",
+        "encoded": 3018,
+        "transfer": 0,
+        "decoded": 3018
+      },
+      {
+        "name": "manual-notes-DiFb4REI.svg",
+        "encoded": 3359,
+        "transfer": 0,
+        "decoded": 3359
+      },
+      {
+        "name": "manual-practice-c71tnWS3.svg",
+        "encoded": 3115,
+        "transfer": 0,
+        "decoded": 3115
+      }
+    ],
+    "firstWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-find-score-CtgHGkwo.svg",
+        "status": 200,
+        "encoded": 2898,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-offline-DnQEhAOS.svg",
+        "status": 200,
+        "encoded": 3018,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-practice-c71tnWS3.svg",
+        "status": 200,
+        "encoded": 3115,
+        "encoding": "identity"
+      },
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/manual-notes-DiFb4REI.svg",
+        "status": 200,
+        "encoded": 3359,
+        "encoding": "identity"
+      }
+    ],
+    "shellCache": {
+      "diagrams": [],
+      "routes": [
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-DncGZHDo.js",
+        "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/help-page-kuLioDHh.css"
+      ]
+    },
+    "warm": [],
+    "warmWire": [],
+    "productReducedWire": [],
+    "productReduced": [
+      "every-device-D0hhARM3.webp",
+      "feature-overview-CocLny_I.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "player-overview-4t7VSnCN.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "every-device-D0hhARM3.webp",
+      "player-overview-4t7VSnCN.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "rhythm-practice-CJYwc2eK.webp"
+    ],
+    "productManualPlayWire": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/player-overview-animation-BHEeHXuw.webp",
+        "status": 200,
+        "encoded": 126572,
+        "encoding": "identity"
+      }
+    ],
+    "productManualPlay": [
+      "every-device-D0hhARM3.webp",
+      "feature-overview-CocLny_I.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "player-overview-4t7VSnCN.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "shared-layers-KOvvjLM5.webp",
+      "personal-layer-Dlt9E33K.webp",
+      "replace-pdf-BvjraHTz.webp",
+      "offline-sync-BBiuvo7J.webp",
+      "every-device-D0hhARM3.webp",
+      "player-overview-4t7VSnCN.webp",
+      "singing-practice-DQN-VDvl.webp",
+      "rhythm-practice-CJYwc2eK.webp",
+      "player-overview-animation-BHEeHXuw.webp",
+      "player-overview-animation-BHEeHXuw.webp"
+    ],
+    "productRuntimeCache": [],
+    "failures": []
+  },
+  {
+    "standaloneOffline": "cold manual after shell installation; all four text instructions, no broken images",
+    "engine": "chromium"
+  },
+  {
+    "productAutomatic": [
+      {
+        "path": "/_releases/6ea3f215cfd0f15c10de1e900e6a27e869f9a4b8/assets/shared-layers-animation-D_CARbke.webp",
+        "status": 200,
+        "encoded": 1050868,
+        "encoding": "identity"
+      }
+    ],
+    "cacheAnimated": []
+  }
+]

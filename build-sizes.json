@@ -1,0 +1,278 @@
+{
+  "baseline": {
+    "buildId": "5751960af546742ca7301b782f55f76154cd5353",
+    "shell": {
+      "entries": 217,
+      "bytes": 16766755
+    },
+    "files": {
+      "every-device-D0hhARM3.webp": {
+        "bytes": 6504,
+        "gzip": 6233,
+        "brotli": 6201,
+        "shell": true
+      },
+      "every-device-animation-B8-XBEXB.webp": {
+        "bytes": 14098,
+        "gzip": 13362,
+        "brotli": 13149,
+        "shell": false
+      },
+      "feature-overview-CocLny_I.webp": {
+        "bytes": 21036,
+        "gzip": 21064,
+        "brotli": 21029,
+        "shell": true
+      },
+      "feature-overview-animation-DqkHlnpG.webp": {
+        "bytes": 249768,
+        "gzip": 245363,
+        "brotli": 243709,
+        "shell": false
+      },
+      "help-page-DHczdVL9.js": {
+        "bytes": 6393,
+        "gzip": 1537,
+        "brotli": 1316,
+        "shell": true
+      },
+      "offline-sync-BBiuvo7J.webp": {
+        "bytes": 47730,
+        "gzip": 47752,
+        "brotli": 47734,
+        "shell": true
+      },
+      "offline-sync-animation-CuINFxNp.webp": {
+        "bytes": 691902,
+        "gzip": 691535,
+        "brotli": 688002,
+        "shell": false
+      },
+      "personal-layer-Dlt9E33K.webp": {
+        "bytes": 18850,
+        "gzip": 18790,
+        "brotli": 18757,
+        "shell": true
+      },
+      "personal-layer-animation-DpsGfNYz.webp": {
+        "bytes": 1110012,
+        "gzip": 1109827,
+        "brotli": 1110017,
+        "shell": false
+      },
+      "player-overview-4t7VSnCN.webp": {
+        "bytes": 16502,
+        "gzip": 16362,
+        "brotli": 16323,
+        "shell": true
+      },
+      "player-overview-animation-BHEeHXuw.webp": {
+        "bytes": 126572,
+        "gzip": 123374,
+        "brotli": 122389,
+        "shell": false
+      },
+      "replace-pdf-BvjraHTz.webp": {
+        "bytes": 11294,
+        "gzip": 11168,
+        "brotli": 11133,
+        "shell": true
+      },
+      "replace-pdf-animation-CPvPyKvL.webp": {
+        "bytes": 404946,
+        "gzip": 401537,
+        "brotli": 397580,
+        "shell": false
+      },
+      "rhythm-practice-CJYwc2eK.webp": {
+        "bytes": 7956,
+        "gzip": 7757,
+        "brotli": 7728,
+        "shell": true
+      },
+      "rhythm-practice-animation-DoUsx4vX.webp": {
+        "bytes": 44928,
+        "gzip": 42886,
+        "brotli": 42366,
+        "shell": false
+      },
+      "shared-layers-KOvvjLM5.webp": {
+        "bytes": 19380,
+        "gzip": 19252,
+        "brotli": 19190,
+        "shell": true
+      },
+      "shared-layers-animation-D_CARbke.webp": {
+        "bytes": 1050868,
+        "gzip": 1050270,
+        "brotli": 1050873,
+        "shell": false
+      },
+      "singing-practice-DQN-VDvl.webp": {
+        "bytes": 8094,
+        "gzip": 7885,
+        "brotli": 7845,
+        "shell": true
+      },
+      "singing-practice-animation-BnrBtTeJ.webp": {
+        "bytes": 37062,
+        "gzip": 35317,
+        "brotli": 34944,
+        "shell": false
+      }
+    }
+  },
+  "candidate": {
+    "buildId": "911da90551a53daf2a8b78e931625966ca3f90c8",
+    "shell": {
+      "entries": 219,
+      "bytes": 16615629
+    },
+    "files": {
+      "every-device-D0hhARM3.webp": {
+        "bytes": 6504,
+        "gzip": 6233,
+        "brotli": 6201,
+        "shell": true
+      },
+      "every-device-animation-B8-XBEXB.webp": {
+        "bytes": 14098,
+        "gzip": 13362,
+        "brotli": 13149,
+        "shell": false
+      },
+      "feature-overview-CocLny_I.webp": {
+        "bytes": 21036,
+        "gzip": 21064,
+        "brotli": 21029,
+        "shell": true
+      },
+      "feature-overview-animation-DqkHlnpG.webp": {
+        "bytes": 249768,
+        "gzip": 245363,
+        "brotli": 243709,
+        "shell": false
+      },
+      "help-page-BAV3Z1Wq.js": {
+        "bytes": 5829,
+        "gzip": 2171,
+        "brotli": 1914,
+        "shell": true
+      },
+      "help-page-kuLioDHh.css": {
+        "bytes": 3158,
+        "gzip": 1079,
+        "brotli": 903,
+        "shell": true
+      },
+      "manual-find-score-CtgHGkwo.svg": {
+        "bytes": 2898,
+        "gzip": 910,
+        "brotli": 803,
+        "shell": false
+      },
+      "manual-notes-DiFb4REI.svg": {
+        "bytes": 3359,
+        "gzip": 963,
+        "brotli": 852,
+        "shell": false
+      },
+      "manual-offline-DnQEhAOS.svg": {
+        "bytes": 3018,
+        "gzip": 905,
+        "brotli": 801,
+        "shell": false
+      },
+      "manual-practice-c71tnWS3.svg": {
+        "bytes": 3115,
+        "gzip": 950,
+        "brotli": 826,
+        "shell": false
+      },
+      "offline-sync-BBiuvo7J.webp": {
+        "bytes": 47730,
+        "gzip": 47752,
+        "brotli": 47734,
+        "shell": true
+      },
+      "offline-sync-animation-CuINFxNp.webp": {
+        "bytes": 691902,
+        "gzip": 691535,
+        "brotli": 688002,
+        "shell": false
+      },
+      "personal-layer-Dlt9E33K.webp": {
+        "bytes": 18850,
+        "gzip": 18790,
+        "brotli": 18757,
+        "shell": true
+      },
+      "personal-layer-animation-DpsGfNYz.webp": {
+        "bytes": 1110012,
+        "gzip": 1109827,
+        "brotli": 1110017,
+        "shell": false
+      },
+      "player-overview-4t7VSnCN.webp": {
+        "bytes": 16502,
+        "gzip": 16362,
+        "brotli": 16323,
+        "shell": true
+      },
+      "player-overview-animation-BHEeHXuw.webp": {
+        "bytes": 126572,
+        "gzip": 123374,
+        "brotli": 122389,
+        "shell": false
+      },
+      "replace-pdf-BvjraHTz.webp": {
+        "bytes": 11294,
+        "gzip": 11168,
+        "brotli": 11133,
+        "shell": true
+      },
+      "replace-pdf-animation-CPvPyKvL.webp": {
+        "bytes": 404946,
+        "gzip": 401537,
+        "brotli": 397580,
+        "shell": false
+      },
+      "rhythm-practice-CJYwc2eK.webp": {
+        "bytes": 7956,
+        "gzip": 7757,
+        "brotli": 7728,
+        "shell": true
+      },
+      "rhythm-practice-animation-DoUsx4vX.webp": {
+        "bytes": 44928,
+        "gzip": 42886,
+        "brotli": 42366,
+        "shell": false
+      },
+      "shared-layers-KOvvjLM5.webp": {
+        "bytes": 19380,
+        "gzip": 19252,
+        "brotli": 19190,
+        "shell": true
+      },
+      "shared-layers-animation-D_CARbke.webp": {
+        "bytes": 1050868,
+        "gzip": 1050270,
+        "brotli": 1050873,
+        "shell": false
+      },
+      "singing-practice-DQN-VDvl.webp": {
+        "bytes": 8094,
+        "gzip": 7885,
+        "brotli": 7845,
+        "shell": true
+      },
+      "singing-practice-animation-BnrBtTeJ.webp": {
+        "bytes": 37062,
+        "gzip": 35317,
+        "brotli": 34944,
+        "shell": false
+      }
+    }
+  }
+}
