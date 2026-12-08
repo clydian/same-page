@@ -1,32 +1,7 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { chromium, devices, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
-import { productIntro } from "../src/shared/public-intro.ts";
-import { publicIntroMediaPrefix, publicIntroPath } from "../src/shared/public-intro-paths.ts";
-
-async function servePublishedIntro(context, origin) {
-  const media = new Map();
-  const asset = name => {
-    const body = readFileSync(new URL(`../src/client/assets/home/${name}`, import.meta.url));
-    const url = publicIntroMediaPrefix + createHash("sha256").update(body).digest("hex") + ".webp";
-    media.set(url, body);
-    return url;
-  };
-  const locales = Object.fromEntries(["zh-Hans", "en"].map(locale => {
-    const catalog = name => JSON.parse(readFileSync(new URL(`../src/i18n/messages/${locale}/${name}.json`, import.meta.url), "utf8"));
-    const entry = catalog("entry");
-    const intro = catalog("public-intro");
-    const valueAt = (messages, key) => key.split(".").reduce((message, part) => message?.[part], messages);
-    return [locale, productIntro(key => valueAt(intro, key) ?? valueAt(entry, key), asset, locale)];
-  }));
-  await context.route(origin + publicIntroPath, route =>
-    route.fulfill({ json: { version: 1, revision: 1, source: "a".repeat(40), locales } }));
-  await context.route(origin + publicIntroMediaPrefix + "*", route =>
-    route.fulfill({ contentType: "image/webp", body: media.get(new URL(route.request().url()).pathname) }));
-}
 
 test("language menu dismisses without leaving settings, and product introduction returns to those settings", { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
@@ -34,7 +9,6 @@ test("language menu dismisses without leaving settings, and product introduction
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({ ...devices["iPhone 13"], locale: "zh-CN", colorScheme: "dark", reducedMotion: "reduce", serviceWorkers: "block" });
-  await servePublishedIntro(context, fixture.origin);
   const { email, password } = fixture.accounts[0];
   const response = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
     headers: { origin: fixture.origin }, data: { email, password },
@@ -43,6 +17,10 @@ test("language menu dismisses without leaving settings, and product introduction
 
   const page = await context.newPage();
   const settings = `${fixture.origin}/choirs/${fixture.choirId}/mine`;
+  const introRequests = [];
+  context.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/public-intro/v1") introRequests.push(request.url());
+  });
   const menu = page.getByRole("menu");
   const language = page.getByRole("button", { name: /^(语言|Language)$/ });
   const currentLanguage = name => menu.getByRole("menuitemradio", { name, checked: true, exact: true });
@@ -55,6 +33,7 @@ test("language menu dismisses without leaving settings, and product introduction
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/tools`);
   await page.getByRole("link", { name: "我的", exact: true }).tap();
   await expect(page.getByRole("button", { name: "退出登录" })).toBeVisible();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await language.tap();
   await expect(language).toHaveAttribute("aria-expanded", "true");
   await menu.getByRole("menuitemradio", { name: "English" }).tap();
@@ -84,6 +63,7 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(language).toBeFocused();
 
   await page.getByRole("link", { name: "Appearance", exact: true }).tap();
+  await expect(page.getByRole("radio", { name: "light color", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Dark", exact: true }).check();
   await page.goBack();
 
@@ -117,6 +97,7 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(direct).toHaveURL(settings);
 
   await page.goto(fixture.origin);
+  await expect(page.getByRole("heading", { name: "Harmony begins on the Same Page" })).toBeVisible();
   const drives = page.getByRole("link", { name: "My Drives", exact: true });
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
@@ -127,4 +108,5 @@ test("language menu dismisses without leaving settings, and product introduction
   await page.goBack();
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  assert.deepEqual(introRequests, []);
 });

@@ -18,7 +18,7 @@ export type AppearancePreferences = {
 };
 export const solfegeSizeRange = { minValue: .5, maxValue: 1.5, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
-  interfaceTheme: "system", lightPaper: "original", darkPaper: "soft", invertAnnotations: false,
+  interfaceTheme: "light", lightPaper: "original", darkPaper: "soft", invertAnnotations: false,
   lyricSize: 16, solfegeSize: 1,
 };
 const prefix = "same-page:appearance:";
@@ -42,7 +42,8 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
     const paper = (candidate: unknown, fallback: PaperTheme): PaperTheme =>
       candidate === "original" || candidate === "soft" || candidate === "inverted" ? candidate : fallback;
     return {
-      interfaceTheme: value.interfaceTheme === "light" || value.interfaceTheme === "dark" ? value.interfaceTheme : "system",
+      interfaceTheme: value.interfaceTheme === "system" || value.interfaceTheme === "light" || value.interfaceTheme === "dark"
+        ? value.interfaceTheme : defaultAppearance.interfaceTheme,
       lightPaper: paper(value.lightPaper, "original"), darkPaper: paper(value.darkPaper, "soft"),
       invertAnnotations: value.invertAnnotations === true,
       lyricSize: typeof value.lyricSize === 'number' && Number.isFinite(value.lyricSize) && value.lyricSize >= 12 && value.lyricSize <= 18 ? Math.round(value.lyricSize * 2) / 2 : 16,

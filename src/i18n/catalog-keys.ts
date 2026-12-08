@@ -3,6 +3,7 @@ import type entry from "./messages/zh-Hans/entry.json";
 import type language from "./messages/zh-Hans/language.json";
 import type library from "./messages/zh-Hans/library.json";
 import type practice from "./messages/zh-Hans/practice.json";
+import type publicIntro from "./messages/zh-Hans/public-intro.json";
 import type reader from "./messages/zh-Hans/reader.json";
 import type system from "./messages/zh-Hans/system.json";
 
@@ -12,6 +13,7 @@ type Catalogs = {
   language: typeof language;
   library: typeof library;
   practice: typeof practice;
+  "public-intro": typeof publicIntro;
   reader: typeof reader;
   system: typeof system;
 };

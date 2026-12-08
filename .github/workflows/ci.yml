@@ -236,7 +236,7 @@ jobs:
           snapshot_memory > artifacts/verification/platform-runtime/memory-before.txt
           trap 'snapshot_memory > artifacts/verification/platform-runtime/memory-after.txt' EXIT
           # bash pipefail preserves a test failure; tee never turns it green.
-          npm run test:pwa-update -- --public-intro 2>&1 | tee artifacts/verification/platform-runtime/pwa-browser.log
+          npm run test:pwa-update 2>&1 | tee artifacts/verification/platform-runtime/pwa-browser.log
       # The isolated PWA builds live outside this verified release directory.
       - name: Download verified release
         if: needs.build.result == 'success'

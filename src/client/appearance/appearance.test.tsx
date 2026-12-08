@@ -23,13 +23,16 @@ it("switches separate light/dark paper choices live and restores them across mou
   expect(screen.getByRole("radio", { name: "深色" })).toBeChecked();
   expect(document.documentElement.dataset.invertAnnotations).toBe("true");
 });
-it("reacts to system theme and storage events without changing independent paper choices", () => {
+it("defaults to light and follows the system theme when selected", () => {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", () => media);
   render(settings());
   act(() => { media.matches = true; media.dispatchEvent(new Event("change")); });
+  expect(screen.getByRole("radio", { name: "浅色" })).toBeChecked();
+  expect(document.documentElement.dataset).toMatchObject({ uiTheme: "light", paperTheme: "original" });
+  fireEvent.click(screen.getByRole("radio", { name: "跟随系统" }));
   expect(document.documentElement.dataset).toMatchObject({ uiTheme: "dark", paperTheme: "soft" });
-  act(() => { localStorage.setItem("same-page:appearance:user:appearance-user", JSON.stringify({ ...defaultAppearance, darkPaper: "original" })); window.dispatchEvent(new StorageEvent("storage", { key: "same-page:appearance:user:appearance-user" })); });
+  act(() => { localStorage.setItem("same-page:appearance:user:appearance-user", JSON.stringify({ interfaceTheme: "system", darkPaper: "original" })); window.dispatchEvent(new StorageEvent("storage", { key: "same-page:appearance:user:appearance-user" })); });
   expect(document.documentElement.dataset.paperTheme).toBe("original");
 });
 it("isolates users and experience, and clears private appearance on logout", () => {
@@ -61,10 +64,10 @@ it("guest settings and guest experience share choices while signed-in experience
   preview.unmount();
   identity.localUserId = "appearance-user";
   render(settings("/appearance?experience=1"));
-  expect(screen.getByRole("radio", { name: "跟随系统" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "浅色" })).toBeChecked();
   fireEvent.click(screen.getByRole("radio", { name: "深色" }));
   expect(readAppearance("experience:appearance-user").interfaceTheme).toBe("dark");
-  expect(readAppearance("user:appearance-user").interfaceTheme).toBe("system");
+  expect(readAppearance("user:appearance-user").interfaceTheme).toBe("light");
 });
 
 it('restores lyric size without dropping earlier appearance preferences', () => {

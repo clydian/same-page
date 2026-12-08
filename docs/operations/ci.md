@@ -63,7 +63,7 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 提前发现 Dexie/Zod 或共享持久格式边界变更。预检不使用生产凭据；部署仍核对实际 stable。
 基线来源和更新约束见[发布说明](production-release.md#日常发布与恢复)。
 
-`npm run test:pwa-update -- --public-intro` 在一个临时工作区准备两对真实构建。根路径的一对用于多窗口交接、旧壳升级和诊断，带发布通道的一对供公开介绍与离线播放器升级共用。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
+`npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
 
 日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
 `RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。

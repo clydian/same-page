@@ -50,27 +50,6 @@
 
 .hero-description p { margin: 0; }
 
-.marketing-hero--without-intro {
-  display: block;
-  padding-block: clamp(1.5rem, 4vw, 2.75rem);
-}
-
-.marketing-hero--without-intro h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 3.5vw, 2rem);
-}
-
-.product-intro-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem 1rem;
-  margin-block: .75rem 0;
-  color: var(--muted);
-}
-
-.product-intro-status p { margin: 0; }
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
