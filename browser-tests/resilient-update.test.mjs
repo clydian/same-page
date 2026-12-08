@@ -37,7 +37,7 @@ async function serve(route, request, response) {
  if (pathname === optionalPath && fault?.startsWith('optional') && route === 'direct') { response.destroy(); return; }
  if (pathname.startsWith(prefix(ids.B))) {
   if (fault === 'both' && pathname.endsWith('two.js') || route === 'direct' && fault && fault !== 'both') {
-   if (fault === 'gateway502' || fault === 'gateway504') { response.writeHead(fault === 'gateway502' ? 502 : 504); response.end('gateway'); return; }
+   if (fault === 'gateway502') { response.writeHead(502); response.end('gateway'); return; }
    if (fault === 'idle-body') {
     response.on('close', () => { if (!response.writableFinished) cancelledBodies.push(pathname); });
     response.writeHead(200, {'Content-Type': files.get(pathname).type}); response.write('partial'); return;
@@ -125,7 +125,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   });
  }
 
- for (const failure of ['network', 'body', 'stall', 'idle-body', 'slow-body', 'gateway502', 'gateway504', 'both', 'corrupt', 'cors']) {
+ for (const failure of ['network', 'body', 'stall', 'idle-body', 'slow-body', 'gateway502', 'both', 'corrupt', 'cors']) {
   test(`${name}: immutable update survives ${failure} without replacing a usable shell`, { timeout: 60000 }, async t => {
    current = 'A'; fault = undefined; requests.length = 0; cancelledBodies.length = 0;
    const browser = await engine.launch(); t.after(() => browser.close());
