@@ -318,7 +318,6 @@
     "play": "播放錄音"
   },
   "resultSheet": {
-    "ranking": "排行",
     "voiceBoard": "{voice} · 排行",
     "currentVoice": "本次聲部 · {voice}",
     "you": "你",

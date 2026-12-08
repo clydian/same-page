@@ -444,15 +444,15 @@ function QuestionRanks({ rows, ready, expanded, showMetadata, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, label, triggerRef, compact, children, disabled, isOpen, onOpenChange }: {
+function PracticePanel({ title, icon, triggerRef, compact, children, disabled, isOpen, onOpenChange }: {
   title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
-  label?: string; triggerRef?: Ref<HTMLButtonElement>;
+  triggerRef?: Ref<HTMLButtonElement>;
   disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
 }) {
   const t = useMessages('practice');
   return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button ref={triggerRef} className={label ? 'practice-ranking-button' : 'icon-button'} aria-label={title} isDisabled={disabled}>
-      {icon}{label && <span>{label}</span>}
+    <Button ref={triggerRef} className="icon-button" aria-label={title} isDisabled={disabled}>
+      {icon}
     </Button>
     <ModalOverlay className="modal-overlay" isDismissable>
       <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
@@ -853,8 +853,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
             showSolfege={showSolfege} setShowSolfege={setShowSolfege}
             mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
         </PracticePanel>}
-        {showScores && <PracticePanel title={t('sight.bestResults')} label={t('resultSheet.ranking')} triggerRef={rankingButton}
-          icon={<Trophy size={17} aria-hidden="true" />} isOpen={scoresOpen}
+        {showScores && <PracticePanel title={t('sight.bestResults')} triggerRef={rankingButton}
+          icon={<Trophy size={18} aria-hidden="true" />} isOpen={scoresOpen}
           onOpenChange={open => { if (open) clearStanding(); setPanel(open ? 'scores' : null); }}>
           <PublishedResults key={`${saved.id}:${version}:${sightScope?.voiceId ?? ''}`}
             reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}

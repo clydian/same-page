@@ -318,7 +318,6 @@
     "play": "Riproduci registrazione"
   },
   "resultSheet": {
-    "ranking": "Classifica",
     "voiceBoard": "Classifica · {voice}",
     "currentVoice": "Questa voce · {voice}",
     "you": "Tu",

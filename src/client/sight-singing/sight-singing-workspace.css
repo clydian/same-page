@@ -112,14 +112,6 @@
 .challenge-header-actions .icon-button:is(:hover, [data-pressed]) { background: var(--ui-surface-muted, var(--wash)); }
 .challenge-header-actions .icon-button:is(:focus-visible, [data-focus-visible]) { outline-offset: -3px; }
 .challenge-workspace[data-practice] .task-header { position: relative; z-index: 5; }
-.practice-ranking-button {
-  display: inline-flex; align-items: center; justify-content: center; gap: .34rem; flex: none;
-  min-block-size: 44px; min-inline-size: 44px; padding: .25rem .6rem;
-  color: var(--brand); background: var(--surface); border: 1px solid var(--line); border-radius: .65rem;
-  font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer;
-}
-.practice-ranking-button:is(:hover, [data-pressed]) { background: var(--ui-surface-muted, var(--wash)); }
-.practice-ranking-button > span { max-inline-size: 5.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .practice-standing {
   position: absolute; inset-block-start: calc(100% + .45rem); inset-inline: 0; margin-inline: auto;
   inline-size: min(22rem, calc(100% - 2rem)); box-sizing: border-box;
@@ -154,10 +146,6 @@
   @keyframes practice-standing-in {
     from { opacity: 0; transform: translateY(.5rem) scale(.97); }
   }
-}
-@media (max-width: 24rem) {
-  .challenge-header-actions { gap: .1rem; }
-  .practice-ranking-button { padding-inline: .4rem; }
 }
 .challenge-panel > .dialog-heading { margin-block-end: .75rem; }
 .challenge-settings-switch {

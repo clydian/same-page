@@ -318,7 +318,6 @@
     "play": "Écouter l’enregistrement"
   },
   "resultSheet": {
-    "ranking": "Classement",
     "voiceBoard": "Classement · {voice}",
     "currentVoice": "Cette voix · {voice}",
     "you": "Vous",

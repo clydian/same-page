@@ -318,7 +318,6 @@
     "play": "녹음 재생"
   },
   "resultSheet": {
-    "ranking": "순위표",
     "voiceBoard": "{voice} 순위표",
     "currentVoice": "이번 성부 · {voice}",
     "you": "나",

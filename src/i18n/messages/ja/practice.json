@@ -318,7 +318,6 @@
     "play": "録音を再生"
   },
   "resultSheet": {
-    "ranking": "ランキング",
     "voiceBoard": "{voice} のランキング",
     "currentVoice": "今回のパート · {voice}",
     "you": "あなた",
