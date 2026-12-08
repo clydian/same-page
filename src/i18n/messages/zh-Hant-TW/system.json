@@ -80,7 +80,7 @@
     "trying": "正在嘗試{route}…",
     "current": "目前線路：{route}{status}",
     "backupSiteNote": "目前為備用網站，本機草稿與原網站分開保存。",
-    "advanced": "進階線路設定",
+    "manualSelection": "手動選擇線路",
     "manualDuration": "手動選擇後，接下來兩小時只使用該線路。到期後會自動選擇，也可以隨時切回自動。",
     "manualActive": "目前暫時使用手動選擇的線路。",
     "selection": "線路選擇",

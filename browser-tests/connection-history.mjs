@@ -19,7 +19,6 @@ export async function verifyConnectionHistory(page, name) {
     await route.fulfill({ status: outcomes[entry] ? 200 : 503, contentType: 'application/json', body: JSON.stringify({ status: outcomes[entry] ? 'ok' : 'unavailable' }) });
   });
   await page.getByRole('button', { name: /^连接线路/ }).click();
-  await page.getByText('高级线路设置', { exact: true }).click();
   const samples = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().samples);
   await expect.poll(async () => (await samples()).direct.length).toBe(startCount + 1);
   await expect(page.locator('.connection-spinner')).toHaveCount(0);
@@ -74,6 +73,7 @@ export async function verifyConnectionHistory(page, name) {
   };
   await page.route(backupBackground, holdBackground);
   try {
+    await page.getByText('手动选择线路', { exact: true }).click();
     await page.getByRole('radio', { name: '备用', exact: true }).check();
     await expect(page.locator('.connection-spinner')).toHaveCount(0);
     // Visibility restoration also starts a full foreground check. Drain that

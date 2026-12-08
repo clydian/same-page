@@ -30,8 +30,8 @@ it('keeps open-panel text subscribed to attempted, confirmed and failed business
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
   await screen.findByText('当前线路：直连');
   expect(screen.queryByRole('button', { name: '重新检测' })).not.toBeInTheDocument();
-  expect(screen.getByText('高级线路设置', { exact: true }).closest('details')).not.toHaveAttribute('open');
-  fireEvent.click(screen.getByText('高级线路设置', { exact: true }));
+  expect(screen.getByText('手动选择线路', { exact: true }).closest('details')).not.toHaveAttribute('open');
+  expect(screen.getAllByText('线路可达', { selector: '.connection-health' })).toHaveLength(2);
   const details = screen.getByLabelText(/^直连检测详情/);
   expect(details.tagName).toBe('SUMMARY');
   expect(details).toHaveAccessibleName(/1 次采样/);
@@ -71,7 +71,6 @@ it('shows newer evidence, conservatively resolves ties and expires old evidence 
     await connections.check();
     render(<MemoryRouter><ConnectionSettings /></MemoryRouter>);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
-    fireEvent.click(screen.getByText('高级线路设置', { exact: true }));
     const current = () => screen.getByText(/^当前线路：/);
     expect(current()).toHaveTextContent('当前线路：备用');
     businessFails = true; vi.setSystemTime(base + 1000);
@@ -127,7 +126,6 @@ it('keeps identity failure visible when health succeeds and the browser reports 
     expect(screen.getByText(/暂时无法连接，已保存的内容仍然保留/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
     await screen.findByText('当前线路：直连（浏览器离线）');
-    fireEvent.click(screen.getByText('高级线路设置', { exact: true }));
     expect(screen.getAllByText('线路可达', { selector: '.connection-health' })).toHaveLength(2);
     const explanation = screen.getByText(/线路检测只确认服务能否响应/);
     expect(explanation).not.toBeVisible();

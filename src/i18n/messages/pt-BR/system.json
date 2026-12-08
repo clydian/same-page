@@ -80,7 +80,7 @@
     "trying": "Tentando {route}…",
     "current": "Linha atual: {route}{status}",
     "backupSiteNote": "Atualmente é um site de backup e o rascunho local é salvo separadamente do site original.",
-    "advanced": "Configurações avançadas de conexão",
+    "manualSelection": "Escolher uma rota manualmente",
     "manualDuration": "A seleção manual usa apenas essa rota por duas horas. Depois, a seleção automática é retomada. Você também pode voltar ao modo automático a qualquer momento.",
     "manualActive": "A rota escolhida manualmente está em uso temporário.",
     "selection": "Seleção de linha",

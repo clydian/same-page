@@ -35,7 +35,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
             if (scenario === 'manual') {
               await page.goto(origins.direct + '/mine');
               await page.getByRole('button', { name: /^连接线路/ }).click();
-              await page.getByText('高级线路设置', { exact: true }).click();
+              await page.getByText('手动选择线路', { exact: true }).click();
               await page.getByRole('radio', { name: '直连', exact: true }).check();
               await page.getByRole('button', { name: '关闭连接面板' }).click();
             }

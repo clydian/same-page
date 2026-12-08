@@ -19,11 +19,11 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.getByRole('link', { name: '我的', exact: true }).click();
     await page.getByRole('button', { name: /^连接线路/ }).click();
     await expect(page.getByRole('radio')).toHaveCount(0);
-    await page.getByText('高级线路设置', { exact: true }).click();
     const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
     await expect.poll(async () => (await snapshot()).samples.direct.length).toBe(1);
     await expect.poll(async () => (await snapshot()).identity.backup).toBe('ready');
     await expect(page.getByText('当前线路：直连', { exact: true })).toBeVisible();
+    await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
     await expect(page.getByRole('button', { name: '重新检测', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '恢复连接', exact: true })).toHaveCount(0);
     assert.equal(await page.locator('.connection-dialog').evaluate(el => el.scrollWidth <= el.clientWidth), true);

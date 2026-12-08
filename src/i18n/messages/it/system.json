@@ -80,7 +80,7 @@
     "trying": "Provando {route}...",
     "current": "Linea attuale: {route}{status}",
     "backupSiteNote": "Attualmente è un sito Web di backup e la bozza locale viene salvata separatamente dal sito Web originale.",
-    "advanced": "Impostazioni di connessione avanzate",
+    "manualSelection": "Scegli una connessione manualmente",
     "manualDuration": "La selezione manuale usa solo quella connessione per due ore. Poi riprende la selezione automatica, che puoi ripristinare in qualsiasi momento.",
     "manualActive": "La connessione scelta manualmente è in uso temporaneamente.",
     "selection": "Selezione della linea",
