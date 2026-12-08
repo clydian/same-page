@@ -9,7 +9,7 @@ import { useApplicationIdentity } from "../auth/application-identity";
 import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -18,6 +18,7 @@ import {
   previewChoirResponseSchema,
   type ChoirSummary,
 } from "../../shared/choirs";
+import { useProductIntro } from "../components/use-product-intro";
 import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
@@ -135,6 +136,26 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
       </main>
     </div>
   ) : (
+    <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction}
+      refreshIntro={(!startup || !install?.runningInApp) && !new URLSearchParams(location.search).has("experience")
+        && (!location.hash || /^#(?:features|feature-(?:notes|player|practice))$/.test(location.hash))} />
+  );
+  return <>
+    {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
+    <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
+  </>;
+}
+
+// This child only mounts once StartupEntry has chosen the homepage.
+function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro }: {
+  session: ApplicationIdentity["session"];
+  hasDriveIdentity: boolean;
+  previewAction: ReactNode;
+  refreshIntro: boolean;
+}) {
+  const t = useMessages("entry");
+  const intro = useProductIntro(refreshIntro);
+  return (
     <div className="marketing-page">
       <AppHeader
         actions={
@@ -149,8 +170,8 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
       <main className="marketing-content">
         <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
-            <h1 id="page-title">{t("home.title")}</h1>
-            <div className="hero-description"><p>{t("home.summary")}</p></div>
+            <h1 id="page-title">{intro.content.title}</h1>
+            <div className="hero-description"><p>{intro.content.summary}</p></div>
             <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
@@ -161,20 +182,16 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
             </div>
           </div>
           <div className="marketing-hero__art">
-            <HomeFeatureOverview />
+            <HomeFeatureOverview {...intro} />
           </div>
         </section>
-        <HomeFeatures />
+        <HomeFeatures {...intro} />
       </main>
 
       {session.data?.user && <BottomNavigation />}
 
     </div>
   );
-  return <>
-    {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
-    <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
-  </>;
 }
 
 async function loadPreviewChoir(): Promise<ChoirSummary | null> {

@@ -12,7 +12,7 @@ const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 
 // Like the playback-upgrade regression, own dist for this run and restore the
 // caller's exact output. The backup lives on the same filesystem as dist.
-export async function prepareSameOriginReleasePair() {
+export async function prepareSameOriginReleasePair({ previousDist } = {}) {
   const original = JSON.parse(await readFile("dist/client/build.json", "utf8"));
   const stable = original.buildId;
   assert.match(stable, /^[a-f0-9]{40}$/);
@@ -22,6 +22,7 @@ export async function prepareSameOriginReleasePair() {
   const directory = await mkdtemp(resolve("artifacts/verification/") + "/same-origin-releases-");
   const stableRoot = join(directory, "stable");
   const candidateRoot = join(directory, "candidate");
+  const previousRoot = join(directory, "previous");
   let ownsDist = false;
   const restore = async () => {
     if (ownsDist) {
@@ -52,12 +53,19 @@ export async function prepareSameOriginReleasePair() {
         contract: JSON.parse(await readFile(join(cwd, "dist/release-storage.json"), "utf8")) };
     };
     const [a, b] = await Promise.all([prepare(stableRoot, stable), prepare(candidateRoot, candidate)]);
+    let previous, older;
+    if (previousDist) {
+      await mkdir(previousRoot);
+      await cp(previousDist, join(previousRoot, "dist"), { recursive: true });
+      previous = JSON.parse(await readFile(join(previousRoot, "dist/client/build.json"), "utf8")).buildId;
+      older = await prepare(previousRoot, previous);
+    }
     assert.equal(a.manifest.storageDigest, b.manifest.storageDigest, "entry test needs the same storage contract in both builds");
     assert.notEqual(a.manifest.files["sw.js"].sha256, b.manifest.files["sw.js"].sha256);
     return {
-      stable, candidate, restore,
+      stable, candidate, previous, restore,
       async seed({ DB, FRONTEND_RELEASES: bucket }, signal) {
-        for (const artifact of [a, b]) {
+        for (const artifact of older ? [a, b, older] : [a, b]) {
           signal.throwIfAborted();
           const digest = await uploadFrontend({ bucket, ...artifact });
           await DB.prepare("INSERT INTO frontend_releases VALUES(?,?,?,?,1)")

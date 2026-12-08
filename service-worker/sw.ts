@@ -1,6 +1,7 @@
 import { configuredAssetReader } from "../src/shared/public-asset-fetch";
 import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackCachePrefix } from '../src/shared/playback-assets';
+import { isPublicIntroMedia, publicIntroMedia } from "./public-intro-media";
 import { isApiPath } from '../src/client/pwa-navigation';
 import { ShellRuntime, type ManifestEntry } from './shell-runtime';
 import { updateFailureReason } from '../src/shared/update-diagnostics';
@@ -122,7 +123,12 @@ async function animation(request: Request) {
 }
 scope.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== scope.location.origin || isApiPath(url.pathname)) return;
+  if (event.request.method !== 'GET' || url.origin !== scope.location.origin) return;
+  if (isPublicIntroMedia(url)) {
+    event.respondWith(publicIntroMedia(event.request, work => event.waitUntil(work)));
+    return;
+  }
+  if (isApiPath(url.pathname)) return;
   const staticAsset = url.pathname.startsWith("/_releases/") || /^\/(?:assets|pdfjs|font|soundfont|playback)\//.test(url.pathname) || /\.(?:m?js|css|wasm|pdf|xml|musicxml|mxl|png|webp|ico|woff2?|json|webmanifest|tgz|txt|map)$/i.test(url.pathname) || manifest.some(entry => new URL(entry.url, scope.registration.scope).pathname === url.pathname && url.pathname !== new URL(scope.registration.scope).pathname);
   if (animations.test(url.pathname)) event.respondWith(animation(event.request));
   else if (staticAsset) event.respondWith(playbackAsset(event.request));

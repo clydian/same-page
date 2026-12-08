@@ -79,7 +79,7 @@ export async function startStorageFixture({ authenticated = false, invite = fals
             DB.prepare("INSERT INTO release_channels VALUES(1,?,?,1)").bind(id, id),
           ]);
         }
-        await seedFrontendReleases?.(platform.env, signal);
+        await seedFrontendReleases?.(platform.env, signal, { configPath, statePath });
         if (joinCode) {
           const inviteHash = createHmac("sha256", platform.env.INVITE_SECRET).update(`join-code:${joinCode}`).digest("base64url");
           await DB.prepare("UPDATE choirs SET guest_admission_mode = 'invite', is_preview_entry = 0, join_code_hash = ? WHERE id = ?").bind(inviteHash, choirId).run();

@@ -115,6 +115,37 @@ export async function verifyOnlineFrontend({origin,sha,files,fetchImpl=fetch,sle
     assert.equal(hash(new Uint8Array(bytes)),entry.sha256, `candidate resource hash mismatch: ${file}`);
   });
 }
+export async function openFrontendReleaseBucket({ account, token }) {
+  assert.match(account ?? '', /^[a-f0-9]{32}$/);
+  assert.ok(token);
+  const sdk = createRequire(new URL('../android/package.json', import.meta.url))('@aws-sdk/client-s3');
+  const { deriveR2Credentials } = await import('../android/publish.mjs');
+  const client = new sdk.S3Client({
+    credentials: await deriveR2Credentials(account, token), region: 'auto',
+    endpoint: `https://${account}.r2.cloudflarestorage.com`,
+    requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
+  });
+  const Bucket = 'same-page-frontend-releases';
+  return {
+    async put(Key, Body, { onlyIf, customMetadata = {} }) {
+      const { etagMatches, etagDoesNotMatch } = onlyIf;
+      try {
+        return await client.send(new sdk.PutObjectCommand({
+          Bucket, Key, Body, IfMatch: etagMatches, IfNoneMatch: etagDoesNotMatch,
+          ContentType: customMetadata.contentType ?? 'application/json', Metadata: customMetadata,
+        }));
+      } catch (error) {
+        if (error.$metadata?.httpStatusCode !== 412) throw error;
+        return null;
+      }
+    },
+    async get(Key) {
+      return readReleaseObject(Key, signal => client.send(new sdk.GetObjectCommand({ Bucket, Key }), { abortSignal: signal }));
+    },
+    close() { client.destroy(); },
+  };
+}
+
 async function main() {
   const [action,sha,option,...extra]=process.argv.slice(2);
   assert.ok(['preflight','upload','admit','stop-beta'].includes(action), 'Unknown frontend release action');
@@ -147,14 +178,7 @@ async function main() {
   }
   const pointer=(await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0];
   assert.ok(pointer,'Stable and Beta must already be initialized');
-  const sdk=createRequire(new URL('../android/package.json',import.meta.url))('@aws-sdk/client-s3');
-  const {deriveR2Credentials}=await import('../android/publish.mjs');
-  const client=new sdk.S3Client({credentials:await deriveR2Credentials(account,token),region:'auto',endpoint:`https://${account}.r2.cloudflarestorage.com`,requestChecksumCalculation:'WHEN_REQUIRED',responseChecksumValidation:'WHEN_REQUIRED'});
-  const Bucket='same-page-frontend-releases';
-  const bucket={
-    async put(Key,Body,options){try{return await client.send(new sdk.PutObjectCommand({Bucket,Key,Body,IfNoneMatch:'*',ContentType:options.customMetadata.contentType??'application/json',Metadata:options.customMetadata}))}catch(e){if(e.$metadata?.httpStatusCode!==412)throw e;return null}},
-    async get(Key){return readReleaseObject(Key, signal => client.send(new sdk.GetObjectCommand({Bucket,Key}), {abortSignal:signal}));},
-  };
+  const bucket = await openFrontendReleaseBucket({ account, token });
   const manifest=await frontendManifest(process.cwd(),sha),contract=JSON.parse(await readFile('dist/release-storage.json','utf8'));
   assert.equal(contract.contract,manifest.contract);
   const stableBase=`releases/${pointer.stable}/`;
