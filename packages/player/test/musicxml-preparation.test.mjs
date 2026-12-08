@@ -59,6 +59,23 @@ test('MXL is validated and expanded by the same compiler without retaining compr
   assert.equal(Object.values(prepared).filter(value => value instanceof Uint8Array).length, 1);
 });
 
+test('CDATA keeps the legacy text normalization when ties or repeat endings are rewritten', () => {
+  const bytes = encode(new TextDecoder().decode(repeated)
+    .replace('>Voice<', '><![CDATA[ Voice  One ]]><')
+    .replace('<step>D</step>', '<step><![CDATA[ D ]]></step>'));
+  const directionOnly = prepareMusicXmlForAlphaTabBytes(prepareMusicXmlSource(bytes));
+  const prepared = prepareMusicXmlForPlaybackBytes(bytes);
+  assert.match(new TextDecoder().decode(directionOnly.bytes), /<part-name> Voice  One <\/part-name>/);
+  const imported = new TextDecoder().decode(prepared.bytes);
+  assert.match(imported, /<part-name>Voice  One<\/part-name>/);
+  assert.equal((imported.match(/<tied type="start" number="1"\/>/g) ?? []).length, 2);
+  assert.deepEqual(prepared, {
+    ...directionOnly,
+    bytes: musicXmlImportBytes(directionOnly),
+    importInputVersion: CURRENT_IMPORT_INPUT_VERSION,
+  });
+});
+
 test('new input is imported directly, old unversioned payloads retain fallback, unknown versions reject explicitly', () => {
   const prepared = prepareMusicXmlForPlaybackBytes(repeated);
   assert.equal(musicXmlImportBytes(prepared), prepared.bytes, 'hot opens must not normalize again');
