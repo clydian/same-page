@@ -41,14 +41,25 @@ trialRoutes.get("/choirs/:choirId/usage", async context => {
   const live = liveSettings(context.env, context.req.url, context.req.header("Origin"));
   // Installed clients on the prior schema must still be able to read usage while the new offer is enabled.
   const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member, context.req.query("billing") === plusBillingVersion) : undefined;
-  const usage = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
+  const row = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
     score_limit AS scoreLimit, member_limit AS memberLimit,
     (SELECT count(*) FROM scores WHERE choir_id = c.id AND trashed_at IS NULL) AS scoreCount,
-    (SELECT count(*) FROM memberships WHERE choir_id = c.id AND status = 'active') AS memberCount
-    FROM choirs c WHERE id = ? AND purged_at IS NULL`).bind(choirId).first();
+    (SELECT count(*) FROM memberships WHERE choir_id = c.id AND status = 'active') AS memberCount,
+    (SELECT COALESCE(SUM(size_bytes), 0) FROM score_versions WHERE choir_id = c.id AND purged_at IS NULL) +
+    (SELECT COALESCE(SUM(size_bytes), 0) FROM score_attachment_files WHERE choir_id = c.id AND purged_at IS NULL) +
+    (SELECT COALESCE(SUM(size_bytes), 0) FROM sight_singing_score_snapshots WHERE choir_id = c.id) AS scoresBytes,
+    (SELECT COALESCE(SUM(size_bytes), 0) FROM drive_materials WHERE choir_id = c.id AND kind = 'file') AS materialsBytes
+    FROM choirs c WHERE id = ? AND purged_at IS NULL`).bind(choirId).first<{
+    plan: "free" | "configured"; usedBytes: number; limitBytes: number;
+    scoreLimit: number | null; memberLimit: number | null; scoreCount: number; memberCount: number;
+    scoresBytes: number; materialsBytes: number;
+  }>();
+  if (!row) return context.json({ error: "not_found" }, 404);
+  const { scoresBytes, materialsBytes, ...usage } = row;
+  const storageBreakdown = scoresBytes + materialsBytes === usage.usedBytes ? { scoresBytes, materialsBytes } : null;
   const sandboxUpgrade = member.isOwner ? await sandboxUpgradeStatus(context.env, choirId, member.id) : undefined;
   if (billing) context.header("Cache-Control", "private, no-store");
-  return context.json({ ...usage, sandboxUpgrade, billing });
+  return context.json({ ...usage, storageBreakdown, sandboxUpgrade, billing });
 });
 
 trialRoutes.post("/choirs/:choirId/purge", async context => {

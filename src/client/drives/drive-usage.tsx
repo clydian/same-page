@@ -16,6 +16,7 @@ import { SandboxDriveUpgrade } from "./sandbox-drive-upgrade";
 const freePlanName = "Free";
 const schema = z.object({ plan: z.enum(["free", "configured"]), usedBytes: z.number(), limitBytes: z.number(),
   scoreCount: z.number(), scoreLimit: z.number().nullable(), memberCount: z.number(), memberLimit: z.number().nullable(),
+  storageBreakdown: z.object({ scoresBytes: z.number(), materialsBytes: z.number() }).nullable().optional(),
   sandboxUpgrade: sandboxUpgradeSchema.optional(), billing: driveBillingSchema.optional() });
 function useDriveUsage(choirId: string, userId: string, enabled = true) {
   return useReadResource({ owner: userId, driveId: choirId, kind: "usage" }, async signal => {
@@ -27,6 +28,7 @@ function useDriveUsage(choirId: string, userId: string, enabled = true) {
 
 export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; userId: string; isOwner: boolean }) {
   const t = useMessages("entry");
+  const library = useMessages("library");
   const { locale } = useAppLocale();
   const { state } = useLocation();
   const resource = useDriveUsage(choirId, userId);
@@ -64,6 +66,11 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
               {data.limitBytes > 0 && <span className="drive-usage-bar" aria-hidden="true">
                 <span style={{ width: `${Math.min(100, Math.max(0, data.usedBytes / data.limitBytes * 100))}%` }} />
               </span>}
+              {data.storageBreakdown && <dl className="drive-usage-breakdown">
+                <div><dt>{library("score")}</dt><dd>{formatBytes(data.storageBreakdown.scoresBytes)}</dd></div>
+                <div><dt>{library("materials.title")}</dt><dd>{formatBytes(data.storageBreakdown.materialsBytes)}</dd></div>
+              </dl>}
+              {data.storageBreakdown === null && <p className="drive-usage-breakdown-note">{t("usage.breakdownUnavailable")}</p>}
             </dd>
           </div>
           <div><dt>{t("usage.scores")}</dt><dd>{data.scoreCount}{data.scoreLimit !== null && <span className="drive-usage-limit"> / {data.scoreLimit}</span>}</dd></div>

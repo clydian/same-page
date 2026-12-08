@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { noCapabilities, emptyPermissions } from "../../shared/drive-permissions";
@@ -34,6 +34,21 @@ it("lets nonmembers explore admission without requesting member information or i
   expect(screen.getByText("需要“管理加入方式”权限。")).toBeVisible();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(fetch.mock.calls).toHaveLength(1);
+});
+
+it("keeps the authoritative storage total visible when the breakdown cannot be reconciled", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/management")
+    ? { name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [], capabilities: noCapabilities() }
+    : { plan: "free", usedBytes: 2048, limitBytes: 4096, scoreCount: 1, scoreLimit: 10,
+      memberCount: 1, memberLimit: 5, storageBreakdown: null })));
+  render(<MemoryRouter initialEntries={["/choirs/drive/settings/info"]}><Routes>
+    <Route path="/choirs/:choirId/settings/info" element={<DriveManagementPage section="info" />} />
+  </Routes></MemoryRouter>);
+  const usage = within(await screen.findByRole("region", { name: "云盘用量" }));
+  expect(await usage.findByText("暂时无法显示分类用量。")).toBeVisible();
+  expect(usage.getByText("存储空间").nextElementSibling).toHaveTextContent("2.0 KB / 4.0 KB");
+  expect(usage.queryByText("乐谱", { exact: true })).not.toBeInTheDocument();
+  expect(usage.queryByText("资料", { exact: true })).not.toBeInTheDocument();
 });
 
 it.each([false, true])("shows both Free Drive upgrades and requires consent (owner: %s)", async isOwner => {

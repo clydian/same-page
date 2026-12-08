@@ -234,6 +234,7 @@
     "configured": "Límites personalizados",
     "sandboxPlan": "{plan} (pruebas)",
     "storage": "Almacenamiento",
+    "breakdownUnavailable": "El desglose de almacenamiento no está disponible temporalmente.",
     "scores": "Partituras actuales",
     "members": "Miembros",
     "error": "El uso no se puede leer en este momento.",

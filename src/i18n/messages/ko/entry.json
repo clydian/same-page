@@ -234,6 +234,7 @@
     "configured": "개별 한도",
     "sandboxPlan": "{plan} (샌드박스)",
     "storage": "저장 공간",
+    "breakdownUnavailable": "저장 공간 사용량의 내역을 일시적으로 표시할 수 없습니다.",
     "scores": "현재 악보",
     "members": "멤버",
     "error": "지금은 사용법을 읽을 수 없습니다.",

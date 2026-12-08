@@ -234,6 +234,7 @@
     "configured": "Limiti personalizzati",
     "sandboxPlan": "{plan} (sandbox)",
     "storage": "Spazio",
+    "breakdownUnavailable": "Il dettaglio dello spazio occupato è temporaneamente non disponibile.",
     "scores": "Spartiti correnti",
     "members": "Membri",
     "error": "Al momento non è possibile leggere l'utilizzo.",
