@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider, Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { publicIntroMediaPrefix, publicIntroPath } from "../shared/public-intro-paths";
 import { AppRoutes } from "./app";
 import { authClient } from "./auth/auth-client";
 import { localDatabase } from "./platform/local-database";
@@ -118,13 +119,29 @@ describe("AppRoutes", () => {
   });
 
   it("introduces the three public features with login and drive creation as the public entry actions", async () => {
+    const fetch = vi.mocked(globalThis.fetch);
+    const original = fetch.getMockImplementation()!;
+    const image = publicIntroMediaPrefix + "1".repeat(64) + ".webp";
+    const media = { illustration: image, animation: image, alt: "" };
+    const card = { ...media, id: "demo", title: "演示", description: "测试介绍" };
+    fetch.mockImplementation((input, init) => input === publicIntroPath ? Promise.resolve(Response.json({
+      version: 1,
+      revision: 1,
+      source: "a".repeat(40),
+      locales: { "zh-Hans": {
+        title: "已发布的产品介绍", summary: "测试介绍", features: "产品特点", overview: media,
+        notes: { title: "乐谱笔记", items: [card] },
+        player: { ...card, title: "MusicXML 播放器" },
+        practice: { title: "练习", items: [card] },
+      } },
+    })) : original(input, init));
     render(
       <MemoryRouter initialEntries={["/"]}>
         <AppRoutes />
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "已发布的产品介绍" })).toBeVisible();
     const features = screen.getByRole("navigation", { name: "产品特点" });
     for (const [name, section] of [["乐谱笔记", "notes"], ["MusicXML 播放器", "player"], ["练习", "practice"]]) {
       expect(within(features).getByRole("link", { name })).toHaveAttribute("href", `#feature-${section}`);
@@ -425,7 +442,7 @@ describe("AppRoutes", () => {
     const view = render(tree);
     await waitFor(() => expect(router.state.location.hash).toBe(""));
     expect(screen.getByRole("heading", { name: "加入云盘" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "同一份谱，一起排练" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "产品介绍" })).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === "/api/guest/session" && init?.method === "POST")).toBe(false);
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as ReturnType<typeof authClient.useSession>);
     view.rerender(<StrictMode><RouterProvider router={router} /></StrictMode>);

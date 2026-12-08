@@ -1,0 +1,50 @@
+{
+  "home": {
+    "features": "Características del producto",
+    "summary": "Un espacio de partituras para coros. Lean y anoten juntos, escuchen su voz en MusicXML y practiquen lectura cantada y ritmo.",
+    "title": "Ensayen con la misma partitura"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Notas en la partitura"
+    },
+    "player": {
+      "title": "Reproductor MusicXML",
+      "description": "Ajusta cada voz, lee los números de solfeo relativo y repite los pasajes difíciles.",
+      "alt": "Cada uno de los tres pentagramas coincide en color con su control de volumen y cada nota lleva un número de solfeo relativo. La barra de progreso avanza en sincronía con el cursor de reproducción de la partitura."
+    },
+    "practice": {
+      "title": "Práctica",
+      "singing": {
+        "description": "Después de cantar, revisa tu afinación, tu puntuación y la clasificación del ejercicio.",
+        "alt": "El trazo de la voz sigue las notas en el pentagrama y aparece en la gráfica inferior junto a las alturas esperadas. Al terminar, la cuarta nota aparece en rojo porque se cantó demasiado grave. Las demás aparecen en verde."
+      },
+      "rhythm": {
+        "description": "Revisa qué toques fueron adelantados o tardíos, tu puntuación y la clasificación del ejercicio.",
+        "alt": "Al avanzar el cursor, cada toque deja un punto. Al terminar, las líneas indican los toques a tiempo, adelantados o atrasados."
+      }
+    }
+  },
+  "feature": {
+    "shared": {
+      "title": "Diferentes voces, comparte notas en capas",
+      "description": "Los requisitos de ensayo se comparten jerárquicamente por voz. Las personas autorizadas pueden dejar notas y todos pueden verlas en la misma partitura."
+    },
+    "personal": {
+      "title": "Vea notas compartidas a pedido y guarde notas personales usted mismo",
+      "description": "Selecciona las notas de las partes que deseas ver y también puedes escribir tus propios recordatorios a nivel personal. De forma predeterminada, sólo tú puedes verlos."
+    },
+    "replace": {
+      "title": "Reemplazar partituras y conservar notas",
+      "description": "Después de reemplazar el PDF, las notas existentes se conservarán y seguirán mostrándose según el número y la posición de la página original; después de que cambie el diseño, verifique la posición de las notas."
+    },
+    "offline": {
+      "title": "Disponible sin conexión, sincronizado en línea",
+      "description": "Guárdelo con anticipación para usarlo sin conexión. Puede continuar leyendo partituras y tomando notas incluso si Internet está desconectado. Una vez que se restablezca Internet, las notas seguirán sincronizándose."
+    },
+    "devices": {
+      "title": "Una partitura, disponible en múltiples dispositivos",
+      "description": "Instala Same Page en Android, iPhone, iPad, Windows o Mac para abrir las mismas partituras y anotaciones en cualquier dispositivo."
+    }
+  }
+}

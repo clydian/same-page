@@ -1,24 +1,14 @@
-import { useAppLocale, useMessages } from "../../i18n";
+import { useMessages } from "../../i18n";
+import type { ProductIntro } from "../../shared/public-intro";
 import { FeatureAnimation } from "../components/feature-animation";
 import { ProductFeatureSections } from "../components/product-feature-sections";
 import { InstallButton } from "../install/install-entry";
 import { useInstall } from "../install/install-context";
-import overviewIllustration from "../assets/home/feature-overview.webp";
-import overviewAnimation from "../assets/home/feature-overview-animation.webp";
-
 const sections = ["notes", "player", "practice"] as const;
 
-export function HomeFeatureOverview() {
-  const t = useMessages("entry");
-  const { locale } = useAppLocale();
-  const alt = new Intl.ListFormat(locale).format([
-    t("feature.shared.title"),
-    t("showcase.player.title"),
-    t("showcase.practice.singing.title"),
-    t("showcase.practice.rhythm.title"),
-  ]);
-  return <FeatureAnimation illustration={overviewIllustration} animation={overviewAnimation}
-    label={t("home.features")} alt={alt} eager autoplay={false} />;
+export function HomeFeatureOverview({ content }: { content: ProductIntro }) {
+  return <FeatureAnimation {...content.overview}
+    label={content.features} eager autoplay={false} />;
 }
 
 function HomeInstall() {
@@ -37,20 +27,19 @@ function HomeInstall() {
   );
 }
 
-export function HomeFeatures() {
-  const t = useMessages("entry");
-
+export function HomeFeatures({ content }: { content?: ProductIntro }) {
   return (
     <div id="features" className="home-features">
-      <nav className="home-feature-nav" aria-label={t("home.features")}>
-        {sections.map(section => (
-          <a key={section} href={`#feature-${section}`}>
-            {t(`showcase.${section}.title`)}
-          </a>
-        ))}
-      </nav>
-
-      <ProductFeatureSections />
+      {content && <>
+        <nav className="home-feature-nav" aria-label={content.features}>
+          {sections.map(section => (
+            <a key={section} href={`#feature-${section}`}>
+              {content[section].title}
+            </a>
+          ))}
+        </nav>
+        <ProductFeatureSections content={content} />
+      </>}
       <HomeInstall />
     </div>
   );

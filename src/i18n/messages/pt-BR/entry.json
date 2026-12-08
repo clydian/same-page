@@ -186,31 +186,15 @@
     "enter": "Abrir um drive",
     "myDrives": "Meus drives",
     "preview": "Abrir partitura de exemplo",
-    "more": "Explorar recursos",
-    "features": "Recursos do produto",
-    "summary": "Um espaço de partituras para corais. Leiam e anotem juntos, ouçam sua voz em MusicXML e pratiquem solfejo e ritmo.",
-    "title": "Ensaie com todos na mesma partitura"
+    "more": "Explorar recursos"
   },
   "showcase": {
-    "notes": {
-      "title": "Anotações na partitura"
-    },
-    "player": {
-      "title": "Reprodutor MusicXML",
-      "description": "Ajuste o volume de cada voz, leia os números de solfejo relativo e repita os trechos difíceis.",
-      "alt": "As três pautas usam as mesmas cores dos respectivos controles de volume. Cada nota recebe um número de solfejo relativo. A barra de progresso avança em sincronia com o cursor na partitura."
-    },
     "practice": {
-      "title": "Prática",
       "singing": {
-        "title": "Solfejo",
-        "description": "Depois de cantar, confira a afinação, sua pontuação e o ranking do exercício.",
-        "alt": "A curva da voz acompanha as notas na pauta e aparece no gráfico abaixo em relação às alturas esperadas. Ao final, a quarta nota fica vermelha porque foi cantada abaixo do alvo. As demais ficam verdes."
+        "title": "Solfejo"
       },
       "rhythm": {
-        "title": "Prática de ritmo",
-        "description": "Veja quais toques foram adiantados ou atrasados e confira sua pontuação e o ranking do exercício.",
-        "alt": "Cada toque deixa um ponto enquanto o cursor avança. Depois, as linhas mostram os toques no tempo, adiantados ou atrasados."
+        "title": "Prática de ritmo"
       }
     },
     "stopDemo": "Parar demonstração: {label}"
@@ -241,28 +225,6 @@
     "working": "Uso de leitura...",
     "trash": "Os itens na lixeira e os PDFs pendentes ocupam espaço.",
     "refresh": "Atualizar uso"
-  },
-  "feature": {
-    "shared": {
-      "title": "Vozes diferentes, compartilhe notas em camadas",
-      "description": "Os requisitos de ensaio são compartilhados hierarquicamente por voz. Pessoas autorizadas podem deixar notas e todos podem visualizá-las na mesma partitura."
-    },
-    "personal": {
-      "title": "Visualize notas compartilhadas sob demanda e mantenha anotações pessoais sozinho",
-      "description": "Selecione as notas da parte que deseja visualizar e você também pode anotar seus próprios lembretes em nível pessoal. Por padrão, somente você pode vê-los."
-    },
-    "replace": {
-      "title": "Substitua partituras e faça anotações",
-      "description": "Após a substituição do PDF, as notas existentes serão mantidas e ainda serão exibidas de acordo com o número e posição da página original; após as alterações de layout, verifique a posição das notas."
-    },
-    "offline": {
-      "title": "Disponível offline, sincronizado online",
-      "description": "Salve com antecedência para uso offline. Você pode continuar a ler partituras musicais e fazer anotações mesmo se a Internet estiver desconectada. Após a restauração da Internet, as notas continuarão a ser sincronizadas."
-    },
-    "devices": {
-      "title": "Uma partitura, disponível em vários dispositivos",
-      "description": "Instale o Same Page no Android, iPhone, iPad, Windows ou Mac para abrir as mesmas partituras e anotações em qualquer dispositivo."
-    }
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -317,6 +279,7 @@
     "recovery": "Recuperar o reprodutor",
     "recoveryHint": "Você pode recarregar sem conexão se tiver todos os recursos. Conecte-se para baixar os que estiverem faltando. As anotações e o conteúdo local serão mantidos.",
     "product": "Conheça o Same Page",
+    "productUnavailable": "Conecte-se à internet para ver a apresentação do produto.",
     "manual": "Guia de uso",
     "feedback": "Informar um problema",
     "privacy": "Política de privacidade",

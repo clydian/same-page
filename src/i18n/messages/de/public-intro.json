@@ -1,0 +1,50 @@
+{
+  "home": {
+    "features": "Produktmerkmale",
+    "summary": "Ein Notenlaufwerk für Chöre. Lest und kommentiert gemeinsam, hört eure Stimme in MusicXML und übt Blattsingen und Rhythmus.",
+    "title": "Gemeinsam in derselben Partitur proben"
+  },
+  "showcase": {
+    "notes": {
+      "title": "Notizen in der Partitur"
+    },
+    "player": {
+      "title": "MusicXML-Player",
+      "description": "Stimmen einzeln abmischen, relative Solmisationsziffern lesen und schwierige Stellen wiederholen.",
+      "alt": "Drei farbige Notenzeilen passen zu ihren Lautstärkereglern. Unter jeder Note steht die relative Solmisationsziffer. Die Fortschrittsleiste läuft synchron zum Abspielcursor in der Partitur."
+    },
+    "practice": {
+      "title": "Üben",
+      "singing": {
+        "description": "Nach dem Singen Tonhöhen, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Die gesungene Tonhöhe folgt den Noten im System und erscheint unten im Vergleich zu den Zieltönen. Der vierte Ton war zu tief und wird nach dem Singen rot markiert. Die übrigen Töne sind grün."
+      },
+      "rhythm": {
+        "description": "Nach dem Klopfen Timing, Punktzahl und Rangliste der Übung ansehen.",
+        "alt": "Beim Abspielen hinterlässt jedes Tippen einen Punkt. Anschließend zeigen Linien, welche Eingaben pünktlich, zu früh oder zu spät waren."
+      }
+    }
+  },
+  "feature": {
+    "shared": {
+      "title": "Verschiedene Stimmen, Notizen in Ebenen teilen",
+      "description": "Probenanforderungen werden hierarchisch per Stimme geteilt. Berechtigte Personen können Notizen hinterlassen und alle können sie im gleichen Punktestand einsehen."
+    },
+    "personal": {
+      "title": "Sehen Sie sich bei Bedarf geteilte Notizen an und führen Sie selbst persönliche Notizen",
+      "description": "Wählen Sie die Teilnotizen aus, die Sie anzeigen möchten, und Sie können auch Ihre eigenen Erinnerungen auf der persönlichen Ebene aufschreiben. Standardmäßig können nur Sie sie sehen."
+    },
+    "replace": {
+      "title": "Ersetzen Sie die Notenblätter und machen Sie sich Notizen",
+      "description": "Nach dem Ersetzen des PDF bleiben vorhandene Notizen erhalten und werden weiterhin entsprechend der ursprünglichen Seitenzahl und Position angezeigt; Überprüfen Sie nach der Layoutänderung bitte die Position der Notizen."
+    },
+    "offline": {
+      "title": "Offline verfügbar, online synchronisiert",
+      "description": "Speichern Sie im Voraus für die Offline-Nutzung. Sie können weiterhin Musiknoten lesen und Notizen machen, auch wenn die Internetverbindung unterbrochen ist. Nachdem die Internetverbindung wiederhergestellt ist, werden die Notizen weiterhin synchronisiert."
+    },
+    "devices": {
+      "title": "Ein Notenblatt, verfügbar auf mehreren Geräten",
+      "description": "Installiere Same Page auf Android, iPhone, iPad, Windows oder Mac und öffne dieselben Partituren und Notizen auf jedem Gerät."
+    }
+  }
+}

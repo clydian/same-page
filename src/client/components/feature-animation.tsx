@@ -65,9 +65,10 @@ export function FeatureAnimation({ illustration, animation, label, alt = "", eag
     };
   }, [animation, requested]);
 
+  const [failedIllustration, setFailedIllustration] = useState<string>();
   const image = source ?? illustration;
   return (
-    <div ref={container} className="home-demo home-demo--illustration">
+    <div ref={container} className="home-demo home-demo--illustration" style={{ visibility: !source && failedIllustration === illustration ? "hidden" : undefined }}>
       <img
         key={image}
         src={image}
@@ -85,7 +86,10 @@ export function FeatureAnimation({ illustration, animation, label, alt = "", eag
             setPlayback(null);
           }, DURATION_MS);
         }}
-        onError={() => setPlayback(null)}
+        onError={() => {
+          if (!source) setFailedIllustration(illustration);
+          setPlayback(null);
+        }}
       />
       <button
         className="home-demo__control"
