@@ -10,7 +10,7 @@ import { NavigationProvider } from "./navigation/navigation";
 import { RouteContent } from "./components/route-content";
 import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
-import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useParams } from "react-router-dom";
 import { useMessages } from "../i18n";
 import { appLaunchPath } from "./pwa-navigation";
 
@@ -80,7 +80,10 @@ export function AppRoutes() {
             <Route element={<WorkspaceConnectionLayout />}>
               <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
               <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
-              <Route path="/choirs/:choirId" element={<DriveFilesRoute />} />
+              <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
+                <Route index element={<></>} />
+                <Route path="materials/:folderId?" element={<></>} />
+              </Route>
               {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
                 key={`${scope}/${page}`} path={`${scope}/${page}`}
                 element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
@@ -108,7 +111,6 @@ export function AppRoutes() {
               <RouteContent showHeader={false}><PrivacyPage /></RouteContent>
             </div>} />
             <Route path="/diagnostics" element={<RouteContent><DiagnosticsPage /></RouteContent>} />
-            <Route path="/choirs/:choirId/materials/:folderId?" element={<DriveFilesRoute />} />
             <Route
               path="/choirs/:choirId/preferences"
               element={<RouteContent><DriveLayerPreferencesPage /></RouteContent>}
@@ -139,7 +141,8 @@ export function AppRoutes() {
 }
 
 function WorkspaceConnectionLayout() {
-  return <><Outlet /><ConnectionControl /></>;
+  const materials = useMatch("/choirs/:choirId/materials/*");
+  return <><Outlet />{!materials && <ConnectionControl />}</>;
 }
 
 function DriveFilesRoute() {
