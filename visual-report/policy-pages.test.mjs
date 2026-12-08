@@ -25,9 +25,7 @@ async function verifyPlans(page, english) {
   await expect(page.getByText(english ? /^USD\s*79$/ : /^¥399$/)).toHaveCount(1);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /25\sGB/]);
   await expect(cells(english ? "Members (incl. owner)" : "成员（含拥有者）")).toHaveText(["5", "25", "100"]);
-  await expect(cells(english ? "Per PDF" : "单份 PDF")).toHaveText(english
-    ? /All plans · 20\sMB · 500 pages/
-    : /三档均为 20\sMB · 500 页/);
+  await expect(cells(english ? "Per PDF" : "单份 PDF")).toHaveCount(0);
   const scoresWithinStorage = english ? "No count cap" : "容量内不限";
   await expect(cells(english ? "Score count limit" : "乐谱数量上限")).toHaveText([
     "10", scoresWithinStorage, scoresWithinStorage,
@@ -46,11 +44,17 @@ async function verifyPlans(page, english) {
     ? /how often you can write notes, play or practice.*permission to edit the layer.*access to a MusicXML practice score.*for drive members/
     : /目前没有使用次数限制.*图层编辑权限.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
   const rules = page.getByText(english ? "Usage and trial rules" : "使用与体验规则", { exact: true });
+  const pdfLimits = page.getByText(english
+    ? /On all plans, each score PDF can be up to 20\sMB and 500 pages/
+    : /三档的单份乐谱 PDF 均以 20\sMB、500 页为上限/);
   await expect(usageNote).toBeHidden();
+  await expect(pdfLimits).toBeHidden();
   await rules.click();
   await expect(usageNote).toBeVisible();
+  await expect(pdfLimits).toBeVisible();
   await expect(page.getByText(english ? "Free trial rules" : "免费体验规则", { exact: true })).toBeVisible();
   await rules.click();
+  await expect(pdfLimits).toBeHidden();
   await expect(page.getByText(english
     ? /Buy Go or Plus in your Drive.*One payment covers a year.*Paddle.*billing address.*applicable taxes/
     : /Go 和 Plus 在云盘内购买.*一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();

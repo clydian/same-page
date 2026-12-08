@@ -81,10 +81,6 @@ export function PricingDocument() {
             <th scope="row">{t(`pricing.${row}`)}</th>
             {plans.map(plan => <td key={plan.id} className={row === "scores" ? "pricing-score-count" : undefined}>{plan[row]}</td>)}
           </tr>)}
-          <tr>
-            <th scope="row">{t("pricing.pdfLimit")}</th>
-            <td colSpan={plans.length}>{t("pricing.pdfLimits", { size: megabytes(MAX_PDF_BYTES / 1024 ** 2), pages: MAX_PDF_PAGES })}</td>
-          </tr>
         </tbody>
         {featureGroups.map(({ label, rows }) => <tbody key={label}>
           <tr><th scope="rowgroup" colSpan={plans.length + 1} className="pricing-group-title">{t(`pricing.${label}`)}</th></tr>
@@ -107,6 +103,7 @@ export function PricingDocument() {
 
     <details className="pricing-conditions">
       <summary>{t("pricing.conditions")}</summary>
+      <p>{t("pricing.pdfLimits", { size: megabytes(MAX_PDF_BYTES / 1024 ** 2), pages: MAX_PDF_PAGES })}</p>
       <p>{t("pricing.usageNote")}</p>
       <p><strong>{t("pricing.freeRules")}</strong></p>
       <p>{t("pricing.freeDetails")}</p>
