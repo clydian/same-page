@@ -15,7 +15,6 @@ export function PitchMonitorPlot({ frames, right, seconds, center, semitones, la
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewport = useMemo(() => createPitchPlotViewport(right, seconds, center, semitones), [right, seconds, center, semitones]);
   const scale = useMemo(() => keyPitchClasses(signature), [signature]);
-  const overlay = Boolean(spectrum && showPitchLine);
   const notes = useMemo(() => {
     const first = Math.floor(viewport.top);
     return Array.from({ length: first - Math.ceil(viewport.bottom) + 1 }, (_, i) => first - i);
@@ -47,7 +46,6 @@ export function PitchMonitorPlot({ frames, right, seconds, center, semitones, la
     ctx.globalAlpha = 1;
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, width, height);
-    ctx.globalAlpha = overlay ? .42 : 1;
     spectrum?.current?.paint(ctx, viewport, width, height, dark);
 
     ctx.lineCap = 'butt';
@@ -96,13 +94,13 @@ export function PitchMonitorPlot({ frames, right, seconds, center, semitones, la
       }
       previous = frame;
     }
-    if (overlay) {
+    if (spectrum) {
       ctx.strokeStyle = background;
       ctx.lineWidth = 5;
       ctx.stroke();
     }
     ctx.strokeStyle = color('trace');
-    ctx.lineWidth = overlay ? 2.5 : 2;
+    ctx.lineWidth = spectrum ? 2.5 : 2;
     ctx.stroke();
   });
 
