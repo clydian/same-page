@@ -1,5 +1,5 @@
 import { Plus, RotateCcw, X } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Button, DialogTrigger, Heading, Modal, ModalOverlay, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -8,6 +8,7 @@ import { GUEST_NOTE_LAYER_ID, isLocalExperience } from "../annotations/guest-not
 import { loginHref } from "../auth/login-return";
 import { Dialog } from "../navigation/overlays";
 import type { LocalWorkspace } from "../platform/local-workspace";
+import { useInputVisibility } from "../platform/use-input-visibility";
 import { PersonalLayerCard } from "./personal-layer-card";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { usePersonalLayerManagement } from "./use-personal-layer-management";
@@ -31,7 +32,11 @@ export function ReaderLayerPanel(props: ReaderLayerPanelProps) {
 function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, page, initialTab = "shared" }: ReaderLayerPanelProps) {
   const t = useMessages("reader");
   const visibilityPrefix = useId();
-  const newNameInput = useRef<HTMLInputElement>(null);
+  const setInputViewport = useInputVisibility("overlay");
+  const focusNewName = useCallback((input: HTMLInputElement | null) => {
+    setInputViewport(input?.closest<HTMLDivElement>(".reader-layers-backdrop") ?? null);
+    input?.focus();
+  }, [setInputViewport]);
   const personal = usePersonalLayerManagement(workspace, signedIn);
   const { creating, pending, blocked, deleted, deletedLoaded, feedback } = personal;
   const localExperience = isLocalExperience(workspace);
@@ -43,10 +48,6 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer);
   const { shared, personal: own, memberShares } = groupReaderLayers(layers);
   const overrides = shared.filter(layer => layer.scoreSubscriptionOverride !== null || layer.scoreColorOverride != null);
-
-  useLayoutEffect(() => {
-    if (creating) newNameInput.current?.focus();
-  }, [creating]);
 
   const saveShared = (changes: PreferenceChange[]) => Promise.all(changes.map(({ layer, ...change }) =>
     preferences.save({ kind: "shared", id: layer.sharedSlot! }, change)));
@@ -76,15 +77,11 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
           <Tab id="personal">{t("personalLayer")}</Tab>
         </TabList>
         <TabPanel id="shared">
+          <div className="reader-layer-tab-bar">
+            <p className="reader-layer-help">{t("sharedLayerScoreScope")}</p>
+            {shared.length > 0 && <span>{t("visibleLayerCount", { visible: shared.filter(layer => layer.subscribed).length, total: shared.length })}</span>}
+          </div>
           {shared.length > 0 ? <>
-            <div className="reader-layer-tab-bar">
-              <span>{t("visibleLayerCount", { visible: shared.filter(layer => layer.subscribed).length, total: shared.length })}</span>
-              {overrides.length > 0 && <Button className="layer-section__restore"
-                aria-description={t("resetLayerDisplayDescription")}
-                onPress={() => void saveShared(overrides.map(layer => ({ layer, subscribed: null, colorOverride: null })))}>
-                {t("resetLayerDisplay")}
-              </Button>}
-            </div>
             <div className="layer-card-list">
               {shared.map(layer => (
                 <article className="layer-card" key={layer.id}>
@@ -104,6 +101,11 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
                 </article>
               ))}
             </div>
+            {overrides.length > 0 && <Button className="layer-section__restore"
+              aria-description={canManage ? t("resetLayerDisplayDescription") : undefined}
+              onPress={() => void saveShared(overrides.map(layer => ({ layer, subscribed: null, colorOverride: null })))}>
+              {t(canManage ? "resetScoreToDriveDefaults" : "resetLayerDisplay")}
+            </Button>}
           </> : <p className="reader-layer-help">{t("noReaderSharedLayers")}</p>}
           <div className="reader-layer-preferences">
             {localExperience ? <span>{t("localPreviewDisplay")}</span> : signedIn
@@ -141,7 +143,7 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
               event.preventDefault();
               void personal.create(newName);
             }}>
-              <input ref={newNameInput} aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName}
+              <input ref={focusNewName} aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName}
                 onChange={event => setNewName(event.target.value)} />
               <div className="settings-actions">
                 <Button className="secondary-button" isDisabled={pending} onPress={personal.cancelCreation}>{t("cancel")}</Button>
