@@ -116,6 +116,16 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
         {window.location.origin === connectionWebsites.backup && <p className="connection-origin-note">{t("connectionControl.backupSiteNote")}</p>}
         {children}
         {state.mode !== "auto" && <p className="connection-copy">{t("connectionControl.manualActive")}</p>}
+        <details className="connection-help">
+          <summary>{t("connectionControl.manualSelection")}</summary>
+          <p>{t("connectionControl.manualDuration")}</p>
+          <fieldset className="connection-modes"><legend className="visually-hidden">{t("connectionControl.selection")}</legend>
+            {(["auto", ...routes] as const).map(mode => <label key={mode} data-selected={state.mode === mode}>
+              <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { setConnectionMode(mode); void check(); }} />
+              <span className="connection-mode-label">{mode === "auto" ? <>{t("connectionControl.automatic")}<span className="connection-recommended">{t("connectionControl.recommended")}</span></> : names[mode]}</span>
+            </label>)}
+          </fieldset>
+        </details>
         <ul className="connection-routes">{routes.map(route => {
           const samples = state.samples[route];
           const latest = samples.at(-1);
@@ -137,16 +147,6 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
             </details>
           </li>;
         })}</ul>
-        <details className="connection-help">
-          <summary>{t("connectionControl.manualSelection")}</summary>
-          <p>{t("connectionControl.manualDuration")}</p>
-          <fieldset className="connection-modes"><legend className="visually-hidden">{t("connectionControl.selection")}</legend>
-            {(["auto", ...routes] as const).map(mode => <label key={mode} data-selected={state.mode === mode}>
-              <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { setConnectionMode(mode); void check(); }} />
-              <span className="connection-mode-label">{mode === "auto" ? <>{t("connectionControl.automatic")}<span className="connection-recommended">{t("connectionControl.recommended")}</span></> : names[mode]}</span>
-            </label>)}
-          </fieldset>
-        </details>
         {(Boolean(session.error) || disconnected && needsSessionRecovery || routes.some(route => state.identity[route] === "conflict" || state.identity[route] === "unprepared")) && <Button className="secondary-button" isDisabled={working || session.isRefetching} onPress={() => void check()}>{working ? t("connectionControl.recovering") : t("connectionControl.restore")}</Button>}
         <details className="connection-help"><summary>{t("connectionControl.help")}</summary>
           <p>{t.rich("connection.browserOfflineHelp", { term: chunks => <strong>{chunks}</strong> })}</p>
