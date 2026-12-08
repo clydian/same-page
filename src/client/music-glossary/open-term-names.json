@@ -1,0 +1,474 @@
+{
+  "aTempo": [
+    "ア・テンポ",
+    "아 템포",
+    "回原速 (a tempo)",
+    "A tempo 回原速"
+  ],
+  "accelerando": [
+    "アッチェレランド",
+    "아첼레란도",
+    "渐快 (accelerando)",
+    "Accelerando 漸快"
+  ],
+  "accent": [
+    "Akzent",
+    "Acento",
+    "Accento",
+    "アクセント",
+    "악센트",
+    "重音记号",
+    "重音"
+  ],
+  "adagio": [
+    "アダージョ",
+    "아다지오",
+    "柔板 (adagio)",
+    "Adagio 慢板"
+  ],
+  "allegretto": [
+    "アレグレット",
+    "알레그레토",
+    "小快板 (allegretto)",
+    "Allegretto 小快板"
+  ],
+  "allegro": [
+    "アレグロ",
+    "알레그로",
+    "快板 (allegro)",
+    "Allegro 快板"
+  ],
+  "altoClef": [
+    "Altschlüssel",
+    "Clave de do en tercera",
+    "Clé d'ut troisième ligne",
+    "Chiave di contralto",
+    "アルト記号",
+    "알토음자리표",
+    "Clave de dó na terceira"
+  ],
+  "andante": [
+    "アンダンテ",
+    "안단테",
+    "行板 (andante)",
+    "Andante 行板"
+  ],
+  "andantino": [
+    "アンダンティーノ",
+    "안단티노",
+    "小行板 (andantino)",
+    "Andantino 小行板"
+  ],
+  "arpeggio": [
+    "Arpegio",
+    "Arpège",
+    "アルペッジョ",
+    "아르페지오",
+    "Arpejo",
+    "琶音 (arpeggio)"
+  ],
+  "barRepeat": [
+    "Taktwiederholung",
+    "Repetición de compás",
+    "Répétition de mesure",
+    "Ripetizione di battuta",
+    "小節反復記号",
+    "마디 반복표",
+    "Repetição de compasso",
+    "小节反复"
+  ],
+  "bassClef": [
+    "Bassschlüssel",
+    "Clave de fa",
+    "Clé de fa",
+    "Chiave di basso",
+    "ヘ音記号",
+    "낮은음자리표"
+  ],
+  "breathMark": [
+    "Signo de respiración",
+    "Signe de respiration",
+    "Segno di respiro",
+    "ブレス記号",
+    "숨표",
+    "Sinal de respiração",
+    "换气记号",
+    "換氣記號"
+  ],
+  "coda": [
+    "コーダ",
+    "코다",
+    "尾声 (coda)",
+    "尾聲記號"
+  ],
+  "commonTime": [
+    "C als Taktzeichen",
+    "C como indicación de compás",
+    "C comme chiffrage",
+    "C come indicazione di tempo",
+    "拍子記号のC",
+    "박자표로서의 C",
+    "C como fórmula de compasso",
+    "作为拍号的 C",
+    "作為拍號的 C"
+  ],
+  "crescendo": [
+    "クレッシェンド",
+    "크레셴도",
+    "渐强 (crescendo)",
+    "漸強"
+  ],
+  "cutTime": [
+    "アラ・ブレーヴェ",
+    "알라 브레베",
+    "二二拍 (alla breve)"
+  ],
+  "daCapo": [
+    "Da capo (D.C.)",
+    "ダ・カーポ (D.C.)",
+    "다 카포 (D.C.)",
+    "从头反复 (da capo)",
+    "從頭反覆 (D.C.)"
+  ],
+  "dalSegno": [
+    "Dal segno (D.S.)",
+    "ダル・セーニョ (D.S.)",
+    "달 세뇨 (D.S.)",
+    "从记号反复 (dal segno)",
+    "從記號反覆 (D.S.)"
+  ],
+  "diminuendo": [
+    "デクレッシェンド",
+    "데크레셴도",
+    "渐弱 (decrescendo)",
+    "漸弱"
+  ],
+  "dottedNote": [
+    "Punktierte Note",
+    "Nota con puntillo",
+    "Note pointée",
+    "Nota puntata",
+    "付点音符",
+    "점음표",
+    "Nota pontuada"
+  ],
+  "fermata": [
+    "Calderón",
+    "Corona",
+    "フェルマータ",
+    "페르마타",
+    "延长记号 (fermata)",
+    "延長記號"
+  ],
+  "finalBarline": [
+    "Schlussstrich",
+    "Doble barra final",
+    "Double barre finale",
+    "Stanghetta finale",
+    "끝세로줄",
+    "Barra final"
+  ],
+  "fine": [
+    "フィーネ",
+    "피네",
+    "终止 (fine)",
+    "終止字 Fine"
+  ],
+  "flat": [
+    "Bemol",
+    "Bemolle",
+    "フラット",
+    "내림표"
+  ],
+  "forte": [
+    "forte (f)",
+    "フォルテ (f)",
+    "포르테 (f)",
+    "强 (forte)",
+    "強 (f)"
+  ],
+  "generalPause": [
+    "Silencio general",
+    "Silence général",
+    "Pausa generale",
+    "ゲネラルパウゼ",
+    "게네랄파우제",
+    "Pausa geral",
+    "全体休止",
+    "全體休止"
+  ],
+  "glissando": [
+    "グリッサンド",
+    "글리산도",
+    "滑音 (glissando)"
+  ],
+  "grave": [
+    "グラーヴェ",
+    "그라베",
+    "庄板 (grave)",
+    "Grave 莊板"
+  ],
+  "keySignature": [
+    "Tonartvorzeichen",
+    "Armadura",
+    "Armure",
+    "Armatura di chiave",
+    "調号",
+    "조표",
+    "Armadura de clave"
+  ],
+  "larghetto": [
+    "ラルゲット",
+    "라르게토",
+    "小广板 (larghetto)",
+    "Larghetto 小廣板"
+  ],
+  "largo": [
+    "ラルゴ",
+    "라르고",
+    "广板 (largo)",
+    "Largo 廣板"
+  ],
+  "ledgerLine": [
+    "Hilfslinie",
+    "Línea adicional",
+    "Ligne supplémentaire",
+    "Taglio addizionale",
+    "덧줄",
+    "Linha suplementar"
+  ],
+  "marcato": [
+    "マルカート",
+    "마르카토",
+    "加强重音 (marcato)",
+    "加強重音"
+  ],
+  "mezzoForte": [
+    "mezzoforte (mf)",
+    "mezzo-forte (mf)",
+    "メゾフォルテ (mf)",
+    "메조포르테 (mf)",
+    "中强 (mezzoforte)",
+    "中強 (mf)"
+  ],
+  "moderato": [
+    "モデラート",
+    "모데라토",
+    "中板 (moderato)",
+    "Moderato 中板"
+  ],
+  "mordent": [
+    "Mordant",
+    "モルデント",
+    "모르덴트",
+    "波音 (mordent)",
+    "漣音"
+  ],
+  "natural": [
+    "Auflösungszeichen",
+    "Becuadro",
+    "Bécarre",
+    "Bequadro",
+    "ナチュラル",
+    "제자리표"
+  ],
+  "octaveClef": [
+    "Oktavierender Schlüssel",
+    "Clave con octava",
+    "Clé octaviante",
+    "Chiave con ottava",
+    "オクターブ記号付き音部記号",
+    "옥타브 음자리표",
+    "Clave com oitava",
+    "移低八度譜號"
+  ],
+  "octaveSign": [
+    "Oktavierungszeichen (8va)",
+    "Octave sign (8va)",
+    "Signo de octava (8va)",
+    "Signe d'octave (8va)",
+    "Segno di ottava (8va)",
+    "オクターブ記号 (8va)",
+    "옥타브 기호 (8va)",
+    "Sinal de oitava (8va)",
+    "八度记号 (8va)",
+    "高八度記號 (8va)"
+  ],
+  "pianissimo": [
+    "pianissimo (pp)",
+    "ピアニッシモ (pp)",
+    "피아니시모 (pp)",
+    "极弱 (pianissimo)",
+    "極弱 (pp)"
+  ],
+  "piano": [
+    "piano (p)",
+    "ピアノ (p)",
+    "피아노 (p)",
+    "弱 (piano)",
+    "弱 (p)"
+  ],
+  "prestissimo": [
+    "プレスティッシモ",
+    "프레스티시모",
+    "最急板 (prestissimo)",
+    "Prestissimo 最急板"
+  ],
+  "presto": [
+    "プレスト",
+    "프레스토",
+    "急板 (presto)",
+    "Presto 急板"
+  ],
+  "repeat": [
+    "Wiederholungszeichen",
+    "Barra de repetición",
+    "Barre de reprise",
+    "反復記号",
+    "도돌이표",
+    "Barra de repetição",
+    "反复记号",
+    "反覆記號"
+  ],
+  "ritardando": [
+    "リタルダンド",
+    "리타르단도",
+    "渐慢 (ritardando)",
+    "Ritardando 漸慢"
+  ],
+  "rubato": [
+    "ルバート",
+    "루바토",
+    "自由速度 (rubato)",
+    "Rubato 彈性速度"
+  ],
+  "sforzando": [
+    "sforzato (sf, sfz)",
+    "スフォルツァート (sf, sfz)",
+    "스포르차토 (sf, sfz)",
+    "突强 (sforzato)",
+    "突強 (sf, sfz)"
+  ],
+  "sharp": [
+    "Kreuz",
+    "Sostenido",
+    "Dièse",
+    "Diesis",
+    "シャープ",
+    "올림표",
+    "Sustenido"
+  ],
+  "sixEight": [
+    "6/8-Takt",
+    "Compás de 6/8",
+    "Mesure à 6/8",
+    "Tempo 6/8",
+    "8分の6拍子",
+    "8분의 6박자",
+    "Compasso 6/8",
+    "6/8 拍",
+    "八六拍"
+  ],
+  "staccato": [
+    "スタッカート",
+    "스타카토",
+    "断奏 (staccato)",
+    "斷奏"
+  ],
+  "tenorClef": [
+    "Tenorschlüssel",
+    "Clave de do en cuarta",
+    "Clé d'ut quatrième ligne",
+    "Chiave di tenore",
+    "テノール記号",
+    "테너음자리표",
+    "Clave de dó na quarta"
+  ],
+  "tenuto": [
+    "テヌート",
+    "테누토",
+    "保持音 (tenuto)",
+    "持音"
+  ],
+  "threeFour": [
+    "3/4-Takt",
+    "Compás de 3/4",
+    "Mesure à 3/4",
+    "Tempo 3/4",
+    "4分の3拍子",
+    "4분의 3박자",
+    "Compasso 3/4",
+    "3/4 拍",
+    "四三拍"
+  ],
+  "tie": [
+    "Haltebogen",
+    "Ligadura de prolongación",
+    "Liaison de prolongation",
+    "Legatura di valore",
+    "タイ",
+    "붙임줄",
+    "Ligadura de valor"
+  ],
+  "trebleClef": [
+    "Violinschlüssel",
+    "Clave de sol",
+    "Clé de sol",
+    "Chiave di violino",
+    "ト音記号",
+    "높은음자리표"
+  ],
+  "trill": [
+    "Triller",
+    "Trino",
+    "Trille",
+    "トリル",
+    "트릴",
+    "Trinado",
+    "颤音 (trillo)"
+  ],
+  "triplet": [
+    "Triole",
+    "Tresillo",
+    "Triolet",
+    "Terzina",
+    "3連符",
+    "셋잇단음표",
+    "Tercina"
+  ],
+  "turn": [
+    "Doppelschlag",
+    "Grupeto",
+    "ターン",
+    "턴",
+    "回音 (gruppetto)",
+    "迴音"
+  ],
+  "upbeat": [
+    "Auftakt",
+    "Anacrusa",
+    "Anacrouse",
+    "Anacrusi",
+    "アウフタクト",
+    "여린내기",
+    "Anacruse"
+  ],
+  "vivace": [
+    "ヴィヴァーチェ",
+    "비바체",
+    "活泼的快板 (vivace)",
+    "Vivace 活板"
+  ],
+  "volta": [
+    "Prima volta, seconda volta",
+    "First and second ending",
+    "Primera y segunda vez",
+    "Première et deuxième fois",
+    "Prima e seconda volta",
+    "1番括弧と2番括弧",
+    "첫째 번과 둘째 번 괄호",
+    "Primeira e segunda vez",
+    "第一、第二房子 (prima, seconda volta)",
+    "第一房子與第二房子"
+  ]
+}
