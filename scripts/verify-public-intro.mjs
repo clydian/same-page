@@ -12,9 +12,9 @@ import { preparePublicIntro, publishPublicIntro } from "./publish-public-intro.m
 
 const output = process.env.SAME_PAGE_INTRO_EVIDENCE ?? "artifacts/verification/public-intro";
 await mkdir(output, { recursive: true });
-const pair = await prepareSameOriginReleasePair({ previousDist: process.env.SAME_PAGE_PREVIOUS_INTRO_DIST });
 const source = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const intro = preparePublicIntro(source, 1);
+const pair = await prepareSameOriginReleasePair({ previousDist: process.env.SAME_PAGE_PREVIOUS_INTRO_DIST });
 const title = letter => `同一份谱，一起排练 · 介绍 ${letter}`;
 const bundledTitle = "同一份谱，一起排练";
 const cacheName = "same-page-public-intro-v1";

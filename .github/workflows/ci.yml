@@ -213,6 +213,17 @@ jobs:
       - name: Verify preinstalled browser environment
         timeout-minutes: 1
         run: node .github/scripts/verify-browsers.mjs
+      - name: Public introduction and offline app separation
+        if: needs.scope.outputs.pwa == 'true'
+        timeout-minutes: 5
+        env:
+          SAME_PAGE_RELEASE_CHANNELS: '1'
+          VITE_CONNECTIONS_ENABLED: 'false'
+        run: |
+          # The checkout action configures Git under its temporary home.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          npm run build
+          node scripts/verify-public-intro.mjs
       - name: PWA update handover
         if: needs.scope.outputs.pwa == 'true'
         shell: bash
@@ -233,15 +244,6 @@ jobs:
           trap 'snapshot_memory > artifacts/verification/platform-runtime/memory-after.txt' EXIT
           # bash pipefail preserves a test failure; tee never turns it green.
           npm run test:pwa-update 2>&1 | tee artifacts/verification/platform-runtime/pwa-browser.log
-      - name: Public introduction and offline app separation
-        if: needs.scope.outputs.pwa == 'true'
-        timeout-minutes: 5
-        env:
-          SAME_PAGE_RELEASE_CHANNELS: '1'
-          VITE_CONNECTIONS_ENABLED: 'false'
-        run: |
-          npm run build
-          node scripts/verify-public-intro.mjs
       # Replace PWA's synthetic builds with the verified production bytes.
       - name: Download verified release
         if: needs.build.result == 'success'
