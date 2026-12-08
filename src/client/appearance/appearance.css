@@ -1,6 +1,6 @@
 :root, .pitch-monitor-theme[data-ui-theme="light"] { color-scheme: light; }
 /* The HTML marker covers the empty shell. The rendered homepage owns the palette after that. */
-:root[data-ui-theme="dark"]:where(:not([data-public-home]:has(#root:empty), :has(.marketing-page[data-public-home]))),
+:root[data-ui-theme="dark"]:not(:where([data-public-home]:has(#root:empty), :has(.marketing-page[data-public-home]))),
 .pitch-monitor-theme[data-ui-theme="dark"] {
   color-scheme: dark;
   --brand-fill: #365747; --brand-fill-hover: #456a56;
