@@ -405,3 +405,13 @@
 .practice-timbre-part > .practice-part-name { grid-column: auto; min-height: 0; }
 .practice-timbre-part:last-of-type { border-bottom: 0; }
 .practice-timbre .practice-hint:not(:empty) { margin-top: 8px; }
+
+.practice-notation .hybrid-native-head { display: none; }
+.practice-notation .hybrid-number { fill: #26392e; pointer-events: none; }
+.practice-notation .hybrid-number text { font-family: system-ui, sans-serif; font-weight: 750; text-anchor: middle; }
+.practice-notation .at-highlight .hybrid-number > :not(.hybrid-note-cue) { fill: #08754e !important; stroke: none !important; }
+:root[data-paper-theme="inverted"] .practice-notation .hybrid-number { fill: #e6e6e6; }
+:root[data-paper-theme="inverted"] .practice-notation .at-highlight .hybrid-number > :not(.hybrid-note-cue) { fill: #86dbb3 !important; }
+.practice-notation .hybrid-note-cue { visibility: hidden; }
+.practice-notation[data-playing] .at-highlight .hybrid-note-cue { visibility: visible; fill: #a1ddb9 !important; stroke: none !important; opacity: .82; }
+:root[data-paper-theme="inverted"] .practice-notation[data-playing] .at-highlight .hybrid-note-cue { fill: #3d7758 !important; }
