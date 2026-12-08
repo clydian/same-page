@@ -318,6 +318,11 @@
     "play": "播放錄音"
   },
   "resultSheet": {
+    "ranking": "排行",
+    "voiceBoard": "{voice} · 排行",
+    "currentVoice": "本次聲部 · {voice}",
+    "you": "你",
+    "personalBest": "個人最佳",
     "title": "本次成績",
     "dismiss": "知道了",
     "auto": "自動調整延遲",

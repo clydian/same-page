@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
-  sightSingingResultSubmissionSchema, sightSingingSpeedSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
+  sightSingingResultSubmissionSchema, sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
   type SightSingingExtraBadge, type SightSingingStandingNeighbor,
 } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
@@ -66,7 +66,8 @@ sightSingingResultRoutes.get(path, async context => {
   const id = resultUuid.safeParse(questionId);
   const version = resultVersion.optional().safeParse(context.req.query('version'));
   const voice = sightSingingVoiceNameSchema.optional().safeParse(context.req.query('voice'));
-  if (!id.success || !version.success || !voice.success) return context.json({ error: 'invalid_question_version' }, 400);
+  const voiceId = sightSingingVoiceIdSchema.optional().safeParse(context.req.query('voiceId'));
+  if (!id.success || !version.success || !voice.success || !voiceId.success) return context.json({ error: 'invalid_question_version' }, 400);
   const speed = z.coerce.number().pipe(sightSingingSpeedSchema).optional().safeParse(context.req.query('speed'));
   if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
   const requested = version.data ?? null;
@@ -76,7 +77,7 @@ sightSingingResultRoutes.get(path, async context => {
       ROW_NUMBER() OVER (PARTITION BY membership_id ORDER BY result.score_hundredths DESC, achieved_order) AS position
     FROM sight_singing_best_results result
     WHERE choir_id = ? AND question_id = ? AND (? IS NULL OR version = ?)
-      AND (? IS NULL OR voice_name = ?) AND (? IS NULL OR speed = ?)
+      AND (? IS NULL OR voice_name = ?) AND (? IS NULL OR voice_id = ?) AND (? IS NULL OR speed = ?)
   )
   SELECT result.id, result.question_id AS questionId, result.version, result.score_hundredths / 100.0 AS score, result.speed,
     result.perfect, result.written_octave AS writtenOctave, result.badge,
@@ -86,7 +87,7 @@ sightSingingResultRoutes.get(path, async context => {
     ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
   WHERE result.position = 1 AND ${activeResultActor}
   ORDER BY result.score_hundredths DESC, result.achieved_order`)
-    .bind(choirId, id.data, requested, requested, voice.data ?? null, voice.data ?? null,
+    .bind(choirId, id.data, requested, requested, voice.data ?? null, voice.data ?? null, voiceId.data ?? null, voiceId.data ?? null,
       speed.data ?? null, speed.data ?? null, member.id, member.id);
   const facets = db.prepare(`SELECT DISTINCT result.voice_name AS voice
     FROM sight_singing_best_results result JOIN membership_capabilities singer
@@ -96,7 +97,8 @@ sightSingingResultRoutes.get(path, async context => {
   const [listing, metadata] = await db.batch([scores, facets]);
   const results = (listing.results as ResultRow[]).map(({ own, perfect, writtenOctave, badge, ...row }) =>
     ({ ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, context.req.query('badges') === '1' ? badge : undefined) }));
-  return context.json({ results, voices: (metadata.results as { voice: string }[]).map(row => row.voice) });
+  return context.json({ results, voices: (metadata.results as { voice: string }[]).map(row => row.voice),
+    ...(voiceId.data && { voiceId: voiceId.data }) });
 });
 
 sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {

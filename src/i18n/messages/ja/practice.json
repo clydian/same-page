@@ -318,6 +318,11 @@
     "play": "録音を再生"
   },
   "resultSheet": {
+    "ranking": "ランキング",
+    "voiceBoard": "{voice} のランキング",
+    "currentVoice": "今回のパート · {voice}",
+    "you": "あなた",
+    "personalBest": "自己ベスト",
     "title": "今回のスコア",
     "dismiss": "わかりました",
     "auto": "遅延を自動調整",

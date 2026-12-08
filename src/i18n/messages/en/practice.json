@@ -318,6 +318,11 @@
     "play": "Play recording"
   },
   "resultSheet": {
+    "ranking": "Rankings",
+    "voiceBoard": "{voice} rankings",
+    "currentVoice": "This part · {voice}",
+    "you": "You",
+    "personalBest": "Personal best",
     "title": "Your score",
     "dismiss": "Got it",
     "auto": "Auto-adjust delay",

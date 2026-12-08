@@ -318,6 +318,11 @@
     "play": "Écouter l’enregistrement"
   },
   "resultSheet": {
+    "ranking": "Classement",
+    "voiceBoard": "Classement · {voice}",
+    "currentVoice": "Cette voix · {voice}",
+    "you": "Vous",
+    "personalBest": "Record personnel",
     "title": "Votre résultat",
     "dismiss": "Compris",
     "auto": "Ajuster automatiquement le décalage",

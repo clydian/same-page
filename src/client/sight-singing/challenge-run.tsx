@@ -16,6 +16,7 @@ import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
 import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
+import type { PracticePublication, PracticeResultSaveStatus } from './result-publication';
 import { ScoreBadges } from './score-badge';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
 import type { SingingAlignment } from './take-alignment';
@@ -44,13 +45,15 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
+  mix, onScored, onStanding, clearStanding, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
   onDelayMode: (mode: PracticeDelayMode) => void; panelOpen: boolean;
-  onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
+  onScored: (take: SightSingingResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
+  onStanding?: (publication: PracticePublication) => void; clearStanding: () => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -96,6 +99,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const replay = useRef<HTMLAudioElement>(null);
   const replayClip = useRef<Pick<MelodyMeasure, 'start' | 'end'>>(null);
   const replayRequest = useRef(0);
+  const submitted = useRef<PracticePublication>(null);
   const take = state.phase === 'result' ? state : undefined;
   const latency = latencyDraft ?? take?.latency ?? mix.latency;
   const corrected = useMemo(() => take && (latency === take.latency ? take.review :
@@ -192,13 +196,17 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   const finish = () => {
     if (!take) return;
+    if (submitted.current?.attempt.id === take.id) return submitted.current;
     // Leaving without finishing an adjustment submits the last applied score.
     const { score, badge, line: { voice } } = take.review;
     if (score.percent === null) return;
     // Publication keeps the matched line's existing identity and filter label.
     const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
-    onScored({ id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
-      version: questionVersion, voiceId: voice.id, voiceName });
+    const attempt = { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
+      version: questionVersion, voiceId: voice.id, voiceName };
+    const publication = { attempt, saved: onScored(attempt) };
+    submitted.current = publication;
+    return publication;
   };
   useImperativeHandle(ref, () => ({ finish }));
 
@@ -301,6 +309,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     };
   };
   const reset = () => {
+    clearStanding();
     discard(); setDrone(false); setPlaying(false); setReplayTime(0); setError(null); setHeadphoneHint(false);
     setLatencyDraft(null);
     resetResult();
@@ -332,6 +341,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const playFrom = useCallback((clip?: Pick<MelodyMeasure, 'start' | 'end'>) => {
     const audio = replay.current;
     if (!audio || answer.status !== 'ready') return;
+    clearStanding();
     setError(null);
     const source = clip ? `${answer.url}#t=${clip.start.toFixed(6)},${clip.end.toFixed(6)}` : answer.url;
     replayClip.current = clip ?? null;
@@ -352,7 +362,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError('audioFailure');
     });
-  }, [answer, audioSession, seek, showAudioHint]);
+  }, [answer, audioSession, clearStanding, seek, showAudioHint]);
 
   const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result' ? replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
@@ -480,7 +490,12 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         badges={<ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />}
         mode={mix.delayMode} onMode={onDelayMode}
         autoShift={take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined}
-        onDismiss={result.dismiss} onAdjust={() => {
+        onDismiss={result.dismiss} onAcknowledge={() => {
+          result.dismiss();
+          if (!onStanding || !navigator.onLine) return;
+          const publication = finish();
+          if (publication) onStanding(publication);
+        }} onAdjust={() => {
           beforeAlignment.current = replay.current?.currentTime ?? replayTime;
           setLatencyDraft(take.latency);
           result.adjust();

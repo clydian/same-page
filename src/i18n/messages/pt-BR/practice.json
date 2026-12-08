@@ -318,6 +318,11 @@
     "play": "Reproduzir gravação"
   },
   "resultSheet": {
+    "ranking": "Classificação",
+    "voiceBoard": "Classificação de {voice}",
+    "currentVoice": "Esta voz · {voice}",
+    "you": "Você",
+    "personalBest": "Melhor pontuação pessoal",
     "title": "Seu resultado",
     "dismiss": "Entendi",
     "auto": "Ajustar o atraso automaticamente",

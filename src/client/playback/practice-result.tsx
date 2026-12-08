@@ -9,10 +9,10 @@ import { PracticeReviewPlay } from './practice-review-play';
 import './practice-result.css';
 
 export function PracticeResultSheet({ open, returning, score, badges, status, mode, onMode, autoShift,
-  onAdjust, onDismiss }: {
+  onAdjust, onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; score: string; badges: ReactNode; status?: string;
   mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number;
-  onAdjust: () => void; onDismiss: () => void;
+  onAdjust: () => void; onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
   const automatic = mode === 'auto';
@@ -39,7 +39,7 @@ export function PracticeResultSheet({ open, returning, score, badges, status, mo
               {t('resultSheet.manual')}
             </Button>}
         </div>
-        <Button className="primary-button practice-result-dismiss" autoFocus={!returning} onPress={onDismiss}>
+        <Button className="primary-button practice-result-dismiss" autoFocus={!returning} onPress={onAcknowledge}>
           {t('resultSheet.dismiss')}
         </Button>
       </Dialog>

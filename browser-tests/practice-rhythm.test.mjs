@@ -130,6 +130,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   const automatic = sheet.getByText('Auto-adjust delay', { exact: true });
   const shift = run.getByRole('slider', { name: 'Adjust replay alignment' });
   const moveLater = run.getByRole('button', { name: 'Later', exact: true });
+  const standing = page.locator('[data-practice-standing]');
   const closeAdjustment = run.getByRole('button', { name: 'Finish adjustment', exact: true });
   const retry = run.getByRole('button', { name: 'Try again', exact: true });
   const settings = page.getByRole('dialog', { name: 'Practice settings' });
@@ -193,6 +194,8 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(headline.getByRole('button', { name: 'Perfect score' })).toBeVisible();
   await dismiss.press('Enter');
   await expect(run.getByRole('button', { name: 'Replay', exact: true })).toBeFocused();
+  await expect(standing.locator('li[data-own]')).toHaveText(/You100\.00/);
+  await expect(standing).toHaveCount(0, { timeout: 8000 });
   await expect(page.getByRole('button', { name: 'Practice settings', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Best scores', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Best scores' }).locator('[data-own=true]')).toContainText('100');
@@ -219,6 +222,8 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await automatic.click();
   await expect(sheet).toContainText('Not applied to this take');
   await dismiss.click();
+  await expect(standing.locator('li[data-own]')).toContainText('Personal best');
+  await expect(standing.locator('li[data-own]')).toContainText('100.00');
   await retry.click();
 
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);

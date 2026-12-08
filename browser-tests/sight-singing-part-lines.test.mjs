@@ -129,7 +129,14 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await button('取消').click();
   await expect(grade).toHaveText(/9[45]/);
   await resultSheet.getByText('自动调整延迟', { exact: true }).click();
+  const publication = page.waitForResponse(response => response.url() === results && response.request().method() === 'POST');
   await button('知道了').click();
+  await expect(page.locator('[data-practice-standing]')).toContainText('Tenor · 第 1 行谱 · 声部 2');
+  await button('最佳成绩').click();
+  const board = page.getByRole('dialog', { name: '最佳成绩' });
+  await expect(board.getByLabel('成绩声部')).toHaveValue('current-voice');
+  await expect(board.locator('[data-own=true]')).toHaveCount(1);
+  await board.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(button('回听')).toBeEnabled();
   await scope.selectOption('part');
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
@@ -137,7 +144,6 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await sharp.click();
   await expect(run.locator('.challenge-note-detail')).toHaveText(/G4.*\+2[45]/);
   await button('停止回听').click();
-  const publication = page.waitForResponse(response => response.url() === results && response.request().method() === 'POST');
   await button('再试一次').click();
   const published = await publication;
   assert.equal(published.status(), 200, await published.text());

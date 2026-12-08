@@ -168,7 +168,7 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
     voiceId: tenor ? '1:0:0' : '0:0:0',
   });
   const altoV1 = partTake(89, 1), tenorV1 = partTake(78, 1, true), altoV2 = partTake(72, 2);
-  const ownerV2 = partTake(85, 2), otherV2 = partTake(81, 2, true), fourthV2 = partTake(68, 2);
+  const ownerV2 = partTake(85, 2), otherV2 = { ...partTake(81, 2, true), voiceName: 'Alto' }, fourthV2 = partTake(68, 2);
   for (const [attempt, author] of [[altoV1, singer], [tenorV1, singer], [altoV2, singer],
     [ownerV2, owner], [otherV2, outsider], [fourthV2, fourth]] as const) {
     expect(await (await send(attempt, author, author.id, bestPath)).json()).toMatchObject({ published: true });
@@ -178,6 +178,10 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   expect(await (await read(listing + '?voice=Tenor&version=1')).json()).toMatchObject({
     results: [{ id: tenorV1.id, score: 78 }], voices: ['Alto', 'Tenor'],
   });
+  expect(await (await read(listing + '?voiceId=1:0:0&version=2')).json()).toMatchObject({
+    results: [{ id: otherV2.id }], voiceId: '1:0:0',
+  });
+  expect((await read(listing + '?voiceId=Tenor&version=2')).status).toBe(400);
   const readOverview = async () => {
     const response = await read(overview);
     expect(response.headers.get('cache-control')).toBe('no-store');

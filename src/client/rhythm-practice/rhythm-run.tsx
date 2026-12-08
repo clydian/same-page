@@ -10,7 +10,7 @@ import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions } 
 import { usePracticeResult } from '../playback/use-practice-result';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
-import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
+import type { PracticePublication, PracticeResultSaveStatus } from '../sight-singing/result-publication';
 import { ScoreBadges } from '../sight-singing/score-badge';
 import { RhythmAudioRun } from './audio-run';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
@@ -34,6 +34,7 @@ type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
 type Take = Pick<Run, 'targets' | 'taps' | 'timing' | 'delay'> & {
   original: RhythmScore; aligned?: Extract<TakeAlignment, { kind: 'aligned' }>;
+  publication?: PracticePublication;
   status: PracticeResultSaveStatus | 'saving' | 'rankSettings' | 'rankZero';
 };
 
@@ -41,10 +42,11 @@ const ready: View = { phase: 'ready', elapsed: 0, count: 0 };
 const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '♪', 16: '𝅘𝅥𝅯' };
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, onDelayMode, panelOpen,
-  questionVersion, onResult, onAudioBusy }: {
+  questionVersion, onResult, onStanding, clearStanding, onAudioBusy }: {
   document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode; onDelayMode: (mode: PracticeDelayMode) => void;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
+  onStanding?: (publication: PracticePublication) => void; clearStanding: () => void;
   onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
@@ -196,16 +198,18 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             const candidate = delayMode === 'auto' ? alignRhythmTake(run.targets, run.taps, timing, startDelay, original) : undefined;
             const aligned = candidate?.kind === 'aligned' ? candidate : undefined;
             const score = aligned?.score ?? original;
-            const settled: Take = { targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned,
-              status: !ranked ? 'rankSettings' : score.points <= 0 ? 'rankZero' : 'saving' };
+            const attempt: RhythmResultSubmission | undefined = ranked && score.points > 0 ? {
+              id: crypto.randomUUID(), version: questionVersion, score: score.points, voiceId: voice.id,
+              voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false,
+              rhythmBadge: rhythmBadgeForScore(score),
+            } : undefined;
+            const publication = attempt && { attempt, saved: onResult(attempt) };
+            const settled: Take = { targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned, publication,
+              status: publication ? 'saving' : ranked ? 'rankZero' : 'rankSettings' };
             setTake(settled);
-            if (settled.status === 'saving') {
-              void onResult({ id: crypto.randomUUID(), version: questionVersion, score: score.points, voiceId: voice.id,
-                voiceName: selected.label.trim().slice(0, 240), speed: 1, delay: aligned?.delay ?? startDelay, metronome: true, backing: false,
-                rhythmBadge: rhythmBadgeForScore(score) }).then(status => {
-                if (status) setTake(current => current === settled ? { ...settled, status } : current);
-              });
-            }
+            void publication?.saved.then(status => {
+              if (status) setTake(current => current === settled ? { ...settled, status } : current);
+            });
             setView({ ...ready, phase: 'review' });
             result.complete();
             return;
@@ -233,6 +237,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const position = phase === 'review' ? Math.max(0, (replayTime ?? selectedPoint?.time ?? 0) * displayedSpeed) : elapsed;
   const measure = timeline.measures.find(item => inspecting ? item.visit === selectedPoint.visit : position < item.end) ?? timeline.measures.at(-1)!;
   const retry = () => {
+    clearStanding();
     stopReplay(true);
     setTake(undefined);
     setManualShift(undefined);
@@ -295,7 +300,10 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           <PracticeResultSheet open={result.sheet} returning={result.returning} score={t('sight.takeScore', { score: formatScore(takeScore.points) })}
             badges={<ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />} status={rankStatus}
             mode={delayMode} onMode={onDelayMode} autoShift={take.aligned && shift === defaultShift ? defaultShift : undefined}
-            onDismiss={result.dismiss} onAdjust={() => {
+            onDismiss={result.dismiss} onAcknowledge={() => {
+              result.dismiss();
+              if (take.publication) onStanding?.(take.publication);
+            }} onAdjust={() => {
               beforeAdjustment.current = manualShift;
               setReviewPick(previous => previous?.key === selectedPoint.key ? previous : { key: selectedPoint.key, revision: 0 });
               result.adjust();
@@ -318,6 +326,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
             </div>}
             <PracticeReviewActions reviewing={result.reviewing} playing={playing} onRetry={retry}
               onDone={adjusting ? closeAdjustment : undefined} onReplay={() => {
+                clearStanding();
                 if (playing) { stopReplay(); return; }
                 setFailure(false);
                 const answer = selectedPartPlayback(scoreDocument, voice, timeline);

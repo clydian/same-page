@@ -306,7 +306,10 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal(publications, 0, 'finishing calibration does not publish');
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
   const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
+  const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await dismiss.click();
+  assert.equal((await submitted).request().postDataJSON().score, visibleScore);
+  await expect(page.locator('[data-practice-standing]')).toContainText('第 1 名');
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions).toBeInViewport({ ratio: 1 });
   await listen.click();
@@ -322,11 +325,9 @@ test('sight singing preserves its layout preferences and clears a completed take
   await score.evaluate(el => { el.scrollTop = el.scrollHeight; });
   await expect.poll(() => page.evaluate(() => window.reviewGlyph.isConnected)).toBe(false);
 
-  assert.equal(publications, 0, 'no score is sent while the player is reviewing or calibrating');
-  const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '再试一次', exact: true }).click();
-  assert.equal((await submitted).request().postDataJSON().score, visibleScore);
   await expect(run).toHaveAttribute('data-phase', 'idle');
+  assert.equal(publications, 1, 'replaying and retrying do not republish the acknowledged score');
   const retryScrollTop = await score.evaluate(el => {
     const scrollTop = el.scrollTop;
     el.scrollTop = 0;

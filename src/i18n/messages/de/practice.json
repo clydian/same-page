@@ -318,6 +318,11 @@
     "play": "Aufnahme abspielen"
   },
   "resultSheet": {
+    "ranking": "Rangliste",
+    "voiceBoard": "Rangliste · {voice}",
+    "currentVoice": "Diese Stimme · {voice}",
+    "you": "Du",
+    "personalBest": "Persönliche Bestleistung",
     "title": "Dein Ergebnis",
     "dismiss": "Verstanden",
     "auto": "Verzögerung automatisch anpassen",

@@ -2,7 +2,7 @@ import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, ChevronRight, Pencil, Settings, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { Link, useParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
@@ -41,6 +41,8 @@ import { groupSingingParts, selectSingingPart } from './singing-part';
 import { QuestionRangeEditor } from './question-range-editor';
 import { readQuestions, type SightSingingQuestion } from './questions';
 import { ScoreBadges } from './score-badge';
+import { rankScores } from './practice-ranking';
+import { PracticeStandingPreview, RankBadge } from './practice-standing';
 import { sightSingingAccess } from './access';
 import { readRhythmLeaderboard, readRhythmResults, readSightSingingLeaderboard, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
   type PracticeResultSaveStatus, type SightSingingResultFilters } from './result-publication';
@@ -51,6 +53,7 @@ import { capturePublishedCatalog, readPublishedQuestionCopies, recordPublishedQu
 import { isSightSingingMemberDenied, publishedPath, readSightSinging } from './read';
 import { useChallengeMix } from './use-challenge-mix';
 import { useMelodySource, type MelodySource } from './use-melody-source';
+import { usePracticeStanding, type PracticeVoiceScope } from './use-practice-standing';
 import './sight-singing.css';
 import './sight-singing-workspace.css';
 
@@ -343,32 +346,21 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   </div>;
 }
 
-function VoiceFilter({ voice, voices, onChange }: { voice: string; voices: string[]; onChange: (voice: string) => void }) {
+const currentVoiceOption = 'current-voice';
+
+function VoiceFilter({ voice, voices, scope, scoped, onChange }: {
+  voice: string; voices: string[]; scope?: PracticeVoiceScope; scoped: boolean; onChange: (voice?: string) => void;
+}) {
   const t = useMessages('practice');
   return <label className="challenge-version-filter">
     <span className="visually-hidden">{t('sight.voiceFilter')}</span>
-    <select value={voice} onChange={event => onChange(event.target.value)}>
+    <select value={scoped ? currentVoiceOption : voice && `name:${voice}`}
+      onChange={event => onChange(event.target.value === currentVoiceOption ? undefined : event.target.value.slice(5))}>
       <option value="">{t('sight.allVoices')}</option>
-      {Array.from(new Set(voice ? [...voices, voice] : voices)).map(name => <option key={name}>{name}</option>)}
+      {scope && <option value={currentVoiceOption}>{t('resultSheet.currentVoice', { voice: scope.label })}</option>}
+      {Array.from(new Set(voice ? [...voices, voice] : voices)).map(name => <option key={name} value={`name:${name}`}>{name}</option>)}
     </select>
   </label>;
-}
-
-function rankScores<T extends { score: number }>(rows: T[]) {
-  let place = 0;
-  return rows.map((row, index) => {
-    const previousTied = rows[index - 1]?.score === row.score;
-    if (!previousTied) place = index + 1;
-    return { row, place, tied: previousTied || rows[index + 1]?.score === row.score };
-  });
-}
-
-function RankBadge({ place, tied }: { place: number; tied: boolean }) {
-  const t = useMessages('practice');
-  return <span className="challenge-rank" data-place={place}>
-    <span aria-hidden="true">{place}</span>
-    <span className="visually-hidden">{t(tied ? 'sight.rankTied' : 'sight.rankPlace', { place })}</span>
-  </span>;
 }
 
 function QuestionList({ questions, leaderboard, reads, open, available, offlineLabel, rhythm }: {
@@ -465,13 +457,16 @@ function QuestionRanks({ rows, ready, expanded, showMetadata, showVersions }: {
   </ol> : <p className="challenge-card-empty">{ready ? t('sight.noCardScores') : '—'}</p>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange }: {
+function PracticePanel({ title, icon, label, triggerRef, compact, children, disabled, isOpen, onOpenChange }: {
   title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
+  label?: string; triggerRef?: Ref<HTMLButtonElement>;
   disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
 }) {
   const t = useMessages('practice');
   return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button className="icon-button" aria-label={title} isDisabled={disabled}>{icon}</Button>
+    <Button ref={triggerRef} className={label ? 'practice-ranking-button' : 'icon-button'} aria-label={title} isDisabled={disabled}>
+      {icon}{label && <span>{label}</span>}
+    </Button>
     <ModalOverlay className="modal-overlay" isDismissable>
       <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
         <Dialog className="app-dialog challenge-panel">{({ close }) => <>
@@ -519,15 +514,16 @@ function PublishedResultRow({ row, place, tied, showVersions, onRemove }: {
   </li>;
 }
 
-function PublishedResults({ reads, questionId, version, userId, rhythmScope }: {
+function PublishedResults({ reads, questionId, version, userId, rhythmScope, sightScope }: {
   reads: ChallengeReads; questionId: string; version: number; userId: string;
-  rhythmScope?: { voiceId: string; label: string };
+  rhythmScope?: { voiceId: string; label: string }; sightScope?: PracticeVoiceScope;
 }) {
   const { choirId, canReadCloud } = reads;
   const t = useMessages('practice');
   const showVersions = version > 1;
   const speedFilterId = useId();
-  const [filters, setFilters] = useState(allSightResults);
+  const [filters, setFilters] = useState<SightSingingResultFilters>(() => sightScope
+    ? { version: sightScope.version, voiceId: sightScope.voiceId } : allSightResults);
   const [voices, setVoices] = useState<string[]>([]);
   const [removing, setRemoving] = useState<PublishedPracticeRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -569,13 +565,17 @@ function PublishedResults({ reads, questionId, version, userId, rhythmScope }: {
           <span className="visually-hidden">{t('sight.resultVersionFilter')}</span>
           <select value={filters.version ?? ''} onChange={event => {
             const latest = event.target.value !== '';
-            setFilters(current => ({ ...current, version: latest ? version : undefined }));
+            setFilters(current => ({ ...current, version: latest ? version : undefined,
+              ...(!latest && current.voiceId && { voiceId: undefined, voice: sightScope?.label }) }));
           }}>
             <option value="">{t('sight.allVersions')}</option>
             <option value={version}>{t('sight.latestVersion')}</option>
           </select>
         </label>}
-        <VoiceFilter voice={filters.voice ?? ''} voices={voices} onChange={voice => setFilters(current => ({ ...current, voice }))} />
+        <VoiceFilter voice={filters.voice ?? ''} voices={voices} scope={sightScope} scoped={Boolean(filters.voiceId)}
+          onChange={voice => setFilters(current => voice === undefined && sightScope
+            ? { ...current, voice: undefined, voiceId: sightScope.voiceId, version: sightScope.version }
+            : { ...current, voice, voiceId: undefined })} />
         <label className="challenge-version-filter" htmlFor={speedFilterId}>
           <span className="visually-hidden">{t('sight.resultSpeedFilter')}</span>
           <select id={speedFilterId} value={filters.speed ?? ''} onChange={event => {
@@ -623,6 +623,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const reportInterruptedWrite = useEffectEvent(showFailure);
   const id = useId();
   const heading = useRef<HTMLSpanElement>(null);
+  const rankingButton = useRef<HTMLButtonElement>(null);
   const [saved, setSaved] = useState(question);
   const draft = question ?? legacy;
   const [publication, setPublication] = useState<QuestionPublication>('member');
@@ -679,6 +680,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const fileKey = (file: (typeof files)[number]) => `${file.id}:${file.revision}`;
   const attachment = files.find(file => fileKey(file) === fileChoice) ?? (!fileChoice && files.length === 1 ? files[0] : undefined);
   const version = saved?.version ?? 1;
+  const { standing, sightScope, showStanding, clearStanding } = usePracticeStanding(choirId, saved?.id, version);
   const savedSource = saved ?? legacy;
   let source: MelodySource | null = null;
   if (visibleSource === 'saved' && savedSource?.snapshot) {
@@ -847,26 +849,29 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
-      backTo={`/choirs/${choirId}`} onBack={() => { currentResult.current?.finish(); onBack(); }} backLabel={t('sight.backToQuestions')}
+      backTo={`/choirs/${choirId}`} onBack={() => { clearStanding(); currentResult.current?.finish(); onBack(); }} backLabel={t('sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
-          onClick={() => { currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
-        {showScores && <PracticePanel title={t('sight.bestResults')} icon={<Trophy size={19} aria-hidden="true" />}
-          isOpen={scoresOpen} onOpenChange={open => setPanel(open ? 'scores' : null)}>
-          <PublishedResults key={`${saved.id}:${version}`} reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
-            version={version}
-            rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
-        </PracticePanel>}
+          onClick={() => { clearStanding(); currentResult.current?.finish(); setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
         {rhythm && <div className="rhythm-latency-settings"><PracticePanel title={t('settings')} compact disabled={audioBusy} icon={<Settings size={20} aria-hidden="true" />}
-          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          isOpen={settingsOpen} onOpenChange={open => { if (open) clearStanding(); setPanel(open ? 'settings' : null); }}>
           <RhythmLatencySetting {...rhythmLatency} />
         </PracticePanel></div>}
         {!rhythm && <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}
-          isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          isOpen={settingsOpen} onOpenChange={open => { if (open) clearStanding(); setPanel(open ? 'settings' : null); }}>
           <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
             showSolfege={showSolfege} setShowSolfege={setShowSolfege}
             mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />
         </PracticePanel>}
+        {showScores && <PracticePanel title={t('sight.bestResults')} label={t('resultSheet.ranking')} triggerRef={rankingButton}
+          icon={<Trophy size={17} aria-hidden="true" />} isOpen={scoresOpen}
+          onOpenChange={open => { if (open) clearStanding(); setPanel(open ? 'scores' : null); }}>
+          <PublishedResults key={`${saved.id}:${version}:${sightScope?.voiceId ?? ''}`}
+            reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
+            version={version} sightScope={rhythm ? undefined : sightScope}
+            rhythmScope={selectedRhythm && { voiceId: selectedRhythm.voice.id, label: selectedRhythm.label }} />
+        </PracticePanel>}
+        <PracticeStandingPreview standing={showScores && !panelOpen ? standing : undefined} target={rankingButton} onComplete={clearStanding} />
       </div>} />
     <main className="page-shell challenge-page">
       {resultNotice}
@@ -971,10 +976,13 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       {!editing && loaded.document && selectedRhythm && <RhythmRun
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
-        onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} />}
+        onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
+        onStanding={showScores && online ? showStanding : undefined} clearStanding={clearStanding} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
         selectPart={setVoiceChoice} questionVersion={version} panelOpen={panelOpen}
-        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} onScored={attempt => { if (saved) void onResult(saved.id, attempt); }} onAudioBusy={setAudioBusy}
+        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]}
+        onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}
+        onStanding={showScores && online ? showStanding : undefined} clearStanding={clearStanding}
         onLatency={latency => audioMix[1](current => current.latency === latency ? current : { ...current, latency })}
         onDelayMode={delayMode => audioMix[1](current => ({ ...current, delayMode }))}
         measuring={measuring} onMeasure={setMeasuring} />}
