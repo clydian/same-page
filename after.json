@@ -1,0 +1,194 @@
+{
+  "sight-singing/phone": {
+    "loading": {
+      "编辑题目": {
+        "x": 234,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 282,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(101, 117, 121)",
+        "disabled": true
+      },
+      "练习设置": {
+        "x": 330,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    },
+    "ready": {
+      "编辑题目": {
+        "x": 234,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 282,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "练习设置": {
+        "x": 330,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    }
+  },
+  "rhythm/phone": {
+    "loading": {
+      "编辑题目": {
+        "x": 234,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 282,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(101, 117, 121)",
+        "disabled": true
+      },
+      "练习设置": {
+        "x": 330,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    },
+    "ready": {
+      "编辑题目": {
+        "x": 234,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 282,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "练习设置": {
+        "x": 330,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    }
+  },
+  "sight-singing/ipad": {
+    "loading": {
+      "编辑题目": {
+        "x": 648,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 696,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(101, 117, 121)",
+        "disabled": true
+      },
+      "练习设置": {
+        "x": 744,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    },
+    "ready": {
+      "编辑题目": {
+        "x": 648,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 696,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "练习设置": {
+        "x": 744,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    }
+  },
+  "rhythm/ipad": {
+    "loading": {
+      "编辑题目": {
+        "x": 648,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 696,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(101, 117, 121)",
+        "disabled": true
+      },
+      "练习设置": {
+        "x": 744,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    },
+    "ready": {
+      "编辑题目": {
+        "x": 648,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "最佳成绩": {
+        "x": 696,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      },
+      "练习设置": {
+        "x": 744,
+        "y": 10,
+        "visibility": "visible",
+        "color": "rgb(23, 53, 58)",
+        "disabled": false
+      }
+    }
+  }
+}
