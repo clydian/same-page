@@ -199,32 +199,49 @@ export default function AuthPage() {
     setSubmitting(false);
   };
 
+  const sendOtp = async (purpose: "registration" | "password-reset" | "first-password", mode: "send" | "resend" = "send") => {
+    const registration = purpose === "registration";
+    setSubmitting(true);
+    setMessage(null);
+    const path = registration ? "/api/auth/registration/request-otp" : "/api/auth/email-otp/request-password-reset";
+    const delivery = await postJson(locale, path, { email: normalizedEmail(email) });
+    setSubmitting(false);
+    const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
+
+    if (purpose === "first-password") {
+      // A prior accepted request may have lost its response. Keep code entry
+      // available during cooldown so that the delivered code can still be used.
+      if (delivery?.ok || delivery?.status === 429) {
+        setOtp("");
+        setView("verify-password");
+      }
+      showMessage(t => delivery?.ok
+        ? t("authOtpSent")
+        : retryAfter > 0
+          ? t("authOtpRetryAlreadySent", { seconds: retryAfter })
+          : t("authOtpSendNetworkError"));
+      return;
+    }
+    if (!delivery?.ok) {
+      showMessage(t => retryAfter > 0 ? t("authOtpRetry", { seconds: retryAfter }) : t("authOtpSendFailed"));
+      return;
+    }
+    if (mode === "resend") {
+      showMessage(t => t(registration ? "authOtpResent" : "authResetOtpResent"));
+      return;
+    }
+
+    setView(registration ? "verify-registration" : "reset-password");
+    showMessage(t => t(registration ? "authOtpSent" : "authResetOtpSent"));
+  };
+
   const signUp = async (event: FormEvent) => {
     event.preventDefault();
     if (!validPasswordConfirmation(password, passwordConfirmation)) {
       showPasswordValidation();
       return;
     }
-
-    setSubmitting(true);
-    setMessage(null);
-    const delivery = await postJson(locale, "/api/auth/registration/request-otp", {
-      email: normalizedEmail(email),
-    });
-    setSubmitting(false);
-    if (!delivery?.ok) {
-      const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
-      showMessage(t =>
-        retryAfter > 0
-          ? t("authOtpRetry", { seconds: retryAfter })
-          : t("authOtpSendFailed"),
-      );
-      return;
-    }
-
-    rememberOtpCooldown(delivery);
-    setView("verify-registration");
-    showMessage(t => t("authOtpSent"));
+    await sendOtp("registration");
   };
 
   const verifyRegistration = async (event: FormEvent) => {
@@ -245,87 +262,9 @@ export default function AuthPage() {
     setSubmitting(false);
   };
 
-  const resendRegistrationOtp = async () => {
-    setSubmitting(true);
-    setMessage(null);
-    const delivery = await postJson(locale, "/api/auth/registration/request-otp", {
-      email: normalizedEmail(email),
-    });
-    setSubmitting(false);
-    const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
-    showMessage(t =>
-      !delivery?.ok
-        ? retryAfter > 0
-          ? t("authOtpRetry", { seconds: retryAfter })
-          : t("authOtpSendFailed")
-        : t("authOtpResent"),
-    );
-  };
-
   const requestPasswordReset = async (event: FormEvent) => {
     event.preventDefault();
-    setSubmitting(true);
-    setMessage(null);
-    const delivery = await postJson(
-      locale,
-      "/api/auth/email-otp/request-password-reset",
-      {
-        email: normalizedEmail(email),
-      },
-    );
-    setSubmitting(false);
-    if (!delivery?.ok) {
-      const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
-      showMessage(t =>
-        retryAfter > 0
-          ? t("authOtpRetry", { seconds: retryAfter })
-          : t("authOtpSendFailed"),
-      );
-      return;
-    }
-    rememberOtpCooldown(delivery);
-    setView("reset-password");
-    showMessage(t => t("authResetOtpSent"));
-  };
-
-  const resendPasswordResetOtp = async () => {
-    setSubmitting(true);
-    setMessage(null);
-    const delivery = await postJson(
-      locale,
-      "/api/auth/email-otp/request-password-reset",
-      { email: normalizedEmail(email) },
-    );
-    setSubmitting(false);
-    const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
-    showMessage(t =>
-      !delivery?.ok
-        ? retryAfter > 0
-          ? t("authOtpRetry", { seconds: retryAfter })
-          : t("authOtpSendFailed")
-        : t("authResetOtpResent"),
-    );
-  };
-
-  const requestFirstPasswordOtp = async () => {
-    setSubmitting(true);
-    setMessage(null);
-    const delivery = await postJson(locale, "/api/auth/email-otp/request-password-reset", {
-      email: normalizedEmail(email),
-    });
-    setSubmitting(false);
-    const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
-    // A prior accepted request may have lost its response. Keep code entry
-    // available during cooldown so that the delivered code can still be used.
-    if (delivery?.ok || delivery?.status === 429) {
-      setOtp("");
-      setView("verify-password");
-    }
-    showMessage(t => delivery?.ok
-      ? t("authOtpSent")
-      : retryAfter > 0
-        ? t("authOtpRetryAlreadySent", { seconds: retryAfter })
-        : t("authOtpSendNetworkError"));
+    await sendOtp("password-reset");
   };
 
   const verifyFirstPasswordOtp = async (event: FormEvent) => {
@@ -621,7 +560,7 @@ export default function AuthPage() {
                 type="button"
                 className="text-button"
                 isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void resendRegistrationOtp()}
+                onPress={() => void sendOtp("registration", "resend")}
               >
                 {resendButtonLabel}
               </Button>
@@ -646,7 +585,7 @@ export default function AuthPage() {
                 </Button>
               ) : null}
               <Button className={hasGoogle && socialProviders.includes("google") ? "secondary-button" : "primary-button"}
-                isDisabled={submitting} onPress={() => void requestFirstPasswordOtp()}>
+                isDisabled={submitting} onPress={() => void sendOtp("first-password")}>
                 {submitting ? t("authContinuing") : t("authSetPasswordForEmail")}
               </Button>
               <Button className="text-button" isDisabled={submitting} onPress={changeEmail}>{t("authChangeEmail")}</Button>
@@ -662,7 +601,7 @@ export default function AuthPage() {
               <OtpField value={otp} onChange={setOtp} autoFocus />
               <Button type="submit" isDisabled={submitting}>{submitting ? t("authVerifyingOtp") : t("authVerifyEmail")}</Button>
               <Button className="text-button" isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void requestFirstPasswordOtp()}>{resendButtonLabel}</Button>
+                onPress={() => void sendOtp("first-password")}>{resendButtonLabel}</Button>
               <Button className="text-button" isDisabled={submitting} onPress={() => {
                 setView("set-password"); setMessage(null); setOtp("");
               }}>{t("authBackSignInMethods")}</Button>
@@ -752,7 +691,7 @@ export default function AuthPage() {
                 type="button"
                 className="text-button"
                 isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void resendPasswordResetOtp()}
+                onPress={() => void sendOtp("password-reset", "resend")}
               >
                 {resendButtonLabel}
               </Button>
