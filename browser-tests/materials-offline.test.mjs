@@ -200,6 +200,17 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await context.setOffline(false);
     await expect(button("新建资料")).toBeVisible();
 
+    // The browser is online, but this request fails in transit. The saved
+    // image remains available from the current member's local directory.
+    const failImage = route => route.abort("failed");
+    await page.route(imageUrl, failImage);
+    await Promise.all([
+      page.waitForEvent("requestfailed", request => request.url() === imageUrl),
+      openImage(),
+    ]);
+    await close();
+    await page.unroute(imageUrl, failImage);
+
     // The service explicitly refused this download. A previously cached copy
     // must no longer be usable, even after losing the connection again.
     await page.route(imageUrl, route => route.fulfill({ status: 403, json: { error: "forbidden" } }));
