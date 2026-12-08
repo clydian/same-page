@@ -323,10 +323,9 @@
     "play": "回放录音"
   },
   "resultSheet": {
-    "voiceBoard": "{voice} · 排行",
-    "currentVoice": "本次声部 · {voice}",
+    "sungNotes": "唱准 {matched} / {total} 个音",
+    "noScorableNotes": "本次没有可判分的音",
     "you": "你",
-    "personalBest": "个人最佳",
     "title": "本次成绩",
     "dismiss": "知道了",
     "auto": "自动调整延迟",
@@ -384,9 +383,7 @@
         "description": "每次敲击都拿到满分，一次也没多敲。连节拍器都想跟你学。"
       }
     },
-    "boardRules": "排行按题目版本和声部收录最佳成绩，条件是原速、开启节拍器、关闭其他声部。排行使用本次自动对齐或固定补偿所得的分数。手动移动只影响复盘。上榜成绩须大于 0。",
     "rankSubmitted": "成绩已自动提交。排行保留同声部的最佳成绩。",
-    "rankSettings": "本次仅供复盘。上榜需原速、开启节拍器并关闭其他声部伴奏。",
     "rankZero": "本次为 0 分，仅供复盘。",
     "track": "谱上与实敲的时间轨道",
     "scoreLane": "谱上",

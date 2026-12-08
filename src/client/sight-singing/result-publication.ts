@@ -9,8 +9,6 @@ import { SettingsRequestError } from '../settings/settings-request';
 import { readSightSinging } from './read';
 
 export type PracticeResultSaveStatus = 'saved' | 'unconfirmed' | 'failed';
-export type PracticeResultSubmission = SightSingingResultSubmission | RhythmResultSubmission;
-export type PracticePublication = { attempt: PracticeResultSubmission; saved: Promise<PracticeResultSaveStatus | undefined> };
 
 const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
   `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
@@ -63,7 +61,7 @@ export async function readSightSingingLeaderboard(choirId: string, signal?: Abor
 }
 
 export function readRhythmLeaderboard(choirId: string, signal?: AbortSignal) {
-  return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/rhythm/leaderboard`, rhythmLeaderboardSchema, signal);
+  return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/rhythm/leaderboard?speed=all`, rhythmLeaderboardSchema, signal);
 }
 
 export async function withdrawSightSingingResult(choirId: string, questionId: string, userId: string, id: string, version: number, kind: PracticeQuestionType = 'sight-singing') {
@@ -74,7 +72,11 @@ export async function withdrawSightSingingResult(choirId: string, questionId: st
   if (!response.ok) throw new SettingsRequestError(response.status);
 }
 
-export function readRhythmResults(choirId: string, questionId: string, version: number, voiceId: string, signal: AbortSignal) {
-  const query = new URLSearchParams({ version: String(version), voiceId, badges: '1' });
-  return readSightSinging(`${resultPath(choirId, questionId, 'rhythm')}?${query}`, rhythmResultsResponseSchema, signal);
+export async function readRhythmResults(choirId: string, questionId: string, version: number, voiceId: string,
+  speed: SightSingingResultFilters['speed'], signal: AbortSignal) {
+  const rate = speed ?? 'all';
+  const query = new URLSearchParams({ version: String(version), voiceId, badges: '1', speed: String(rate) });
+  const results = await readSightSinging(`${resultPath(choirId, questionId, 'rhythm')}?${query}`, rhythmResultsResponseSchema, signal);
+  if (results.speed !== rate && !(rate === 1 && results.speed === undefined)) throw new Error('Speed ranking unavailable');
+  return results;
 }

@@ -31,6 +31,18 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   });
   await context.addInitScript(() => {
     const { arc, fillRect } = CanvasRenderingContext2D.prototype;
+    window.answerSounds = [];
+    window.answerEnds = [];
+    const playTone = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (time) {
+      if (this.context instanceof AudioContext) window.answerSounds.push({ time, pitch: this.frequency.value });
+      return playTone.call(this, time);
+    };
+    const scheduleEnd = ConstantSourceNode.prototype.stop;
+    ConstantSourceNode.prototype.stop = function (end) {
+      this.addEventListener('ended', () => window.answerEnds.push(end));
+      return scheduleEnd.call(this, end);
+    };
     CanvasRenderingContext2D.prototype.arc = function (x, ...args) {
       if (this.canvas.closest('.challenge-graph')) window.pitchTipX = x;
       return arc.call(this, x, ...args);
@@ -101,6 +113,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect.poll(solfege).toBe('La');
   await expect(grade).toHaveText(/88\.89/);
+  await expect(results).toContainText('唱准 8 / 9 个音');
   await expect(results.locator('.practice-result-offset')).toHaveText('0 毫秒');
   await expect(dismiss).toBeFocused();
 
@@ -119,6 +132,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(page.locator('html')).toHaveAttribute('data-ui-theme', 'light');
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light.png') });
   await dismiss.click();
+  await expect(page.getByRole('button', { name: '最佳成绩' })).toBeFocused();
   await tail.focus();
   await tail.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
@@ -130,15 +144,22 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const audio = run.locator('audio');
   const listen = run.getByRole('button', { name: '回听', exact: true });
   const retry = run.getByRole('button', { name: '再试一次', exact: true });
-  // Switch back to the opening measure while the last measure is playing.
+  // Switch to the opening measure. The answer uses the written pitches and
+  // never seeks or starts the audio element used by the recorded review.
+  await page.evaluate(() => { window.answerSounds.length = 0; window.answerEnds.length = 0; });
   await selectedNote(0, 0).press('Enter');
-  await expect(audio).toHaveAttribute('src', /#t=0\.000000,2\.000000$/);
-  await expect(run.getByRole('button', { name: '停止回听', exact: true })).toBeVisible();
-  await expect(retry).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.answerSounds.length)).toBe(6);
+  await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
+  assert.ok(await audio.evaluate(player => player.paused && player.currentTime === 0));
+  await expect(retry).toBeVisible();
   await expect(adjust).toHaveCount(0);
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
-  await expect(listen).toBeVisible({ timeout: 2800 });
-  assert.ok(await audio.evaluate(player => player.paused && Math.abs(player.currentTime - 2) < .08));
+  await expect.poll(() => page.evaluate(() => window.answerEnds.length)).toBe(1);
+  const { sounds, end } = await page.evaluate(() => ({ sounds: window.answerSounds, end: window.answerEnds[0] }));
+  assert.deepEqual(sounds.map(sound => Math.round(69 + 12 * Math.log2(sound.pitch / 440))), [64, 66, 67, 69, 64, 64]);
+  assert.ok(Math.abs(end - sounds[0].time - 2) < .001);
+  await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
+  await expect(run.getByRole('alert')).toHaveCount(0);
   await listen.click();
   await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
   assert.ok(await audio.evaluate(player => player.currentTime < 1));

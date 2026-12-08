@@ -307,9 +307,38 @@ test('sight singing preserves its layout preferences and clears a completed take
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
   const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
   const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
+  const reviewEvidence = process.env.PRACTICE_RESULT_EVIDENCE;
+  const trophy = page.getByRole('button', { name: '最佳成绩', exact: true });
+  if (reviewEvidence) {
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(1100);
+    await expect(results.getByLabel('成绩声部')).toBeVisible();
+    await page.screenshot({ path: join(reviewEvidence, 'sight-ipad-landscape-result.png') });
+  }
   await dismiss.click();
   assert.equal((await submitted).request().postDataJSON().score, visibleScore);
-  await expect(page.locator('[data-practice-standing]')).toContainText('第 1 名');
+  await expect(trophy).toBeFocused();
+  await expect(results).toHaveCount(0);
+  for (const [orientation, width, height] of [['landscape', 1180, 820], ['portrait', 820, 1180]]) {
+    await page.setViewportSize({ width, height });
+    await score.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(() => score.evaluate(el => el.clientWidth)).toBeGreaterThan(width - 30);
+    await expect.poll(() => score.evaluate(el => el.clientHeight)).toBeGreaterThan(height * .75);
+    await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width - 80);
+    if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, `sight-ipad-${orientation}-score.png`) });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await trophy.click();
+  await expect(results.locator('li[data-own]')).toHaveCount(1);
+  await results.getByLabel('成绩速度').selectOption('');
+  await expect(results.locator('li[data-own]')).toHaveCount(1);
+  if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, 'sight-phone-ranking.png') });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await dismiss.click();
+  await expect(trophy).toBeFocused();
+  await page.emulateMedia({ reducedMotion: null });
+  await page.setViewportSize({ width: 320, height: 650 });
+  assert.equal(publications, 1);
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions).toBeInViewport({ ratio: 1 });
   await listen.click();

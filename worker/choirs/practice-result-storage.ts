@@ -86,10 +86,14 @@ export function withdrawPracticeResult(kind: PracticeQuestionType) {
     if (!reference.success) return context.json({ error: 'invalid_result' }, 400);
     const { choirId, questionId, resultId, version } = reference.data;
     const edition = resultEdition(kind, choirId, questionId, version);
-    await context.env.DB.prepare(`DELETE FROM ${resultTables[kind].best}
+    const db = context.env.DB;
+    const removeFrom = (table: string) => db.prepare(`DELETE FROM ${table}
       WHERE choir_id = ? AND question_id = ? AND version = ? AND id = ? AND membership_id = ?
       AND ${activeResultActor} AND ${edition.sql}`)
-      .bind(choirId, questionId, version, resultId, member.id, member.id, ...edition.bindings).run();
+      .bind(choirId, questionId, version, resultId, member.id, member.id, ...edition.bindings);
+    const standard = removeFrom(resultTables[kind].best);
+    if (kind === 'rhythm') await db.batch([standard, removeFrom('rhythm_speed_best_results')]);
+    else await standard.run();
     return context.body(null, 204, { 'Cache-Control': 'no-store' });
   };
 }

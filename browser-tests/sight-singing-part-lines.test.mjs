@@ -131,10 +131,10 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await resultSheet.getByText('自动调整延迟', { exact: true }).click();
   const publication = page.waitForResponse(response => response.url() === results && response.request().method() === 'POST');
   await button('知道了').click();
-  await expect(page.locator('[data-practice-standing]')).toContainText('Tenor · 第 1 行谱 · 声部 2');
+  await expect(button('最佳成绩')).toBeFocused();
   await button('最佳成绩').click();
-  const board = page.getByRole('dialog', { name: '最佳成绩' });
-  await expect(board.getByLabel('成绩声部')).toHaveValue('current-voice');
+  const board = resultSheet;
+  await expect(board.getByLabel('成绩声部')).toHaveValue('0:0:1');
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(button('回听')).toBeEnabled();
@@ -143,7 +143,6 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(alto).toHaveCount(0);
   await sharp.click();
   await expect(run.locator('.challenge-note-detail')).toHaveText(/G4.*\+2[45]/);
-  await button('停止回听').click();
   await button('再试一次').click();
   const published = await publication;
   assert.equal(published.status(), 200, await published.text());

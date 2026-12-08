@@ -325,7 +325,7 @@ it('round-trips new badges without changing legacy responses and deletes an auth
     .bind(choirId, questionId).first()).toBeNull();
 });
 
-it('keeps rhythm results in their own edition and voice and accepts only comparable conditions', async () => {
+it('keeps rhythm bests per edition, voice and speed while accepting optional playback settings', async () => {
   const owner = await account('节奏题作者', '192.0.2.17');
   const outsider = await account('榜单访客', '192.0.2.18');
   const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '作者', inviteSecret: env.INVITE_SECRET });
@@ -355,7 +355,7 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect((await read(podium, '')).status).toBe(403);
   expect((await read(podium, outsider.cookie)).status).toBe(403);
   expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
-  for (const change of [{ speed: .75 }, { delay: 301 }, { delay: -301 }, { delay: .5 }, { metronome: false }, { backing: true }]) {
+  for (const change of [{ speed: .83 }, { delay: 301 }, { delay: -301 }, { delay: .5 }, { score: 0 }]) {
     expect((await write({ ...a, ...change })).status).toBe(400);
   }
   expect((await write(a, `${base}/rhythm/questions/${singingId}/results`)).status).toBe(404);
@@ -383,6 +383,14 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect((await write(perfect)).status).toBe(204);
   expect((await write({ ...perfect, rhythmBadge: 'all' })).status).toBe(409);
   expect((await write(alternate)).status).toBe(204);
+  const assisted = { ...a, id: crypto.randomUUID(), version: 2, speed: .75, backing: true, metronome: false, score: 99.5 };
+  expect((await write(assisted)).status).toBe(204);
+  expect((await write(assisted)).status).toBe(204);
+  expect((await write({ ...assisted, speed: 1.25 })).status).toBe(409);
+  expect(await (await read(listing(2) + '&speed=.75')).json()).toMatchObject({
+    speed: .75, results: [{ id: assisted.id, score: 99.5, own: true }],
+  });
+  expect(await (await read(listing(2, alternate.voiceId) + '&speed=.75')).json()).toMatchObject({ results: [] });
   const tied = await Promise.all([96, 90, 90, 85].map(async (points, index) => {
     const userId = crypto.randomUUID(), memberId = crypto.randomUUID(), resultId = crypto.randomUUID();
     await env.DB.batch([
@@ -412,6 +420,19 @@ it('keeps rhythm results in their own edition and voice and accepts only compara
   expect(await (await read(listing(2) + '&badges=1')).json()).toMatchObject({
     results: [{ id: perfect.id, rhythmBadge: 'perfect', own: true }, ...tied.map(id => ({ id }))],
   });
+  expect(await (await read(listing(2) + '&speed=all')).json()).toMatchObject({
+    speed: 'all', results: [{ id: perfect.id, speed: 1 }, ...tied.map(id => ({ id }))],
+  });
+  expect(await (await read(podium + '?speed=all')).json()).toMatchObject({
+    boards: [{ count: 5, results: [{ id: perfect.id }, ...tied.slice(0, 3).map(id => ({ id }))] }, { count: 1 }],
+  });
+  expect((await call(`${path}/${perfect.id}?version=2`, { method: 'DELETE', headers: ownerHeaders })).status).toBe(204);
+  expect(await (await read(podium + '?speed=all')).json()).toMatchObject({
+    boards: [{ count: 5, results: [{ id: assisted.id, speed: .75 }, ...tied.slice(0, 3).map(id => ({ id }))] }, { count: 1 }],
+  });
+  expect((await call(`${path}/${assisted.id}?version=2`, { method: 'DELETE', headers: ownerHeaders })).status).toBe(204);
+  expect((await write(assisted)).status).toBe(204);
+  expect(await (await read(listing(2) + '&speed=.75')).json()).toMatchObject({ results: [] });
 
   expect((await call(`${path}/${a.id}?version=1`, { method: 'DELETE', headers: ownerHeaders })).status).toBe(204);
   expect((await write(a)).status).toBe(204);

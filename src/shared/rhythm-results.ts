@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sightSingingScoreSchema, sightSingingVoiceNameSchema } from './sight-singing-results';
+import { sightSingingScoreSchema, sightSingingSpeedSchema, sightSingingVoiceNameSchema } from './sight-singing-results';
 
 export const rhythmLatencyLimit = 300;
 export const rhythmVoiceIdSchema = z.string().max(64).regex(/^\d+:\d+:\d+$/);
@@ -8,12 +8,12 @@ export type RhythmBadge = z.infer<typeof rhythmBadgeSchema>;
 const rhythmResultFields = z.object({
   id: z.uuid(), version: z.number().int().positive(), score: sightSingingScoreSchema,
   voiceId: rhythmVoiceIdSchema, voiceName: sightSingingVoiceNameSchema,
-  speed: z.literal(1), rhythmBadge: rhythmBadgeSchema.optional(),
+  speed: sightSingingSpeedSchema, rhythmBadge: rhythmBadgeSchema.optional(),
 }).strict();
 export const rhythmResultSubmissionSchema = rhythmResultFields.extend({
   delay: z.number().int().min(-rhythmLatencyLimit).max(rhythmLatencyLimit),
-  metronome: z.literal(true), backing: z.literal(false),
-}).refine(({ score, rhythmBadge }) => rhythmBadge !== 'perfect' || score === 100);
+  metronome: z.boolean(), backing: z.boolean(),
+}).refine(({ score, rhythmBadge }) => score > 0 && (rhythmBadge !== 'perfect' || score === 100));
 export type RhythmResultSubmission = z.infer<typeof rhythmResultSubmissionSchema>;
 
 const rhythmRankSchema = rhythmResultFields.extend({
@@ -24,6 +24,7 @@ export type PublishedRhythmResult = z.infer<typeof publishedRhythmResultSchema>;
 export const rhythmResultsResponseSchema = z.object({
   results: z.array(publishedRhythmResultSchema),
   voices: z.array(sightSingingVoiceNameSchema),
+  speed: z.union([sightSingingSpeedSchema, z.literal('all')]).optional(),
 });
 export const rhythmLeaderboardSchema = z.object({
   boards: z.array(z.object({

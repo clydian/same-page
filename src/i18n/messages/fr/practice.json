@@ -323,10 +323,9 @@
     "play": "Écouter l’enregistrement"
   },
   "resultSheet": {
-    "voiceBoard": "Classement · {voice}",
-    "currentVoice": "Cette voix · {voice}",
+    "sungNotes": "{matched} notes justes sur {total}",
+    "noScorableNotes": "Aucune note évaluable",
     "you": "Vous",
-    "personalBest": "Record personnel",
     "title": "Votre résultat",
     "dismiss": "Compris",
     "auto": "Ajuster automatiquement le décalage",
@@ -384,9 +383,7 @@
         "description": "Tous les points pour chaque cible, sans frappe en trop. Même le métronome prend des notes."
       }
     },
-    "boardRules": "Le classement retient votre meilleur score pour cette version et cette voix au tempo d’origine, avec le métronome et sans les autres voix. Le classement utilise l’alignement automatique ou la compensation fixe. Les réglages manuels sont réservés au bilan. Il faut obtenir plus de 0 point pour figurer au classement.",
     "rankSubmitted": "Score envoyé automatiquement. Le classement conserve votre meilleur score pour cette voix.",
-    "rankSettings": "Bilan seulement. Pour figurer au classement, jouez au tempo d’origine, activez le métronome et désactivez les autres voix.",
     "rankZero": "Cette prise vaut 0 point et reste disponible pour le bilan.",
     "track": "Chronologie de la partition et des frappes",
     "scoreLane": "Partition",

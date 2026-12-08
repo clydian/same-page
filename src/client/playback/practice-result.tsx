@@ -1,5 +1,5 @@
-import { ArrowLeft, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowLeft, RotateCcw, X } from 'lucide-react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
 import { useExitLayer } from '../navigation/navigation-context';
@@ -8,38 +8,96 @@ import type { PracticeDelayMode } from './practice-delay-controls';
 import { PracticeReviewPlay } from './practice-review-play';
 import './practice-result.css';
 
-export function PracticeResultSheet({ open, returning, score, badges, status, mode, onMode, autoShift,
-  onAdjust, onDismiss, onAcknowledge }: {
-  open: boolean; returning: boolean; score: string; badges: ReactNode; status?: string;
-  mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number;
-  onAdjust: () => void; onDismiss: () => void; onAcknowledge: () => void;
+export type PracticeBoard = {
+  open: boolean; close: () => void; title: string;
+  target: RefObject<HTMLButtonElement | null>;
+  render: (voiceId: string, speed?: number) => ReactNode;
+};
+
+type PracticeGrade = { score: string; badges: ReactNode; detail?: string; status?: string };
+
+export function PracticeResultSheet({ open, returning, grade, board, voiceId, speed, delay,
+  onDismiss, onAcknowledge }: {
+  open: boolean; returning: boolean; grade?: PracticeGrade;
+  board?: PracticeBoard; voiceId: string; speed?: number;
+  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number; onAdjust: () => void };
+  onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
-  const automatic = mode === 'auto';
+  const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
+  const flight = useRef<Animation>(null);
+  const restoreFocus = useRef<HTMLButtonElement | null>(null);
+  const visible = open || board?.open === true;
+  const automatic = delay?.mode === 'auto';
+  const autoShift = delay?.autoShift;
   const offset = autoShift === undefined ? t('resultSheet.autoNotApplied')
-    : autoShift === 0 ? t('rhythm.milliseconds', { ms: 0 })
-      : t(autoShift < 0 ? 'resultSheet.earlier' : 'resultSheet.later', { ms: Math.abs(autoShift) });
-  return <ModalOverlay className="modal-overlay practice-result-overlay" isOpen={open}
-    onOpenChange={next => { if (!next) onDismiss(); }}>
-    <Modal className="app-modal practice-result-modal">
+    : t(autoShift < 0 ? 'resultSheet.earlier' : autoShift > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(autoShift) });
+  const dismiss = (acknowledged: boolean) => {
+    const confirmed = acknowledged || flight.current !== null;
+    flight.current?.cancel();
+    flight.current = null;
+    restoreFocus.current = board?.target.current ?? null;
+    if (confirmed) onAcknowledge(); else onDismiss();
+  };
+  const acknowledge = () => {
+    if (flight.current) return;
+    const target = board?.target.current, card = modal.current;
+    if (!card || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dismiss(true); return; }
+    const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
+    if (!from.width || !to.width) { dismiss(true); return; }
+    const x = to.left + to.width / 2 - from.left - from.width / 2;
+    const y = to.top + to.height / 2 - from.top - from.height / 2;
+    const options = { duration: 230, easing: 'cubic-bezier(.35, .08, .45, 1)', fill: 'forwards' } as const;
+    flight.current = card.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${x}px, ${y}px) scale(.10)`, opacity: .12 },
+    ], options);
+    overlay.current?.animate([{ backgroundColor: 'rgb(0 30 35 / 42%)' }, { backgroundColor: 'transparent', backdropFilter: 'blur(0px)' }], options);
+    flight.current.onfinish = () => dismiss(true);
+  };
+  useEffect(() => () => { flight.current?.cancel(); }, []);
+  useEffect(() => {
+    if (visible || !restoreFocus.current) return;
+    const target = restoreFocus.current;
+    restoreFocus.current = null;
+    // Wait for React Aria to release its focus scope and restore focus.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => target.focus({ preventScroll: true }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible]);
+  return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
+    onOpenChange={next => { if (!next) dismiss(false); }}>
+    <Modal ref={modal} className="app-modal practice-result-modal">
       <Dialog className="app-dialog practice-result-sheet">
-        <Heading slot="title">{t('resultSheet.title')}</Heading>
-        <div className="practice-result-grade">
-          <strong>{score}</strong>{badges}
+        <div className="practice-result-heading">
+          <Heading slot="title">{t(grade ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
+          <Button className="icon-button" aria-label={t('close')} onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
         </div>
-        {status && <p className="practice-result-status" role="status">{status}</p>}
-        <div className="practice-result-delay">
+        {grade && <div className="practice-result-summary">
+          <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
+          {grade.detail && <p className="practice-result-detail">{grade.detail}</p>}
+          {grade.status && <p className="practice-result-status" role="status">{grade.status}</p>}
+        </div>}
+        {delay && <div className="practice-result-delay">
           <Switch className="challenge-settings-switch" isSelected={automatic}
-            onChange={enabled => onMode(enabled ? 'auto' : 'fixed')}>
+            onChange={enabled => delay.onMode(enabled ? 'auto' : 'fixed')}>
             <span>{t('resultSheet.auto')}</span>
             <span className="challenge-settings-switch-track" aria-hidden="true" />
           </Switch>
           {automatic ? <p className="practice-result-offset" role="status">{offset}</p>
-            : <Button className="text-button practice-result-adjust" autoFocus={returning} onPress={onAdjust}>
+            : <Button className="text-button practice-result-adjust" autoFocus={returning && !board?.open} onPress={delay.onAdjust}>
               {t('resultSheet.manual')}
             </Button>}
-        </div>
-        <Button className="primary-button practice-result-dismiss" autoFocus={!returning} onPress={onAcknowledge}>
+        </div>}
+        {board && <section className="practice-result-ranking" aria-label={t('sight.bestResults')}>
+          <div className="practice-result-ranking-heading">
+            {grade && <h3>{t('sight.bestResults')}</h3>}
+            <p>{board.title}</p>
+          </div>
+          {board.render(voiceId, speed)}
+        </section>}
+        <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} onPress={acknowledge}>
           {t('resultSheet.dismiss')}
         </Button>
       </Dialog>

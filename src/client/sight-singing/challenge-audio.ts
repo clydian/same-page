@@ -297,23 +297,41 @@ export async function mixPianoAnswer(recording: Blob, notes: PlaybackNote[], voi
 }
 
 export function playNote(midi: number, onFinish: (failed: boolean) => void) {
+  return playPianoClip([{ midi, start: 0, end: .6 }], .655, onFinish);
+}
+
+export function playPianoClip(notes: PlaybackNote[], duration: number, onFinish: (failed: boolean) => void,
+  onPosition?: (elapsed: number) => void) {
   const context = new AudioContext();
   let active = true;
+  let frame = 0;
   const stop = () => {
     if (!active) return;
     active = false;
+    cancelAnimationFrame(frame);
     if (context.state !== 'closed') void context.close().catch(() => {});
+  };
+  const finish = (failed: boolean) => { if (active) { stop(); onFinish(failed); } };
+  context.onstatechange = () => {
+    if (context.state !== 'running' && frame) finish(true);
   };
   void context.resume().then(() => {
     if (!active) return;
     const start = context.currentTime + .04;
-    schedulePiano(context, [{ midi, start: 0, end: .6 }], start, .23);
+    schedulePiano(context, notes, start, .23);
     const sentinel = context.createConstantSource();
     sentinel.offset.value = 0;
     sentinel.connect(context.destination);
-    sentinel.onended = () => { if (active) { stop(); onFinish(false); } };
+    sentinel.onended = () => finish(false);
     sentinel.start(start);
-    sentinel.stop(start + .655);
-  }).catch(() => { if (active) { stop(); onFinish(true); } });
+    sentinel.stop(start + duration);
+    if (onPosition) {
+      const follow = () => {
+        onPosition(Math.max(0, Math.min(duration, context.currentTime - start)));
+        frame = requestAnimationFrame(follow);
+      };
+      follow();
+    }
+  }).catch(() => finish(true));
   return stop;
 }
