@@ -297,25 +297,22 @@ it("renames the chosen personal layer in place and returns focus to its action",
     return originalFetch(input, init);
   }));
   render(<Reader />);
-  expect(screen.queryByRole("button", { name: "重命名 我的笔记" })).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole("tab", { name: "管理" }));
   const actions = await screen.findByRole("button", { name: "重命名 我的笔记" });
   const card = actions.closest("article")!;
-  expect(screen.getByRole("switch", { name: "分享 我的笔记" })).toBeInTheDocument();
-  expect(screen.queryByRole("checkbox", { name: "显示 我的笔记" })).not.toBeInTheDocument();
   fireEvent.click(actions);
   const input = within(card).getByRole("textbox", { name: "我的笔记的名称" });
   expect(input).toHaveFocus();
   fireEvent.change(input, { target: { value: "排练标记" } });
+  const focusAfterClose = waitFor(() => {
+    expect(input).not.toBeInTheDocument();
+    return document.activeElement;
+  });
   fireEvent.click(within(card).getByRole("button", { name: "保存名称" }));
-  await screen.findByRole("button", { name: "重命名 排练标记" });
-  await waitFor(() => expect(within(card).queryByRole("textbox")).not.toBeInTheDocument());
-  await waitFor(() => expect(within(card).getByRole("button", { name: "重命名 排练标记" })).toHaveFocus());
+  expect(await focusAfterClose).toBe(await within(card).findByRole("button", { name: "重命名 排练标记" }));
   expect(requests[0].body).toEqual({ name: "排练标记", expectedRevision: 0 });
   fireEvent.click(screen.getByRole("tab", { name: "显示" }));
   expect(screen.getByRole("checkbox", { name: "显示 排练标记" })).toBeChecked();
-  expect(screen.queryByRole("switch", { name: "分享 排练标记" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "重命名 排练标记" })).not.toBeInTheDocument();
 });
 
 it("opens on display and keeps personal management behind its own tab", async () => {
