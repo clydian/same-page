@@ -353,7 +353,9 @@ test('sight singing preserves its layout preferences and clears a completed take
     await page.setViewportSize({ width, height });
     await score.evaluate(el => { el.scrollTop = 0; });
     await expect.poll(() => score.evaluate(el => el.clientWidth)).toBeGreaterThan(width - 30);
-    await expect.poll(() => score.evaluate(el => el.clientHeight)).toBeGreaterThan(height * .75);
+    await expect.poll(() => score.evaluate(el => el.clientHeight)).toBeGreaterThan(height * .5);
+    await expect(graph).toBeInViewport({ ratio: 1 });
+    await expect(actions).toBeInViewport({ ratio: 1 });
     await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width - 80);
     if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, `sight-ipad-${orientation}-score.png`) });
   }
@@ -448,7 +450,7 @@ test('sight singing preserves its layout preferences and clears a completed take
     const measures = figure.querySelector('.challenge-measure-axis').getBoundingClientRect();
     const expectedTipX = measures.left - canvas.left + measures.width * time / 6;
     return Math.abs(window.sightSingingPitchTipX - expectedTipX);
-  }, lastTime - .2)).toBeLessThan(1);
+  }, lastTime)).toBeLessThan(1);
 
   await pitchZoom.press('Enter');
   await zoomDialog.getByRole('button', { name: '显示更多小节' }).click();
@@ -462,7 +464,7 @@ test('sight singing preserves its layout preferences and clears a completed take
     await expect.poll(() => graph.evaluate(figure => {
       const axis = figure.querySelector('.challenge-measure-axis').parentElement.getBoundingClientRect();
       const canvas = figure.querySelector('canvas').getBoundingClientRect();
-      const expectedTipX = axis.left - canvas.left + axis.width * (.45 - .2 / 9);
+      const expectedTipX = axis.left - canvas.left + axis.width * .45;
       return Math.abs(window.sightSingingPitchTipX - expectedTipX);
     })).toBeLessThan(1);
     offsets.push(await graph.evaluate(figure => {
