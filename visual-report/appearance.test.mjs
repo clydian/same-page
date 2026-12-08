@@ -147,9 +147,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await expect(page.locator('.appearance-settings')).toHaveCount(0);
-  // A new identity/experience never inherits the member's explicit choices.
+  // A fresh experience uses its light default even when the OS and member use dark.
   await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score?experience=1`);
-  await expect(page.locator('html')).toHaveAttribute('data-paper-theme', 'soft');
+  await expect(canvas).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-ui-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-paper-theme', 'original');
   await expect(page.locator('html')).toHaveAttribute('data-invert-annotations', 'false');
   completed = true;
 });
