@@ -15,11 +15,12 @@
     <script>
       // Restore display preferences before the first paint, including offline starts.
       {
+        const search = new URLSearchParams(location.search);
         let value = {};
         try {
           const active = localStorage.getItem("same-page:appearance-owner") || "guest";
           const user = active.replace(/^experience:/, "user:");
-          const owner = new URLSearchParams(location.search).get("experience") === "1" ? user.replace(/^user:/, "experience:") : user;
+          const owner = search.get("experience") === "1" ? user.replace(/^user:/, "experience:") : user;
           value = JSON.parse(localStorage.getItem("same-page:appearance:" + owner) || "null") || {};
         } catch { /* Browser storage is optional. */ }
         const dark = value.interfaceTheme === "dark" || value.interfaceTheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches;
@@ -27,7 +28,13 @@
         document.documentElement.dataset.uiTheme = dark ? "dark" : "light";
         document.documentElement.dataset.paperTheme = ["original", "soft", "inverted"].includes(selected) ? selected : dark ? "soft" : "original";
         document.documentElement.dataset.invertAnnotations = String(value.invertAnnotations === true);
-        if (dark) document.querySelector('meta[name="theme-color"]').content = "#000000";
+        // Predict the website palette only until React renders HomePage. Match InstallProvider's launch signals.
+        const publicHome = location.pathname === "/" && search.get("join") !== "1"
+          && !new URLSearchParams(location.hash.slice(1)).has("invite")
+          && !["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(mode => matchMedia(`(display-mode: ${mode})`).matches)
+          && navigator.standalone !== true && !/^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
+        if (publicHome) document.documentElement.dataset.publicHome = "";
+        else if (dark) document.querySelector('meta[name="theme-color"]').content = "#000000";
       }
     </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />

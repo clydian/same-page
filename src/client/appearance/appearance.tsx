@@ -3,6 +3,7 @@ import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { matchPath, useLocation } from "react-router-dom";
 import { useApplicationIdentity } from "../auth/application-identity";
+import { useInstall } from "../install/install-context";
 import { appearanceOwnerKey, readAppearance, saveAppearance, subscribeAppearance, type AppearancePreferences, type PaperTheme } from "./appearance-store";
 import "./appearance.css";
 
@@ -16,6 +17,7 @@ const systemIsDark = () => window.matchMedia?.("(prefers-color-scheme: dark)").m
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const identity = useApplicationIdentity();
   const location = useLocation();
+  const runningInApp = useInstall()?.runningInApp;
   const experience = new URLSearchParams(location.search).get("experience") === "1";
   const owner = identity.localUserId ? `${experience ? "experience" : "user"}:${identity.localUserId}` : "guest";
   const preferences = useSyncExternalStore(subscribeAppearance, () => readAppearance(owner));
@@ -36,7 +38,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const palette = getComputedStyle(document.documentElement);
     const color = palette.getPropertyValue(reading ? "--reader-backdrop" : "--canvas").trim();
     if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
-  }, [dark, reading, identity.restoring]);
+  }, [dark, location, reading, runningInApp, identity.restoring]);
   return <AppearanceContext value={{ preferences, owner, dark }}>{children}</AppearanceContext>;
 }
 export function AppearanceSettings() {
