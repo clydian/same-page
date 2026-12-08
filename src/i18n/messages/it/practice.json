@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "Pianoforte",
+    "layout": "Disposizione della tastiera",
+    "single": "Singola",
+    "double": "Doppia",
+    "duet": "Duetto",
+    "range": "Estensione suonabile",
+    "lowerOctave": "Scendi di un’ottava",
+    "higherOctave": "Sali di un’ottava",
+    "keys": "Tasti {first}–{last}",
+    "upperKeys": "Tasti superiori {first}–{last}",
+    "lowerKeys": "Tasti inferiori {first}–{last}",
+    "loading": "Caricamento del suono del pianoforte…",
+    "audioError": "Impossibile riprodurre il pianoforte. Premi un tasto per riprovare."
+  },
   "standaloneMetronome": {
     "playback": "Riproduzione del metronomo",
     "start": "Avvia",

@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "鋼琴",
+    "layout": "鍵盤配置",
+    "single": "單排",
+    "double": "雙排",
+    "duet": "對彈",
+    "range": "可演奏音域",
+    "lowerOctave": "降低一個八度",
+    "higherOctave": "升高一個八度",
+    "keys": "琴鍵 {first}–{last}",
+    "upperKeys": "上排琴鍵 {first}–{last}",
+    "lowerKeys": "下排琴鍵 {first}–{last}",
+    "loading": "正在載入鋼琴音色…",
+    "audioError": "無法播放鋼琴。請再次按鍵。"
+  },
   "standaloneMetronome": {
     "playback": "節拍播放",
     "start": "開始",

@@ -32,7 +32,9 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   }
   if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
-  const title = metronome ? practice("metronome")
+  const piano = /\/tools\/piano\/?$/.test(pathname);
+  const title = piano ? practice("piano.title")
+    : metronome ? practice("metronome")
     : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
@@ -52,7 +54,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
-  const backTo = metronome ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
+  const backTo = metronome || piano ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   return <div className="app-page">
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}

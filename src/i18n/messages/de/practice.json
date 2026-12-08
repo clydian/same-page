@@ -1,4 +1,19 @@
 {
+  "piano": {
+    "title": "Klavier",
+    "layout": "Tastaturanordnung",
+    "single": "Einreihig",
+    "double": "Zweireihig",
+    "duet": "Duett",
+    "range": "Spielbarer Tonumfang",
+    "lowerOctave": "Eine Oktave tiefer",
+    "higherOctave": "Eine Oktave höher",
+    "keys": "Tasten {first}–{last}",
+    "upperKeys": "Obere Tasten {first}–{last}",
+    "lowerKeys": "Untere Tasten {first}–{last}",
+    "loading": "Klavierklang wird geladen…",
+    "audioError": "Der Klavierklang konnte nicht abgespielt werden. Drücke erneut eine Taste."
+  },
   "standaloneMetronome": {
     "playback": "Metronomwiedergabe",
     "start": "Starten",
