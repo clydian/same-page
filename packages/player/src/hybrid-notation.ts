@@ -74,14 +74,6 @@ export function renderHybridNotation(root: HTMLElement, heads: () => Iterable<re
     text.setAttribute('font-size', String(size));
     text.textContent = degree;
     number.append(text);
-    const octave = Math.floor((note.displayValue - 60 - ((key * 7 % 12) + 12) % 12) / 12);
-    for (let dot = 0; dot < Math.abs(octave); dot++) {
-      const circle = document.createElementNS(svgNamespace, 'circle');
-      circle.setAttribute('cx', String(x));
-      circle.setAttribute('cy', String(-Math.sign(octave) * size * (.66 + dot * .33)));
-      circle.setAttribute('r', String(size * .1));
-      number.append(circle);
-    }
     for (let dash = 1; dash <= dashes; dash++) {
       const line = document.createElementNS(svgNamespace, 'rect');
       const width = size * .48;

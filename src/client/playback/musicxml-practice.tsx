@@ -290,9 +290,19 @@ export function MusicXmlPractice({
         </PracticeDisclosure>
         <LoopRangeEditor rememberedRange={savedLoop?.session === session ? savedLoop?.range : null} onRememberRange={range => setSavedLoop({ session, range })} session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
         <div className="practice-flat-settings">
-          <PracticeSetting title={t("hybridNotation")} help={t("hybridNotationHelp")} selected={Boolean(state.hybridNotation)} disabled={!ready || view === 'pdf'} onChange={visible => session?.hybridNotation?.(visible)} />
-          {!state.hybridNotation && <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={!ready || view === 'pdf'} onChange={visible => session?.solfege(visible)} />}
-          {!state.hybridNotation && state.solfege && <>
+          <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={!ready || view === 'pdf'} onChange={visible => session?.solfege(visible)} />
+          {state.solfege && <label className="practice-field practice-inline-field">
+            <span>{t("scaleDegreeMode")}</span>
+            <select
+              value={state.solfegeMode ?? "annotation"}
+              disabled={!ready || view === "pdf"}
+              onChange={event => session?.solfege(true, undefined, event.target.value === "hybrid" ? "hybrid" : "annotation")}
+            >
+              <option value="annotation">{t("scaleDegreesBesideNotes")}</option>
+              <option value="hybrid">{t("hybridNotation")}</option>
+            </select>
+          </label>}
+          {state.solfege && state.solfegeMode !== "hybrid" && <>
             <label className="practice-field practice-inline-field">
               <span>{t("annotationRange")}</span>
               <select
