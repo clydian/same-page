@@ -27,7 +27,9 @@
 .challenge-source-loading > .pending-text { display: grid; gap: .45rem; color: var(--muted); font-size: .875rem; }
 .challenge-source-caption { display: flex; justify-content: space-between; gap: .6rem; }
 .challenge-source-loading progress { inline-size: 100%; block-size: .35rem; accent-color: var(--brand); }
-.challenge-header-actions [data-score-pending] { visibility: hidden; }
+.challenge-header-actions .icon-button[data-score-pending]:disabled {
+  background: transparent; color: var(--muted); cursor: default;
+}
 .challenge-workspace .task-header { margin-inline: auto; }
 .challenge-workspace .task-header { border-block-end: 0; padding: 1rem clamp(1rem, 4vw, 2rem); }
 .challenge-workspace .task-header + main { padding-block-start: 0; }
