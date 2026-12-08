@@ -64,7 +64,9 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
   const disconnected = availability === "unavailable";
   const routeIssue = routeAvailability(health, sample) === "unavailable" ||
     state.mode === "auto" && state.active !== "direct" && routeAvailability(state.health.direct, state.samples.direct.at(-1)) === "unavailable";
-  const reconnecting = onlineSince !== null && Math.max(health.checkedAt ?? -Infinity, sample?.at ?? -Infinity) < onlineSince;
+  const checkedSinceReconnect = onlineSince !== null && Math.max(health.checkedAt ?? -Infinity, sample?.at ?? -Infinity) >= onlineSince;
+  if (checkedSinceReconnect) setOnlineSince(null);
+  const reconnecting = onlineSince !== null && !checkedSinceReconnect;
   const attention = !browserOnline || routeIssue || reconnecting;
   const working = state.checking || state.preparing;
   const accessibleStatus = !browserOnline ? t("connection.browserOffline") : routeIssue ? t("connectionControl.connectionIssue") : null;
