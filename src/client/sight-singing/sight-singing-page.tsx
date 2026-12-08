@@ -1,8 +1,9 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, Pencil, Settings, Trophy, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Trophy, UsersRound, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { Link, useParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
@@ -468,38 +469,47 @@ function PracticePanel({ title, icon, triggerRef, compact, children, disabled, i
   </DialogTrigger>;
 }
 
-function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpeed, onRemove }: {
-  row: PublishedPracticeRow; place: number; tied: boolean; showVersions: boolean; showVoice: boolean; showSpeed: boolean; onRemove: () => void;
+function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpeed, canRemove, onRemove }: {
+  row: PublishedPracticeRow; place: number; tied: boolean; showVersions: boolean; showVoice: boolean; showSpeed: boolean;
+  canRemove: boolean; onRemove: () => void;
 }) {
   const t = useMessages('practice');
+  const library = useMessages('library');
   const formatScore = useSightSingingScoreFormat();
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openMenu = () => {
+    trigger.current?.focus({ preventScroll: true });
+    setOpen(true);
+  };
+  const { longPressProps } = useLongPress({ isDisabled: !row.own || !canRemove, onLongPress: openMenu });
   const details = [showVoice && row.voiceName, showVersions && versionTag(row.version), showSpeed && `${row.speed.toFixed(2)}×`]
     .filter(Boolean).join(' · ');
-  const person = <>
-    <RankBadge place={place} tied={tied} />
-    <span><strong>{row.displayName}</strong>{row.own && <span className="practice-own-label">{t('resultSheet.you')}</span>}
-      {details && <small>{details}</small>}</span>
-  </>;
-  return <li data-own={row.own || undefined} onContextMenu={row.own ? event => {
+  const actionsLabel = library('choirMoreOperations', { name: row.displayName });
+  return <li data-own={row.own || undefined} onContextMenu={row.own && canRemove ? event => {
     if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target) || event.target.closest('.challenge-score-badge-button')) return;
     event.preventDefault();
-    if (event.button === 2) setOpen(true);
+    if (event.button === 2) openMenu();
   } : undefined}>
-    {row.own ? <MenuTrigger trigger="longPress" isOpen={open} onOpenChange={setOpen}>
-      <Button className="challenge-ranked-person challenge-score-menu-trigger" onPress={event => {
-        if (event.pointerType === 'keyboard' || event.pointerType === 'virtual') setOpen(true);
-      }}>{person}</Button>
-      <Popover className="file-menu-popover challenge-score-menu" placement="bottom start">
-        <Menu aria-label={t('sight.withdrawAction')} autoFocus="first" onAction={onRemove}>
-          <MenuItem id="withdraw" className="challenge-withdraw-item">{t('sight.withdrawAction')}</MenuItem>
-        </Menu>
-      </Popover>
-    </MenuTrigger> : <div className="challenge-ranked-person">{person}</div>}
+    <div className="challenge-ranked-person" {...(row.own && canRemove ? longPressProps : undefined)}>
+      <RankBadge place={place} tied={tied} />
+      <span><strong>{row.displayName}</strong>{row.own && <span className="practice-own-label">{t('resultSheet.you')}</span>}
+        {details && <small>{details}</small>}</span>
+    </div>
     <strong className="challenge-marked-score">
       <ScoreBadges badge={row.badge} perfect={row.perfect} writtenOctave={row.writtenOctave} rhythmBadge={row.rhythmBadge} />
       {t('sight.takeScore', { score: formatScore(row.score) })}
     </strong>
+    {row.own && <MenuTrigger isOpen={open && canRemove} onOpenChange={setOpen}>
+      <Button ref={trigger} className="icon-button challenge-score-menu-trigger" aria-label={actionsLabel} isDisabled={!canRemove}>
+        <MoreHorizontal size={18} aria-hidden="true" />
+      </Button>
+      <Popover className="file-menu-popover challenge-score-menu" placement="bottom end">
+        <Menu aria-label={actionsLabel} autoFocus="first" onAction={onRemove}>
+          <MenuItem id="withdraw" className="challenge-withdraw-item">{t('sight.withdrawAction')}</MenuItem>
+        </Menu>
+      </Popover>
+    </MenuTrigger>}
   </li>;
 }
 
@@ -585,6 +595,7 @@ function PublishedResults({ reads, questionId, version, userId, rhythmScope, sig
               showVersions={!rhythmScope && showVersions && filters.version === undefined}
               showVoice={!rhythmScope && !filters.voiceId && !filters.voice}
               showSpeed={!rhythmScope && filters.speed === undefined}
+              canRemove={results.canMutate}
               onRemove={() => { if (results.canMutate) setRemoving(row); }} />
           )}</ul>}
       <ConfirmDialog busy={busy} onClose={() => setRemoving(null)} confirmation={removing && {

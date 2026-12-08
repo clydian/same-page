@@ -208,7 +208,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
 
   // Publication refreshed the board too. Hold that snapshot across withdrawal.
   assert.equal((await oldBoard.snapshot).results.length, 1);
-  await ownScore.locator(".challenge-score-menu-trigger").click({ button: "right" });
+  await ownScore.getByRole("button", { name: /更多操作$/ }).click();
   await cold.getByRole("menuitem", { name: "撤下成绩", exact: true }).click();
   const freshBoard = cold.waitForResponse(boardUrl, { timeout: 5_000 });
   await cold.getByRole("dialog", { name: "撤下成绩", exact: true })
