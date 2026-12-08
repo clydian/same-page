@@ -317,204 +317,69 @@
     "reload": "Recharger la page"
   },
   "help": {
-    "start": {
-      "title": "Premiers pas : préparer une répétition",
-      "intro": "Suivez d’abord le parcours qui va de la recherche d’une partition à son ouverture hors connexion. Consultez les autres fonctions au besoin.",
-      "walkthrough": {
-        "title": "Suivre les étapes",
-        "step1": "Connectez-vous par e-mail ou avec Google et ouvrez l’invitation reçue pour rejoindre un espace. Cliquez sur le nom de l’espace actuel pour changer d’espace, en rejoindre un ou en créer un. La page de sélection des espaces permet aussi d’en créer un. Dans l’espace, choisissez un nom que les autres membres reconnaîtront.",
-        "step2": "Dans l’espace, retrouvez la partition par son nom de fichier et ouvrez-la. Si elle manque, demandez à un membre ayant les droits d’importer le PDF.",
-        "step3": "Touchez le centre de la partition pour afficher les outils. Ouvrez « Calques d’annotations » et sélectionnez les calques partagés et personnels que vous souhaitez voir pendant la répétition.",
-        "step4": "Cliquez sur le crayon pour passer en mode édition. Sélectionnez « Mes notes », ajoutez une annotation et cliquez sur la coche pour terminer.",
-        "step5": "Consultez « Plus → Sauvegarde et synchronisation des notes ». Si une synchronisation est en attente ou a échoué, reconnectez-vous et suivez les instructions.",
-        "step6": "Dans « Plus → Utilisation hors connexion », enregistrez une copie et attendez l’indication « Disponible hors connexion ». Avant la répétition, coupez la connexion et rouvrez chaque partition nécessaire. Vérifiez que la partition et les notes sont visibles."
-      },
-      "try": {
-        "title": "Essayer avant de rejoindre un espace",
-        "paragraph1": "Les visiteurs peuvent lire les partitions et les notes partagées auxquelles ils ont accès. Pour prendre vos propres notes et les synchroniser entre appareils, créez un compte ou connectez-vous, puis rejoignez l’espace. Seule la démo publique permet d’essayer d’annoter dans le navigateur actuel. Ces notes restent sur cet appareil et ne modifient aucun contenu partagé. Elles ne deviennent pas automatiquement des notes personnelles après la connexion. Pour retrouver vos notes sur plusieurs appareils lors d’une répétition, connectez-vous et rejoignez l’espace."
-      }
-    },
+    "lead": "Choisissez une tâche et suivez les étapes, de la recherche d’une partition à la répétition hors ligne.",
+    "contents": "Sommaire du guide",
+    "more": "Autorisations, comptes et dépannage",
     "read": {
-      "title": "Trouver une partition et ajuster la lecture",
-      "intro": "Le mode lecture sert à consulter la partition. Le mode édition permet de modifier les notes sur la page actuelle.",
-      "navigation": {
-        "title": "Trouver une partition et tourner les pages",
-        "paragraph1": "Dans l’espace, recherchez la partition par son nom de fichier et cliquez dessus pour l’ouvrir. Touchez la partition au centre pour afficher les outils. Au clavier, utilisez Tab pour atteindre « Afficher les outils de lecture », puis Entrée ou Espace pour les ouvrir. En lecture page par page, touchez le bord de la partition ou balayez horizontalement pour tourner les pages. L’aperçu des pages permet d’atteindre rapidement une page.",
-        "paragraph2": "Dans « Plus → Mise en page et zoom », sélectionnez « Page par page » ou « Défilement continu ». Vous pouvez aussi agrandir, réduire ou sélectionner « Ajuster à la page ». Si votre appareil le permet, vous pouvez lire en plein écran."
-      },
-      "layers": {
-        "title": "Choisir les calques d’annotations",
-        "paragraph1": "Ouvrez « Calques d’annotations » et cochez les calques à afficher. Un calque personnel est visible par vous seul par défaut. Les calques partagés sont visibles par les personnes autorisées. L’affichage d’un calque ne confère pas le droit de le modifier.",
-        "paragraph2": "Dans le panneau, sélectionnez « Définir l’affichage par défaut pour cet espace » pour appliquer vos préférences à plusieurs partitions. Une partition réglée individuellement conserve ses propres réglages. Cliquez sur « Utiliser les réglages de l’espace » pour rétablir l’affichage et la couleur par défaut des calques partagés.",
-        "paragraph3": "La couleur à côté d’un calque partagé règle son affichage pour vous uniquement. La couleur d’origine des notes reste la même pour les autres membres. Chaque note personnelle a sa propre couleur, définie par l’outil d’édition."
-      }
-    },
-    "practice": {
-      "title": "Écouter un pupitre et travailler un passage",
-      "intro": "Les partitions de répétition sont remises en page et lues à partir d’un fichier MusicXML. Le PDF original reste la référence pour vérifier la partition.",
-      "open": {
-        "title": "Ouvrir une partition de répétition",
-        "step1": "Ouvrez la partition, touchez le centre pour afficher les outils et choisissez « Partitions de répétition » en bas à droite. Sélectionnez la version souhaitée. Cette option est visible lorsqu’un fichier MusicXML est disponible.",
-        "step2": "La mention « Générée automatiquement · Bêta » désigne une version de répétition créée automatiquement. Elle peut comporter des erreurs de lecture : vérifiez-la à l’aide du PDF original. Les versions ajoutées par les membres conservent leur nom de fichier. Vous pouvez aussi les ouvrir depuis les pièces jointes de la bibliothèque."
-      },
-      "repetition": {
-        "title": "Écouter les pupitres et travailler en boucle",
-        "paragraph1": "Lancez la lecture et réglez la vitesse dans la barre inférieure. Les « Réglages de répétition » permettent de cibler un pupitre, de régler les volumes, de couper une voix, de l’écouter en solo ou de jouer un passage en boucle. La « Boucle de passage » démarre sur la plage actuelle. Lorsque vous faites glisser A ou B, la lecture se met en pause pour prévisualiser le passage et le panneau s’atténue. Quand vous relâchez, la plage est mise à jour et l’état de lecture précédent est rétabli. Vous pouvez aussi régler le début ou la fin mesure par mesure. Désactivez la boucle pour l’arrêter. Tant qu’elle est active, la barre de progression, les sauts de mesure et les clics sur la partition restent dans la plage sélectionnée.",
-        "paragraph2": "Le son est synthétisé à partir du fichier MusicXML sélectionné et peut différer de la partition originale. La synthèse ne chante pas les paroles. Les pièces jointes audio utilisent les enregistrements ajoutés dans la bibliothèque. Depuis une pièce jointe audio, choisissez « Écouter en suivant la partition » pour ouvrir le PDF original."
-      },
-      "views": {
-        "title": "Changer d’affichage et terminer la répétition",
-        "paragraph1": "Une partition de répétition s’ouvre par défaut en mode remise en page. Le menu supérieur permet de basculer entre « PDF original », « Partition remise en page » et « Comparer » sans interrompre la répétition. La vue remise en page peut suivre la lecture, et ce suivi peut être réactivé après un déplacement manuel. Dans le PDF original, les pages se tournent à la main. Les deux vues n’ont pas de correspondance de position ni de défilement synchronisé.",
-        "paragraph2": "Vous pouvez réduire la barre inférieure et continuer à lancer la lecture, la mettre en pause ou ouvrir les réglages. Pour arrêter, cliquez sur « Terminer la répétition » en haut de l’écran, ou sur « Terminer » sur un écran étroit. Quitter la partition arrête également la lecture. Rouvrir la partition de répétition reprend au début."
-      },
-      "offline": {
-        "title": "Préparer la lecture hors connexion",
-        "step1": "Suivez d’abord la section « Préparer une répétition hors connexion et installer Same Page » pour enregistrer la partition principale. Ensuite, ouvrez chaque partition de répétition nécessaire en étant connecté.",
-        "step2": "Dans « Réglages de répétition », attendez le message « Cette partition peut être ouverte et jouée hors connexion ». Si la préparation échoue, sélectionnez « Relancer la préparation hors connexion ». La partition principale et les partitions de répétition sont préparées séparément.",
-        "step3": "Avant la répétition, coupez la connexion. Rouvrez la partition principale, choisissez la bonne version dans « Partitions de répétition » et lancez un essai. Répétez la préparation sur chaque appareil et navigateur utilisé. Les pièces jointes audio nécessitent une connexion."
-      }
+      "title": "Trouver et ouvrir une partition",
+      "alt": "Le nom du disque et la recherche se trouvent au-dessus de la liste. Une fois la partition ouverte, touchez le centre de la page.",
+      "drive": "Ouvrez le lien d’invitation et suivez les instructions pour rejoindre le disque. Pour changer de disque, touchez son nom en haut de l’écran.",
+      "search": "Saisissez une partie du nom du fichier dans « {search} », puis ouvrez la partition trouvée.",
+      "reveal": "Touchez le centre de la partition pour afficher les outils. Au clavier, placez le focus sur « {tools} », puis appuyez sur Entrée ou Espace.",
+      "layout": "Touchez un bord ou balayez horizontalement pour tourner les pages. Pour défiler verticalement, changez la disposition dans « {more} → {layout} »."
     },
     "notes": {
-      "title": "Ajouter et corriger des notes",
-      "intro": "Avant d’écrire, vérifiez le calque que vous modifiez.",
-      "edit": {
-        "title": "Commencer et terminer une modification",
-        "step1": "Cliquez sur le crayon, puis sélectionnez votre calque personnel ou un calque partagé que vous avez le droit de modifier. Seul le calque actif est modifiable. Les autres calques affichés sont atténués et servent de repère.",
-        "step2": "Utilisez un doigt ou un stylet pour annoter, et deux doigts pour déplacer ou agrandir la page. En mode page par page, balayez horizontalement à deux doigts pour changer de page. En défilement continu, vous pouvez modifier chaque page visible et faire défiler à deux doigts. Chaque trait appartient à la page où il a commencé.",
-        "step3": "Cliquez sur la coche pour terminer. Sélectionnez les calques à afficher en mode lecture, puis reprenez la consultation."
-      },
-      "tools": {
-        "title": "Choisir le bon outil",
-        "paragraph1": "Utilisez le stylo pour écrire à la main, le surligneur pour mettre en évidence un passage, le texte pour ajouter des instructions et les rectangles ou ellipses pour entourer une zone. Vous pouvez régler la couleur, l’épaisseur du trait ou la taille du texte selon l’outil.",
-        "paragraph2": "Pour modifier une note, sélectionnez-la avec l’outil de sélection. Vous pouvez ensuite changer son style si l’objet le permet ou le supprimer. Annuler et Rétablir permettent de revenir sur une modification. Modifier les réglages de l’outil ne change pas les notes déjà tracées.",
-        "paragraph3": "Un nouvel espace comporte par défaut les calques partagés Ensemble, Soprano, Alto, Tenor et Bass. Les personnes autorisées à modifier un même calque partagé peuvent modifier les notes qu’il contient. Vérifiez le calque actif pour éviter d’écrire un rappel personnel dans un calque de répétition partagé."
-      },
-      "sync": {
-        "title": "Enregistrer sur l’appareil et synchroniser",
-        "paragraph1": "Une fois les modifications terminées, les notes sont d’abord enregistrées sur cet appareil. Elles sont envoyées en ligne dès que la connexion et les autorisations le permettent. Dans « Plus → Sauvegarde et synchronisation des notes », vérifiez s’il reste des modifications en attente, des échecs ou des conflits.",
-        "paragraph2": "L’état en ligne est mis à jour à l’ouverture d’une partition, après l’envoi réussi d’une modification ou lors d’une synchronisation manuelle. Il ne s’actualise pas à intervalles réguliers pendant la lecture. En répétition, lancez la synchronisation pour voir les dernières modifications. Lorsque la connexion revient, l’envoi reprend pour les brouillons en attente."
-      }
-    },
-    "sharing": {
-      "title": "Organiser et partager ses notes personnelles",
-      "intro": "Vous seul modifiez un calque personnel. Si vous le partagez, les autres membres peuvent le consulter en lecture seule.",
-      "newLayer": {
-        "title": "Créer un calque pour chaque usage",
-        "paragraph1": "Dans la zone des calques personnels de « Calques d’annotations », choisissez « Nouveau calque personnel » pour séparer vos notes de répétition, de concert ou d’un autre usage. Ouvrez la gestion des calques personnels pour modifier les calques existants. Leur nom sert à les identifier et ne change ni leur auteur ni leurs droits d’accès."
-      },
-      "share": {
-        "title": "Partager un calque et voir ceux des membres",
-        "paragraph1": "Dans « Calques d’annotations », activez « Partager » sur un calque personnel pour que les membres de cet espace puissent le consulter en lecture seule. Le partage inclut le contenu existant du calque et les modifications synchronisées à venir. Désactivez l’option pour arrêter le partage.",
-        "paragraph2": "Les autres membres peuvent afficher ce calque dans « Calques d’annotations → Partages des membres », pour cette partition. Chacun choisit de l’afficher ; ce choix ne s’applique pas automatiquement aux autres partitions.",
-        "paragraph3": "Le partage cesse lorsque vous le désactivez, lorsque vous quittez l’espace ou lorsque vous supprimez votre compte. Sur un appareil hors connexion, les copies téléchargées restent accessibles jusqu’à la prochaine synchronisation. Les fichiers exportés ne peuvent pas être rappelés à distance."
-      },
-      "restore": {
-        "title": "Supprimer et restaurer un calque personnel",
-        "paragraph1": "Supprimer un calque personnel met fin à son partage. Vous pouvez le restaurer pendant 30 jours dans « Gérer les calques personnels → Calques personnels supprimés ». Le partage ne reprend pas automatiquement. Si des modifications restent à synchroniser, traitez-les en suivant les instructions affichées."
-      }
+      "title": "Écrire une note",
+      "alt": "Le crayon se trouve en haut à droite. En mode édition, choisissez un calque personnel en bas et terminez en haut à droite.",
+      "edit": "Touchez le centre de la partition pour afficher les outils, puis le crayon en haut à droite.",
+      "mark": "Touchez le nom du calque actif en bas, choisissez « {layer} » et marquez la partition.",
+      "finish": "Touchez « {done} » en haut à droite. Vérifiez l’envoi dans « {more} → {sync} ».",
+      "visibility": "Choisissez les calques visibles dans « {layers} ». Les calques personnels sont privés par défaut. La modification d’un calque partagé exige une autorisation."
     },
     "offline": {
-      "title": "Préparer une répétition hors connexion et installer Same Page",
-      "intro": "L’installation de Same Page, l’enregistrement d’une copie hors connexion et l’exportation d’un PDF se font séparément.",
-      "prepare": {
-        "title": "Préparer les partitions sur cet appareil",
-        "step1": "Ouvrez la partition en ligne. Dans « Plus → Utilisation hors connexion », choisissez « Enregistrer pour une utilisation hors connexion ». Si une nouvelle version existe, choisissez « Mettre à jour la copie hors connexion ».",
-        "step2": "Attendez la fin du téléchargement et de la vérification. « Disponible hors connexion » indique que la version en cours est prête. « Ancienne version disponible hors connexion » indique que la nouvelle version est encore en attente.",
-        "step3": "Vérifiez chaque partition nécessaire à la répétition. Coupez la connexion et rouvrez-les pour confirmer. Répétez la préparation si vous changez de téléphone, de tablette ou de navigateur."
-      },
-      "install": {
-        "title": "Ajouter à l’écran d’accueil",
-        "paragraph1": "Dans l’espace ou dans la liste des espaces, sélectionnez « Ajouter à l’écran d’accueil » dans la section de préparation de la répétition et suivez les instructions du navigateur. Ouvrez ensuite Same Page depuis le bureau ou l’écran d’accueil. Préparez à part les copies hors connexion dont vous avez besoin.",
-        "paragraph2": "Si vous êtes dans le navigateur de WeChat, le guide d’installation vous dirigera vers un navigateur externe. Les possibilités d’installation varient selon l’appareil et le navigateur. Same Page est également accessible dans le navigateur."
-      },
-      "storage": {
-        "title": "Libérer de la place sur l’appareil",
-        "paragraph1": "Dans « Stockage local », consultez et supprimez les fichiers de partition téléchargés dans cet espace. Cela libère de la place sur cet appareil et conserve les partitions en ligne, les brouillons, les modifications en attente de synchronisation et les conflits. Téléchargez à nouveau les partitions dont vous avez besoin hors connexion.",
-        "paragraph2": "Utilisez le nettoyage des fichiers dans Same Page. Effacer les données du site depuis le navigateur peut supprimer les brouillons non synchronisés et les notes de la démo."
-      }
+      "title": "Préparer une répétition hors ligne",
+      "alt": "Enregistrez une copie hors ligne dans le menu en haut à droite. Coupez la connexion et rouvrez la partition pour la vérifier.",
+      "open": "En ligne, ouvrez la partition, touchez son centre, puis ouvrez « {more} → {offline} ».",
+      "save": "Touchez « {save} ». Si une nouvelle version est disponible, touchez « {update} ».",
+      "check": "Attendez « {ready} », puis déconnectez-vous et rouvrez la partition pour vérifier l’affichage des pages et des notes.",
+      "install": "Après avoir ajouté l’app à l’écran d’accueil, préparez les partitions nécessaires sur chaque appareil."
     },
-    "files": {
-      "title": "Importer, remplacer et exporter des partitions",
-      "intro": "La partition dans l’espace, ses versions PDF et les fichiers exportés sont gérés séparément.",
-      "upload": {
-        "title": "Importer et remplacer",
-        "paragraph1": "Les membres autorisés à importer des documents peuvent ajouter des PDF. La liste affiche les noms de fichiers. Les droits d’importation, de modification et de suppression se gèrent séparément. Pour renommer une partition ou remplacer son PDF, ouvrez le menu de la partition et vérifiez vos autorisations.",
-        "paragraph2": "Remplacer un PDF ne crée pas de nouvelle partition. Les notes restent affichées à leur page et à leur position d’origine, sans s’aligner automatiquement sur le nouveau fichier. Consultez l’aperçu avant de confirmer et vérifiez ensuite l’emplacement des notes si la mise en page a changé. Corrigez-le à la main si nécessaire. L’ancien PDF reste 30 jours dans la corbeille et peut être restauré comme partition indépendante. Mettez séparément à jour la copie de chaque appareil utilisé hors connexion."
-      },
-      "export": {
-        "title": "Exporter un PDF avec des notes",
-        "paragraph1": "Dans la liste des partitions ou dans la visionneuse, ouvrez l’exportation et sélectionnez les calques à inclure. Same Page assemble la partition originale et les notes que vous avez le droit de consulter dans un PDF indépendant. Le choix des calques à exporter ne modifie pas vos préférences d’affichage et ne prépare pas de copie hors connexion.",
-        "paragraph2": "Le fichier exporté est une copie du contenu actuel. Les modifications ultérieures des notes n’y sont pas répercutées. Avant d’envoyer le fichier, vérifiez que les notes personnelles qu’il contient peuvent être partagées."
-      },
-      "trash": {
-        "title": "Corbeille et suppression définitive",
-        "paragraph1": "Les membres autorisés à supprimer et restaurer peuvent placer une partition dans la corbeille, puis la restaurer dans les 30 jours. Quand un PDF est remplacé, l’ancien fichier va également dans la corbeille. Sa restauration crée une partition indépendante, sans remplacer le PDF actuel ni copier les notes ou les pièces jointes de la partition d’origine. La corbeille et les PDF en attente de confirmation occupent de l’espace de stockage.",
-        "paragraph2": "Le propriétaire peut supprimer définitivement les partitions et PDF de la corbeille ou l’espace entier. La suppression définitive met fin à l’accès et à la possibilité de restauration. Pour une partition ou un espace, elle efface également les notes associées."
-      }
+    "practice": {
+      "title": "Écouter une voix et travailler un passage",
+      "alt": "Ouvrez les partitions de travail en bas à droite du PDF, choisissez une version, puis utilisez la lecture et les réglages dans la barre du bas.",
+      "open": "Ouvrez le PDF, touchez son centre, puis « {scores} » en bas à droite. Ce bouton apparaît lorsqu’un MusicXML est disponible.",
+      "choose": "Choisissez une version. Vérifiez les versions générées automatiquement en les comparant au PDF original.",
+      "play": "Touchez « {play} ». Dans « {settings} » en bas, réglez le volume de chaque voix ou activez « {loop} » et faites glisser ses deux extrémités.",
+      "offline": "Pour travailler hors ligne, enregistrez le PDF, puis ouvrez en ligne chaque partition de travail requise. Vérifiez que « {settings} » affiche « {ready} »."
     },
     "members": {
-      "title": "Créer un espace, inviter et gérer les membres",
-      "intro": "Les membres reçoivent les autorisations adaptées à leur rôle. Le propriétaire gère les droits et le transfert de propriété de l’espace.",
-      "create": {
-        "title": "Créer un espace et inviter des membres",
-        "paragraph1": "Cliquez sur le nom de l’espace actuel et sélectionnez « Créer un espace » au bas du panneau. L’option figure aussi sur la page de sélection des espaces. Chaque personne peut posséder un espace d’essai gratuit, avec jusqu’à {scores, number} partitions actives, {storageMb, number} Mo de stockage pour les partitions et pièces jointes et {members, number} membres, propriétaire compris. L’essai n’a pas de date d’expiration fixe.",
-        "paragraph2": "Depuis la page d’invitation de l’espace, partagez le lien ou la carte d’invitation. Le code donne accès à l’espace, transmettez-le uniquement aux personnes concernées. Générer un nouveau code invalide l’ancien. Vous pouvez définir un nom différent dans chaque espace et le modifier dans « Mon profil → Identité dans l’espace »."
-      },
-      "permissions": {
-        "title": "Trouver une personne autorisée",
-        "paragraph1": "Cliquez sur l’engrenage en haut de l’espace, puis consultez « Paramètres de l’espace → Membres et autorisations », par membre ou par autorisation. Les personnes habilitées peuvent effectuer les actions correspondantes. Celles qui peuvent déléguer ces droits peuvent modifier les autorisations des autres membres.",
-        "paragraph2": "L’importation, la modification et la suppression de fichiers, la gestion des membres et l’édition des calques partagés font l’objet d’autorisations distinctes. Le propriétaire peut déléguer la gestion de certaines autorisations. Un gestionnaire délégué peut gérer les membres ordinaires uniquement dans le périmètre défini. Le propriétaire ne peut pas lire les calques personnels des autres membres qui ne lui sont pas partagés."
-      },
-      "retention": {
-        "title": "Conservation des espaces inactifs",
-        "paragraph1": "Un espace d’essai gratuit qu’aucun membre n’a ouvert en ligne pendant plus de 30 jours consécutifs peut être supprimé. Le propriétaire en est averti par e-mail au moins 14 jours à l’avance. Si un membre ouvre de nouveau l’espace en ligne pendant ce délai, la suppression est annulée.",
-        "paragraph2": "Le délai de 30 jours ne déclenche pas de suppression immédiate. L’e-mail indique comment conserver l’espace. Ouvrir une copie hors connexion ne compte pas comme une visite en ligne. Ouvrez l’espace en étant connecté avant la fin du délai indiqué."
-      }
+      "title": "Rejoindre un disque et demander des droits",
+      "permissions": "L’ajout, la modification ou la restauration de partitions et l’édition des calques partagés ont des droits distincts. « {settings} → {members} » indique qui peut agir ou accorder ces droits.",
+      "create": "Créez un disque dans le menu de sélection en haut. Une personne autorisée peut ensuite envoyer des invitations. Chacun peut posséder un disque d’essai gratuit avec {scores, number} partitions courantes, {storageMb, number} Mo et {members, number} membres.",
+      "guest": "Les invités peuvent lire le contenu accessible. Connectez-vous et rejoignez le disque pour synchroniser vos notes personnelles entre appareils. Les notes d’invité de la démo restent dans ce navigateur et ne migrent pas à la connexion.",
+      "retention": "Consulter les règles de conservation des données"
+    },
+    "sharing": {
+      "title": "Partager ou restaurer un calque personnel",
+      "share": "Activez le partage dans « {layers} → {manage} ». Les autres membres peuvent choisir ce calque dans « {shared} » pour le lire. Vous seul pouvez le modifier.",
+      "restore": "Restaurez un calque dans les 30 jours sous « {manage} → {deleted} ». Réactivez le partage si nécessaire."
+    },
+    "files": {
+      "title": "Remplacer, exporter ou restaurer des partitions",
+      "replace": "Après avoir remplacé un PDF via le menu du fichier, vérifiez l’alignement des notes. Elles gardent leurs pages et positions. L’export crée un PDF distinct avec les calques choisis à cet instant.",
+      "restore": "Les membres autorisés peuvent restaurer une partition depuis « {trash} » dans les 30 jours. Un ancien PDF est restauré comme partition distincte. Une suppression définitive par le propriétaire est irréversible."
     },
     "account": {
-      "title": "Quitter un espace, changer d’appareil et supprimer un compte",
-      "intro": "Revenir à la liste, quitter un espace et se déconnecter ont des effets différents.",
-      "sync": {
-        "title": "Vérifier la synchronisation avant de changer d’appareil",
-        "paragraph1": "Vérifiez la synchronisation des notes sur le premier appareil, puis connectez-vous au même compte sur le nouveau. Les brouillons non synchronisés se trouvent seulement sur le premier appareil. Préparez aussi les copies hors connexion sur le nouvel appareil."
-      },
-      "leave": {
-        "title": "Choisir comment quitter",
-        "paragraph1": "Revenir à la liste des espaces vous laisse membre de l’espace. Quitter un espace en tant que membre met fin aux droits d’accès en ligne et de synchronisation associés. Dans un espace ordinaire, vos calques personnels sont conservés 30 jours. Durant ce délai, une personne autorisée peut rétablir votre adhésion.",
-        "paragraph2": "La déconnexion efface les calques personnels, les droits de modification et les préférences du compte dans ce navigateur. Les contenus partagés téléchargés peuvent être conservés. Same Page vous alerte en cas de modifications en attente ou de conflits. « Ignorer les modifications et se déconnecter » supprime définitivement ces éléments locaux. Vous pouvez revenir en arrière pour les traiter d’abord."
-      },
-      "delete": {
-        "title": "Supprimer son compte",
-        "paragraph1": "Dans « Mon profil → Compte → Supprimer le compte », vérifiez de nouveau votre méthode de connexion initiale et confirmez. Si vous possédez un espace, transférez-en d’abord la propriété en suivant les instructions. La suppression coupe immédiatement l’accès. Vous disposez de 30 jours pour récupérer votre compte et vos calques personnels en présentant la méthode de connexion initiale et en confirmant la restauration.",
-        "paragraph2": "Passé le délai de récupération, les données effacées sont irrécupérables. Les notes partagées conservent le dernier nom utilisé dans l’espace. La suppression du compte ne supprime pas l’espace entier et ne rappelle pas les fichiers exportés."
-      }
+      "title": "Changer d’appareil, quitter ou récupérer un compte",
+      "devices": "Vérifiez la synchronisation sur l’ancien appareil et connectez-vous au même compte sur le nouveau. Préparez de nouveau les copies hors ligne.",
+      "leave": "Quitter un disque retire l’accès en ligne lié à l’adhésion. Dans un disque ordinaire, les calques personnels sont conservés 30 jours et une personne autorisée peut rétablir l’adhésion. Réglez les notes en attente et les conflits avant de vous déconnecter. Les modifications abandonnées sont perdues.",
+      "delete": "Accédez à « Moi → Compte → Supprimer le compte ». Les propriétaires doivent d’abord transférer la propriété. Dans les 30 jours, utilisez le mode de connexion d’origine et confirmez la récupération."
     },
     "questions": {
-      "title": "Résoudre un problème",
-      "intro": "Vérifiez d’abord l’espace actif, le compte connecté et la connexion, puis suivez les étapes qui correspondent à votre situation.",
-      "finding": {
-        "title": "Partition introuvable ou modification impossible",
-        "paragraph1": "Si vous ne trouvez pas une partition, vérifiez l’espace et le nom de fichier. Actualisez la bibliothèque après vous être connecté ou demandez à un membre autorisé à importer des partitions de vérifier. Hors connexion, seules les copies préparées peuvent s’ouvrir.",
-        "paragraph2": "Si la modification est impossible, vérifiez que vous avez cliqué sur le crayon, sélectionné le bon calque et que vous êtes autorisé à le modifier. Restaurez d’abord les partitions passées à la corbeille. Pour demander une autorisation, consultez « Membres et autorisations »."
-      },
-      "sync": {
-        "title": "Échec de la synchronisation ou conflit",
-        "paragraph1": "Pour terminer la synchronisation, reconnectez-vous et suivez les instructions affichées. Si le problème persiste, utilisez « Signaler un problème » pour envoyer une description et les informations de diagnostic à l’équipe de maintenance. Si vous n’avez pas les droits nécessaires, contactez une personne habilitée et gardez le brouillon sur son appareil d’origine.",
-        "paragraph2": "Un conflit indique que le même objet a été modifié en ligne. Vérifiez le contenu local et en ligne présentés à l’écran pour décider de la suite. Gardez les modifications locales dont vous avez besoin et conservez les données du site."
-      },
-      "offline": {
-        "title": "Copie hors connexion indisponible ou problème d’affichage",
-        "paragraph1": "Dans « Plus → Utilisation hors connexion », relancez l’enregistrement ou la vérification. Si l’ancienne version reste disponible hors connexion, la copie précédente est conservée pendant le téléchargement de la nouvelle. En cas de problème d’affichage, utilisez les options de nouvel essai ou de récupération pour préserver les notes non synchronisées.",
-        "paragraph2": "Si le problème persiste, utilisez « Signaler un problème » ci-dessous pour envoyer sa description et le diagnostic à l’équipe de maintenance. Indiquez les étapes pour le reproduire et le résultat observé. Gardez les mots de passe, codes de vérification, codes d’invitation et partitions privées pour vous."
-      }
-    },
-    "updated": "Dernière mise à jour le <date>2026-10-21</date>",
-    "contentsLabel": "Sommaire du guide",
-    "lead": "Préparez vos partitions et vos notes pour la répétition. Pour une première utilisation, commencez par le premier chapitre. Le sommaire permet aussi de retrouver un sujet en particulier.",
-    "contents": "Sommaire",
-    "back": "Revenir au sommaire",
-    "feedbackHint": "En cas de problème, envoyez une description et les informations de diagnostic à l’équipe Same Page.",
-    "sendFeedback": "Signaler un problème"
+      "title": "Échec de synchronisation ou espace insuffisant",
+      "sync": "Reconnectez-vous et réessayez dans « {more} → {sync} ». En cas de conflit, comparez les notes locales et distantes avant de choisir quoi conserver.",
+      "storage": "Effacez les partitions téléchargées avec « {storage} ». Supprimer les données du site dans le navigateur peut effacer les brouillons non synchronisés et les notes de démo locales."
+    }
   },
   "privacy": {
     "updated": "Dernière mise à jour le 2026-12-06",

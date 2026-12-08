@@ -317,204 +317,69 @@
     "reload": "Seite neu laden"
   },
   "help": {
-    "start": {
-      "title": "Erste Schritte: eine Probe vorbereiten",
-      "intro": "Probiere aus, wie du eine Partitur findest und offline öffnest. Weitere Funktionen kannst du bei Bedarf nachschlagen.",
-      "walkthrough": {
-        "title": "Schritt für Schritt",
-        "step1": "Melde dich mit deiner E-Mail-Adresse oder über Google an. Nutze deine Einladung, um einer Ablage beizutreten. Tippe auf den Namen der Ablage, um sie zu wechseln, eine andere auszuwählen oder eine neue zu erstellen. Erstellen geht auch in der Ablagenauswahl. Wähle einen Anzeigenamen, an dem dich andere Mitglieder erkennen.",
-        "step2": "Suche in der Ablage nach dem Dateinamen und öffne die Partitur. Falls sie fehlt, bitte ein Mitglied mit Upload-Berechtigung, das PDF hochzuladen.",
-        "step3": "Tippe in die Mitte der Partitur, um die Werkzeuge einzublenden. Öffne die Notizebenen und wähle die gemeinsamen und persönlichen Ebenen, die du für die Probe brauchst.",
-        "step4": "Tippe zum Bearbeiten auf den Stift und wähle „Meine Notizen“. Füge eine Markierung hinzu und tippe zum Abschließen auf das Häkchen.",
-        "step5": "Prüfe den Status unter „Mehr → Notizen speichern und synchronisieren“. Bei ausstehenden Änderungen oder Fehlern stelle eine Internetverbindung her und folge den Hinweisen.",
-        "step6": "Speichere unter „Mehr → Offline verwenden“ eine Kopie. Warte, bis sie offline verfügbar ist. Öffne die benötigten Partituren vor der Probe einmal ohne Internet und prüfe, ob du Partituren und Notizen sehen kannst."
-      },
-      "try": {
-        "title": "Vor dem Beitritt ausprobieren",
-        "paragraph1": "Als Gast kannst du die freigegebenen Partituren und gemeinsamen Notizen lesen. Melde dich an oder registriere dich und tritt einer Ablage bei, um eigene Notizen zu schreiben und zwischen Geräten zu synchronisieren. Nur in der öffentlichen Beispielablage kannst du in diesem Browser probeweise schreiben. Diese Notizen bleiben auf dem Gerät, werden nicht hochgeladen, ändern keine gemeinsamen Inhalte und werden beim Anmelden nicht in persönliche Notizen übernommen."
-      }
-    },
+    "lead": "Wähle eine Aufgabe und folge den Schritten, von der Notensuche bis zur Offline-Probe.",
+    "contents": "Inhalt des Handbuchs",
+    "more": "Berechtigungen, Konten und Hilfe",
     "read": {
-      "title": "Partituren finden und die Leseansicht anpassen",
-      "intro": "Im Lesemodus liest du die Partitur. Im Bearbeitungsmodus änderst du die Notizen auf der aktuellen Seite.",
-      "navigation": {
-        "title": "Partituren finden und Seiten umblättern",
-        "paragraph1": "Suche in der Ablage nach dem Dateinamen und öffne die Partitur. Tippe in die Mitte, um die Werkzeuge einzublenden. Mit der Tastatur erreichst du „Lesewerkzeuge anzeigen“ per Tab und öffnest sie mit Eingabe oder Leertaste. Im Seitenmodus blätterst du durch Antippen am Rand oder Wischen nach links oder rechts. Über die Seitenvorschau springst du direkt zur gewünschten Seite.",
-        "paragraph2": "Wähle unter „Mehr → Seitenlayout und Zoom“ zwischen Seitenmodus und fortlaufendem Scrollen. Du kannst vergrößern, verkleinern, an die Seite anpassen oder auf unterstützten Geräten den Vollbildmodus verwenden."
-      },
-      "layers": {
-        "title": "Notizebenen auswählen",
-        "paragraph1": "Öffne die Notizebenen und wähle aus, was du sehen willst. Persönliche Ebenen sind standardmäßig privat. Gemeinsame Ebenen können Personen mit Zugriff sehen. Zum Bearbeiten ist eine zusätzliche Berechtigung nötig.",
-        "paragraph2": "Lege in der Leistenansicht die Standarddarstellung der Ablage für alle Partituren fest. Einstellungen für eine einzelne Partitur haben Vorrang. Wähle die Ablage-Standards, um Sichtbarkeit und Farben gemeinsamer Ebenen zurückzusetzen.",
-        "paragraph3": "Die Farbe neben einer gemeinsamen Ebene ändert deine Darstellung. Die anderen sehen ihre ursprünglichen Notizen unverändert. Bei persönlichen Notizen legst du die Farbe der einzelnen Notiz mit dem Bearbeitungswerkzeug fest."
-      }
-    },
-    "practice": {
-      "title": "Stimmen anhören und Passagen üben",
-      "intro": "Die Übungspartitur verwendet MusicXML für Darstellung und Wiedergabe. Zum Abgleichen dient weiterhin das Original-PDF.",
-      "open": {
-        "title": "Die Übungspartitur öffnen",
-        "step1": "Öffne die Partitur und tippe in die Mitte. Wähle unten rechts „Übungspartitur“ und dann die gewünschte Version. Diese Option erscheint nur, wenn MusicXML verfügbar ist.",
-        "step2": "„Automatisch erstellt · Beta“ kann Erkennungsfehler enthalten. Vergleiche diese Version mit dem Original-PDF. Hochgeladene Versionen behalten ihren Dateinamen. Du findest sie auch bei den Anhängen in der Bibliothek."
-      },
-      "repetition": {
-        "title": "Stimmen anhören und einen Abschnitt wiederholen",
-        "paragraph1": "Starte die Wiedergabe und ändere das Tempo in der unteren Leiste. In den Übungseinstellungen kannst du Stimmen auswählen, ihre Lautstärke anpassen, sie stumm- oder soloschalten und einen Wiederholungsbereich festlegen. Die Wiederholung startet sofort im aktuellen Abschnitt. Beim Ziehen von A oder B pausiert die Wiedergabe, der Takt wird angezeigt und das Bedienfeld ausgeblendet. Beim Loslassen wird der Bereich aktualisiert und der vorherige Wiedergabestatus wiederhergestellt. Du kannst beide Endpunkte taktweise anpassen. Fortschrittsleiste, Taktwechsel und Antippen der Noten sind während der Wiederholung auf den Bereich begrenzt. Mit dem Schalter beendest du die Wiederholung.",
-        "paragraph2": "Die Wiedergabe stammt aus der gewählten MusicXML-Datei und kann von der Originalpartitur abweichen. Der synthetische Klang singt keinen Text. Audioanhänge in der Bibliothek spielen hochgeladene Aufnahmen. Über „Mit Partitur anhören“ öffnest du das Original-PDF."
-      },
-      "views": {
-        "title": "Ansicht wechseln und die Übung beenden",
-        "paragraph1": "Die Übung öffnet sich im neu gesetzten Notenbild. Wechsle oben zwischen Original-PDF, neu gesetzter Ansicht und Vergleich. Die Wiedergabe bleibt erhalten. Die neu gesetzte Ansicht kann der Wiedergabe folgen und nach dem Blättern wieder dorthin zurückkehren. Im Original-PDF blätterst du selbst, ohne Positionsabgleich oder synchrones Scrollen.",
-        "paragraph2": "Die untere Leiste lässt sich einklappen. Wiedergabe, Pause und Übungseinstellungen bleiben zugänglich. Beende die Übung oben über „Übung beenden“ oder auf schmalen Bildschirmen über „Beenden“. Beim Verlassen der Partitur stoppt die Wiedergabe ebenfalls. Erneutes Öffnen startet am Anfang."
-      },
-      "offline": {
-        "title": "Die Wiedergabe offline vorbereiten",
-        "step1": "Speichere zuerst die Hauptpartitur für die Offline-Nutzung. Öffne dann bei bestehender Internetverbindung alle benötigten Übungspartituren.",
-        "step2": "Prüfe in den Übungseinstellungen, ob die Übungspartitur offline geöffnet und abgespielt werden kann. Wiederhole bei Bedarf die Offline-Vorbereitung. Die Offline-Verfügbarkeit der Hauptpartitur bestätigt noch nicht die der Übung.",
-        "step3": "Öffne vor der Probe die Hauptpartitur ohne Internet und spiele die passende Übung an. Wiederhole die Vorbereitung bei einem Geräte- oder Browserwechsel. Audioanhänge benötigen weiterhin eine Internetverbindung."
-      }
+      "title": "Noten finden und öffnen",
+      "alt": "Name und Suchfeld des Laufwerks stehen über der Liste. Tippe nach dem Öffnen in die Mitte der Notenseite.",
+      "drive": "Öffne den Einladungslink und folge den Anweisungen. Tippe oben auf den Laufwerksnamen, um das Laufwerk zu wechseln.",
+      "search": "Gib unter „{search}“ einen Teil des Dateinamens ein und öffne die Noten aus den Ergebnissen.",
+      "reveal": "Tippe in die Mitte der Notenseite, um die Werkzeuge anzuzeigen. Wähle per Tastatur „{tools}“ und drücke die Eingabe- oder Leertaste.",
+      "layout": "Tippe zum Umblättern an den Rand oder wische zur Seite. Für vertikales Scrollen ändere das Layout unter „{more} → {layout}“."
     },
     "notes": {
-      "title": "Notizen schreiben und bearbeiten",
-      "intro": "Prüfe vor dem Schreiben, welche Ebene gerade aktiv ist.",
-      "edit": {
-        "title": "Bearbeitung beginnen und abschließen",
-        "step1": "Tippe auf den Stift und wähle eine persönliche oder eine gemeinsame Ebene, die du bearbeiten darfst. Nur die aktive Ebene lässt sich ändern. Andere sichtbare Ebenen bleiben zur Orientierung blass eingeblendet.",
-        "step2": "Nutze für das aktive Werkzeug einen Finger oder einen Stift. Mit zwei Fingern verschiebst oder zoomst du die Seite. Im Seitenmodus blätterst du mit zwei Fingern horizontal. Im fortlaufenden Modus kannst du sichtbare Seiten einzeln bearbeiten und mit zwei Fingern scrollen. Jeder Strich gehört zu der Seite, auf der er begonnen wurde.",
-        "step3": "Schließe die Bearbeitung über das Häkchen ab. Die im Lesemodus gewählten Ebenen erscheinen wieder und du kannst weiterblättern."
-      },
-      "tools": {
-        "title": "Das passende Werkzeug wählen",
-        "paragraph1": "Der Stift ist für handschriftliche Markierungen, der Textmarker für Hervorhebungen und das Textwerkzeug für Erläuterungen. Mit Rechteck und Ellipse markierst du Bereiche. Je nach Werkzeug kannst du Farbe, Linienstärke oder Schriftgröße anpassen.",
-        "paragraph2": "Wähle eine vorhandene Notiz mit dem Auswahlwerkzeug, um ihren Stil zu ändern oder sie zu löschen. Änderungen lassen sich rückgängig machen und wiederherstellen. Neue Werkzeugstandards ändern vorhandene Notizen nicht.",
-        "paragraph3": "Neue Ablagen enthalten die gemeinsamen Ebenen Ensemble, Soprano, Alto, Tenor und Bass. Mitglieder mit Bearbeitungsrecht für eine Ebene können deren Notizen ändern. Prüfe vor dem Schreiben, dass persönliche Hinweise nicht auf einer gemeinsamen Probenebene landen."
-      },
-      "sync": {
-        "title": "Lokal speichern und mit der Cloud synchronisieren",
-        "paragraph1": "Notizen werden zuerst auf dem Gerät gespeichert. Sie werden übertragen, wenn du online bist und gültige Berechtigungen hast. Prüfe unter „Mehr → Notizen speichern und synchronisieren“, ob Änderungen ausstehen oder Fehler und Konflikte vorliegen.",
-        "paragraph2": "Der Cloud-Stand wird beim Öffnen der Partitur, nach dem Speichern von Änderungen oder beim manuellen Synchronisieren aktualisiert. Während des Lesens erfolgt keine regelmäßige Aktualisierung. Synchronisiere bei Bedarf während der Probe. Nach erneuter Verbindung wird die Übertragung ausstehender Entwürfe fortgesetzt."
-      }
-    },
-    "sharing": {
-      "title": "Persönliche Notizen verwalten und teilen",
-      "intro": "Nur du kannst deine persönliche Ebene bearbeiten. Andere Mitglieder können geteilte Ebenen lesen.",
-      "newLayer": {
-        "title": "Notizen nach ihrem Zweck trennen",
-        "paragraph1": "Lege im persönlichen Bereich der Notizebenen eigene Ebenen für Proben, Auftritte oder andere Zwecke an. Bestehende Ebenen findest du unter „Persönliche Ebenen verwalten“. Der Name dient zur Orientierung und ändert weder Urheberschaft noch Zugriff."
-      },
-      "share": {
-        "title": "Ebenen teilen und geteilte Ebenen anzeigen",
-        "paragraph1": "Aktiviere bei einer persönlichen Ebene „Teilen“, damit Mitglieder dieser Ablage ihre Inhalte und spätere synchronisierte Änderungen lesen können. Schalte die Freigabe aus, um sie zurückzunehmen. Andere Mitglieder erhalten kein Bearbeitungsrecht.",
-        "paragraph2": "Andere Mitglieder können diese Ebene in der Partitur unter „Notizebenen → Von Mitgliedern geteilt“ einblenden. Sie erscheint weder automatisch auf der Partitur noch als Standard für andere Partituren.",
-        "paragraph3": "Die Freigabe endet, wenn du sie zurücknimmst, die Ablage verlässt oder dein Konto löschst. Offline-Geräte können bereits heruntergeladene Inhalte erst nach dem nächsten Synchronisieren entfernen. Exportierte Dateien lassen sich nicht aus der Ferne zurückholen."
-      },
-      "restore": {
-        "title": "Persönliche Ebenen löschen und wiederherstellen",
-        "paragraph1": "Das Löschen einer persönlichen Ebene beendet die Freigabe. Du kannst sie 30 Tage lang unter „Persönliche Ebenen verwalten → Gelöschte Ebenen“ wiederherstellen. Danach ist sie nicht automatisch wieder geteilt. Befolge bei ausstehenden Änderungen zuerst die Hinweise in der App."
-      }
+      "title": "Eine Notiz schreiben",
+      "alt": "Der Stift ist oben rechts. Wähle beim Bearbeiten unten eine persönliche Ebene und schließe oben rechts ab.",
+      "edit": "Tippe in die Mitte der Notenseite und dann oben rechts auf den Stift.",
+      "mark": "Tippe unten auf den Namen der aktiven Ebene, wähle „{layer}“ und markiere eine Stelle.",
+      "finish": "Tippe oben rechts auf „{done}“. Prüfe den Upload unter „{more} → {sync}“.",
+      "visibility": "Unter „{layers}“ stellst du sichtbare Ebenen ein. Persönliche Ebenen sind standardmäßig privat. Für Änderungen an gemeinsamen Ebenen brauchst du die passende Berechtigung."
     },
     "offline": {
-      "title": "Proben offline vorbereiten und Same Page installieren",
-      "intro": "Die App installieren, eine Offline-Kopie speichern und ein PDF exportieren sind drei verschiedene Vorgänge.",
-      "prepare": {
-        "title": "Partituren auf diesem Gerät speichern",
-        "step1": "Öffne die Partitur online und wähle „Mehr → Offline verwenden → Für offline speichern“. Wenn es eine neuere Version gibt, aktualisiere die Kopie.",
-        "step2": "Warte, bis Download und Prüfung abgeschlossen sind. „Offline verfügbar“ bedeutet, dass die aktuelle Kopie bereit ist. „Ältere Version offline verfügbar“ bedeutet, dass die neue Kopie noch nicht bereit ist.",
-        "step3": "Prüfe alle für die Probe benötigten Partituren, indem du sie offline öffnest. Bei einem Wechsel von Gerät oder Browser musst du sie erneut vorbereiten."
-      },
-      "install": {
-        "title": "Zum Startbildschirm hinzufügen",
-        "paragraph1": "Wähle bei der Probenvorbereitung oder in der Ablagenliste „Zum Startbildschirm hinzufügen“ und folge den Browserhinweisen. Danach kannst du die App über das Symbol öffnen. Offline-Kopien der Partituren musst du separat speichern.",
-        "paragraph2": "Wenn du Same Page in WeChat öffnest, wirst du zum externen Browser weitergeleitet. Die Installation hängt von Gerät und Browser ab. Du kannst Same Page auch direkt im Browser nutzen."
-      },
-      "storage": {
-        "title": "Speicherplatz auf dem Gerät freigeben",
-        "paragraph1": "Unter „Lokaler Speicher“ in der Ablage kannst du gespeicherte Partituren prüfen und entfernen. Das gibt nur lokalen Speicher frei. Cloud-Partituren, persönliche Entwürfe, ausstehende Änderungen und Konflikte bleiben erhalten. Für die Offline-Nutzung musst du die entfernten Kopien erneut laden.",
-        "paragraph2": "Lösche nicht die Websitedaten im Browser, um Speicher für Partituren freizugeben. Ausstehende Entwürfe und lokale Notizen aus der Beispielablage könnten verloren gehen."
-      }
+      "title": "Eine Offline-Probe vorbereiten",
+      "alt": "Speichere eine Offline-Kopie im Menü oben rechts. Öffne die Noten ohne Verbindung erneut.",
+      "open": "Öffne die Noten bei bestehender Verbindung, tippe in die Mitte und öffne „{more} → {offline}“.",
+      "save": "Tippe auf „{save}“. Gibt es eine neuere Version, tippe auf „{update}“.",
+      "check": "Warte auf „{ready}“. Trenne dann die Verbindung und prüfe, ob Notenseiten und Notizen angezeigt werden.",
+      "install": "Bereite nach dem Hinzufügen zum Startbildschirm die benötigten Noten auf jedem Gerät vor."
     },
-    "files": {
-      "title": "Partituren hochladen, ersetzen und exportieren",
-      "intro": "Partituren in der Ablage, ihre PDF-Versionen und exportierte Dateien werden getrennt verwaltet.",
-      "upload": {
-        "title": "Hochladen und ersetzen",
-        "paragraph1": "Mit Upload-Berechtigung kannst du PDFs hinzufügen. Die Liste zeigt die Dateinamen. Zum Umbenennen oder Ersetzen eines PDFs öffnest du das Menü der Partitur und prüfst, ob du dazu berechtigt bist.",
-        "paragraph2": "Beim Ersetzen des PDFs bleiben die Partitur und die ursprünglichen Seiten und Positionen der Notizen erhalten. Prüfe die Vorschau und passe Notizen bei Layoutänderungen manuell an. Das alte PDF bleibt 30 Tage im Papierkorb und kann als separate Partitur wiederhergestellt werden. Offline-Kopien müssen separat aktualisiert werden."
-      },
-      "export": {
-        "title": "PDF mit Notizen exportieren",
-        "paragraph1": "Wähle beim Export in der Liste oder im Lesemodus die gewünschten Notizebenen aus. Das Ergebnis ist ein eigenes PDF mit der Partitur und den Notizen, die du sehen darfst. Deine Darstellungsoptionen und Offline-Kopien bleiben unverändert.",
-        "paragraph2": "Ein Export enthält den Inhalt zum Zeitpunkt des Exports. Spätere Änderungen werden nicht übernommen. Prüfe vor dem Weitergeben, ob sich enthaltene persönliche Notizen dafür eignen."
-      },
-      "trash": {
-        "title": "Papierkorb und endgültiges Löschen",
-        "paragraph1": "Berechtigte Mitglieder können Partituren in den Papierkorb verschieben und 30 Tage lang wiederherstellen. Ersetzte PDFs werden als separate Partitur wiederhergestellt, ohne das aktuelle PDF zu überschreiben oder Notizen oder Anhänge zu übernehmen. Inhalte im Papierkorb und noch nicht bestätigte PDFs belegen Speicher.",
-        "paragraph2": "Der Eigentümer kann Dateien aus dem Papierkorb oder die gesamte Ablage vorzeitig endgültig löschen. Die Inhalte sind danach nicht zugänglich und nicht wiederherstellbar. Beim Löschen einer Partitur oder Ablage werden zugehörige Notizen ebenfalls gelöscht."
-      }
+    "practice": {
+      "title": "Eine Stimme hören und einen Abschnitt üben",
+      "alt": "Öffne die Übungspartituren unten rechts im PDF, wähle eine Version und verwende Wiedergabe und Einstellungen in der unteren Leiste.",
+      "open": "Öffne das PDF, tippe in die Mitte und dann unten rechts auf „{scores}“. Der Eintrag erscheint, wenn MusicXML verfügbar ist.",
+      "choose": "Wähle eine Version. Prüfe automatisch erzeugte Fassungen anhand des Original-PDFs.",
+      "play": "Tippe auf „{play}“. Unter „{settings}“ in der unteren Leiste kannst du die Stimmen einzeln regeln oder „{loop}“ einschalten und beide Endpunkte verschieben.",
+      "offline": "Speichere für die Offline-Übung zuerst das PDF und öffne jede benötigte Übungspartitur online. Prüfe unter „{settings}“, ob „{ready}“ angezeigt wird."
     },
     "members": {
-      "title": "Ablagen erstellen, Mitglieder einladen und verwalten",
-      "intro": "Mitglieder erhalten die benötigten Berechtigungen. Der Eigentümer verwaltet die Ablage und delegiert Berechtigungen.",
-      "create": {
-        "title": "Erstellen und einladen",
-        "paragraph1": "Wähle den Namen der aktuellen Ablage und unten „Ablage erstellen“ oder öffne die Ablagenauswahl. Du kannst eine kostenlose Testablage mit bis zu {scores, number} Partituren, {storageMb, number} MB Speicher für Partituren und Anhänge und {members, number} Mitgliedern einschließlich des Eigentümers besitzen. Sie hat kein festes Ablaufdatum.",
-        "paragraph2": "Teile den Einladungslink oder die Einladungskarte über die Ablage. Gib den Einladungscode nur an Personen weiter, die Zugriff benötigen. Ein erneuerter Code macht den alten ungültig. Den Anzeigenamen legst du für jede Ablage separat in deinem Profil fest."
-      },
-      "permissions": {
-        "title": "Die richtige berechtigte Person finden",
-        "paragraph1": "Öffne über das Zahnrad in der Ablage „Einstellungen → Mitglieder und Berechtigungen“. Die Liste lässt sich nach Mitglied oder Berechtigung anzeigen. Berechtigte Personen können die Aktion ausführen. Wer Berechtigungen vergeben darf, kann sie für reguläre Mitglieder ändern.",
-        "paragraph2": "Dateien hochladen, ändern oder löschen, Mitglieder verwalten und gemeinsame Ebenen bearbeiten sind getrennte Berechtigungen. Der Eigentümer kann die Rechteverwaltung für reguläre Mitglieder in einem bestimmten Umfang delegieren. Nicht geteilte persönliche Ebenen bleiben auch für den Eigentümer privat."
-      },
-      "retention": {
-        "title": "Aufbewahrung inaktiver Ablagen",
-        "paragraph1": "Kostenlose Testablagen können entfernt werden, wenn länger als 30 Tage kein Mitglied online darauf zugreift. Wir benachrichtigen den Eigentümer mindestens 14 Tage im Voraus per E-Mail. Greift während der Frist ein Mitglied online auf die Ablage zu, wird die Entfernung storniert.",
-        "paragraph2": "Nach 30 Tagen wird die Ablage nicht sofort gelöscht. Die E-Mail erklärt, wie du sie behalten kannst. Das Offline-Öffnen einer Kopie zählt nicht als Online-Zugriff."
-      }
+      "title": "Einem Laufwerk beitreten und Rechte anfragen",
+      "permissions": "Für Uploads, Änderungen, Wiederherstellung und gemeinsame Ebenen gibt es separate Rechte. Unter „{settings} → {members}“ siehst du, wer handeln oder Rechte vergeben kann.",
+      "create": "Erstelle ein Laufwerk über das Auswahlmenü oben. Wer Einladungsrechte hat, kann anschließend einladen. Pro Person gibt es ein kostenloses Testlaufwerk mit {scores, number} aktuellen Partituren, {storageMb, number} MB und {members, number} Mitgliedern.",
+      "guest": "Gäste können freigegebene Inhalte lesen. Melde dich an und tritt dem Laufwerk bei, um persönliche Notizen geräteübergreifend zu synchronisieren. Gastnotizen im Demo-Laufwerk bleiben im Browser und werden bei der Anmeldung nicht übertragen.",
+      "retention": "Regeln zur Datenspeicherung lesen"
+    },
+    "sharing": {
+      "title": "Eine persönliche Ebene teilen oder wiederherstellen",
+      "share": "Aktiviere die Freigabe unter „{layers} → {manage}“. Andere Mitglieder können die Ebene unter „{shared}“ zum Lesen auswählen. Nur du kannst sie bearbeiten.",
+      "restore": "Unter „{manage} → {deleted}“ kannst du die Ebene 30 Tage lang wiederherstellen. Schalte die Freigabe bei Bedarf erneut ein."
+    },
+    "files": {
+      "title": "Noten ersetzen, exportieren oder wiederherstellen",
+      "replace": "Prüfe nach dem Ersetzen eines PDFs im Dateimenü die Notizen. Sie behalten Seitenzahl und Position. Beim Export entsteht eine separate PDF-Datei mit den ausgewählten Ebenen zum Zeitpunkt des Exports.",
+      "restore": "Berechtigte Mitglieder können Noten innerhalb von 30 Tagen aus „{trash}“ wiederherstellen. Ersetzte PDFs werden als separate Partituren wiederhergestellt. Was der Besitzer endgültig löscht, lässt sich nicht wiederherstellen."
     },
     "account": {
-      "title": "Verlassen, Gerät wechseln und Konto löschen",
-      "intro": "Zurück zur Liste, eine Ablage verlassen und sich abmelden haben unterschiedliche Folgen.",
-      "sync": {
-        "title": "Vor dem Gerätewechsel synchronisieren",
-        "paragraph1": "Prüfe auf dem bisherigen Gerät, ob alles synchronisiert ist. Melde dich dann auf dem neuen Gerät mit demselben Konto an. Ausstehende Entwürfe bleiben auf dem alten Gerät. Bereite Offline-Kopien auf dem neuen Gerät erneut vor."
-      },
-      "leave": {
-        "title": "Entscheiden, wie du die Ablage verlässt",
-        "paragraph1": "Über die Liste wechselst du nur die Ansicht. Beim Verlassen einer Ablage wird dein Online-Zugriff mit der Synchronisierung sofort entzogen. In regulären Ablagen bleiben persönliche Ebenen 30 Tage erhalten. In dieser Zeit kann eine berechtigte Person deine Mitgliedschaft wiederherstellen.",
-        "paragraph2": "Beim Abmelden werden persönliche Ebenen, Bearbeitungsrechte und Einstellungen aus diesem Browser entfernt. Heruntergeladene gemeinsame Inhalte können bleiben. Prüfe Hinweise auf ausstehende Änderungen oder Konflikte. „Verwerfen und abmelden“ entfernt diese lokalen Inhalte endgültig."
-      },
-      "delete": {
-        "title": "Konto löschen",
-        "paragraph1": "Bestätige unter „Mein Profil → Konto → Konto löschen“ deine ursprüngliche Anmeldemethode und die Löschung. Übertrage zuerst die Eigentümerschaft, wenn du eine Ablage besitzt. Dein Zugriff endet sofort. Identität und persönliche Ebenen können binnen 30 Tagen nach erneuter Prüfung mit der ursprünglichen Anmeldemethode und ausdrücklicher Bestätigung wiederhergestellt werden.",
-        "paragraph2": "Nach Ablauf der Frist lassen sich gelöschte Daten nicht wiederherstellen. Gemeinsame Notizen behalten deinen letzten Anzeigenamen in der Ablage. Die Löschung deines Kontos löscht die Ablage nicht und ruft keine exportierten Dateien zurück."
-      }
+      "title": "Gerät wechseln, austreten oder Konto wiederherstellen",
+      "devices": "Prüfe die Synchronisierung auf dem alten Gerät und melde dich auf dem neuen mit demselben Konto an. Erstelle die Offline-Kopien erneut.",
+      "leave": "Beim Austritt entfallen die Online-Rechte der Mitgliedschaft. In regulären Laufwerken bleiben persönliche Ebenen 30 Tage erhalten. Berechtigte Personen können die Mitgliedschaft wiederherstellen. Kläre ausstehende Notizen und Konflikte vor dem Abmelden. Verworfene Änderungen lassen sich nicht zurückholen.",
+      "delete": "Gehe zu „Ich → Konto → Konto löschen“. Laufwerksbesitzer müssen vorher das Eigentum übertragen. Bestätige innerhalb von 30 Tagen mit der ursprünglichen Anmeldemethode die Wiederherstellung."
     },
     "questions": {
-      "title": "Probleme lösen",
-      "intro": "Prüfe zuerst die Ablage, dein Konto und die Internetverbindung.",
-      "finding": {
-        "title": "Partitur fehlt oder lässt sich nicht bearbeiten",
-        "paragraph1": "Prüfe Ablage und Dateiname, aktualisiere online das Verzeichnis oder frage ein Mitglied mit Upload-Berechtigung. Ohne Verbindung kannst du nur vorbereitete Offline-Kopien öffnen.",
-        "paragraph2": "Tippe auf den Stift, wähle die passende Ebene und prüfe dein Bearbeitungsrecht. Stelle Partituren zuerst aus dem Papierkorb wieder her. Unter „Mitglieder und Berechtigungen“ siehst du, wer Rechte vergeben kann."
-      },
-      "sync": {
-        "title": "Fehler oder Konflikt beim Synchronisieren",
-        "paragraph1": "Wiederhole die Synchronisierung, wenn die Verbindung zurück ist. Wenn sie weiterhin fehlschlägt, beschreibe das Problem und sende Diagnosedaten über „Problem melden“. Bei fehlender Berechtigung wende dich an jemanden, der sie vergeben kann, und behalte die Entwürfe auf dem ursprünglichen Gerät.",
-        "paragraph2": "Ein Konflikt bedeutet, dass dieselbe Notiz in der Cloud geändert wurde. Vergleiche die lokale Version mit der Cloud-Version. Behalte benötigte Änderungen und die Websitedaten."
-      },
-      "offline": {
-        "title": "Offline-Kopie noch nicht bereit oder Darstellungsproblem",
-        "paragraph1": "Speichere oder prüfe die Kopie unter „Mehr → Offline verwenden“ erneut. Die ältere Kopie kann bis zum abgeschlossenen Download der neueren Version verfügbar bleiben. Nutze bei Darstellungsfehlern die angebotene Wiederholungs- oder Wiederherstellungsfunktion, damit ausstehende Notizen erhalten bleiben.",
-        "paragraph2": "Wenn das Problem bestehen bleibt, sende eine Beschreibung, Schritte zum Nachstellen und Diagnosedaten über „Problem melden“. Gib keine Passwörter, Bestätigungscodes, Einladungscodes oder privaten Partiturinhalte an."
-      }
-    },
-    "updated": "Zuletzt aktualisiert am <date>2026-10-21</date>",
-    "contentsLabel": "Inhaltsverzeichnis des Handbuchs",
-    "lead": "Bereite Partituren und Notizen für die Probe vor. Beginne beim ersten Mal mit dem ersten Kapitel. Über das Inhaltsverzeichnis findest du schnell Antworten.",
-    "contents": "Inhaltsverzeichnis",
-    "back": "Zurück zum Inhaltsverzeichnis",
-    "feedbackHint": "Bei Problemen kannst du dem Same-Page-Team eine Beschreibung und Diagnosedaten zur Untersuchung senden.",
-    "sendFeedback": "Problem melden"
+      "title": "Synchronisierungsprobleme oder wenig Speicherplatz",
+      "sync": "Verbinde dich erneut und versuche es unter „{more} → {sync}“ noch einmal. Vergleiche bei Konflikten die lokalen Notizen mit denen in der Cloud, bevor du eine Version auswählst.",
+      "storage": "Entferne heruntergeladene Noten unter „{storage}“. Wenn du die Browserdaten der Website löschst, können offene Entwürfe und lokale Demo-Notizen verloren gehen."
+    }
   },
   "privacy": {
     "updated": "Zuletzt aktualisiert am 2026-12-06",

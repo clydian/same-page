@@ -317,204 +317,69 @@
     "reload": "Recarregar página"
   },
   "help": {
-    "start": {
-      "title": "Primeiros passos para preparar um ensaio",
-      "intro": "Experimente o processo desde buscar a partitura até abri-la sem conexão. Depois, consulte os recursos de que precisar.",
-      "walkthrough": {
-        "title": "Experimente do início ao fim",
-        "step1": "Entre com e-mail ou Google e participe de um drive com o convite recebido. Selecione o nome do drive para trocar, participar de outro ou criar um novo. Também é possível criar no seletor de drives. Escolha um nome de exibição que os outros membros reconheçam.",
-        "step2": "No drive, procure e abra a partitura pelo nome do arquivo. Se ela não estiver lá, peça a um membro com permissão para enviar o PDF.",
-        "step3": "Toque no centro da partitura para mostrar as ferramentas. Abra «Camadas de anotações» e selecione as camadas compartilhadas e pessoais de que precisa para o ensaio.",
-        "step4": "Toque no lápis para editar, selecione «Minhas anotações», faça uma marca e toque no ícone de confirmação para concluir.",
-        "step5": "Confira o status em «Mais → Salvar e sincronizar anotações». Se houver pendências ou falhas, conecte-se e siga as instruções para sincronizar.",
-        "step6": "Em «Mais → Uso offline», salve uma cópia e aguarde a confirmação de que ela está pronta. Antes do ensaio, abra a partitura sem conexão e confira se a partitura e as anotações aparecem."
-      },
-      "try": {
-        "title": "Experimente antes de participar",
-        "paragraph1": "Como visitante, você pode ler as partituras e anotações compartilhadas autorizadas. Para guardar e sincronizar anotações pessoais, entre e participe do drive. Apenas o drive público de exemplo permite escrever neste navegador. Essas anotações ficam no dispositivo, não são enviadas, não alteram conteúdo compartilhado e não são transferidas para as anotações pessoais ao entrar."
-      }
-    },
+    "lead": "Escolha uma tarefa e siga os passos, da busca por uma partitura ao ensaio offline.",
+    "contents": "Índice do manual",
+    "more": "Permissões, contas e solução de problemas",
     "read": {
-      "title": "Encontre partituras e ajuste a leitura",
-      "intro": "Use o modo de leitura para ver a partitura e o modo de edição para alterar as anotações da página atual.",
-      "navigation": {
-        "title": "Buscar partituras e virar páginas",
-        "paragraph1": "Busque pelo nome do arquivo no drive e selecione a partitura. Toque no centro para mostrar as ferramentas ou pressione Tab até «Mostrar ferramentas do leitor» e depois Enter ou Espaço. No modo de páginas, toque em uma lateral ou deslize na horizontal. Use a prévia para ir direto à página desejada.",
-        "paragraph2": "Em «Mais → Layout da página e zoom», escolha páginas ou rolagem contínua. Você pode aumentar ou reduzir o zoom, ajustar à página ou usar tela cheia em dispositivos compatíveis."
-      },
-      "layers": {
-        "title": "Escolher camadas de anotações",
-        "paragraph1": "Em «Camadas de anotações», selecione o que deseja ver. As camadas pessoais são privadas por padrão. As compartilhadas são visíveis para quem tem acesso e só podem ser editadas com permissão.",
-        "paragraph2": "Configure a exibição padrão do drive para todas as partituras. Os ajustes de uma partitura têm prioridade. «Usar padrões do drive» restaura a exibição e as cores padrão das camadas compartilhadas.",
-        "paragraph3": "A cor ao lado de uma camada compartilhada muda sua visualização. A cor das anotações pessoais é definida com a ferramenta de edição."
-      }
-    },
-    "practice": {
-      "title": "Ouça as vozes e pratique trechos",
-      "intro": "A partitura de prática é reformatada e reproduzida a partir de MusicXML. Use o PDF original para conferir.",
-      "open": {
-        "title": "Abrir a partitura de prática",
-        "step1": "Abra a partitura, toque no centro e selecione «Partitura de prática» no canto inferior direito. Escolha uma versão. A opção aparece se houver MusicXML disponível.",
-        "step2": "«Gerada automaticamente · Beta» pode conter erros de reconhecimento. Compare com o PDF. As versões enviadas mantêm o nome do arquivo e também podem ser abertas nos anexos da biblioteca."
-      },
-      "repetition": {
-        "title": "Ouvir vozes e repetir um trecho",
-        "paragraph1": "Inicie a reprodução e altere o andamento na barra inferior. Em «Ajustes de prática», selecione vozes, ajuste o volume, silencie ou isole vozes e repita trechos. A repetição começa no intervalo atual. Ao arrastar A ou B, a reprodução pausa, o compasso aparece e o painel se torna transparente. Ao soltar, o intervalo é atualizado e o estado anterior volta. Ajuste cada ponto por compasso, se necessário. Durante a repetição, a navegação na barra e na partitura fica limitada ao intervalo. Desative a opção para encerrar.",
-        "paragraph2": "O áudio sintetizado vem do MusicXML selecionado e pode diferir do original. A letra não é cantada. Os anexos da biblioteca reproduzem gravações enviadas. Use «Ouvir com a partitura» para abrir o PDF original."
-      },
-      "views": {
-        "title": "Alterar a visualização e encerrar a prática",
-        "paragraph1": "A prática começa na partitura reformatada. Alterne entre «PDF original», «Partitura reformatada» e «Comparar» no menu superior. O estado da reprodução permanece. A partitura reformatada pode acompanhar a reprodução e voltar a acompanhá-la após a navegação. No PDF, as páginas são viradas manualmente e não há sincronização com a partitura reformatada.",
-        "paragraph2": "A barra inferior pode ser recolhida sem interromper a reprodução, a pausa ou o acesso aos ajustes. Para parar, selecione «Encerrar prática» no topo. Sair da partitura também interrompe a reprodução. Ao voltar, a prática começa do início."
-      },
-      "offline": {
-        "title": "Prepare a prática offline",
-        "step1": "Primeiro, salve a partitura principal para uso offline. Com conexão, abra todas as versões de prática que vai usar.",
-        "step2": "Nos ajustes, aguarde a confirmação de reprodução offline. Se ainda não estiver pronta, tente preparar novamente. A disponibilidade da partitura principal não garante a da versão de prática.",
-        "step3": "Antes do ensaio, abra a partitura principal sem conexão e teste a reprodução da versão de prática. Repita a preparação se trocar de dispositivo ou navegador. Os anexos de áudio exigem conexão."
-      }
+      "title": "Encontrar e abrir uma partitura",
+      "alt": "O nome do drive e a busca ficam acima da lista. Depois de abrir a partitura, toque no centro da página.",
+      "drive": "Abra o link do convite e siga as instruções para entrar. Para trocar de drive, toque no nome dele no topo.",
+      "search": "Digite parte do nome do arquivo em “{search}” e abra a partitura nos resultados.",
+      "reveal": "Toque no centro da partitura para mostrar as ferramentas. Com o teclado, focalize “{tools}” e pressione Enter ou Espaço.",
+      "layout": "Toque nas bordas ou deslize para os lados para virar a página. Para rolar na vertical, altere o layout em “{more} → {layout}”."
     },
     "notes": {
-      "title": "Escrever e editar anotações",
-      "intro": "Confira qual camada está ativa antes de escrever.",
-      "edit": {
-        "title": "Começar e concluir a edição",
-        "step1": "Toque no lápis e selecione sua camada pessoal ou uma compartilhada com permissão de edição. Só a camada ativa pode ser alterada. As demais ficam esmaecidas como referência.",
-        "step2": "Use um dedo ou uma caneta para a ferramenta ativa e dois dedos para mover ou ampliar. No modo de páginas, deslize com dois dedos para virar a página. Na rolagem contínua, é possível editar as páginas visíveis. Cada traço pertence à página onde começou.",
-        "step3": "Toque no ícone de confirmação para concluir. Volte à seleção de camadas do modo de leitura e continue virando as páginas."
-      },
-      "tools": {
-        "title": "Escolher a ferramenta certa",
-        "paragraph1": "Use o lápis para escrever à mão, o marcador para destacar, o texto para explicações e as formas para marcar áreas. As opções de cor, espessura e tamanho dependem da ferramenta.",
-        "paragraph2": "Use a ferramenta de seleção para alterar um estilo compatível ou excluir uma anotação existente. Use os controles próprios para desfazer e refazer. Novos padrões de ferramentas valem para anotações futuras.",
-        "paragraph3": "Novos drives incluem as camadas Ensemble, Soprano, Alto, Tenor e Bass. Membros com permissão de edição podem alterar as anotações da camada compartilhada. Confira a camada antes de escrever um lembrete pessoal."
-      },
-      "sync": {
-        "title": "Salvamento local e sincronização",
-        "paragraph1": "As anotações são salvas primeiro neste dispositivo. Elas sincronizam quando há conexão e permissões válidas. Em «Mais → Salvar e sincronizar anotações», confira pendências, falhas e conflitos.",
-        "paragraph2": "O status na nuvem é atualizado ao abrir a partitura, enviar alterações ou sincronizar manualmente. Durante a leitura, sincronize para conferir novas alterações. Ao se reconectar, o envio dos rascunhos pendentes é retomado."
-      }
-    },
-    "sharing": {
-      "title": "Gerenciar e compartilhar anotações pessoais",
-      "intro": "Só você pode editar suas camadas pessoais. Os outros membros podem ler as camadas que você compartilhar.",
-      "newLayer": {
-        "title": "Separar anotações por finalidade",
-        "paragraph1": "Na seção pessoal de «Camadas de anotações», crie camadas para ensaios, apresentações ou outros fins. Use «Gerenciar camadas pessoais» para organizar as existentes. O nome identifica a camada e não altera a autoria ou o acesso."
-      },
-      "share": {
-        "title": "Compartilhar e ver camadas compartilhadas",
-        "paragraph1": "Ative «Compartilhar» em uma camada pessoal para que membros deste drive possam ler o conteúdo atual e as alterações sincronizadas. Desative a opção para parar de compartilhar.",
-        "paragraph2": "Os outros membros podem exibir a camada em «Camadas de anotações → Compartilhadas por membros» nessa partitura. A camada não aparece automaticamente nem vira padrão do drive.",
-        "paragraph3": "Parar de compartilhar, sair do drive ou excluir a conta encerra o compartilhamento. Dispositivos offline precisam se conectar e sincronizar para perder o acesso. Arquivos exportados não podem ser recolhidos remotamente."
-      },
-      "restore": {
-        "title": "Excluir e restaurar camadas pessoais",
-        "paragraph1": "Excluir uma camada pessoal encerra o compartilhamento. Você pode restaurá-la por 30 dias em «Gerenciar camadas pessoais → Camadas excluídas». Compartilhe novamente se quiser. Resolva primeiro as alterações pendentes de sincronização."
-      }
+      "title": "Escrever uma anotação",
+      "alt": "O lápis fica no canto superior direito. Ao editar, escolha uma camada pessoal na barra inferior e conclua no canto superior direito.",
+      "edit": "Toque no centro da partitura para mostrar as ferramentas e depois no lápis no canto superior direito.",
+      "mark": "Toque no nome da camada atual na parte inferior, escolha “{layer}” e faça uma marca na partitura.",
+      "finish": "Toque em “{done}” no canto superior direito. Para verificar o envio, consulte “{more} → {sync}”.",
+      "visibility": "Escolha as camadas visíveis em “{layers}”. As camadas pessoais são privadas por padrão. Para alterar camadas compartilhadas, é preciso ter permissão de edição."
     },
     "offline": {
-      "title": "Preparar ensaios offline e instalar o Same Page",
-      "intro": "Instalar o aplicativo, salvar uma cópia offline e exportar um PDF são ações diferentes.",
-      "prepare": {
-        "title": "Preparar partituras neste dispositivo",
-        "step1": "Com conexão, abra a partitura e selecione «Mais → Uso offline → Salvar para uso offline». Se houver uma nova versão, atualize a cópia.",
-        "step2": "Aguarde o download e a verificação da cópia. «Disponível offline» indica que ela está pronta. Se aparecer «Versão anterior disponível offline», a nova versão ainda não está pronta.",
-        "step3": "Confira cada partitura do ensaio abrindo-a sem conexão. Se mudar de dispositivo ou navegador, prepare a cópia novamente."
-      },
-      "install": {
-        "title": "Instalar na tela inicial",
-        "paragraph1": "Selecione «Adicionar à tela inicial» na preparação do ensaio ou na lista de drives. Siga as instruções do navegador. Depois de instalar, ainda é necessário salvar as cópias de partituras separadamente.",
-        "paragraph2": "Se abrir o Same Page no WeChat, você verá a orientação para abrir um navegador externo. As opções de instalação dependem do dispositivo e do navegador. Você também pode usar o Same Page no navegador."
-      },
-      "storage": {
-        "title": "Liberar espaço no dispositivo",
-        "paragraph1": "Use «Armazenamento local» no drive para ver e remover partituras baixadas. Isso libera apenas espaço local e mantém partituras na nuvem, rascunhos, alterações pendentes e conflitos. Baixe novamente as cópias para abri-las offline.",
-        "paragraph2": "Evite limpar os dados do site no navegador. Rascunhos não sincronizados ou anotações da unidade de exemplo podem ser perdidos."
-      }
+      "title": "Preparar um ensaio offline",
+      "alt": "Salve uma cópia offline pelo menu no canto superior direito. Desconecte-se e reabra a partitura para verificá-la.",
+      "open": "Abra a partitura com conexão, toque no centro e acesse “{more} → {offline}”.",
+      "save": "Toque em “{save}”. Se houver uma versão nova, toque em “{update}”.",
+      "check": "Aguarde “{ready}”, desconecte-se e reabra a partitura para conferir as páginas e as anotações.",
+      "install": "Depois de adicionar o app à tela inicial, prepare as partituras necessárias em cada dispositivo."
     },
-    "files": {
-      "title": "Enviar, substituir e exportar partituras",
-      "intro": "As partituras do drive, as versões em PDF e os arquivos exportados são gerenciados separadamente.",
-      "upload": {
-        "title": "Enviar e substituir",
-        "paragraph1": "Membros com permissão de envio podem adicionar PDFs. A lista mostra nomes de arquivo. Para renomear ou substituir um PDF, use o menu da partitura e confira se tem a permissão correspondente.",
-        "paragraph2": "Substituir o PDF mantém a partitura e as anotações nas páginas e posições originais. Confira a prévia e ajuste as anotações se o layout mudar. O PDF anterior fica 30 dias na lixeira e pode ser restaurado como partitura separada. Atualize as cópias offline separadamente."
-      },
-      "export": {
-        "title": "Exportar PDF com anotações",
-        "paragraph1": "Na lista ou no leitor, escolha as camadas a incluir e crie um PDF com a partitura e as anotações a que você tem acesso. Isso mantém suas preferências de exibição e não prepara uma cópia offline.",
-        "paragraph2": "O PDF exportado representa o conteúdo daquele momento. Antes de enviar, confira se as anotações pessoais incluídas podem ser compartilhadas."
-      },
-      "trash": {
-        "title": "Lixeira e exclusão permanente",
-        "paragraph1": "Membros autorizados podem enviar partituras para a lixeira e restaurá-las por 30 dias. Um PDF substituído volta como partitura independente, sem sobrescrever o atual nem copiar anotações ou anexos. Itens da lixeira e PDFs pendentes de confirmação ainda ocupam espaço.",
-        "paragraph2": "O proprietário pode excluir permanentemente partituras ou PDFs da lixeira, ou todo o drive. O conteúdo deixa de estar disponível e não pode ser restaurado. Ao excluir uma partitura ou um drive, as anotações correspondentes também são excluídas."
-      }
+    "practice": {
+      "title": "Ouvir um naipe e praticar um trecho",
+      "alt": "Abra as partituras de prática no canto inferior direito do PDF, escolha uma versão e use a reprodução e as configurações na barra inferior.",
+      "open": "Abra o PDF, toque no centro e depois em “{scores}” no canto inferior direito. O botão aparece quando há MusicXML.",
+      "choose": "Escolha uma versão. Compare as versões geradas automaticamente com o PDF original para conferir possíveis erros.",
+      "play": "Toque em “{play}”. Em “{settings}”, na barra inferior, ajuste o volume dos naipes ou ative “{loop}” e arraste os dois pontos.",
+      "offline": "Para praticar offline, salve o PDF e abra cada partitura de prática com conexão. Verifique se “{settings}” exibe “{ready}”."
     },
     "members": {
-      "title": "Criar drives, convidar e gerenciar membros",
-      "intro": "Os membros recebem as permissões necessárias. O proprietário gerencia a titularidade e a delegação de permissões.",
-      "create": {
-        "title": "Criar e convidar",
-        "paragraph1": "Selecione o nome do drive e escolha «Criar um drive» ou use a página de seleção. Você pode ser proprietário de um drive de teste gratuito com {scores, number} partituras, {storageMb, number} MB para partituras e anexos e {members, number} membros contando o proprietário. Não há data fixa de expiração.",
-        "paragraph2": "Compartilhe o link ou cartão de convite a partir do drive. Entregue o código só a quem precisa de acesso. Ao trocá-lo, o anterior perde a validade. Defina separadamente o nome de exibição em cada drive a partir do perfil."
-      },
-      "permissions": {
-        "title": "Encontrar alguém com permissão",
-        "paragraph1": "Abra a engrenagem do drive e vá a «Configurações → Membros e permissões». Consulte por membro ou permissão. Pessoas autorizadas podem executar a ação. Quem pode conceder permissões gerencia o acesso de membros comuns.",
-        "paragraph2": "Enviar, alterar ou excluir arquivos, gerenciar membros e editar camadas são permissões distintas. O proprietário pode delegar permissões para membros comuns dentro de um escopo definido. A propriedade não permite ver camadas pessoais não compartilhadas."
-      },
-      "retention": {
-        "title": "Retenção de drives inativos",
-        "paragraph1": "Drives de teste sem acesso online de nenhum membro por mais de 30 dias seguidos podem ser removidos. Avisaremos o proprietário por e-mail com pelo menos 14 dias de antecedência. Se algum membro acessar online durante o aviso, a remoção será cancelada.",
-        "paragraph2": "A remoção não é imediata após 30 dias. O e-mail explica como manter o drive. Abrir uma cópia offline não conta como acesso online."
-      }
+      "title": "Entrar em um drive e pedir permissões",
+      "permissions": "O envio, a alteração e a restauração de partituras e a edição de camadas compartilhadas têm permissões separadas. Em “{settings} → {members}”, veja quem pode agir ou conceder permissões.",
+      "create": "Crie um drive no seletor no topo. Quem tem permissão pode enviar convites. Cada pessoa pode ter um drive de avaliação gratuito com {scores, number} partituras atuais, {storageMb, number} MB e {members, number} integrantes.",
+      "guest": "Visitantes podem ler o conteúdo ao qual têm acesso. Faça login e entre no drive para sincronizar anotações pessoais entre dispositivos. As anotações de visitante no drive de demonstração ficam no navegador e não passam para sua camada pessoal após o login.",
+      "retention": "Consultar as regras de retenção de dados"
+    },
+    "sharing": {
+      "title": "Compartilhar ou restaurar uma camada pessoal",
+      "share": "Ative o compartilhamento em “{layers} → {manage}”. Outros integrantes podem escolher a camada em “{shared}” para ler. Só você pode editá-la.",
+      "restore": "Restaure a camada em até 30 dias em “{manage} → {deleted}”. Ative o compartilhamento novamente se quiser compartilhá-la."
+    },
+    "files": {
+      "title": "Substituir, exportar ou restaurar partituras",
+      "replace": "Após substituir um PDF pelo menu do arquivo, confira se as anotações continuam alinhadas. Elas mantêm a página e a posição. Exportar as camadas escolhidas gera outro PDF com as anotações daquele momento.",
+      "restore": "Integrantes autorizados podem restaurar partituras pela “{trash}” em até 30 dias. PDFs substituídos são restaurados como partituras separadas. Itens excluídos em definitivo pelo proprietário não podem ser restaurados."
     },
     "account": {
-      "title": "Sair, trocar de dispositivo e excluir a conta",
-      "intro": "Voltar à lista, sair de um drive e encerrar a sessão têm efeitos diferentes.",
-      "sync": {
-        "title": "Sincronizar antes de trocar de dispositivo",
-        "paragraph1": "Confira a sincronização no dispositivo original antes de entrar com a mesma conta no novo. Os rascunhos pendentes permanecem no dispositivo original. Prepare novamente as cópias offline."
-      },
-      "leave": {
-        "title": "Escolher como sair",
-        "paragraph1": "Voltar à lista só muda de página. Sair de um drive revoga o acesso e a sincronização da associação. Em drives comuns, as camadas pessoais são mantidas por 30 dias e alguém com permissão pode restaurar sua associação.",
-        "paragraph2": "Sair da conta remove do navegador camadas pessoais, permissões de edição e preferências. O conteúdo compartilhado baixado pode permanecer. Se houver alterações ou conflitos, confira o aviso. «Descartar e sair» apaga permanentemente essas alterações locais."
-      },
-      "delete": {
-        "title": "Excluir a conta",
-        "paragraph1": "Em «Meu perfil → Conta → Excluir conta», verifique seu método de login original e confirme. Transfira a propriedade primeiro se você tiver um drive. A exclusão interrompe o acesso e inicia um prazo de 30 dias para restaurar a identidade e as camadas pessoais verificando o método original e confirmando a recuperação.",
-        "paragraph2": "Após o prazo, dados excluídos não podem ser restaurados. Anotações compartilhadas mantêm o último nome de exibição no drive. Excluir a conta não apaga todo o drive nem recolhe arquivos exportados."
-      }
+      "title": "Trocar de dispositivo, sair ou recuperar uma conta",
+      "devices": "Confira a sincronização no aparelho antigo e entre na mesma conta no novo. Prepare novamente as cópias offline.",
+      "leave": "Ao sair do drive, você perde o acesso online da sua associação. Em drives comuns, as camadas pessoais ficam guardadas por 30 dias e alguém autorizado pode restaurar a associação. Resolva anotações e conflitos pendentes antes de sair da conta. Alterações descartadas não podem ser recuperadas.",
+      "delete": "Acesse “Eu → Conta → Excluir conta”. Proprietários devem transferir o drive antes. Em até 30 dias, use o método de login original para verificar sua identidade e confirmar a recuperação."
     },
     "questions": {
-      "title": "Resolver problemas",
-      "intro": "Confira o drive atual, sua sessão e a conexão antes de buscar a causa.",
-      "finding": {
-        "title": "Não encontro a partitura ou não consigo editar",
-        "paragraph1": "Confira o drive e o nome do arquivo. Conecte-se e atualize a lista ou pergunte a um membro com permissão de envio. Sem conexão, só é possível abrir cópias já preparadas.",
-        "paragraph2": "Toque no lápis, selecione a camada certa e confira sua permissão. Restaure primeiro as partituras da lixeira. Em «Membros e permissões», encontre quem pode conceder o acesso."
-      },
-      "sync": {
-        "title": "Falha ou conflito de sincronização",
-        "paragraph1": "Tente novamente quando a conexão voltar. Se continuar falhando, envie a descrição e o diagnóstico em «Informar um problema». Se faltarem permissões, fale com quem pode concedê-las e mantenha os rascunhos no dispositivo original.",
-        "paragraph2": "Um conflito indica que a mesma anotação mudou na nuvem. Compare a versão local com a da nuvem. Mantenha as alterações de que ainda precisa e os dados do site."
-      },
-      "offline": {
-        "title": "Cópia offline pendente ou problema de exibição",
-        "paragraph1": "Em «Mais → Uso offline», tente salvar ou verificar novamente. Uma cópia anterior pode continuar disponível até terminar o novo download. Use as opções de nova tentativa ou recuperação para evitar perder anotações não sincronizadas.",
-        "paragraph2": "Se o problema continuar, envie descrição, passos e dados de diagnóstico em «Informar um problema». Não inclua senhas, códigos de verificação ou convite, nem conteúdo privado de partituras."
-      }
-    },
-    "updated": "Última atualização: <date>2026-10-21</date>",
-    "contentsLabel": "Índice do guia",
-    "lead": "Prepare partituras e anotações para o ensaio. Se for a primeira vez, siga o primeiro capítulo. Use o índice para consultar dúvidas.",
-    "contents": "Índice",
-    "back": "Voltar ao índice",
-    "feedbackHint": "Se encontrar um problema, envie a descrição e os dados de diagnóstico para a equipe do Same Page investigar.",
-    "sendFeedback": "Informar um problema"
+      "title": "Falha de sincronização ou pouco espaço",
+      "sync": "Reconecte-se e tente novamente em “{more} → {sync}”. Em caso de conflito, compare as anotações locais com as da nuvem antes de decidir o que manter.",
+      "storage": "Use “{storage}” para limpar arquivos baixados. Apagar os dados do site no navegador pode remover rascunhos não sincronizados e anotações de demonstração locais."
+    }
   },
   "privacy": {
     "updated": "Última atualização: 2026-12-06",

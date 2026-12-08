@@ -317,204 +317,69 @@
     "reload": "Volver a cargar la página"
   },
   "help": {
-    "start": {
-      "title": "Primeros pasos para preparar un ensayo",
-      "intro": "Prueba el recorrido desde buscar la partitura hasta abrirla sin conexión. Luego consulta las funciones que necesites.",
-      "walkthrough": {
-        "title": "Prueba de principio a fin",
-        "step1": "Inicia sesión con correo o Google y únete a una unidad con la invitación que recibiste. Selecciona el nombre de la unidad para cambiar de unidad, unirte a otra o crear una. También puedes crearla desde el selector de unidades. Elige un nombre visible que los demás miembros reconozcan.",
-        "step2": "En la unidad, busca la partitura por nombre de archivo y ábrela. Si falta, pide a un miembro con permiso que suba el PDF.",
-        "step3": "Toca el centro de la partitura para mostrar las herramientas. Abre «Capas de anotaciones» y selecciona las capas compartidas y personales que necesites para el ensayo.",
-        "step4": "Toca el lápiz para editar, selecciona «Mis anotaciones», agrega una marca y toca la palomita para terminar.",
-        "step5": "Comprueba el estado en «Más → Guardado y sincronización». Si hay cambios pendientes o errores, conéctate y sigue las instrucciones para sincronizar.",
-        "step6": "En «Más → Uso sin conexión», guarda una copia y espera a que indique que está lista. Antes del ensayo, abre la partitura sin conexión y comprueba que puedes ver tanto la partitura como las anotaciones."
-      },
-      "try": {
-        "title": "Prueba antes de unirte",
-        "paragraph1": "Como invitado, puedes ver las partituras y anotaciones compartidas permitidas. Para guardar y sincronizar anotaciones personales, inicia sesión y únete a la unidad. Solo la unidad pública de ejemplo permite anotar en este navegador. Esas pruebas quedan en el dispositivo, no se suben ni modifican contenido compartido y no se convierten en anotaciones personales al iniciar sesión."
-      }
-    },
+    "lead": "Elige una tarea y sigue los pasos, desde buscar una partitura hasta ensayar sin conexión.",
+    "contents": "Índice del manual",
+    "more": "Permisos, cuentas y solución de problemas",
     "read": {
-      "title": "Encuentra partituras y ajusta la vista",
-      "intro": "Usa el modo de lectura para ver la partitura y el de edición para modificar las anotaciones de la página actual.",
-      "navigation": {
-        "title": "Buscar partituras y pasar páginas",
-        "paragraph1": "Busca por nombre de archivo en la unidad y selecciona la partitura. Toca el centro para mostrar las herramientas, o usa Tab hasta «Mostrar herramientas del lector» y pulsa Intro o Espacio. En el modo de páginas, toca un lado o desliza horizontalmente. Usa la vista previa para saltar a otra página.",
-        "paragraph2": "En «Más → Diseño de página y zoom», elige páginas o desplazamiento continuo. Puedes ajustar el zoom, adaptar a la página o usar pantalla completa si el dispositivo lo permite."
-      },
-      "layers": {
-        "title": "Elegir capas de anotaciones",
-        "paragraph1": "En «Capas de anotaciones», selecciona las capas que quieres ver. Las capas personales son privadas de forma predeterminada. Las compartidas son visibles para quienes tengan acceso, y editarlas requiere permiso.",
-        "paragraph2": "Configura la visualización predeterminada de la unidad para todas sus partituras. Una configuración específica tiene prioridad. «Usar los valores de la unidad» restablece la visualización y los colores de las capas compartidas.",
-        "paragraph3": "El color junto a cada capa compartida cambia tu vista. El color de las anotaciones personales se fija con la herramienta de edición."
-      }
-    },
-    "practice": {
-      "title": "Escucha las voces y practica por pasajes",
-      "intro": "La partitura de práctica se adapta y reproduce a partir de MusicXML. Consulta el PDF original para verificarla.",
-      "open": {
-        "title": "Abrir la partitura de práctica",
-        "step1": "Abre la partitura, toca el centro y selecciona «Partitura de práctica» en la esquina inferior derecha. Elige una versión. La opción aparece si hay un MusicXML disponible.",
-        "step2": "«Generada automáticamente · Beta» puede contener errores de reconocimiento. Compárala con el PDF. Las versiones subidas conservan el nombre del archivo y también se pueden abrir desde los archivos adjuntos de la biblioteca."
-      },
-      "repetition": {
-        "title": "Escuchar voces y repetir un pasaje",
-        "paragraph1": "Inicia la reproducción y cambia el tempo en la barra inferior. En «Ajustes de práctica», selecciona voces, ajusta el volumen, silencia o aísla voces y repite pasajes. La repetición empieza en el intervalo actual. Al arrastrar A o B, la reproducción se pausa, se muestra el compás y el panel se atenúa. Al soltar, se actualiza el intervalo y se restaura el estado anterior. Puedes ajustar cada extremo por compás. Mientras se repite, las búsquedas y los controles de compás quedan limitados al intervalo. Desactiva el interruptor para terminar.",
-        "paragraph2": "El audio sintetizado viene del MusicXML elegido y puede diferir del original. No canta la letra. Los adjuntos de la biblioteca reproducen grabaciones cargadas. Usa «Escuchar con la partitura» para abrir el PDF original."
-      },
-      "views": {
-        "title": "Cambiar la vista y terminar la práctica",
-        "paragraph1": "La práctica empieza en la partitura adaptada. Cambia entre «PDF original», «Partitura adaptada» y «Comparar» en el menú superior. El estado de reproducción se mantiene. La partitura adaptada puede seguir la reproducción y volver a seguirla después de navegar. El PDF requiere pasar páginas manualmente y no está sincronizado con la partitura adaptada.",
-        "paragraph2": "Puedes ocultar la barra inferior y seguir reproduciendo, pausando o abriendo los ajustes. Para detener la práctica, elige «Terminar práctica» en la parte superior. También se detiene al salir de la partitura. Al abrirla de nuevo, la práctica empieza desde el principio."
-      },
-      "offline": {
-        "title": "Prepara la práctica sin conexión",
-        "step1": "Primero guarda la partitura principal para usarla sin conexión. Conéctate y abre todas las versiones de práctica que vayas a necesitar.",
-        "step2": "En los ajustes, espera a que se confirme la reproducción sin conexión. Si todavía no está lista, reintenta la preparación. La disponibilidad de la partitura principal no asegura la de la versión de práctica.",
-        "step3": "Antes del ensayo, abre la partitura principal sin conexión y prueba a reproducir la versión de práctica. Repite la preparación si cambias de dispositivo o navegador. Los adjuntos de audio requieren conexión."
-      }
+      "title": "Buscar y abrir una partitura",
+      "alt": "El nombre de la unidad y el buscador están encima de la lista. Toca el centro de la partitura después de abrirla.",
+      "drive": "Abre el enlace de invitación y sigue las indicaciones para unirte. Para cambiar de unidad, toca su nombre arriba.",
+      "search": "Escribe parte del nombre del archivo en «{search}» y abre la partitura desde los resultados.",
+      "reveal": "Toca el centro para mostrar las herramientas. Con el teclado, enfoca «{tools}» y presiona Enter o la barra espaciadora.",
+      "layout": "Toca un borde o desliza hacia un lado para pasar de página. Cambia la vista en «{more} → {layout}» para desplazarte en vertical."
     },
     "notes": {
-      "title": "Escribir y editar anotaciones",
-      "intro": "Comprueba qué capa está activa antes de escribir.",
-      "edit": {
-        "title": "Empezar y terminar la edición",
-        "step1": "Toca el lápiz y selecciona tu capa personal o una capa compartida que puedas editar. Solo se modifica la capa activa. Las demás capas visibles quedan atenuadas como referencia.",
-        "step2": "Usa un dedo o un lápiz para la herramienta activa y dos dedos para mover o ampliar. En el modo de páginas, desliza con dos dedos para pasar de página. En desplazamiento continuo, puedes editar las páginas visibles. Cada trazo pertenece a la página donde empieza.",
-        "step3": "Toca la palomita para terminar. Vuelve a la selección de capas del modo de lectura y continúa pasando páginas."
-      },
-      "tools": {
-        "title": "Elegir la herramienta adecuada",
-        "paragraph1": "Usa el lápiz para escribir a mano, el resaltador para destacar, el texto para explicaciones y las figuras para delimitar zonas. Las opciones de color, grosor y tamaño dependen de la herramienta.",
-        "paragraph2": "Usa la herramienta de selección para editar un estilo compatible o eliminar una anotación existente. Deshaz o rehace los cambios con los controles correspondientes. Los estilos nuevos de las herramientas se aplican a futuras anotaciones.",
-        "paragraph3": "Las unidades nuevas incluyen las capas Ensemble, Soprano, Alto, Tenor y Bass. Los miembros con permiso de edición pueden modificar las anotaciones de la capa compartida. Comprueba la capa antes de escribir un recordatorio personal."
-      },
-      "sync": {
-        "title": "Guardado local y sincronización",
-        "paragraph1": "Las anotaciones se guardan primero en este dispositivo. Se sincronizan cuando hay conexión y permisos válidos. En «Más → Guardado y sincronización» consulta pendientes, errores y conflictos.",
-        "paragraph2": "El estado en la nube se actualiza al abrir la partitura, enviar cambios o sincronizar manualmente. Durante la lectura, sincroniza para comprobar cambios nuevos. Cuando te reconectas, se reanuda el envío de borradores pendientes."
-      }
-    },
-    "sharing": {
-      "title": "Administrar y compartir anotaciones personales",
-      "intro": "Solo tú puedes editar tus capas personales. Los demás miembros pueden leer las capas que compartas.",
-      "newLayer": {
-        "title": "Separar anotaciones por propósito",
-        "paragraph1": "En la sección personal de «Capas de anotaciones», crea capas para ensayos, conciertos u otros fines. Usa «Administrar capas personales» para gestionar las capas existentes. El nombre permite reconocer una capa y no cambia su autor ni su acceso."
-      },
-      "share": {
-        "title": "Compartir y ver capas compartidas",
-        "paragraph1": "Activa «Compartir» en una capa personal para que los miembros de esta unidad puedan leer su contenido actual y los cambios sincronizados. Desactiva el interruptor para dejar de compartir.",
-        "paragraph2": "Los demás miembros pueden mostrar la capa en «Capas de anotaciones → Compartidas por miembros» de esa partitura. La capa no aparece automáticamente ni pasa a ser un valor predeterminado de la unidad.",
-        "paragraph3": "Dejar de compartir, dejar la unidad o eliminar la cuenta detiene el uso compartido. Los dispositivos sin conexión deben conectarse y sincronizar antes de perder el acceso. Los archivos exportados no se pueden retirar de forma remota."
-      },
-      "restore": {
-        "title": "Eliminar y recuperar capas personales",
-        "paragraph1": "Eliminar una capa personal detiene el uso compartido. Puedes recuperarla durante 30 días en «Administrar capas personales → Capas eliminadas». Restáurala y vuelve a compartirla si lo deseas. Atiende primero los cambios pendientes de sincronizar."
-      }
+      "title": "Escribir una nota",
+      "alt": "El lápiz está arriba a la derecha. Al editar, elige una capa personal en la barra inferior y termina arriba a la derecha.",
+      "edit": "Toca el centro de la partitura para mostrar las herramientas y luego el lápiz arriba a la derecha.",
+      "mark": "Toca el nombre de la capa actual en la barra inferior, elige «{layer}» y haz una marca.",
+      "finish": "Toca «{done}» arriba a la derecha. Confirma la subida en «{more} → {sync}».",
+      "visibility": "Elige qué capas ver en «{layers}». Las capas personales son privadas de forma predeterminada. Para editar una capa compartida necesitas permiso."
     },
     "offline": {
-      "title": "Preparar ensayos sin conexión e instalar Same Page",
-      "intro": "Instalar la aplicación, guardar una copia sin conexión y exportar un PDF son acciones distintas.",
-      "prepare": {
-        "title": "Guardar partituras en este dispositivo",
-        "step1": "Con conexión, abre la partitura y elige «Más → Uso sin conexión → Guardar sin conexión». Si hay una versión nueva, actualiza la copia.",
-        "step2": "Espera a que se descargue y verifique la copia. «Disponible sin conexión» indica que está lista. Si aparece «Versión anterior disponible sin conexión», la nueva versión aún no está lista.",
-        "step3": "Comprueba cada partitura del ensayo abriéndola sin conexión. Si cambias de dispositivo o navegador, vuelve a prepararla."
-      },
-      "install": {
-        "title": "Instalar en la pantalla de inicio",
-        "paragraph1": "Selecciona «Añadir a la pantalla de inicio» en la preparación del ensayo o en la lista de unidades. Sigue las instrucciones del navegador. Tras instalar, aún debes guardar las copias de partituras por separado.",
-        "paragraph2": "Si abres Same Page en WeChat, se te indicará abrir un navegador externo. Las opciones de instalación dependen del dispositivo y navegador. También puedes usar Same Page desde el navegador."
-      },
-      "storage": {
-        "title": "Liberar espacio en el dispositivo",
-        "paragraph1": "Usa «Almacenamiento local» en la unidad para ver y quitar partituras descargadas. Esto solo libera espacio local y conserva las partituras en la nube, los borradores, los cambios pendientes y los conflictos. Descarga de nuevo las copias que quieras abrir sin conexión.",
-        "paragraph2": "Evita borrar los datos del sitio en el navegador. Podrías perder borradores sin sincronizar o anotaciones de la unidad de ejemplo."
-      }
+      "title": "Preparar un ensayo sin conexión",
+      "alt": "Guarda una copia sin conexión desde el menú superior derecho. Desconéctate y abre la partitura de nuevo para comprobarla.",
+      "open": "Con conexión, abre la partitura, toca el centro y entra en «{more} → {offline}».",
+      "save": "Toca «{save}». Si hay una versión más reciente, toca «{update}».",
+      "check": "Espera a que aparezca «{ready}». Desconéctate, vuelve a abrir la partitura y comprueba que se vean las páginas y las notas.",
+      "install": "Después de agregar la app a la pantalla de inicio, prepara las partituras que necesites en cada dispositivo."
     },
-    "files": {
-      "title": "Subir, reemplazar y exportar partituras",
-      "intro": "Las partituras de la unidad, sus versiones PDF y los archivos exportados se administran por separado.",
-      "upload": {
-        "title": "Subir y reemplazar",
-        "paragraph1": "Los miembros con permiso de subida pueden agregar PDF. La lista muestra los nombres de archivo. Para cambiar el nombre o reemplazar un PDF, usa el menú de la partitura y comprueba que tengas el permiso correspondiente.",
-        "paragraph2": "Reemplazar el PDF conserva la partitura y las anotaciones en sus páginas y posiciones originales. Comprueba la vista previa y ajusta las anotaciones si cambia el diseño. El PDF anterior queda 30 días en la papelera y puede restaurarse como una partitura aparte. Actualiza las copias sin conexión por separado."
-      },
-      "export": {
-        "title": "Exportar PDF con anotaciones",
-        "paragraph1": "En la lista o en el lector, elige las capas que quieras incluir y crea un PDF con la partitura y las anotaciones que puedes ver. Esto mantiene tus preferencias de visualización y no prepara una copia sin conexión.",
-        "paragraph2": "El PDF exportado refleja el contenido de ese momento. Antes de enviar el archivo, comprueba que las anotaciones personales incluidas se puedan compartir."
-      },
-      "trash": {
-        "title": "Papelera y eliminación permanente",
-        "paragraph1": "Los miembros autorizados pueden enviar partituras a la papelera y restaurarlas durante 30 días. Un PDF reemplazado vuelve como partitura independiente, sin sobrescribir el actual ni copiar anotaciones o adjuntos. Los elementos de la papelera y los PDF pendientes de confirmar siguen usando espacio.",
-        "paragraph2": "El propietario puede eliminar de forma permanente las partituras o PDF de la papelera, o toda la unidad. El contenido deja de estar disponible y no se puede restaurar. Al eliminar una partitura o unidad también se eliminan las anotaciones relacionadas."
-      }
+    "practice": {
+      "title": "Escuchar una voz y ensayar un fragmento",
+      "alt": "Abre las partituras de práctica abajo a la derecha del PDF, elige una versión y usa la reproducción y los ajustes de la barra inferior.",
+      "open": "Abre el PDF, toca el centro y luego «{scores}» abajo a la derecha. El botón aparece si hay un MusicXML.",
+      "choose": "Elige una versión. Comprueba las versiones generadas automáticamente con el PDF original para detectar errores.",
+      "play": "Toca «{play}». En «{settings}», en la barra inferior, ajusta el volumen de cada voz o activa «{loop}» y arrastra los dos extremos.",
+      "offline": "Para practicar sin conexión, guarda el PDF y abre con conexión cada partitura de práctica que vayas a usar. Revisa que «{settings}» muestre «{ready}»."
     },
     "members": {
-      "title": "Crear unidades, invitar y administrar miembros",
-      "intro": "Los miembros reciben los permisos que necesitan. El propietario gestiona la titularidad y la delegación de permisos.",
-      "create": {
-        "title": "Crear e invitar",
-        "paragraph1": "Selecciona el nombre de la unidad y elige «Crear una unidad», o usa la página de selección. Puedes poseer una unidad de prueba gratuita con {scores, number} partituras, {storageMb, number} MB para partituras y archivos adjuntos y {members, number} miembros contando al propietario. No hay fecha fija de vencimiento.",
-        "paragraph2": "Comparte el enlace o la tarjeta de invitación desde la unidad. Entrega el código solo a quienes necesiten acceso. Al cambiarlo, el anterior queda inválido. Configura por separado tu nombre visible en cada unidad desde tu perfil."
-      },
-      "permissions": {
-        "title": "Encontrar a la persona con permiso",
-        "paragraph1": "Abre el engranaje de la unidad y ve a «Configuración → Miembros y permisos». Filtra por miembro o por permiso. Las personas autorizadas pueden realizar la acción y quienes puedan conceder permisos administran los de los miembros habituales.",
-        "paragraph2": "Subir, modificar o eliminar archivos, administrar miembros y editar capas son permisos distintos. El propietario puede delegar permisos para miembros habituales dentro de un alcance definido. La propiedad no permite ver capas personales sin compartir."
-      },
-      "retention": {
-        "title": "Conservación de unidades inactivas",
-        "paragraph1": "Las unidades de prueba sin acceso en línea de ningún miembro durante más de 30 días consecutivos pueden eliminarse. Avisaremos por correo al propietario con al menos 14 días de antelación. Si algún miembro entra en línea durante el aviso, se cancela la eliminación.",
-        "paragraph2": "La eliminación no es inmediata después de 30 días. El correo explica cómo conservar la unidad. Abrir una copia sin conexión no cuenta como acceso en línea."
-      }
+      "title": "Unirse a una unidad y pedir permisos",
+      "permissions": "Subir, modificar o restaurar partituras y editar capas compartidas requiere permisos separados. En «{settings} → {members}» puedes ver quién puede actuar u otorgar permisos.",
+      "create": "Crea una unidad desde el menú de selección de arriba. Alguien con permiso puede enviar invitaciones. Cada persona puede tener una unidad de prueba gratuita con {scores, number} partituras vigentes, {storageMb, number} MB y {members, number} miembros.",
+      "guest": "Los invitados pueden leer el contenido al que tienen acceso. Inicia sesión y únete para sincronizar notas personales entre dispositivos. Las notas de invitados en la unidad de demostración quedan en este navegador y no pasan a tu capa personal al iniciar sesión.",
+      "retention": "Consultar la política de conservación de datos"
+    },
+    "sharing": {
+      "title": "Compartir o restaurar una capa personal",
+      "share": "Activa el uso compartido en «{layers} → {manage}». Los demás miembros podrán elegir la capa en «{shared}» para leerla. Solo tú puedes editarla.",
+      "restore": "Puedes restaurarla durante 30 días en «{manage} → {deleted}». Vuelve a activar el uso compartido si quieres compartirla de nuevo."
+    },
+    "files": {
+      "title": "Reemplazar, exportar o restaurar partituras",
+      "replace": "Después de reemplazar un PDF desde el menú de archivos, comprueba que las notas sigan alineadas. Conservan su página y posición. Al exportar las capas elegidas se crea un PDF independiente con las notas de ese momento.",
+      "restore": "Los miembros con permiso pueden restaurar una partitura desde «{trash}» en un plazo de 30 días. Los PDF reemplazados se restauran como partituras independientes. Lo que el propietario elimine de forma permanente no se puede restaurar."
     },
     "account": {
-      "title": "Salir, cambiar de dispositivo y eliminar la cuenta",
-      "intro": "Volver a la lista, dejar una unidad y cerrar sesión tienen efectos diferentes.",
-      "sync": {
-        "title": "Sincronizar antes de cambiar de dispositivo",
-        "paragraph1": "Comprueba la sincronización en el dispositivo original antes de iniciar sesión con la misma cuenta en el nuevo. Los borradores pendientes permanecen en el dispositivo original. Prepara de nuevo las copias sin conexión."
-      },
-      "leave": {
-        "title": "Elegir cómo salir",
-        "paragraph1": "Volver a la lista solo cambia de página. Dejar una unidad revoca el acceso y la sincronización de la membresía. En unidades normales, las capas personales se conservan 30 días y alguien con permiso puede restaurar tu membresía.",
-        "paragraph2": "Cerrar sesión borra del navegador las capas personales, permisos de edición y preferencias, y puede conservar el contenido compartido descargado. Si hay cambios o conflictos pendientes, revisa el aviso. «Descartar y cerrar sesión» borra permanentemente estos cambios locales."
-      },
-      "delete": {
-        "title": "Eliminar la cuenta",
-        "paragraph1": "En «Mi perfil → Cuenta → Eliminar cuenta», verifica tu método de inicio de sesión original y confirma. Transfiere antes la propiedad si tienes una unidad. La eliminación detiene el acceso e inicia un plazo de 30 días para recuperar la identidad y las capas personales mediante el método original y una confirmación expresa.",
-        "paragraph2": "Después del plazo ya no se pueden restaurar los datos eliminados. Las anotaciones compartidas conservan el último nombre visible en la unidad. Eliminar la cuenta no elimina toda la unidad ni retira los archivos exportados."
-      }
+      "title": "Cambiar de dispositivo, salir o recuperar la cuenta",
+      "devices": "Comprueba que se hayan sincronizado las notas en el dispositivo anterior e inicia sesión con la misma cuenta en el nuevo. Prepara otra vez las copias sin conexión.",
+      "leave": "Si sales de la unidad, se revoca el acceso en línea que te daba la membresía. En las unidades normales, las capas personales se conservan 30 días y alguien autorizado puede restaurar la membresía. Resuelve las notas pendientes y los conflictos antes de cerrar sesión. Los cambios descartados no se recuperan.",
+      "delete": "Ve a «Yo → Cuenta → Eliminar cuenta». Los propietarios deben transferir la propiedad primero. En los 30 días posteriores, verifica con el método de acceso original y confirma la recuperación."
     },
     "questions": {
-      "title": "Resolver problemas",
-      "intro": "Comprueba la unidad activa, tu sesión y la conexión antes de buscar la causa.",
-      "finding": {
-        "title": "No encuentro la partitura o no puedo editar",
-        "paragraph1": "Comprueba la unidad y el nombre de archivo. Conéctate y actualiza la lista, o pregunta a un miembro autorizado para subir archivos. Sin conexión solo puedes abrir copias ya preparadas.",
-        "paragraph2": "Toca el lápiz, selecciona la capa correcta y confirma tu permiso. Restaura primero las partituras de la papelera. En «Miembros y permisos» puedes encontrar quién puede darte acceso."
-      },
-      "sync": {
-        "title": "Error o conflicto de sincronización",
-        "paragraph1": "Vuelve a intentarlo cuando se restablezca la conexión. Si sigue fallando, envía una descripción y el diagnóstico con «Reportar un problema». Si te faltan permisos, contacta a quien pueda concederlos y conserva los borradores en el dispositivo original.",
-        "paragraph2": "Un conflicto indica que la misma anotación cambió en la nube. Compara la versión local y la de la nube. Conserva los cambios que aún necesites y los datos del sitio."
-      },
-      "offline": {
-        "title": "Copia sin conexión pendiente o problema de visualización",
-        "paragraph1": "En «Más → Uso sin conexión», reintenta guardar o verificar. Una copia anterior puede seguir disponible hasta que finalice la descarga nueva. Usa las opciones de reintento o recuperación para evitar perder anotaciones sin sincronizar.",
-        "paragraph2": "Si el problema sigue, envía una descripción, pasos y datos de diagnóstico con «Reportar un problema». Omite contraseñas, códigos de verificación o invitación y contenido privado de las partituras."
-      }
-    },
-    "updated": "Última actualización: <date>2026-10-21</date>",
-    "contentsLabel": "Índice de la guía",
-    "lead": "Prepara tus partituras y anotaciones para el ensayo. Si es tu primera vez, sigue el primer capítulo. Usa el índice para resolver dudas.",
-    "contents": "Índice",
-    "back": "Volver al índice",
-    "feedbackHint": "Si encuentras un problema, envía una descripción y datos de diagnóstico para que el equipo de Same Page pueda investigarlo.",
-    "sendFeedback": "Reportar un problema"
+      "title": "Problemas de sincronización o poco espacio",
+      "sync": "Vuelve a conectarte y reintenta en «{more} → {sync}». Si hay conflictos, compara las notas locales y las de la nube antes de decidir qué conservar.",
+      "storage": "Usa «{storage}» para borrar partituras descargadas. Si borras los datos del sitio en el navegador, puedes perder borradores no sincronizados y notas locales de la demostración."
+    }
   },
   "privacy": {
     "updated": "Última actualización: 2026-12-06",
