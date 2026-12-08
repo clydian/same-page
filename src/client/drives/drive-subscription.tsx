@@ -3,10 +3,11 @@ import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, goOneTimeTermsVersion, goPurchaseTermsVersion, goRegionalPricing, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
-import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import { checkoutTermsVersion, drivePaidPlans, goRegionalPricing, regionalPricingByModel, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
+import { diagnosticWrite, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 import { formatPrice } from "./format-price";
+import { PricingRegionPicker } from "./pricing-region-picker";
 import { usePricingMarket } from "./use-pricing-market";
 
 type Billing = z.infer<typeof driveBillingSchema>;
@@ -22,9 +23,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const t = useMessages("entry");
   const common = useMessages("common");
   const { locale } = useAppLocale();
-  const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel === goRegionalPricing.model);
-  const market = usePricingMarket(billing.offers.length > 0);
-  const regionalQuote = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
+  const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel);
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -34,6 +33,9 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const termsId = useId();
   const oneTime = billing.offers.some(offer => offer.oneTime);
   const resuming = oneTime && (billing.status === "ready" || billing.status === "confirming");
+  const { market, region, selectRegion } = usePricingMarket(billing.offers.length > 0 && !resuming);
+  const quoteCurrency = (market === "china" ? goRegionalPricing.china : goRegionalPricing.base).currency;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
   useEffect(() => {
     if (!confirming) return;
@@ -48,12 +50,13 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
     setBusy(true);
     setFailed(false);
     const offer = action.kind === "checkout" ? billing.offers.find(offer => offer.plan === action.plan) : undefined;
+    const terms = offer && checkoutTermsVersion(offer.plan, Boolean(offer.oneTime));
     try {
-      const response = await diagnosticFetch(`${base}/${path}`, {
+      const response = await diagnosticWrite(`${base}/${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-same-page-owner-user-id": userId },
         body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan,
-          ...(action.plan === "go" && acceptedTerms ? { acceptTerms: offer?.oneTime ? goOneTimeTermsVersion : goPurchaseTermsVersion } : {}) }) : undefined,
+          ...(terms && acceptedTerms ? { acceptTerms: terms } : {}) }) : undefined,
       });
       if (!current()) return;
       if (response.status === 409 && action.kind === "checkout") {
@@ -82,7 +85,8 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         const paddle = await initializePaddle({ environment: "production", token: clientToken });
         if (!paddle) throw new Error("live_checkout_unavailable");
         if (current()) {
-          if (offer?.pricingModel === goRegionalPricing.model) {
+          if (offer?.pricingModel) {
+            const pricing = regionalPricingByModel[offer.pricingModel];
             paddle.Update({ eventCallback: ({ name, data }) => {
               if (offer.oneTime && data?.transaction_id === transactionId && name === "checkout.completed") {
                 if (current()) { setWaitingForPayment(true); refresh(); }
@@ -96,7 +100,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
                 name !== "checkout.customer.created" && name !== "checkout.customer.updated") return;
               const country = data?.customer?.address?.country_code;
               if (data?.transaction_id !== transactionId || data.status !== "ready" || !country) return;
-              const expected = country === goRegionalPricing.china.country ? goRegionalPricing.china : goRegionalPricing.base;
+              const expected = country === pricing.china.country ? pricing.china : pricing.base;
               if (data.currency_code === expected.currency && data.totals?.subtotal === Number(expected.amount) / 100) return;
               paddle.Checkout.close();
               if (current()) {
@@ -120,11 +124,12 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
 
   return <section className="drive-subscription" aria-label={t("billingLive.title")}>
     <p role="status">{confirming ? t("billingLive.confirming") : billing.expiresAt
-      ? t("billingLive.termEnds", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(billing.expiresAt) })
-      : t(`billingLive.${billing.status}`)}</p>
-    {billing.expiresAt && billing.status === "processing" && <p>{t("billingLive.processing")}</p>}
+      ? t("billingLive.termEnds", { plan: drivePaidPlans[billing.plan ?? "go"].name, date: date.format(billing.expiresAt) })
+      : billing.scheduledPlusAt ? t("billingLive.plusScheduled", { date: date.format(billing.scheduledPlusAt) }) : t(`billingLive.${billing.status}`)}</p>
+    {billing.expiresAt && billing.scheduledPlusAt && <p>{t("billingLive.plusScheduled", { date: date.format(billing.scheduledPlusAt) })}</p>}
+    {billing.expiresAt && billing.status === "processing" && !billing.scheduledPlusAt && <p>{t("billingLive.processing")}</p>}
     {oneTime && !resuming && <p>{t("billingLive.oneTimeTerm")}</p>}
-    {billing.offers.some(({ plan }) => plan === "go") && <div className="drive-subscription-terms">
+    {billing.offers.some(({ plan, oneTime }) => checkoutTermsVersion(plan, Boolean(oneTime))) && <div className="drive-subscription-terms">
       <input id={termsId} type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.currentTarget.checked)}
         aria-describedby={`${termsId}-links`} />
       <div>
@@ -135,27 +140,32 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         </div>
       </div>
     </div>}
+    {showsRegionalPrice && !resuming && <PricingRegionPicker region={region} selectRegion={selectRegion} />}
     {billing.offers.length > 0 && <ul className="drive-upgrade-options">
       {billing.offers.map(offer => {
-        const { name, storageGb, members } = drivePaidPlans[offer.plan];
-        const regional = offer.pricingModel === goRegionalPricing.model;
-        const quote = regional ? regionalQuote : offer;
-        const label = quote.currency === regionalQuote.currency ? t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", {
+        const plan = drivePaidPlans[offer.plan];
+        const { storageGb, members } = offer.limits ?? plan;
+        const regional = offer.pricingModel && regionalPricingByModel[offer.pricingModel];
+        const quote = regional ? (market === "china" ? regional.china : regional.base) : offer;
+        const label = quote.currency === quoteCurrency ? t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", {
           price: formatPrice(quote, locale),
         }) : t("billingLive.priceAtCheckout");
-        const loading = market === undefined;
+        const loading = !resuming && market === undefined;
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
-        const checkoutLabel = resuming ? t("billingLive.resume") : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: name, price: label });
-        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || (offer.plan === "go" && !acceptedTerms)}
-          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? name : checkoutLabel}
+        const checkoutLabel = resuming ? t("billingLive.resume") : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: plan.name, price: label });
+        const terms = checkoutTermsVersion(offer.plan, Boolean(offer.oneTime));
+        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || Boolean(terms && !acceptedTerms)}
+          aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? plan.name : checkoutLabel}
           onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
-          <span><strong translate="no">{name}</strong><small id={`subscription-limits-${offer.plan}`}>{limits}</small></span>
+          <span><strong translate="no">{plan.name}</strong><small id={`subscription-limits-${offer.plan}`}>
+            {limits}{offer.startsAt !== undefined && <><br />{t("billingLive.plusDeferred", { date: date.format(offer.startsAt) })}</>}
+          </small></span>
           <span>{loading ? <span aria-hidden="true">—</span> : resuming ? checkoutLabel : label}</span>
           <ChevronRight size={18} aria-hidden="true" />
         </Button></li>;
       })}
     </ul>}
-    {showsRegionalPrice && <p>{t("pricing.goRegionalNote")}</p>}
+    {showsRegionalPrice && <p>{t("pricing.regionalCheckoutNote")}</p>}
     {oneTime && market === "china" && !resuming && <p>{t("billingLive.wechatDesktop")}</p>}
     {billing.status === "ready" && !confirming && <Button className="secondary-button" isDisabled={busy} onPress={() => void apply({ kind: "cancel" })}>
       {t("billingLive.cancelCheckout")}

@@ -32,6 +32,7 @@ import { connectionRoutes } from "./connection/routes";
 import { connectionOrigins } from "./connection/config";
 
 import { buildId } from "../src/shared/build";
+import { pricingMarketPath } from "../src/shared/connection";
 import { healthResponseSchema } from "../src/shared/health";
 import { goRegionalPricing } from "../src/shared/drive-paid-plans";
 import { annotationRoutes } from "./annotations/routes";
@@ -88,7 +89,7 @@ app.get("/api/health", (context) => {
   );
 });
 
-app.get("/api/pricing/market", context => {
+app.get(pricingMarketPath, context => {
   const market = context.req.raw.cf?.country === goRegionalPricing.china.country ? "china" : "international";
   return context.json({ market }, 200, { "Cache-Control": "private, no-store" });
 });

@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { goPurchaseTermsVersion, goRegionalPricing } from "../../shared/drive-paid-plans";
+import {
+  goOneTimeTermsVersion, goPurchaseTermsVersion, goRegionalPricing, plusOneTimeTermsVersion, plusRegionalPricing,
+} from "../../shared/drive-paid-plans";
 import { afterEach, expect, it, vi } from "vitest";
 import { DriveSubscription } from "./drive-subscription";
 
 const sdk = vi.hoisted(() => ({ open: vi.fn(), initialize: vi.fn() }));
 vi.mock("@paddle/paddle-js", () => ({ initializePaddle: sdk.initialize }));
-afterEach(() => { vi.unstubAllGlobals(); vi.resetAllMocks(); });
+afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); vi.resetAllMocks(); });
 
 it("opens the server-created formal checkout and lets Paddle redeem a discount code", async () => {
   const transactionId = `txn_${"a".repeat(26)}`;
@@ -31,7 +33,14 @@ it("opens the server-created formal checkout and lets Paddle redeem a discount c
   }));
 });
 
-it("keeps Go open as Paddle requotes the billing country and closes a ready checkout with an old quote", async () => {
+const regionalCases = [
+  { plan: "go", pricing: goRegionalPricing, oneTime: false, terms: goPurchaseTermsVersion, button: /订阅 Go.*99/ },
+  { plan: "plus", pricing: plusRegionalPricing, oneTime: true, terms: plusOneTimeTermsVersion, button: /购买 Plus 一年.*399/ },
+] as const;
+
+it.each(regionalCases)("keeps $plan open as Paddle requotes and closes a ready checkout with an old quote", async ({
+  plan, pricing, oneTime, terms, button,
+}) => {
   const transactionId = `txn_${"a".repeat(26)}`;
   const close = vi.fn();
   const update = vi.fn();
@@ -41,14 +50,18 @@ it("keeps Go open as Paddle requotes the billing country and closes a ready chec
   vi.stubGlobal("fetch", fetch);
   sdk.initialize.mockResolvedValue({ Update: update, Checkout: { open: sdk.open, close } });
   render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
-    offers: [{ plan: "go", ...goRegionalPricing.base, taxMode: "external", pricingModel: goRegionalPricing.model }] }} refresh={refresh} />);
+    offers: [{ plan, ...pricing.base, taxMode: "external", pricingModel: pricing.model, ...(oneTime && { oneTime }) }] }} refresh={refresh} />);
   fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
-  fireEvent.click(await screen.findByRole("button", { name: /订阅 Go.*99/ }));
-  expect(screen.queryByText(/USD.*19/)).not.toBeInTheDocument();
-  await waitFor(() => expect(sdk.open).toHaveBeenCalledOnce());
-  expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
-    method: "POST", body: JSON.stringify({ plan: "go", acceptTerms: goPurchaseTermsVersion }),
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  expect(screen.queryByText(new RegExp(`USD.*${Number(pricing.base.amount) / 100}`))).not.toBeInTheDocument();
+  await waitFor(() => expect(sdk.open).toHaveBeenCalledExactlyOnceWith({
+    transactionId, settings: { displayMode: "overlay", variant: "one-page", showAddDiscounts: true },
   }));
+  expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
+    method: "POST", body: JSON.stringify({ plan, acceptTerms: terms }),
+  }));
+  const usd = Number(pricing.base.amount) / 100;
+  const cny = Number(pricing.china.amount) / 100;
   const callback = update.mock.calls[0][0].eventCallback;
   const event = (country: string, currency: string, subtotal: number, status = "ready", id = transactionId) => ({
     name: "checkout.customer.updated", data: {
@@ -57,17 +70,18 @@ it("keeps Go open as Paddle requotes the billing country and closes a ready chec
     },
   });
   act(() => {
-    callback(event("CN", "USD", 19, "draft"));
-    callback(event("CN", "USD", 19, "ready", `txn_${"b".repeat(26)}`));
-    callback({ ...event("CN", "USD", 19), name: "checkout.closed" });
-    callback(event("CN", "CNY", 99));
-    callback(event("US", "USD", 19));
+    callback(event("CN", "USD", usd, "draft"));
+    callback(event("CN", "USD", usd, "ready", `txn_${"b".repeat(26)}`));
+    callback({ ...event("CN", "USD", usd), name: "checkout.closed" });
+    callback(event("CN", "CNY", cny));
+    callback(event("US", "USD", usd));
   });
   expect(close).not.toHaveBeenCalled();
-  act(() => callback(event("CN", "USD", 19)));
+  refresh.mockClear();
+  act(() => callback(event("CN", "USD", usd)));
   expect(close).toHaveBeenCalledOnce();
   expect(screen.getByRole("alert")).toBeInTheDocument();
-  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
 it("offers to cancel a pending order and refreshes only after the server confirms", async () => {
@@ -79,4 +93,40 @@ it("offers to cancel a pending order and refreshes only after the server confirm
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout/cancel", expect.objectContaining({ method: "POST" }));
   expect(sdk.initialize).not.toHaveBeenCalled();
+});
+
+it("shows just the selected market even when an automatic quote is pending", async () => {
+  let finishQuote!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finishQuote = resolve; })));
+  render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
+    offers: [{ plan: "go", ...goRegionalPricing.base, taxMode: "external", pricingModel: goRegionalPricing.model }] }} refresh={() => {}} />);
+  const picker = screen.getByRole("combobox", { name: "报价地区" });
+  fireEvent.change(picker, { target: { value: "international" } });
+  expect(screen.getByRole("button", { name: /订阅 Go.*19/ })).toBeInTheDocument();
+  await act(async () => finishQuote(Response.json({ market: "china" })));
+  expect(screen.queryByRole("button", { name: /订阅 Go.*99/ })).not.toBeInTheDocument();
+  fireEvent.change(picker, { target: { value: "china" } });
+  expect(screen.getByRole("button", { name: /订阅 Go.*99/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /订阅 Go.*19/ })).not.toBeInTheDocument();
+});
+
+it.each([
+  { plan: "go", pricing: goRegionalPricing, terms: goOneTimeTermsVersion },
+  { plan: "plus", pricing: plusRegionalPricing, terms: plusOneTimeTermsVersion },
+] as const)("resumes an existing $plan order without waiting for a regional quote", async ({ plan, pricing, terms }) => {
+  const transactionId = `txn_${"a".repeat(26)}`;
+  const fetch = vi.fn((url: string) => url === "/api/pricing/market"
+    ? new Promise<Response>(() => {})
+    : Promise.resolve(Response.json({ transactionId, clientToken: "live_synthetic" })));
+  vi.stubGlobal("fetch", fetch);
+  sdk.initialize.mockResolvedValue({ Update: vi.fn(), Checkout: { open: sdk.open } });
+  render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "ready", canManage: false,
+    offers: [{ plan, ...pricing.base, taxMode: "external", pricingModel: pricing.model, oneTime: true }],
+  }} refresh={() => {}} />);
+  fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
+  fireEvent.click(screen.getByRole("button", { name: "继续查看订单" }));
+  await waitFor(() => expect(sdk.open).toHaveBeenCalledOnce());
+  expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
+    method: "POST", body: JSON.stringify({ plan, acceptTerms: terms }),
+  }));
 });
