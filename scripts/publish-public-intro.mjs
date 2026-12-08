@@ -41,11 +41,11 @@ export async function publishPublicIntro(bucket, { snapshot, media }, expectedRe
   if (previous === body) return; // A retry after a lost success response.
   assert.equal(previous ? publicIntroSchema.parse(JSON.parse(previous)).revision : 0, expectedRevision,
     "Public intro revision changed. Inspect the current publication before retrying.");
-  assert.ok(!current || current.httpEtag);
+  assert.ok(!current || current.etag);
   await forEachReleaseFile([...media], ([file, bytes]) =>
     immutablePut(bucket, publicIntroMediaKey + file, bytes, { contentType: "image/webp" }));
   const saved = await bucket.put(publicIntroKey, body, {
-    onlyIf: current ? { etagMatches: current.httpEtag } : { etagDoesNotMatch: "*" },
+    onlyIf: current ? { etagMatches: current.etag } : { etagDoesNotMatch: "*" },
   });
   const readBack = await bucket.get(publicIntroKey);
   assert.equal(readBack && Buffer.from(await readBack.arrayBuffer()).toString("utf8"), body,

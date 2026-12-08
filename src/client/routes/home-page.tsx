@@ -154,6 +154,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
   refreshIntro: boolean;
 }) {
   const t = useMessages("entry");
+  const common = useMessages("common");
   const intro = useProductIntro(refreshIntro);
   return (
     <div className="marketing-page">
@@ -170,8 +171,10 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
       <main className="marketing-content">
         <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
-            <h1 id="page-title">{intro.content.title}</h1>
-            <div className="hero-description"><p>{intro.content.summary}</p></div>
+            {intro.pending ? <p id="page-title" role="status">{common("routeLoading", { title: t("about.product") })}</p> : <>
+              <h1 id="page-title">{intro.content.title}</h1>
+              <div className="hero-description"><p>{intro.content.summary}</p></div>
+            </>}
             <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
@@ -181,11 +184,11 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
               )}
             </div>
           </div>
-          <div className="marketing-hero__art">
+          {!intro.pending && <div className="marketing-hero__art">
             <HomeFeatureOverview {...intro} />
-          </div>
+          </div>}
         </section>
-        <HomeFeatures {...intro} />
+        {!intro.pending && <HomeFeatures {...intro} />}
       </main>
 
       {session.data?.user && <BottomNavigation />}

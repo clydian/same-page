@@ -131,7 +131,8 @@ export async function openFrontendReleaseBucket({ account, token }) {
       const { etagMatches, etagDoesNotMatch } = onlyIf;
       try {
         return await client.send(new sdk.PutObjectCommand({
-          Bucket, Key, Body, IfMatch: etagMatches, IfNoneMatch: etagDoesNotMatch,
+          Bucket, Key, Body, IfMatch: etagMatches === undefined ? undefined : '"' + etagMatches + '"',
+          IfNoneMatch: etagDoesNotMatch,
           ContentType: customMetadata.contentType ?? 'application/json', Metadata: customMetadata,
         }));
       } catch (error) {

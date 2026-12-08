@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAppLocale, useMessages } from "../../i18n";
-import { productIntro, publicIntroSchema, type ProductIntro } from "../../shared/public-intro";
+import { productIntro, publicIntroSchema } from "../../shared/public-intro";
 import { publicIntroPath } from "../../shared/public-intro-paths";
 
 const images = import.meta.glob<string>("../assets/home/*.webp", { eager: true, query: "?url", import: "default" });
@@ -42,10 +42,10 @@ async function loadIntro(signal: AbortSignal) {
   } catch { /* The built-in snapshot remains available without persistent storage. */ }
 }
 
-export function useProductIntro(enabled = true): { content: ProductIntro; bundled: ProductIntro } {
+export function useProductIntro(enabled = true) {
   const { locale } = useAppLocale();
   const t = useMessages("entry");
-  const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof loadIntro>>>();
+  const [loaded, setLoaded] = useState<{ snapshot: Awaited<ReturnType<typeof loadIntro>> }>();
   useEffect(() => {
     if (!enabled) return;
     let controller: AbortController;
@@ -54,7 +54,7 @@ export function useProductIntro(enabled = true): { content: ProductIntro; bundle
       controller = new AbortController();
       const { signal } = controller;
       void loadIntro(signal).then(result => {
-        if (!signal.aborted && result) setSnapshot(result);
+        if (!signal.aborted) setLoaded(current => ({ snapshot: result ?? current?.snapshot }));
       });
     };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
@@ -66,5 +66,9 @@ export function useProductIntro(enabled = true): { content: ProductIntro; bundle
     };
   }, [enabled]);
   const bundled = useMemo(() => productIntro(t, name => images["../assets/home/" + name], locale), [t, locale]);
-  return { bundled, content: (enabled ? snapshot?.locales[locale] : undefined) ?? bundled };
+  return {
+    bundled,
+    content: (enabled ? loaded?.snapshot?.locales[locale] : undefined) ?? bundled,
+    pending: enabled && !loaded,
+  };
 }

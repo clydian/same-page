@@ -18,6 +18,7 @@ const intro = preparePublicIntro(source, 1);
 const title = letter => `同一份谱，一起排练 · 介绍 ${letter}`;
 const bundledTitle = "同一份谱，一起排练";
 const cacheName = "same-page-public-intro-v1";
+const nativeChromium = process.env.SAME_PAGE_INTRO_NATIVE_CHROMIUM === "1";
 const evidence = [];
 let store, fixture, revision = 0;
 
@@ -72,6 +73,39 @@ async function configureAppMode(page, engine) {
   }, engine);
 }
 
+async function launchApp(context, home, engine, initial = false) {
+  if (engine === "chromium" && nativeChromium) {
+    const manifestId = fixture.origin + "/";
+    const session = await context.newCDPSession(home);
+    const existing = new Set(context.pages());
+    try {
+      if (initial) {
+        await session.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId });
+        await session.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
+      }
+      const { targetId } = await session.send("PWA.launch", { manifestId });
+      let app;
+      await expect.poll(async () => {
+        for (const page of context.pages()) {
+          if (existing.has(page)) continue;
+          const target = await context.newCDPSession(page);
+          const info = await target.send("Target.getTargetInfo");
+          await target.detach();
+          if (info.targetInfo.targetId === targetId) { app = page; return true; }
+        }
+        return false;
+      }).toBe(true);
+      await app.waitForFunction(() => matchMedia("(display-mode: standalone)").matches);
+      await Promise.all(context.pages().filter(page => page !== app && !existing.has(page)).map(page => page.close()));
+      return app;
+    } finally { await session.detach(); }
+  }
+  const app = await context.newPage();
+  await configureAppMode(app, engine);
+  await app.goto(fixture.origin, { waitUntil: "domcontentloaded" });
+  return app;
+}
+
 async function verifyLegacy(browser, options) {
   if (!pair.previous) return;
   const flip = stable => withStore(({ DB }) =>
@@ -108,7 +142,10 @@ async function verifyBrowser(engine, type, browser, options, launch) {
   console.log("Verifying established public content protocol on", engine);
   await publish("A");
   const profile = await mkdtemp(join(tmpdir(), "same-page-public-intro-profile-"));
-  const context = await type.launchPersistentContext(profile, { ...options, ...launch });
+  const context = await type.launchPersistentContext(profile, {
+    ...options, ...launch, headless: !(engine === "chromium" && nativeChromium),
+  });
+  await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   try {
     const choice = await context.request.get(fixture.origin + "/api/client-release");
     const stable = await choice.json();
@@ -126,10 +163,7 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await expect(mainTitle(cold)).toHaveText(title("A"));
     await expect.poll(() => currentRevision(cold)).toBe(revision);
     await waitForShell(cold);
-    const app = await context.newPage();
-    await configureAppMode(app, engine);
-    await app.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-    await app.goto(fixture.origin, { waitUntil: "domcontentloaded" });
+    const app = await launchApp(context, cold, engine, true);
     await expect(app.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
     await app.getByRole("link", { name: "打开示例乐谱", exact: true }).click();
     await expect(app.getByRole("heading", { name: "本地链路云盘" })).toBeVisible();
@@ -230,23 +264,23 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     const offline = await open(context, "/");
     await expect(mainTitle(offline)).toHaveText(title("B"));
     await screenshot(offline, engine + "-public-offline");
-    const appCold = await context.newPage();
-    await configureAppMode(appCold, engine);
-    await appCold.goto(fixture.origin, { waitUntil: "domcontentloaded" });
-    await expect(appCold.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
-    assert.equal(await buildOf(appCold), pair.stable);
-    await screenshot(appCold, engine + "-app-start-offline");
-    await appCold.close();
     await app.reload({ waitUntil: "domcontentloaded" });
     await expect(app.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
     await expect(app.locator(".annotation-text").filter({ hasText: draft + "，继续编辑" })).toBeVisible();
     await screenshot(app, engine + "-app-offline");
+    await app.close();
+    const appCold = await launchApp(context, cold, engine);
+    await expect(appCold.getByRole("heading", { name: "欢迎使用合谱" })).toBeVisible();
+    assert.equal(await buildOf(appCold), pair.stable);
+    await screenshot(appCold, engine + "-app-start-offline");
+    await appCold.close();
     await offline.evaluate(name => caches.delete(name), cacheName);
     const firstOffline = await open(context, "/");
     await expect(mainTitle(firstOffline)).toHaveText(bundledTitle);
     await screenshot(firstOffline, engine + "-public-no-copy");
     await context.setOffline(false);
     evidence.push({ engine, version: browser.version(), build: pair.stable, beta: pair.candidate,
+      appMode: engine === "chromium" && nativeChromium ? "Chromium installed PWA" : "simulated installed display-mode",
       checked: ["anonymous cold A & B", "warm B", "open reader and draft preserved", "continued edit persisted",
         "in-app same introduction", "invalid responses keep B", "offline B and reader", "offline bundled fallback"] });
   } finally {
@@ -267,7 +301,10 @@ try {
     const browser = await type.launch(launch);
     try {
       const { defaultBrowserType: _, ...descriptor } = devices[device];
-      const options = { ...descriptor, ...(engine === "chromium" ? { userAgent: undefined } : {}), locale: "zh-CN", reducedMotion: "reduce" };
+      const mobile = engine === "chromium" && nativeChromium
+        ? { viewport: descriptor.viewport, deviceScaleFactor: 2 }
+        : descriptor;
+      const options = { ...mobile, locale: "zh-CN", reducedMotion: "reduce" };
       if (engine === "chromium") await verifyLegacy(browser, options);
       await verifyBrowser(engine, type, browser, options, launch);
       console.log(`${engine} ${browser.version()}: same-origin public A → B, app shell and active draft preserved, offline fallback`);
