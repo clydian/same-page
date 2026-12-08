@@ -55,11 +55,9 @@ export async function startConnectionFixture({ invite = false, nonMember = false
             const fault = network.attachmentFault;
             if (fault === 'timeout') { await upstream.body?.cancel(); return; }
             if (fault === 'hidden') resultHeaders['access-control-expose-headers'] = resultHeaders['access-control-expose-headers'].split(',').filter(value => value.trim().toLowerCase() !== 'x-attachment-revision').join(',');
-            else if (fault === 'missing') delete resultHeaders['x-attachment-revision'];
-            else if (fault === 'mismatched') resultHeaders['x-attachment-revision'] = String(Number(resultHeaders['x-attachment-revision']) + 1);
-            else if (typeof fault === 'number') {
+            else if (fault === 403) {
               await upstream.body?.cancel(); delete resultHeaders['x-attachment-revision'];
-              response.writeHead(fault, { ...resultHeaders, 'content-length': '0' }); response.end(); return;
+              response.writeHead(403, { ...resultHeaders, 'content-length': '0' }); response.end(); return;
             }
           }
           const cookies = upstream.headers.getSetCookie();
