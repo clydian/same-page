@@ -17,14 +17,6 @@ export async function prepareSameOriginReleasePair({ stableDist = "dist", candid
   let workspace;
   const dispose = () => Promise.all([workspace?.dispose(), rm(directory, { recursive: true, force: true })]);
   try {
-    if (!candidateWorkspace) {
-      workspace = await createBrowserBuildWorkspace();
-      await workspace.build(randomBytes(20).toString("hex"), { channels: true, connections: false });
-    }
-    const cwd = candidateWorkspace ?? workspace.cwd;
-    const [stableBuild, candidateBuild] = await readBrowserBuildPair([stableDist, join(cwd, "dist")], true);
-    const { buildId: stable } = stableBuild;
-    const { buildId: candidate } = candidateBuild;
     const prepare = async (role, dist, sha) => {
       const cwd = join(directory, role);
       await mkdir(cwd);
@@ -37,7 +29,15 @@ export async function prepareSameOriginReleasePair({ stableDist = "dist", candid
       return { cwd, manifest: await frontendManifest(cwd, sha),
         contract: JSON.parse(await readFile(join(cwd, "dist/release-storage.json"), "utf8")) };
     };
-    const a = await prepare("stable", stableBuild.dist, stable);
+    const stable = original.buildId;
+    const a = await prepare("stable", stableDist, stable);
+    if (!candidateWorkspace) {
+      workspace = await createBrowserBuildWorkspace();
+      await workspace.build(randomBytes(20).toString("hex"), { channels: true, connections: false });
+    }
+    const cwd = candidateWorkspace ?? workspace.cwd;
+    const [, candidateBuild] = await readBrowserBuildPair([join(a.cwd, "dist"), join(cwd, "dist")], true);
+    const { buildId: candidate } = candidateBuild;
     const b = await prepare("candidate", candidateBuild.dist, candidate);
     let previous, older;
     if (previousDist) {
