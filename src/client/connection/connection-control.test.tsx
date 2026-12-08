@@ -9,9 +9,10 @@ import type { ApplicationIdentity } from '../auth/application-identity';
 vi.mock('./connection', async () => {
   const { ConnectionController } = await import('./controller');
   const origins = { direct: 'https://app.test', backup: 'https://alt.test' };
-  return { connectionsEnabled: true, connectionWebsites: origins,
-    connections: new ConnectionController({ origins, pageOrigin: origins.direct, now: () => Date.now(),
-      send: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args) }) };
+  const connections = new ConnectionController({ origins, pageOrigin: origins.direct, now: () => Date.now(),
+    send: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args) });
+  return { connectionsEnabled: true, connectionWebsites: origins, connections,
+    setConnectionMode: connections.setMode.bind(connections) };
 });
 vi.mock('../auth/auth-client', () => ({ authClient: { useSession: () => ({ data: { user: { id: 'local-user' } }, refetch: vi.fn(), isRefetching: false }) } }));
 

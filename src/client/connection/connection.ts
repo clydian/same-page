@@ -1,5 +1,5 @@
 import { ConnectionController, type ManualConnection } from "./controller";
-import { isConnectionRoute } from "../../shared/connection";
+import { isConnectionRoute, type ConnectionMode } from "../../shared/connection";
 
 import { configuredAssetReader, connectionOrigins, connectionsEnabledFor } from "../../shared/public-asset-fetch";
 const { direct: primary, backup } = connectionOrigins;
@@ -23,6 +23,7 @@ export const connections = new ConnectionController({
   changedIdentity: id => write(sessionKey, id),
   changedMode: selection => write(modeKey, selection ? JSON.stringify(selection) : null),
 });
+export function setConnectionMode(mode: ConnectionMode) { connections.setMode(mode); }
 if (connectionsEnabled) {
   connections.restoreMode(readMode(read(modeKey)));
   window.addEventListener("pageshow", connections.expireMode);

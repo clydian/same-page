@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { authClient } from "../auth/auth-client";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { Dialog } from "../navigation/overlays";
-import { connections, connectionsEnabled, connectionWebsites } from "./connection";
+import { connections, connectionsEnabled, connectionWebsites, setConnectionMode } from "./connection";
 import { observeHealth } from "./sampling";
 import { routeAvailability } from "./presentation";
 import "./connection.css";
@@ -121,7 +121,7 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
           <p>{t("connectionControl.manualDuration")}</p>
           <fieldset className="connection-modes"><legend>{t("connectionControl.selection")}</legend>
             {(["auto", ...routes] as const).map(mode => <label key={mode} data-selected={state.mode === mode}>
-              <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { connections.setMode(mode); void check(); }} />
+              <input type="radio" name="connection-mode" value={mode} checked={state.mode === mode} onChange={() => { setConnectionMode(mode); void check(); }} />
               <span className="connection-mode-label">{mode === "auto" ? <>{t("connectionControl.automatic")}<span className="connection-recommended">{t("connectionControl.recommended")}</span></> : names[mode]}</span>
             </label>)}
           </fieldset>

@@ -63,35 +63,50 @@ export async function verifyConnectionHistory(page, name) {
   await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-mixed-gap-details.png` });
   // Real component freshness arbitration: a later probe can replace the
   // display evidence from an old business failure without clearing cooldown.
-  await page.getByRole('radio', { name: '备用', exact: true }).check();
-  await expect(page.locator('.connection-spinner')).toHaveCount(0);
-  // Visibility restoration also starts a full foreground check. Drain that
-  // check as well as the discrete samples before injecting a business failure;
-  // otherwise its late successful health response can legitimately replace
-  // the synthetic failure while this test is asserting sample-only behavior.
-  await page.evaluate(async () => {
-    const { connections } = await import('/src/client/connection/connection.ts');
-    await connections.check();
-    await connections.sample(new AbortController().signal);
-  });
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
-  await page.route('**/api/_entry/backup/choirs', route => route.abort('failed'));
-  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
-  const failure = await page.evaluate(async () => {
-    const { connections } = await import('/src/client/connection/connection.ts');
-    let failed = false;
-    await connections.fetch('/api/choirs').catch(() => { failed = true; });
-    const state = connections.getSnapshot();
-    return { failed, active: state.active, mode: state.mode, attempting: state.attempting, business: state.health.backup, sample: state.samples.backup.at(-1) };
-  });
-  assert.equal(failure.failed, true, JSON.stringify(failure));
-  assert.equal(failure.business.state, 'unreachable', JSON.stringify(failure));
-  assert.ok(failure.business.checkedAt >= failure.sample.at, JSON.stringify(failure));
-  await expect(page.getByText('当前线路：备用（暂时连不上）', { exact: true })).toBeVisible();
-  await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
-  await page.evaluate(async () => { const { connections } = await import('/src/client/connection/connection.ts'); await connections.sample(new AbortController().signal); });
-  await expect(page.getByText('当前线路：备用', { exact: true })).toBeVisible();
-  assert.equal(await page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().health.backup.state), 'unreachable');
-  await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-newer-probe.png` });
+  // Hold unrelated requests while asserting which evidence changed the display.
+  // A successful background refresh could otherwise legitimately clear the failure.
+  const backupBackground = url => /^\/api\/_entry\/backup\/(?!health$|connection\/|choirs$)/.test(url.pathname);
+  let releaseBackground;
+  const background = new Promise(resolve => { releaseBackground = resolve; });
+  const holdBackground = async route => {
+    await background;
+    await route.continue().catch(() => undefined);
+  };
+  await page.route(backupBackground, holdBackground);
+  try {
+    await page.getByRole('radio', { name: '备用', exact: true }).check();
+    await expect(page.locator('.connection-spinner')).toHaveCount(0);
+    // Visibility restoration also starts a full foreground check. Drain that
+    // check as well as the discrete samples before injecting a business failure;
+    // otherwise its late successful health response can legitimately replace
+    // the synthetic failure while this test is asserting sample-only behavior.
+    await page.evaluate(async () => {
+      const { connections } = await import('/src/client/connection/connection.ts');
+      await connections.check();
+      await connections.sample(new AbortController().signal);
+    });
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await page.route('**/api/_entry/backup/choirs', route => route.abort('failed'));
+    await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
+    const failure = await page.evaluate(async () => {
+      const { connections } = await import('/src/client/connection/connection.ts');
+      let failed = false;
+      await connections.fetch('/api/choirs').catch(() => { failed = true; });
+      const state = connections.getSnapshot();
+      return { failed, active: state.active, mode: state.mode, attempting: state.attempting, business: state.health.backup, sample: state.samples.backup.at(-1) };
+    });
+    assert.equal(failure.failed, true, JSON.stringify(failure));
+    assert.equal(failure.business.state, 'unreachable', JSON.stringify(failure));
+    assert.ok(failure.business.checkedAt >= failure.sample.at, JSON.stringify(failure));
+    await expect(page.getByText('当前线路：备用（暂时连不上）', { exact: true })).toBeVisible();
+    await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 1000));
+    await page.evaluate(async () => { const { connections } = await import('/src/client/connection/connection.ts'); await connections.sample(new AbortController().signal); });
+    await expect(page.getByText('当前线路：备用', { exact: true })).toBeVisible();
+    assert.equal(await page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().health.backup.state), 'unreachable');
+    await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-newer-probe.png` });
+  } finally {
+    releaseBackground();
+    await page.unroute(backupBackground, holdBackground);
+  }
   await page.getByRole('button', { name: '关闭连接面板' }).click();
 }
