@@ -20,7 +20,7 @@ export function keyboardRange(start: number, width: number) {
     first: first.name,
     last: last.name,
     keys: pianoKeys.slice(first.midi - 21, last.midi - 20).map(key => ({
-      ...key, position: Math.min(width - .3, key.whiteIndex - start + Number(key.black)) / width * 100,
+      ...key, position: (key.whiteIndex - start + Number(key.black)) / width * 100,
     })),
   };
 }

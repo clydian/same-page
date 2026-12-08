@@ -76,6 +76,9 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.keyboard.up('Space');
       await expect(key('F♯4')).not.toHaveAttribute('data-active');
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeLessThan(-85);
+      await key('G♯4').tap();
+      await expect.poll(async () => (await frequencies(page, 415.3))[0],
+        { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
 
       const initial = Number(await range.inputValue());
       await up.tap();
@@ -100,6 +103,13 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await range.press('ArrowRight');
       await expect(range).toHaveValue('1');
       await expect(key('A0')).toHaveCount(0);
+
+      await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
+      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
+      await expect(range).toBeInViewport({ ratio: 1 });
+      await key('双排').tap();
+      await expect(page.getByRole('group', { name: /^上排琴键/ })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('group', { name: /^下排琴键/ })).toBeInViewport({ ratio: 1 });
       await key('返回').tap();
       await expect(page.getByRole('link', { name: '钢琴', exact: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.pianoOutput.context.state)).toBe('closed');
