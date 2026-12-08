@@ -1,6 +1,5 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useId } from 'react';
-import { Link } from 'react-router-dom';
 import { useUpdateStatus } from './use-update-status';
 import './resource-preparation.css';
 export function ResourcePreparation({ install = false }: { install?: boolean }) {
@@ -10,9 +9,8 @@ export function ResourcePreparation({ install = false }: { install?: boolean }) 
   const status = useUpdateStatus(), description = useId();
   const progress = status.progress;
   if (status.phase !== 'preparing') {
-    if (!install) return null;
-    if (status.initialInstall && status.phase === 'current' && progress?.stage === 'ready') return <p className="resource-preparation">{t("resourcePreparation.ready")}</p>;
-    return <p className="resource-preparation">{t.rich("install.resourceLink", { check: chunks => <Link to="/about">{chunks}</Link> })}</p>;
+    if (install && status.initialInstall && status.phase === 'current' && progress?.stage === 'ready') return <p className="resource-preparation">{t("resourcePreparation.ready")}</p>;
+    return null;
   }
   const checking = !progress || progress.stage === 'checking';
   const verifying = progress?.stage === 'verifying' || progress?.stage === 'ready';

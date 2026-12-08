@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "リンクをコピーして {browser} に貼り付けて開いてください。",
     "systemBrowser": "ブラウザ",
-    "apkVersion": "バージョン {version} · {size} MB",
-    "resourceLink": "ホーム画面への追加とオフライン用データの準備は別の手順です。<check>準備と更新の状況を確認</check>"
+    "apkVersion": "バージョン {version} · {size} MB"
   },
   "update": {
     "currentBuild": "現在のビルド：<value>{build}</value>",

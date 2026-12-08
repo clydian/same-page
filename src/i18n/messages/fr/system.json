@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "Copiez le lien, puis collez-le dans {browser} pour l’ouvrir.",
     "systemBrowser": "Navigateur",
-    "apkVersion": "Version {version} · {size} Mo",
-    "resourceLink": "L’ajout d’une icône à l’écran d’accueil et la préparation des ressources hors ligne sont deux étapes distinctes. <check>Voir l’état de la préparation et de la mise à jour</check>."
+    "apkVersion": "Version {version} · {size} Mo"
   },
   "update": {
     "currentBuild": "Build actuel : <value>{build}</value>",
