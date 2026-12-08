@@ -62,8 +62,9 @@
 .practice-notation .at-selection div { background: rgba(92,127,173,.12) !important; border-radius: 3px; }
 .reader-shell { margin-top: var(--practice-top-inset,0px); height: calc(100dvh - var(--practice-inset,0px) - var(--practice-top-inset,0px)); }
 .reader-shell[data-playback-view=xml] { visibility: hidden; }
-.reader-practice-launcher h2 { margin: 8px 0; font-size: 13px; }
-.reader-practice-launcher p { font-size: 12px; color: var(--ui-muted, #718077); }
+.score-playback-picker p { margin: 0; }
+.score-playback-feedback { display: grid; gap: .75rem; justify-items: start; }
+.score-playback-feedback > .primary-button { display: inline-flex; align-items: center; gap: .5rem; }
 .reader-practice-source { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border: 0; border-radius: 9px; background: transparent; color: var(--ui-ink, #31463a); text-align: left; }
 .reader-practice-source[data-hovered] { background: var(--ui-soft, #eaf0ea); }
 .practice-loading-icon { animation: practice-spin 1.5s linear infinite; }
@@ -79,7 +80,6 @@
 .reader-playback-entry[data-hovered], .reader-playback-entry[aria-expanded=true] { background: var(--ui-soft, #eaf0ea); }
 .reader-playback-entry:focus-visible { outline: 2px solid var(--ui-accent, #769787); outline-offset: 2px; }
 .reader-practice-source { font: inherit; font-size: 14px; }
-.reader-practice-launcher h2 { margin: 0; font-size: 14px; font-weight: 600; }
 
 .reader-playback-error { display: flex; align-items: center; gap: 8px; padding-inline: 12px; border-radius: 10px; background: var(--ui-surface, #fcfdfb); color: var(--ui-ink, #31463a); font-size: 12px; }
 .reader-playback-error button { min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; }

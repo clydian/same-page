@@ -27,6 +27,7 @@
   "choirExerciseVersionHasBeen": "Une version d'exercice a été générée automatiquement et peut être ouverte dans le lecteur",
   "choirMoreOperations": "{name} Plus d'opérations",
   "choirOperation": "Fonctionnement du {name}",
+  "playScore": "Lire la partition",
   "sharePdf": "Partager le PDF",
   "addAttachment": "Ajouter une pièce jointe",
   "rename": "Renommer",

@@ -72,6 +72,33 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.locator('.attachment-list')).not.toContainText('后台文件名');
     await expect(page.locator('.attachment-list')).toContainText('排练录音.wav');
     await page.screenshot({ path: `${output}/${engine}-library-attachments.png` });
+    const sources = ['自动生成练习版', '女高声部练习.musicxml'];
+    const popup = page.getByRole('dialog', { name: '练习谱', exact: true });
+    const rowMenu = page.getByRole('button', { name: '本地链路测试 更多操作' });
+    const libraryPicker = async () => {
+      await rowMenu.click();
+      const first = page.getByRole('menuitem').first();
+      await expect(first).toHaveText('播放乐谱');
+      await first.click();
+      await expect(popup).toBeVisible();
+    };
+    const expectSources = async () => {
+      for (const name of sources) await expect(popup.getByRole('button', { name, exact: true })).toBeVisible();
+      assert.deepEqual(await popup.locator('.reader-practice-source').evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))), sources);
+      await expect(popup).not.toContainText('排练录音');
+    };
+    await libraryPicker();
+    await expectSources();
+    await page.screenshot({ path: `${output}/${engine}-library-playback.png` });
+    await page.keyboard.press('Escape');
+    await expect(rowMenu).toBeFocused();
+    await libraryPicker();
+    await popup.getByRole('button', { name: sources[1], exact: true }).click();
+    await expect(page).toHaveURL(reader);
+    await expect(page.getByRole('region', { name: '乐谱练习' }).getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
+    await closePractice(page);
+    await page.goto(library);
+
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(reader);
     await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
@@ -94,15 +121,11 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.screenshot({ path: `${output}/${engine}-reader-keyboard-open.png` });
     await reveal();
     await page.getByRole('button', { name: '练习谱', exact: true }).click();
-    const panel = page.getByRole('dialog', { name: '练习谱', exact: true });
-    await expect(panel.getByRole('button', { name: '自动生成练习版', exact: true })).toBeVisible();
-    await expect(panel.getByRole('button', { name: '女高声部练习.musicxml', exact: true })).toBeVisible();
-    await expect(panel).not.toContainText('排练录音');
-    assert.equal(await panel.locator('.reader-practice-source').first().getAttribute('aria-label'), '自动生成练习版');
+    await expectSources();
     await page.screenshot({ path: `${output}/${engine}-reader-practice.png` });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: `${output}/${engine}-reader-mobile.png` });
-    await panel.getByRole('button', { name: '自动生成练习版', exact: true }).click();
+    await popup.getByRole('button', { name: '自动生成练习版', exact: true }).click();
     const bar = page.getByRole('region', { name: '乐谱练习' });
     await expect(bar.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
     await page.screenshot({ path: `${output}/${engine}-generated-player.png` });
@@ -120,9 +143,58 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
     await reveal();
     await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: '练习谱', exact: true })).toHaveCount(0);
+    const emptyMessage = '暂无手动上传或自动生成的可播放版本。';
+    await page.getByRole('button', { name: '练习谱', exact: true }).click();
+    await expect(popup.getByText(emptyMessage)).toBeVisible();
+    await expect(popup.getByRole('button', { name: '上传 MusicXML 附件' })).toBeVisible();
+    await page.screenshot({ path: `${output}/${engine}-reader-empty-owner.png` });
+    await page.goBack();
+    await expect(popup).toHaveCount(0);
+    await expect(page).toHaveURL(reader);
     await page.goto(library);
     await expect(page.getByRole('button', { name: /1 个附件/ })).toBeVisible();
     await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toHaveCount(0);
+    await libraryPicker();
+    await expect(popup.getByText(emptyMessage)).toBeVisible();
+    await popup.getByRole('button', { name: '上传 MusicXML 附件' }).click();
+    const uploadForm = page.getByRole('dialog', { name: '添加可播放乐谱' });
+    await uploadForm.getByLabel('选择附件文件').setInputFiles({
+      name: '合成新版本.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: Buffer.from(musicXmlFixture()),
+    });
+    await uploadForm.getByRole('button', { name: '上传', exact: true }).click();
+    await expect(uploadForm).toHaveCount(0);
+    await expect(rowMenu).toBeFocused();
+    await expect(page).toHaveURL(library);
+    await libraryPicker();
+    await expect(popup.getByRole('button', { name: '合成新版本.musicxml' })).toBeVisible();
+    assert.equal(await popup.locator('.reader-practice-source').count(), 1);
+
+    const viewer = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+    const account = fixture.accounts[1];
+    assert.equal((await viewer.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
+      headers: { origin: fixture.origin }, data: { email: account.email, password: account.password },
+    })).status(), 200);
+    const readerView = await viewer.newPage();
+    await readerView.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
+    await readerView.goto(library);
+    await readerView.getByRole('button', { name: '本地链路测试 更多操作' }).click();
+    await readerView.getByRole('menuitem', { name: '播放乐谱' }).click();
+    await expect(readerView.getByRole('button', { name: '合成新版本.musicxml' })).toBeVisible();
+    const saved = await context.request.get(`${fixture.origin}/api/choirs/${fixture.choirId}/attachments?scoreIds=${fixture.scoreId}`, { headers: { 'X-Same-Page-Attachments': '2' } });
+    const { attachments: rows } = await saved.json();
+    const uploaded = rows.find(row => row.name === '合成新版本.musicxml');
+    assert.equal((await context.request.delete(`${base}/${uploaded.id}?expectedRevision=1`)).status(), 204);
+    await readerView.goto(reader);
+    await expect(readerView.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
+    const entry = readerView.getByRole('button', { name: '练习谱', exact: true });
+    if (await readerView.locator('.reader-shell').getAttribute('data-chrome-visible') === null) {
+      await readerView.locator('.page-reader__viewport').click();
+    }
+    await entry.click();
+    const viewerPicker = readerView.getByRole('dialog', { name: '练习谱', exact: true });
+    await expect(viewerPicker.getByText(emptyMessage)).toBeVisible();
+    await expect(viewerPicker.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
+    await expect(viewerPicker.getByRole('button', { name: '上传 MusicXML 附件' })).toHaveCount(0);
+    await readerView.screenshot({ path: `${output}/${engine}-reader-empty-viewer.png` });
   });
 }

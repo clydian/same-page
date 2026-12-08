@@ -4,33 +4,49 @@ import type { ScoreSummary } from '../../shared/scores';
 import { diagnosticFetch } from '../diagnostics/diagnostics';
 import { ReaderPracticeLauncher } from './reader-practice-launcher';
 
-vi.mock('../auth/application-identity', () => ({ useApplicationIdentity: () => ({ onlineState: 'authenticated', authenticatedSessionId: 'session' }) }));
+vi.mock('../auth/application-identity', () => ({ useApplicationIdentity: () => ({ onlineState: 'authenticated', authenticatedSessionId: 'session', authenticatedUserId: 'review' }) }));
 vi.mock('../diagnostics/diagnostics', () => ({ diagnosticFetch: vi.fn() }));
 const fetchMock = vi.mocked(diagnosticFetch);
 const score: ScoreSummary = { id: 'score', choirId: 'drive', fileName: '排练.pdf', updatedAt: 1, attachmentCount: 2, musicXmlCount: 1, currentVersion: { id: 'version', versionNumber: 1, sizeBytes: 100, sha256: 'a'.repeat(64), etag: 'v', pageCount: 1, createdAt: 1 } };
 const source = { score, choirId: 'drive', ownerKey: 'user:review', sessionId: 'session' };
 const audio = { id: 'audio', scoreId: score.id, name: '排练.wav', kind: 'audio', source: 'user', url: null, sizeBytes: 10, revision: 1, updatedAt: 1, trashExpiresAt: null };
+const props = { source, availability: 'online' as const, canUpload: false, onOpenChange: vi.fn(), onChanged: vi.fn() };
+const empty = '暂无手动上传或自动生成的可播放版本。';
 beforeEach(() => fetchMock.mockReset());
 
-it('uses the resolved attachment directory to hide a stale positive XML entry', async () => {
+it('keeps the reader entry visible and loads the directory only when opened', async () => {
   let resolve!: (response: Response) => void;
   fetchMock.mockReturnValue(new Promise<Response>(yes => { resolve = yes; }));
-  render(<ReaderPracticeLauncher source={source} enabled open={false} onOpenChange={() => {}} />);
+  const { rerender } = render(<ReaderPracticeLauncher {...props} open={false} />);
   expect(screen.getByRole('button', { name: '练习谱' })).toBeVisible();
-  expect(screen.getByLabelText('练习谱', { selector: '.reader-playback-entries' })).toHaveAttribute('aria-busy', 'true');
+  expect(fetchMock).not.toHaveBeenCalled();
+  rerender(<ReaderPracticeLauncher {...props} open />);
+  expect(screen.getByText('正在读取练习谱…')).toBeVisible();
+  expect(screen.queryByText(empty)).toBeNull();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   await act(async () => resolve(Response.json({ attachments: [audio] })));
-  await waitFor(() => expect(screen.queryByRole('button', { name: '练习谱' })).toBeNull());
+  expect(await screen.findByText(empty)).toBeVisible();
+  expect(screen.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '上传 MusicXML 附件' })).toBeNull();
 });
 
-it('keeps a known XML entry available for retry after a transient directory error', async () => {
+it('offers the existing MusicXML upload form to accounts with upload permission', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ attachments: [] }));
+  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: { ...score, attachmentCount: 0 } }} canUpload open />);
+  const upload = await screen.findByRole('button', { name: '上传 MusicXML 附件' });
+  fireEvent.click(upload);
+  expect(screen.getByRole('dialog', { name: '添加可播放乐谱' })).toBeVisible();
+  expect(screen.getByLabelText('选择附件文件')).toHaveAttribute('accept', '.musicxml,.xml,.mxl');
+});
+
+it('keeps a single playable file in the list after retrying a directory error', async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(Response.json({ attachments: [{ ...audio, id: 'xml', name: '练习.xml', kind: 'musicxml' }] }));
-  render(<ReaderPracticeLauncher source={source} enabled open onOpenChange={() => {}} />);
-  await waitFor(() => expect(screen.getByRole('button', { name: '重试' })).toBeVisible());
-  fireEvent.click(screen.getByRole('button', { name: '重试' }));
-  await waitFor(() => expect(screen.getByRole('button', { name: '练习.xml' })).toBeVisible());
-  expect(screen.getByLabelText('练习谱', { selector: '.reader-playback-entries' })).toHaveAttribute('aria-busy', 'false');
+  render(<ReaderPracticeLauncher {...props} open />);
+  const retry = await screen.findByRole('button', { name: '重试' });
+  expect(screen.queryByText(empty)).toBeNull();
+  fireEvent.click(retry);
+  expect(await screen.findByRole('button', { name: '练习.xml' })).toBeVisible();
 });
 
 it('restores practice choices for a retained PDF with no attachment counters after an offline refresh', async () => {
@@ -43,7 +59,7 @@ it('restores practice choices for a retained PDF with no attachment counters aft
   const xml = { ...audio, id: 'xml', name: '练习.xml', kind: 'musicxml' as const, source: 'user' as const };
   await (await captureAttachmentDirectoryWrite(createLocalWorkspace(owner, 'drive', 'score')))(score, [xml], new AbortController().signal);
   const retained = { ...score, updatedAt: 999, attachmentCount: undefined, musicXmlCount: undefined };
-  render(<ReaderPracticeLauncher source={{ ...source, score: retained }} enabled={false} open onOpenChange={() => {}} />);
+  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: retained }} availability="offline" open />);
   const button = await screen.findByRole('button', { name: '练习.xml' });
   expect(button).toBeEnabled();
   fireEvent.click(button);

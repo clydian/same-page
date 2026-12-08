@@ -27,6 +27,7 @@
   "choirExerciseVersionHasBeen": "A practice score is available in the score reader.",
   "choirMoreOperations": "More actions for {name}",
   "choirOperation": "Actions for {name}",
+  "playScore": "Play score",
   "sharePdf": "Share PDF",
   "addAttachment": "Add attachment",
   "rename": "Rename",

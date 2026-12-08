@@ -37,6 +37,7 @@ export interface ReaderSessionSnapshot {
   status: "loading" | "ready" | "error";
   error: string | null;
   accessDenied?: boolean;
+  canUploadAttachments?: boolean;
   downloading: boolean;
   downloadMessage: string | null;
   preparation: OfflinePreparationState;
@@ -280,7 +281,10 @@ export class ReaderSession {
       }
       this.confirmedVersion = lookup.score.currentVersion.id;
       rememberReaderScore(this.identity, lookup.score);
-      this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, ...("layers" in lookup ? { cloudState: "active" as const } : {}), ...(this.pdfFailed ? {} : { error: null }) });
+      this.publish({ score: lookup.score, downloadMessage: this.state.score?.currentVersion.id === lookup.score.currentVersion.id ? this.state.downloadMessage : null, ...("layers" in lookup ? {
+        cloudState: "active" as const,
+        canUploadAttachments: lookup.permissions?.capabilities.operations.operations.includes("uploadFiles") ?? false,
+      } : {}), ...(this.pdfFailed ? {} : { error: null }) });
       if (this.state.document && this.opening.getSnapshot().phase === "score") this.loadingPhase("page");
       const confirmation = confirmReaderDocumentVersion({ ...this.workspace, sourceKind: "cloud", versionId: this.confirmedVersion });
       markLoadingJourneyMilestone("open-score", `pdf-score-confirmed:${confirmation}`);

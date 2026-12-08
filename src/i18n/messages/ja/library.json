@@ -27,6 +27,7 @@
   "choirExerciseVersionHasBeen": "演習バージョンが自動的に生成され、リーダーで開くことができます",
   "choirMoreOperations": "{name} その他の操作",
   "choirOperation": "{name} の操作",
+  "playScore": "楽譜を再生",
   "sharePdf": "PDF を共有",
   "addAttachment": "添付ファイルを追加",
   "rename": "名前を変更",
