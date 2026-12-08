@@ -1,0 +1,159 @@
+{
+  "BachDiagnostic": {
+    "ambiguousWords": {
+      "ten": 3
+    },
+    "counts": {
+      "alto": 2,
+      "bass": 3,
+      "breathMark": 54,
+      "fermata": 383,
+      "repeat": 190,
+      "soprano": 1,
+      "volta": 5
+    },
+    "coverage": {
+      "hasMatchedWords": 4,
+      "hasSymbols": 386,
+      "hasVisibleWords": 16
+    },
+    "matchedWords": {
+      "alto": 2,
+      "bass": 3,
+      "soprano": 1
+    },
+    "otherSymbols": {
+      "breathMark": 54,
+      "fermata": 383,
+      "repeat": 190,
+      "volta": 5
+    },
+    "printedDynamics": {},
+    "scores": 389,
+    "soundWithoutVisiblePair": {}
+  },
+  "PawChorale": {
+    "ambiguousWords": {
+      "rit": 8,
+      "ten": 1
+    },
+    "counts": {
+      "aTempo": 6,
+      "accelerando": 1,
+      "accent": 19,
+      "adagio": 2,
+      "allargando": 1,
+      "allegretto": 1,
+      "allegro": 6,
+      "andante": 5,
+      "attacca": 1,
+      "breathMark": 1,
+      "crescendo": 30,
+      "dalSegnoFine": 1,
+      "diminuendo": 29,
+      "dolce": 2,
+      "espressivo": 1,
+      "fermata": 58,
+      "fine": 2,
+      "forte": 37,
+      "fortepiano": 2,
+      "fortissimo": 13,
+      "grave": 1,
+      "largo": 3,
+      "lento": 3,
+      "listessoTempo": 1,
+      "maestoso": 2,
+      "marcato": 3,
+      "menoMosso": 1,
+      "mezzoForte": 22,
+      "mezzoPiano": 11,
+      "moderato": 6,
+      "pianissimo": 18,
+      "piano": 35,
+      "piuMosso": 1,
+      "pocoAPoco": 1,
+      "rallentando": 6,
+      "repeat": 34,
+      "segno": 2,
+      "sforzando": 2,
+      "solo": 6,
+      "soprano": 2,
+      "staccato": 2,
+      "tenor": 1,
+      "tenuto": 4,
+      "tutti": 3,
+      "vivace": 2,
+      "volta": 27
+    },
+    "coverage": {
+      "hasDynamics": 39,
+      "hasMatchedWords": 41,
+      "hasSymbols": 105,
+      "hasVisibleWords": 154
+    },
+    "editionLicenses": {
+      "CPDL": 172,
+      "Public Domain": 25
+    },
+    "matchedWords": {
+      "aTempo": 6,
+      "accelerando": 1,
+      "adagio": 2,
+      "allargando": 1,
+      "allegretto": 1,
+      "allegro": 6,
+      "andante": 5,
+      "attacca": 1,
+      "crescendo": 20,
+      "dalSegnoFine": 1,
+      "diminuendo": 10,
+      "dolce": 2,
+      "espressivo": 1,
+      "fine": 2,
+      "grave": 1,
+      "largo": 3,
+      "lento": 3,
+      "listessoTempo": 1,
+      "maestoso": 2,
+      "marcato": 1,
+      "menoMosso": 1,
+      "moderato": 6,
+      "piuMosso": 1,
+      "pocoAPoco": 1,
+      "rallentando": 6,
+      "solo": 6,
+      "soprano": 2,
+      "tenor": 1,
+      "tutti": 3,
+      "vivace": 2
+    },
+    "otherSymbols": {
+      "accent": 19,
+      "breathMark": 1,
+      "crescendo": 22,
+      "diminuendo": 26,
+      "fermata": 58,
+      "marcato": 2,
+      "repeat": 34,
+      "segno": 2,
+      "staccato": 2,
+      "tenuto": 4,
+      "volta": 27
+    },
+    "printedDynamics": {
+      "forte": 37,
+      "fortepiano": 2,
+      "fortissimo": 13,
+      "mezzoForte": 22,
+      "mezzoPiano": 11,
+      "pianissimo": 18,
+      "piano": 35,
+      "sforzando": 2
+    },
+    "scores": 197,
+    "soundWithoutVisiblePair": {
+      "tempo": 158
+    },
+    "xmlFiles": 197
+  }
+}

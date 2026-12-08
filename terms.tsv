@@ -1,0 +1,97 @@
+ritardando|ritardando|rit., ritard.|1
+aTempo|a tempo||1
+rallentando|rallentando|rall.|1
+ritenuto|ritenuto|riten., rit.|1
+accelerando|accelerando|accel.|1
+tempoPrimo|tempo primo|tempo I, tempo 1|1
+listessoTempo|l’istesso tempo|lo stesso tempo|2
+andante|andante||1
+allegro|allegro||1
+moderato|moderato||1
+adagio|adagio||1
+vivace|vivace|vivo|2
+presto|presto||2
+largo|largo||2
+lento|lento||2
+andantino|andantino||2
+allegretto|allegretto||2
+grave|grave||2
+menoMosso|meno mosso||1
+piuMosso|più mosso||1
+rubato|rubato|tempo rubato|2
+allargando|allargando|allarg.|2
+stringendo|stringendo|string.|3
+conMoto|con moto||2
+librement|librement||2
+modere|modéré||2
+anime|animé||2
+tresLent|très lent||2
+lebhaft|lebhaft||2
+maessig|mäßig|mässig, maessig|2
+langsam|langsam||2
+withMotion|with motion||2
+freely|freely||2
+piano|piano|p|1
+pianissimo|pianissimo|pp, ppp|1
+forte|forte|f|1
+fortissimo|fortissimo|ff, fff|1
+mezzoPiano|mezzo piano|mp|1
+mezzoForte|mezzo forte|mf|1
+crescendo|crescendo|cresc.|1
+diminuendo|diminuendo|dim., decrescendo, decresc.|1
+sforzando|sforzando|sforzato, sfz, sf|1
+fortepiano|fortepiano|fp|2
+subitoPiano|subito piano|sub. p, subito p|2
+niente|niente|al niente, dal niente|2
+sottoVoce|sotto voce||2
+legato|legato|leg.|1
+staccato|staccato|stacc.|1
+tenuto|tenuto|ten.|1
+accent|accent||1
+marcato|marcato|marc.|1
+maestoso|maestoso||2
+fermata|fermata|pause, point d’orgue, Fermate|1
+breathMark|breath mark|breath, Atemzeichen, virgule|1
+caesura|caesura|cæsura, cesura, Zäsur|2
+cantabile|cantabile||1
+dolce|dolce|dolcemente|1
+espressivo|espressivo|espress., espr.|1
+sostenuto|sostenuto|sost.|2
+tranquillo|tranquillo||2
+grazioso|grazioso||2
+pocoAPoco|poco a poco||1
+nonTroppo|non troppo||2
+dolceur|avec douceur||2
+lie|lié||2
+mitAusdruck|mit Ausdruck||2
+zart|zart||2
+withFeeling|with feeling||2
+attacca|attacca|attacca subito|2
+daCapo|da capo|D.C.|1
+dalSegno|dal segno|D.S.|1
+fine|Fine||1
+segno|segno|𝄋|2
+coda|Coda|𝄌|1
+toCoda|To Coda|al Coda|1
+daCapoFine|D.C. al Fine|da capo al Fine|1
+dalSegnoFine|D.S. al Fine|dal segno al Fine|2
+daCapoCoda|D.C. al Coda|da capo al Coda|2
+dalSegnoCoda|D.S. al Coda|dal segno al Coda|1
+volta|volta|1st ending, 2nd ending, 1. / 2.|1
+repeat|repeat|repeat sign, Wiederholung, reprise|1
+divisi|divisi|div.|1
+unison|unison|unis., unisono, all’unisono, à l’unisson|1
+tutti|tutti||1
+solo|solo||1
+soli|soli||2
+aCappella|a cappella|a capella, a capp.|1
+boccaChiusa|bocca chiusa|a bocca chiusa, bouche fermée, à bouche fermée, humming, hum, summen|1
+soprano|soprano|S, Sop., Sopr.|1
+mezzoSoprano|mezzo-soprano|mezzo soprano, Mez., M.S.|2
+alto|alto|A, Alt., contralto|1
+tenor|tenor|T, Ten.|1
+baritone|baritone|Bar., Baryton, Bariton|2
+bass|bass|B, Basso, Basse|1
+satb|SATB|S.A.T.B., SSA, SSAA, SAB, TTBB, SATB div.|1
+ossia|ossia||2
+spoken|spoken|parlé, gesprochen|2
