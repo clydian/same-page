@@ -235,9 +235,9 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   const showingHybrid = () => state.solfege && state.solfegeMode === 'hybrid';
   const renderHybrid = () => {
     const lookup = api.boundsLookup, score = api.score;
-    if (disposed || !showingHybrid() || !lookup || !score) return;
-    const scores = api.isCollection ? api.renderedScores : [score];
-    renderHybridNotation(element, () => renderedNoteHeads(lookup, scores), state.notationScale);
+    if (disposed || layingOut || !showingHybrid() || !lookup || !score) return;
+    const scores = api.isCollection && state.solfegePart === null ? api.renderedScores : [score];
+    renderHybridNotation(element, () => renderedNoteHeads(lookup, scores, state.solfegePart ?? null), state.notationScale);
   };
   const renderDegrees = () => {
     degreeOverlay?.remove(); degreeOverlay = null;
@@ -363,6 +363,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   const showScore = (score: alphaTab.model.Score) => {
     if (visibleScore === score) return;
     if (visibleScore) savedMixes.set(visibleScore, { parts: state.parts, focus: state.focus, focusVolume: state.focusVolume, otherVolume: state.otherVolume, solfegePart: state.solfegePart });
+    if (showingHybrid()) clearHybridNotation(element);
     visibleScore = score;
     const saved = savedMixes.get(score);
     if (saved) update(saved);
@@ -702,8 +703,9 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     },
     solfege(visible, part, mode = state.solfegeMode) {
       if (disposed || part !== undefined && part !== null && !state.parts.some(item => item.id === part)) return;
-      if (showingHybrid() && (!visible || mode !== 'hybrid')) clearHybridNotation(element);
-      update({ solfege: visible, solfegePart: part === undefined ? state.solfegePart : part, solfegeMode: mode });
+      const nextPart = part === undefined ? state.solfegePart : part;
+      if (showingHybrid() && (!visible || mode !== 'hybrid' || nextPart !== state.solfegePart)) clearHybridNotation(element);
+      update({ solfege: visible, solfegePart: nextPart, solfegeMode: mode });
       renderDegrees();
     },
     follow() { if (!disposed) setFollow(true); },
