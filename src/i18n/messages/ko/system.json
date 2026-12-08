@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "링크를 복사하여 {browser}에 붙여넣어 여세요.",
     "systemBrowser": "브라우저",
-    "apkVersion": "버전 {version} · {size} MB",
-    "resourceLink": "홈 화면에 아이콘을 추가하는 것과 오프라인 리소스를 준비하는 것은 별개입니다. <check>준비 및 업데이트 상태 보기</check>"
+    "apkVersion": "버전 {version} · {size} MB"
   },
   "update": {
     "currentBuild": "현재 빌드: <value>{build}</value>",

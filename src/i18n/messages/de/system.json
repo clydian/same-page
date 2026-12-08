@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "Kopiere den Link und füge ihn zum Öffnen in {browser} ein.",
     "systemBrowser": "Browser",
-    "apkVersion": "Version {version} · {size} MB",
-    "resourceLink": "Das Hinzufügen eines Startbildschirm-Symbols und das Vorbereiten der Offline-Ressourcen sind separate Schritte. <check>Vorbereitungs- und Update-Status anzeigen</check>."
+    "apkVersion": "Version {version} · {size} MB"
   },
   "update": {
     "currentBuild": "Aktueller Build: <value>{build}</value>",

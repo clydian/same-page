@@ -365,8 +365,7 @@
   "install": {
     "copyInto": "Copy the link, then paste it into {browser} to open it.",
     "systemBrowser": "Browser",
-    "apkVersion": "Version {version} · {size} MB",
-    "resourceLink": "Adding a home screen icon and preparing offline resources are separate steps. <check>View preparation and update status</check>."
+    "apkVersion": "Version {version} · {size} MB"
   },
   "update": {
     "currentBuild": "Current build: <value>{build}</value>",
