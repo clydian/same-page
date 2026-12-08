@@ -7,7 +7,8 @@ import path from 'node:path';
 import { chromium, webkit } from '@playwright/test';
 
 const oldBuild = 'fcb9631cab68ce3ffdeb77fcd75e91e1a49a825a';
-const candidateBuild = JSON.parse(await readFile('dist/client/build.json', 'utf8')).buildId;
+const clientRoot = path.resolve(process.argv[2] ?? 'dist/client');
+const candidateBuild = JSON.parse(await readFile(path.join(clientRoot, 'build.json'), 'utf8')).buildId;
 const sourceMessages = JSON.parse(await readFile('src/i18n/messages/zh-Hans/updateSupport.json', 'utf8'));
 const supportHtml = renderUpdateDiagnostics(
   await readFile('worker/support/update-diagnostics.html', 'utf8'),
@@ -37,13 +38,13 @@ const server = createServer(async (request, response) => {
       if (loseReceipt) { loseReceipt = false; response.statusCode = 503; response.end(); return; }
       response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ id: report.id })); return;
     }
-    if (pathname === '/sw.js') { response.setHeader('Content-Type', 'text/javascript'); response.end(candidate ? await readFile('dist/client/sw.js') : oldWorker); return; }
+    if (pathname === '/sw.js') { response.setHeader('Content-Type', 'text/javascript'); response.end(candidate ? await readFile(path.join(clientRoot, 'sw.js')) : oldWorker); return; }
     // The IndexedDB blocker needs a real same-origin document. An empty 404
     // can become the browser's own error page instead of this fixture origin.
     if (pathname === '/api/empty') { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><title>Diagnostic storage fixture</title>'); return; }
-    if (pathname === '/') { response.setHeader('Content-Type', 'text/html'); response.end(candidate ? await readFile('dist/client/index.html') : oldHtml); return; }
-    const file = path.resolve('dist/client', '.' + pathname);
-    if (!file.startsWith(path.resolve('dist/client') + path.sep) || !(await stat(file)).isFile()) throw new Error('missing');
+    if (pathname === '/') { response.setHeader('Content-Type', 'text/html'); response.end(candidate ? await readFile(path.join(clientRoot, 'index.html')) : oldHtml); return; }
+    const file = path.resolve(clientRoot, '.' + pathname);
+    if (!file.startsWith(clientRoot + path.sep) || !(await stat(file)).isFile()) throw new Error('missing');
     response.setHeader('Content-Type', /\.m?js$/.test(pathname) ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'application/octet-stream');
     response.end(await readFile(file));
   } catch { response.statusCode = 404; response.end(); }

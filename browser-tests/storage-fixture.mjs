@@ -9,7 +9,8 @@ import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
 // opens them, so the seed and server never contend for the same SQLite files.
-export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases } = {}) {
+export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, cwd = process.cwd() } = {}) {
+  const { buildId } = JSON.parse(await readFile(path.join(cwd, "dist/client/build.json"), "utf8"));
   const accounts = authenticated ? [0, 1].map(() => ({ id: randomUUID(), email: `${randomUUID()}@example.test`, password: randomBytes(24).toString("hex") })) : [];
   const joinCode = invite ? Array.from(randomBytes(8), value => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[value & 31]).join("") : null;
   const choirId = randomUUID(), scoreId = randomUUID(), versionId = randomUUID();
@@ -17,8 +18,9 @@ export async function startStorageFixture({ authenticated = false, invite = fals
   const fileName = "本地链路测试.pdf";
   const hash = createHash("sha256").update(pdf).digest("hex");
   const server = await startViteServer({
-    script, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
-    env: { ...process.env, ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
+    script, cwd, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
+    env: { ...process.env, ...(script === "preview" ? { SAME_PAGE_BUILD_ID: buildId } : {}),
+      ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
     prepare: async ({ statePath, configPath, signal }) => {
       if (connectionOrigins || authOrigin || seedFrontendReleases) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -32,7 +34,7 @@ export async function startStorageFixture({ authenticated = false, invite = fals
       try {
         signal.throwIfAborted();
         const { DB, SCORES_BUCKET } = platform.env;
-        for (const migration of await readD1Migrations(path.resolve("migrations"))) {
+        for (const migration of await readD1Migrations(path.resolve(cwd, "migrations"))) {
           signal.throwIfAborted();
           await DB.batch(migration.queries.map((query) => DB.prepare(query)));
         }
@@ -99,6 +101,5 @@ export async function startStorageFixture({ authenticated = false, invite = fals
       } finally { await platform.dispose(); }
     },
   });
-  const { buildId } = JSON.parse(await readFile("dist/client/build.json", "utf8"));
   return { ...server, choirId, scoreId, versionId, fileName, pdf, buildId, accounts, joinCode, adminDriveId, adminScoreId, adminVersionId };
 }

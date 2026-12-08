@@ -100,7 +100,7 @@ try {
   const canonical = new URL("https://" + host + ":" + selector.port);
   fixture = await startStorageFixture({
     authenticated: true, previewEntry: false, productAdmin: true,
-    authOrigin: canonical.origin, seedFrontendReleases: releases.seed,
+    authOrigin: canonical.origin, cwd: releases.cwd, seedFrontendReleases: releases.seed,
   });
   const local = new URL(fixture.origin);
   const originTLS = await certificate(temporary, "origin", originHost);
@@ -327,7 +327,7 @@ try {
     await Promise.all(listeners.map(listener => listener.stop()));
     await fixture?.stop();
   } finally {
-    await releases?.restore();
+    await releases?.dispose();
     await rm(temporary, { recursive: true, force: true });
   }
 }

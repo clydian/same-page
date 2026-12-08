@@ -1,35 +1,25 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 
 import { chromium, expect, webkit } from "@playwright/test";
+import { buildBrowserPair, createBrowserBuildWorkspace, readBrowserBuildPair } from "./browser-build-workspace.mjs";
 import { observeInitialUpdateCheck, waitForInitialUpdateCheck } from "./pwa-update-readiness.mjs";
 import { preparePublicIntro } from "./publish-public-intro.mjs";
 import { publicIntroMediaPrefix, publicIntroPath } from "../src/shared/public-intro-paths.ts";
 
-const repositoryRoot = process.cwd();
 const source = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const intro = preparePublicIntro(source, 1);
 const { overview, notes, player, practice } = intro.snapshot.locales["zh-Hans"];
 const animationPaths = [overview, ...notes.items, player, ...practice.items].map(item => item.animation);
 const sharedAnimation = notes.items.find(item => item.id === "shared").animation;
 const personalAnimation = notes.items.find(item => item.id === "personal").animation;
-const temporaryRoot = await mkdtemp(path.join(tmpdir(), "same-page-pwa-update-"));
-const builds = {
-  first: path.join(temporaryRoot, "first"),
-  second: path.join(temporaryRoot, "second"),
-};
-const buildIds = {
-  first: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  second: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-};
-
-let activeBuild = builds.first;
+let workspace;
+let builds, buildIds, activeBuild;
 let browser;
 let server;
 const animationRequests = [];
@@ -43,8 +33,15 @@ let releaseNavigation;
 let heldNavigations = 0;
 
 try {
-  await buildVersion(buildIds.first, builds.first);
-  await buildVersion(buildIds.second, builds.second);
+  const paths = process.argv.slice(2);
+  if (!paths.length) {
+    workspace = await createBrowserBuildWorkspace();
+    paths.push(...await buildBrowserPair(workspace, false));
+  }
+  const [first, second] = await readBrowserBuildPair(paths, false);
+  builds = { first: first.client, second: second.client };
+  buildIds = { first: first.buildId, second: second.buildId };
+  activeBuild = builds.first;
 
   server = createServer((request, response) => {
     void serveRequest(request, response, activeBuild);
@@ -267,11 +264,10 @@ try {
   releasePreparation?.();
   releaseActivation?.();
   releaseNavigation?.();
-  await browser?.close();
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
-  }
-  await rm(temporaryRoot, { recursive: true, force: true });
+  try {
+    await browser?.close();
+    if (server) await new Promise((resolve) => server.close(resolve));
+  } finally { await workspace?.dispose(); }
 }
 
 async function verifyAnimationCaching(browser, origin) {
@@ -387,18 +383,6 @@ async function waitForImage(illustration, animated) {
   await expect.poll(() => image.evaluate((element, animated) => (
     element.src.startsWith("blob:") === animated && element.complete && element.naturalWidth > 0
   ), animated), { timeout: 30_000, message: animated ? "Animated WebP should load" : "Static WebP should load" }).toBe(true);
-}
-
-async function buildVersion(buildId, destination) {
-  const executable = process.platform === "win32" ? "npm.cmd" : "npm";
-  execFileSync(executable, ["run", "build"], {
-    cwd: repositoryRoot,
-    env: { ...process.env, SAME_PAGE_BUILD_ID: buildId },
-    stdio: "pipe",
-  });
-  await cp(path.join(repositoryRoot, "dist/client"), destination, {
-    recursive: true,
-  });
 }
 
 async function serveRequest(request, response, root) {

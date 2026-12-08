@@ -11,10 +11,11 @@ import { generateSW } from 'workbox-build';
 // Legacy workers use the released Workbox 7.4.1 shared-cache policy. Optional
 // directories run the same scenarios against reconstructed historical releases.
 const temporary = await mkdtemp(path.join(os.tmpdir(), 'same-page-shell-lifecycle-'));
-const roots = [path.join(temporary, 'A'), path.join(temporary, 'B'), path.join(temporary, 'C')];
+const currentClient = process.argv[2];
+const roots = [path.join(temporary, 'A'), path.join(temporary, 'B'), currentClient ? path.resolve(currentClient) : path.join(temporary, 'C')];
 const output = 'artifacts/verification/shell-lifecycle';
 await mkdir(output, { recursive: true });
-await cp('dist/client', roots[2], { recursive: true });
+if (!currentClient) await cp('dist/client', roots[2], { recursive: true });
 const currentBuild = JSON.parse(await readFile(path.join(roots[2], 'build.json'), 'utf8')).buildId;
 const manifest = JSON.parse(await readFile(path.join(roots[2], 'shell-manifest.json'), 'utf8'));
 for (const [index, environment] of ['SAME_PAGE_LEGACY_A', 'SAME_PAGE_LEGACY_B'].entries()) {
