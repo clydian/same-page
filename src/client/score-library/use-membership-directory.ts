@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { getReadResource } from "../settings/read-resource";
 import { useReadResource } from "../settings/use-read-resource";
-import { membershipDirectoryRevision, onMembershipDirectoryChange } from "../settings/navigation-events";
 import { loadMembershipDirectory, membershipDirectoryKey, membershipFreshMs, reconcileMembershipRows, restoreMembershipDirectory, type MembershipEntry } from "./membership-directory";
 
 
@@ -15,14 +14,6 @@ export function useMembershipDirectory(userId: string, localOnly = false) {
     try { return await restoreMembershipDirectory(userId); }
     catch { setLocalFailure(userId); return null; }
   }, membershipFreshMs, !localOnly);
-  const revision = useSyncExternalStore(onMembershipDirectoryChange, membershipDirectoryRevision);
-  const seenRevision = useRef(revision);
-  const { refresh } = directory;
-  useEffect(() => {
-    if (seenRevision.current === revision) return;
-    seenRevision.current = revision;
-    if (!localOnly) void refresh().catch(() => undefined);
-  }, [revision, localOnly, refresh]);
   const [presentation, setPresentation] = useState<{ userId: string; data: MembershipEntry[] | null; rows: Rows }>({ userId, data: null, rows: [] });
   let rows = presentation.rows;
   if (presentation.userId !== userId || presentation.data !== directory.data) {

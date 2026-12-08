@@ -4,7 +4,7 @@ import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
 import { captureNavigationIdentity, NAVIGATION_FRESH_MS, onMembershipDirectoryChange, onNavigationReset, onDriveAccessRevoked } from "../settings/navigation-events";
 import { SettingsRequestError } from "../settings/settings-request";
-import { getReadResource } from "../settings/read-resource";
+import { getReadResource, revalidateReadResources } from "../settings/read-resource";
 import { readLocalDriveDirectories } from "./local-drive-directory";
 import { driveCacheOwnerKey, rememberDriveSummary } from "./drive-library-cache";
 
@@ -14,7 +14,7 @@ export const membershipSnapshotKey = (owner: string) => JSON.stringify(["members
 export const membershipFreshMs = NAVIGATION_FRESH_MS;
 const observedUsers = new Set<string>();
 onNavigationReset(() => observedUsers.clear());
-onMembershipDirectoryChange(() => { for (const userId of observedUsers) getReadResource(membershipDirectoryKey(userId)).invalidate(); });
+onMembershipDirectoryChange(() => revalidateReadResources(identity => identity.kind === "memberships" && identity.driveId === ""));
 
 onDriveAccessRevoked(driveId => {
   for (const userId of observedUsers) {
