@@ -124,10 +124,16 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           const edit = page.getByRole("button", { name: "编辑", exact: true });
           await expect(edit).toBeVisible();
           const attachments = page.getByRole("button", { name: "练习谱", exact: true });
-          // Editing/reload unmounts this entry. The icon exists before its metadata
-          // resolves; wait for the real directory read, not the decorative badge.
-          await expect(attachments.locator(".attachment-play-badge")).toBeVisible();
-          await expect(page.locator(".reader-playback-entries")).toHaveAttribute("aria-busy", "false");
+          const checkPracticeSource = async () => {
+            await expect(attachments.locator(".attachment-play-badge")).toBeVisible();
+            await attachments.click();
+            const picker = page.getByRole("dialog", { name: "练习谱", exact: true });
+            await expect(picker.getByRole("button", { name: "试唱.musicxml", exact: true })).toBeVisible();
+            await picker.getByRole("button", { name: "关闭", exact: true }).click();
+            await expect(picker).toHaveCount(0);
+            await expect.poll(() => pendingDirectories.size).toBe(0);
+          };
+          await checkPracticeSource();
           stage = `${text}:edit`;
           await edit.click();
           await expect(page.locator(".annotation-controls")).toBeVisible();
@@ -135,13 +141,10 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await page.getByRole("textbox", { name: "笔记文本" }).fill(text);
           await page.getByRole("form", { name: "文字输入" }).click({ position: { x: 12, y: 80 } });
           await page.getByRole("button", { name: "完成编辑", exact: true }).click();
-          // Click completion is not async save completion. The existing attachment
-          // badge can stay visible while editor.finish() is still persisting.
-          // Return to reading only after the editor reports durable completion.
+          // Wait for durable editing before opening another overlay.
           await expect(edit).toBeVisible();
           await expect(page.locator(".annotation-text").filter({ hasText: text })).toBeVisible();
-          await expect(attachments.locator(".attachment-play-badge")).toBeVisible();
-          await expect(page.locator(".reader-playback-entries")).toHaveAttribute("aria-busy", "false");
+          await checkPracticeSource();
           stage = `${text}:persisted`;
           // Verify the committed note's identity through a fresh IndexedDB
           // connection, independently of starting another PDF session.
