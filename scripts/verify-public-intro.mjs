@@ -21,6 +21,7 @@ const cacheName = "same-page-public-intro-v1";
 const nativeChromium = process.env.SAME_PAGE_INTRO_NATIVE_CHROMIUM === "1";
 const evidence = [];
 let store, fixture, revision = 0;
+const failures = [];
 
 async function withStore(callback) {
   const proxy = await getPlatformProxy({ configPath: store.configPath, persist: { path: join(store.statePath, "v3") } });
@@ -48,6 +49,11 @@ const currentRevision = page => page.evaluate(async ({ name, path }) => {
   const response = await (await caches.open(name)).match(path);
   return response ? (await response.json()).revision : 0;
 }, { name: cacheName, path: publicIntroPath });
+const heroPoster = page => page.locator(".marketing-hero__art img");
+async function visiblePoster(page) {
+  await expect.poll(() => heroPoster(page).evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+  return await heroPoster(page).getAttribute("src");
+}
 const screenshot = (page, name) => page.screenshot({ path: join(output, name + ".png"), animations: "disabled", timeout: 10_000 });
 
 async function open(context, path) {
@@ -83,19 +89,16 @@ async function launchApp(context, home, engine, initial = false) {
         await session.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId });
         await session.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
       }
-      const { targetId } = await session.send("PWA.launch", { manifestId });
+      await session.send("PWA.launch", { manifestId });
       let app;
       await expect.poll(async () => {
         for (const page of context.pages()) {
-          if (existing.has(page)) continue;
-          const target = await context.newCDPSession(page);
-          const info = await target.send("Target.getTargetInfo");
-          await target.detach();
-          if (info.targetInfo.targetId === targetId) { app = page; return true; }
+          if (existing.has(page) || !page.url().startsWith(fixture.origin)) continue;
+          const standalone = await page.evaluate(() => matchMedia("(display-mode: standalone)").matches).catch(() => false);
+          if (standalone) { app = page; return true; }
         }
         return false;
-      }).toBe(true);
-      await app.waitForFunction(() => matchMedia("(display-mode: standalone)").matches);
+      }, { timeout: 15_000 }).toBe(true);
       await Promise.all(context.pages().filter(page => page !== app && !existing.has(page)).map(page => page.close()));
       return app;
     } finally { await session.detach(); }
@@ -198,6 +201,10 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await expect(mainTitle(warm)).toHaveText(title("B"));
     assert.equal(await buildOf(warm), pair.stable);
     await expect.poll(() => currentRevision(warm)).toBe(revision);
+    const poster = await visiblePoster(warm);
+    assert.match(poster, /^\/api\/public-intro\/v1\/media\/[a-f0-9]{64}\.webp$/);
+    const asset = await context.request.head(fixture.origin + poster);
+    assert.match(asset.headers()["cache-control"], /immutable/);
     await screenshot(warm, engine + "-public-online");
     const anotherCold = await browser.newContext(options);
     try {
@@ -214,7 +221,7 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await expect(edit).toHaveValue(draft);
     await edit.fill(draft + "，继续编辑");
     await screenshot(app, engine + "-app-after");
-    await edit.press("Tab");
+    await app.getByRole("button", { name: "完成文字输入", exact: true }).click();
     await app.getByRole("button", { name: "完成编辑", exact: true }).click();
     await expect(app.locator(".annotation-text").filter({ hasText: draft + "，继续编辑" })).toBeVisible();
 
@@ -252,7 +259,8 @@ async function verifyBrowser(engine, type, browser, options, launch) {
 
     // Invalid JSON and HTTP errors must fall back without replacing B.
     for (const response of [{ status: 200, contentType: "application/json", body: '{"version":1}' },
-      { status: 503, contentType: "text/html", body: "<h1>Unavailable</h1>" }]) {
+      { status: 503, contentType: "text/html", body: "<h1>Unavailable</h1>" },
+      { status: 302, headers: { location: "/drives" } }]) {
       await context.route("**" + publicIntroPath, route => route.fulfill(response));
       const errored = await open(context, "/");
       await expect(mainTitle(errored)).toHaveText(title("B"));
@@ -263,6 +271,7 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await context.setOffline(true);
     const offline = await open(context, "/");
     await expect(mainTitle(offline)).toHaveText(title("B"));
+    assert.equal(await visiblePoster(offline), poster);
     await screenshot(offline, engine + "-public-offline");
     await app.reload({ waitUntil: "domcontentloaded" });
     await expect(app.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
@@ -308,11 +317,15 @@ try {
       if (engine === "chromium") await verifyLegacy(browser, options);
       await verifyBrowser(engine, type, browser, options, launch);
       console.log(`${engine} ${browser.version()}: same-origin public A → B, app shell and active draft preserved, offline fallback`);
+    } catch (error) {
+      failures.push(error);
+      console.error(engine, error);
     } finally {
       await browser.close();
       await writeFile(join(output, "evidence.json"), JSON.stringify(evidence, null, 2) + "\n");
     }
   }
+  if (failures.length) throw new AggregateError(failures, "Public intro browser verification failed");
 } finally {
   try { await fixture?.stop(); }
   finally { await pair.restore(); }

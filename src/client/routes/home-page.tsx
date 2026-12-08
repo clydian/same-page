@@ -138,7 +138,7 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   ) : (
     <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction}
       refreshIntro={(!startup || !install?.runningInApp) && !new URLSearchParams(location.search).has("experience")
-        && (!location.hash || /^#(?:features|feature-(?:notes|player|practice))$/.test(location.hash))} />
+        && (!location.hash || /^#(?:home|features|feature-(?:notes|player|practice))$/.test(location.hash))} />
   );
   return <>
     {startupIntent ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
