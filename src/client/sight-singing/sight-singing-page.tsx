@@ -35,13 +35,13 @@ import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
-import type { PracticeBoard } from '../playback/practice-result';
+import type { PracticeBoard, PracticeBoardAttempt } from '../playback/practice-result';
 import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
 import { QuestionRangeEditor } from './question-range-editor';
 import { ScoreBadges } from './score-badge';
-import { rankScores } from './practice-ranking';
+import { estimatePracticeRank, rankScores } from './practice-ranking';
 import { RankBadge } from './practice-standing';
 import { sightSingingAccess } from './access';
 import { readRhythmLeaderboard, readRhythmResults, readSightSingingLeaderboard, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
@@ -494,9 +494,9 @@ function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpe
   </li>;
 }
 
-function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId, speed, voices }: {
+function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId, speed, voices, attempt }: {
   reads: ChallengeReads; questionId: string; version: number; userId: string; rhythm: boolean;
-  voiceId: string; speed?: number; voices: { id: string; label: string }[];
+  voiceId: string; speed?: number; voices: { id: string; label: string }[]; attempt?: PracticeBoardAttempt;
 }) {
   const { choirId, canReadCloud } = reads;
   const t = useMessages('practice');
@@ -517,6 +517,17 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
     ? readRhythmResults(choirId, questionId, version, selectedVoice, rate, signal)
     : readSightSingingResults(choirId, questionId, filters, signal));
   const rows = results.data?.results;
+  const matchesAttempt = attempt && (!filters.version || filters.version === attempt.version)
+    && (!filters.voiceId || filters.voiceId === attempt.voiceId)
+    && (!filters.voice || filters.voice === attempt.voiceName)
+    && (rate === undefined || rate === attempt.speed);
+  const standing = matchesAttempt && attempt.status === 'preview' && results.canMutate && rows
+    ? estimatePracticeRank(rows, attempt.score) : undefined;
+  const estimate = standing?.kind === 'estimate'
+    ? t(standing.tied ? 'resultSheet.estimatedTiedRank' : 'resultSheet.estimatedRank', { place: standing.place })
+    : standing?.kind === 'kept' ? t('resultSheet.keptBest') : undefined;
+  const awaitingSave = matchesAttempt && attempt.status === 'saving';
+  const awaitingRead = canReadCloud && !results.error && (results.request === 'pending' || !rows);
   const historicalVoices = new Set([...(results.data?.voices ?? []), ...(historicalVoice ? [historicalVoice] : [])]
     .filter(label => !voices.some(voice => voice.label === label)));
   const { refresh } = results;
@@ -568,19 +579,20 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
           </select>
         </label>
       </div>
+      {estimate && <p className="practice-rank-estimate" role="status">{estimate}</p>}
       <div className="practice-result-rank-list" data-filled={Boolean(rows?.length) || undefined}>
       {withdrawFailed && <p role="alert">{t('sight.withdrawFailed')}</p>}
-      {!rows && canReadCloud && !results.error ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
-        : !rows ? <p role="status">{t('sight.publishedResultsError')} <button type="button" className="text-button" onClick={refreshResults}>{t('sight.retryLoad')}</button></p>
-        : rows.length === 0 ? <p className="challenge-empty">{t('sight.publishedResultsEmpty')}</p>
-          : <ul className="challenge-list challenge-score-list">{rankScores(rows).map(({ row, place, tied }) =>
+      {rows?.length ? <ul className="challenge-list challenge-score-list">{rankScores(rows).map(({ row, place, tied }) =>
             <PublishedResultRow key={row.id} row={row} place={place} tied={tied}
               showVersions={showVersions && edition === undefined}
               showVoice={!selectedVoice}
               showSpeed={rate === undefined}
               canRemove={results.canMutate}
               onRemove={() => { if (results.canMutate) setRemoving(row); }} />
-          )}</ul>}
+          )}</ul>
+        : awaitingRead ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
+        : !rows || results.error ? <p role="status">{t('sight.publishedResultsError')} <button type="button" className="text-button" onClick={refreshResults}>{t('sight.retryLoad')}</button></p>
+        : awaitingSave || estimate ? null : <p className="challenge-empty">{t('sight.publishedResultsEmpty')}</p>}
       </div>
       <ConfirmDialog busy={busy} onClose={() => setRemoving(null)} confirmation={removing && {
         title: removeLabel(removing.version), message: t('sight.withdrawDescription'),
@@ -832,9 +844,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const panelOpen = settingsOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
     open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
-    render: (voiceId, speed) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${speed ?? ''}`}
+    render: (voiceId, speed, attempt) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${speed ?? ''}`}
       reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
-      version={version} rhythm={rhythm} voiceId={voiceId} speed={speed}
+      version={version} rhythm={rhythm} voiceId={voiceId} speed={speed} attempt={attempt}
       voices={rhythm ? tapVoices.map(({ voice, label }) => ({ id: voice.id, label }))
         : parts.flatMap(part => part.lines.map(({ voice }) => ({ id: voice.id, label: voiceLabel(voice) })))} />,
   } : undefined;

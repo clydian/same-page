@@ -323,6 +323,9 @@
     "play": "녹음 재생"
   },
   "resultSheet": {
+    "estimatedRank": "예상 {place}위 · 저장 전",
+    "estimatedTiedRank": "예상 공동 {place}위 · 저장 전",
+    "keptBest": "현재 필터의 최고 기록을 갱신하지 못했습니다.",
     "sungNotes": "{total}개 음 중 {matched}개 정확히 부름",
     "noScorableNotes": "채점할 수 있는 음이 없습니다",
     "you": "나",

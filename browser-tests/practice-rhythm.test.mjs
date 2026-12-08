@@ -161,7 +161,19 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(mode).toHaveValue('auto');
   await expect(fixed).toHaveCount(0);
   await page.keyboard.press('Escape');
+  const releaseSave = Promise.withResolvers();
+  t.after(() => releaseSave.resolve());
+  await page.route(base + '/results', async route => {
+    if (route.request().method() === 'POST') await releaseSave.promise;
+    await route.continue();
+  });
+  const firstBoard = page.waitForResponse(response => response.url().startsWith(base + '/results?')
+    && response.request().method() === 'GET');
   await doTake();
+  assert.deepEqual((await (await firstBoard).json()).results, []);
+  await expect(sheet.getByText('Saving score…')).toBeVisible();
+  await expect(sheet.getByText('No scores match these filters.')).toHaveCount(0);
+  releaseSave.resolve();
   await expect(dismiss).toBeFocused();
   await dismiss.press('Tab');
   assert.ok(await sheet.evaluate(dialog => dialog.contains(document.activeElement)));
@@ -171,6 +183,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(headline).toContainText('100.00 points');
   assert.equal(await thirdTapTime(), 500);
   await expect.poll(() => writes.length).toBe(1);
+  await page.unroute(base + '/results');
   assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
   await expect(sheet.getByRole('status').filter({ hasText: 'Score submitted.' })).toBeVisible();
 

@@ -323,6 +323,9 @@
     "play": "Aufnahme abspielen"
   },
   "resultSheet": {
+    "estimatedRank": "Voraussichtlich Platz {place} · noch nicht gespeichert",
+    "estimatedTiedRank": "Voraussichtlich geteilter Platz {place} · noch nicht gespeichert",
+    "keptBest": "Dein bisheriges Bestresultat in dieser Auswahl bleibt bestehen.",
     "sungNotes": "{matched} von {total} Tönen getroffen",
     "noScorableNotes": "Keine auswertbaren Töne",
     "you": "Du",

@@ -323,6 +323,9 @@
     "play": "Écouter l’enregistrement"
   },
   "resultSheet": {
+    "estimatedRank": "Place estimée {place} · en attente d’enregistrement",
+    "estimatedTiedRank": "Place estimée ex æquo {place} · en attente d’enregistrement",
+    "keptBest": "Ton meilleur score pour ce filtre reste le même.",
     "sungNotes": "{matched} notes justes sur {total}",
     "noScorableNotes": "Aucune note évaluable",
     "you": "Vous",

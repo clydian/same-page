@@ -4,22 +4,28 @@ import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-compone
 import { useMessages } from '../../i18n';
 import { useExitLayer } from '../navigation/navigation-context';
 import { Dialog } from '../navigation/overlays';
+import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
 import type { PracticeDelayMode } from './practice-delay-controls';
 import { PracticeReviewPlay } from './practice-review-play';
 import './practice-result.css';
 
+export type PracticeBoardAttempt = {
+  voiceId: string; voiceName: string; version: number; speed: number; score: number;
+  status: 'preview' | 'saving' | PracticeResultSaveStatus;
+};
+
 export type PracticeBoard = {
   open: boolean; close: () => void; title: string;
   target: RefObject<HTMLButtonElement | null>;
-  render: (voiceId: string, speed?: number) => ReactNode;
+  render: (voiceId: string, speed?: number, attempt?: PracticeBoardAttempt) => ReactNode;
 };
 
 type PracticeGrade = { score: string; badges: ReactNode; detail?: string; status?: string };
 
-export function PracticeResultSheet({ open, returning, grade, board, voiceId, speed, delay,
+export function PracticeResultSheet({ open, returning, grade, board, voiceId, speed, attempt, delay,
   onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
-  board?: PracticeBoard; voiceId: string; speed?: number;
+  board?: PracticeBoard; voiceId: string; speed?: number; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number; onAdjust: () => void };
   onDismiss: () => void; onAcknowledge: () => void;
 }) {
@@ -95,7 +101,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, sp
             {grade && <h3>{t('sight.bestResults')}</h3>}
             <p>{board.title}</p>
           </div>
-          {board.render(voiceId, speed)}
+          {board.render(voiceId, speed, attempt)}
         </section>}
         <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} onPress={acknowledge}>
           {t('resultSheet.dismiss')}

@@ -12,11 +12,20 @@ import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
 import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, takeScore } from './pitch-feedback';
 import { createLivePitch } from './live-pitch';
+import { estimatePracticeRank } from './practice-ranking';
 import { octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { calibrationTimes, calibrationTone, estimateRecordingLatency, recordingOffsetFrames } from './recording-latency';
 import { keyPitchClasses, staffPitchY } from './staff-pitch';
 import { groupSingingParts, reviewSingingPart, selectSingingPart } from './singing-part';
 import { alignSingingTake } from './take-alignment';
+
+it('estimates a shared rank using one best per member and keeps equal personal bests', () => {
+  const board = [{ score: 95, own: false }, { score: 90, own: false }, { score: 80, own: true }];
+  expect(estimatePracticeRank([], 85)).toEqual({ kind: 'estimate', place: 1, tied: false });
+  expect(estimatePracticeRank(board, 90)).toEqual({ kind: 'estimate', place: 2, tied: true });
+  expect(estimatePracticeRank(board, 80)).toEqual({ kind: 'kept' });
+  expect(estimatePracticeRank(board, 75)).toEqual({ kind: 'kept' });
+});
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const pitch = (step: string, octave = 4) => `<pitch><step>${step}</step><octave>${octave}</octave></pitch>`;

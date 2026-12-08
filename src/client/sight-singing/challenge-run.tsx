@@ -2,7 +2,7 @@ import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
-import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
+import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import type { PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
@@ -102,6 +102,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const recordedPosition = useRef(0);
   const replayRequest = useRef(0);
   const submitted = useRef<string>(null);
+  const [submission, setSubmission] = useState<{ id: string; status: 'saving' | PracticeResultSaveStatus }>();
   const take = state.phase === 'result' ? state : undefined;
   const latency = latencyDraft ?? take?.latency ?? mix.latency;
   const corrected = useMemo(() => take && (latency === take.latency ? take.review :
@@ -199,18 +200,23 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     return () => cancelAnimationFrame(frame);
   }, [playing, state.phase, updateReplayPosition]);
 
-  const finish = () => {
-    if (!take) return;
-    if (submitted.current === take.id) return;
-    // Leaving without finishing an adjustment submits the last applied score.
+  const attempt = useMemo((): SightSingingResultSubmission | undefined => {
+    if (!take) return undefined;
+    // Both the preview and the save use the last applied alignment.
     const { score, badge, line: { voice } } = take.review;
-    if (score.percent === null) return;
-    // Publication keeps the matched line's existing identity and filter label.
+    if (score.percent === null) return undefined;
     const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
-    const attempt = { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
+    return { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
       version: questionVersion, voiceId: voice.id, voiceName };
-    submitted.current = take.id;
-    void onScored(attempt);
+  }, [take, questionVersion, selected.label, speed, t]);
+  const finish = () => {
+    if (!attempt || submitted.current === attempt.id) return;
+    const { id } = attempt;
+    submitted.current = id;
+    setSubmission({ id, status: 'saving' });
+    void onScored(attempt).then(status => {
+      setSubmission(current => current?.id === id ? { id, status: status ?? 'unconfirmed' } : current);
+    });
   };
   useImperativeHandle(ref, () => ({ finish }));
 
@@ -434,6 +440,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     || state.phase === 'result' && (playing || answerPlaying || replayTime > 0);
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answerNotes.length > 0));
   const assessableNotes = take?.review.review.filter(note => note.status !== 'insufficientData').length ?? 0;
+  const rankStatus = submission && submission.id === attempt?.id ? submission.status
+    : result.sheet && assessableNotes > 0 && sightSingingResultSubmissionSchema.safeParse(attempt).success ? 'preview' : undefined;
   const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
 
   return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing || undefined}
@@ -541,12 +549,13 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     </section>}
 
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
-      speed={take ? speed : undefined}
+      speed={take ? speed : undefined} attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
       grade={take && {
         score: take.review.score.percent === null ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
         badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
         detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
           : t('resultSheet.noScorableNotes'),
+        status: rankStatus === 'saving' ? t('resultSheet.saving') : undefined,
       }}
       delay={take && result.sheet ? { mode: mix.delayMode, onMode: onDelayMode,
         autoShift: take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined,

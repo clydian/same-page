@@ -323,6 +323,9 @@
     "play": "Reproducir grabación"
   },
   "resultSheet": {
+    "estimatedRank": "Puesto estimado {place} · pendiente de guardar",
+    "estimatedTiedRank": "Empate estimado en el puesto {place} · pendiente de guardar",
+    "keptBest": "Se mantiene tu mejor calificación para este filtro.",
     "sungNotes": "{matched} / {total} notas afinadas",
     "noScorableNotes": "No hay notas que se puedan evaluar",
     "you": "Tú",

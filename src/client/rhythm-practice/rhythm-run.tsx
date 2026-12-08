@@ -34,6 +34,7 @@ type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
 type Take = Pick<Run, 'targets' | 'taps' | 'timing' | 'delay'> & {
   original: RhythmScore; aligned?: Extract<TakeAlignment, { kind: 'aligned' }>;
+  attempt?: RhythmResultSubmission;
   status: PracticeResultSaveStatus | 'saving' | 'rankZero';
 };
 
@@ -201,11 +202,11 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
               voiceName: selected.label.trim().slice(0, 240), speed: nextSpeed, delay: aligned?.delay ?? startDelay, metronome, backing: playingBacking,
               rhythmBadge: rhythmBadgeForScore(score),
             } : undefined;
-            const settled: Take = { targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned,
+            const settled: Take = { targets: run.targets, taps: run.taps, timing, delay: startDelay, original, aligned, attempt: submit,
               status: submit ? 'saving' : 'rankZero' };
             setTake(settled);
             if (submit) void onResult(submit).then(status => {
-              if (status) setTake(current => current === settled ? { ...settled, status } : current);
+              setTake(current => current === settled ? { ...settled, status: status ?? 'unconfirmed' } : current);
             });
             setView({ ...ready, phase: 'review' });
             result.complete();
@@ -337,6 +338,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       </>}
     </div>
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={voice.id} speed={take ? speed : undefined}
+      attempt={take?.attempt && take.status !== 'rankZero' ? { ...take.attempt, status: take.status } : undefined}
       grade={takeScore && { score: t('sight.takeScore', { score: formatScore(takeScore.points) }),
         badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus }}
       delay={take && selectedPoint && result.sheet ? {

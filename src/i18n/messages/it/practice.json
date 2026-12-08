@@ -323,6 +323,9 @@
     "play": "Riproduci registrazione"
   },
   "resultSheet": {
+    "estimatedRank": "Posizione stimata {place} · da salvare",
+    "estimatedTiedRank": "Posizione stimata {place} a pari merito · da salvare",
+    "keptBest": "Resta il tuo miglior punteggio per questo filtro.",
     "sungNotes": "{matched} / {total} note intonate",
     "noScorableNotes": "Nessuna nota valutabile",
     "you": "Tu",

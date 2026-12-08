@@ -72,7 +72,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await signInPracticeFixture(fixture, context.request);
   const questionTitle = '视唱布局测试';
   const xml = musicXmlFixture(24).toString().replaceAll('<measure number="1">', '<measure number="0">');
-  await seedPracticeQuestion(fixture, context.request, {
+  const question = await seedPracticeQuestion(fixture, context.request, {
     kind: 'sight-singing', title: questionTitle, last: 23, bytes: Buffer.from(xml),
   });
   const page = await context.newPage();
@@ -225,6 +225,30 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(results).toHaveCount(0);
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
+  const rankEstimate = results.locator('.practice-rank-estimate');
+  const rankVoice = results.getByLabel('成绩声部');
+  const rankSpeed = results.getByLabel('成绩速度');
+  const emptyBoard = results.getByText('当前筛选下暂无成绩。');
+  await expect(rankEstimate).toHaveText('预计第 1 名 · 待保存');
+  await expect(emptyBoard).toHaveCount(0);
+  const sungVoice = await rankVoice.inputValue();
+  await rankVoice.selectOption({ label: 'Alto' });
+  await expect(emptyBoard).toBeVisible();
+  await expect(rankEstimate).toHaveCount(0);
+  await rankVoice.selectOption(sungVoice);
+  await rankSpeed.selectOption('0.75');
+  await expect(emptyBoard).toBeVisible();
+  await expect(rankEstimate).toHaveCount(0);
+  const failedBoard = url => url.pathname.endsWith(`/sight-singing/questions/${question.id}/results`)
+    && url.searchParams.get('speed') === '1.25';
+  await page.route(failedBoard, route => route.fulfill({ status: 503 }));
+  await rankSpeed.selectOption('1.25');
+  await expect(results.getByText('无法加载已发布成绩。')).toBeVisible();
+  await expect(rankEstimate).toHaveCount(0);
+  await page.unroute(failedBoard);
+  await rankSpeed.selectOption('1');
+  await expect(rankEstimate).toHaveText('预计第 1 名 · 待保存');
+  assert.equal(publications, 0);
   const rating = results.locator('.practice-result-grade strong');
   const dismiss = results.getByRole('button', { name: '知道了' });
   await expect(dismiss).toBeFocused();
@@ -304,6 +328,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(panel).toHaveCount(0);
   await expect(rating).not.toHaveText(initialRating);
   assert.equal(publications, 0, 'finishing calibration does not publish');
+  await expect(rankEstimate).toHaveText('预计第 1 名 · 待保存');
   if (evidence) await page.screenshot({ path: join(evidence, 'done.png') });
   const visibleScore = Number((await rating.textContent()).match(/\d+(?:\.\d+)?/)[0]);
   const submitted = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
@@ -330,6 +355,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await page.setViewportSize({ width: 390, height: 844 });
   await trophy.click();
   await expect(results.locator('li[data-own]')).toHaveCount(1);
+  await expect(rankEstimate).toHaveCount(0);
   await results.getByLabel('成绩速度').selectOption('');
   await expect(results.locator('li[data-own]')).toHaveCount(1);
   if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, 'sight-phone-ranking.png') });
@@ -362,7 +388,10 @@ test('sight singing preserves its layout preferences and clears a completed take
     el.scrollTop = 0;
     return scrollTop;
   });
-  await expect.poll(() => page.evaluate(() => window.reviewGlyph.isConnected)).toBe(true);
+  // Returning to setup can reflow the score to a different width and
+  // replace the SVG, but the review marks also need to clear on cached glyphs.
+  await expect(score.locator('svg.at-surface-svg').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.reviewGlyph.hasAttribute('data-challenge-feedback'))).toBe(false);
   await expect(marks).toHaveCount(0);
   assert.equal(retryScrollTop, 0);
   await expect(scope).toHaveValue('part');

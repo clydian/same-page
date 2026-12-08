@@ -323,6 +323,9 @@
     "play": "回放录音"
   },
   "resultSheet": {
+    "estimatedRank": "预计第 {place} 名 · 待保存",
+    "estimatedTiedRank": "预计并列第 {place} 名 · 待保存",
+    "keptBest": "本次未刷新当前筛选下的个人最佳。",
     "sungNotes": "唱准 {matched} / {total} 个音",
     "noScorableNotes": "本次没有可判分的音",
     "you": "你",

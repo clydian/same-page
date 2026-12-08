@@ -323,6 +323,9 @@
     "play": "録音を再生"
   },
   "resultSheet": {
+    "estimatedRank": "暫定 {place} 位 · 保存前",
+    "estimatedTiedRank": "暫定同率 {place} 位 · 保存前",
+    "keptBest": "この条件での自己ベストは更新されませんでした。",
     "sungNotes": "{total} 音中 {matched} 音が正解",
     "noScorableNotes": "判定できる音がありません",
     "you": "あなた",

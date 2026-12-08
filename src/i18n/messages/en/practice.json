@@ -323,6 +323,9 @@
     "play": "Play recording"
   },
   "resultSheet": {
+    "estimatedRank": "Estimated rank {place} · not yet saved",
+    "estimatedTiedRank": "Estimated tie for rank {place} · not yet saved",
+    "keptBest": "Your best score in this filter still stands.",
     "sungNotes": "{matched} / {total} notes in pitch",
     "noScorableNotes": "No scorable notes",
     "you": "You",
