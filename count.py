@@ -52,13 +52,22 @@ symbols = {
     'fermata': 'fermata', 'breath-mark': 'breathMark', 'caesura': 'caesura',
     'tenuto': 'tenuto', 'staccato': 'staccato', 'accent': 'accent', 'strong-accent': 'marcato',
     'repeat': 'repeat', 'ending': 'volta', 'segno': 'segno', 'coda': 'coda',
+    'slur': 'slur', 'tied': 'tie', 'scoop': 'scoop', 'falloff': 'falloff',
+    'trill-mark': 'trill', 'mordent': 'mordent', 'inverted-mordent': 'mordent',
+    'tremolo': 'tremolo', 'grace': 'graceNote', 'arpeggiate': 'arpeggio',
+    'glissando': 'glissando', 'turn': 'turn', 'inverted-turn': 'turn', 'dot': 'dottedNote',
 }
 dynamics = {
     'p': 'piano', 'pp': 'pianissimo', 'ppp': 'pianissimo', 'pppp': 'pianissimo',
     'mp': 'mezzoPiano', 'mf': 'mezzoForte', 'f': 'forte', 'ff': 'fortissimo',
     'fff': 'fortissimo', 'ffff': 'fortissimo', 'fp': 'fortepiano',
     'sf': 'sforzando', 'sfz': 'sforzando', 'fz': 'sforzando',
+    'rf': 'rinforzando', 'rfz': 'rinforzando',
 }
+
+clefs = {('G','2'):'trebleClef', ('F','4'):'bassClef', ('C','3'):'altoClef', ('C','4'):'tenorClef'}
+meters = {('4','4'):'commonTime', ('2','2'):'cutTime', ('3','4'):'threeFour', ('6','8'):'sixEight'}
+accidentals = {'sharp':'sharp', 'flat':'flat', 'natural':'natural'}
 
 def scan(score, metadata):
     found_words, found_dynamics, found_symbols = set(), set(), set()
@@ -105,6 +114,29 @@ def scan(score, metadata):
                     found_dynamics.update(aliases.get(normalize(child.text or ''), set()))
         if visible and node.tag in symbols:
             found_symbols.add(symbols[node.tag])
+        if visible:
+            key = None
+            if node.tag == 'clef':
+                key = clefs.get((node.findtext('sign'), node.findtext('line')))
+                if node.findtext('clef-octave-change') in {'1','-1','2','-2'}:
+                    found_symbols.add('octaveClef')
+            elif node.tag == 'time':
+                key = meters.get((node.findtext('beats'), node.findtext('beat-type')))
+            elif node.tag == 'key' and node.findtext('fifths', '0') != '0':
+                key = 'keySignature'
+            elif node.tag == 'accidental':
+                key = accidentals.get(node.text)
+            elif node.tag == 'octave-shift' and node.get('type') in {'up','down'}:
+                key = 'octaveSign'
+            elif node.tag == 'bar-style' and node.text == 'light-heavy':
+                key = 'finalBarline'
+            elif node.tag == 'measure-repeat' and node.get('type') == 'start':
+                key = 'barRepeat'
+            elif node.tag == 'note' and node.findtext('time-modification/actual-notes') == '3' and node.findtext('time-modification/normal-notes') == '2':
+                if any(mark.get('print-object') != 'no' for mark in node.findall('notations/tuplet')):
+                    key = 'triplet'
+            if key is not None:
+                found_symbols.add(key)
         if visible and node.tag == 'wedge':
             if node.get('type') in {'crescendo', 'diminuendo'}:
                 found_symbols.add(node.get('type'))

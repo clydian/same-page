@@ -1,0 +1,27 @@
+{
+  "Bach": {
+    "scoreDocuments": 185,
+    "distinctVisibleDirectionTexts": 1,
+    "withTie": 77,
+    "withSlur": 122,
+    "withTempoSoundAttribute": 185,
+    "source": "同一合辑中的不同曲目"
+  },
+  "publicPreview": {
+    "scoreDocuments": 1,
+    "distinctVisibleDirectionTexts": 0,
+    "withTie": 1,
+    "withSlur": 1,
+    "withTempoSoundAttribute": 0,
+    "source": "当前公开体验云盘附件"
+  },
+  "repertoire": {
+    "scoreDocuments": 13,
+    "distinctVisibleDirectionTexts": 143,
+    "withTie": 13,
+    "withSlur": 13,
+    "withTempoSoundAttribute": 13,
+    "source": "13 保存的排练谱和复核候选"
+  },
+  "note": "这组谱用于核对词典覆盖。常见度来自另行统计的公开授权语料。可见文字的个数含曲内排练备注和双语写法。"
+}

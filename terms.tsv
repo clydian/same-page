@@ -1,22 +1,22 @@
-ritardando|ritardando|rit., ritard.|1
+ritardando|ritardando|rit., ritard., 临时渐慢, 臨時漸慢|1
 aTempo|a tempo||1
-rallentando|rallentando|rall.|1
+rallentando|rallentando|rall., 临时渐慢, 臨時漸慢|1
 ritenuto|ritenuto|riten., rit.|1
 accelerando|accelerando|accel.|1
-tempoPrimo|tempo primo|tempo I, tempo 1|1
+tempoPrimo|tempo primo|tempo I, tempo 1, tempo I°|1
 listessoTempo|l’istesso tempo|lo stesso tempo|2
-andante|andante||1
+andante|andante|gehend|1
 allegro|allegro||1
 moderato|moderato||1
 adagio|adagio||1
 vivace|vivace|vivo|2
 presto|presto||2
 largo|largo||2
-lento|lento||2
+lento|lento|slowly, 慢速|2
 andantino|andantino||2
 allegretto|allegretto||2
 grave|grave||2
-menoMosso|meno mosso||1
+menoMosso|meno mosso|a little slower, somewhat slower, 或稍慢|1
 piuMosso|più mosso||1
 rubato|rubato|tempo rubato|2
 allargando|allargando|allarg.|2
@@ -31,10 +31,25 @@ maessig|mäßig|mässig, maessig|2
 langsam|langsam||2
 withMotion|with motion||2
 freely|freely||2
-piano|piano|p|1
-pianissimo|pianissimo|pp, ppp|1
+larghetto|larghetto||2
+adLibitum|ad libitum|ad lib., ad-lib, 自由发挥, 自由發揮|1
+tempoDiCadenza|tempo di cadenza||2
+prestissimo|prestissimo||2
+adagietto|adagietto||2
+tempoGiusto|tempo giusto|in tempo, en mesure|2
+aPiacere|a piacere|à plaisir|2
+aBattuta|a battuta||2
+affrettando|affrettando|affrett.|2
+calando|calando|cal.|2
+comodo|comodo|tempo comodo, commodo|2
+cedez|cédez|cedez|2
+schnell|schnell||2
+bewegt|bewegt||2
+enRetenant|en retenant||2
+piano|piano|p, Pno., 钢琴, 鋼琴|1
+pianissimo|pianissimo|pp, ppp, pianississimo|1
 forte|forte|f|1
-fortissimo|fortissimo|ff, fff|1
+fortissimo|fortissimo|ff, fff, fortississimo|1
 mezzoPiano|mezzo piano|mp|1
 mezzoForte|mezzo forte|mf|1
 crescendo|crescendo|cresc.|1
@@ -42,8 +57,14 @@ diminuendo|diminuendo|dim., decrescendo, decresc.|1
 sforzando|sforzando|sforzato, sfz, sf|1
 fortepiano|fortepiano|fp|2
 subitoPiano|subito piano|sub. p, subito p|2
-niente|niente|al niente, dal niente|2
+niente|niente|al niente, dal niente, a niente|2
 sottoVoce|sotto voce||2
+mezzoFortePiano|mezzo forte–piano|mfp, mezzo forte piano|2
+rinforzando|rinforzando|rf, rfz, rinf.|2
+morendo|morendo|mor.|2
+smorzando|smorzando|smorz.|2
+subito|subito|sub.|1
+mezzaVoce|mezza voce||2
 legato|legato|leg.|1
 staccato|staccato|stacc.|1
 tenuto|tenuto|ten.|1
@@ -55,7 +76,7 @@ breathMark|breath mark|breath, Atemzeichen, virgule|1
 caesura|caesura|cæsura, cesura, Zäsur|2
 cantabile|cantabile||1
 dolce|dolce|dolcemente|1
-espressivo|espressivo|espress., espr.|1
+espressivo|espressivo|espress., espr., con espressione, con gran espressione, con molto espressione|1
 sostenuto|sostenuto|sost.|2
 tranquillo|tranquillo||2
 grazioso|grazioso||2
@@ -63,15 +84,56 @@ pocoAPoco|poco a poco||1
 nonTroppo|non troppo||2
 dolceur|avec douceur||2
 lie|lié||2
-mitAusdruck|mit Ausdruck||2
+mitAusdruck|mit Ausdruck|ausdrucksvoll|2
 zart|zart||2
-withFeeling|with feeling||2
+withFeeling|with feeling|con anima|2
+brillante|brillante||2
+conSpirito|con spirito|con brio, brioso|2
+dolente|dolente||2
+grandioso|grandioso||2
+leggiero|leggiero|leggero|2
+nonLegato|non legato||1
+molto|molto||2
+poco|poco|un poco, a little|1
+sempre|sempre||1
+non|non||2
+slur|slur|连音线, 圆滑线, 連音線, 圓滑線|1
+tie|tie|tied note, 延音线, 延音線, 延音弧线, 延音弧線|1
+scoop|scoop|向上滑入, 上滑音|2
+falloff|falloff|fall off, 下滑收音, 下滑音|2
+trill|trill|trillo, tr, 颤音, 顫音|2
+mordent|mordent|inverted mordent, mordente, 波音|2
+tremolo|tremolo|trem., 震音, 顫動, 颤动|2
+loco|loco||2
+fullSonority|with full sonority|full sonority, 饱满的共鸣, 飽滿的共鳴|2
+graceNote|grace note|前倚音, 倚音, 装饰小音符, 裝飾小音符|2
+generalPause|general pause|G.P., GP, grand pause, Generalpause, 全休止|2
+glissando|glissando|gliss., 滑音|2
+turn|turn|gruppetto, 回音|2
+affettuoso|affettuoso|affett., affettuosamente|2
+agitato|agitato||2
+amabile|amabile||2
+appassionato|appassionato|appass.|2
+conFuoco|con fuoco||2
+conForza|con forza||2
+giocoso|giocoso||2
+pesante|pesante||2
+semplice|semplice||2
+simile|simile|sim.|1
+mesto|mesto||2
+misterioso|misterioso||2
+assai|assai||2
+portamento|portamento|port., 滑接|2
+allaMarcia|alla marcia|marziale, march-like|2
+scherzando|scherzando|scherzoso, scherz.|2
+zuruckhaltend|zurückhaltend||2
+ben|ben|bene|2
 attacca|attacca|attacca subito|2
 daCapo|da capo|D.C.|1
 dalSegno|dal segno|D.S.|1
-fine|Fine||1
+fine|Fine|al Fine|1
 segno|segno|𝄋|2
-coda|Coda|𝄌|1
+coda|Coda|𝄌, 尾声, 尾聲|1
 toCoda|To Coda|al Coda|1
 daCapoFine|D.C. al Fine|da capo al Fine|1
 dalSegnoFine|D.S. al Fine|dal segno al Fine|2
@@ -79,19 +141,55 @@ daCapoCoda|D.C. al Coda|da capo al Coda|2
 dalSegnoCoda|D.S. al Coda|dal segno al Coda|1
 volta|volta|1st ending, 2nd ending, 1. / 2.|1
 repeat|repeat|repeat sign, Wiederholung, reprise|1
+freeRepeat|free repeat|自由反复, 自由反覆, repeat freely|1
+interlude|interlude|间奏, 間奏, interludio|2
+barRepeat|bar repeat|measure repeat, simile sign, 小节反复记号, 小節反覆記號|2
+finalBarline|final barline|end barline, 终止线, 終止線|2
+bis|bis|twice, 两遍, 兩遍|2
+canon|canon|kanon, round, 卡农, 卡農, 轮唱, 輪唱|2
 divisi|divisi|div.|1
 unison|unison|unis., unisono, all’unisono, à l’unisson|1
 tutti|tutti||1
 solo|solo||1
 soli|soli||2
-aCappella|a cappella|a capella, a capp.|1
+aCappella|a cappella|a capella, a capp., 无伴奏, 無伴奏, 无伴奏合唱, 無伴奏合唱|1
 boccaChiusa|bocca chiusa|a bocca chiusa, bouche fermée, à bouche fermée, humming, hum, summen|1
-soprano|soprano|S, Sop., Sopr.|1
-mezzoSoprano|mezzo-soprano|mezzo soprano, Mez., M.S.|2
-alto|alto|A, Alt., contralto|1
-tenor|tenor|T, Ten.|1
-baritone|baritone|Bar., Baryton, Bariton|2
-bass|bass|B, Basso, Basse|1
+soprano|soprano|S, Sop., Sopr., 女高, 女高音|1
+mezzoSoprano|mezzo-soprano|mezzo soprano, Mez., M.S., M, 女中, 女中音|2
+alto|alto|A, Alt., contralto, 女低, 女低音|1
+tenor|tenor|T, Ten., 男高, 男高音|1
+baritone|baritone|Bar., Baryton, Bariton, Br, 男中, 男中音|2
+bass|bass|B, Basso, Basse, 男低, 男低音, 低音|1
 satb|SATB|S.A.T.B., SSA, SSAA, SAB, TTBB, SATB div.|1
 ossia|ossia||2
-spoken|spoken|parlé, gesprochen|2
+spoken|spoken|parlé, gesprochen, 念白, 唸白, 说白, 說白|2
+descant|descant|独立高声部, 加唱高声部, 獨立高聲部|1
+freeRecitation|free recitation|Freie Rezitation, 自由吟诵, 自由吟誦|2
+collaVoce|colla voce||2
+melisma|melisma|一字多音, 一音节多音, 一音節多音|2
+coloratura|coloratura|花腔|2
+messaDiVoce|messa di voce||2
+recitativo|recitativo|recitative, récitatif, 宣叙调, 宣敘調|2
+countertenor|countertenor|高男高音, 假声男高音, 高男聲|2
+aDue|a due|a 2, a2|2
+aPrimaVista|a prima vista|sight-reading, sight singing, 视唱, 視唱|2
+collaParte|colla parte||2
+arpeggio|arpeggio|arp., 琶音|2
+octaveSign|octave sign|8va, 8vb, ottava, 八度记号, 八度記號|2
+upbeat|upbeat|anacrusis, pickup, pickup measure, 弱起, 弱起小节, 弱起小節|1
+triplet|triplet|三连音, 三連音|1
+commonTime|common time|4/4, 四四拍, 四分之四拍|1
+cutTime|cut time|alla breve, 2/2, 二二拍, 二分之二拍|1
+threeFour|3/4 time|3/4, 三四拍, 四分之三拍|2
+sixEight|6/8 time|6/8, 六八拍, 八分之六拍|2
+keySignature|key signature|调号, 調號|2
+trebleClef|treble clef|G clef, 𝄞, 高音谱号, 高音譜號|2
+bassClef|bass clef|F clef, 𝄢, 低音谱号, 低音譜號|2
+altoClef|alto clef|𝄡, 中音谱号, 中音譜號|2
+tenorClef|tenor clef|𝄡, 次中音谱号, 次中音譜號|2
+octaveClef|octave clef|八度谱号, 八度譜號, treble clef with 8 below|2
+sharp|sharp|♯, 升号, 升記號|2
+flat|flat|♭, 降号, 降記號|2
+natural|natural|♮, 还原号, 還原記號|2
+dottedNote|dotted note|附点音符, 附點音符|2
+ledgerLine|ledger line|加线, 加線|2
