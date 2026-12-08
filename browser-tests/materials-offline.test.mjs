@@ -42,12 +42,16 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
         await route.continue();
       };
       await page.route(api, delay);
-      return async () => {
-        await expect.poll(() => requested).toBe(true);
-        const response = page.waitForResponse(api);
-        release();
-        await response;
-        await page.unroute(api, delay);
+      const waitForRequest = () => expect.poll(() => requested).toBe(true);
+      return {
+        waitForRequest,
+        async resume() {
+          await waitForRequest();
+          const response = page.waitForResponse(api);
+          release();
+          assert.equal((await response).status(), 200);
+          await page.unroute(api, delay);
+        },
       };
     }
     const firstRead = await holdDirectory();
@@ -55,7 +59,7 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await expect(tab("资料")).toHaveAttribute("aria-current", "page");
     assert.equal(await layout.evaluate(node => node === document.querySelector(".drive-header")), true);
     assert.equal(await bottom.evaluate(node => node === document.querySelector('nav[aria-label="主导航"]')), true);
-    await firstRead();
+    await firstRead.resume();
 
     const image = Buffer.from(await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -72,9 +76,12 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
       await button("保存").click();
       await expect(row(name)).toBeVisible();
     }
+    const staleName = "随后删除的图片.png";
+    const refreshedName = "列表刷新后移除的图片.png";
     await upload("合成站位图.png", "image/png", image);
     await upload("未打开的图片.png", "image/png", image);
-    await upload("随后删除的图片.png", "image/png", image);
+    await upload(staleName, "image/png", image);
+    await upload(refreshedName, "image/png", image);
     await upload("合成练习资料.pdf", "application/pdf", fixture.pdf);
     const fileUrl = async name => {
       const response = await context.request.get(api);
@@ -82,8 +89,30 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
       return `${api}/file/${items.find(item => item.name === name).id}`;
     };
     const imageUrl = await fileUrl("合成站位图.png");
-    const openImage = async () => {
-      await row("合成站位图.png").click();
+    const staleUrl = await fileUrl(staleName);
+    const refreshedUrl = await fileUrl(refreshedName);
+    const fileId = url => new URL(url).pathname.split("/").at(-1);
+    const deleteMaterial = async url => {
+      const response = await context.request.delete(`${api}/${fileId(url)}`, { headers: { "X-Same-Page-Owner-User-Id": owner.id } });
+      assert.equal(response.status(), 204);
+    };
+    const cachedImageSizes = () => page.evaluate(keys => new Promise((resolve, reject) => {
+      const open = indexedDB.open("same-page");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const database = open.result;
+        const transaction = database.transaction("system");
+        const records = keys.map(key => transaction.objectStore("system").get(key));
+        transaction.onerror = () => reject(transaction.error);
+        transaction.oncomplete = () => {
+          database.close();
+          resolve(records.map(record => record.result?.materialBytes?.byteLength ?? null));
+        };
+      };
+    }), [staleUrl, refreshedUrl].map(url =>
+      JSON.stringify(["offline-material", `user:${owner.id}`, fixture.choirId, `material:${fileId(url)}`])));
+    const openImage = async (name = "合成站位图.png") => {
+      await row(name).click();
       await expect(dialog).toHaveClass(/library-task-dialog--fullscreen/);
       await expect.poll(() => dialog.getByRole("img").evaluate(img => img.naturalWidth)).toBe(120);
     };
@@ -96,8 +125,9 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await close();
     await openPdf();
     await close();
-    await row("随后删除的图片.png").click();
-    await expect.poll(() => dialog.getByRole("img").evaluate(img => img.naturalWidth)).toBe(120);
+    await openImage(staleName);
+    await close();
+    await openImage(refreshedName);
     await close();
 
     // Weak revalidation keeps the previously loaded material directory and shell.
@@ -105,7 +135,7 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await tab("乐谱").click();
     await tab("资料").click();
     await expect(row("合成站位图.png")).toBeVisible();
-    await revalidation();
+    await revalidation.resume();
     assert.equal(await layout.evaluate(node => node === document.querySelector(".drive-header")), true);
     assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation").length), documentCount);
 
@@ -124,27 +154,49 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: /^按名称排序/ })).toBeFocused();
     const names = page.getByRole("list", { name: "资料", exact: true }).locator(".file-row__name");
-    await expect(names).toHaveText(["合成练习资料.pdf", "合成站位图.png", "随后删除的图片.png", "未打开的图片.png"]);
+    await expect(names).toHaveText(["合成练习资料.pdf", "合成站位图.png", refreshedName, staleName, "未打开的图片.png"]);
     await openImage();
     await close();
     await openPdf();
     await close();
+    await openImage(staleName);
+    await close();
+    await openImage(refreshedName);
+    await close();
     await row("未打开的图片.png").click();
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await close();
-    await context.setOffline(false);
-    await expect(button("新建资料")).toBeVisible();
+    assert.deepEqual(await cachedImageSizes(), [image.length, image.length]);
 
-    const deletedId = new URL(await fileUrl("随后删除的图片.png")).pathname.split("/").at(-1);
-    assert.equal((await context.request.delete(`${api}/${deletedId}`, { headers: { "X-Same-Page-Owner-User-Id": owner.id } })).status(), 204);
-    await row("随后删除的图片.png").click();
+    // Hold the reconnecting directory read so the stale row can reach the real file endpoint.
+    const reconnect = await holdDirectory();
+    await context.setOffline(false);
+    await reconnect.waitForRequest();
+    await expect(button("新建资料")).toBeVisible();
+    await deleteMaterial(staleUrl);
+    const [missingFile] = await Promise.all([page.waitForResponse(staleUrl), row(staleName).click()]);
+    assert.equal(missingFile.status(), 404);
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    assert.deepEqual(await cachedImageSizes(), [null, image.length]);
     await close();
+    await reconnect.resume();
+    await expect(row(staleName)).toHaveCount(0);
+
+    // A fresh directory read removes the other file and its local copy without opening it.
+    await deleteMaterial(refreshedUrl);
+    await tab("乐谱").click();
+    await tab("资料").click();
+    const remaining = ["合成练习资料.pdf", "合成站位图.png", "未打开的图片.png"];
+    await expect(names).toHaveText(remaining);
+    assert.deepEqual(await cachedImageSizes(), [null, null]);
+
     await context.setOffline(true);
     await tab("乐谱").click();
     await tab("资料").click();
-    await expect(row("合成站位图.png")).toBeVisible();
-    await expect(row("随后删除的图片.png")).toHaveCount(0);
+    await expect(names).toHaveText(remaining);
+    await openImage();
+    await close();
     await context.setOffline(false);
     await expect(button("新建资料")).toBeVisible();
 
