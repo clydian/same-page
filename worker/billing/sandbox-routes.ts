@@ -6,6 +6,7 @@ import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment, Env } from "../env";
 import { requireDriveOwner } from "../permissions/access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
+import { isDefinitiveCheckoutRejection } from "./paddle-request";
 import { completedSandboxTransaction, createSandboxTransaction, matchesSandboxPrice, paddleEvent, paddleSandboxSettings } from "./paddle-sandbox";
 import { verifyPaddleSignature } from "./paddle-signature";
 
@@ -79,17 +80,18 @@ paddleSandboxRoutes.post(upgradePath, bodyLimit({ maxSize: 2_048 }), async conte
 
   // An unknown POST outcome can mean Paddle already created the transaction.
   // Hold the reservation for reconciliation instead of charging twice on retry.
-  const transaction = await createSandboxTransaction(settings.apiKey, price, intent).catch(() => ({ outcome: "unknown" } as const));
-  if (transaction.outcome === "rejected") {
+  let transactionId: string;
+  try { transactionId = await createSandboxTransaction(settings.apiKey, price, intent); }
+  catch (error) {
+    if (!isDefinitiveCheckoutRejection(error)) return context.json({ error: "sandbox_checkout_unconfirmed" }, 502);
     await DB.prepare("DELETE FROM paddle_sandbox_upgrades WHERE id = ? AND state = 'creating'").bind(intent).run();
     return context.json({ error: "sandbox_checkout_rejected" }, 502);
   }
-  if (transaction.outcome !== "created") return context.json({ error: "sandbox_checkout_unconfirmed" }, 502);
   const recorded = await DB.prepare(`UPDATE paddle_sandbox_upgrades SET transaction_id = ?, state = 'ready' WHERE id = ?
     AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND is_owner = 1)`)
-    .bind(transaction.id, intent, owner.id).run();
+    .bind(transactionId, intent, owner.id).run();
   if (!recorded.meta.changes) return context.json({ error: "sandbox_checkout_unconfirmed" }, 409);
-  return context.json({ transactionId: transaction.id, clientToken: settings.clientToken }, 201);
+  return context.json({ transactionId, clientToken: settings.clientToken }, 201);
 });
 
 paddleSandboxRoutes.post("/billing/paddle/sandbox-webhook", bodyLimit({ maxSize: 64 * 1024 }), async context => {

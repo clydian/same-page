@@ -446,6 +446,19 @@ it("sets up only one checkout per Drive, supports canceling a draft, and holds a
   expect(providerPosts).toBe(2);
 });
 
+it.each([{ status: 422, retry: 201 }, { status: 429, retry: 409 }])(
+  "handles a subsequent checkout after Paddle returns $status", async ({ status, retry }) => {
+    const f = await fixture();
+    network.use(http.post(`${api}/transactions`, () => new HttpResponse(null, { status }), { once: true }));
+
+    const first = await f.checkout();
+    expect(first.status).toBe(502);
+    expect(await first.json()).toEqual({ error: "checkout_unconfirmed" });
+    expect((await f.checkout()).status).toBe(retry);
+    expect(providerPosts).toBe(retry === 201 ? 1 : 0);
+  },
+);
+
 it.each([0, 2500, 7900])("applies the same validated Plus checkout to a discount of %i minor units", async discount => {
   const f = await fixture();
   const other = await fixture();

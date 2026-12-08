@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Env } from "../env";
+import { requestSandbox } from "./paddle-request";
 
-const sandboxApi = "https://sandbox-api.paddle.com";
 const priceId = z.string().regex(/^pri_[a-z0-9]{26}$/);
 const transactionId = z.string().regex(/^txn_[a-z0-9]{26}$/);
 const subscriptionId = z.string().regex(/^sub_[a-z0-9]{26}$/);
@@ -36,37 +36,21 @@ const catalogPrice = z.object({ data: z.object({
   trial_period: z.null(),
 }) });
 
-function paddleRequest(path: string, apiKey: string, body?: unknown) {
-  return fetch(`${sandboxApi}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Paddle-Version": "1" },
-    body: body ? JSON.stringify(body) : undefined,
-    redirect: "manual",
-    signal: AbortSignal.timeout(8_000),
-  });
-}
-
 export async function matchesSandboxPrice(apiKey: string, id: string, amount: string) {
-  const response = await paddleRequest(`/prices/${id}`, apiKey);
-  if (!response.ok) return false;
-  const result = catalogPrice.safeParse(await response.json());
+  const result = catalogPrice.safeParse(await requestSandbox(`/prices/${id}`, apiKey));
   return result.success && result.data.data.id === id && result.data.data.unit_price.amount === amount;
 }
 
 const transactionResponse = z.object({ data: z.object({ id: transactionId }) });
 
-type TransactionCreation = { outcome: "created"; id: string } | { outcome: "rejected" | "unknown" };
-
-export async function createSandboxTransaction(apiKey: string, price: string, intent: string): Promise<TransactionCreation> {
-  const response = await paddleRequest("/transactions", apiKey, {
+export async function createSandboxTransaction(apiKey: string, price: string, intent: string) {
+  const response = await requestSandbox("/transactions", apiKey, {
     collection_mode: "automatic",
     currency_code: "CNY",
     items: [{ price_id: price, quantity: 1 }],
     custom_data: { samepage_sandbox_upgrade: intent },
   });
-  if (!response.ok) return { outcome: [400, 401, 403, 404, 422].includes(response.status) ? "rejected" : "unknown" };
-  const result = transactionResponse.safeParse(await response.json());
-  return result.success ? { outcome: "created", id: result.data.data.id } : { outcome: "unknown" };
+  return transactionResponse.parse(response).data.id;
 }
 
 export const paddleEvent = z.object({

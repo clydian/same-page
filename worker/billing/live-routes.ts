@@ -10,9 +10,10 @@ import { limitDriveMutation } from "../security/drive-rate-limit";
 import { goCoverage, readOneTimeTerms, reconcileLiveEntitlements } from "./live-entitlements";
 import {
   cancelLiveCheckout, createLiveTransaction, eventReference, fullyRefunded, isConfirming, liveInvoice, livePortal, livePriceMatches, liveSettings,
-  matchesCheckout, matchesPayment, PaddleRequestError, readLiveCheckout, readLivePayment, readLiveSubscription, subscriptionId,
+  matchesCheckout, matchesPayment, readLiveCheckout, readLivePayment, readLiveSubscription, subscriptionId,
   transactionId, type LiveOffer, type LivePayment, type LiveSettings, type LiveSubscription,
 } from "./paddle-live";
+import { isDefinitiveCheckoutRejection } from "./paddle-request";
 import { verifyPaddleSignature } from "./paddle-signature";
 
 export const paddleLiveRoutes = new Hono<AppEnvironment>();
@@ -241,7 +242,7 @@ paddleLiveRoutes.post(checkoutPath, bodyLimit({ maxSize: 512 }), async context =
   try { order = await createLiveTransaction(settings, offer, intent); }
   catch (error) {
     // Only a definitive rejection permits a new checkout. Reconcile an unknown POST result before trying again.
-    if (error instanceof PaddleRequestError && [400, 401, 403, 404, 422].includes(error.status)) {
+    if (isDefinitiveCheckoutRejection(error)) {
       await DB.prepare("UPDATE paddle_live_subscriptions SET phase = 'closed' WHERE id = ? AND phase = 'creating'").bind(intent).run();
     }
     return context.json({ error: "checkout_unconfirmed" }, 502);
