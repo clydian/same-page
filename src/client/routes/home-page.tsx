@@ -20,6 +20,7 @@ import {
 } from "../../shared/choirs";
 import { useProductIntro } from "../components/use-product-intro";
 import { ProductIntroStatus } from "../components/product-feature-sections";
+import { useNetworkStatus } from "../platform/use-network-status";
 import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
@@ -156,11 +157,13 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
 }) {
   const t = useMessages("entry");
   const { content, pending, retry } = useProductIntro(refreshIntro);
+  const online = useNetworkStatus();
+  const introUnavailableOffline = refreshIntro && !content && !online;
   return (
     <div className="marketing-page">
       <AppHeader
         actions={
-          session.data?.user || session.isPending ? null : (
+          introUnavailableOffline || session.data?.user || session.isPending ? null : (
             <Link className="header-action header-action--primary" to="/login">
               {t("drive.login")}
             </Link>
@@ -169,25 +172,25 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
       />
 
       <main className="marketing-content">
-        <section className="marketing-hero" aria-labelledby="page-title">
+        <section className={content ? "marketing-hero" : "marketing-hero marketing-hero--without-intro"} aria-labelledby="page-title">
           <div className="marketing-hero__content">
             <h1 id="page-title">{content?.title ?? t("about.product")}</h1>
             {content ? <div className="hero-description"><p>{content.summary}</p></div>
               : refreshIntro && <ProductIntroStatus pending={pending} retry={retry} />}
-            <div className="hero-actions">
+            {(!introUnavailableOffline || hasDriveIdentity) && <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
-                {previewAction}
+                {!introUnavailableOffline && previewAction}
               </> : (
                 <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
               )}
-            </div>
+            </div>}
           </div>
           {content && <div className="marketing-hero__art">
             <HomeFeatureOverview content={content} />
           </div>}
         </section>
-        <HomeFeatures content={content} />
+        {!introUnavailableOffline && <HomeFeatures content={content} />}
       </main>
 
       {session.data?.user && <BottomNavigation />}

@@ -44,8 +44,8 @@ export function ProductFeatureSections({ content }: { content: ProductIntro }) {
 export function ProductIntroStatus({ pending, retry }: { pending: boolean; retry: () => void }) {
   const t = useMessages("entry");
   const common = useMessages("common");
-  return <>
+  return <div className="product-intro-status">
     <p role="status">{pending ? common("routeLoading", { title: t("about.product") }) : t("about.productUnavailable")}</p>
     {!pending && <button className="secondary-button" type="button" onClick={retry}>{common("retry")}</button>}
-  </>;
+  </div>;
 }

@@ -255,6 +255,11 @@ async function verifyBrowser(engine, type, browser, options, launch) {
       await expect(login).toHaveURL(fixture.origin + drive);
       await expect(login.getByRole("heading", { name: "本地链路云盘" })).toBeVisible();
       assert.deepEqual(await cached(login), []);
+      await waitForShell(login);
+      await loginContext.setOffline(true);
+      await login.goto(fixture.origin + "/?home=1", { waitUntil: "domcontentloaded" });
+      await expect(login.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
+      await expect(login.getByRole("link", { name: "我的云盘", exact: true })).toHaveAttribute("href", "/drives");
     } finally { await loginContext.close(); }
 
     // Invalid JSON and HTTP errors must fall back without replacing B.
@@ -288,7 +293,9 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await expect(mainTitle(firstOffline)).toHaveText("产品介绍");
     await expect(firstOffline.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
     await expect(firstOffline.locator("#feature-notes")).toHaveCount(0);
-    await expect(firstOffline.getByRole("link", { name: "创建免费云盘" })).toBeVisible();
+    await expect(firstOffline.getByRole("link", { name: "登录", exact: true })).toHaveCount(0);
+    await expect(firstOffline.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveCount(0);
+    await expect(firstOffline.locator(".home-install")).toHaveCount(0);
     await screenshot(firstOffline, engine + "-public-no-copy");
     const introOffline = await open(context, "/mine/product");
     await expect(introOffline.getByRole("status").filter({ hasText: "请联网查看产品介绍。" })).toBeVisible();
@@ -296,6 +303,8 @@ async function verifyBrowser(engine, type, browser, options, launch) {
     await context.setOffline(false);
     await firstOffline.getByRole("button", { name: "重试", exact: true }).click();
     await expect(mainTitle(firstOffline)).toHaveText(title("B"));
+    await expect(firstOffline.getByRole("link", { name: "登录", exact: true })).toBeVisible();
+    await expect(firstOffline.getByRole("link", { name: "创建免费云盘", exact: true })).toBeVisible();
     await expect.poll(() => currentRevision(firstOffline)).toBe(revision);
     await introOffline.getByRole("button", { name: "重试", exact: true }).click();
     await expect(introOffline.getByRole("heading", { name: "乐谱笔记 · B" })).toBeVisible();
