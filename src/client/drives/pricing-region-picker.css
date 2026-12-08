@@ -1,0 +1,42 @@
+.pricing-region-picker {
+  display: grid;
+  justify-items: start;
+  gap: .375rem;
+}
+.pricing-region-picker select {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: .375rem .625rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: max(1rem, 16px);
+}
+
+.pricing-region-picker--quote {
+  position: relative;
+  max-inline-size: 100%;
+}
+.pricing-region-picker--quote select {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.pricing-region-quote {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-block-size: 44px;
+  padding-inline: .35rem;
+  border-radius: .35rem;
+  color: var(--brand);
+  font-size: .875rem;
+}
+.pricing-region-quote svg { flex: none; }
+.pricing-region-picker--quote select:hover + .pricing-region-quote { background: var(--brand-soft); }
+.pricing-region-picker--quote select:focus-visible + .pricing-region-quote { outline: 2px solid var(--brand); }

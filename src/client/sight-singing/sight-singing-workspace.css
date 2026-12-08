@@ -86,23 +86,30 @@
   overflow-wrap: anywhere;
 }
 .challenge-source-file span { color: var(--muted); font-size: .82rem; }
-.challenge-score-list li {
-  display: flex;
-  justify-content: space-between;
+.challenge-score-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1rem;
-  padding: .8rem 1rem;
+  gap: .5rem;
+  min-block-size: 58px;
+  padding: .42rem .85rem;
   overflow-wrap: anywhere;
 }
+.challenge-score-list:has(> li[data-own]) > li { grid-template-columns: minmax(0, 1fr) auto 44px; }
 .challenge-score-list small { display: block; margin-block-start: .2rem; color: var(--muted); }
 .challenge-ranked-person { display: flex; align-items: center; gap: .55rem; min-inline-size: 0; }
-.challenge-score-list li[data-own] { position: relative; }
-.challenge-score-menu-trigger {
-  text-align: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: context-menu;
-  overflow-wrap: anywhere; user-select: none; -webkit-touch-callout: none; touch-action: pan-y;
+.challenge-score-list > li[data-own] { background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }
+.challenge-score-list > li[data-own] .challenge-ranked-person {
+  user-select: none; -webkit-touch-callout: none; touch-action: pan-y;
 }
-.challenge-score-menu-trigger::after { content: ''; position: absolute; inset: 0; }
-.challenge-score-menu-trigger:is([data-pressed], [aria-expanded="true"])::after { background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.practice-own-label { margin-inline-start: .45rem; color: var(--brand); font-size: .76rem; font-weight: 550; }
+.icon-button.challenge-score-menu-trigger {
+  inline-size: 44px; block-size: 44px; margin: 0; padding: 0; border-radius: .6rem;
+  background: transparent; color: var(--muted);
+}
+.challenge-score-menu-trigger:is(:hover, [data-pressed], [aria-expanded="true"]) {
+  background: var(--ui-surface-muted, var(--wash)); color: var(--ink);
+}
 .challenge-score-menu [role="menuitem"].challenge-withdraw-item { color: var(--ui-danger, #a33535); }
 .challenge-header-actions { display: flex; align-items: center; gap: .25rem; }
 .challenge-header-actions .icon-button {
@@ -110,6 +117,42 @@
 }
 .challenge-header-actions .icon-button:is(:hover, [data-pressed]) { background: var(--ui-surface-muted, var(--wash)); }
 .challenge-header-actions .icon-button:is(:focus-visible, [data-focus-visible]) { outline-offset: -3px; }
+.challenge-workspace[data-practice] .task-header { position: relative; z-index: 5; }
+.practice-standing {
+  position: absolute; inset-block-start: calc(100% + .45rem); inset-inline: 0; margin-inline: auto;
+  inline-size: min(22rem, calc(100% - 2rem)); box-sizing: border-box;
+  padding: .65rem .7rem; border: 1px solid var(--line); border-radius: 1rem;
+  color: var(--ink); background: var(--surface); box-shadow: 0 .6rem 1.65rem rgb(0 45 52 / 20%); pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.practice-standing-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+  padding: .15rem .3rem .45rem; border-block-end: 1px solid var(--line);
+}
+.practice-standing-heading > span {
+  display: flex; align-items: center; gap: .35rem; min-inline-size: 0;
+  color: var(--muted); font-size: .8rem;
+}
+.practice-standing-heading svg { flex: none; color: var(--brand); }
+.practice-standing-heading > span > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-standing-heading > strong { font-size: 1.05rem; white-space: nowrap; }
+.practice-standing-rows { display: grid; gap: .14rem; margin: .32rem 0 0; padding: 0; list-style: none; }
+.practice-standing-rows > li {
+  display: flex; align-items: center; gap: .42rem; padding: .21rem .34rem;
+  min-block-size: 1.8rem; border-radius: .45rem; font-size: .82rem;
+}
+.practice-standing-rows > li[data-own] {
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface)); color: var(--brand); font-weight: 700;
+}
+.practice-standing-rows > li > span:nth-child(2) { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.practice-standing-rows > li > small { color: var(--muted); font-size: .73rem; font-weight: 500; }
+.practice-standing-rows > li > strong { margin-inline-start: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .practice-standing { animation: practice-standing-in 190ms ease-out; }
+  @keyframes practice-standing-in {
+    from { opacity: 0; transform: translateY(.5rem) scale(.97); }
+  }
+}
 .challenge-panel > .dialog-heading { margin-block-end: .75rem; }
 .challenge-settings-switch {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;

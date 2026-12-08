@@ -1,10 +1,12 @@
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Headphones, Mic, RotateCcw, SlidersHorizontal, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { useMessages } from '../../i18n';
 import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
-import { PracticeReviewPlay } from '../playback/practice-review-play';
+import type { PracticeDelayMode } from '../playback/practice-delay-controls';
+import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions } from '../playback/practice-result';
+import { usePracticeResult } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
@@ -14,6 +16,7 @@ import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
 import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
+import type { PracticePublication, PracticeResultSaveStatus } from './result-publication';
 import { ScoreBadges } from './score-badge';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
 import type { SingingAlignment } from './take-alignment';
@@ -42,12 +45,15 @@ type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
     latency: number; review: ReturnType<typeof reviewSingingPart>; autoDelay?: number; sampleStep?: number };
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege, mix, onScored, onAudioBusy, measuring, onMeasure, onLatency, ref }: {
+export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
+  mix, onScored, onStanding, clearStanding, onAudioBusy, measuring, onMeasure, onLatency, onDelayMode, panelOpen, ref }: {
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
   onMeasure: (busy: boolean) => void; onLatency: (delay: number) => void;
-  onScored: (take: SightSingingResultSubmission) => void; ref: Ref<ChallengeResult>;
+  onDelayMode: (mode: PracticeDelayMode) => void; panelOpen: boolean;
+  onScored: (take: SightSingingResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
+  onStanding?: (publication: PracticePublication) => void; clearStanding: () => void; ref: Ref<ChallengeResult>;
 }) {
   const t = useMessages('practice');
   const formatScore = useSightSingingScoreFormat();
@@ -75,19 +81,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const [playing, setPlaying] = useState(false);
   const [replayTime, setReplayTime] = useState(0);
   const [latencyDraft, setLatencyDraft] = useState<number | null>(null);
-  const adjusting = latencyDraft !== null;
-  const showAdjustment = adjusting && !playing;
-  const latencyTitle = useId();
-  const latencyStatus = useId();
-  const latencyTrigger = useRef<HTMLButtonElement>(null);
+  const result = usePracticeResult(panelOpen);
+  const { adjusting, reset: resetResult } = result;
   const beforeAlignment = useRef(0);
-  const latencyHeading = useRef<HTMLHeadingElement>(null);
-  const wasAdjusting = useRef(false);
-  useLayoutEffect(() => {
-    if (showAdjustment && !wasAdjusting.current) latencyHeading.current?.focus({ preventScroll: true });
-    else if (!adjusting && wasAdjusting.current) latencyTrigger.current?.focus({ preventScroll: true });
-    wasAdjusting.current = adjusting;
-  }, [adjusting, showAdjustment]);
   const [error, setError] = useState<CaptureError | null>(null);
   const [audioHint, setAudioHint] = useState(false);
   const [audioSession] = useState(() => playbackAudioSession());
@@ -103,6 +99,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const replay = useRef<HTMLAudioElement>(null);
   const replayClip = useRef<Pick<MelodyMeasure, 'start' | 'end'>>(null);
   const replayRequest = useRef(0);
+  const submitted = useRef<PracticePublication>(null);
   const take = state.phase === 'result' ? state : undefined;
   const latency = latencyDraft ?? take?.latency ?? mix.latency;
   const corrected = useMemo(() => take && (latency === take.latency ? take.review :
@@ -154,7 +151,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       setHeadphoneHint(false);
       setState(current => current.phase === 'permission' || current.phase === 'count' || current.phase === 'sing' || current.phase === 'align' ? { phase: 'idle' } : current);
     };
-    const pageHide = () => { discard(); setDrone(false); setHeadphoneHint(false); setLatencyDraft(null); setState({ phase: 'idle' }); };
+    const pageHide = () => { discard(); setDrone(false); setHeadphoneHint(false); setLatencyDraft(null); resetResult(); setState({ phase: 'idle' }); };
     window.document.addEventListener('visibilitychange', interrupt);
     window.addEventListener('pagehide', pageHide);
     return () => {
@@ -162,7 +159,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       window.removeEventListener('pagehide', pageHide);
       discard();
     };
-  }, [discard, release, stopTonic]);
+  }, [discard, release, resetResult, stopTonic]);
 
   useEffect(() => { tonicPreview.current?.setPitch(melody.tonic); }, [melody.tonic]);
   const { backing: backingVolume, tonic: tonicVolume, metronome } = mix;
@@ -199,13 +196,17 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   const finish = () => {
     if (!take) return;
+    if (submitted.current?.attempt.id === take.id) return submitted.current;
     // Leaving without finishing an adjustment submits the last applied score.
     const { score, badge, line: { voice } } = take.review;
     if (score.percent === null) return;
     // Publication keeps the matched line's existing identity and filter label.
     const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
-    onScored({ id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
-      version: questionVersion, voiceId: voice.id, voiceName });
+    const attempt = { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
+      version: questionVersion, voiceId: voice.id, voiceName };
+    const publication = { attempt, saved: onScored(attempt) };
+    submitted.current = publication;
+    return publication;
   };
   useImperativeHandle(ref, () => ({ finish }));
 
@@ -280,6 +281,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
           setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
             latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
             autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
+          result.complete();
         };
         if (!worker) { complete(null); return; }
         setState({ phase: 'align' });
@@ -307,8 +309,10 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     };
   };
   const reset = () => {
+    clearStanding();
     discard(); setDrone(false); setPlaying(false); setReplayTime(0); setError(null); setHeadphoneHint(false);
     setLatencyDraft(null);
+    resetResult();
     setAttemptReset(value => value + 1);
     setState({ phase: 'idle' });
   };
@@ -328,13 +332,16 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     setReplayTime(time);
   }, []);
   const cancelAlignment = () => {
+    stopReplay();
     seek(beforeAlignment.current);
     setReplayTime(beforeAlignment.current);
     setLatencyDraft(null);
+    result.backToSheet();
   };
   const playFrom = useCallback((clip?: Pick<MelodyMeasure, 'start' | 'end'>) => {
     const audio = replay.current;
     if (!audio || answer.status !== 'ready') return;
+    clearStanding();
     setError(null);
     const source = clip ? `${answer.url}#t=${clip.start.toFixed(6)},${clip.end.toFixed(6)}` : answer.url;
     replayClip.current = clip ?? null;
@@ -355,7 +362,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       if (reason instanceof DOMException && reason.name === 'AbortError') return;
       setError('audioFailure');
     });
-  }, [answer, audioSession, seek, showAudioHint]);
+  }, [answer, audioSession, clearStanding, seek, showAudioHint]);
 
   const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result' ? replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
@@ -398,7 +405,14 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const positioned = state.phase === 'count' && !cropped || state.phase === 'sing' || state.phase === 'result' && (playing || replayTime > 0);
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' && answer.status === 'ready'));
 
-  return <div className="challenge-run" data-phase={state.phase} data-adjusting={showAdjustment || undefined} data-replaying={playing || undefined}>
+  return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined} data-replaying={playing || undefined}
+    onKeyDown={event => {
+      if (adjusting && event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        cancelAlignment();
+      }
+    }}>
+    {adjusting && <PracticeAdjustmentHeader onBack={cancelAlignment} />}
     <ChallengeNotation score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
@@ -458,10 +472,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </button>}
     </div>}
 
-    {take && corrected && <section className="challenge-controls challenge-result" aria-label={t('sight.review')}
-      onKeyDown={event => {
-        if (showAdjustment && event.key === 'Escape' && !event.defaultPrevented) cancelAlignment();
-      }}>
+    {take && corrected && <section className="challenge-controls challenge-result" aria-label={t('sight.review')}>
       {answer.status === 'ready' && <audio ref={attachReplay} src={answer.url} preload="auto"
         onLoadedMetadata={event => {
           const start = replayClip.current?.start ?? replayTime;
@@ -474,51 +485,40 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         onTimeUpdate={event => updateReplayPosition(event.currentTarget)}
         onEnded={() => { audioSession.release(); setPlaying(false); }}
         onError={() => { audioSession.release(); setPlaying(false); setError('audioFailure'); }} />}
-      <div className="practice-review-panel challenge-result-dock">
-        <div className="practice-review-summary">
-          <div className="challenge-score">
-            <strong>{corrected.score.percent === null ? t('sight.takeComplete') : t('sight.intonationScore', { score: formatScore(corrected.score.percent) })}</strong>
-            <ScoreBadges badge={corrected.badge} perfect={corrected.score.perfect} writtenOctave={corrected.score.writtenOctave} size={22} />
-            {corrected.score.total > 0 && !corrected.score.perfect && <span>{t('sight.matchedNotes', { matched: corrected.score.matched, total: corrected.score.total })}</span>}
-          </div>
-          {!adjusting && <button ref={latencyTrigger} className="practice-delay-trigger challenge-latency-trigger" type="button"
-            aria-labelledby={`${latencyStatus}-label`} aria-describedby={take.latency || take.autoDelay === 0 ? latencyStatus : undefined}
-            onClick={() => {
-              beforeAlignment.current = replay.current?.currentTime ?? replayTime;
-              setLatencyDraft(take.latency);
-            }}><SlidersHorizontal size={15} aria-hidden="true" /><span>
-              <span id={`${latencyStatus}-label`}>{t('sight.latency.problem')}</span>
-              {(take.latency !== 0 || take.autoDelay === 0) && <small id={latencyStatus} className="practice-delay-status">
-                {take.autoDelay === take.latency ? t('rhythm.autoAligned') :
-                  t(take.latency > 0 ? 'sight.latency.ahead' : 'sight.latency.behind', { ms: Math.abs(take.latency) })}
-              </small>}
-            </span></button>}
-        </div>
-        {showAdjustment && <div className="challenge-result-adjustment" role="group" aria-labelledby={latencyTitle}>
-          <div className="challenge-latency-heading">
-            <h2 id={latencyTitle} tabIndex={-1} ref={latencyHeading}>{t('sight.latency.adjust')}</h2>
-            <button type="button" className="icon-button" aria-label={t('cancel')} onClick={cancelAlignment}><X size={18} aria-hidden="true" /></button>
-          </div>
+      <PracticeResultSheet open={result.sheet} returning={result.returning}
+        score={take.review.score.percent === null ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) })}
+        badges={<ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />}
+        mode={mix.delayMode} onMode={onDelayMode}
+        autoShift={take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined}
+        onDismiss={result.dismiss} onAcknowledge={() => {
+          result.dismiss();
+          if (!onStanding || !navigator.onLine) return;
+          const publication = finish();
+          if (publication) onStanding(publication);
+        }} onAdjust={() => {
+          beforeAlignment.current = replay.current?.currentTime ?? replayTime;
+          setLatencyDraft(take.latency);
+          result.adjust();
+        }} />
+      <div className="practice-review-panel" inert={result.sheet}>
+        {adjusting && <div className="practice-adjustment-controls challenge-result-adjustment">
           <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={setLatencyDraft} />
         </div>}
-        <div className="practice-review-actions">
-          <PracticeReviewPlay playing={playing} secondary={showAdjustment} disabled={measuring || answer.status === 'preparing'}
-            preparing={answer.status === 'preparing'} onClick={() => {
+        <PracticeReviewActions reviewing={result.reviewing} playing={playing} disabled={measuring || answer.status === 'preparing'}
+          preparing={answer.status === 'preparing'} onReplay={() => {
             if (answer.status === 'failed') retryAnswer();
             else if (playing) stopReplay();
             else playFrom();
-          }} />
-          {!playing && (adjusting ? <button className="primary-button challenge-stop" type="button" disabled={measuring} onClick={() => {
+          }} onRetry={() => { finish(); reset(); }} doneDisabled={measuring}
+          onDone={adjusting ? () => {
+            stopReplay();
             if (latency !== take.latency) {
               onLatency(latency);
               setState({ ...take, latency, review: corrected });
             }
             setLatencyDraft(null);
-          }}>{t('sight.latency.done')}</button>
-            : <button className="secondary-button challenge-stop" type="button" onClick={() => { finish(); reset(); }}>
-              <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-            </button>)}
-        </div>
+            result.backToSheet();
+          } : undefined} />
       </div>
     </section>}
 

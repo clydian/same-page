@@ -317,6 +317,25 @@
     "showBeatLines": "Mostrar linhas de pulso",
     "play": "Reproduzir gravação"
   },
+  "resultSheet": {
+    "voiceBoard": "Classificação de {voice}",
+    "currentVoice": "Esta voz · {voice}",
+    "you": "Você",
+    "personalBest": "Melhor pontuação pessoal",
+    "title": "Seu resultado",
+    "dismiss": "Entendi",
+    "auto": "Ajustar o atraso automaticamente",
+    "autoNotApplied": "Não aplicado a esta tentativa",
+    "earlier": "{ms} ms antes",
+    "later": "{ms} ms depois",
+    "manual": "Ajustar manualmente",
+    "done": "Concluir ajuste",
+    "restore": "Restaurar o alinhamento inicial",
+    "saving": "Salvando o resultado…",
+    "saved": "Resultado enviado. A classificação mantém sua melhor pontuação.",
+    "unconfirmed": "Não foi possível confirmar se o resultado foi salvo.",
+    "failed": "Não foi possível salvar o resultado."
+  },
   "rhythm": {
     "noTargets": "Não há ataques para marcar neste trecho.",
     "audioInterrupted": "O áudio da prática foi interrompido. Você pode recomeçar.",

@@ -1,6 +1,6 @@
 import { closePractice } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startConnectionFixture } from './connection-fixture.mjs';
@@ -27,17 +27,28 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       const { connections } = await import('/src/client/connection/connection.ts');
       return connections.routes.every(route => connections.getSnapshot().identity[route] === 'ready');
     })).toBe(true);
-    const source = await page.evaluate(async ({ choirId, scoreId, xml }) => {
+    const mp3 = await readFile(new URL('./fixtures/practice-tone.mp3', import.meta.url));
+    const source = await page.evaluate(async ({ choirId, scoreId, xml, audio }) => {
       const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
       const { connectionFetch } = await import('/src/client/connection/connection.ts');
-      const bytes = new TextEncoder().encode(xml);
-      const upload = await attachmentFetch(`/api/choirs/${choirId}/scores/${scoreId}/attachments/${crypto.randomUUID()}/file?name=${encodeURIComponent('跨域练习.xml')}&size=${bytes.length}`, { method: 'POST', body: new Blob([bytes]) });
-      if (upload.status !== 201) throw new Error('fixture_attachment_upload_failed');
-      const attachment = (await upload.json()).attachment;
+      const upload = async (name, bytes) => {
+        const response = await attachmentFetch(`/api/choirs/${choirId}/scores/${scoreId}/attachments/${crypto.randomUUID()}/file?name=${encodeURIComponent(name)}&size=${bytes.length}`, { method: 'POST', body: new Blob([bytes]) });
+        if (response.status !== 201) throw new Error(`fixture attachment upload failed: ${response.status}`);
+        return (await response.json()).attachment;
+      };
+      const attachment = await upload('跨域练习.xml', new TextEncoder().encode(xml));
+      await upload('跨域录音.mp3', new Uint8Array(audio));
       const score = (await (await connectionFetch(`/api/choirs/${choirId}/scores`)).json()).scores.find(score => score.id === scoreId);
       const { user, session } = await (await connectionFetch('/api/auth/get-session')).json();
       return { attachment, score, choirId, ownerKey: `user:${user.id}`, sessionId: session.id };
-    }, { choirId: fixture.choirId, scoreId: fixture.scoreId, xml: musicXmlFixture(2).toString() });
+    }, { choirId: fixture.choirId, scoreId: fixture.scoreId, xml: musicXmlFixture(2).toString(), audio: [...mp3] });
+    const readRevision = () => page.evaluate(async source => {
+      const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
+      const path = `/api/choirs/${source.choirId}/scores/${source.score.id}/attachments/${source.attachment.id}/file?revision=${source.attachment.revision}`;
+      const response = await attachmentFetch(path);
+      return { type: response.type, revision: response.headers.get('X-Attachment-Revision'), bytes: (await response.arrayBuffer()).byteLength };
+    }, source);
+    const expectedRevision = { type: 'cors', revision: '1', bytes: source.attachment.sizeBytes };
     const resolve = () => page.evaluate(async source => {
       const { resolveMusicXmlSource } = await import('/src/client/playback/musicxml-source.ts');
       const { acquirePlaybackPreparation } = await import('/src/client/playback/playback-preparation.ts');
@@ -49,48 +60,37 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       finally { lease.release(); }
     }, source);
     const mode = value => page.evaluate(async value => (await import('/src/client/connection/connection.ts')).setConnectionMode(value), value);
+    const openAttachment = async name => {
+      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
+      await page.getByRole('button', { name, exact: true }).click();
+    };
     const directory = `artifacts/verification/attachment-revision-cors/${name}`;
     await withBrowserEvidence(context, directory, async () => {
       await mode('backup');
       // This is a real Worker response through two HTTPS sibling hosts. Node's
       // fetch/Response mocks cannot detect the browser's CORS header filtering.
-      const visible = await page.evaluate(async source => {
-        const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
-        const path = `/api/choirs/${source.choirId}/scores/${source.score.id}/attachments/${source.attachment.id}/file?revision=${source.attachment.revision}`;
-        const response = await attachmentFetch(path);
-        return { type: response.type, revision: response.headers.get('X-Attachment-Revision'), bytes: (await response.arrayBuffer()).byteLength };
-      }, source);
-      assert.deepEqual(visible, { type: 'cors', revision: '1', bytes: source.attachment.sizeBytes });
+      assert.deepEqual(await readRevision(), expectedRevision);
       assert.deepEqual(await resolve(), { tier: 'network', bytes: source.attachment.sizeBytes });
-      const unverifiable = '暂时无法校验附件版本，请检查连接后重试。';
-      for (const fault of ['hidden', 'missing', 'mismatched', 401, 403, 404, 409]) {
-        network.attachmentFault = fault;
-        const result = await resolve();
-        if (typeof fault === 'number') assert.equal(result.status, fault);
-        else assert.equal(result.error, unverifiable);
-        assert.equal(result.bytes, undefined, 'a protocol/permission failure must never return old bytes');
-      }
-      // Capture the actual application error UI with synthetic data, before a
-      // successful player session can save an original and hide the network path.
-      await mkdir(directory, { recursive: true });
-      for (const fault of ['hidden', 'mismatched']) {
-        network.attachmentFault = fault;
-        await page.goto(library);
-        await expect(page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true })).toBeVisible();
-        await page.getByRole('button', { name: '本地链路测试：1 个附件', exact: true }).click();
-        await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
-        const message = page.getByText(unverifiable, { exact: true });
-        await expect(message).toBeVisible();
-        for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 375, height: 812 }]]) {
-          await page.setViewportSize(viewport);
-          await expect(message).toBeVisible();
-          const box = await message.boundingBox();
-          assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, 'complete message fits in the viewport');
-          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
-          await page.screenshot({ path: `${directory}/${fault}-${size}.png` });
-        }
-        await closePractice(page);
-      }
+
+      // Source tests cover the full status and header matrix. Exercise a
+      // credentialed denial and a browser-filtered successful response here.
+      network.attachmentFault = 403;
+      const denied = await resolve();
+      assert.equal(denied.status, 403);
+      assert.equal(denied.bytes, undefined);
+
+      network.attachmentFault = 'hidden';
+      const narrowViewport = { width: 375, height: 812 };
+      await page.setViewportSize(narrowViewport);
+      await page.goto(library);
+      await openAttachment('跨域练习.xml');
+      const message = page.getByText('暂时无法校验附件版本，请检查连接后重试。', { exact: true });
+      await expect(message).toBeVisible();
+      const box = await message.boundingBox();
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= narrowViewport.width && box.y + box.height <= narrowViewport.height, 'complete message fits in the viewport');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal overflow');
+      await closePractice(page);
+
       network.attachmentFault = null;
       await page.goto(library);
       await mode('direct'); await mode('auto');
@@ -105,23 +105,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       await page.goto(`${origins.backup}/choirs/${fixture.choirId}`);
       await expect(page.locator('.file-row__open').first()).toBeVisible();
       await mode('direct');
-      const reverse = await page.evaluate(async source => {
-        const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
-        const response = await attachmentFetch(`/api/choirs/${source.choirId}/scores/${source.score.id}/attachments/${source.attachment.id}/file?revision=1`);
-        return { type: response.type, revision: response.headers.get('X-Attachment-Revision'), bytes: (await response.arrayBuffer()).byteLength };
-      }, source);
-      assert.deepEqual(reverse, { type: 'cors', revision: '1', bytes: source.attachment.sizeBytes });
+      assert.deepEqual(await readRevision(), expectedRevision);
       // A synthetic five-second MP3 checks the separate native-media path,
       // including credentialed cross-origin streaming and readable range headers.
-      const mp3 = await readFile(new URL('./fixtures/practice-tone.mp3', import.meta.url));
-      const uploadStatus = await page.evaluate(async ({ source, bytes }) => {
-        const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
-        return (await attachmentFetch(`/api/choirs/${source.choirId}/scores/${source.score.id}/attachments/${crypto.randomUUID()}/file?name=${encodeURIComponent('跨域录音.mp3')}&size=${bytes.length}`, { method: 'POST', body: new Blob([new Uint8Array(bytes)]) })).status;
-      }, { source, bytes: [...mp3] });
-      assert.equal(uploadStatus, 201);
-      await page.goto(`${origins.backup}/choirs/${fixture.choirId}`);
-      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
-      await page.getByRole('button', { name: '跨域录音.mp3', exact: true }).click();
+      await openAttachment('跨域录音.mp3');
       await expect.poll(() => page.locator('audio').evaluate(audio => audio.readyState), { timeout: 12_000 }).toBeGreaterThanOrEqual(1);
       assert.equal(await page.locator('audio').evaluate(audio => new URL(audio.src).origin), origins.direct);
       const range = await page.locator('audio').evaluate(async audio => {
@@ -134,7 +121,6 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
 
       await page.goto(library);
       await mode('backup');
-      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
       const file = url => url.pathname.endsWith(`/attachments/${source.attachment.id}/file`);
       let renameStatus;
       await page.route(file, async route => {
@@ -147,23 +133,20 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         await route.continue();
       }, { times: 1 });
       const conflict = page.waitForResponse(response => file(new URL(response.url())) && response.request().method() === 'GET');
-      await page.getByRole('button', { name: '跨域练习.xml', exact: true }).click();
+      await openAttachment('跨域练习.xml');
       const result = await conflict;
       assert.equal(renameStatus, 204);
       assert.equal(result.status(), 409);
       assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
       await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
-      await page.screenshot({ path: `${directory}/confirmed-conflict-mobile.png` });
       await closePractice(page);
 
       // Leave the deliberately stalled socket for fixture teardown.
       network.attachmentFault = 'timeout';
       await page.goto(library);
-      await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
-      await page.getByRole('button', { name: '跨域练习（改名）.xml', exact: true }).click();
+      await openAttachment('跨域练习（改名）.xml');
       const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
       await expect(timeout).toBeVisible({ timeout: 12_000 });
-      await page.screenshot({ path: `${directory}/timeout-mobile.png` });
       await closePractice(page);
     });
   });

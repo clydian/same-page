@@ -6,6 +6,9 @@ import { createVisualFixtureSession } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
 
 async function verifyPlans(page, english) {
+  const region = page.getByRole("combobox", { name: english ? "Pricing region" : "报价地区" });
+  await expect(region).toHaveValue("auto");
+  await expect(region).toHaveAccessibleDescription(english ? "Other regions reference prices" : "中国大陆参考价");
   const table = page.getByRole("table", { name: english ? "Compare Drive plans" : "比较云盘方案" });
   await expect(table.getByRole("columnheader")).toHaveText([
     english ? "Plan" : "方案", "Free", "Go", "Plus",
@@ -15,32 +18,46 @@ async function verifyPlans(page, english) {
     : ["云盘规格", "读谱与协作", "练习工具"]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
-  await expect(annualPrices).toHaveText(english
-    ? [/^USD\s*0$/, /^USD\s*19$/, "—No published price for this region"]
+  await expect(annualPrices.locator(".pricing-price-amount")).toHaveText(english
+    ? [/^USD\s*0$/, /^USD\s*19$/, /^USD\s*79$/]
     : ["¥0", "¥99", "¥399"]);
+  await expect(page.getByText(english ? /^USD\s*19$/ : /^¥99$/)).toHaveCount(1);
+  await expect(page.getByText(english ? /^USD\s*79$/ : /^¥399$/)).toHaveCount(1);
   await expect(cells(english ? "Drive storage" : "云盘容量")).toHaveText([/50\sMB/, /5\sGB/, /25\sGB/]);
-  await expect(cells(english ? "Members" : "成员")).toHaveText(["5", "25", "100"]);
+  await expect(cells(english ? "Members (incl. owner)" : "成员（含拥有者）")).toHaveText(["5", "25", "100"]);
+  await expect(cells(english ? "Per PDF" : "单份 PDF")).toHaveCount(0);
   const scoresWithinStorage = english ? "No count cap" : "容量内不限";
   await expect(cells(english ? "Score count limit" : "乐谱数量上限")).toHaveText([
     "10", scoresWithinStorage, scoresWithinStorage,
   ]);
   const included = english ? "Included" : "包含";
   const unlimited = english ? "Unlimited for now" : "暂不限量";
-  for (const label of english ? [/^Read scores and view notes/, "Read downloaded scores offline", "PDF export with notes"]
-    : [/^读谱与查看笔记/, "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
+  for (const label of english ? ["Read scores and view notes", "Read downloaded scores offline", "PDF export with notes"]
+    : ["读谱与查看笔记", "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
     await expect(cells(label)).toHaveText([included, included, included]);
   }
-  for (const label of english ? ["Write notes online", /^MusicXML playback/, "Sight-singing", "Rhythm practice"]
-    : ["在线写笔记", /^MusicXML 播放/, "视唱练习", "节奏练习"]) {
+  for (const label of english ? ["Write notes online", "MusicXML playback", "Sight-singing", "Rhythm practice"]
+    : ["在线写笔记", "MusicXML 播放", "视唱练习", "节奏练习"]) {
     await expect(cells(label)).toHaveText([unlimited, included, included]);
   }
-  await expect(table).toHaveAccessibleDescription(english
+  const usageNote = page.getByText(english
     ? /how often you can write notes, play or practice.*permission to edit the layer.*access to a MusicXML practice score.*for drive members/
     : /目前没有使用次数限制.*图层编辑权限.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
-  await expect(page.locator("#pricing-status")).toHaveText(english
-    ? "Go is available for purchase when shown in your drive. Plus is a preview and is not yet available to buy."
-    : "Go 的购买入口以云盘内显示为准。Plus 仅供预览，尚未开放购买。");
-  await expect(page.getByText(english ? /one year at a time/ : /一次付费使用一年/)).toBeVisible();
+  const rules = page.getByText(english ? "Usage and trial rules" : "使用与体验规则", { exact: true });
+  const pdfLimits = page.getByText(english
+    ? /On all plans, each score PDF can be up to 20\sMB and 500 pages/
+    : /三档的单份乐谱 PDF 均以 20\sMB、500 页为上限/);
+  await expect(usageNote).toBeHidden();
+  await expect(pdfLimits).toBeHidden();
+  await rules.click();
+  await expect(usageNote).toBeVisible();
+  await expect(pdfLimits).toBeVisible();
+  await expect(page.getByText(english ? "Free trial rules" : "免费体验规则", { exact: true })).toBeVisible();
+  await rules.click();
+  await expect(pdfLimits).toBeHidden();
+  await expect(page.getByText(english
+    ? /Buy Go or Plus in your Drive.*One payment covers a year.*Paddle.*billing address.*applicable taxes/
+    : /Go 和 Plus 在云盘内购买.*一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -50,7 +67,7 @@ async function verifyPlans(page, english) {
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: public plans and Go purchase policies remain accessible without payment controls`, async () => {
+  test(`${name}: public plans and purchase policies remain accessible without payment controls`, async () => {
     const server = await startVisualServer({ script: "dev" });
     let browser;
     try {
@@ -70,7 +87,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             await verifyPlans(page, false);
           } else {
             const terms = path === "terms";
-            await expect(page.getByRole("heading", { name: terms ? "Free 与 Go 云盘方案" : "申请退款" })).toBeVisible();
+            await expect(page.getByRole("heading", { name: terms ? "Free、Go 与 Plus 云盘方案" : "申请退款" })).toBeVisible();
             await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
             await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
               .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
@@ -106,7 +123,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
       const page = await english.newPage();
       await page.goto(`${server.origin}/terms`);
-      await expect(page.getByRole("heading", { name: "Free and Go drive plans" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Free, Go and Plus drive plans" })).toBeVisible();
       await expect(page.getByText(/There are no automatic charges/)).toBeVisible();
       await page.goto(`${server.origin}/pricing`);
       const create = await verifyPlans(page, true);

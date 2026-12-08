@@ -14,8 +14,9 @@ JavaScript 仍读不到版本号。MP3 的媒体播放不执行这段比较，�
 离线条件的同一版本原文，若没有可用副本则提示读取超时。前端行为随客户端版本切换生效。
 
 `attachment-revision-cors.test.mjs` 使用真实 HTTPS 双入口、凭证 Cookie 和本地 Worker，
-覆盖手动备用、自动断线换线、反向跨域读取、正确／隐藏／缺失／不一致的版本头、文件拒绝，以及下载前真实修改附件导致的 409。
-错误状态的桌面与窄屏截图只使用隔离测试附件，位于 `artifacts/verification/attachment-revision-cors/`。
+在 Chromium 和 WebKit 覆盖手动备用、自动断线换线、双向版本头读取、隐藏版本头时的窄屏错误提示、403 拒绝、
+下载前真实修改附件导致的 409、读取超时和原生音频 Range。失败证据写入 `artifacts/verification/attachment-revision-cors/`。
+`musicxml-source.test.ts` 覆盖缺失、畸形或不一致的版本头，以及 401、403、404、409 和禁止退回离线旧文件的规则。
 
 ## 历史模块加载故障
 

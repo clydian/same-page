@@ -79,17 +79,23 @@ for (const [engine, type] of [
       await visitor.close();
       const initialReleaseRead = assetBase === "/" ? null : page.waitForResponse(response =>
         new URL(response.url()).pathname === "/api/client-release" && response.request().method() === "GET");
+      const initialBillingRead = page.waitForRequest(request =>
+        request.url() === f.origin + "/api/billing/live-subscriptions" && request.method() === "GET");
       await page.goto(f.origin + "/user");
       await expect(page.getByRole("heading", { name: "账户", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: /产品后台/ })).toHaveCount(0);
-      // This workflow tests admin import/publication. Settle the unrelated
-      // startup read before the hard navigation. Release readback ordering and
-      // offline attribution are covered in release-permission.node.test.ts.
+      // WebKit can report a same-origin fetch started during document replacement
+      // as a page error. Finish the account's startup reads before leaving it.
       if (initialReleaseRead) {
         const response = await initialReleaseRead;
         assert.equal(response.status(), 200, "startup release read must succeed");
         assert.equal(await response.finished(), null, "startup read must finish before leaving the account document");
       }
+      const billingRequest = await initialBillingRead;
+      const billingResponse = await billingRequest.response();
+      assert.ok(billingResponse, `startup billing read failed: ${billingRequest.failure()?.errorText}`);
+      assert.equal(billingResponse.status(), 200, "startup billing read must succeed");
+      assert.deepEqual(await billingResponse.json(), { subscriptions: [] });
       await page.goto(f.origin + "/admin");
       await expect(page.getByRole("link", { name: "发布通道", exact: true })).toBeVisible();
       await page.getByRole("link", { name: "问题反馈", exact: true }).click();

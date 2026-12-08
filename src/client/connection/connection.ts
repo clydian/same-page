@@ -23,6 +23,8 @@ if (connectionsEnabled) {
   });
 }
 export const connectionFetch: typeof fetch = (...args) => connectionsEnabled ? connections.fetch(...args) : globalThis.fetch(...args);
+export const connectionWrite = (path: string, init: RequestInit) =>
+  connectionsEnabled ? connections.write(path, init) : globalThis.fetch(path, init);
 export async function connectionRead<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {
   if (connectionsEnabled) return connections.read(path, init, consume);
   const response = await connectionFetch(path, init);

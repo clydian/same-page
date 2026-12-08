@@ -26,7 +26,9 @@ export function establishesIdentity(path: string) {
   ].includes(path);
 }
 
+export const pricingMarketPath = "/api/pricing/market";
+
 export function isPublicConnectionPath(path: string) {
-  return establishesIdentity(path) || ["/api/auth/get-session", "/api/auth/social-providers"].includes(path)
+  return establishesIdentity(path) || ["/api/auth/get-session", "/api/auth/social-providers", pricingMarketPath].includes(path)
     || /^\/api\/(?:connection\/|guest\/|health$|diagnostic-reports$|android-release)/.test(path);
 }

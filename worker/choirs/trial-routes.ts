@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
+import { plusBillingVersion } from "../../src/shared/drive-paid-plans";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { readDriveBilling } from "../billing/live-routes";
 import { liveSettings } from "../billing/paddle-live";
@@ -37,8 +38,9 @@ trialRoutes.get("/choirs/:choirId/usage", async context => {
   const member = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
   const expectedUser = context.req.header("x-same-page-owner-user-id");
   if (expectedUser && expectedUser !== member.userId) return context.json({ error: "identity_changed" }, 403);
-  const live = liveSettings(context.env, context.req.url);
-  const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member) : undefined;
+  const live = liveSettings(context.env, context.req.url, context.req.header("Origin"));
+  // Installed clients on the prior schema must still be able to read usage while the new offer is enabled.
+  const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member, context.req.query("billing") === plusBillingVersion) : undefined;
   const usage = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
     score_limit AS scoreLimit, member_limit AS memberLimit,
     (SELECT count(*) FROM scores WHERE choir_id = c.id AND trashed_at IS NULL) AS scoreCount,
@@ -58,7 +60,7 @@ trialRoutes.post("/choirs/:choirId/purge", async context => {
   if (limited) return limited;
   // The same transaction that tombstones the Drive must exclude open checkout reservations and subscriptions.
   const activeBilling = `SELECT 1 FROM paddle_live_subscriptions WHERE drive_id = choirs.id AND phase <> 'closed'
-    UNION ALL SELECT 1 FROM paddle_go_paid_terms WHERE drive_id = choirs.id AND ends_at > ?`;
+    UNION ALL SELECT 1 FROM paddle_live_paid_terms WHERE drive_id = choirs.id AND ends_at > ?`;
   const result = await context.env.DB.prepare(`UPDATE choirs SET purged_at = ?, guest_session_version = guest_session_version + 1
     WHERE id = ? AND owner_membership_id = ? AND name = ? AND purged_at IS NULL
     AND NOT EXISTS (${activeBilling})

@@ -1,5 +1,5 @@
 import { readAttempt, readBodyChunks, readWithBackup, networkFailure, gatewayFailure } from "../../shared/read-transport";
-import { connectionPath, configuredRoutes, isPublicConnectionPath, type ConnectionMode, type ConnectionOrigins, type ConnectionRoute } from "../../shared/connection";
+import { connectionPath, configuredRoutes, isPublicConnectionPath, pricingMarketPath, type ConnectionMode, type ConnectionOrigins, type ConnectionRoute } from "../../shared/connection";
 
 import { completeGuestAdmission, guestEntryBudgetMs } from "./guest-admission";
 import { untilAborted } from "../platform/abortable";
@@ -29,8 +29,8 @@ export interface ConnectionOptions {
 const entryVerificationMs = 3000;
 const readAttemptMs = 4000;
 const recentReadMs = 120_000;
-const isBusinessPath = (path: string) => !path.startsWith("/api/auth/") &&
-  path !== "/api/client-release" && !isPublicConnectionPath(path);
+const isBusinessPath = (path: string) => path === pricingMarketPath ||
+  (!path.startsWith("/api/auth/") && path !== "/api/client-release" && !isPublicConnectionPath(path));
 const emptyHealth = (): RouteHealth => ({ state: "unknown", checkedAt: null, latency: null });
 const abortError = () => new DOMException("Connection identity changed", "AbortError");
 const routeFailure = (error: unknown) => networkFailure(error) ||
@@ -151,7 +151,7 @@ export class ConnectionController {
     url.searchParams.set("_sp_session", this.sessionId ?? "none");
     return url.href;
   }
-  async writeEndpoint(path: string, signal: AbortSignal) {
+  async writeEndpoint(path: string, signal: AbortSignal, fresh = false) {
     const generation = this.generation;
     const revision = this.routeRevision;
     const choices = this.readRoutes();
@@ -160,7 +160,7 @@ export class ConnectionController {
     for (const [index, route] of choices.entries()) {
       const token = this.beginAttempt(route);
       try {
-        await readAttempt(attempt => this.authorize(route, attempt), signal, entryVerificationMs);
+        await readAttempt(attempt => this.authorize(route, attempt, fresh), signal, entryVerificationMs);
         if (generation !== this.generation || revision !== this.routeRevision || signal.aborted) throw abortError();
         if (this.snapshot.mode === "auto" && route !== this.snapshot.active) this.update({ active: route });
         return { url: this.nativeEndpoint(path, route), route };
@@ -398,6 +398,15 @@ export class ConnectionController {
 
   fetch: typeof fetch = (input, init) => this.request(input, init);
 
+  async write(path: string, init: RequestInit) {
+    const signal = init.signal ?? new AbortController().signal;
+    const generation = this.generation;
+    // Reuse the upload preflight. It may activate the entry it verifies.
+    const { route } = await this.writeEndpoint(path, signal, true);
+    if (generation !== this.generation || this.snapshot.active !== route) throw abortError();
+    return this.request(path, init, undefined, route);
+  }
+
   // Complete a file read on the selected entry, so a failed stream uses the
   // remaining attempt from the same request rather than starting a new cycle.
   async read<T>(path: string, init: RequestInit | undefined, consume: (response: Response, signal: AbortSignal) => Promise<T>) {
@@ -408,7 +417,7 @@ export class ConnectionController {
     return { response, body: complete?.response === response ? complete.body : undefined };
   }
 
-  private async request(input: RequestInfo | URL, init?: RequestInit, consume?: (response: Response, signal: AbortSignal) => Promise<void>): Promise<Response> {
+  private async request(input: RequestInfo | URL, init?: RequestInit, consume?: (response: Response, signal: AbortSignal) => Promise<void>, writeRoute?: ConnectionRoute): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, this.options.pageOrigin);
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const read = method === "GET" || method === "HEAD";
@@ -421,6 +430,7 @@ export class ConnectionController {
     const admission = method === "POST" && url.pathname === "/api/guest/session";
     const bounded = read || admission;
     const business = isBusinessPath(url.pathname);
+    const routedRead = read && business;
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
     callerSignal?.throwIfAborted();
     if (admission || method === "DELETE" && url.pathname === "/api/guest/session") {
@@ -444,12 +454,12 @@ export class ConnectionController {
     const route = sessionRead && !this.sessionId && this.snapshot.mode === "auto"
       ? this.routes.find(route => this.options.origins[route] === this.options.pageOrigin) ?? "direct"
       : this.preferredRoute();
-    const choices = this.readRoutes(route, bounded);
+    const choices = writeRoute ? [writeRoute] : this.readRoutes(route, bounded);
     const budget = new AbortController();
     const budgetTimer = bounded ? setTimeout(() => budget.abort(new DOMException("Connection deadline", "TimeoutError")), guestEntryBudgetMs) : undefined;
     // File consumers may report progress, and lifecycle recovery can adopt the
     // page's native session. Both need to finish one attempt before the next.
-    const canRace = read && business && !consume && choices.length > 1 && url.pathname !== "/api/user/lifecycle";
+    const canRace = routedRead && !consume && choices.length > 1 && url.pathname !== "/api/user/lifecycle";
     let missingSessions = 0;
     const tryRoute = async (index: number, raceSignal?: AbortSignal, headersReceived?: () => void) => {
       callerSignal?.throwIfAborted();
@@ -494,7 +504,7 @@ export class ConnectionController {
         if (bounded && generation !== this.generation) throw abortError();
         if (bounded) signal!.throwIfAborted();
         headersReceived?.();
-        const json = method === "GET" && business && !response.headers.has("Content-Disposition") &&
+        const json = method === "GET" && routedRead && !response.headers.has("Content-Disposition") &&
           /^application\/(?:[\w.+-]+\+)?json(?:\s*;|$)/i.test(response.headers.get("Content-Type") ?? "");
         if (response.ok && (consume || json)) {
           // Receiving headers ends the setup deadline. An active body gets
@@ -634,8 +644,8 @@ export class ConnectionController {
         try {
           const response = await tryRoute(index);
           if (!response) continue;
-          if (read && business && response.ok) this.recentReads[choices[index]] = this.now();
-          if (!read || !business || index + 1 === choices.length || !gatewayFailure(response.status)) return response;
+          if (routedRead && response.ok) this.recentReads[choices[index]] = this.now();
+          if (!routedRead || index + 1 === choices.length || !gatewayFailure(response.status)) return response;
           void response.body?.cancel().catch(() => {});
         } catch (error) {
           if (callerSignal?.aborted || generation !== this.generation || budget.signal.aborted || index + 1 === choices.length || !routeFailure(error)) throw error;

@@ -36,41 +36,38 @@ it("lets nonmembers explore admission without requesting member information or i
   expect(fetch.mock.calls).toHaveLength(1);
 });
 
-it("opens plan choices from Upgrade and requires consent before members can buy Go", async () => {
+it.each([false, true])("shows both Free Drive upgrades and requires consent (owner: %s)", async isOwner => {
   const fetch = vi.fn(async (url: string) => {
     if (url === "/api/pricing/market") return Response.json({ market: "international" });
     if (url.endsWith("/management")) return Response.json({
       name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [],
-      capabilities: { ...noCapabilities(), isOwner: url.includes("/owned-drive/") },
+      capabilities: { ...noCapabilities(), isOwner },
     });
     return Response.json({ plan: "free", usedBytes: 0, limitBytes: 1024, scoreCount: 0, scoreLimit: 10,
       memberCount: 1, memberLimit: 5, billing: { status: "available", canManage: false, offers: [
-        { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1" },
-        ...(url.includes("/owned-drive/") ? [{ plan: "plus", currency: "CNY", amount: "19900", taxMode: "internal" }] : []),
+        { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1", oneTime: true },
+        { plan: "plus", currency: "USD", amount: "7900", taxMode: "external", pricingModel: "plus-country-v1", oneTime: true },
       ] } });
   });
   vi.stubGlobal("fetch", fetch);
-  const routes = (path: string) => <MemoryRouter initialEntries={[path]}><Routes>
+  render(<MemoryRouter initialEntries={["/choirs/drive/settings/info"]}><Routes>
     <Route path="/choirs/:choirId/settings/info" element={<DriveManagementPage section="info" />} />
     <Route path="/choirs/:choirId/settings/subscription" element={<DriveManagementPage section="subscription" />} />
-  </Routes></MemoryRouter>;
-  const owner = render(routes("/choirs/owned-drive/settings/info"));
+  </Routes></MemoryRouter>);
   const upgrade = await screen.findByRole("link", { name: "升级" });
-  expect(screen.queryByRole("button", { name: /订阅 Go/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /购买 (Go|Plus)/ })).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalledWith("/api/pricing/market", expect.anything());
   fireEvent.click(upgrade);
-  expect(await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ })).toBeVisible();
-  expect(screen.getByRole("button", { name: /订阅 Plus.*结账时查看价格/ })).toBeVisible();
-  expect(screen.queryByText(/¥99|¥199/)).not.toBeInTheDocument();
-  expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
-  owner.unmount();
-
-  render(routes("/choirs/member-drive/settings/subscription"));
-  const go = await screen.findByRole("button", { name: /订阅 Go.*USD\s*19/ });
+  const go = await screen.findByRole("button", { name: /购买 Go 一年.*USD\s*19/ });
+  const plus = screen.getByRole("button", { name: /购买 Plus 一年.*USD\s*79/ });
   expect(go).toBeDisabled();
-  expect(screen.queryByRole("button", { name: /订阅 Plus/ })).not.toBeInTheDocument();
+  expect(plus).toBeDisabled();
+  expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/usage?billing=plus-v1", expect.anything());
+  expect(screen.queryByText(/¥99|¥399/)).not.toBeInTheDocument();
+  expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
   expect(screen.getByRole("link", { name: "服务条款" })).toHaveAttribute("href", "/terms");
   expect(screen.getByRole("link", { name: "取消与退款" })).toHaveAttribute("href", "/refunds");
   fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
   expect(go).toBeEnabled();
+  expect(plus).toBeEnabled();
 });
