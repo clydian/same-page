@@ -323,9 +323,7 @@
     "play": "Aufnahme abspielen"
   },
   "resultSheet": {
-    "estimatedRank": "Voraussichtlich Platz {place} · noch nicht gespeichert",
-    "estimatedTiedRank": "Voraussichtlich geteilter Platz {place} · noch nicht gespeichert",
-    "keptBest": "Dein bisheriges Bestresultat in dieser Auswahl bleibt bestehen.",
+    "personalBest": "Persönliche Bestleistung",
     "sungNotes": "{matched} von {total} Tönen getroffen",
     "noScorableNotes": "Keine auswertbaren Töne",
     "you": "Du",
@@ -338,8 +336,6 @@
     "manual": "Manuell anpassen",
     "done": "Anpassung beenden",
     "restore": "Ursprüngliche Ausrichtung wiederherstellen",
-    "saving": "Ergebnis wird gespeichert…",
-    "saved": "Ergebnis übermittelt. In der Rangliste zählt dein bestes Ergebnis.",
     "unconfirmed": "Das Speichern konnte nicht bestätigt werden.",
     "failed": "Das Ergebnis konnte nicht gespeichert werden."
   },

@@ -256,8 +256,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     event.preventDefault(); // Keep the current keyboard focus where the user placed it.
     capture(event.timeStamp);
   };
-  const rankStatus = take && (take.status === 'rankZero'
-    ? t(`rhythm.${take.status}`) : t(`resultSheet.${take.status}`));
+  const rankStatus = take && take.status !== 'saved' && take.status !== 'saving' ? (take.status === 'rankZero'
+    ? t(`rhythm.${take.status}`) : t(`resultSheet.${take.status}`))
+    : undefined;
   const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
   return <section className="challenge-run rhythm-run" data-phase={phase} data-adjusting={adjusting || undefined} data-replaying={playing || undefined}
     onKeyDown={event => {
@@ -337,7 +338,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
         </>}
       </>}
     </div>
-    <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={voice.id} speed={take ? speed : undefined}
+    <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={voice.id}
       attempt={take?.attempt && take.status !== 'rankZero' ? { ...take.attempt, status: take.status } : undefined}
       grade={takeScore && { score: t('sight.takeScore', { score: formatScore(takeScore.points) }),
         badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus }}

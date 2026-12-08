@@ -323,9 +323,7 @@
     "play": "Play recording"
   },
   "resultSheet": {
-    "estimatedRank": "Estimated rank {place} · not yet saved",
-    "estimatedTiedRank": "Estimated tie for rank {place} · not yet saved",
-    "keptBest": "Your best score in this filter still stands.",
+    "personalBest": "Personal best",
     "sungNotes": "{matched} / {total} notes in pitch",
     "noScorableNotes": "No scorable notes",
     "you": "You",
@@ -338,8 +336,6 @@
     "manual": "Adjust manually",
     "done": "Finish adjustment",
     "restore": "Restore initial alignment",
-    "saving": "Saving score…",
-    "saved": "Score submitted. The leaderboard keeps your best score.",
     "unconfirmed": "Couldn’t confirm the score was saved.",
     "failed": "Couldn’t save the score."
   },

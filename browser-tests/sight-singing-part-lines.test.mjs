@@ -133,7 +133,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await button('知道了').click();
   await expect(button('最佳成绩')).toBeFocused();
   await button('最佳成绩').click();
-  const board = resultSheet;
+  const board = page.getByRole('dialog', { name: '最佳成绩', exact: true });
   await expect(board.getByLabel('成绩声部')).toHaveValue('0:0:1');
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();

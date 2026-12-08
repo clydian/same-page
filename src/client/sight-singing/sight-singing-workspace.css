@@ -95,7 +95,7 @@
   padding: .42rem .85rem;
   overflow-wrap: anywhere;
 }
-.challenge-score-list:has(> li[data-own]) > li { grid-template-columns: minmax(0, 1fr) auto 44px; }
+.challenge-score-list:has(.challenge-score-menu-trigger) > li { grid-template-columns: minmax(0, 1fr) auto 44px; }
 .challenge-score-list small { display: block; margin-block-start: .2rem; color: var(--muted); }
 .challenge-ranked-person { display: flex; align-items: center; gap: .55rem; min-inline-size: 0; }
 .challenge-score-list > li[data-own] { background: color-mix(in srgb, var(--brand) 9%, var(--surface)); }

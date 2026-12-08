@@ -323,9 +323,7 @@
     "play": "녹음 재생"
   },
   "resultSheet": {
-    "estimatedRank": "예상 {place}위 · 저장 전",
-    "estimatedTiedRank": "예상 공동 {place}위 · 저장 전",
-    "keptBest": "현재 필터의 최고 기록을 갱신하지 못했습니다.",
+    "personalBest": "개인 최고 점수",
     "sungNotes": "{total}개 음 중 {matched}개 정확히 부름",
     "noScorableNotes": "채점할 수 있는 음이 없습니다",
     "you": "나",
@@ -338,8 +336,6 @@
     "manual": "수동 조정",
     "done": "조정 끝내기",
     "restore": "처음 정렬로 되돌리기",
-    "saving": "점수 저장 중…",
-    "saved": "점수를 제출했습니다. 순위표에는 최고 점수가 남습니다.",
     "unconfirmed": "점수가 저장되었는지 확인할 수 없습니다.",
     "failed": "점수를 저장하지 못했습니다."
   },

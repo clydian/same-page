@@ -323,9 +323,7 @@
     "play": "Écouter l’enregistrement"
   },
   "resultSheet": {
-    "estimatedRank": "Place estimée {place} · en attente d’enregistrement",
-    "estimatedTiedRank": "Place estimée ex æquo {place} · en attente d’enregistrement",
-    "keptBest": "Ton meilleur score pour ce filtre reste le même.",
+    "personalBest": "Record personnel",
     "sungNotes": "{matched} notes justes sur {total}",
     "noScorableNotes": "Aucune note évaluable",
     "you": "Vous",
@@ -338,8 +336,6 @@
     "manual": "Ajuster manuellement",
     "done": "Terminer le réglage",
     "restore": "Rétablir l’alignement initial",
-    "saving": "Enregistrement du résultat…",
-    "saved": "Résultat envoyé. Le classement conserve votre meilleur score.",
     "unconfirmed": "Impossible de confirmer l’enregistrement du résultat.",
     "failed": "Impossible d’enregistrer le résultat."
   },

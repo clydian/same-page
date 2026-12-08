@@ -12,19 +12,25 @@ import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
 import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, takeScore } from './pitch-feedback';
 import { createLivePitch } from './live-pitch';
-import { estimatePracticeRank } from './practice-ranking';
+import { nearbyPracticeRanks } from './practice-ranking';
 import { octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { calibrationTimes, calibrationTone, estimateRecordingLatency, recordingOffsetFrames } from './recording-latency';
 import { keyPitchClasses, staffPitchY } from './staff-pitch';
 import { groupSingingParts, reviewSingingPart, selectSingingPart } from './singing-part';
 import { alignSingingTake } from './take-alignment';
 
-it('estimates a shared rank using one best per member and keeps equal personal bests', () => {
-  const board = [{ score: 95, own: false }, { score: 90, own: false }, { score: 80, own: true }];
-  expect(estimatePracticeRank([], 85)).toEqual({ kind: 'estimate', place: 1, tied: false });
-  expect(estimatePracticeRank(board, 90)).toEqual({ kind: 'estimate', place: 2, tied: true });
-  expect(estimatePracticeRank(board, 80)).toEqual({ kind: 'kept' });
-  expect(estimatePracticeRank(board, 75)).toEqual({ kind: 'kept' });
+it('shows two neighbors on either side of a new best and keeps equal or higher personal bests', () => {
+  const saved = { id: 'saved', score: 80, own: true };
+  const board = [...[99, 98, 95, 90, 85].map(score => ({ id: String(score), score, own: false })), saved,
+    ...[75, 70].map(score => ({ id: String(score), score, own: false }))];
+  const attempt = { id: 'current', score: 90, own: true };
+  expect(nearbyPracticeRanks([], attempt)).toEqual([{ row: attempt, place: 1, tied: false }]);
+  expect(nearbyPracticeRanks(board, attempt).map(({ row, place, tied }) => [row.id, place, tied])).toEqual([
+    ['95', 3, false], ['90', 4, true], ['current', 4, true], ['85', 6, false], ['75', 7, false],
+  ]);
+  for (const score of [80, 75]) {
+    expect(nearbyPracticeRanks(board, { ...attempt, score }).find(({ row }) => row.own)?.row).toBe(saved);
+  }
 });
 
 const bytes = (text: string) => new TextEncoder().encode(text);

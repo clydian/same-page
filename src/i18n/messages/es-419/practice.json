@@ -323,9 +323,7 @@
     "play": "Reproducir grabación"
   },
   "resultSheet": {
-    "estimatedRank": "Puesto estimado {place} · pendiente de guardar",
-    "estimatedTiedRank": "Empate estimado en el puesto {place} · pendiente de guardar",
-    "keptBest": "Se mantiene tu mejor calificación para este filtro.",
+    "personalBest": "Mejor puntaje personal",
     "sungNotes": "{matched} / {total} notas afinadas",
     "noScorableNotes": "No hay notas que se puedan evaluar",
     "you": "Tú",
@@ -338,8 +336,6 @@
     "manual": "Ajustar manualmente",
     "done": "Terminar el ajuste",
     "restore": "Restaurar la alineación inicial",
-    "saving": "Guardando el resultado…",
-    "saved": "Resultado enviado. La clasificación conserva tu mejor puntaje.",
     "unconfirmed": "No se pudo confirmar que el resultado se guardó.",
     "failed": "No se pudo guardar el resultado."
   },

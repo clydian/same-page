@@ -2,6 +2,7 @@ import { ArrowLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
+import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { useExitLayer } from '../navigation/navigation-context';
 import { Dialog } from '../navigation/overlays';
 import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
@@ -10,22 +11,22 @@ import { PracticeReviewPlay } from './practice-review-play';
 import './practice-result.css';
 
 export type PracticeBoardAttempt = {
-  voiceId: string; voiceName: string; version: number; speed: number; score: number;
+  id: string; voiceId: string; voiceName: string; version: number; speed: SightSingingResultSubmission['speed']; score: number;
   status: 'preview' | 'saving' | PracticeResultSaveStatus;
 };
 
 export type PracticeBoard = {
   open: boolean; close: () => void; title: string;
   target: RefObject<HTMLButtonElement | null>;
-  render: (voiceId: string, speed?: number, attempt?: PracticeBoardAttempt) => ReactNode;
+  render: (voiceId: string, completion: boolean, attempt?: PracticeBoardAttempt) => ReactNode;
 };
 
 type PracticeGrade = { score: string; badges: ReactNode; detail?: string; status?: string };
 
-export function PracticeResultSheet({ open, returning, grade, board, voiceId, speed, attempt, delay,
+export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
   onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
-  board?: PracticeBoard; voiceId: string; speed?: number; attempt?: PracticeBoardAttempt;
+  board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number; onAdjust: () => void };
   onDismiss: () => void; onAcknowledge: () => void;
 }) {
@@ -34,6 +35,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, sp
   const flight = useRef<Animation>(null);
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
+  const showBoard = board && (!open || attempt);
   const automatic = delay?.mode === 'auto';
   const autoShift = delay?.autoShift;
   const offset = autoShift === undefined ? t('resultSheet.autoNotApplied')
@@ -53,13 +55,23 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, sp
     if (!from.width || !to.width) { dismiss(true); return; }
     const x = to.left + to.width / 2 - from.left - from.width / 2;
     const y = to.top + to.height / 2 - from.top - from.height / 2;
-    const options = { duration: 230, easing: 'cubic-bezier(.35, .08, .45, 1)', fill: 'forwards' } as const;
+    const landing = `translate(${x}px, ${y}px) scale(.095)`;
     flight.current = card.animate([
-      { transform: 'none', opacity: 1 },
-      { transform: `translate(${x}px, ${y}px) scale(.10)`, opacity: .12 },
-    ], options);
-    overlay.current?.animate([{ backgroundColor: 'rgb(0 30 35 / 42%)' }, { backgroundColor: 'transparent', backdropFilter: 'blur(0px)' }], options);
-    flight.current.onfinish = () => dismiss(true);
+      { transform: 'none', opacity: 1, easing: 'cubic-bezier(.3, .6, .45, 1)' },
+      { transform: landing, opacity: .9, offset: .72 },
+      { transform: landing, opacity: .9, offset: .93 },
+      { transform: landing, opacity: 0 },
+    ], { duration: 350, fill: 'forwards' });
+    overlay.current?.animate([{ backgroundColor: 'rgb(0 30 35 / 42%)' }, { backgroundColor: 'transparent', backdropFilter: 'blur(0px)' }],
+      { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    flight.current.onfinish = () => {
+      dismiss(true);
+      target.animate([
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.14)', offset: .3 },
+        { transform: 'scale(1)' },
+      ], { duration: 190, easing: 'ease-out' });
+    };
   };
   useEffect(() => () => { flight.current?.cancel(); }, []);
   useEffect(() => {
@@ -77,10 +89,10 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, sp
     <Modal ref={modal} className="app-modal practice-result-modal">
       <Dialog className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
-          <Heading slot="title">{t(grade ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
+          <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
           <Button className="icon-button" aria-label={t('close')} onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
         </div>
-        {grade && <div className="practice-result-summary">
+        {open && grade && <div className="practice-result-summary">
           <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
           {grade.detail && <p className="practice-result-detail">{grade.detail}</p>}
           {grade.status && <p className="practice-result-status" role="status">{grade.status}</p>}
@@ -96,12 +108,12 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, sp
               {t('resultSheet.manual')}
             </Button>}
         </div>}
-        {board && <section className="practice-result-ranking" aria-label={t('sight.bestResults')}>
+        {showBoard && <section className="practice-result-ranking" aria-label={t('sight.bestResults')}>
           <div className="practice-result-ranking-heading">
-            {grade && <h3>{t('sight.bestResults')}</h3>}
-            <p>{board.title}</p>
+            {open && <h3>{t('sight.bestResults')}</h3>}
+            <p>{open && attempt ? `${attempt.voiceName} · ${t('sight.allSpeeds')}` : board.title}</p>
           </div>
-          {board.render(voiceId, speed, attempt)}
+          {board.render(voiceId, open, attempt)}
         </section>}
         <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} onPress={acknowledge}>
           {t('resultSheet.dismiss')}

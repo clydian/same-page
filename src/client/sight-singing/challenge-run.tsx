@@ -549,13 +549,12 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     </section>}
 
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
-      speed={take ? speed : undefined} attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
+      attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
       grade={take && {
         score: take.review.score.percent === null ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
         badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
         detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
           : t('resultSheet.noScorableNotes'),
-        status: rankStatus === 'saving' ? t('resultSheet.saving') : undefined,
       }}
       delay={take && result.sheet ? { mode: mix.delayMode, onMode: onDelayMode,
         autoShift: take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined,

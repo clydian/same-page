@@ -323,9 +323,7 @@
     "play": "回放录音"
   },
   "resultSheet": {
-    "estimatedRank": "预计第 {place} 名 · 待保存",
-    "estimatedTiedRank": "预计并列第 {place} 名 · 待保存",
-    "keptBest": "本次未刷新当前筛选下的个人最佳。",
+    "personalBest": "个人最佳",
     "sungNotes": "唱准 {matched} / {total} 个音",
     "noScorableNotes": "本次没有可判分的音",
     "you": "你",
@@ -338,8 +336,6 @@
     "manual": "手动调整",
     "done": "结束调整",
     "restore": "恢复初始对齐",
-    "saving": "正在保存成绩…",
-    "saved": "成绩已提交，排行保留最佳成绩。",
     "unconfirmed": "暂无法确认成绩已保存。",
     "failed": "成绩保存失败。"
   },

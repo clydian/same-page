@@ -7,11 +7,13 @@ export function rankScores<T extends { score: number }>(rows: T[]) {
   });
 }
 
-export function estimatePracticeRank(rows: { score: number; own: boolean }[], score: number) {
-  // The board shows one best per member in this filter. A tie with the
-  // member's own best leaves that saved entry in place.
-  if (rows.some(row => row.own && row.score >= score)) return { kind: 'kept' } as const;
-  const others = rows.filter(row => !row.own);
-  return { kind: 'estimate', place: 1 + others.filter(row => row.score > score).length,
-    tied: others.some(row => row.score === score) } as const;
+export function nearbyPracticeRanks<T extends { score: number; own: boolean }>(rows: T[], attempt?: T) {
+  const own = rows.find(row => row.own);
+  // Keep the saved personal best on ties. A new best follows existing scores
+  // of equal value, matching the server's achievement order.
+  const projected = attempt && (!own || attempt.score > own.score)
+    ? [...rows.filter(row => !row.own), attempt].sort((a, b) => b.score - a.score) : rows;
+  const ranked = rankScores(projected);
+  const index = ranked.findIndex(({ row }) => row.own);
+  return index === -1 ? [] : ranked.slice(Math.max(0, index - 2), index + 3);
 }
