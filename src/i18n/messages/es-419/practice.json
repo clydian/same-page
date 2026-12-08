@@ -559,7 +559,7 @@
       "done": "Listo",
       "help": "Aumenta la compensación si tu voz suena tarde o redúcela si suena antes de tiempo. Durante la prueba, guarda silencio y verifica que el micrófono capte los tonos.",
       "autoAlign": "Alinear automáticamente después de cada toma",
-      "autoHelp": "La puntuación de afinación compara un conjunto limitado de desfases y suele encontrar uno adecuado. Si confirmas un ajuste manual, la próxima toma partirá de tu valor.",
+      "autoHelp": "La puntuación de afinación compara un conjunto limitado de desfases y suele encontrar uno adecuado. Los ajustes automáticos y manuales de la revisión se aplican solo a la toma actual.",
       "shiftHelp": "Aumenta el valor para retrasar la voz o redúcelo para adelantarla. Durante la medición, guarda silencio para que el micrófono capte los tonos de prueba.",
       "value": "{ms} ms",
       "zero": "Sin desfase · 0 ms",

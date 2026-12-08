@@ -30,7 +30,7 @@ import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
-import { ChallengeRun, type ChallengeResult } from './challenge-run';
+import { ChallengeRun } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import type { RhythmReviewMix } from '../rhythm-practice/replay';
@@ -38,6 +38,7 @@ import { PracticeVolume } from '../playback/practice-setting';
 import { RhythmLatencySetting } from '../rhythm-practice/latency-setting';
 import { useRhythmLatency } from '../rhythm-practice/latency';
 import type { PracticeBoard, PracticeBoardAttempt } from '../playback/practice-result';
+import type { PracticeResultHandle } from '../playback/use-practice-result';
 import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
@@ -659,7 +660,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const [measuring, setMeasuring] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
   const deleteLifetime = useRef<AbortController | null>(null);
-  const currentResult = useRef<ChallengeResult>(null);
+  const currentResult = useRef<PracticeResultHandle>(null);
   // An edit can finish after the render that started it has lost cloud access.
   const cloudAvailable = useRef(false);
   useLayoutEffect(() => {
@@ -1002,9 +1003,9 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         title: t('sight.deleteQuestion'), message: t('sight.deleteQuestionConfirm', { title: saved.title }),
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
-      {!editing && loaded.document && selectedRhythm && <RhythmRun
+      {!editing && loaded.document && selectedRhythm && <RhythmRun ref={currentResult}
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={setVoiceChoice} visitLabel={visitLabel} mix={rhythmMix}
-        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} onDelayMode={rhythmLatency.setMode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
+        delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}
       {!editing && loaded.document && selected && <ChallengeRun ref={currentResult} document={loaded.document} selected={selected} parts={parts}
@@ -1012,8 +1013,6 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]}
         onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}
         board={board}
-        onLatency={latency => audioMix[1](current => current.latency === latency ? current : { ...current, latency })}
-        onDelayMode={delayMode => audioMix[1](current => ({ ...current, delayMode }))}
         measuring={measuring} onMeasure={setMeasuring} />}
     </main>
   </div>;

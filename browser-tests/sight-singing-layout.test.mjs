@@ -301,7 +301,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(run).toHaveAttribute('data-replaying', 'true');
   await expect(slider).toBeDisabled();
   await expect(done).toBeVisible();
-  await page.getByRole('button', { name: '停止回听', exact: true }).click();
+  await page.getByRole('button', { name: '暂停', exact: true }).click();
   await page.evaluate(() => history.back());
   await expect(align).toBeFocused();
   await expect(rating).toHaveText(initialRating);
@@ -386,7 +386,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(trophy).toBeVisible();
   await listen.click();
   await expect(align).toHaveCount(0);
-  const stop = actions.getByRole('button', { name: '停止回听', exact: true });
+  const stop = actions.getByRole('button', { name: '暂停', exact: true });
   await expect(actions.getByRole('button')).toHaveCount(1);
   await expect(stop).toBeVisible();
   await expect(mixer).toBeVisible();

@@ -57,7 +57,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
         this.capturePort = port1;
         const { chunkFrames, durationFrames, recordFrom } = options.processorOptions;
         let phase = 0, offset = 0;
-        window.sendTakeThrough = (until, done = false, lag = 0) => {
+        window.sendTakeThrough = (until, done = false, lag = 0, silent = false) => {
           const limit = done ? durationFrames - recordFrom : Math.round(until * audio.sampleRate - recordFrom);
           while (offset < limit) {
             const samples = Float32Array.from({ length: Math.min(chunkFrames, limit - offset) }, (_, index) => {
@@ -65,7 +65,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
               const midi = time < .25 ? 64 : time < .5 ? 66 : time < .75 ? 67 : time < 1 ? 64
                 : time < 2.5 ? 64 : time < 3 ? 66 : time < 3.5 ? 67 : 69;
               phase += 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / audio.sampleRate;
-              return time < 0 ? 0 : .18 * (Math.sin(phase) + .4 * Math.sin(2 * phase + .4));
+              return silent || time < 0 ? 0 : .18 * (Math.sin(phase) + .4 * Math.sin(2 * phase + .4));
             });
             offset += samples.length;
             port2.postMessage({ samples, done: done && offset >= limit }, [samples.buffer]);
@@ -154,7 +154,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
   assert.ok(await audio.evaluate(player => player.paused && player.currentTime === 0));
   await expect(retry).toHaveCount(0);
-  await expect(run.getByRole('button', { name: '停止回听' })).toBeVisible();
+  await expect(run.getByRole('button', { name: '暂停' })).toBeVisible();
   await expect(mixer).toBeVisible();
   await expect(adjust).toHaveCount(0);
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
@@ -181,7 +181,20 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await listen.click();
   await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
   assert.ok(await audio.evaluate(player => player.currentTime < 1));
-  await run.getByRole('button', { name: '停止回听', exact: true }).click();
+  const pause = run.getByRole('button', { name: '暂停', exact: true });
+  const currentMeasure = graph.locator('.challenge-measure-axis [aria-current]');
+  await selectedNote(1, 2).press('Enter');
+  await expect(currentMeasure).toHaveText('2');
+  await expect.poll(() => audio.evaluate(player => !player.paused && player.currentTime >= 2)).toBe(true);
+  assert.equal(await page.evaluate(() => window.measureClips.length), 2);
+  await pause.click();
+  await listen.click();
+  await expect(currentMeasure).toHaveText('1');
+  await expect.poll(() => audio.evaluate(player => !player.paused && player.currentTime < 1)).toBe(true);
+  await selectedNote(0, 0).press('Enter');
+  // The tap in full replay leaves the native player running across the barline.
+  await expect(currentMeasure).toHaveText('2');
+  await expect.poll(() => audio.evaluate(player => player.ended)).toBe(true);
   await expect(listen).toBeVisible();
   await expect(retry).toBeVisible();
 
@@ -227,23 +240,24 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(grade).toHaveText(/88\.89/);
   const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
   const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
-  await expect.poll(savedDelay).toBeGreaterThan(100);
-  const learned = await savedDelay();
+  const offset = results.locator('.practice-result-offset');
+  await expect(offset).toHaveText(/提前 \d+ 毫秒/);
+  const learned = Number((await offset.textContent()).match(/\d+/)[0]);
   assert.ok(learned > 100 && learned <= 250, `expected compensation for the delayed voice, got ${learned}`);
-  await expect(results.locator('.practice-result-offset')).toHaveText(`提前 ${learned} 毫秒`);
+  assert.equal(await savedDelay(), 0);
 
   await auto.click();
   await adjust.click();
   const slider = run.getByRole('slider', { name: '人声对齐' });
   await slider.fill('-400');
   await run.getByRole('button', { name: '取消', exact: true }).click();
-  assert.equal(await savedDelay(), learned);
+  assert.equal(await savedDelay(), 0);
   await expect(adjust).toBeFocused();
   await auto.click();
   await dismiss.click();
   await retry.click();
   const after = await liveOffset('live-next-delayed-take.png');
-  assert.ok(Math.abs(after - before - learned) < 15, `live trace shifted ${after - before} ms, expected ${learned} ms`);
+  assert.ok(Math.abs(after - before) < 15, `live trace shifted ${after - before} ms`);
   await finishCapture();
   await expect(grade).toHaveText(/88\.89/);
 
@@ -252,13 +266,25 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await slider.fill('-400');
   await run.getByRole('button', { name: '结束调整', exact: true }).click();
   await expect(adjust).toBeFocused();
-  await expect.poll(savedDelay).toBe(400);
+  await expect(grade).not.toHaveText(/88\.89/);
+  await expect(results.locator('.practice-result-detail')).not.toHaveText('唱准 8 / 9 个音');
+  assert.equal(await savedDelay(), 0);
+  const score = Number.parseFloat(await grade.textContent());
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/results'));
   await auto.click();
-  await expect(results.locator('.practice-result-offset')).toHaveText('本次未应用');
-  await auto.click();
+  await expect(offset).toHaveText('本次未应用');
   await dismiss.click();
+  assert.equal((await submitted).postDataJSON().score, score);
   await retry.click();
   const manual = await liveOffset('live-manual-next-take.png');
-  assert.ok(Math.abs(manual - before - 400) < 15, `live trace shifted ${manual - before} ms, expected manual compensation of 400 ms`);
+  assert.ok(Math.abs(manual - before) < 15, `live trace shifted ${manual - before} ms`);
   await run.getByRole('button', { name: '停止', exact: true }).click();
+
+  await startCapture();
+  await page.evaluate(() => window.sendTakeThrough(0, true, 0, true));
+  await expect(offset).toHaveText('本次未应用');
+  await expect(results.locator('.practice-result-detail')).toHaveText('本次没有可判分的音');
+  await expect(results.locator('.practice-result-ranking')).toHaveCount(0);
+  await dismiss.click();
+  await expect(run.locator('.challenge-staff-trace-curve')).toHaveCount(0);
 });

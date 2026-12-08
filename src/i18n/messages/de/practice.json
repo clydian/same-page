@@ -559,7 +559,7 @@
       "done": "Fertig",
       "help": "Erhöhe den Ausgleich, wenn deine Stimme zu spät klingt. Verringere ihn, wenn sie zu früh klingt. Bleib beim Test leise, damit das Mikrofon die Testtöne hört.",
       "autoAlign": "Nach jeder Aufnahme automatisch ausrichten",
-      "autoHelp": "Die Intonationsbewertung vergleicht eine begrenzte Auswahl an Versatzwerten und findet meist einen passenden Wert. Wenn du eine manuelle Anpassung bestätigst, beginnt die nächste Aufnahme mit deinem Wert.",
+      "autoHelp": "Die Intonationsbewertung vergleicht eine begrenzte Auswahl an Versatzwerten und findet meist einen passenden Wert. Die automatische und manuelle Anpassung in der Auswertung gilt nur für die aktuelle Aufnahme.",
       "shiftHelp": "Ein höherer Wert verschiebt die Stimme nach hinten, ein niedrigerer nach vorn. Bleib während der Messung leise, damit das Mikrofon die Testtöne erfassen kann.",
       "value": "{ms} ms",
       "zero": "Kein Versatz · 0 ms",

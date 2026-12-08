@@ -140,8 +140,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
-  reviewing: boolean; playing: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
+export function PracticeReviewActions({ reviewing, playing, pause, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  reviewing: boolean; playing: boolean; pause?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
   const t = useMessages('practice');
@@ -154,7 +154,7 @@ export function PracticeReviewActions({ reviewing, playing, disabled, preparing,
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
   return <div className="practice-review-actions">
-    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+    <PracticeReviewPlay ref={replay} playing={playing} pause={pause} secondary={!!onDone && !playing}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
       : !playing && <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>

@@ -559,7 +559,7 @@
       "done": "Terminé",
       "help": "Augmentez la compensation si votre voix est en retard, ou réduisez-la si elle est en avance. Durant le test, restez silencieux et vérifiez que le micro capte les sons.",
       "autoAlign": "Aligner automatiquement après chaque prise",
-      "autoHelp": "Le score de justesse compare un nombre limité de décalages et trouve généralement une compensation adaptée. Si vous confirmez un réglage manuel, la prise suivante démarre avec votre valeur.",
+      "autoHelp": "Le score de justesse compare un nombre limité de décalages et trouve généralement une compensation adaptée. Les réglages automatiques et manuels dans le bilan s’appliquent uniquement à la prise en cours.",
       "shiftHelp": "Augmentez la valeur pour retarder la voix ou réduisez-la pour l’avancer. Restez en silence durant la mesure pour que le microphone capte les sons de test.",
       "value": "{ms} ms",
       "zero": "Sans décalage · 0 ms",

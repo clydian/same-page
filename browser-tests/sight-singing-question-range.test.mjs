@@ -256,6 +256,8 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await page.getByRole('button', { name: '知道了', exact: true }).click();
   await page.getByRole('button', { name: '回听', exact: true }).click();
   await expect(cursor).toBeVisible();
+  const replayStart = await audio.evaluate(element => element.currentTime);
+  assert.ok(replayStart >= .75 && replayStart < 1.5, `starts at the first scored beat, got ${replayStart}`);
   await audio.evaluate(element => { element.currentTime = element.duration - .02; });
   await expect.poll(() => audio.evaluate(element => element.ended)).toBe(true);
   // Review can reflow to a wider score. Compare the cursor and the excluded
