@@ -64,7 +64,7 @@ it("offers the last local user's saved score after a cold-start network failure"
   // and directory hydration; allow that bounded cold-start sequence to settle.
   expect(await findSavedScoreLink(4000)).toHaveAttribute("href", "/choirs/drive/scores/score");
   await screen.findByText(/暂时无法连接/);
-  expect(screen.queryByRole("heading", { name: "产品介绍" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "同一份谱，一起排练" })).not.toBeInTheDocument();
 });
 
 it.each(["valid", "corrupt"] as const)("keeps the directory entry unopenable until %s bytes finish verification", async kind => {
@@ -144,7 +144,7 @@ it.each([503, 401, 200])("keeps local files when cold-start authentication retur
   open();
   await findSavedScoreLink();
   await screen.findByText(status === 503 ? /暂时无法连接/ : /重新登录后同步/);
-  expect(screen.queryByRole("heading", { name: "产品介绍" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "同一份谱，一起排练" })).not.toBeInTheDocument();
 });
 
 it("rechecks the same user on reconnect and keeps the drive route", async () => {

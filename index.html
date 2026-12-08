@@ -23,7 +23,7 @@
           const owner = search.get("experience") === "1" ? user.replace(/^user:/, "experience:") : user;
           value = JSON.parse(localStorage.getItem("same-page:appearance:" + owner) || "null") || {};
         } catch { /* Browser storage is optional. */ }
-        const dark = value.interfaceTheme === "dark" || value.interfaceTheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches;
+        const dark = value.interfaceTheme === "dark" || value.interfaceTheme === "system" && matchMedia("(prefers-color-scheme: dark)").matches;
         const selected = dark ? value.darkPaper : value.lightPaper;
         document.documentElement.dataset.uiTheme = dark ? "dark" : "light";
         document.documentElement.dataset.paperTheme = ["original", "soft", "inverted"].includes(selected) ? selected : dark ? "soft" : "original";
