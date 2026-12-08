@@ -3,7 +3,7 @@ import { installReadingPreferenceLocks } from "../../test/reading-preference-loc
 import { MemoryRouter } from "react-router-dom";
 import { useAnnotationEditor } from "../annotations/use-annotation-editor";
 import { useLiveQuery } from "dexie-react-hooks";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { cacheAnnotationLayers, readAnnotationLayers, readScoreAnnotationState, saveAnnotationDraft } from "../annotations/annotation-state";
@@ -63,10 +63,17 @@ beforeEach(async () => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-async function selectTool(menu: string, action: string) {
-  const tools = await screen.findByRole("button", { name: menu });
-  if (tools.getAttribute("aria-expanded") !== "true") fireEvent.click(tools);
-  fireEvent.click(await screen.findByRole("button", { name: action }));
+async function selectLayerAction(name: string, action: string) {
+  const trigger = await screen.findByRole("button", { name: `${name}的操作` });
+  act(() => trigger.focus());
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name });
+  fireEvent.click(within(dialog).getByRole("button", { name: action }));
+}
+
+async function openDeletedLayers() {
+  fireEvent.click(await screen.findByRole("button", { name: "已删除个人层" }));
+  return screen.findByRole("dialog", { name: "已删除个人层" });
 }
 
 it("shares just the current score with a clear audience and supports cancellation", async () => {
@@ -101,7 +108,7 @@ it("creates another private layer, caches both editing targets, and protects uns
   render(<Reader />);
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
   expect(screen.queryByRole("textbox", { name: "新个人层名称" })).not.toBeInTheDocument();
-  await selectTool("个人层工具", "新建个人层");
+  fireEvent.click(await screen.findByRole("button", { name: "新建个人层" }));
   const name = await screen.findByRole("textbox", { name: "新个人层名称" });
   fireEvent.change(name, { target: { value: "演出提示" } });
   fireEvent.click(screen.getByRole("button", { name: "新建个人层" }));
@@ -114,7 +121,7 @@ it("creates another private layer, caches both editing targets, and protects uns
   fireEvent.click(screen.getByRole("button", { name: "关闭写入目标" }));
   await saveAnnotationDraft(workspace, { id: crypto.randomUUID(), layerId: newLayer.id, payload: { kind: "text", pageNumber: 1, x: .2, y: .3, fontScale: .024, text: "尚未同步" } });
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
-  await selectTool("演出提示的工具", "删除 演出提示");
+  await selectLayerAction("演出提示", "删除 演出提示");
   fireEvent.click(within(await screen.findByRole("dialog", { name: "确认删除此层" })).getByRole("button", { name: "确认删除" }));
   await screen.findByText(/此层有未同步内容或冲突/);
   expect(requests.filter(request => request.url.endsWith(`/personal-layers/${newLayer.id}`))).toHaveLength(0);
@@ -129,7 +136,7 @@ it("closes a confirmed creation even when refreshing fails and retries only the 
   }));
   render(<Reader />);
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
-  await selectTool("个人层工具", "新建个人层");
+  fireEvent.click(await screen.findByRole("button", { name: "新建个人层" }));
   fireEvent.change(screen.getByRole("textbox", { name: "新个人层名称" }), { target: { value: "排练记录" } });
   fireEvent.click(screen.getByRole("button", { name: "新建个人层" }));
   await screen.findByRole("button", { name: "重试" });
@@ -157,18 +164,20 @@ it("keeps other deleted layers available after restoring one and after unrelated
   }));
   render(<Reader />);
   fireEvent.click(await screen.findByRole("tab", { name: "个人层" }));
-  await selectTool("个人层工具", "已删除个人层");
-  fireEvent.click(await screen.findByRole("button", { name: "恢复 旧排练" }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "恢复 旧排练" })).not.toBeInTheDocument());
-  expect(screen.getByRole("button", { name: "恢复 旧演出" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("tab", { name: "共享层" }));
-  fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
-  fireEvent.click(screen.getByRole("switch", { name: "分享 我的笔记" }));
-  await waitFor(() => expect(screen.getByRole("tab", { name: "个人层" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "恢复 旧演出" })).toBeEnabled());
-  expect(screen.queryByText("没有可恢复的个人层。")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "恢复 旧演出" }));
+  const deleted = await openDeletedLayers();
+  fireEvent.click(await within(deleted).findByRole("button", { name: "恢复 旧排练" }));
+  await waitFor(() => expect(within(deleted).queryByRole("button", { name: "恢复 旧排练" })).not.toBeInTheDocument());
+  await waitFor(() => expect(within(deleted).getByRole("button", { name: "恢复 旧演出" })).toBeEnabled());
+  fireEvent.click(within(deleted).getByRole("button", { name: "关闭" }));
+  const sharing = screen.getByRole("switch", { name: "分享 我的笔记" });
+  fireEvent.click(sharing);
+  await waitFor(() => expect(sharing).toBeEnabled());
+  expect(sharing).toBeChecked();
+  const reopened = await openDeletedLayers();
+  const restore = await within(reopened).findByRole("button", { name: "恢复 旧演出" });
+  await waitFor(() => expect(restore).toBeEnabled());
+  expect(within(reopened).queryByText("没有可恢复的个人层。")).not.toBeInTheDocument();
+  fireEvent.click(restore);
   await screen.findByText("没有可恢复的个人层。");
 });
 
@@ -202,7 +211,7 @@ it("can reopen the single-layer delete confirmation after cancelling without cha
   render(<Reader />);
   fireEvent.click(await screen.findByRole("tab", { name: "个人层" }));
   const openDelete = async () => {
-    await selectTool("我的笔记的工具", "删除 我的笔记");
+    await selectLayerAction("我的笔记", "删除 我的笔记");
     return screen.findByRole("dialog", { name: "确认删除此层" });
   };
   const first = await openDelete();
@@ -271,16 +280,17 @@ it("keeps a deleted target's refresh failure reachable and retries without delet
   }));
   render(<Reader />);
   fireEvent.click(await screen.findByRole("tab", { name: "个人层" }));
-  await selectTool("个人层工具", "已删除个人层");
-  const manager = await screen.findByRole("region", { name: "已删除个人层" });
-  await waitFor(() => expect(screen.getByRole("button", { name: "我的笔记的工具" })).toBeEnabled());
-  await selectTool("我的笔记的工具", "删除 我的笔记");
+  const manager = await openDeletedLayers();
+  await within(manager).findByText("没有可恢复的个人层。");
+  fireEvent.click(within(manager).getByRole("button", { name: "关闭" }));
+  await selectLayerAction("我的笔记", "删除 我的笔记");
   fireEvent.click(within(await screen.findByRole("dialog", { name: "确认删除此层" })).getByRole("button", { name: "确认删除" }));
   await screen.findByText("修改已保存，内容刷新失败。请重试刷新。");
-  expect(screen.getByRole("button", { name: "个人层工具" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "已删除个人层" })).toBeDisabled();
   expect(screen.getByRole("tab", { name: "共享层" })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "重试" }));
-  await within(manager).findByRole("button", { name: "恢复 我的笔记" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "已删除个人层" })).toBeEnabled());
+  await within(await openDeletedLayers()).findByRole("button", { name: "恢复 我的笔记" });
   expect(deletes).toBe(1);
 });
 
@@ -296,7 +306,7 @@ it("preserves configured shared order through the local database and reading pan
   expect(within(screen.getByRole("region", { name: "笔记图层" })).getAllByRole("checkbox").map(input => input.getAttribute("aria-label"))).toEqual(["显示 First", "显示 Second"]);
 });
 
-it("renames the chosen personal layer and returns focus to that row's tools", async () => {
+it("renames the chosen personal layer and returns focus to that row's actions", async () => {
   const originalFetch = fetch;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "PUT" && String(input).endsWith(`/personal-layers/${own.id}`)) {
@@ -307,18 +317,16 @@ it("renames the chosen personal layer and returns focus to that row's tools", as
   }));
   render(<Reader />);
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
-  const tools = await screen.findByRole("button", { name: "我的笔记的工具" });
+  const tools = await screen.findByRole("button", { name: "我的笔记的操作" });
   const card = tools.closest("article")!;
-  await selectTool("我的笔记的工具", "重命名 我的笔记");
-  const input = within(card).getByRole("textbox", { name: "我的笔记的名称" });
+  await selectLayerAction("我的笔记", "重命名 我的笔记");
+  const dialog = await screen.findByRole("dialog", { name: "重命名 我的笔记" });
+  const input = within(dialog).getByRole("textbox", { name: "我的笔记的名称" });
   expect(input).toHaveFocus();
   fireEvent.change(input, { target: { value: "排练标记" } });
-  const focusAfterClose = waitFor(() => {
-    expect(input).not.toBeInTheDocument();
-    return document.activeElement;
-  });
-  fireEvent.click(within(card).getByRole("button", { name: "保存名称" }));
-  expect(await focusAfterClose).toBe(await within(card).findByRole("button", { name: "排练标记的工具" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "保存名称" }));
+  const renamed = await within(card).findByRole("button", { name: "排练标记的操作" });
+  await waitFor(() => expect(renamed).toHaveFocus());
   expect(requests[0].body).toEqual({ name: "排练标记", expectedRevision: 0 });
   expect(within(card).getByRole("checkbox", { name: "显示 排练标记" })).toBeChecked();
 });
@@ -328,12 +336,14 @@ it("groups layers by ownership and keeps only frequent personal layer controls v
   expect(screen.getByRole("tab", { name: "共享层" })).toHaveAttribute("aria-selected", "true");
   fireEvent.click(screen.getByRole("tab", { name: "成员分享" }));
   expect(await screen.findByRole("checkbox", { name: "显示 声部长的笔记" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "声部长的笔记的工具" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "声部长的笔记的操作" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: "个人层" }));
   expect(screen.getByRole("checkbox", { name: "显示 我的笔记" })).toBeChecked();
   expect(screen.getByRole("switch", { name: "分享 我的笔记" })).toBeInTheDocument();
   expect(screen.queryByRole("checkbox", { name: "显示 声部长的笔记" })).not.toBeInTheDocument();
-  expect(screen.queryAllByRole("button", { name: /重命名|新建个人层|删除/ })).toHaveLength(0);
+  expect(screen.queryAllByRole("button", { name: /^(重命名|删除) / })).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "新建个人层" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "已删除个人层" })).toBeEnabled();
   expect(requests).toEqual([]);
 });
 
@@ -349,7 +359,7 @@ it("checks new Local Drafts again before retrying an unconfirmed deletion", asyn
   }));
   render(<Reader />);
   fireEvent.click(await screen.findByRole("tab", { name: "个人层" }));
-  await selectTool("我的笔记的工具", "删除 我的笔记");
+  await selectLayerAction("我的笔记", "删除 我的笔记");
   const dialog = await screen.findByRole("dialog", { name: "确认删除此层" });
   fireEvent.click(within(dialog).getByRole("button", { name: "确认删除" }));
   await within(dialog).findByRole("button", { name: "重试" });

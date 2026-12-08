@@ -1,11 +1,12 @@
-import { Ellipsis } from "lucide-react";
+import { Plus, RotateCcw, X } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Button, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
+import { Button, DialogTrigger, Heading, Modal, ModalOverlay, Tab, TabList, TabPanel, Tabs } from "react-aria-components";
 import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
 import { GUEST_NOTE_LAYER_ID, isLocalExperience } from "../annotations/guest-notes";
 import { loginHref } from "../auth/login-return";
+import { Dialog } from "../navigation/overlays";
 import type { LocalWorkspace } from "../platform/local-workspace";
 import { PersonalLayerCard } from "./personal-layer-card";
 import { groupReaderLayers } from "./reader-layer-groups";
@@ -30,16 +31,11 @@ export function ReaderLayerPanel(props: ReaderLayerPanelProps) {
 function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, page, initialTab = "shared" }: ReaderLayerPanelProps) {
   const t = useMessages("reader");
   const visibilityPrefix = useId();
-  const actionsId = useId();
-  const personalTools = useRef<HTMLButtonElement>(null);
   const newNameInput = useRef<HTMLInputElement>(null);
-  const deletedSection = useRef<HTMLElement>(null);
-  const restoreToolsFocus = useRef(false);
   const personal = usePersonalLayerManagement(workspace, signedIn);
   const { creating, pending, blocked, deleted, deletedLoaded, feedback } = personal;
   const localExperience = isLocalExperience(workspace);
   const canManage = signedIn && !localExperience;
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [managingDeleted, setManagingDeleted] = useState(false);
   const [newName, setNewName] = useState("");
   const preferences = useScoreReadingPreferences(workspace, signedIn, storedLayers);
@@ -51,17 +47,6 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
   useLayoutEffect(() => {
     if (creating) newNameInput.current?.focus();
   }, [creating]);
-
-  useLayoutEffect(() => {
-    if (managingDeleted) deletedSection.current?.focus();
-  }, [managingDeleted]);
-
-  useLayoutEffect(() => {
-    if (!managingDeleted && !blocked && restoreToolsFocus.current) {
-      restoreToolsFocus.current = false;
-      personalTools.current?.focus({ preventScroll: true });
-    }
-  }, [blocked, managingDeleted]);
 
   const saveShared = (changes: PreferenceChange[]) => Promise.all(changes.map(({ layer, ...change }) =>
     preferences.save({ kind: "shared", id: layer.sharedSlot! }, change)));
@@ -141,52 +126,61 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
             </article>)}</div>
           </> : <p className="reader-layer-help">{t("noReaderMemberShares")}</p>}
         </TabPanel>
-        <TabPanel id="personal">
-          {canManage ? <>
-            <div className="reader-layer-tab-bar reader-layer-tab-bar--personal">
-              <Button ref={personalTools} className="personal-layer-tools" aria-label={t("personalLayerTools")}
-                aria-expanded={toolsOpen} aria-controls={actionsId} isDisabled={blocked} onPress={() => setToolsOpen(open => !open)}>
-                <Ellipsis size={18} aria-hidden="true" />{t("tools")}
-              </Button>
-            </div>
-            <div id={actionsId} hidden={!toolsOpen} className="personal-layer-actions personal-layer-actions--section">
-              <Button isDisabled={blocked || creating} onPress={() => { setToolsOpen(false); setNewName(""); personal.startCreation(); }}>
-                {t("createPersonalLayer")}
-              </Button>
-              <Button isDisabled={blocked || managingDeleted} onPress={() => { setToolsOpen(false); setManagingDeleted(true); void personal.loadDeleted(); }}>
-                {t("deletedPersonalLayers")}
-              </Button>
-            </div>
-          </> : <p className="reader-layer-help">{localExperience ? t("localPreviewLayersHelp") : t("signInToManageLayers")}</p>}
+        <TabPanel id="personal" className="reader-personal-layers">
+          {!canManage && <p className="reader-layer-help">{localExperience ? t("localPreviewLayersHelp") : t("signInToManageLayers")}</p>}
           {mutationFeedback(null)}
           {feedback && (feedback.inDeleted ? !managingDeleted : missingFeedbackRow) && mutationFeedback(feedback.target, feedback.inDeleted, true)}
-          {canManage && creating && <form className="personal-layer-create-form" onSubmit={event => { event.preventDefault(); void personal.create(newName); }}>
-            <input ref={newNameInput} aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName}
-              onChange={event => setNewName(event.target.value)} />
-            <button disabled={blocked || !newName.trim()}>{t("createPersonalLayer")}</button>
-            <Button isDisabled={pending} onPress={personal.cancelCreation}>{t("cancel")}</Button>
-          </form>}
           {own.length > 0 ? <div className="personal-layer-list">{own.map(layer => <PersonalLayerCard key={layer.id}
             layer={layer} canManage={canManage} localExperience={localExperience} pending={pending} blocked={blocked}
             feedback={mutationFeedback(layer.id)} preferenceFeedback={preferenceFeedback("personal", layer.id)}
             onChange={change => personal.change(layer, change)}
             onSubscribe={subscribed => void preferences.save({ kind: "personal", id: layer.id }, { subscribed })} />)}</div>
             : canManage && !creating && <p className="reader-layer-help">{t("noReaderPersonalLayers")}</p>}
-          {canManage && managingDeleted && <section className="personal-layer-management" ref={deletedSection} tabIndex={-1} aria-label={t("deletedPersonalLayers")}>
-            <div className="layer-section__heading">
-              <h3>{t("deletedPersonalLayers")}</h3>
-              <Button onPress={() => { restoreToolsFocus.current = true; setManagingDeleted(false); }}>{t("close")}</Button>
-            </div>
-            {mutationFeedback(null, true)}
-            {feedback?.inDeleted && missingFeedbackRow && mutationFeedback(feedback.target, true, true)}
-            {pending && <p role="status">{t("updatingPersonalLayers")}</p>}
-            {deletedLoaded && !pending && deleted.length === 0 && <p className="reader-layer-help" role="status">{t("noDeletedPersonalLayers")}</p>}
-            {deleted.map(layer => <div key={layer.id} className="personal-layer-deleted-row">
-              <span>{layer.name}</span>
-              <Button isDisabled={blocked} onPress={() => void personal.change(layer, { action: "restore" })}>{t("restoreNamedLayer", { name: layer.name })}</Button>
-              {mutationFeedback(layer.id, true)}
-            </div>)}
-          </section>}
+          {canManage && <div className="personal-layer-footer">
+            {creating ? <form className="personal-layer-create-form" onSubmit={event => {
+              event.preventDefault();
+              void personal.create(newName);
+            }}>
+              <input ref={newNameInput} aria-label={t("newPersonalLayerName")} placeholder={t("examplePersonalLayer")} required maxLength={60} value={newName}
+                onChange={event => setNewName(event.target.value)} />
+              <div className="settings-actions">
+                <Button className="secondary-button" isDisabled={pending} onPress={personal.cancelCreation}>{t("cancel")}</Button>
+                <button className="primary-button" disabled={blocked || !newName.trim()}>{t("createPersonalLayer")}</button>
+              </div>
+            </form> : <Button className="primary-button personal-layer-add" isDisabled={blocked}
+              onPress={() => { setNewName(""); personal.startCreation(); }}>
+              <Plus size={19} aria-hidden="true" />{t("createPersonalLayer")}
+            </Button>}
+            <DialogTrigger isOpen={managingDeleted} onOpenChange={open => {
+              setManagingDeleted(open);
+              if (open) void personal.loadDeleted();
+            }}>
+              <Button className="personal-layer-recovery" isDisabled={blocked}>
+                <RotateCcw size={15} aria-hidden="true" />{t("deletedPersonalLayers")}
+              </Button>
+              <ModalOverlay className="modal-overlay personal-layer-overlay" isDismissable>
+                <Modal className="app-modal personal-layer-sheet">
+                  <Dialog className="app-dialog">{({ close }) => <>
+                    <div className="dialog-heading">
+                      <Heading slot="title">{t("deletedPersonalLayers")}</Heading>
+                      <Button className="personal-layer-sheet-close" aria-label={t("close")} onPress={close}>
+                        <X size={20} aria-hidden="true" />
+                      </Button>
+                    </div>
+                    {mutationFeedback(null, true)}
+                    {feedback?.inDeleted && missingFeedbackRow && mutationFeedback(feedback.target, true, true)}
+                    {deletedLoaded && !pending && deleted.length === 0 && <p className="reader-layer-help" role="status">{t("noDeletedPersonalLayers")}</p>}
+                    {deleted.map(layer => <div key={layer.id} className="personal-layer-deleted-row">
+                      <span>{layer.name}</span>
+                      <Button className="personal-layer-restore" aria-label={t("restoreNamedLayer", { name: layer.name })} isDisabled={blocked}
+                        onPress={() => void personal.change(layer, { action: "restore" })}>{t("restorePersonalLayer")}</Button>
+                      {mutationFeedback(layer.id, true)}
+                    </div>)}
+                  </>}</Dialog>
+                </Modal>
+              </ModalOverlay>
+            </DialogTrigger>
+          </div>}
         </TabPanel>
       </Tabs>
     </section>
