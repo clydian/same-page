@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromium, webkit } from "playwright";
+import { chromium, expect, webkit } from "@playwright/test";
 import { startVisualServer } from "./setup.mjs";
 import { createVisualFixtureSession } from "./fixtures.mjs";
 
@@ -78,13 +78,13 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const viewports = engineName === "chromium"
       ? [[320, 740], [740, 320], [1440, 1000]]
       : [[834, 1194], [1194, 834]];
-    const geometry = async (selector, name, sizes = viewports) => {
+    const geometry = async (controls, name, sizes = viewports) => {
       for (const [width, height] of sizes) {
         await page.setViewportSize({ width, height });
         // Reader width follows ResizeObserver; wait for the resized sheet before
         // measuring controls rather than reading the previous viewport's bitmap.
         await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
-        await layout(page, selector);
+        await layout(page, controls);
         await capture(page, `${engineName}-${width}-${name}`);
       }
     };
@@ -94,20 +94,27 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await checkbox.waitFor();
     const resetHint = page.getByText("恢复云盘默认色", { exact: true });
     await resetHint.waitFor();
-    await geometry(".preference-display-toggle, .settings-color-control input, .preference-color-reset", "preferences");
+    await geometry(page.locator(".preference-display-toggle, .settings-color-control input, .preference-color-reset"), "preferences");
     assert.equal(await page.getByRole("link", { name: "笔记颜色", exact: true }).count(), 0);
     await page.goto(`${origin}${drive}/scores/visual-score`);
     await showReader(page);
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
-    await page.getByRole("checkbox", { name: "显示 Ensemble" }).waitFor();
-    await page.locator(".layer-section--personal").scrollIntoViewIfNeeded();
-    await geometry(".layer-row__visibility", "display");
+    const layerDialog = page.getByRole("dialog", { name: "笔记图层", exact: true });
+    const visibilityTargets = panel => panel.locator("label").filter({ has: page.getByRole("checkbox") });
+    await layerDialog.getByRole("tab", { name: "共享层", exact: true }).click();
+    const sharedLayers = layerDialog.getByRole("tabpanel", { name: "共享层", exact: true });
+    await expect(sharedLayers.getByRole("checkbox", { name: "显示 Ensemble", exact: true })).toBeVisible();
+    await geometry(visibilityTargets(sharedLayers), "display-shared");
+    await layerDialog.getByRole("tab", { name: "个人层", exact: true }).click();
+    const personalLayers = layerDialog.getByRole("tabpanel", { name: "个人层", exact: true });
+    await expect(personalLayers.getByRole("checkbox", { name: "显示 我的笔记", exact: true })).toBeChecked();
+    await geometry(visibilityTargets(personalLayers), "display-personal");
     await page.getByRole("button", { name: "关闭笔记显示" }).click();
     await page.getByRole("button", { name: /^(编辑|完成编辑)$/, exact: true }).click();
     await page.getByRole("button", { name: /当前编辑层/ }).click();
     await page.getByRole("dialog", { name: "编辑图层" }).waitFor();
     await page.getByRole("button", { name: "我的笔记", exact: true }).scrollIntoViewIfNeeded();
-    await geometry(".annotation-layer-slot", "target");
+    await geometry(page.locator(".annotation-layer-slot"), "target");
     await page.getByRole("button", { name: "关闭写入目标" }).click();
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -149,14 +156,14 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.goto(`${origin}${drive}/scores/visual-score`);
     await showReader(page);
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
-    const scoreDisplay = page.getByRole("checkbox", { name: "显示 Ensemble" });
+    const scoreDisplay = sharedLayers.getByRole("checkbox", { name: "显示 Ensemble", exact: true });
     await scoreDisplay.waitFor();
     assert.equal(await scoreDisplay.isChecked(), false, "drive default applies to this score");
     // Clear the pre-existing Bass fixture override first.
     await confirmPreference(() => page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).click(), "score", "B", { subscribed: null, colorOverride: null });
     await page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).waitFor({ state: "hidden" });
     failNext = true;
-    await page.locator(".reader-layer-row").filter({ has: scoreDisplay }).locator(".layer-row__name").click();
+    await sharedLayers.getByText("Ensemble", { exact: true }).click();
     await page.getByText("云端保存失败，本机选择已保留。", { exact: true }).waitFor();
     assert.equal(await scoreDisplay.isChecked(), true);
     await confirmPreference(() => page.getByRole("button", { name: "重试", exact: true }).click(), "score", "E", { subscribed: true });
@@ -196,23 +203,23 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.goto(`${origin}${drive}/shared-layers`);
     await page.getByRole("link", { name: /Ensemble.*已授权/ }).waitFor();
     const managementSizes = viewports.filter(([, height]) => height > 320);
-    await geometry(".settings-layer-link, .layer-create-form input[type=text]", "management", managementSizes);
+    await geometry(page.locator(".settings-layer-link, .layer-create-form input[type=text]"), "management", managementSizes);
     await page.getByRole("button", { name: "删除 Ensemble", exact: true }).click();
     await page.getByRole("dialog", { name: "删除共享层「Ensemble」？" }).waitFor();
-    await geometry(".dialog-actions button", "delete-layer-confirm", managementSizes);
+    await geometry(page.locator(".dialog-actions button"), "delete-layer-confirm", managementSizes);
     await page.getByRole("button", { name: "删除整个共享层", exact: true }).click();
     await page.getByRole("link", { name: /Ensemble.*已授权/ }).waitFor({ state: "hidden" });
     await page.locator(".view-selector-option").filter({ hasText: "已删除层" }).click();
     await page.getByText(/恢复截止：/).waitFor();
-    await geometry(".settings-layer-link button", "deleted-layers", managementSizes);
+    await geometry(page.locator(".settings-layer-link button"), "deleted-layers", managementSizes);
     await page.getByRole("button", { name: "恢复", exact: true }).click();
     await page.getByRole("button", { name: "恢复", exact: true }).waitFor({ state: "hidden" });
     await page.locator(".view-selector-option").filter({ hasText: "当前共享层" }).click();
     await page.getByRole("link", { name: /Ensemble.*已授权/ }).click();
     await page.getByRole("heading", { name: "Ensemble" }).waitFor();
 
-    await geometry(".settings-member-row, .layer-details-form input[type=text]", "grants", managementSizes);
-    if (process.env.LAYOUT_CAPTURE_DIR) await writeFile(path.join(process.env.LAYOUT_CAPTURE_DIR, `${engineName}-interactions.json`), JSON.stringify({ writes, checks: ["drive defaults", "score override and restore", "save failure and retry", "custom color and restore", "permission explanation", "edit hidden layer without subscribing", "exit restores reading"] }, null, 2));
+    await geometry(page.locator(".settings-member-row, .layer-details-form input[type=text]"), "grants", managementSizes);
+    if (process.env.LAYOUT_CAPTURE_DIR) await writeFile(path.join(process.env.LAYOUT_CAPTURE_DIR, `${engineName}-interactions.json`), JSON.stringify({ writes, checks: ["shared and personal layer visibility targets", "drive defaults", "score override and restore", "save failure and retry", "custom color and restore", "permission explanation", "edit hidden layer without subscribing", "exit restores reading"] }, null, 2));
     await context.close();
   });
 }
@@ -224,23 +231,22 @@ async function showReader(page) {
   await viewport.click({ position: { x: box.width / 2, y: box.height / 2 } });
   await page.getByRole("button", { name: "笔记图层", exact: true }).waitFor();
 }
-async function layout(page, selector) {
+async function layout(page, controls) {
   // The settings directory also reacts to the breakpoint in React. Measure
   // after that layout settles, rather than between CSS and component updates.
-  await page.waitForFunction(selector => {
-    const controls = [...document.querySelectorAll(selector)];
-    return controls.length > 0 && controls.every(element => {
+  await expect.poll(() => controls.evaluateAll(elements =>
+    elements.length > 0 && elements.every(element => {
       const box = element.getBoundingClientRect();
       return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth;
-    });
-  }, selector);
+    }),
+  )).toBe(true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "document has no horizontal overflow");
-  const controls = await page.locator(selector).evaluateAll(elements => elements.map(element => {
+  const boxes = await controls.evaluateAll(elements => elements.map(element => {
     const box = element.getBoundingClientRect();
     return { width: box.width, height: box.height, left: box.left, right: box.right };
   }));
-  assert.ok(controls.length > 0);
-  for (const box of controls) assert.ok(box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= (await page.viewportSize()).width, JSON.stringify(box));
+  assert.ok(boxes.length > 0);
+  for (const box of boxes) assert.ok(box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= page.viewportSize().width, JSON.stringify(box));
 }
 async function capture(page, name) {
   if (!process.env.LAYOUT_CAPTURE_DIR) return;
