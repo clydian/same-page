@@ -5,7 +5,8 @@ import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi
 import { createSolfegeOverlay } from './solfege-degree.ts';
 import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
-import { applyTimbreProfile, classifyTimbreRoles } from './timbre-profile.ts';
+import { applyMusicXmlTimbres } from './timbre-profile.ts';
+import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
 import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPointerDrag } from './score-follow.ts';
 import { playbackTempo } from './practice-tempo.ts';
 import { readMusicXmlTempoMeasures, type MusicXmlTempoMeasure } from './musicxml-metronome.ts';
@@ -501,7 +502,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         // replace those glyphs with labels positioned from the same post-render bounds.
         if (customMeasureLabels) for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) bar.barNumberDisplay = alphaTab.model.BarNumberDisplay.Hide;
         assignPlaybackChannels(score.tracks);
-        applyTimbreProfile(score.tracks, 'choir', classifyTimbreRoles(score.tracks, []));
+        applyMusicXmlTimbres(score.tracks, musicXmlPartTimbres(prepared));
         scores.push(score);
         if (inputs.length > 1) await new Promise<void>(resolve => setTimeout(resolve, 0));
         if (disposed) return;
