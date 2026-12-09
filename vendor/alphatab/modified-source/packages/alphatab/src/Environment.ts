@@ -697,14 +697,14 @@ export class Environment {
     }
 
     /**
-     * Opens realtime acoustic grand piano output on the caller's audio context.
-     * The caller owns context activation and cleanup.
+     * Opens realtime keyboard output on the caller's audio context.
+     * An acoustic grand piano and the requested General MIDI programs are available.
      * @target web
      * @public
      */
     public static createLivePiano(context: AudioContext, settings: Settings, soundFont: Uint8Array,
-        signal: AbortSignal, onError: () => void) {
-        return AlphaSynthWebWorklet.createLivePiano(context, settings, soundFont, signal, onError);
+        signal: AbortSignal, onError: () => void, programs: readonly number[] = []) {
+        return AlphaSynthWebWorklet.createLivePiano(context, settings, soundFont, signal, onError, programs);
     }
 
     /**
