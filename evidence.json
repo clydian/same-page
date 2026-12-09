@@ -1,0 +1,17 @@
+{
+  "current": {
+    "chromium": "159.0.8154.6",
+    "build": "deb2acbaf032a2b188d17b4ad450fbc1f41345e3",
+    "serviceWorkerControlled": true,
+    "revision": 2,
+    "newTab": true,
+    "editorReloadsDuringPublication": 0,
+    "savedOffline": true,
+    "failedPublicationPreservedV2": true
+  },
+  "legacy": {
+    "build": "8c9dda55d6dae0f74b9263268d13ad270261a784",
+    "publishedRevision": 2,
+    "oldBundledTitle": "同一份谱，一起排练"
+  }
+}
