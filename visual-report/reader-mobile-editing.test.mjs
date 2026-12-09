@@ -528,6 +528,10 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.getByRole('button', { name: 'Finish editing', exact: true }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'View reader guide', exact: true }).click();
+    const keyboardHelp = page.locator('.reader-guide details');
+    await expect(keyboardHelp).not.toHaveAttribute('open');
+    await keyboardHelp.locator('summary').click();
+    await expect(keyboardHelp).toHaveAttribute('open');
     assert.ok(await page.locator('.reader-guide').evaluate(guide => {
       const rgb = value => value.match(/[\d.]+/g).map(Number);
       const background = rgb(getComputedStyle(guide).backgroundColor);
@@ -542,9 +546,11 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     assert.ok(await page.locator('.reader-guide__footer').evaluate(footer => {
       const [explanation, keyboard] = [...footer.children].map(element => element.getBoundingClientRect());
       return explanation.bottom <= keyboard.top;
-    }), 'keyboard help follows the zoom explanation');
+    }), 'expanded keyboard help follows the zoom explanation');
+    await keyboardHelp.locator('summary').click();
+    await expect(keyboardHelp).not.toHaveAttribute('open');
     await page.setViewportSize({ width: 844, height: 390 });
-    await expect(page.getByRole('dialog', { name: 'Reader guide', exact: true })).toBeFocused();
+    await page.getByRole('dialog', { name: 'Reader guide', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.reader-guide')).toHaveCount(0);
   });

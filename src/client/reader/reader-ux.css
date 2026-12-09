@@ -686,7 +686,8 @@
 .reader-guide__gestures > span { min-width: 0; overflow-wrap: anywhere; }
 .reader-guide__footer { display: grid; gap: 8px; }
 .reader-guide__detail { position: static; margin: 0; line-height: 1.5; }
-.reader-guide__detail strong { display: block; }
+.reader-guide__detail summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; }
+.reader-guide__detail p { margin: 8px 0 0; }
 
 .annotation-lasso { fill: #17665f12; fill-rule: evenodd; stroke: #17665f; stroke-width: 2; stroke-dasharray: 5 4; }
 .annotation-group-region { position: absolute; inset: 0; pointer-events: none; }

@@ -15,7 +15,7 @@ export function ReaderGuide({ layout, onDismiss }: { layout: "page" | "continuou
     onOpenChange={open => { if (!open) onDismiss(); }}
     onClick={event => {
       event.stopPropagation();
-      if (!(event.target instanceof HTMLButtonElement)) onDismiss();
+      if (event.target instanceof Element && !event.target.closest("button, summary")) onDismiss();
     }}>
     <Modal className="reader-guide__surface">
       <Dialog aria-label={t("readerGuideDialog")} className="reader-guide__content" render={props => (
@@ -42,7 +42,10 @@ export function ReaderGuide({ layout, onDismiss }: { layout: "page" | "continuou
         <footer className="reader-guide__footer">
           {layout === "continuous" && <p className="reader-guide__detail">{t("continuousZoomHelp")}</p>}
           {layout === "page" && <p className="reader-guide__detail">{t("pagedZoomHelp")}</p>}
-          <p className="reader-guide__detail"><strong>{t("keyboardEditing")}</strong> {t("keyboardShortcuts")}</p>
+          <details className="reader-guide__detail">
+            <summary>{t("keyboardEditing")}</summary>
+            <p>{t("keyboardShortcuts")}</p>
+          </details>
         </footer>
         <DismissButton aria-label={t("close")} onDismiss={onDismiss} />
       </Dialog>
