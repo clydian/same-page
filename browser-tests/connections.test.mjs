@@ -194,20 +194,27 @@ test('chromium: identity and practice share entry recovery through to the saved 
     });
     observer.observe(element, { attributeFilter: ['data-phase'] });
   });
+  await start.click();
+  const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
+  const acknowledge = resultSheet.getByRole('button', { name: '知道了', exact: true });
+  await acknowledge.waitFor();
+  await expect(run).toHaveAttribute('data-phase', 'review');
+  await expect(resultSheet.locator('.practice-result-ranking')).toBeVisible();
+  assert.equal(attempts(results, 'POST').length, 0);
+
   network.loseRhythmReceipt = true;
   const [posted, confirmed] = await Promise.all([
     page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(results)),
     page.waitForResponse(response => response.request().method() === 'GET' && new URL(response.url()).pathname.includes(`${results}/`)),
-    start.click(),
+    acknowledge.click(),
   ]);
   assert.equal(posted.status(), 502);
   const { id } = posted.request().postDataJSON();
-  await expect(run).toHaveAttribute('data-phase', 'review');
   assert.equal(confirmed.status(), 204);
   assert.equal(attempts(`${results}/${id}`).length, 1);
   assert.equal(attempts(results, 'POST').length, 1);
   assert.equal(network.loseRhythmReceipt, false);
-  t.diagnostic('Identity, sight-singing catalog and rhythm score recovered through backup. A committed rhythm result used one POST and one confirmation read.');
+  t.diagnostic('Identity, sight-singing catalog and rhythm score recovered through backup. A completed rhythm take sent no POST until acknowledged, then used one POST and one confirmation read.');
 });
 
 test('chromium: the VPS spare recovers a signed-in library and its PDF on the original website', { timeout: 120_000 }, async t => {

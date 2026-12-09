@@ -6,7 +6,7 @@ const maximumDriftMs = 18;
 const minimumPairMarginMs = 12;
 
 export type TakeAlignment = { kind: 'aligned'; delay: number; shift: number; score: RhythmScore } |
-  { kind: 'unclear' | 'outOfRange' };
+  { kind: 'insufficientRhythmEvents' | 'unclear' | 'outOfRange' };
 
 function medianOffset(values: readonly number[]) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -32,7 +32,7 @@ function fitOffset(score: RhythmScore, seed: number) {
 
 export function alignRhythmTake(targets: readonly RhythmTargetTiming[], taps: readonly number[], timing: RhythmRunTiming,
   baseline: number, original: RhythmScore): TakeAlignment {
-  if (targets.length < minimumAlignmentPairs || taps.length < minimumAlignmentPairs) return { kind: 'unclear' };
+  if (targets.length < minimumAlignmentPairs || taps.length < minimumAlignmentPairs) return { kind: 'insufficientRhythmEvents' };
   // A saved preset can put real attacks outside the matching window. Probe
   // the same matcher across the safe range before fitting a robust residual.
   const seeds = new Set([baseline]);

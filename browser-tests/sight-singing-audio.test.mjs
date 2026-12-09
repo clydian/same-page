@@ -69,9 +69,12 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   const voice = mixer.getByRole('slider', { name: '回放人声音量' });
   const piano = mixer.getByRole('slider', { name: '正确解答钢琴音量' });
   const run = page.locator('.challenge-run');
+  const graph = run.locator('.challenge-graph');
+  await expect(graph).toHaveCount(0);
   await button('开始唱').click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 8_000 });
   await expect(run).toHaveAttribute('data-phase', 'sing');
+  await expect(graph).toHaveCount(0);
   await page.evaluate(() => {
     // Block the score UI across multiple beats while the audio clock keeps running.
     const until = performance.now() + 1_800;
@@ -79,6 +82,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   });
   await expect(run).toHaveAttribute('data-phase', 'result', { timeout: 10_000 });
   await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await expect(graph).toBeVisible();
   const clicks = await page.evaluate(() => window.sightSingingClicks);
   assert.equal(clicks.length, 12, 'four count-in clicks and eight singing clicks');
   assert.ok(clicks.every(({ when, queuedAt }) => queuedAt < when), `clicks must reach Web Audio before their beat: ${JSON.stringify(clicks)}`);
@@ -113,6 +117,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     await page.reload();
     await openQuestion.click();
     await expect(run).toHaveAttribute('data-phase', 'idle');
+    await expect(graph).toHaveCount(0);
     await openSettingsMixer();
     await expect(settings.getByRole('slider', { name: '正确解答钢琴音量' })).toHaveValue('0.5');
     await expect(settings.getByRole('slider', { name: '回放人声音量' })).toHaveValue('0');

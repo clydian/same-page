@@ -23,11 +23,14 @@ export type PracticeBoard = {
 
 type PracticeGrade = { score: string; badges: ReactNode; detail?: string; status?: string };
 
+export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhythmEvents' | 'unclear' | 'outOfRange'
+  | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
+
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
   onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
-  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; autoShift?: number; onAdjust: () => void };
+  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; onAdjust: () => void };
   onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
@@ -37,9 +40,12 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const visible = open || board?.open === true;
   const showBoard = board && (!open || attempt);
   const automatic = delay?.mode === 'auto';
-  const autoShift = delay?.autoShift;
-  const offset = autoShift === undefined ? t('resultSheet.autoNotApplied')
-    : t(autoShift < 0 ? 'resultSheet.earlier' : autoShift > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(autoShift) });
+  const alignment = delay?.alignment;
+  const aligning = automatic && alignment === 'pending';
+  const offset = typeof alignment === 'number'
+    ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
+    : alignment === 'pending' ? t('resultSheet.aligning')
+      : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
   const dismiss = (acknowledged: boolean) => {
     const confirmed = acknowledged || flight.current !== null;
     flight.current?.cancel();
@@ -48,7 +54,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     if (confirmed) onAcknowledge(); else onDismiss();
   };
   const acknowledge = () => {
-    if (flight.current) return;
+    if (flight.current || aligning) return;
     const target = board?.target.current, card = modal.current;
     if (!card || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dismiss(true); return; }
     const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
@@ -99,12 +105,13 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
         </div>}
         {delay && <div className="practice-result-delay">
           <Switch className="challenge-settings-switch" isSelected={automatic}
-            onChange={enabled => delay.onMode(enabled ? 'auto' : 'fixed')}>
+            onChange={enabled => { if (!flight.current) delay.onMode(enabled ? 'auto' : 'fixed'); }}>
             <span>{t('resultSheet.auto')}</span>
             <span className="challenge-settings-switch-track" aria-hidden="true" />
           </Switch>
           {automatic ? <p className="practice-result-offset" role="status">{offset}</p>
-            : <Button className="text-button practice-result-adjust" autoFocus={returning && !board?.open} onPress={delay.onAdjust}>
+            : <Button className="text-button practice-result-adjust" autoFocus={returning && !board?.open}
+              onPress={() => { if (!flight.current) delay.onAdjust(); }}>
               {t('resultSheet.manual')}
             </Button>}
         </div>}
@@ -115,7 +122,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           </div>
           {board.render(voiceId, open, attempt)}
         </section>}
-        <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} onPress={acknowledge}>
+        <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
           {t('resultSheet.dismiss')}
         </Button>
       </Dialog>
@@ -140,8 +147,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
-  reviewing: boolean; playing: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
+export function PracticeReviewActions({ reviewing, playing, pause, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  reviewing: boolean; playing: boolean; pause?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
   const t = useMessages('practice');
@@ -154,7 +161,7 @@ export function PracticeReviewActions({ reviewing, playing, disabled, preparing,
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
   return <div className="practice-review-actions">
-    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+    <PracticeReviewPlay ref={replay} playing={playing} pause={pause} secondary={!!onDone && !playing}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
       : !playing && <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>

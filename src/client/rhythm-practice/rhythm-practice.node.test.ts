@@ -305,8 +305,8 @@ it('rejects short, sparse, drifting and ambiguous alignment, and reports range w
     return alignRhythmTake(targets, raw, timing, baseline, scoreRhythm(targets, raw, timing, baseline));
   };
   const grid = Array.from({ length: 8 }, (_, i) => i * .5);
-  expect(evaluate(grid.slice(0, 5), Array(5).fill(60))).toEqual({ kind: 'unclear' });
-  expect(evaluate(grid, Array(4).fill(60))).toEqual({ kind: 'unclear' });
+  expect(evaluate(grid.slice(0, 5), Array(5).fill(60))).toEqual({ kind: 'insufficientRhythmEvents' });
+  expect(evaluate(grid, Array(4).fill(60))).toEqual({ kind: 'insufficientRhythmEvents' });
   expect(evaluate(grid, [40, 46, 52, 58, 64, 70, 76, 82])).toEqual({ kind: 'unclear' });
   expect(evaluate(grid.map(time => time / 4), Array(7).fill(60))).toEqual({ kind: 'unclear' });
   expect(evaluate(grid, Array(8).fill(60), 250)).toEqual({ kind: 'outOfRange' });

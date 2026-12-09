@@ -266,8 +266,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   assert.equal(await xAt('score'), targets[0]);
   const replayAt = async expected => {
     const value = await slider.inputValue();
-    const help = run.getByText('Manual shift affects review only');
-    await expect(help).toBeVisible();
     const number = await page.evaluate(() => window.rhythmEvidence.contexts) + 1;
     await replay.press('Enter');
     await expect(slider).toBeDisabled();
@@ -278,7 +276,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
     const click = sounds.find(sound => sound.channels === 1), piano = sounds.find(sound => sound.channels === 2);
     assert.ok(Math.abs((click.when - piano.when - piano.onset) * 1000 - expected) < 5);
     await stopReplay.click();
-    await expect(help).toBeVisible();
     await expect(slider).toBeEnabled();
     await expect(slider).toHaveValue(value);
   };
@@ -328,7 +325,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await run.getByRole('button', { name: 'Start tapping' }).click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
   await expect(liveTaps).toHaveCount(0);
-  // A shift used only in the previous review must not affect a new take.
+  // Applying a shift to one take must leave the next take's clock alone.
   await at(-75, 80); await page.keyboard.press('Space');
   await expect(liveTaps).toHaveCount(1);
   const adjustedPosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
@@ -403,19 +400,43 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(4);
   await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(1);
-  const published = await submitted;
-  assert.equal(published.status(), 204);
-  const result = published.request().postDataJSON();
-  assert.equal(result.score, 72.24);
   await scorePoints.first().focus();
   if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });
 
   await run.locator('.rhythm-review-adjustment').getByRole('button', { name: 'Later', exact: true }).click();
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(3);
   await run.getByRole('button', { name: 'Finish adjustment', exact: true }).click();
-  await expect(heading).toContainText('72.24');
+  await expect(heading).not.toContainText('72.24');
+  await expect(resultSheet.locator('.practice-result-detail')).toHaveText('3 of 5 on time');
+  const score = Number.parseFloat(await heading.locator('strong').textContent());
+  await expect(resultSheet.locator('li[data-own=true]')).toContainText(score.toFixed(2));
+  const endpoint = `${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results`;
+  const release = Promise.withResolvers();
+  let publications = 0;
+  await page.route(endpoint, async route => {
+    if (route.request().method() === 'POST') {
+      publications++;
+      await release.promise;
+    }
+    await route.continue();
+  });
+  try {
+    const posting = page.waitForRequest(request => request.url() === endpoint && request.method() === 'POST');
+    await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
+    await posting;
+    await page.getByRole('button', { name: 'Back to questions', exact: true }).click();
+    await expect(run).toHaveCount(0);
+  } finally {
+    release.resolve();
+  }
+  const published = await submitted;
+  assert.equal(published.status(), 204);
+  assert.equal(publications, 1);
+  const result = published.request().postDataJSON();
+  assert.equal(result.score, score);
+  assert.equal(result.delay, -10);
   const scope = new URLSearchParams({ version: String(result.version), voiceId: result.voiceId });
   const board = await context.request.get(`${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results?${scope}`);
   assert.equal(board.status(), 200);
-  assert.equal((await board.json()).results[0].score, 72.24);
+  assert.equal((await board.json()).results[0].score, score);
 });

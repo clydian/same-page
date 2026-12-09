@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
-import { musicXmlFixture } from './musicxml-fixture.mjs';
+import { musicXmlFixture, signInPracticeFixture } from './musicxml-fixture.mjs';
 
 for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(`XML rhythm, count-in and precise speed (${engine})`, {timeout:180000}, async t => {
  const fixture=await startStorageFixture({authenticated:true,previewEntry:false});let browser;
@@ -87,7 +87,7 @@ function observeTaps() {
   };
 }
 
-test('automatic rhythm alignment ranks once, fixed mode persists, and manual changes only affect review', { timeout: 110_000 }, async t => {
+test('rhythm alignment uses the current take for score, rank preview and publication', { timeout: 110_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
@@ -107,6 +107,16 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
     },
   });
   assert.equal(saved.status(), 200, await saved.text());
+  const peer = await browser.newContext();
+  const peerAccount = fixture.accounts[1];
+  await signInPracticeFixture(fixture, peer.request, peerAccount);
+  const peerResult = await peer.request.post(base + '/results', {
+    headers: { 'x-same-page-owner-user-id': peerAccount.id },
+    data: { id: crypto.randomUUID(), version: 1, score: 60, voiceId: '0:0:0', voiceName: 'Soprano',
+      speed: 1, delay: 0, metronome: true, backing: false },
+  });
+  assert.equal(peerResult.status(), 204, await peerResult.text());
+  await peer.close();
   const key = `same-page:rhythm-latency:v1:${account.id}`;
   await context.addInitScript(key => { if (localStorage.getItem(key) === null) localStorage.setItem(key, '80'); }, key);
   await context.addInitScript(observeTaps);
@@ -141,6 +151,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   const retry = run.getByRole('button', { name: 'Try again', exact: true });
   const settings = page.getByRole('dialog', { name: 'Practice settings' });
   const openSettings = () => page.getByRole('button', { name: 'Practice settings', exact: true }).click();
+  const closeSettings = () => settings.getByRole('button', { name: 'Close', exact: true }).click();
   const mode = settings.getByRole('combobox', { name: 'Tap delay' });
   const fixed = settings.getByRole('slider', { name: 'Fixed compensation' });
   const thirdTapTime = () => run.locator('.rhythm-track-axis').evaluate(axis => {
@@ -162,22 +173,15 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await openSettings();
   await expect(mode).toHaveValue('auto');
   await expect(fixed).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  const releaseSave = Promise.withResolvers();
-  t.after(() => releaseSave.resolve());
-  await page.route(base + '/results', async route => {
-    if (route.request().method() === 'POST') await releaseSave.promise;
-    await route.continue();
-  });
+  await closeSettings();
   const firstBoard = page.waitForResponse(response => response.url().startsWith(base + '/results?')
     && response.request().method() === 'GET');
   await doTake();
-  assert.deepEqual((await (await firstBoard).json()).results, []);
+  assert.deepEqual((await (await firstBoard).json()).results.map(row => row.score), [60]);
   await expect(ownRank.locator('.challenge-rank')).toHaveAttribute('data-place', '1');
   await expect(sheet.getByRole('combobox')).toHaveCount(0);
   await expect(sheet.getByText('Saving score…')).toHaveCount(0);
   await expect(sheet.getByText('No scores match these filters.')).toHaveCount(0);
-  releaseSave.resolve();
   await expect(dismiss).toBeFocused();
   await dismiss.press('Tab');
   assert.ok(await sheet.evaluate(dialog => dialog.contains(document.activeElement)));
@@ -186,9 +190,7 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await expect(closeAdjustment).toHaveCount(0);
   await expect(headline).toContainText('100.00 points');
   assert.equal(await thirdTapTime(), 500);
-  await expect.poll(() => writes.length).toBe(1);
-  await page.unroute(base + '/results');
-  assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
+  assert.equal(writes.length, 0);
 
   await automatic.click();
   await expect(sheet).not.toContainText('60 ms earlier');
@@ -208,67 +210,102 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await run.getByRole('button', { name: 'Restore initial alignment' }).click();
   await expect(shift).toHaveValue('-60');
   assert.equal(await thirdTapTime(), 500);
+  await shift.fill('0');
   await closeAdjustment.click();
   await expect(adjust).toBeFocused();
+  await expect(headline).toContainText('36.21 points');
+  await expect(sheet.locator('.practice-result-detail')).toHaveText('0 of 8 on time');
+  await expect(ownRank).toContainText('36.21');
+  await expect(ownRank.locator('.challenge-rank')).toHaveAttribute('data-place', '2');
+  await automatic.click();
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('60 ms earlier');
   await expect(headline).toContainText('100.00 points');
-  await expect(headline.getByRole('button', { name: 'Perfect score' })).toBeVisible();
-  await expect(ownRank).toContainText('100.00');
+  await expect(sheet.locator('.practice-result-detail')).toHaveText('8 of 8 on time');
+  await expect(ownRank.locator('.challenge-rank')).toHaveAttribute('data-place', '1');
+  assert.equal(await thirdTapTime(), 500);
   await dismiss.press('Enter');
   await expect(trophy).toBeFocused();
   await expect(page.getByRole('button', { name: 'Practice settings', exact: true })).toBeVisible();
   await trophy.click();
   await expect(savedRank).toContainText('100.00');
   await page.keyboard.press('Escape');
-  assert.equal(writes.length, 1);
+  await expect.poll(() => writes.length).toBe(1);
+  assert.deepEqual([writes[0].status, writes[0].score, writes[0].delay], [204, 100, 140]);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
 
   await enter();
   await openSettings();
+  await expect(mode).toHaveValue('auto');
+  await mode.selectOption('fixed');
+  await closeSettings();
+  await enter();
+  await openSettings();
   await expect(mode).toHaveValue('fixed');
   await expect(fixed).toHaveValue('80');
-  await page.keyboard.press('Escape');
-  await doTake();
+  await closeSettings();
+  await doTake(Array(8).fill(160));
   await expect(adjust).toBeVisible();
   await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(0);
-  assert.equal(await thirdTapTime(), 560);
-  await expect.poll(() => writes.length).toBe(2);
-  assert.equal(writes[1].delay, 80);
-  await adjust.click();
-  await moveLater.click();
-  assert.equal(await thirdTapTime(), 570);
-  await closeAdjustment.click();
+  assert.equal(await thirdTapTime(), 580);
+  assert.equal(writes.length, 1);
   await automatic.click();
-  await expect(sheet).toContainText('Not applied to this take');
-  await expect(ownRank).toContainText('100.00');
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('80 ms earlier');
+  await expect(headline).toContainText('100.00 points');
+  assert.equal(await thirdTapTime(), 500);
   await dismiss.click();
+  await expect.poll(() => writes.length).toBe(2);
+  assert.deepEqual([writes[1].status, writes[1].score, writes[1].delay], [204, 100, 160]);
   await retry.click();
+  await openSettings();
+  await expect(mode).toHaveValue('fixed');
+  await expect(fixed).toHaveValue('80');
+  await mode.selectOption('auto');
+  await closeSettings();
 
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
   await expect(sheet).toContainText('Not applied to this take');
   await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(1);
+  await automatic.click();
+  await adjust.click();
+  await shift.fill('-10');
+  await closeAdjustment.click();
+  await expect(adjust).toBeFocused();
+  assert.equal(await thirdTapTime(), 542);
+  const manualScore = await headline.locator('strong').textContent();
+  await automatic.click();
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (the taps could not be reliably aligned with the score)');
+  await expect(headline.locator('strong')).toHaveText(manualScore);
+  assert.equal(await thirdTapTime(), 542);
+  await dismiss.click();
   await expect.poll(() => writes.length).toBe(3);
-  assert.equal(writes[2].delay, 80);
+  assert.equal(writes[2].delay, 90);
   assert.equal(new Set(writes.map(write => write.id)).size, 3);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), key), '80');
 
-  await dismiss.click();
   await retry.click();
+  await openSettings();
+  await mode.selectOption('fixed');
+  await fixed.fill('0');
+  await closeSettings();
   await run.getByRole('button', { name: 'Decrease speed' }).click();
   await run.getByRole('button', { name: 'Other parts', exact: true }).click();
   await run.getByRole('button', { name: 'Metronome', exact: true }).click();
   await doTake(Array(8).fill(0));
-  await expect(sheet).toContainText('80 ms later');
-  await expect.poll(() => writes.length).toBe(4);
-  assert.deepEqual([writes[3].status, writes[3].speed, writes[3].backing, writes[3].metronome], [204, .75, true, false]);
+  await expect(adjust).toBeVisible();
+  await automatic.click();
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('0 ms');
+  await expect(headline).toContainText('100.00 points');
   await expect(sheet.getByRole('combobox')).toHaveCount(0);
   await expect(sheet.getByText('Soprano · All speeds', { exact: true })).toBeVisible();
   await expect(ownRank).toHaveCount(1);
   await automatic.click();
   await adjust.click();
-  await expect(shift).toHaveValue('80');
-  assert.equal(writes.length, 4);
+  await expect(shift).toHaveValue('0');
+  assert.equal(writes.length, 3);
   await closeAdjustment.click();
   await dismiss.click();
+  await expect.poll(() => writes.length).toBe(4);
+  assert.deepEqual([writes[3].status, writes[3].speed, writes[3].delay, writes[3].backing, writes[3].metronome], [204, .75, 0, true, false]);
   await trophy.click();
   await expect(rankSpeed).toHaveValue('');
   const playedVoice = await rankVoice.inputValue();
@@ -286,6 +323,29 @@ test('automatic rhythm alignment ranks once, fixed mode persists, and manual cha
   await retry.click();
   await run.getByRole('button', { name: 'Increase speed' }).click();
   await doTake([]);
+  await expect(adjust).toBeVisible();
+  await automatic.click();
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (fewer than 6 note attacks or usable taps)');
   await expect(page.getByRole('status').filter({ hasText: 'This take scored 0' })).toBeVisible();
+  await dismiss.click();
+  assert.equal(writes.length, 4);
+
+  const noPublication = () => assert.rejects(page.waitForRequest(request =>
+    request.method() === 'POST' && request.url() === base + '/results', { timeout: 2000 }), { name: 'TimeoutError' });
+  await retry.click();
+  await doTake(Array(8).fill(0));
+  await expect(headline).toContainText('100.00 points');
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await Promise.all([noPublication(), page.getByRole('button', { name: 'Back to questions', exact: true }).click()]);
+  await expect(run).toHaveCount(0);
+
+  await page.getByRole('button', { name: /Rank alignment study/ }).click();
+  await doTake(Array(8).fill(0));
+  await expect(headline).toContainText('100.00 points');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await Promise.all([noPublication(), page.getByRole('button', { name: 'Edit question', exact: true }).click()]);
+  await expect(run).toHaveCount(0);
   assert.equal(writes.length, 4);
 });

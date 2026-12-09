@@ -66,13 +66,15 @@ it('chooses a single delay by the score, recognizes zero and counts missing note
   const delayed = capture(.342, 70);
   expect(reviewSingingPart(lines, delayed, 0).score.percent).toBeLessThan(100);
   const best = alignSingingTake(lines, delayed, 70);
-  expect(best?.review.score).toMatchObject({ total: 5, matched: 5, percent: 100 });
-  expect(best?.delay).toBeGreaterThan(310);
-  expect(best?.delay).toBeLessThanOrEqual(342);
+  if (best.kind !== 'aligned') throw new Error('Expected singing alignment');
+  expect(best.review.score).toMatchObject({ total: 5, matched: 5, percent: 100 });
+  expect(best.delay).toBeGreaterThan(310);
+  expect(best.delay).toBeLessThanOrEqual(342);
   expect(alignSingingTake(lines, capture(0), 0)).toMatchObject({ delay: 0, review: { score: { percent: 100 } } });
   const cut = alignSingingTake(lines, capture(.342, 70, .99), 70);
-  expect(cut?.review.score).toMatchObject({ total: 5, matched: 4, percent: 80 });
-  expect(alignSingingTake(lines, delayed.map((frame, i) => ({ ...frame, midi: i === 400 ? 60 : null })), 70)).toBeNull();
+  expect(cut).toMatchObject({ kind: 'aligned', review: { score: { total: 5, matched: 4, percent: 80 } } });
+  expect(alignSingingTake(lines, delayed.map((frame, i) => ({ ...frame, midi: i === 400 ? 60 : null })), 70)).toEqual({ kind: 'insufficientPitch' });
+  expect(alignSingingTake(lines, delayed.map(frame => ({ ...frame, midi: 66 })), 70)).toEqual({ kind: 'noPitchMatch' });
 });
 
 it('engraves incoming ties and phrase slurs within the selected practice measures', () => {
