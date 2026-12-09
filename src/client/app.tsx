@@ -155,7 +155,8 @@ function PageWithFooter() {
   const identity = useApplicationIdentity();
   const showPolicies = pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId;
   const showsFooter = ["/", appLaunchPath, "/drives"].includes(pathname);
-  return <div className="page-with-footer"><Outlet />
+  const practiceRoute = /^\/choirs\/[^/]+\/(sight-singing|rhythm)\/?$/i.test(pathname);
+  return <div className="page-with-footer" data-practice-route={practiceRoute || undefined}><Outlet />
     {showsFooter && <AppFooter showPolicies={showPolicies} />}
   </div>;
 }

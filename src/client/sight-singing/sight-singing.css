@@ -30,8 +30,6 @@
 .challenge-header-actions .icon-button[data-score-pending]:disabled {
   background: transparent; color: var(--muted); cursor: default;
 }
-/* Keep the shared header's inset when the subtitle wraps or the score is wider than the list. */
-.task-header:has(+ .challenge-page) > .icon-button { align-self: start; }
 .challenge-workspace .task-header { border-block-end: 0; }
 .challenge-workspace .task-header + main { padding-block-start: 0; }
 .challenge-workspace .task-header h1 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: -.018em; }
@@ -252,7 +250,6 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
   .challenge-graph-body { --pitch-base-height: clamp(2.5rem, 11dvh, 5rem); }
 }
 @media (min-width: 30rem) and (max-height: 32rem) {
-  .challenge-workspace[data-practice] .task-header { min-block-size: 0; padding-block-end: .125rem; }
   .challenge-controls { padding-block-end: calc(.35rem + var(--safe-bottom)); }
   .challenge-setup, .challenge-result, .challenge-transport { padding-block-start: .35rem; }
   .challenge-setup { grid-template-columns: minmax(0, 1fr) auto; }

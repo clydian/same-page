@@ -165,6 +165,11 @@
 .task-header { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; min-height: 64px; border-bottom: 1px solid var(--line); }
 .task-header h1 { font-size: 1.25rem; line-height: 1.4; margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .task-header + main { padding-top: 1.5rem; }
+/* Exercise route loading, the list and the score share a back button inset. */
+.page-with-footer[data-practice-route] > .app-page > .task-header > .icon-button { align-self: start; }
+@media (min-width: 30rem) and (max-height: 32rem) {
+  .page-with-footer[data-practice-route] > .app-page > .task-header { min-block-size: 48px; padding-block: .2rem 0; }
+}
 .member-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8rem, .45fr); gap: .75rem; margin: 1.5rem 0 .5rem; }
 .member-filters label { display: grid; gap: .5rem; min-width: 0; font-size: .85rem; color: var(--muted); }
 .member-filters input, .member-filters select { max-width: 100%; }
