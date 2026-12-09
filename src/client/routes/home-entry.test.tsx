@@ -180,7 +180,7 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByRole("heading", { name: "产品介绍" });
+  await screen.findByRole("heading", { name: "同一份谱，一起排练" });
   expectPath("/app");
   expect(screen.queryByRole("link", { name: /公开体验/ })).not.toBeInTheDocument();
 });
@@ -229,7 +229,7 @@ it("cancels a delayed invitation without late navigation and clears its guest se
 
 it("keeps a signed-in browser at the public homepage", async () => {
   render(tree(["/"]));
-  expect(await screen.findByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/drives");
   expectPath("/");
   expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
@@ -250,18 +250,18 @@ it("keeps the homepage when the user cancels startup before memberships resolve"
   expect(signal?.aborted).toBe(true);
   await act(async () => finish(Response.json({ memberships })));
   expectPath("/");
-  expect(screen.getByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
 });
 
 it("keeps a first visitor on the homepage even when session checking fails", async () => {
   session(null, true);
   const view = render(tree(["/"]));
-  expect(await screen.findByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   view.rerender(tree(["/"]));
   await act(async () => {});
   expectPath("/");
-  expect(screen.getByRole("heading", { name: "产品介绍" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
 });
 
 
@@ -286,7 +286,7 @@ it("opens a remembered startup drive without showing marketing or awaiting onlin
   await localDatabase.driveDirectories.put({ key: "one", ownerKey: authenticatedLocalOwnerKey("user-a"), choirId: "one", choir: membership("one").choir, scores: [], membership: true });
   session(null, true);
   render(tree());
-  expect(screen.queryByRole("heading", { name: "产品介绍" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "同一份谱，一起排练" })).not.toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: /^云盘 one/ })).toBeInTheDocument();
   expectPath("/choirs/one");
   expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());

@@ -51,7 +51,7 @@ import { readRhythmLeaderboard, readRhythmResults, readSightSingingLeaderboard, 
 import type { RhythmBadge, RhythmLeaderboard, RhythmResultSubmission } from '../../shared/rhythm-results';
 import { sightSingingSpeeds, type PublishedSightSingingResult, type SightSingingLeaderboard, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { isSettingsReadDenied } from '../settings/settings-request';
-import { capturePublishedCatalog, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
+import { capturePublishedCatalog, forgetPublishedQuestionAccess, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
 import { isSightSingingMemberDenied, publishedPath, readSightSinging } from './read';
 import { useChallengeMix } from './use-challenge-mix';
 import { useMelodySource, type MelodySource } from './use-melody-source';
@@ -81,10 +81,10 @@ function SightSingingAccess({ owner, choirId, identity, exerciseType }: {
   const { member, signedOut, driveDenied } = sightSingingAccess(access, reading.authority, identity);
   const denied = signedOut || driveDenied;
   useEffect(() => {
-    if (exerciseType === 'rhythm' || !denied || !userId || !sessionId) return;
+    if (!denied || !userId || !sessionId) return;
     const signal = new AbortController().signal;
-    void capturePublishedCatalog({ userId, choirId, sessionId }, signal).then(remember => remember([])).catch(() => undefined);
-  }, [choirId, denied, exerciseType, sessionId, userId]);
+    void forgetPublishedQuestionAccess({ userId, choirId, sessionId }, signal).catch(() => undefined);
+  }, [choirId, denied, sessionId, userId]);
   const [admittedSession, setAdmittedSession] = useState<string | null>(null);
   const rememberedMember = sessionId === remembered?.sessionId && access.kind === 'opened'
     && access.local && access.rememberedMembership && !access.choir.isPreviewEntry;
@@ -176,11 +176,13 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   const entry = useMessages('entry');
   const libraryMessages = useMessages('library');
   const online = useNetworkStatus();
-  const rhythm = props.exerciseType === 'rhythm';
+  const { exerciseType } = props;
+  const rhythm = exerciseType === 'rhythm';
   const questionsVariant = rhythm ? 'rhythm-questions' : 'questions';
   const scope = { userId: props.userId, choirId: props.choirId, sessionId: props.sessionId };
   const [localRevision, refreshLocal] = useState(0);
-  const local = useLiveQuery(() => rhythm ? null : readPublishedQuestionCopies(scope).catch(() => null), [rhythm, scope.userId, scope.choirId, scope.sessionId, localRevision]);
+  const local = useLiveQuery(() => readPublishedQuestionCopies(scope, exerciseType).catch(() => null),
+    [exerciseType, scope.userId, scope.choirId, scope.sessionId, localRevision]);
   const [expired, setExpired] = useState(false);
   const expiresAt = local?.expiresAt ?? props.sessionExpiresAt;
   useEffect(() => {
@@ -201,22 +203,22 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   // A cold open independently rechecks the current shell before using it.
   const available = navigator.serviceWorker?.controller ? copies : undefined;
   const published = useChallengeRead(props, { variant: questionsVariant }, async signal => {
-    const remember = rhythm ? null : await capturePublishedCatalog(scope, signal).catch(() => null);
+    const remember = await capturePublishedCatalog(scope, exerciseType, signal).catch(() => null);
     try {
-      const data = await readSightSinging(publishedPath(props.choirId, props.exerciseType), publishedQuestionsSchema, signal, { 'x-same-page-owner-user-id': scope.userId });
+      const data = await readSightSinging(publishedPath(scope.choirId, exerciseType), publishedQuestionsSchema, signal, { 'x-same-page-owner-user-id': scope.userId });
       await remember?.(data.questions).catch(() => undefined);
       return data;
     } catch (error) {
-      if (isSettingsReadDenied(error)) await remember?.([]).catch(() => undefined);
+      if (isSightSingingMemberDenied(error)) await forgetPublishedQuestionAccess(scope, signal).catch(() => undefined);
+      else if (isSettingsReadDenied(error)) await remember?.([]).catch(() => undefined);
       throw error;
     }
   });
   const denied = published.authority === 'signed-out' || published.authority === 'revoked';
   const memberDenied = () => {
     published.clear();
-    if (rhythm) return;
     const signal = new AbortController().signal;
-    void capturePublishedCatalog(scope, signal).then(remember => remember([])).catch(() => undefined);
+    void forgetPublishedQuestionAccess(scope, signal).catch(() => undefined);
   };
   const reads = { ...props, onMemberDenied: memberDenied };
   const board = useChallengeRead<PracticeLeaderboard>(reads, { variant: leaderboardVariant(props.exerciseType) }, signal =>
@@ -300,7 +302,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     onResult={recordResult} resultNotice={resultNotice}
     onCopySaved={() => refreshLocal(revision => revision + 1)}
     revalidateAccess={refresh} onQuestionChange={async (id, question, signal) => {
-      if (!rhythm) await recordPublishedQuestionChange(scope, id, question, signal).catch(() => undefined);
+      await recordPublishedQuestionChange(scope, exerciseType, id, question, signal).catch(() => undefined);
       if (signal.aborted) return;
       if (catalog) published.update({ questions: [...catalog.filter(item => item.id !== id), ...(question ? [question] : [])] });
       if (!question && selection.question?.id === id) setSelection(null);
@@ -845,8 +847,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
   const badUpload = invalidUpload || loaded.invalidUpload;
   const retryUpload = source?.kind === 'upload' && loaded.failed && !badUpload;
   const readingSource = status === 'loading' || Boolean(source && !loaded.failed && !loaded.document);
-  const openingMessage = t(loaded.download ? 'downloadingScore' : 'sight.loading');
   const downloadPercent = loaded.download?.percent;
+  const openingMessage = t(downloadPercent === undefined ? 'sight.loading' : 'downloadingScore');
   const preview = readingSource || Boolean(loaded.document?.visits.length);
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   const settingsOpen = panel === 'settings';
@@ -870,7 +872,7 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
       voices={rhythm ? tapVoices.map(({ voice, label }) => ({ id: voice.id, label }))
         : parts.flatMap(part => part.lines.map(({ voice }) => ({ id: voice.id, label: voiceLabel(voice) })))} />,
   } : undefined;
-  return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing && playable || undefined}>
+  return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
       backTo={`/choirs/${choirId}`} onBack={onBack} backLabel={t('sight.backToQuestions')}
@@ -878,8 +880,8 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         <div className="challenge-standard-actions">
           {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
             onClick={() => { setSourceMode('saved'); setEditing(true); }}><Pencil size={18} aria-hidden="true" /></button>}
-          {board && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
-            title={t('sight.bestResults')} aria-haspopup="dialog" disabled={audioBusy || measuring}
+          {(board || saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
+            title={t('sight.bestResults')} aria-haspopup="dialog" disabled={!board || audioBusy || measuring} data-score-pending={!board || undefined}
             onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
         </div>
         <div className="practice-review-mixer">
@@ -978,13 +980,14 @@ function QuestionWorkspace({ exerciseType, owner, choirId, sessionId, userId, ca
         </div>
       </form>}
       {!editing && readingSource && <div className="challenge-source-loading">
-        <LoadingStatus>{openingMessage}</LoadingStatus>
-        {source?.kind === 'cloud' && <PendingText>
+        <PendingText>
+          <span className="challenge-source-caption" aria-hidden="true">{openingMessage}
+            {downloadPercent !== undefined && <span>
+              {new Intl.NumberFormat(locale, { style: 'percent' }).format(downloadPercent / 100)}
+            </span>}
+          </span>
           <progress aria-label={openingMessage} max={100} value={downloadPercent} />
-          {downloadPercent !== undefined && <span aria-hidden="true">
-            {new Intl.NumberFormat(locale, { style: 'percent' }).format(downloadPercent / 100)}
-          </span>}
-        </PendingText>}
+        </PendingText>
       </div>}
       {(status === 'error' || status === 'unavailable') && <div>
         <p role="alert" className="challenge-error">{t('sight.sourceError')}</p>

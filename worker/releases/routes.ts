@@ -3,7 +3,7 @@ import type { AppEnvironment } from "../env";
 import { requireAdmin } from "../admin/access";
 import { buildId } from "../../src/shared/build";
 import { releaseContract, releaseSelectionSchema, releasePromotionSchema } from "../../src/shared/release-channels";
-import { channels, manifest, preference, releaseDB, compatibilityReady, releaseVersion, extendedVerification, stableStorageBaseline } from "./catalog";
+import { channels, manifest, preference, releaseDB, compatibilityReady, releaseVersion, extendedVerification, stableStorageBaseline, selectChannelRelease } from "./catalog";
 export const releaseRoutes = new Hono<AppEnvironment>();
 releaseRoutes.use("*", async (c, next) => { c.header("Cache-Control", "private, no-store"); await next(); });
 releaseRoutes.get("/release-storage-baseline", async c => {
@@ -12,18 +12,17 @@ releaseRoutes.get("/release-storage-baseline", async c => {
   return baseline ? c.json(baseline) : c.json({ error: "release_unavailable" }, 503);
 });
 releaseRoutes.get("/client-release", async c => {
-  const pointer = await channels(c.env);
-  if (!pointer) return c.json({ error: "release_unavailable" }, 503);
-  const choice = preference(c.req.raw), target = pointer[choice.channel];
-  if (!await manifest(c.env, target)) return c.json({ error: "release_unavailable" }, 503);
-  return c.json({ ...choice, target, revision: pointer.revision, backend: buildId, contract: releaseContract });
+  const choice = preference(c.req.raw);
+  const selected = await selectChannelRelease(c.env, choice.channel);
+  if (!selected || !await selected.readManifest()) return c.json({ error: "release_unavailable" }, 503);
+  return c.json({ ...choice, target: selected.target, revision: selected.revision, backend: buildId, contract: releaseContract });
 });
 releaseRoutes.post("/client-release", async c => {
   if (c.req.header("Origin") !== new URL(c.env.BETTER_AUTH_URL).origin) return c.json({ error: "forbidden" }, 403);
   const input = releaseSelectionSchema.safeParse(await c.req.json().catch(() => null));
   if (!input.success) return c.json({ error: "invalid_selection" }, 400);
-  const pointer = await channels(c.env);
-  if (!pointer || !await manifest(c.env, pointer[input.data.channel])) return c.json({ error: "release_unavailable" }, 503);
+  const selected = await selectChannelRelease(c.env, input.data.channel);
+  if (!await selected?.readManifest()) return c.json({ error: "release_unavailable" }, 503);
   c.header("Set-Cookie", `same-page-channel=${input.data.channel}.${input.data.intent}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000`, { append: true });
   return c.body(null, 204);
 });

@@ -23,10 +23,14 @@
 .challenge-actions { margin-block: .6rem .85rem; }
 .challenge-actions button { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; }
 .challenge-error { color: var(--ui-danger, #a33535); }
-.challenge-source-loading { display: grid; gap: .25rem; inline-size: min(100%, 18rem); }
-.challenge-source-loading > .pending-text { display: flex; align-items: center; gap: .6rem; color: var(--muted); font-size: .8rem; }
-.challenge-source-loading progress { flex: 1; min-inline-size: 0; block-size: .35rem; accent-color: var(--brand); }
-.challenge-workspace .challenge-page, .challenge-workspace .task-header { max-width: 49rem; margin-inline: auto; }
+.challenge-source-loading { inline-size: 100%; margin-block: auto; padding-block: 1rem; }
+.challenge-source-loading > .pending-text { display: grid; gap: .45rem; color: var(--muted); font-size: .875rem; }
+.challenge-source-caption { display: flex; justify-content: space-between; gap: .6rem; }
+.challenge-source-loading progress { inline-size: 100%; block-size: .35rem; accent-color: var(--brand); }
+.challenge-header-actions .icon-button[data-score-pending]:disabled {
+  background: transparent; color: var(--muted); cursor: default;
+}
+.challenge-workspace .task-header { margin-inline: auto; }
 .challenge-workspace .task-header { border-block-end: 0; padding: 1rem clamp(1rem, 4vw, 2rem); }
 .challenge-workspace .task-header + main { padding-block-start: 0; }
 .challenge-workspace .task-header h1 { font-size: clamp(1.15rem, 2vw, 1.5rem); letter-spacing: -.018em; }

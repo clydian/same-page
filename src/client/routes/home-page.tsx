@@ -19,8 +19,6 @@ import {
   type ChoirSummary,
 } from "../../shared/choirs";
 import { useProductIntro } from "../components/use-product-intro";
-import { ProductIntroStatus } from "../components/product-feature-sections";
-import { useNetworkStatus } from "../platform/use-network-status";
 import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
@@ -65,7 +63,6 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
 function HomeContent({ identity, startup }: { identity: ApplicationIdentity; startup: boolean }) {
   const { session } = identity;
   const t = useMessages("entry");
-  const location = useLocation();
   const navigate = useNavigate();
   const [previewChoir, setPreviewChoir] = useState<ChoirSummary | null>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
@@ -138,9 +135,7 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
       </main>
     </div>
   ) : (
-    <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction}
-      refreshIntro={!startup && !new URLSearchParams(location.search).has("experience")
-        && (!location.hash || /^#(?:home|features|feature-(?:notes|player|practice))$/.test(location.hash))} />
+    <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction} />
   );
   return <>
     {startup ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
@@ -149,23 +144,20 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
 }
 
 // This child only mounts once StartupEntry has chosen the homepage.
-function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro }: {
+function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   session: ApplicationIdentity["session"];
   hasDriveIdentity: boolean;
   previewAction: ReactNode;
-  refreshIntro: boolean;
 }) {
   const t = useMessages("entry");
   const { pathname } = useLocation();
   const runningInApp = useInstall()?.runningInApp;
-  const { content, pending, retry } = useProductIntro(refreshIntro);
-  const online = useNetworkStatus();
-  const introUnavailableOffline = refreshIntro && !content && !online;
+  const content = useProductIntro();
   return (
     <div className="marketing-page" data-public-home={pathname === "/" && !runningInApp ? "" : undefined}>
       <AppHeader
         actions={
-          introUnavailableOffline || session.data?.user || session.isPending ? null : (
+          session.data?.user || session.isPending ? null : (
             <Link className="header-action header-action--primary" to="/login">
               {t("drive.login")}
             </Link>
@@ -174,25 +166,24 @@ function MarketingHome({ session, hasDriveIdentity, previewAction, refreshIntro 
       />
 
       <main className="marketing-content">
-        <section className={content ? "marketing-hero" : "marketing-hero marketing-hero--without-intro"} aria-labelledby="page-title">
+        <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
-            <h1 id="page-title">{content?.title ?? t("about.product")}</h1>
-            {content ? <div className="hero-description"><p>{content.summary}</p></div>
-              : refreshIntro && <ProductIntroStatus pending={pending} retry={retry} />}
-            {(!introUnavailableOffline || hasDriveIdentity) && <div className="hero-actions">
+            <h1 id="page-title">{content.title}</h1>
+            <div className="hero-description"><p>{content.summary}</p></div>
+            <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
-                {!introUnavailableOffline && previewAction}
+                {previewAction}
               </> : (
                 <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
               )}
-            </div>}
+            </div>
           </div>
-          {content && <div className="marketing-hero__art">
+          <div className="marketing-hero__art">
             <HomeFeatureOverview content={content} />
-          </div>}
+          </div>
         </section>
-        {!introUnavailableOffline && <HomeFeatures content={content} />}
+        <HomeFeatures content={content} />
       </main>
 
       {session.data?.user && <BottomNavigation />}

@@ -106,7 +106,7 @@ async function playbackAsset(request: Request) {
   return runtime.asset(request);
 }
 
-const animations = /^\/assets\/(?:shared-layers|personal-layer|replace-pdf|offline-sync|player-overview|singing-practice|rhythm-practice)-animation-[^/]+\.webp$/;
+const animations = /^\/(?:_releases\/[a-f0-9]{40}\/)?assets\/(?:feature-overview|shared-layers|personal-layer|replace-pdf|offline-sync|every-device|player-overview|singing-practice|rhythm-practice)-animation-[^/]+\.webp$/;
 async function animation(request: Request) {
   const cache = await caches.open('same-page-home-animations');
   const cached = await cache.match(request);
