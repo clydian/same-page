@@ -1,5 +1,5 @@
 import { useAppLocale, useMessages } from "../../i18n";
-import { readAppearance, saveAppearance, solfegeSizeRange, type AppearancePreferences, type XmlSolfegePart } from "../appearance/appearance-store";
+import { readAppearance, saveAppearance, solfegeSizeRange, type AppearancePreferences } from "../appearance/appearance-store";
 import { useAppearance } from "../appearance/appearance-context";
 import {
   useEffect,
@@ -44,7 +44,8 @@ function solfegePartName(part: PlayerState["parts"][number]) {
   return part.unnamed === undefined ? part.name.trim().normalize().toLowerCase() : null;
 }
 
-function restoreSolfegePart(parts: PlayerState["parts"], saved: XmlSolfegePart | undefined, source: string | undefined) {
+function restoreSolfegePart(parts: PlayerState["parts"], saved: AppearancePreferences["xmlSolfegePart"], source: string | undefined) {
+  if (saved === "voices") return saved;
   if (!saved) return null;
   if (source && saved.source === source && parts.some(part => part.id === saved.id)) return saved.id;
   if (!saved.name) return null;
@@ -86,7 +87,7 @@ export function MusicXmlPractice({
   const solfegeSize = preferences.solfegeSize ?? 1;
   const [lyricSizeSaveFailed, setLyricSizeSaveFailed] = useState(false);
   const [solfegeSaveFailed, setSolfegeSaveFailed] = useState(false);
-  const saveSolfege = (patch: Partial<Pick<AppearancePreferences, "xmlSolfegeMode" | "xmlSolfegePart" | "solfegeSize">>) => {
+  const saveSolfege = (patch: Partial<Pick<AppearancePreferences, "xmlSolfegeMode" | "xmlSolfegePart" | "xmlSolfegeFormat" | "xmlSolfegeCoverage" | "solfegeSize">>) => {
     setSolfegeSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), ...patch }));
   };
   const systemMessages = useMessages("system");
@@ -121,10 +122,18 @@ export function MusicXmlPractice({
   const solfegeDisabled = !ready || view === "pdf";
   const solfegeSource = source && JSON.stringify([source.choirId, source.attachment.id, source.attachment.revision]);
   const toggleSolfege = (visible: boolean) => {
-    if (visible) session?.solfege(true, restoreSolfegePart(state.parts, preferences.xmlSolfegePart, solfegeSource), preferences.xmlSolfegeMode ?? "annotation");
-    else session?.solfege(false);
+    if (!visible) { session?.solfege(false); return; }
+    session?.solfege(true, restoreSolfegePart(state.parts, preferences.xmlSolfegePart, solfegeSource), preferences.xmlSolfegeMode ?? "annotation", {
+      format: preferences.xmlSolfegeFormat ?? "number",
+      coverage: preferences.xmlSolfegeCoverage ?? "complete",
+    });
   };
   const selectSolfegePart = (value: string) => {
+    if (value === "voices") {
+      session?.solfege(true, value);
+      saveSolfege({ xmlSolfegePart: value });
+      return;
+    }
     const part = state.parts.find(item => String(item.id) === value);
     session?.solfege(true, part?.id ?? null);
     saveSolfege({ xmlSolfegePart: part && { id: part.id, name: solfegePartName(part), source: solfegeSource } });
@@ -314,7 +323,7 @@ export function MusicXmlPractice({
         </PracticeDisclosure>
         <LoopRangeEditor rememberedRange={savedLoop?.session === session ? savedLoop?.range : null} onRememberRange={range => setSavedLoop({ session, range })} session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
         <div className="practice-flat-settings">
-          <PracticeSetting title={t("scaleDegrees")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={solfegeDisabled} onChange={toggleSolfege} />
+          <PracticeSetting title={t("xmlSolfege")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={solfegeDisabled} onChange={toggleSolfege} />
           {state.solfege && <div className="practice-solfege-settings">
             <label className="practice-field practice-inline-field">
               <span>{t("scaleDegreeMode")}</span>
@@ -328,6 +337,30 @@ export function MusicXmlPractice({
               </select>
             </label>
             <label className="practice-field practice-inline-field">
+              <span>{t("scaleDegreeFormat")}</span>
+              <select aria-label={t("scaleDegreeFormat")} value={state.solfegeFormat ?? "number"} disabled={solfegeDisabled} onChange={event => {
+                const value = event.target.value;
+                const format = value === "uppercase" || value === "lowercase" ? value : "number";
+                session?.solfege(true, undefined, undefined, { format });
+                saveSolfege({ xmlSolfegeFormat: format });
+              }}>
+                <option value="number">{t("scaleDegreeNumbers")}</option>
+                <option value="uppercase">{t("scaleDegreeUppercase")}</option>
+                <option value="lowercase">{t("scaleDegreeLowercase")}</option>
+              </select>
+            </label>
+            <label className="practice-field practice-inline-field">
+              <span>{t("scaleDegreeCoverage")}</span>
+              <select aria-label={t("scaleDegreeCoverage")} value={state.solfegeCoverage ?? "complete"} disabled={solfegeDisabled} onChange={event => {
+                const coverage = event.target.value === "focused" ? "focused" : "complete";
+                session?.solfege(true, undefined, undefined, { coverage });
+                saveSolfege({ xmlSolfegeCoverage: coverage });
+              }}>
+                <option value="complete">{t("scaleDegreeComplete")}</option>
+                <option value="focused">{t("scaleDegreeFocused")}</option>
+              </select>
+            </label>
+            <label className="practice-field practice-inline-field">
               <span>{t("annotationRange")}</span>
               <select
                 aria-label={t("annotationRange")}
@@ -336,6 +369,7 @@ export function MusicXmlPractice({
                 onChange={event => selectSolfegePart(event.target.value)}
               >
                 <option value="all">{t("allParts")}</option>
+                <option value="voices">{t("allVocalParts")}</option>
                 {state.parts.map((part) => (
                   <option key={part.id} value={part.id}>
                     {t("onlyPart", { part: partName(part) })}

@@ -35,3 +35,28 @@ export function accidentalFixture() {
   </part>
 </score-partwise>`);
 }
+
+export function focusedSolfegeFixture() {
+  const note = (step, octave, { alter = 0, accidental, voice = 1, duration = 1, chord = false } = {}) =>
+    `<note>${chord ? '<chord/>' : ''}<pitch><step>${step}</step><alter>${alter}</alter><octave>${octave}</octave></pitch><duration>${duration}</duration><voice>${voice}</voice><type>${duration === 2 ? 'half' : 'quarter'}</type>${accidental ? `<accidental>${accidental}</accidental>` : ''}</note>`;
+  const n = (step, options) => note(step, 4, options);
+  const hiddenRest = duration => `<note print-object="no"><rest/><duration>${duration}</duration><voice>2</voice><type>${duration === 2 ? 'half' : 'quarter'}</type></note>`;
+  const key = fifths => `<key><fifths>${fifths}</fifths></key>`;
+  const attributes = `<attributes><divisions>1</divisions>${key(0)}<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>`;
+  const part = (id, measures) => `<part id="${id}">${measures.map((music, index) => `<measure number="${index + 1}">${index ? '' : attributes}${music}</measure>`).join('')}</part>`;
+  return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0"><work><work-title>分部与跳进 · 合成谱例</work-title></work>
+<part-list>
+  <score-part id="P1"><part-name>Soprano</part-name></score-part>
+  <score-part id="P2"><part-name>Piano</part-name></score-part>
+  <score-part id="P3"><part-name>Line X</part-name></score-part>
+</part-list>
+${part('P1', [
+    n('C') + n('G') + n('C') + n('C') + n('E', { chord: true }) + '<backup><duration>4</duration></backup>' + hiddenRest(1) + n('A', { voice: 2 }) + hiddenRest(2),
+    n('C') + n('A', { chord: true }) + n('F', { alter: 1, accidental: 'sharp', duration: 2 }) + n('G', { chord: true, duration: 2 }) + n('F', { accidental: 'natural' }),
+    `<attributes>${key(1)}</attributes>` + n('F', { alter: 1 }) + note('C', 5) + note('E', 5) + note('G', 3),
+  ])}
+${part('P2', [note('C', 3) + n('C') + n('G') + n('G'), n('G').repeat(4), n('G').repeat(4)])}
+${part('P3', [n('E') + note('C', 5) + note('C', 5) + note('C', 5), note('C', 5).repeat(4), note('C', 5).repeat(4)])}
+</score-partwise>`);
+}

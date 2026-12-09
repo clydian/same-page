@@ -147,6 +147,16 @@ function programForName(name: string): number | undefined {
   return namedInstruments.find(([pattern]) => pattern.test(name))?.[1];
 }
 
+/** Use source declarations so the synth's fallback program cannot exclude an unknown part. */
+export function isMusicXmlInstrument(track: alphaTab.model.Track, part?: MusicXmlPartTimbre): boolean {
+  if (track.isPercussion) return true;
+  const names = [...(part?.names ?? []), track.name];
+  const namedProgram = names.map(programForName).find(value => value !== undefined);
+  if (namedProgram !== undefined) return !VOCAL_PROGRAMS.has(namedProgram);
+  return part?.program !== undefined && !VOCAL_PROGRAMS.has(part.program)
+    && !names.some(name => EXPLICIT_VOCAL_PATTERN.test(name) || AMBIGUOUS_VOCAL_PATTERN.test(name));
+}
+
 export function applyMusicXmlTimbres(tracks: alphaTab.model.Track[], source: MusicXmlPartTimbre[]): void {
   applyTimbreMix(tracks, classifyTimbreRoles(tracks, []));
   for (const track of tracks) {

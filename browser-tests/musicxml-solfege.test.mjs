@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { closePractice } from './practice-controls.mjs';
-import { accidentalFixture, chordFixture } from './fixtures/solfege-chords.mjs';
+import { accidentalFixture, chordFixture, focusedSolfegeFixture } from './fixtures/solfege-chords.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
-for (const [engine, type, viewport] of [
+const devices = [
   ['chromium', chromium, { width: 390, height: 844 }],
   ['webkit', webkit, { width: 820, height: 1180 }],
-]) test(`XML solfege shares playback cues and restores display preferences (${engine})`, { timeout: 120_000 }, async t => {
+];
+
+for (const [engine, type, viewport] of devices) test(`XML solfege shares playback cues and restores display preferences (${engine})`, { timeout: 120_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, productAdmin: true });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
@@ -28,10 +32,10 @@ for (const [engine, type, viewport] of [
   const play = player.getByRole('button', { name: '播放', exact: true });
   const pause = player.getByRole('button', { name: '暂停', exact: true });
   const dialog = page.getByRole('dialog', { name: '练习设置', exact: true });
-  const toggle = dialog.getByRole('switch', { name: '首调数字', exact: true });
+  const toggle = dialog.getByRole('switch', { name: '首调唱名', exact: true });
   const mode = dialog.getByLabel('显示方式', { exact: true });
   const scope = dialog.getByLabel('标注范围', { exact: true });
-  const size = dialog.getByRole('slider', { name: '首调数字字号', exact: true });
+  const size = dialog.getByRole('slider', { name: '唱名字号', exact: true });
   const sheet = page.locator('.practice-notation');
   const numbers = sheet.locator('.hybrid-number text');
   const highlighted = sheet.locator('.at-highlight').filter({ has: page.locator('g.at') });
@@ -129,4 +133,86 @@ for (const [engine, type, viewport] of [
   await closeSettings();
   await expect(numbers).toHaveCount(0);
   await expect(accidentals.filter({ visible: true })).toHaveCount(5);
+});
+
+for (const [engine, type, viewport] of devices) test(`XML solfege format, focused marking and vocal scope combine (${engine})`, { timeout: 90_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
+  const context = await browser.newContext({ locale: 'zh-CN', viewport, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await signInPracticeFixture(fixture, context.request);
+  const file = 'divisi.musicxml';
+  await seedPracticeMusicXml(fixture, context.request, file, focusedSolfegeFixture());
+  const page = await context.newPage();
+  const player = page.getByTestId('musicxml-player');
+  const dialog = page.getByRole('dialog', { name: '练习设置' });
+  const openSettings = () => player.getByRole('button', { name: '练习设置', exact: true }).click();
+  const closeSettings = () => dialog.getByRole('button', { name: '关闭练习设置', exact: true }).click();
+  const format = dialog.getByLabel('唱名格式');
+  const coverage = dialog.getByLabel('标注密度');
+  const scope = dialog.getByLabel('标注范围');
+  const mode = dialog.getByLabel('显示方式');
+  const labels = page.locator('.practice-notation .solfege-degree-label');
+  const headSymbols = page.locator('.practice-notation .hybrid-number text');
+  const capture = async name => {
+    const folder = process.env.SAME_PAGE_SOLFEGE_SCREENSHOTS;
+    if (!folder) return;
+    await mkdir(folder, { recursive: true });
+    await page.screenshot({ path: join(folder, `${engine === 'webkit' ? 'ipad' : 'phone'}-${name}.png`), animations: 'disabled' });
+  };
+
+  async function openScore() {
+    await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
+    await page.getByRole('button', { name: /更多操作$/ }).click();
+    await page.getByRole('menuitem', { name: '播放乐谱', exact: true }).click();
+    await page.getByRole('button', { name: file, exact: true }).click();
+    await expect(player.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 45_000 });
+    await openSettings();
+    const toggle = dialog.getByRole('switch', { name: '首调唱名', exact: true });
+    await expect(toggle).not.toBeChecked();
+    await toggle.press('Space');
+  }
+
+  await openScore();
+  await expect(mode).toHaveValue('annotation');
+  await expect(format).toHaveValue('number');
+  await expect(coverage).toHaveValue('complete');
+  await expect(scope).toHaveValue('all');
+  await expect(labels).toHaveCount(39);
+  await format.selectOption('lowercase');
+  await coverage.selectOption('focused');
+  await scope.selectOption({ label: '全部人声' });
+  // C→G and F♯→C are fifths. A in the separate XML voice and the next C
+  // both qualify, as do A in the next chord and the compound descent to G3.
+  await expect(labels).toHaveText(['d', 'l', 'l', '♯f', 'f', 'd', 'd']);
+  await closeSettings();
+  await capture('annotation');
+
+  await openSettings();
+  await mode.selectOption('hybrid');
+  await expect(coverage).toHaveValue('focused');
+  await expect(format).toHaveValue('lowercase');
+  await expect(scope).toHaveValue('voices');
+  await format.selectOption('uppercase');
+  await expect(headSymbols).toContainText(['L']);
+  await capture('settings');
+  await closeSettings();
+  await capture('after');
+  await expect(labels).toContainText(['♯F']);
+  const mixedQuarter = page.locator('g[class^="b"]').filter({ has: page.locator('.hybrid-number text', { hasText: /^L$/ }) })
+    .filter({ has: page.locator(':scope > g.at:not(.hybrid-native-head)', { hasText: /^\uE0A4$/u }) });
+  await expect(mixedQuarter).toHaveCount(1);
+  await expect(page.locator('g.at', { hasText: /^\uE0A3$/u }).filter({ visible: true })).toHaveCount(2);
+  await closePractice(page);
+  await openScore();
+  await expect(mode).toHaveValue('hybrid');
+  await expect(format).toHaveValue('uppercase');
+  await expect(coverage).toHaveValue('focused');
+  await expect(scope).toHaveValue('voices');
+  await scope.selectOption('all');
+  await expect(headSymbols.or(labels)).toHaveCount(8);
+  await scope.selectOption({ label: '仅 Piano' });
+  await expect(headSymbols).toHaveText(['D']);
 });

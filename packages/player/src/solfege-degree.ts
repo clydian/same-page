@@ -1,4 +1,6 @@
-import type { rendering } from '@coderline/alphatab';
+import type { model, rendering } from '@coderline/alphatab';
+
+export type SolfegeFormat = 'number' | 'uppercase' | 'lowercase';
 
 interface Spelling {
   degree: number;
@@ -9,6 +11,7 @@ const DEGREE_SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
 const SHARP_KEY_SIGNATURE_ORDER = [3, 0, 4, 1, 5, 2, 6] as const;
 const FLAT_KEY_SIGNATURE_ORDER = [6, 2, 5, 1, 4, 0, 3] as const;
 const MAJOR_TONIC_DEGREES = [0, 4, 1, 5, 2, 6, 3, 0, 4, 1, 5, 2, 6, 3, 0] as const;
+const SOLFEGE_SYMBOLS = { number: '1234567', uppercase: 'DRMFSLT', lowercase: 'drmfslt' };
 
 const SHARP_PREFERRED_SPELLINGS: readonly Spelling[] = [
   { degree: 0, accidentalOffset: 0 },
@@ -120,17 +123,61 @@ export const solfegeDegreeLabel = (
   noteValue: number,
   keySignature: number,
   accidentalMode: number,
+  format: SolfegeFormat = 'number',
 ): string => {
   const safeKeySignature = Math.max(-7, Math.min(7, Math.round(keySignature)));
   const spelling = resolveSpelling(noteValue, safeKeySignature, accidentalMode);
   const tonicDegree = MAJOR_TONIC_DEGREES[safeKeySignature + 7];
-  const degree = ((spelling.degree - tonicDegree + 7) % 7) + 1;
+  const degree = (spelling.degree - tonicDegree + 7) % 7;
   const chromaticOffset =
     spelling.accidentalOffset - keySignatureAccidentalOffset(safeKeySignature, spelling.degree);
-  return `${accidentalPrefix(chromaticOffset)}${degree}`;
+  return `${accidentalPrefix(chromaticOffset)}${SOLFEGE_SYMBOLS[format][degree]}`;
 };
 
-export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number) {
+export function solfegeKeySignature({ beat }: model.Note) {
+  return beat.voice.bar.getKeySignatureAt(beat.displayStart);
+}
+
+/** Collect adjacent groups within one MusicXML part, including simultaneous divisi in separate XML voices. */
+export function focusedSolfegeNotes(track: model.Track): Set<model.Note> {
+  const focused = new Set<model.Note>();
+  let previous: number[] = [];
+  for (const { index } of track.score.masterBars) {
+    const onsets = new Map<number, model.Note[]>();
+    for (const staff of track.staves) for (const voice of staff.bars[index]?.voices ?? []) for (const beat of voice.beats) {
+      const notes = beat.notes.filter(note => note.isVisible && !note.isPercussion && !note.isDead && !note.isTieDestination);
+      if (!notes.length) continue;
+      const tick = Math.round(beat.displayStart * 1e6);
+      const group = onsets.get(tick);
+      if (group) group.push(...notes);
+      else onsets.set(tick, notes);
+    }
+
+    // Accidentals carry within a measure on the same staff and written octave.
+    const accidentals = new Map<string, { key: number; offset: number }>();
+    for (const [, group] of [...onsets].sort(([a], [b]) => a - b)) {
+      const current = group.map(note => {
+        const key = solfegeKeySignature(note);
+        const { degree, accidentalOffset } = resolveSpelling(note.displayValue, key, note.accidentalMode);
+        const octave = Math.floor((note.displayValue - accidentalOffset) / 12);
+        const pitch = octave * 7 + degree;
+        const offset = accidentalOffset - keySignatureAccidentalOffset(key, degree);
+        const position = `${note.beat.voice.bar.staff.index}:${pitch}`;
+        const earlier = accidentals.get(position);
+        // A fifth spans four diatonic steps. Only sixths and larger count, in either direction.
+        if (offset || (earlier?.key === key && earlier.offset) || previous.some(from => Math.abs(from - pitch) > 4)) {
+          focused.add(note);
+        }
+        return { pitch, position, key, offset };
+      });
+      for (const { position, key, offset } of current) accidentals.set(position, { key, offset });
+      previous = current.map(({ pitch }) => pitch);
+    }
+  }
+  return focused;
+}
+
+export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
   const overlay = document.createElement('div');
   overlay.className = 'solfege-overlay';
   overlay.setAttribute('aria-hidden', 'true');
@@ -140,7 +187,7 @@ export function createSolfegeOverlay(document: Document, heads: Iterable<renderi
   const gap = 2 * scale / .8;
   for (const { note, noteHeadBounds: head, beatBounds } of heads) {
     if (!note.isVisible || note.isPercussion || note.isDead) continue;
-    const degree = solfegeDegreeLabel(note.displayValue, note.beat.voice.bar.keySignature, note.accidentalMode);
+    const degree = solfegeDegreeLabel(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
     const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}`;
     if (seen.has(key)) continue;
     seen.add(key);

@@ -1,3 +1,5 @@
+import type { SolfegeCoverage, SolfegeFormat } from "@same-page/player";
+
 export type InterfaceTheme = "system" | "light" | "dark";
 export type PaperTheme = "original" | "soft" | "inverted";
 export type XmlSolfegePart = {
@@ -14,7 +16,9 @@ export type AppearancePreferences = {
   lyricSize?: number;
   solfegeSize?: number;
   xmlSolfegeMode?: "annotation" | "hybrid";
-  xmlSolfegePart?: XmlSolfegePart;
+  xmlSolfegeFormat?: SolfegeFormat;
+  xmlSolfegeCoverage?: SolfegeCoverage;
+  xmlSolfegePart?: XmlSolfegePart | "voices";
 };
 export const solfegeSizeRange = { minValue: .5, maxValue: 1.5, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
@@ -27,7 +31,8 @@ const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: AppearancePreferences }>();
 const volatile = new Map<string, AppearancePreferences>();
 
-function parseXmlSolfegePart(part: unknown): XmlSolfegePart | undefined {
+function parseXmlSolfegePart(part: unknown): AppearancePreferences["xmlSolfegePart"] {
+  if (part === "voices") return part;
   if (!part || typeof part !== "object" || !("id" in part) || typeof part.id !== "number"
     || !Number.isSafeInteger(part.id) || part.id < 0 || !("name" in part)
     || (part.name !== null && typeof part.name !== "string")) return;
@@ -50,6 +55,9 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
       solfegeSize: typeof value.solfegeSize === 'number' && value.solfegeSize >= solfegeSizeRange.minValue && value.solfegeSize <= solfegeSizeRange.maxValue
         ? Math.round(value.solfegeSize * 10) / 10 : 1,
       ...(value.xmlSolfegeMode === "hybrid" || value.xmlSolfegeMode === "annotation" ? { xmlSolfegeMode: value.xmlSolfegeMode } : {}),
+      ...(value.xmlSolfegeFormat === "number" || value.xmlSolfegeFormat === "uppercase" || value.xmlSolfegeFormat === "lowercase"
+        ? { xmlSolfegeFormat: value.xmlSolfegeFormat } : {}),
+      ...(value.xmlSolfegeCoverage === "complete" || value.xmlSolfegeCoverage === "focused" ? { xmlSolfegeCoverage: value.xmlSolfegeCoverage } : {}),
       ...(xmlSolfegePart && { xmlSolfegePart }),
     };
   } catch { return defaultAppearance; }
