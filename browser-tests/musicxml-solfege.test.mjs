@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { closePractice } from './practice-controls.mjs';
-import { chordFixture } from './fixtures/solfege-chords.mjs';
+import { accidentalFixture, chordFixture } from './fixtures/solfege-chords.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
@@ -19,6 +19,7 @@ for (const [engine, type, viewport] of [
   await signInPracticeFixture(fixture, context.request);
   const other = { ...fixture, choirId: fixture.adminDriveId, scoreId: fixture.adminScoreId };
   await seedPracticeMusicXml(fixture, context.request, 'chords.musicxml', chordFixture());
+  await seedPracticeMusicXml(fixture, context.request, 'accidentals.musicxml', accidentalFixture());
   await seedPracticeMusicXml(other, context.request, 'piano-first.musicxml', chordFixture(['Piano', 'Soprano']));
   await seedPracticeMusicXml(other, context.request, 'voice-only.musicxml', chordFixture(['Soprano']));
 
@@ -79,7 +80,7 @@ for (const [engine, type, viewport] of [
     const digits = [...group.querySelectorAll('.hybrid-number text')].map(digit => digit.textContent).join('');
     return [[heads.length, digits, group.querySelectorAll('.hybrid-number rect').length]];
   }));
-  assert.deepEqual(chords.sort(), [[2, '', 0], [2, '', 0], [2, '51', 3], [3, '531', 3], [3, '642', 1], [3, '743', 0]]);
+  assert.deepEqual(chords.sort(), [[2, '', 0], [2, '51', 3], [2, '6♯4', 0], [3, '531', 3], [3, '642', 1], [3, '743', 0]]);
   await pause.click();
   await expect(play).toBeVisible();
   await expect(highlighted).toHaveCount(0);
@@ -113,4 +114,19 @@ for (const [engine, type, viewport] of [
   await openScore(other, 'voice-only.musicxml');
   await expect(scope).toHaveValue('all');
   await expect(numbers).toHaveCount(2);
+
+  await openScore(fixture, 'accidentals.musicxml');
+  await size.press('Home');
+  for (let step = 0; step < 5; step++) await size.press('ArrowRight');
+  await expect(size).toHaveAttribute('aria-valuetext', '100%');
+  await closeSettings();
+  await expect(numbers).toHaveText(['3', '♯4', '♮4', '♯4', '6', '3', '♭3', '♭3', '♮3']);
+  const accidentals = sheet.locator('g[class^="b"] > g.at').filter({ hasText: /^[\uE260-\uE262]$/u });
+  await expect(accidentals).toHaveCount(5);
+  await expect(accidentals.filter({ visible: true })).toHaveCount(0);
+  await openSettings();
+  await mode.selectOption('annotation');
+  await closeSettings();
+  await expect(numbers).toHaveCount(0);
+  await expect(accidentals.filter({ visible: true })).toHaveCount(5);
 });
