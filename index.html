@@ -28,10 +28,11 @@
         document.documentElement.dataset.uiTheme = dark ? "dark" : "light";
         document.documentElement.dataset.paperTheme = ["original", "soft", "inverted"].includes(selected) ? selected : dark ? "soft" : "original";
         document.documentElement.dataset.invertAnnotations = String(value.invertAnnotations === true);
-        // Predict the website palette only until React renders HomePage. Match InstallProvider's launch signals.
+        // Predict the website palette until React renders HomePage. Match InstallProvider's legacy launch signals.
         const publicHome = location.pathname === "/" && search.get("join") !== "1"
           && !new URLSearchParams(location.hash.slice(1)).has("invite")
-          && !["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(mode => matchMedia(`(display-mode: ${mode})`).matches)
+          && !["standalone", "minimal-ui", "window-controls-overlay"].some(mode => matchMedia(`(display-mode: ${mode})`).matches)
+          && !(/Android/.test(navigator.userAgent) && matchMedia("(display-mode: fullscreen)").matches)
           && navigator.standalone !== true && !/^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
         if (publicHome) document.documentElement.dataset.publicHome = "";
         else if (dark) document.querySelector('meta[name="theme-color"]').content = "#000000";

@@ -38,8 +38,8 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
   const location = useLocation();
   const { invitation, finishInvitation } = useDriveInvitation();
   const t = useMessages("entry");
-  const installed = useInstall()?.runningInApp === true;
-  const startupIntent = (startup || (legacyLaunch && installed)) && !location.search && !location.hash;
+  const legacyAppLaunch = useInstall()?.legacyAppLaunch === true;
+  const startupIntent = (startup || (legacyLaunch && legacyAppLaunch)) && !location.search && !location.hash;
   const inviteEntry = new URLSearchParams(location.search).get("join") === "1" || Boolean(invitation.link && location.hash);
   if (!inviteEntry && invitation.link) finishInvitation();
   // Explicit admission owns its lifetime even when it replaces the local owner.
@@ -151,10 +151,10 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
 }) {
   const t = useMessages("entry");
   const { pathname } = useLocation();
-  const runningInApp = useInstall()?.runningInApp;
+  const legacyAppLaunch = useInstall()?.legacyAppLaunch;
   const content = useProductIntro();
   return (
-    <div className="marketing-page" data-public-home={pathname === "/" && !runningInApp ? "" : undefined}>
+    <div className="marketing-page" data-public-home={pathname === "/" && !legacyAppLaunch ? "" : undefined}>
       <AppHeader
         actions={
           session.data?.user || session.isPending ? null : (

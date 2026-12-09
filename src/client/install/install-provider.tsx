@@ -19,9 +19,10 @@ interface InstallPromptEvent extends Event {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const modes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"];
-function inAppMode() {
-  return modes.some(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches)
+const standaloneModes = ["standalone", "minimal-ui", "window-controls-overlay"];
+const appModes = [...standaloneModes, "fullscreen"];
+function inAppMode(displayModes = appModes) {
+  return displayModes.some(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches)
     || ("standalone" in navigator && navigator.standalone === true)
     // Older APKs can still open / in a Custom Tab.
     || /^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
@@ -35,6 +36,8 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
   const [installed, setInstalled] = useState(inAppMode);
   const [runningInApp, setRunningInApp] = useState(inAppMode);
+  // Sample at launch. Android TWA releases that still open / can use fullscreen mode.
+  const [legacyAppLaunch] = useState(() => inAppMode(/Android/.test(navigator.userAgent) ? appModes : standaloneModes));
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const promptRef = useRef<InstallPromptEvent | null>(null);
   const busyRef = useRef(false);
@@ -47,7 +50,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
     const ready = (event: Event) => { event.preventDefault(); if (!deviceGuide.endsWith("external")) { promptRef.current = event as InstallPromptEvent; setPrompt(promptRef.current); } };
     const complete = () => { promptRef.current = null; setInstalled(true); setRequested(true); setPrompt(null); };
     const modeChanged = () => { if (inAppMode()) { complete(); setRunningInApp(true); setOpen(false); } };
-    const queries = modes.map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
+    const queries = appModes.map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
     window.addEventListener("beforeinstallprompt", ready);
     window.addEventListener("appinstalled", complete);
     queries.forEach(query => query?.addEventListener("change", modeChanged));
@@ -82,7 +85,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   };
   const external = guide.endsWith("external");
   const android = deviceGuide.startsWith("android") || guide.startsWith("android");
-  return <InstallContext value={{ hidden: installed, runningInApp, requested, nativeAvailable: Boolean(prompt) && !external, suggest: !installed && !requested, open: show }}>
+  return <InstallContext value={{ hidden: installed, runningInApp, legacyAppLaunch, requested, nativeAvailable: Boolean(prompt) && !external, suggest: !installed && !requested, open: show }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">

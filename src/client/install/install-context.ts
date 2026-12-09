@@ -3,6 +3,7 @@ import { createContext, useContext } from "react";
 export const InstallContext = createContext<{
   hidden: boolean;
   runningInApp: boolean;
+  legacyAppLaunch: boolean;
   requested: boolean;
   nativeAvailable: boolean;
   suggest: boolean;
