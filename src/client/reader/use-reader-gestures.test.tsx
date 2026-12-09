@@ -542,7 +542,7 @@ function flushAnimationFrame() {
 }
 
 
-it.each([600, 1200, 1500])("divides a %ipx viewport into three equal tap zones", async width => {
+it.each([600, 1200, 1500])("gives the toolbar the middle 40%% of a %ipx viewport", async width => {
   const tap = vi.fn();
   const edge = vi.fn();
   function TapHarness() {
@@ -553,7 +553,7 @@ it.each([600, 1200, 1500])("divides a %ipx viewport into three equal tap zones",
   render(<TapHarness />);
   const viewport = screen.getByTestId("tap-zones");
   vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(50, 0, width, 700));
-  for (const [x, expected] of [[width / 3 - 1, "previous"], [width / 3, "chrome"], [width * 2 / 3 - 1, "chrome"], [width * 2 / 3, "next"]] as const) {
+  for (const [x, expected] of [[width * 0.3 - 1, "previous"], [width * 0.3, "chrome"], [width * 0.7 - 1, "chrome"], [width * 0.7, "next"]] as const) {
     tap.mockClear(); edge.mockClear();
     fireEvent.pointerDown(viewport, { pointerId: 1, clientX: 50 + x, clientY: 100 });
     fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 50 + x, clientY: 100 });

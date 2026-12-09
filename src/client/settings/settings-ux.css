@@ -113,8 +113,6 @@
 }
 .permission-check { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; cursor: pointer; }
 .lifecycle-member .permission-info { margin: 0; }
-.reader-help { padding: 12px 0; }
-.reader-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; }
 .member-actions { margin-top: 20px; }
 .member-actions > summary { min-height: 44px; cursor: pointer; color: var(--muted); display: list-item; align-content: center; }
 .member-actions .settings-actions { margin-top: 4px; }

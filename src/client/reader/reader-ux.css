@@ -198,10 +198,6 @@
 .reader-more-menu__zoom > button:first-child { justify-self: start; padding-left: 0; font-size: 12px; }
 .reader-more-menu__zoom > span { text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .reader-more-menu__zoom > button:not(:first-child) { padding: 0; }
-.reader-more-menu .reader-help { border-top: 1px solid var(--ui-line, #e7ebe7); padding: 4px 0 0; }
-.reader-more-menu .reader-help summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 8px 0; color: var(--ui-muted, #718078); font-size: 12px; cursor: pointer; }
-.reader-more-menu .reader-help[open] summary { padding-bottom: 12px; }
-.reader-more-menu .reader-help[open] summary svg { transform: rotate(180deg); }
 .reader-more-menu button:focus-visible,
 .reader-more-menu a:focus-visible { outline: 2px solid var(--ui-accent, #28634f); outline-offset: 2px; }
 @media (max-width: 36rem) {
@@ -414,11 +410,7 @@
 .reader-guide__surface, .reader-guide__content { width: 100%; height: 100%; outline: none; }
 .reader-guide__content { position: relative; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .reader-guide__heading { position: absolute; top: max(20px, env(safe-area-inset-top)); left: max(24px, env(safe-area-inset-left)); right: max(24px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: center; font-size: 13px; letter-spacing: .08em; }
-.reader-guide__heading button { min-height: 44px; padding: 8px 20px; border: 1px solid var(--ui-accent, #799b8b); border-radius: 999px; background: transparent; color: inherit; font: inherit; letter-spacing: normal; cursor: pointer; }
-.reader-guide__heading button:hover { background: var(--ui-soft, #d5e5da); }
-.reader-guide__heading button:focus-visible { outline: 2px solid var(--ui-accent, #214c45); outline-offset: 4px; }
 .reader-guide__zones { position: absolute; inset: 18% 0 32%; display: grid; grid-template-columns: 1fr; }
-.reader-guide__zones[data-edges] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .reader-guide__zones > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 13px; text-align: center; padding: 8px; }
 .reader-guide__zones > div + div { border-left: 1px dashed var(--ui-accent, #87a895); }
 .reader-guide__zones strong { font-size: 19px; font-weight: 600; }
@@ -519,7 +511,6 @@
 .reader-sync-details { font-size: 13px; }
 .reader-sync-details dt { color: var(--ui-muted, #4d5f54); }
 .reader-sync-explanation { margin: 0; color: var(--ui-muted, #4d5f54); font-size: 13px; line-height: 1.6; }
-.reader-more-menu .reader-help summary { color: var(--ui-muted, #4d5f54); font-size: 13px; }
 .reader-edit-layer-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 12rem; }
 .reader-edit-layer-identity > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .reader-edit-layer-identity small { font-size: 11px; font-weight: 400; line-height: 1.3; color: var(--ui-muted, #4d5f54); white-space: normal; text-align: left; }
@@ -685,11 +676,11 @@
 .reader-guide__content {
   display: grid; grid-template-rows: auto minmax(12rem, 1fr) auto auto; gap: 24px;
   box-sizing: border-box; height: auto; min-height: 100dvh;
-  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  padding: max(20px, var(--safe-top)) max(20px, var(--safe-right)) max(18px, var(--safe-bottom)) max(20px, var(--safe-left));
 }
 .reader-guide__heading { position: static; gap: 12px; }
-.reader-guide__heading button { flex-shrink: 0; }
-.reader-guide__zones { position: static; min-height: 0; margin-inline: -20px; }
+.reader-guide__heading > span + span { text-align: end; letter-spacing: normal; }
+.reader-guide__zones { position: static; min-height: 0; margin-inline: calc(var(--safe-left) - max(20px, var(--safe-left))) calc(var(--safe-right) - max(20px, var(--safe-right))); }
 .reader-guide__zones > div { min-width: 0; overflow-wrap: anywhere; }
 .reader-guide__gestures { position: static; }
 .reader-guide__gestures > span { min-width: 0; overflow-wrap: anywhere; }
