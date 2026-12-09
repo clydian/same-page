@@ -175,7 +175,7 @@ function collectPartTimbres(document: OrderedNode[]): MusicXmlPartTimbre[] {
 }
 
 export function musicXmlPartTimbres(prepared: PreparedMusicXml): MusicXmlPartTimbre[] {
-  return prepared.partTimbres ?? collectPartTimbres(parser.parse(new TextDecoder().decode(prepared.bytes)) as OrderedNode[]);
+  return prepared.partTimbres ?? collectPartTimbres(parseOrderedMusicXml(new TextDecoder().decode(prepared.bytes)));
 }
 
 const collectDynamicEvents = (partChildren: OrderedNode[]): MusicXmlDynamicEvent[] => {
