@@ -80,6 +80,10 @@ export function PracticePlayerShell(props: Props) {
     if (location.pathname !== path) void navigate(readerHref({ choirId: source.choirId, scoreId: source.score.id, experience: source.experience === true || source.ownerKey.startsWith("experience:") }, location.search));
   });
   const closePlayer = useClosePlayback(source);
+  const exitPlayer = () => {
+    if (source?.fromLibrary && focus.focused) void focus.exit().then(closePlayer);
+    else closePlayer();
+  };
 
   const icon = (label: string, children: ReactNode, action: () => void, disabled = false) => <TooltipTrigger>
     <Button className="practice-icon" aria-label={label} isDisabled={disabled} onPress={action}>{children}</Button>
@@ -128,7 +132,7 @@ export function PracticePlayerShell(props: Props) {
           <Tooltip className="practice-tooltip" placement="top">{props.loopStatus ? t("loopSummary", { range: props.loopStatus }) : t("settings")}</Tooltip>
         </TooltipTrigger>}
         {!props.embedded && <div className="practice-session-actions">
-          <TooltipTrigger><Button className="practice-chrome-toggle practice-close" aria-label={isXml ? t("exitPractice") : t("closeAudio")} onPress={closePlayer}><X size={18} aria-hidden="true" />{!controlsCollapsed && <span aria-hidden="true">{isXml ? t("exit") : t("close")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{isXml ? t("exitPractice") : t("closeAudio")}</Tooltip></TooltipTrigger>
+          <TooltipTrigger><Button className="practice-chrome-toggle practice-close" aria-label={isXml ? t("exitPractice") : t("closeAudio")} onPress={exitPlayer}><X size={18} aria-hidden="true" />{!controlsCollapsed && <span aria-hidden="true">{isXml ? t("exit") : t("close")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{isXml ? t("exitPractice") : t("closeAudio")}</Tooltip></TooltipTrigger>
           <TooltipTrigger><Button ref={controlsTrigger} className="practice-chrome-toggle practice-controls-toggle" aria-label={controlsCollapsed ? t("practiceControlsExpand") : t("practiceControlsCollapse")} aria-expanded={!controlsCollapsed} aria-controls="practice-expanded-controls practice-bar-meta" onPress={() => { setPanel(null); controlsTrigger.current?.focus({ preventScroll: true }); focus.setControlsCollapsed(!controlsCollapsed); }}>{controlsCollapsed ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}{!controlsCollapsed && <span aria-hidden="true">{t("collapse")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{controlsCollapsed ? t("practiceControlsExpand") : t("practiceControlsCollapse")}</Tooltip></TooltipTrigger>
         </div>}
         </div>
