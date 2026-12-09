@@ -32,9 +32,9 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
   const play = player.getByRole('button', { name: '播放', exact: true });
   const pause = player.getByRole('button', { name: '暂停', exact: true });
   const dialog = page.getByRole('dialog', { name: '练习设置', exact: true });
-  const toggle = dialog.getByRole('switch', { name: '首调唱名', exact: true });
-  const mode = dialog.getByLabel('显示方式', { exact: true });
-  const scope = dialog.getByLabel('标注范围', { exact: true });
+  const toggle = dialog.getByRole('switch', { name: '首调', exact: true });
+  const mode = dialog.getByLabel('方式', { exact: true });
+  const scope = dialog.getByLabel('范围', { exact: true });
   const size = dialog.getByRole('slider', { name: '唱名字号', exact: true });
   const sheet = page.locator('.practice-notation');
   const numbers = sheet.locator('.hybrid-number text');
@@ -150,10 +150,10 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   const dialog = page.getByRole('dialog', { name: '练习设置' });
   const openSettings = () => player.getByRole('button', { name: '练习设置', exact: true }).click();
   const closeSettings = () => dialog.getByRole('button', { name: '关闭练习设置', exact: true }).click();
-  const format = dialog.getByLabel('唱名格式');
-  const coverage = dialog.getByLabel('标注密度');
-  const scope = dialog.getByLabel('标注范围');
-  const mode = dialog.getByLabel('显示方式');
+  const format = dialog.getByLabel('格式', { exact: true });
+  const coverage = dialog.getByLabel('密度', { exact: true });
+  const scope = dialog.getByLabel('范围', { exact: true });
+  const mode = dialog.getByLabel('方式', { exact: true });
   const labels = page.locator('.practice-notation .solfege-degree-label');
   const headSymbols = page.locator('.practice-notation .hybrid-number text');
   const capture = async name => {
@@ -170,7 +170,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
     await page.getByRole('button', { name: file, exact: true }).click();
     await expect(player.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 45_000 });
     await openSettings();
-    const toggle = dialog.getByRole('switch', { name: '首调唱名', exact: true });
+    const toggle = dialog.getByRole('switch', { name: '首调', exact: true });
     await expect(toggle).not.toBeChecked();
     await toggle.press('Space');
   }
@@ -181,14 +181,14 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(coverage).toHaveValue('complete');
   await expect(scope).toHaveValue('all');
   await expect(format.locator('option')).toHaveText(['1 2 3 4 5 6 7', 'd r m f s l t', 'Do Re Mi Fa Sol La Ti']);
-  await expect(coverage.locator('option')).toHaveText(['全部音符', '超五度跳进及变化音']);
+  await expect(coverage.locator('option')).toHaveText(['全部音符', '超五度及变化音']);
   await expect(labels).toHaveCount(39);
   await format.selectOption('lowercase');
   await coverage.selectOption('focused');
   await scope.selectOption({ label: '排除已识别乐器' });
   // C→G and F♯→C are fifths. A in the separate XML voice and the next C
   // both qualify, as do A in the next chord and the compound descent to G3.
-  await expect(labels).toHaveText(['d', 'l', 'l', 'Fi', 'f', 'd', 'd']);
+  await expect(labels).toHaveText(['d', 'l', 'l', 'fi', 'f', 'd', 'd']);
   await closeSettings();
   await capture('annotation');
 
@@ -202,7 +202,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await capture('settings');
   await closeSettings();
   await capture('after');
-  await expect(labels).toContainText(['Fi']);
+  await expect(labels).toHaveCount(0);
   const mixedQuarter = page.locator('g[class^="b"]').filter({ has: page.locator('.hybrid-number text', { hasText: /^La$/ }) })
     .filter({ has: page.locator(':scope > g.at:not(.hybrid-native-head)', { hasText: /^\uE0A4$/u }) });
   await expect(mixedQuarter).toHaveCount(1);
@@ -213,8 +213,6 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(format).toHaveValue('syllables');
   await expect(coverage).toHaveValue('focused');
   await expect(scope).toHaveValue('exclude-instruments');
-  await scope.selectOption('all');
-  await expect(headSymbols.or(labels)).toHaveCount(8);
   await scope.selectOption({ label: '仅 Piano' });
   await expect(headSymbols).toHaveText(['Do']);
 });

@@ -32,11 +32,11 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  await expect(page.locator('.practice-notation')).not.toContainText('practice.xml');
  await expect(page.getByRole('banner',{name:'练习看谱'})).toBeVisible();
  await expect(bar).not.toContainText('practice.xml');
- const degrees=page.locator('.solfege-degree-label'),toggle=page.getByRole('switch',{name:'首调唱名',exact:true});
+ const degrees=page.locator('.solfege-degree-label'),toggle=page.getByRole('switch',{name:'首调',exact:true});
  const degreeSize = page.getByRole('slider', { name: '唱名字号', exact: true });
  await bar.getByRole('button',{name:'练习设置',exact:true}).click();await expect(toggle).not.toBeChecked();
  await expect(degreeSize).toHaveCount(0);
- await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(96);
+ await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(96);
  await expect(degreeSize).toHaveAttribute('aria-valuetext', '100%');
  await expect(degrees.first()).toHaveCSS('font-size', '8.1px');
  const scoreSvg = await page.locator('.practice-notation .at-surface svg').first().elementHandle();
@@ -49,12 +49,12 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  await expect(degreeSize).toHaveAttribute('aria-valuetext', '150%');
  await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
  assert.equal(await scoreSvg.evaluate(svg => svg.isConnected), true, 'changing annotation size keeps the rendered score');
- await expect(page.getByLabel('标注范围',{exact:true})).toHaveValue('all');await page.getByLabel('标注范围',{exact:true}).selectOption('0');await expect(degrees).toHaveCount(48);
+ await expect(page.getByLabel('范围',{exact:true})).toHaveValue('all');await page.getByLabel('范围',{exact:true}).selectOption('0');await expect(degrees).toHaveCount(48);
  assert.deepEqual([...new Set(await degrees.allTextContents())].sort(),['3','6'],'degrees follow C major then G major after the key change');
- await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(0);await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await expect(toggle).toBeChecked();await toggle.press('Space');await expect(toggle).not.toBeChecked();await toggle.press('Space');await expect(toggle).toBeChecked();await page.getByRole('dialog',{name:'练习设置',exact:true}).locator('header strong').click();await page.screenshot({path:`artifacts/verification/playback-413/${engine}-practice-controls.png`});await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
+ await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await expect(degrees).toHaveCount(0);await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await expect(toggle).toBeChecked();await toggle.press('Space');await expect(toggle).not.toBeChecked();await toggle.press('Space');await expect(toggle).toBeChecked();await page.getByRole('dialog',{name:'练习设置',exact:true}).locator('header strong').click();await page.screenshot({path:`artifacts/verification/playback-413/${engine}-practice-controls.png`});await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
 
- await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByLabel('标注范围',{exact:true}).selectOption('1');await expect.poll(()=>degrees.allTextContents()).toEqual(Array.from({length:48},(_,i)=>i<24?'1':'4'));await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
+ await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByLabel('范围',{exact:true}).selectOption('1');await expect.poll(()=>degrees.allTextContents()).toEqual(Array.from({length:48},(_,i)=>i<24?'1':'4'));await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  const range=page.getByRole('slider',{name:'播放进度',exact:true});await range.fill('12');await range.dispatchEvent('pointerup');await expect(range).toHaveValue('12');
  await page.setViewportSize({width:640,height:600});
  const scroll=page.locator('.practice-notation-scroll');await expect.poll(()=>scroll.evaluate(e=>e.scrollHeight-e.clientHeight)).toBeGreaterThan(0);
@@ -77,11 +77,11 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  const initialReads=fileReads,initialWorkers=workers;
  await closePractice(page);await expect(bar).toHaveCount(0);await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
  await reveal();await page.getByRole('button',{name:'练习谱',exact:true}).click();const warmStart=Date.now();await page.getByRole('button',{name:'practice.xml',exact:true}).click();await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});await bar.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);assert.equal(fileReads,initialReads);assert.equal(workers,initialWorkers);t.diagnostic(JSON.stringify({coldReadyMs,warmReadyMs:Date.now()-warmStart,fileReads,workers}));
- await page.setViewportSize({width:390,height:844});await bar.getByRole('button',{name:'练习设置',exact:true}).click();await expect(toggle).not.toBeChecked();await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await expect(page.getByLabel('标注范围',{exact:true})).toHaveValue('1');await expect(degrees).toHaveCount(48);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();await expect.poll(() => page.locator('.practice-notation .at-surface svg').first().evaluate(svg=>svg.getBoundingClientRect().width)).toBeLessThan(370);await expect.poll(()=>degrees.evaluateAll(labels=>labels.every(label=>label.getBoundingClientRect().right<=innerWidth))).toBe(true);
+ await page.setViewportSize({width:390,height:844});await bar.getByRole('button',{name:'练习设置',exact:true}).click();await expect(toggle).not.toBeChecked();await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await expect(page.getByLabel('范围',{exact:true})).toHaveValue('1');await expect(degrees).toHaveCount(48);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();await expect.poll(() => page.locator('.practice-notation .at-surface svg').first().evaluate(svg=>svg.getBoundingClientRect().width)).toBeLessThan(370);await expect.poll(()=>degrees.evaluateAll(labels=>labels.every(label=>label.getBoundingClientRect().right<=innerWidth))).toBe(true);
  await expect(degrees.first()).toHaveCSS('font-size', '12.15px');
  const labelPositions=()=>degrees.evaluateAll(labels=>labels.map(label=>[label.textContent,label.style.left,label.style.top]));
  // Worker post-render bounds must already be current, without toggling to repair the overlay.
- const mobilePositions=await labelPositions();await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await page.locator('.practice-setting-row').filter({hasText:'首调唱名'}).locator('.practice-switch').click();await expect.poll(labelPositions).toEqual(mobilePositions);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
+ const mobilePositions=await labelPositions();await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();await expect.poll(labelPositions).toEqual(mobilePositions);await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  await page.screenshot({path:`artifacts/verification/playback-413/${engine}-mobile.png`});
  await page.evaluate(()=>{document.documentElement.style.setProperty('--safe-top','44px');document.documentElement.style.setProperty('--safe-left','20px');document.documentElement.style.setProperty('--safe-right','12px');});
  await expect.poll(async()=>{ const [view,top]=await Promise.all([scroll.boundingBox(),page.locator('.practice-header').boundingBox()]);return view.y>=44 && top.y>=44 && top.width<390 && top.x>=20; }).toBe(true);

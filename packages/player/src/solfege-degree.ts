@@ -137,11 +137,11 @@ export function solfegeDegreeParts(
   const prefix = accidentalPrefix(chromaticOffset);
   if (format === 'number') return { symbol: String(degree + 1), prefix, altered };
 
-  const usualSyllable = SOLFEGE_SYLLABLES[degree];
-  if (!altered) return { symbol: format === 'lowercase' ? usualSyllable[0].toLowerCase() : usualSyllable, prefix, altered };
   const chromaticSyllable = chromaticOffset === 1 ? RAISED_SYLLABLES[degree] : chromaticOffset === -1 ? LOWERED_SYLLABLES[degree] : null;
+  const syllable = chromaticSyllable ?? SOLFEGE_SYLLABLES[degree];
+  const symbol = format === 'lowercase' ? (altered ? syllable : syllable[0]).toLowerCase() : syllable;
   // Preserve uncommon written alterations for which the usual chromatic syllables have no spelling.
-  return chromaticSyllable ? { symbol: chromaticSyllable, prefix: '', altered } : { symbol: usualSyllable, prefix, altered };
+  return { symbol, prefix: chromaticSyllable ? '' : prefix, altered };
 }
 
 export function solfegeDegreeLabel(noteValue: number, keySignature: number, accidentalMode: number, format: SolfegeFormat = 'number') {

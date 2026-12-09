@@ -60,7 +60,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await bar.getByRole('button', { name: '练习设置', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: '练习设置', exact: true });
     await dialog.getByRole('button', { name: '声部混音', exact: true }).click();
-    for (const name of ['声部关注', '片段循环', '首调唱名']) await dialog.getByRole('switch', { name, exact: true }).locator('xpath=ancestor::label').click();
+    for (const name of ['声部关注', '片段循环', '首调']) await dialog.getByRole('switch', { name, exact: true }).locator('xpath=ancestor::label').click();
     const content = dialog.locator('.practice-panel-content'), close = dialog.getByRole('button', { name: '关闭练习设置', exact: true });
     // Keep the panel open across rotation, safe-area changes and desktop resize.
     for (const insets of [
