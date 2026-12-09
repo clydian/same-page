@@ -12,7 +12,7 @@
 .reader-edit-layer-popover .annotation-layer-slot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem; text-align: left; min-width: 44px; min-height: 44px; padding: 0.5rem; }
 .reader-edit-layer-popover .annotation-layer-slot__lock { position: static; }
 .reader-layer-help { margin: 0 0 0.75rem; color: var(--ui-muted, #5d5d5d); font-size: 0.78rem; line-height: 1.5; }
-.reader-layer-panel .layer-section__restore { min-height: 44px; min-width: 44px; }
+.reader-layer-panel .layer-section__restore { min-height: 44px; min-width: 44px; margin-top: 4px; font-size: 13px; }
 .reader-layer-panel .layer-card__main { padding-top: 0.35rem; padding-bottom: 0.35rem; }
 .reader-layer-feedback { margin: 0 0 0.75rem; color: var(--ui-ink, #444); font-size: 0.8rem; line-height: 1.5; }
 .reader-layer-feedback p { margin: 0 0 0.4rem; }
@@ -22,9 +22,15 @@
 .personal-layer-sheet button:focus-visible,
 .reader-edit-layer-popover button:focus-visible,
 .reader-shell button:focus-visible { outline: 2px solid var(--ui-accent, #333); outline-offset: 2px; }
+.reader-panel-backdrop.reader-layers-backdrop {
+  top: var(--input-viewport-top, 0px);
+  bottom: auto;
+  height: var(--input-viewport-height, 100%);
+}
+.reader-panel.reader-layers-dialog { max-height: 100%; }
 @media (orientation: portrait) and (max-width: 1100px) {
   .reader-panel-backdrop { align-items: flex-end; }
-  .reader-panel.reader-layers-dialog { width: 100%; height: 70dvh; max-height: 70dvh; padding-top: 0; padding-bottom: env(safe-area-inset-bottom); border-radius: 1rem 1rem 0 0; }
+  .reader-panel.reader-layers-dialog { width: 100%; height: min(70dvh, 100%); padding-top: 0; padding-bottom: env(safe-area-inset-bottom); border-radius: 1rem 1rem 0 0; }
   .reader-layers-dialog .reader-layer-panel { padding-bottom: 1rem; }
 }
 @media (max-width: 360px) {
@@ -336,7 +342,8 @@
 .layer-row__visibility input { width: 18px; height: 18px; accent-color: var(--ui-ink, #171717); }
 .layer-row__visibility:focus-within { outline: 2px solid var(--ui-accent, #111); outline-offset: -2px; border-radius: .3rem; }
 
-.reader-layer-tab-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-height: 36px; margin-bottom: 6px; padding-inline: 4px; color: var(--reader-muted); font-size: 13px; }
+.reader-layer-tab-bar { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 8px; padding-inline: 4px; color: var(--reader-muted); font-size: 13px; }
+.reader-layer-tab-bar .reader-layer-help { margin: 0; }
 .reader-personal-layers { display: flex; flex: 1 0 auto; flex-direction: column; }
 .personal-layer-list { border: 1px solid var(--reader-line); border-radius: 16px; background: var(--ui-surface); }
 .personal-layer-card { padding: 6px 12px 4px; }
@@ -356,6 +363,7 @@
 .reader-layer-panel .personal-layer-add[data-hovered], .reader-layer-panel .personal-layer-create-form .primary-button:hover { background: var(--ui-accent, #234c3b); }
 .reader-layer-panel .personal-layer-recovery { display: inline-flex; align-self: center; align-items: center; gap: 6px; justify-content: center; margin-top: 3px; border: 0; background: transparent; color: var(--reader-muted); font-size: 13px; -webkit-tap-highlight-color: transparent; }
 .reader-layer-panel .personal-layer-create-form, .personal-layer-rename { display: grid; gap: 10px; margin: 0; }
+.reader-layer-panel .personal-layer-create-form input { font-size: 16px; scroll-margin-block-end: 3.5rem; }
 .personal-layer-rename input { width: 100%; min-height: 46px; border: 1px solid var(--ui-line); border-radius: 10px; padding: 0 12px; background: var(--ui-surface); color: var(--ui-ink); }
 .personal-layer-footer .settings-actions, .personal-layer-sheet .settings-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .personal-layer-footer form .settings-actions, .personal-layer-sheet form .settings-actions { margin-top: 0; }
@@ -389,7 +397,7 @@
 .reader-layer-panel .personal-layer-share { border-color: transparent; padding: 0 6px; background: transparent; font-weight: 400; }
 .reader-layer-panel .personal-layer-share[data-selected] { color: var(--ui-accent, #236548); background: transparent; }
 .reader-layer-panel > .reader-layer-help { font-size: 12px; color: var(--ui-muted, #68746f); margin-bottom: 4px; }
-.reader-layer-preferences { margin-top: 12px; }
+.reader-layer-preferences { margin-top: 8px; padding: 4px 4px 0; border-top: 1px solid var(--reader-line); }
 .reader-layer-preferences a { font-size: 12px; color: var(--ui-muted, #68746f); }
 
 .reader-loading__progress { display: flex; flex-direction: column; align-items: center; gap: .5rem; width: min(18rem, 80vw); color: var(--ui-muted, #ddd); font-size: .8rem; }

@@ -45,7 +45,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await page.screenshot({ path: `${directory}/${name}-editing.png` });
     await page.getByRole("button", { name: "完成编辑", exact: true }).click();
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
-    await page.getByRole("link", { name: "设置此云盘的默认显示" }).click();
+    await page.getByRole("link", { name: "设置云盘默认" }).click();
     await page.waitForURL("**/preferences");
     await page.getByRole("button", { name: "返回", exact: true }).click();
     await reader.waitFor();

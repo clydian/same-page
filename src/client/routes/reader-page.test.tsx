@@ -1479,7 +1479,7 @@ it("keeps a single exit while the PDF never settles", async () => {
 
     const shared = within(panel).getByRole("tabpanel", { name: "共享层" });
     expect(await within(shared).findByLabelText("Ensemble颜色")).toHaveValue("#a12652");
-    expect(within(shared).getByRole("button", { name: "恢复默认显示与颜色" })).toBeInTheDocument();
+    expect(within(shared).getByRole("button", { name: "这份乐谱恢复为云盘默认" })).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole("tab", { name: "个人层" }));
     const personal = within(panel).getByRole("tabpanel", { name: "个人层" });
     expect(within(personal).getByRole("checkbox", { name: "显示 我的笔记" })).toBeChecked();
