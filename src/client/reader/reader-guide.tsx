@@ -1,6 +1,7 @@
 import { useMessages } from "../../i18n";
 import { ArrowDown, ArrowLeft, ArrowRight, MoveHorizontal, MoveVertical, Expand, Hand } from "lucide-react";
-import { Button, Modal, ModalOverlay } from "react-aria-components";
+import { DismissButton } from "react-aria";
+import { Modal, ModalOverlay } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 import { PAGE_TAP_EDGE_FRACTION } from "./reader-tap-zones";
 
@@ -12,14 +13,24 @@ export function ReaderGuide({ layout, onDismiss }: { layout: "page" | "continuou
   const edges = layout === "page";
   return <ModalOverlay isOpen className="reader-guide"
     onOpenChange={open => { if (!open) onDismiss(); }}
-    onClick={event => { event.stopPropagation(); onDismiss(); }}>
+    onClick={event => {
+      event.stopPropagation();
+      if (!(event.target instanceof HTMLButtonElement)) onDismiss();
+    }}>
     <Modal className="reader-guide__surface">
-      <Dialog aria-label={t("readerGuideDialog")} className="reader-guide__content">
-        <header className="reader-guide__heading"><span>{t("readerGuide")}</span><Button autoFocus onPress={onDismiss}>{t("tapAnywhereToClose")}</Button></header>
+      <Dialog aria-label={t("readerGuideDialog")} className="reader-guide__content" render={props => (
+        <section {...props} onKeyDown={event => {
+          if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            onDismiss();
+          }
+        }} />
+      )}>
+        <header className="reader-guide__heading"><span>{t("readerGuide")}</span><span>{t("tapAnywhereToClose")}</span></header>
         <div className="reader-guide__zones" style={edges ? { gridTemplateColumns: pageZoneColumns } : undefined}>
-          {edges && <div><ArrowLeft size={26} aria-hidden="true" /><strong>{t("tapLeft", { width: PAGE_TAP_EDGE_FRACTION })}</strong><span>{t("previousInFullPage")}</span></div>}
-          <div><Hand size={28} aria-hidden="true" /><strong>{edges ? t("tapCenter", { width: 1 - 2 * PAGE_TAP_EDGE_FRACTION }) : t("tapScore")}</strong><span>{t("toggleToolbar")}</span></div>
-          {edges && <div><ArrowRight size={26} aria-hidden="true" /><strong>{t("tapRight", { width: PAGE_TAP_EDGE_FRACTION })}</strong><span>{t("nextInFullPage")}</span></div>}
+          {edges && <div><ArrowLeft size={26} aria-hidden="true" /><strong>{t("tapLeft")}</strong><span>{t("previousInFullPage")}</span></div>}
+          <div><Hand size={28} aria-hidden="true" /><strong>{edges ? t("tapCenter") : t("tapScore")}</strong><span>{t("toggleToolbar")}</span></div>
+          {edges && <div><ArrowRight size={26} aria-hidden="true" /><strong>{t("tapRight")}</strong><span>{t("nextInFullPage")}</span></div>}
         </div>
         <div className="reader-guide__gestures">
           {layout === "page" && <span><MoveHorizontal size={19} aria-hidden="true" /><strong>{t("swipeHorizontally")}</strong>{t("turnPages")}</span>}
@@ -33,6 +44,7 @@ export function ReaderGuide({ layout, onDismiss }: { layout: "page" | "continuou
           {layout === "page" && <p className="reader-guide__detail">{t("pagedZoomHelp")}</p>}
           <p className="reader-guide__detail"><strong>{t("keyboardEditing")}</strong> {t("keyboardShortcuts")}</p>
         </footer>
+        <DismissButton aria-label={t("close")} onDismiss={onDismiss} />
       </Dialog>
     </Modal>
   </ModalOverlay>;

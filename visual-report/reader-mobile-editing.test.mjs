@@ -544,7 +544,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       return explanation.bottom <= keyboard.top;
     }), 'keyboard help follows the zoom explanation');
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.getByRole('button', { name: 'Tap anywhere to close', exact: true }).focus();
+    await expect(page.getByRole('dialog', { name: 'Reader guide', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.locator('.reader-guide')).toHaveCount(0);
   });
