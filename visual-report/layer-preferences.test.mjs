@@ -66,13 +66,14 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     // for the exact write before reload/navigation or counting later writes.
     const confirmPreference = async (action, scope, slot, expected) => {
       const pathname = `/api/choirs/visual-choir${scope === "score" ? "/scores/visual-score" : ""}/shared-layers/${slot}/preference`;
-      const confirmed = page.waitForResponse(response => {
-        const request = response.request();
-        return response.ok() && request.method() === "PUT" && new URL(response.url()).pathname === pathname &&
-          Object.entries(expected).every(([key, value]) => request.postDataJSON()?.[key] === value);
-      });
-      await action();
-      await confirmed;
+      await Promise.all([
+        page.waitForResponse(response => {
+          const request = response.request();
+          return response.ok() && request.method() === "PUT" && new URL(response.url()).pathname === pathname &&
+            Object.entries(expected).every(([key, value]) => request.postDataJSON()?.[key] === value);
+        }),
+        action(),
+      ]);
     };
     // Each geometry is exercised once; both engines run the behavior flow below.
     const viewports = engineName === "chromium"
@@ -157,11 +158,12 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await showReader(page);
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
     const scoreDisplay = sharedLayers.getByRole("checkbox", { name: "显示 Ensemble", exact: true });
+    const resetScoreDefaults = sharedLayers.getByRole("button", { name: "这份乐谱恢复为云盘默认", exact: true });
     await scoreDisplay.waitFor();
     assert.equal(await scoreDisplay.isChecked(), false, "drive default applies to this score");
     // Clear the pre-existing Bass fixture override first.
-    await confirmPreference(() => page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).click(), "score", "B", { subscribed: null, colorOverride: null });
-    await page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).waitFor({ state: "hidden" });
+    await confirmPreference(() => resetScoreDefaults.click(), "score", "B", { subscribed: null, colorOverride: null });
+    await resetScoreDefaults.waitFor({ state: "hidden" });
     failNext = true;
     await sharedLayers.getByText("Ensemble", { exact: true }).click();
     await page.getByText("云端保存失败，本机选择已保留。", { exact: true }).waitFor();
@@ -169,8 +171,8 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await confirmPreference(() => page.getByRole("button", { name: "重试", exact: true }).click(), "score", "E", { subscribed: true });
     await page.waitForFunction(() => document.querySelector('input[aria-label="显示 Ensemble"]').checked);
     await capture(page, `${engineName}-score-override`);
-    await confirmPreference(() => page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).click(), "score", "E", { subscribed: null, colorOverride: null });
-    await page.getByRole("button", { name: "恢复默认显示与颜色", exact: true }).waitFor({ state: "hidden" });
+    await confirmPreference(() => resetScoreDefaults.click(), "score", "E", { subscribed: null, colorOverride: null });
+    await resetScoreDefaults.waitFor({ state: "hidden" });
     assert.equal(await scoreDisplay.isChecked(), false);
     await page.getByRole("button", { name: "关闭笔记显示" }).click();
     assert.equal(await page.getByText("第一排男高音这里请统一提前吸气并保持轻声进入", { exact: true }).count(), 0);
