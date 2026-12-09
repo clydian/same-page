@@ -55,7 +55,10 @@ const cachedRevision = page => page.evaluate(async ({ cacheName, publicIntroPath
   const response = await (await caches.open(cacheName)).match(publicIntroPath);
   return response ? (await response.json()).revision : 0;
 }, { cacheName, publicIntroPath });
-const waitForShell = page => page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
+const waitForShell = page => expect.poll(() =>
+  page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state),
+  { timeout: 30_000 },
+).toBe("activated");
 
 try {
   fixture = await startStorageFixture({
@@ -80,6 +83,13 @@ try {
   await shot(first, "01-public-v1");
 
   const { page: app } = await open(context, "/app");
+  // The app can be the first navigation after activation. Confirm control on
+  // its launch page before creating any note.
+  await waitForShell(app);
+  if (!await app.evaluate(() => Boolean(navigator.serviceWorker.controller))) {
+    await app.reload({ waitUntil: "domcontentloaded" });
+  }
+  await app.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   await app.evaluate(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   await app.getByRole("link", { name: "打开示例乐谱", exact: true }).click();
   await expect(app.getByRole("heading", { name: "本地链路云盘" })).toBeVisible();
@@ -97,7 +107,7 @@ try {
   await edit.fill(draft);
   const before = await identity(app);
   const appUrl = app.url();
-  assert.ok(before.serviceWorker);
+  assert.ok(before.serviceWorker, JSON.stringify({ before, appUrl }));
   await shot(app, "02-app-editing-before");
 
   assert.equal((await publish(2)).revision, 2);

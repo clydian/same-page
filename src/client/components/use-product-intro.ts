@@ -56,13 +56,16 @@ export function useProductIntro() {
       });
     };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
+    const revisit = () => { if (document.visibilityState === "visible") refresh(); };
     refresh();
     window.addEventListener("pageshow", restore);
     window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", revisit);
     return () => {
       controller.abort();
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", revisit);
     };
   }, [attempt]);
   const locales = loaded?.snapshot?.locales;
