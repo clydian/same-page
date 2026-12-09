@@ -192,7 +192,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   await closePractice(page);
   await expect(player).toHaveCount(0);
   await expect(notation).toHaveCount(0);
-  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
+  await expect(page).toHaveURL(`${fixture.origin}/choirs/${fixture.choirId}`);
   await page.getByRole('button',{name:'本地链路测试：1 个附件',exact:true}).click();
   await page.getByRole('button',{name:'分声部练习.mxl',exact:true}).click();
   await expect(player.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
