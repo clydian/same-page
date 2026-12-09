@@ -30,6 +30,7 @@ export function selectBrowserTests({ suite, group = "all", shard = "1/1", entrie
 
 // Rounded CI file costs (seconds) keep the core shards within six minutes.
 // Connections and preview notes reflect runs 47796425028 and 47796649628.
+// Solfège and sight-singing continuity reflect run 48340752107.
 const smokeCosts = {
   "access-smoke": 25,
   "admin-workbench": 35,
@@ -51,6 +52,7 @@ const smokeCosts = {
   "musicxml-native-selection": 30,
   "musicxml-offline": 25,
   "musicxml-playback": 75,
+  "musicxml-solfege": 55,
   "musicxml-startup": 65,
   "offline-entry-smoke": 55,
   "opus-playback": 50,
@@ -69,6 +71,7 @@ const smokeCosts = {
   "practice-unified-controls": 30,
   "preview-notes-smoke": 50,
   "resilient-update": 130,
+  "sight-singing-continuity": 55,
   "storage-smoke": 15
 };
 
