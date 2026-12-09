@@ -166,6 +166,25 @@ test("Markdown-only main pushes can skip deployment", (t) => {
   assert.equal(repo.scope("push", { before: repo.base }).full, false);
 });
 
+test("public introduction content and shared protocol select their own required checks", t => {
+  const repo = repository(t);
+  repo.put("src/i18n/messages/zh-Hans/public-intro.json");
+  repo.put("src/client/assets/home/offline-sync.webp");
+  repo.commit();
+  for (const scope of [repo.scope(), repo.scope("push", { before: repo.base })]) {
+    assert.equal(scope.publicIntro, true);
+    for (const key of ["full", "client", "worker", "visual", "pwa", "performance", "migration", "build", "smoke", "deploy"]) {
+      assert.equal(scope[key], false, key);
+    }
+  }
+  repo.put("src/shared/public-intro.ts");
+  repo.commit();
+  const scope = repo.scope("push", { before: repo.base });
+  for (const key of ["publicIntro", "full", "client", "worker", "build", "smoke", "deploy"]) {
+    assert.equal(scope[key], true, key);
+  }
+});
+
 test("a PR merge compares against the updated base, excluding unrelated main changes", (t) => {
   const repo = repository(t);
   repo.git("checkout", "-qb", "topic");
@@ -193,7 +212,7 @@ test("the workflow entrypoint emits scope and rejects whitespace errors in docs"
   assert.equal(run().status, 0);
   assert.equal(
     readFileSync(output, "utf8"),
-    "full=false\nclient=false\nworker=false\nvisual=false\npwa=false\nperformance=false\nmigration=false\nbuild=false\ndeploy=false\nsmoke=false\nbrowserGroup=all\n" +
+    "full=false\nclient=false\nworker=false\nvisual=false\npwa=false\nperformance=false\nmigration=false\nbuild=false\ndeploy=false\nsmoke=false\npublicIntro=\nbrowserGroup=all\n" +
     `base=${repo.base}\nvisualShards=[1,2]\nsmokeShards=[1,2,3,4]\n`,
   );
   rmSync(output);
@@ -275,6 +294,7 @@ test("the workflow gate rejects failure, cancellation and unexpected skips of se
   };
   for (const outputs of [
     { full: "false" },
+    { full: "false", publicIntro: "true" },
     { full: "true", client: "true" },
     { full: "true", worker: "true" },
     { full: "true", migration: "true" },
@@ -294,6 +314,7 @@ test("the workflow gate rejects failure, cancellation and unexpected skips of se
       build: { result: ["build", "smoke"].some(key => outputs[key] === "true") ? "success" : "skipped" },
       platform: { result: ["pwa", "performance", "build", "smoke"].some(key => outputs[key] === "true") ? "success" : "skipped" },
       smoke: { result: outputs.smoke === "true" ? "success" : "skipped" },
+      "public-intro": { result: outputs.publicIntro === "true" ? "success" : "skipped" },
     };
     assert.equal(run(jobs), 0);
     for (const [name, job] of Object.entries(jobs)) {
@@ -322,8 +343,8 @@ test("platform runs real artifact checks for build-only and smoke scopes, while 
 
 test("deployment follows the successful verification gate even when an ancestor is skipped", () => {
   const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const condition = workflow.match(/\n  deploy:\n(?:    #.*\n)*    if: (.+)/)[1]
-    .replace(/^\$\{\{\s*|\s*\}\}$/g, "");
+  const condition = workflow.match(/\n  deploy:\n[\s\S]*?\n    if: >-\n([\s\S]*?)\n    needs:/)[1]
+    .replace("needs.publish-public-intro", 'needs["publish-public-intro"]');
   // GitHub implicitly prefixes success() unless the job condition includes a
   // status function. A legitimately skipped backend made this false in #415.
   const expression = /\b(?:always|cancelled|failure|success)\s*\(/.test(condition)
@@ -345,6 +366,12 @@ test("deployment follows the successful verification gate even when an ancestor 
     assert.equal(evaluate({ needs: { verify: { result, outputs: { deploy: "true" } } } }), false, result);
   }
   assert.equal(evaluate({ needs: { verify: { result: "success", outputs: { deploy: "false" } } } }), false);
+  for (const result of ["success", "failure", "skipped"]) {
+    assert.equal(evaluate({ needs: {
+      verify: { result: "success", outputs: { deploy: "true", publicIntro: "true" } },
+      "publish-public-intro": { result },
+    } }), result === "success");
+  }
   for (const github of [
     { event_name: "pull_request", ref: "refs/heads/main" },
     { event_name: "push", ref: "refs/heads/other" },

@@ -5,6 +5,15 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 const rootDocuments = new Set(["README.md", "CONTEXT.md", "AGENTS.md"]);
+const publicIntroContent = /^src\/(?:i18n\/messages\/[^/]+\/public-intro\.json|client\/assets\/home\/[^/]+\.webp)$/;
+const publicIntroContract = new Set([
+  ".github/workflows/ci.yml",
+  "scripts/publish-public-intro.mjs",
+  "src/i18n/locales.ts",
+  "src/shared/public-intro.ts",
+  "src/shared/public-intro-paths.ts",
+  "worker/public-intro.ts",
+]);
 const checkNames = [
   "client",
   "worker",
@@ -41,7 +50,7 @@ const libraryPresentation = new Set([
 ]);
 
 export function determineCiScope({ cwd, eventName, event }) {
-  const full = (reason) => ({ full: true, ...allChecks(), browserGroup: "all", reason });
+  const full = (reason) => ({ full: true, ...allChecks(), publicIntro: true, browserGroup: "all", reason });
   const baseSha = eventName === "pull_request"
     ? event?.pull_request?.base?.sha
     : eventName === "push" ? event?.before : undefined;
@@ -73,6 +82,16 @@ export function determineCiScope({ cwd, eventName, event }) {
         reason: "Only documentation or review evidence changed; checking patch whitespace.",
       };
     }
+    if (files.every(file => isDocumentation(file) || publicIntroContent.test(file))) {
+      return {
+        full: false,
+        ...checks(),
+        publicIntro: true,
+        browserGroup: "all",
+        base,
+        reason: "Only independently published product introduction changed.",
+      };
+    }
     const browserGroup = files.every(file => isDocumentation(file) || libraryPresentation.has(file))
       ? "library" : "all";
     const selected = selectChecks(files);
@@ -81,6 +100,8 @@ export function determineCiScope({ cwd, eventName, event }) {
     return {
       full: true,
       ...selected,
+      publicIntro: files.some(file => publicIntroContent.test(file) || publicIntroContract.has(file)
+        || /^src\/i18n\/messages\/[^/]+\/entry\.json$/.test(file)),
       browserGroup,
       base,
       reason: `Selected checks for: ${files.join(", ")}`,
@@ -101,7 +122,7 @@ function selectChecks(files) {
 }
 
 function checksForPath(file) {
-  if (isDocumentation(file)) return [];
+  if (isDocumentation(file) || publicIntroContent.test(file)) return [];
   // These tools execute the web deployment and beta admission. Their fixes must
   // reach that job on main, even when the product source itself is unchanged.
   if (["scripts/frontend-release.mjs", "scripts/release-request.mjs", "android/publish.mjs"].includes(file)) return checkNames;
@@ -219,16 +240,17 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       visualShards: JSON.stringify(coreBrowserShards.visual),
       smokeShards: JSON.stringify(scope.browserGroup === "library" ? [1, 2] : coreBrowserShards.smoke),
     };
-    const output = ["full", ...checkNames, "browserGroup", "base", "visualShards", "smokeShards"]
+    const output = ["full", ...checkNames, "publicIntro", "browserGroup", "base", "visualShards", "smokeShards"]
       .map((name) => `${name}=${outputs[name] ?? ""}`)
       .join("\n");
     appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
     const selected = checkNames.filter((name) => scope[name]);
+    if (scope.publicIntro) selected.push("public introduction");
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `CI scope: ${scope.full ? selected.join(", ") || "fast checks" : "documentation"}. ${scope.reason}\n\n`
+      `CI scope: ${selected.join(", ") || (scope.full ? "fast checks" : "documentation")}. ${scope.reason}\n\n`
       + `Verification identity:\n\n\`\`\`json\n${JSON.stringify(identity, null, 2)}\n\`\`\`\n`,
     );
   }

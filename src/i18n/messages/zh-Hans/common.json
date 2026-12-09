@@ -38,6 +38,7 @@
   "feedback": "问题反馈",
   "scoreDrive": "乐谱云盘",
   "routeFailed": "{title}加载失败，请重试。",
+  "productIntroUnavailable": "请联网查看产品介绍。",
   "routeLoading": "正在加载{title}…",
   "backToDrive": "返回云盘",
   "backHome": "返回首页",

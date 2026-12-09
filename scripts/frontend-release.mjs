@@ -32,6 +32,9 @@ export async function immutablePut(bucket,key,body,metadata={}) {
   const existing=await bucket.get(key);
   assert.ok(existing, 'release write readback missing');
   assert.equal(hash(await existing.arrayBuffer()),sha256,'immutable release collision');
+  if (metadata.contentType === 'image/webp' && key.startsWith('public-intro/')) {
+    assert.equal(existing.customMetadata?.sha256, sha256, 'public introduction image metadata mismatch');
+  }
   return object;
 }
 export async function uploadFrontend({bucket,cwd,manifest,contract}) {
@@ -115,13 +118,16 @@ export async function verifyOnlineFrontend({origin,sha,files,fetchImpl=fetch,sle
     assert.equal(hash(new Uint8Array(bytes)),entry.sha256, `candidate resource hash mismatch: ${file}`);
   });
 }
-export async function openFrontendReleaseBucket({ account, token }) {
+export async function openFrontendReleaseBucket({ account, token, credentials }) {
   assert.match(account ?? '', /^[a-f0-9]{32}$/);
-  assert.ok(token);
+  assert.ok(token || credentials?.accessKeyId && credentials.secretAccessKey);
   const sdk = createRequire(new URL('../android/package.json', import.meta.url))('@aws-sdk/client-s3');
-  const { deriveR2Credentials } = await import('../android/publish.mjs');
+  const resolveCredentials = async () => {
+    const { deriveR2Credentials } = await import('../android/publish.mjs');
+    return deriveR2Credentials(account, token);
+  };
   const client = new sdk.S3Client({
-    credentials: await deriveR2Credentials(account, token), region: 'auto',
+    credentials: credentials ?? await resolveCredentials(), region: 'auto',
     endpoint: `https://${account}.r2.cloudflarestorage.com`,
     requestChecksumCalculation: 'WHEN_REQUIRED', responseChecksumValidation: 'WHEN_REQUIRED',
   });

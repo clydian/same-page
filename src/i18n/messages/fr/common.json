@@ -38,6 +38,7 @@
   "feedback": "Commentaires",
   "scoreDrive": "Espace de partitions",
   "routeFailed": "Impossible de charger « {title} ». Réessayez.",
+  "productIntroUnavailable": "Connectez-vous à Internet pour consulter la présentation du produit.",
   "routeLoading": "Chargement de « {title} »…",
   "backToDrive": "Retour à l’espace",
   "backHome": "Retour à l’accueil",

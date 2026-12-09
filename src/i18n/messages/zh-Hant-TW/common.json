@@ -38,6 +38,7 @@
   "feedback": "問題回報",
   "scoreDrive": "樂譜雲端硬碟",
   "routeFailed": "無法載入{title}，請再試一次。",
+  "productIntroUnavailable": "請連線查看產品介紹。",
   "routeLoading": "正在載入{title}…",
   "backToDrive": "返回雲端硬碟",
   "backHome": "返回首頁",

@@ -38,6 +38,7 @@
   "feedback": "Feedback",
   "scoreDrive": "Drive de partituras",
   "routeFailed": "Não foi possível carregar “{title}”. Tente novamente.",
+  "productIntroUnavailable": "Conecte-se à internet para ver a apresentação do produto.",
   "routeLoading": "Carregando “{title}”…",
   "backToDrive": "Voltar ao drive",
   "backHome": "Voltar ao início",

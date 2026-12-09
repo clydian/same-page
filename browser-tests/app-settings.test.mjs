@@ -108,5 +108,5 @@ test("language menu dismisses without leaving settings, and product introduction
   await page.goBack();
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
-  assert.deepEqual(introRequests, []);
+  assert.ok(introRequests.length >= 3, "each introduction visit should read the published snapshot");
 });

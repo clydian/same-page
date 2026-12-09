@@ -67,7 +67,7 @@ export function readReleaseObject(key, getObject, options) {
     signal.addEventListener('abort', abort, { once: true });
     try {
       const bytes = await buffer(object.Body);
-      return { etag: object.ETag?.replace(/^"|"$/g, ""), arrayBuffer: async () => bytes };
+      return { etag: object.ETag?.replace(/^"|"$/g, ""), customMetadata: object.Metadata, arrayBuffer: async () => bytes };
     } finally { signal.removeEventListener('abort', abort); }
   }, { ...options, retryRead: true });
 }

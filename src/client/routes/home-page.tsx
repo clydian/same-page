@@ -19,6 +19,7 @@ import {
   type ChoirSummary,
 } from "../../shared/choirs";
 import { useProductIntro } from "../components/use-product-intro";
+import { ProductIntroStatus } from "../components/product-feature-sections";
 import { HomeFeatures, HomeFeatureOverview } from "./home-features";
 import "./home-features.css";
 import {
@@ -152,7 +153,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   const t = useMessages("entry");
   const { pathname } = useLocation();
   const legacyAppLaunch = useInstall()?.legacyAppLaunch;
-  const content = useProductIntro();
+  const { content, pending, retry } = useProductIntro();
   return (
     <div className="marketing-page" data-public-home={pathname === "/" && !legacyAppLaunch ? "" : undefined}>
       <AppHeader
@@ -166,10 +167,11 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
       />
 
       <main className="marketing-content">
-        <section className="marketing-hero" aria-labelledby="page-title">
+        <section className={content ? "marketing-hero" : "marketing-hero marketing-hero--without-intro"} aria-labelledby="page-title">
           <div className="marketing-hero__content">
-            <h1 id="page-title">{content.title}</h1>
-            <div className="hero-description"><p>{content.summary}</p></div>
+            <h1 id="page-title">{content?.title ?? t("about.product")}</h1>
+            {content ? <div className="hero-description"><p>{content.summary}</p></div>
+              : <ProductIntroStatus pending={pending} retry={retry} />}
             <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
@@ -179,9 +181,9 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
               )}
             </div>
           </div>
-          <div className="marketing-hero__art">
+          {content && <div className="marketing-hero__art">
             <HomeFeatureOverview content={content} />
-          </div>
+          </div>}
         </section>
         <HomeFeatures content={content} />
       </main>

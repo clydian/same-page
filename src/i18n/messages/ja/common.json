@@ -38,6 +38,7 @@
   "feedback": "フィードバック",
   "scoreDrive": "楽譜ドライブ",
   "routeFailed": "{title}を読み込めませんでした。もう一度お試しください。",
+  "productIntroUnavailable": "製品紹介を見るにはインターネットに接続してください。",
   "routeLoading": "{title}を読み込み中…",
   "backToDrive": "ドライブに戻る",
   "backHome": "ホームに戻る",

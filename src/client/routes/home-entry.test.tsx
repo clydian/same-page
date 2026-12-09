@@ -6,6 +6,8 @@ import { AppRoutes } from "../app";
 import { authClient } from "../auth/auth-client";
 import { clearDriveLibraryCache, driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
 import type { MembershipSummary } from "../../shared/choirs";
+import { publicIntroPath } from "../../shared/public-intro-paths";
+import { publicIntroResponse } from "../../test/public-intro-fixture";
 
 vi.mock("../auth/auth-client", () => ({ authClient: {
   useSession: vi.fn(), signOut: vi.fn(), signIn: { email: vi.fn(), social: vi.fn() },
@@ -41,6 +43,7 @@ beforeEach(() => {
   memberships = [membership("one")];
   session("user-a");
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
+    if (input === publicIntroPath) return publicIntroResponse();
     if (input === "/api/choirs") return Response.json({ memberships });
     if (input === "/api/auth/social-providers") return Response.json({ providers: [] });
     if (input === "/api/auth/flow") return Response.json({ flow: "sign-in" });
@@ -189,7 +192,7 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByRole("heading", { name: "同一份谱，一起排练" });
+  await screen.findByText("请联网查看产品介绍。");
   expectPath("/app");
   expect(screen.queryByRole("link", { name: /公开体验/ })).not.toBeInTheDocument();
 });
@@ -271,7 +274,7 @@ it("keeps the homepage when the user cancels startup before memberships resolve"
   expect(signal?.aborted).toBe(true);
   await act(async () => finish(Response.json({ memberships })));
   expectPath("/");
-  expect(screen.getByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
 });
 
 it("keeps a first visitor on the homepage even when session checking fails", async () => {
