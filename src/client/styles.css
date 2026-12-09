@@ -1389,6 +1389,8 @@ h1 {
   height: 2.5rem;
   border: 0;
   border-radius: 999px;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
   color: var(--muted);
   background: transparent;
   cursor: pointer;
@@ -1396,10 +1398,24 @@ h1 {
   letter-spacing: 0.06em;
 }
 
-.file-menu-button:hover,
-.file-menu-button:focus-visible {
+.file-menu-button > svg { grid-area: 1 / 1; }
+
+.file-menu-button[data-hovered],
+.file-menu-button[data-focus-visible],
+.file-menu-button[data-pointer-pressed] {
   color: var(--brand);
+}
+
+.file-menu-button[data-pointer-pressed] {
   background: var(--brand-soft);
+}
+
+.file-menu-button[data-focus-visible]::after {
+  content: "";
+  grid-area: 1 / 1;
+  width: 1rem;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(0.5rem);
 }
 
 .file-menu-popover {

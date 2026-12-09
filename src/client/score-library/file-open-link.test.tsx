@@ -51,9 +51,13 @@ it("does not swallow a fresh tap when the browser emitted no trailing click", ()
 it.each(["move", "second contact", "cancel", "release outside tap distance"])("withdraws %s without preventing native pointer handling", reason => {
   const open = vi.fn(); render(fixture("/score", open)); const file = screen.getByRole("link");
   expect(pointer(file, "pointerdown").defaultPrevented).toBe(false);
-  if (reason === "move") expect(pointer(file, "pointermove", { clientY: 70 }).defaultPrevented).toBe(false);
+  if (reason === "move") {
+    expect(pointer(file, "pointermove", { clientY: 70 }).defaultPrevented).toBe(false);
+    expect(file).not.toHaveAttribute("data-touch-active");
+  }
   if (reason === "second contact") {
     pointer(file, "pointerdown", { pointerId: 2, isPrimary: false });
+    expect(file).not.toHaveAttribute("data-touch-active");
     pointer(file, "pointerup", { pointerId: 2, isPrimary: false });
   }
   pointer(file, reason === "cancel" ? "pointercancel" : "pointerup", { clientY: reason === "release outside tap distance" ? 50 : 20 });
