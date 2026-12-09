@@ -153,9 +153,9 @@ export function solfegeKeySignature({ beat }: model.Note) {
   return beat.voice.bar.getKeySignatureAt(beat.displayStart);
 }
 
-/** Collect adjacent groups within one MusicXML part, including simultaneous divisi in separate XML voices. */
-export function focusedSolfegeNotes(track: model.Track): Set<model.Note> {
-  const focused = new Set<model.Note>();
+/** Compare adjacent onsets in one part. A qualifying pitch selects its whole chord. */
+export function focusedSolfegeBeats(track: model.Track): Set<model.Beat> {
+  const focused = new Set<model.Beat>();
   let previous: number[] = [];
   for (const { index } of track.score.masterBars) {
     const onsets = new Map<number, model.Note[]>();
@@ -181,7 +181,7 @@ export function focusedSolfegeNotes(track: model.Track): Set<model.Note> {
         const earlier = accidentals.get(position);
         // A fifth spans four diatonic steps. Only sixths and larger count, in either direction.
         if (offset || (earlier?.key === key && earlier.offset) || previous.some(from => Math.abs(from - pitch) > 4)) {
-          focused.add(note);
+          focused.add(note.beat);
         }
         return { pitch, position, key, offset };
       });

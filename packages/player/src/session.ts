@@ -2,7 +2,7 @@ import { isPartTimbre, type PartTimbre, type DefaultPartTimbre } from './part-ti
 export type { PartTimbre } from './part-timbre.ts';
 import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
-import { createSolfegeOverlay, focusedSolfegeNotes, type SolfegeFormat } from './solfege-degree.ts';
+import { createSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
 import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
@@ -234,36 +234,35 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   let measureOverlay: HTMLDivElement | null = null;
   let degreeOverlay: HTMLDivElement | null = null;
   const instruments = new WeakSet<alphaTab.model.Track>();
-  const focusedNotes = new WeakMap<alphaTab.model.Track, Set<alphaTab.model.Note>>();
-  const isFocused = (note: alphaTab.model.Note) => {
-    const track = note.beat.voice.bar.staff.track;
-    let selected = focusedNotes.get(track);
-    if (!selected) { selected = focusedSolfegeNotes(track); focusedNotes.set(track, selected); }
-    return selected.has(note);
+  const focusedBeats = new WeakMap<alphaTab.model.Track, Set<alphaTab.model.Beat>>();
+  const isFocused = (beat: alphaTab.model.Beat) => {
+    const track = beat.voice.bar.staff.track;
+    let selected = focusedBeats.get(track);
+    if (!selected) { selected = focusedSolfegeBeats(track); focusedBeats.set(track, selected); }
+    return selected.has(beat);
   };
-  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, score: alphaTab.model.Score, selected?: (note: alphaTab.model.Note) => boolean) {
+  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, score: alphaTab.model.Score) {
     const part = state.solfegePart ?? null;
     const scores = api.isCollection && typeof part !== 'number' ? api.renderedScores : [score];
     for (const entry of scores) for (const track of entry.tracks) {
       if (part === 'exclude-instruments' ? instruments.has(track) : part !== null && track.index !== part) continue;
-      for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats)
-        for (const bounds of lookup.findBeats(beat) ?? []) for (const head of bounds.notes ?? []) {
-          if (!selected || selected(head.note)) yield head;
-        }
+      for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats) {
+        if (state.solfegeCoverage === 'focused' && !isFocused(beat)) continue;
+        for (const bounds of lookup.findBeats(beat) ?? []) yield* bounds.notes ?? [];
+      }
     }
   }
   const showingHybrid = () => state.solfege && state.solfegeMode === 'hybrid';
   const renderHybrid = () => {
     const lookup = api.boundsLookup, score = api.score;
     if (disposed || layingOut || !showingHybrid() || !lookup || !score) return;
-    renderHybridNotation(element, () => renderedNoteHeads(lookup, score), state.notationScale,
-      state.solfegeFormat ?? 'number', state.solfegeCoverage === 'focused' ? isFocused : undefined);
+    renderHybridNotation(element, renderedNoteHeads(lookup, score), state.notationScale, state.solfegeFormat ?? 'number');
   };
   const renderDegrees = () => {
     degreeOverlay?.remove(); degreeOverlay = null;
     if (showingHybrid()) { renderHybrid(); return; }
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
-    const heads = renderedNoteHeads(api.boundsLookup, api.score, state.solfegeCoverage === 'focused' ? isFocused : undefined);
+    const heads = renderedNoteHeads(api.boundsLookup, api.score);
     degreeOverlay = createSolfegeOverlay(element.ownerDocument, heads, state.notationScale, state.solfegeFormat ?? 'number');
     element.append(degreeOverlay);
   };

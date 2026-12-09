@@ -84,7 +84,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
     const digits = [...group.querySelectorAll('.hybrid-number text')].map(digit => digit.textContent).join('');
     return [[heads.length, digits, group.querySelectorAll('.hybrid-number rect').length]];
   }));
-  assert.deepEqual(chords.sort(), [[2, '', 0], [2, '51', 3], [2, '6♯4', 0], [3, '531', 3], [3, '642', 1], [3, '743', 0]]);
+  assert.deepEqual(chords.sort(), [[2, '', 0], [2, '51', 3], [2, '64', 0], [3, '531', 3], [3, '642', 1], [3, '743', 0]]);
   await pause.click();
   await expect(play).toBeVisible();
   await expect(highlighted).toHaveCount(0);
@@ -124,10 +124,9 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
   for (let step = 0; step < 5; step++) await size.press('ArrowRight');
   await expect(size).toHaveAttribute('aria-valuetext', '100%');
   await closeSettings();
-  await expect(numbers).toHaveText(['3', '♯4', '♮4', '♯4', '6', '3', '♭3', '♭3', '♮3']);
+  await expect(numbers).toHaveText(['3', '4', '4', '4', '6', '3', '3', '3', '3']);
   const accidentals = sheet.locator('g[class^="b"] > g.at').filter({ hasText: /^[\uE260-\uE262]$/u });
-  await expect(accidentals).toHaveCount(5);
-  await expect(accidentals.filter({ visible: true })).toHaveCount(0);
+  await expect(accidentals.filter({ visible: true })).toHaveCount(5);
   await openSettings();
   await mode.selectOption('annotation');
   await closeSettings();
@@ -180,15 +179,16 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(format).toHaveValue('number');
   await expect(coverage).toHaveValue('complete');
   await expect(scope).toHaveValue('all');
+  await expect(mode.locator('option')).toHaveText(['符头旁标', '替换符头']);
   await expect(format.locator('option')).toHaveText(['1 2 3 4 5 6 7', 'd r m f s l t', 'Do Re Mi Fa Sol La Ti']);
   await expect(coverage.locator('option')).toHaveText(['全部音符', '超五度及变化音']);
   await expect(labels).toHaveCount(39);
   await format.selectOption('lowercase');
   await coverage.selectOption('focused');
   await scope.selectOption({ label: '排除已识别乐器' });
-  // C→G and F♯→C are fifths. A in the separate XML voice and the next C
-  // both qualify, as do A in the next chord and the compound descent to G3.
-  await expect(labels).toHaveText(['d', 'l', 'l', 'fi', 'f', 'd', 'd']);
+  // Exact fifths are excluded. The A in the quarter chord and F♯ in the
+  // half chord qualify, so both heads of each chord are marked.
+  await expect(labels).toHaveText(['d', 'l', 'd', 'l', 'fi', 's', 'f', 'd', 'd']);
   await closeSettings();
   await capture('annotation');
 
@@ -203,10 +203,10 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await closeSettings();
   await capture('after');
   await expect(labels).toHaveCount(0);
-  const mixedQuarter = page.locator('g[class^="b"]').filter({ has: page.locator('.hybrid-number text', { hasText: /^La$/ }) })
-    .filter({ has: page.locator(':scope > g.at:not(.hybrid-native-head)', { hasText: /^\uE0A4$/u }) });
-  await expect(mixedQuarter).toHaveCount(1);
-  await expect(page.locator('g.at', { hasText: /^\uE0A3$/u }).filter({ visible: true })).toHaveCount(2);
+  const halfChord = page.locator('g[class^="b"]').filter({ has: page.locator('g.at', { hasText: /^\uE0A3$/u }) });
+  await expect(halfChord.locator('.hybrid-number text')).toHaveText(['Fi', 'Sol']);
+  await expect(halfChord.locator('.hybrid-number rect')).toHaveCount(1);
+  await expect(halfChord.locator('g.at').filter({ hasText: /^\uE262$/u })).toBeVisible();
   await closePractice(page);
   await openScore();
   await expect(mode).toHaveValue('hybrid');
