@@ -23,6 +23,18 @@ test("chromatic alterations are written relative to the current key signature", 
   assert.equal(solfegeDegreeLabel(62, 0, 4), "♯♯1");
 });
 
+test("both syllable formats retain the written chromatic degree", () => {
+  for (const format of ["lowercase", "syllables"]) {
+    assert.equal(solfegeDegreeLabel(61, 0, 3, format), "Di");
+    assert.equal(solfegeDegreeLabel(61, 0, 5, format), "Ra");
+    assert.equal(solfegeDegreeLabel(70, 0, 5, format), "Te");
+    assert.equal(solfegeDegreeLabel(65, 1, 2, format), "Te"); // F-natural in G major
+    assert.equal(solfegeDegreeLabel(62, 0, 4, format), "♯♯Do");
+  }
+  assert.equal(solfegeDegreeLabel(70, -1, 5, "lowercase"), "f"); // B-flat is in the key signature
+  assert.equal(solfegeDegreeLabel(70, -1, 5, "syllables"), "Fa");
+});
+
 test("minor keys keep the key-signature-relative la-based convention", () => {
   assert.equal(solfegeDegreeLabel(69, 0, 0), "6"); // A in A minor / C major signature
   assert.equal(solfegeDegreeLabel(64, 1, 0), "6"); // E in E minor / G major signature

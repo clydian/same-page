@@ -18,7 +18,7 @@ export type AppearancePreferences = {
   xmlSolfegeMode?: "annotation" | "hybrid";
   xmlSolfegeFormat?: SolfegeFormat;
   xmlSolfegeCoverage?: SolfegeCoverage;
-  xmlSolfegePart?: XmlSolfegePart | "voices";
+  xmlSolfegePart?: XmlSolfegePart | "exclude-instruments";
 };
 export const solfegeSizeRange = { minValue: .5, maxValue: 1.5, step: .1 };
 export const defaultAppearance: AppearancePreferences = {
@@ -32,7 +32,7 @@ const cache = new Map<string, { raw: string | null; value: AppearancePreferences
 const volatile = new Map<string, AppearancePreferences>();
 
 function parseXmlSolfegePart(part: unknown): AppearancePreferences["xmlSolfegePart"] {
-  if (part === "voices") return part;
+  if (part === "voices" || part === "exclude-instruments") return "exclude-instruments";
   if (!part || typeof part !== "object" || !("id" in part) || typeof part.id !== "number"
     || !Number.isSafeInteger(part.id) || part.id < 0 || !("name" in part)
     || (part.name !== null && typeof part.name !== "string")) return;
@@ -44,6 +44,7 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
     const value = JSON.parse(raw ?? "null");
     if (!value || typeof value !== "object") return defaultAppearance;
     const xmlSolfegePart = parseXmlSolfegePart(value.xmlSolfegePart);
+    const xmlSolfegeFormat = value.xmlSolfegeFormat === "uppercase" ? "syllables" : value.xmlSolfegeFormat;
     const paper = (candidate: unknown, fallback: PaperTheme): PaperTheme =>
       candidate === "original" || candidate === "soft" || candidate === "inverted" ? candidate : fallback;
     return {
@@ -55,8 +56,7 @@ export function parseAppearance(raw: string | null): AppearancePreferences {
       solfegeSize: typeof value.solfegeSize === 'number' && value.solfegeSize >= solfegeSizeRange.minValue && value.solfegeSize <= solfegeSizeRange.maxValue
         ? Math.round(value.solfegeSize * 10) / 10 : 1,
       ...(value.xmlSolfegeMode === "hybrid" || value.xmlSolfegeMode === "annotation" ? { xmlSolfegeMode: value.xmlSolfegeMode } : {}),
-      ...(value.xmlSolfegeFormat === "number" || value.xmlSolfegeFormat === "uppercase" || value.xmlSolfegeFormat === "lowercase"
-        ? { xmlSolfegeFormat: value.xmlSolfegeFormat } : {}),
+      ...(xmlSolfegeFormat === "number" || xmlSolfegeFormat === "syllables" || xmlSolfegeFormat === "lowercase" ? { xmlSolfegeFormat } : {}),
       ...(value.xmlSolfegeCoverage === "complete" || value.xmlSolfegeCoverage === "focused" ? { xmlSolfegeCoverage: value.xmlSolfegeCoverage } : {}),
       ...(xmlSolfegePart && { xmlSolfegePart }),
     };

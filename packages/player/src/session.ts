@@ -19,7 +19,7 @@ import { playbackAudioSession } from './playback-audio-session.ts';
 export { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from './preparation-format.ts';
 
 export interface PlayerPart { id: number; name: string; unnamed?: number; volume: number; baseVolume?: number; muted: boolean; solo: boolean; timbre?: PartTimbre; defaultTimbre?: DefaultPartTimbre | null; canChangeTimbre?: boolean }
-export type SolfegePart = number | 'voices' | null;
+export type SolfegePart = number | 'exclude-instruments' | null;
 export type SolfegeCoverage = 'complete' | 'focused';
 export interface PlayerMeasure { index: number; label: string; number?: string; visit?: number; startTick: number; endTick: number }
 type PlayerMessageCode =
@@ -245,7 +245,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const part = state.solfegePart ?? null;
     const scores = api.isCollection && typeof part !== 'number' ? api.renderedScores : [score];
     for (const entry of scores) for (const track of entry.tracks) {
-      if (part === 'voices' ? instruments.has(track) : part !== null && track.index !== part) continue;
+      if (part === 'exclude-instruments' ? instruments.has(track) : part !== null && track.index !== part) continue;
       for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats)
         for (const bounds of lookup.findBeats(beat) ?? []) for (const head of bounds.notes ?? []) {
           if (!selected || selected(head.note)) yield head;
@@ -382,7 +382,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   const savedMixes = new WeakMap<alphaTab.model.Score, Pick<PlayerState, 'parts' | 'focus' | 'focusVolume' | 'otherVolume' | 'solfegePart'>>();
   const showScore = (score: alphaTab.model.Score) => {
     if (visibleScore === score) return;
-    const generalScope = state.solfegePart === 'voices' ? 'voices' : null;
+    const generalScope = state.solfegePart === 'exclude-instruments' ? 'exclude-instruments' : null;
     if (visibleScore) savedMixes.set(visibleScore, { parts: state.parts, focus: state.focus, focusVolume: state.focusVolume, otherVolume: state.otherVolume, solfegePart: state.solfegePart });
     if (showingHybrid()) clearHybridNotation(element);
     visibleScore = score;

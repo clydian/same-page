@@ -1,6 +1,6 @@
 import type { model, rendering } from '@coderline/alphatab';
 
-export type SolfegeFormat = 'number' | 'uppercase' | 'lowercase';
+export type SolfegeFormat = 'number' | 'lowercase' | 'syllables';
 
 interface Spelling {
   degree: number;
@@ -11,7 +11,9 @@ const DEGREE_SEMITONES = [0, 2, 4, 5, 7, 9, 11] as const;
 const SHARP_KEY_SIGNATURE_ORDER = [3, 0, 4, 1, 5, 2, 6] as const;
 const FLAT_KEY_SIGNATURE_ORDER = [6, 2, 5, 1, 4, 0, 3] as const;
 const MAJOR_TONIC_DEGREES = [0, 4, 1, 5, 2, 6, 3, 0, 4, 1, 5, 2, 6, 3, 0] as const;
-const SOLFEGE_SYMBOLS = { number: '1234567', uppercase: 'DRMFSLT', lowercase: 'drmfslt' };
+const SOLFEGE_SYLLABLES = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Ti'];
+const RAISED_SYLLABLES = ['Di', 'Ri', null, 'Fi', 'Si', 'Li', null];
+const LOWERED_SYLLABLES = [null, 'Ra', 'Me', null, 'Se', 'Le', 'Te'];
 
 const SHARP_PREFERRED_SPELLINGS: readonly Spelling[] = [
   { degree: 0, accidentalOffset: 0 },
@@ -119,20 +121,33 @@ const accidentalPrefix = (offset: number): string => {
  * Degree 1 follows the major tonic implied by the current key signature;
  * minor-key scores therefore use the conventional la-based 6 as tonic.
  */
-export const solfegeDegreeLabel = (
+export function solfegeDegreeParts(
   noteValue: number,
   keySignature: number,
   accidentalMode: number,
-  format: SolfegeFormat = 'number',
-): string => {
+  format: SolfegeFormat,
+): { symbol: string; prefix: string; altered: boolean } {
   const safeKeySignature = Math.max(-7, Math.min(7, Math.round(keySignature)));
   const spelling = resolveSpelling(noteValue, safeKeySignature, accidentalMode);
   const tonicDegree = MAJOR_TONIC_DEGREES[safeKeySignature + 7];
   const degree = (spelling.degree - tonicDegree + 7) % 7;
   const chromaticOffset =
     spelling.accidentalOffset - keySignatureAccidentalOffset(safeKeySignature, spelling.degree);
-  return `${accidentalPrefix(chromaticOffset)}${SOLFEGE_SYMBOLS[format][degree]}`;
-};
+  const altered = chromaticOffset !== 0;
+  const prefix = accidentalPrefix(chromaticOffset);
+  if (format === 'number') return { symbol: String(degree + 1), prefix, altered };
+
+  const usualSyllable = SOLFEGE_SYLLABLES[degree];
+  if (!altered) return { symbol: format === 'lowercase' ? usualSyllable[0].toLowerCase() : usualSyllable, prefix, altered };
+  const chromaticSyllable = chromaticOffset === 1 ? RAISED_SYLLABLES[degree] : chromaticOffset === -1 ? LOWERED_SYLLABLES[degree] : null;
+  // Preserve uncommon written alterations for which the usual chromatic syllables have no spelling.
+  return chromaticSyllable ? { symbol: chromaticSyllable, prefix: '', altered } : { symbol: usualSyllable, prefix, altered };
+}
+
+export function solfegeDegreeLabel(noteValue: number, keySignature: number, accidentalMode: number, format: SolfegeFormat = 'number') {
+  const { prefix, symbol } = solfegeDegreeParts(noteValue, keySignature, accidentalMode, format);
+  return `${prefix}${symbol}`;
+}
 
 export function solfegeKeySignature({ beat }: model.Note) {
   return beat.voice.bar.getKeySignatureAt(beat.displayStart);

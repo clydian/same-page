@@ -45,7 +45,7 @@ function solfegePartName(part: PlayerState["parts"][number]) {
 }
 
 function restoreSolfegePart(parts: PlayerState["parts"], saved: AppearancePreferences["xmlSolfegePart"], source: string | undefined) {
-  if (saved === "voices") return saved;
+  if (saved === "exclude-instruments") return saved;
   if (!saved) return null;
   if (source && saved.source === source && parts.some(part => part.id === saved.id)) return saved.id;
   if (!saved.name) return null;
@@ -129,7 +129,7 @@ export function MusicXmlPractice({
     });
   };
   const selectSolfegePart = (value: string) => {
-    if (value === "voices") {
+    if (value === "exclude-instruments") {
       session?.solfege(true, value);
       saveSolfege({ xmlSolfegePart: value });
       return;
@@ -340,13 +340,13 @@ export function MusicXmlPractice({
               <span>{t("scaleDegreeFormat")}</span>
               <select aria-label={t("scaleDegreeFormat")} value={state.solfegeFormat ?? "number"} disabled={solfegeDisabled} onChange={event => {
                 const value = event.target.value;
-                const format = value === "uppercase" || value === "lowercase" ? value : "number";
+                const format = value === "syllables" || value === "lowercase" ? value : "number";
                 session?.solfege(true, undefined, undefined, { format });
                 saveSolfege({ xmlSolfegeFormat: format });
               }}>
                 <option value="number">{t("scaleDegreeNumbers")}</option>
-                <option value="uppercase">{t("scaleDegreeUppercase")}</option>
                 <option value="lowercase">{t("scaleDegreeLowercase")}</option>
+                <option value="syllables">{t("scaleDegreeSyllables")}</option>
               </select>
             </label>
             <label className="practice-field practice-inline-field">
@@ -369,7 +369,7 @@ export function MusicXmlPractice({
                 onChange={event => selectSolfegePart(event.target.value)}
               >
                 <option value="all">{t("allParts")}</option>
-                <option value="voices">{t("allVocalParts")}</option>
+                <option value="exclude-instruments">{t("partsExcludingInstruments")}</option>
                 {state.parts.map((part) => (
                   <option key={part.id} value={part.id}>
                     {t("onlyPart", { part: partName(part) })}

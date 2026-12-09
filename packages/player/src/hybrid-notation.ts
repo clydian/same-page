@@ -1,5 +1,5 @@
 import { model, type rendering } from '@coderline/alphatab';
-import { createSolfegeOverlay, solfegeDegreeLabel, solfegeKeySignature, type SolfegeFormat } from './solfege-degree.ts';
+import { createSolfegeOverlay, solfegeDegreeParts, solfegeKeySignature, type SolfegeFormat } from './solfege-degree.ts';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 // Bravura's standard whole, half and black noteheads. Leave special heads alone.
@@ -13,7 +13,11 @@ type SolfegeHead = NativeGlyph & { center: number; symbol: string; prefix: strin
 
 function halfWidth(head: SolfegeHead) {
   if (!head.replace) return .5;
-  return /[DMm]/.test(head.symbol) ? .45 : .35;
+  return [...head.symbol].reduce((width, letter) => {
+    if ('DMm'.includes(letter)) return width + .45;
+    if (head.symbol.length > 1 && 'il'.includes(letter)) return width + .15;
+    return width + .35;
+  }, 0);
 }
 
 export function clearHybridNotation(root: HTMLElement) {
@@ -60,7 +64,9 @@ export function renderHybridNotation(root: HTMLElement, heads: () => Iterable<re
   const fallback: rendering.NoteBounds[] = [];
   for (const bounds of beats) {
     const replaced = renderBeat(root.ownerDocument, bounds, glyphs.get(bounds.beat.id)!, 12.25 * scale, format, selected);
-    if (!replaced && selected) fallback.push(...(bounds.notes ?? []).filter(({ note }) => selected(note)));
+    if (!replaced && (selected || format !== 'number')) {
+      fallback.push(...(bounds.notes ?? []).filter(({ note }) => !selected || selected(note)));
+    }
   }
   if (fallback.length) {
     const overlay = createSolfegeOverlay(root.ownerDocument, fallback, scale, format);
@@ -81,8 +87,8 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
     if (!note.isVisible) continue;
     if (note.isPercussion || note.isSmall) return false;
     const replace = !selected || selected(note);
-    const degree = solfegeDegreeLabel(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
-    if (replace && degree.length > 2) return false;
+    const { symbol, prefix: writtenPrefix, altered } = solfegeDegreeParts(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
+    if (replace && writtenPrefix.length > 1) return false;
     // Seconds and unisons can sit on opposite sides of the stem.
     const match = glyphs.heads.find(({ glyph, x, y }) => !used.has(glyph) && !glyph.classList.contains('hybrid-native-head')
       && Math.abs(x - head.x) < 1 && Math.abs(y - head.y - head.h / 2) < 1);
@@ -95,9 +101,9 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
       || !standardAccidentals.has(accidental.glyph.textContent ?? '')))) return false;
     if (accidental) usedAccidentals.add(accidental);
     // A written accidental on an in-key pitch restores the unaltered scale degree.
-    const prefix = degree.slice(0, -1) || (accidental ? '♮' : '');
+    const prefix = writtenPrefix || (accidental && !altered ? '♮' : '');
     used.add(match.glyph);
-    notes.push({ ...match, center, symbol: degree.slice(-1), prefix, replace, accidental });
+    notes.push({ ...match, center, symbol, prefix, replace, accidental });
   }
   if (!notes.length || glyphs.accidentals.some(accidental => !usedAccidentals.has(accidental)
     && notes.some(note => note.glyph.parentElement === accidental.glyph.parentElement))) return false;
@@ -113,6 +119,11 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
     if (first.replace && first.prefix) {
       const left = prefixLeftEdge(first, bounds.realBounds.x);
       maxSize = Math.min(maxSize, (first.x + first.center - left) / (halfWidth(first) + prefixWidth));
+    }
+    if (first.replace && first.symbol.length > 1) {
+      const center = first.x + first.center;
+      const available = dashes ? chordRight + spacing - center : right - center;
+      maxSize = Math.min(maxSize, available / (halfWidth(first) + (dashes ? .25 : 0)));
     }
     for (const second of notes.slice(index + 1)) {
       if (!first.replace && !second.replace) continue;
@@ -146,10 +157,10 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
       symbol.setAttribute('x', String(note.center));
       symbol.textContent = note.symbol;
       text.append(prefix, symbol);
-      note.accidental?.glyph.classList.add('hybrid-native-accidental');
     } else {
       text.textContent = note.symbol;
     }
+    note.accidental?.glyph.classList.add('hybrid-native-accidental');
     number.append(text);
     for (let dash = 1; note === top && dash <= dashes; dash++) {
       const line = document.createElementNS(svgNamespace, 'rect');
