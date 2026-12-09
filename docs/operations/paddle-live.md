@@ -6,7 +6,8 @@
 
 1. 核对 SamePage Plus 的 Live 标准价格为一次付费，`billing_cycle` 和 `trial_period` 都是 `null`，数量上下限都为 1。基础价格 USD 79，只为中国大陆（`CN`）覆盖 CNY 399，税另计（`external`）。用同一把 Live Worker API 密钥验证 CN 与 US 的未税预览，以及下方原有权限和已完成交易读回。Paddle 的地区换汇与付款方式设置沿用 Go。[地区定价](https://developer.paddle.com/build/products/offer-localized-pricing/) · [微信支付](https://developer.paddle.com/concepts/payment-methods/wechat/)
 2. 先发布 D1 迁移 `0056_paddle_one_time_paid_terms.sql`、Worker 和客户端。确认新版客户端的用量请求携带 `billing=plus-v1`，Go 仍可用。旧 Worker 无法加载 Plus 的一次付费条目。已开立的历史 Plus 订单按其快照结算，已订阅的用户可继续管理原订阅。[合谱发布流程](production-release.md)
-3. 在原 `PADDLE_LIVE_CATALOG` 对象中加入 `"plus":{"priceId":"pri_…","productId":"pro_…","purchaseMode":"one_time"}`，其余条目原样保留。购买暂停时移除该条目，继续运行新版 Worker 来结算已创建的订单。
+3. 在已发布的 Worker 上新增独立的加密绑定 `PADDLE_LIVE_PLUS_OFFER`，值为 `{"priceId":"pri_…","productId":"pro_…","purchaseMode":"one_time"}`。保留原 `PADDLE_LIVE_CATALOG`。独立绑定只补入已有且有效的目录。目录中已有的 Plus 条目优先，重复价格 ID 或无效配置会跳过独立绑定。先用符合条件的 Free 云盘查询升级选项，确认 Go 和 Plus 都显示。这一步只读查询报价。
+   如需暂停通过独立绑定开放的新购买，移除 `PADDLE_LIVE_PLUS_OFFER`。继续运行新版 Worker 结算已创建的订单。若 Plus 来自原目录，由该目录的配置管理流程暂停。[Cloudflare Worker 加密绑定](https://developers.cloudflare.com/workers/configuration/secrets/)
 4. 由获授权付款人在标准 Free 云盘的「基本信息 → 升级」选 Plus。桌面浏览器用实际大陆账单地址检查 Paddle 是否显示微信扫码，同时核对未税 ¥399。其他地区用实际账单地址检查银行卡和未税 USD 79。核对税费与最终金额后由付款人确认。确认订单完成且收款成功后，合谱应显示 25 GB、100 位成员、到期日，账户中可查看发票。已有一次付费 Go 的云盘，结账前应显示 Plus 开始日期，Go 到期接续 Plus。过渡期间保持 Go 的原额度，已排期时不再接受新订单。
 
 ## Go 发布与配置

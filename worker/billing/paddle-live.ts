@@ -34,10 +34,13 @@ const catalogSchema = z.object({
   go: z.unknown().optional(),
   plus: z.unknown().optional(),
   pro: fixedOffer.optional(),
-}).strict().transform(({ go, plus, pro }) => ({
-  pro, go: liveGoOffer.safeParse(go).data, plus: livePlusOffer.safeParse(plus).data,
-})).refine(catalog => {
-  const ids = Object.values(catalog).flatMap(offer => offer ? [offer.priceId] : []);
+}).strict().transform(({ go, plus, pro }) => {
+  const offers = { pro, go: liveGoOffer.safeParse(go).data, plus: livePlusOffer.safeParse(plus).data };
+  // A configured Plus entry takes precedence even if it uses the retired pricing format.
+  const canAddPlus = plus === undefined && (go === undefined || Boolean(offers.go)) && Boolean(offers.go || pro);
+  return { offers, canAddPlus };
+}).refine(({ offers }) => {
+  const ids = Object.values(offers).flatMap(offer => offer ? [offer.priceId] : []);
   return new Set(ids).size === ids.length;
 });
 export const liveClientToken = z.string().regex(/^live_[A-Za-z0-9_-]+$/);
@@ -57,6 +60,11 @@ export function isLiveBillingOrigin(env: Env, requestUrl: string) {
   return new URL(env.BETTER_AUTH_URL).origin === serviceOrigin && new URL(requestUrl).origin === serviceOrigin;
 }
 
+function readJsonBinding(value: string | undefined): unknown {
+  try { return value === undefined ? undefined : JSON.parse(value); }
+  catch { return undefined; }
+}
+
 export function liveSettings(env: Env, requestUrl: string, pageOrigin?: string) {
   const entry = new URL(requestUrl).origin;
   if (new URL(env.BETTER_AUTH_URL).origin !== entry) return null;
@@ -66,11 +74,13 @@ export function liveSettings(env: Env, requestUrl: string, pageOrigin?: string) 
     apiKey: env.PADDLE_LIVE_API_KEY, clientToken: env.PADDLE_LIVE_CLIENT_TOKEN, webhookSecret: env.PADDLE_LIVE_WEBHOOK_SECRET,
   });
   if (!auth.success || auth.data.webhookSecret === env.PADDLE_SANDBOX_WEBHOOK_SECRET) return null;
-  let catalog: unknown;
-  try { catalog = JSON.parse(env.PADDLE_LIVE_CATALOG ?? "{}"); } catch { catalog = {}; }
-  const parsed = catalogSchema.safeParse(catalog);
+  const catalog = catalogSchema.safeParse(readJsonBinding(env.PADDLE_LIVE_CATALOG)).data;
   // Changes to the offer catalog must not interrupt webhooks for existing subscriptions.
-  const offers: Partial<Record<"go" | "plus" | "pro", LiveOffer>> = parsed.success ? parsed.data : {};
+  const offers: Partial<Record<"go" | "plus" | "pro", LiveOffer>> = catalog?.offers ?? {};
+  if (catalog?.canAddPlus && env.PADDLE_LIVE_PLUS_OFFER) {
+    const plus = livePlusOffer.safeParse(readJsonBinding(env.PADDLE_LIVE_PLUS_OFFER)).data;
+    if (plus && !Object.values(offers).some(offer => offer?.priceId === plus.priceId)) offers.plus = plus;
+  }
   return { ...auth.data, offers };
 }
 

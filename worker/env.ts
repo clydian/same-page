@@ -27,6 +27,7 @@ export interface Env {
   PADDLE_LIVE_CLIENT_TOKEN?: string;
   PADDLE_LIVE_WEBHOOK_SECRET?: string;
   PADDLE_LIVE_CATALOG?: string;
+  PADDLE_LIVE_PLUS_OFFER?: string;
   PERFORMANCE_TEST_DELAY_MS?: string;
 }
 
