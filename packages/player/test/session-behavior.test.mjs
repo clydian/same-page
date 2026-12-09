@@ -12,7 +12,7 @@ import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPoi
 import { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from '../dist/musicxml-direction-timing.js';
 // Exercise the shipped session against deterministic engine/Worker adapters.
 const compiled = (await readFile(new URL('../dist/session.js', import.meta.url),'utf8')).replace(/^(?:import|export \{).*$/mg,'').replace('export function createPlayerSession','function createPlayerSession').replace(/new URL\([^\n]+import.meta.url\)/,'"prepare.worker.js"');
-const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadPreparedMusicXml','alphaTab','applyTimbreProfile','classifyTimbreRoles','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','playbackMeasureLabel','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackTempo','readMusicXmlTempoMeasures','playbackAudioSession',compiled+'\nreturn createPlayerSession;');
+const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadPreparedMusicXml','alphaTab','applyMusicXmlTimbres','musicXmlPartTimbres','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','playbackMeasureLabel','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackTempo','readMusicXmlTempoMeasures','playbackAudioSession',compiled+'\nreturn createPlayerSession;');
 
 function harness(options = {}) {
  let worker, workerCount = 0, parses = 0, ready, observer;
