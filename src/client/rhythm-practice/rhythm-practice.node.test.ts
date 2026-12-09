@@ -297,6 +297,23 @@ it('finds zero across a distant preset, keeping a missed edge and an outlier in 
   });
 });
 
+it('calibrates signed errors with one missed attack, one extra tap, and two timing outliers', () => {
+  const targets = [0, .5, 1.25, 1.75, 2.5, 3, 3.75, 4.25, 5].map(time => ({ time, beatSeconds: .5 }));
+  const timing = lockRhythmTiming(1, 5.5, targets);
+  const delay = 75;
+  const taps = targets.flatMap(({ time }, index) => index === 4 ? []
+    : [time + (delay + (index === 2 ? -95 : index === 6 ? 100 : 0)) / 1000]);
+  taps.push(2.875);
+  const original = scoreRhythm(targets, taps, timing);
+  const aligned = alignRhythmTake(targets, taps, timing, 0, original);
+  const scored = scoreRhythm(targets, taps, timing, delay);
+  expect(aligned).toEqual({ kind: 'aligned', delay, shift: delay, score: scored });
+  expect(scored.counts).toEqual({ onTime: 6, early: 1, late: 1, missed: 1, extra: 1 });
+  expect(scored.targets[4].status).toBe('missed');
+  expect(scored.taps.find(tap => tap.status === 'extra')?.time).toBeCloseTo(2.8);
+  expect(scored.points).toBeLessThan(80);
+});
+
 it('rejects short, sparse, drifting and ambiguous alignment, and reports range without clipping', () => {
   const evaluate = (times: number[], offsets: number[], baseline = 80) => {
     const targets = times.map(time => ({ time, beatSeconds: .5 }));
@@ -311,7 +328,9 @@ it('rejects short, sparse, drifting and ambiguous alignment, and reports range w
   expect(evaluate(grid.map(time => time / 4), Array(7).fill(60))).toEqual({ kind: 'unclear' });
   expect(evaluate(grid, Array(8).fill(60), 250)).toEqual({ kind: 'outOfRange' });
   expect(evaluate(grid, Array(8).fill(-60), -250)).toEqual({ kind: 'outOfRange' });
-  expect(evaluate(grid, Array(8).fill(0))).toMatchObject({ kind: 'aligned', delay: 80, shift: 0 });
+  expect(evaluate(grid, Array(8).fill(0))).toMatchObject({
+    kind: 'aligned', delay: 80, shift: 0, score: { points: 100, counts: { missed: 0, extra: 0 } },
+  });
 });
 
 it('schedules all taps at the cap and skips only expired taps at a late refill above the cap', () => {

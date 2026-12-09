@@ -47,7 +47,7 @@
 .challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .practice-review-mixer { visibility: visible; }
 .challenge-workspace:has(.challenge-run[data-reviewing][data-replaying]) .challenge-standard-actions { visibility: hidden; }
 .challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .task-header {
-  min-block-size: 48px; padding-block: .125rem; padding-inline: .35rem;
+  min-block-size: 0; padding-block-end: .125rem;
 }
 .challenge-workspace[data-practice]:has(.challenge-run[data-reviewing]) > .challenge-page {
   inline-size: 100%; overflow: visible;
