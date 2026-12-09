@@ -127,14 +127,24 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await chooseAdd("新建文件夹");
   await page.getByLabel("名称", { exact: true }).fill("周末演出");
   await save();
-  await page.getByRole("link", { name: /^周末演出/ }).click();
+  const createdFolderLink = page.getByRole("link", { name: /^周末演出/ });
+  await createdFolderLink.click();
   await expect(page.getByRole("navigation", { name: "文件夹路径" })).toContainText("周末演出");
+  await expect(page.getByText("这个文件夹还是空的。")).toBeVisible();
   await expect(folderActions).toHaveCount(0);
   const folderUrl = page.url();
+  const folder = new URL(folderUrl).pathname.split("/").at(-1);
+  await page.goBack();
 
-  await chooseAdd("添加乐谱引用");
-  await page.getByLabel("选择乐谱").selectOption(fixture.scoreId);
-  await save();
+  // Prepare the reference for the reader and export checks.
+  const createdReference = await context.request.post(api + "/materials", {
+    headers: { "x-same-page-owner-user-id": owner.id },
+    data: { id: crypto.randomUUID(), parentId: folder, kind: "score", scoreId: fixture.scoreId },
+  });
+  assert.equal(createdReference.status(), 201);
+  await createdFolderLink.click();
+  await expect(page).toHaveURL(folderUrl);
+
   const reference = page.getByRole("link", { name: /^本地链路测试/ });
   await expect(reference).toHaveAttribute("href", `/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await reference.click();
@@ -186,7 +196,6 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await tab("资料").click();
   await expect(page).toHaveURL(folderUrl);
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试", "排练通知", "会场地图", "演出数据.json"]);
-  const folder = new URL(folderUrl).pathname.split("/").at(-1);
   const folderResponse = await viewer.request.get(api + "/materials?folder=" + folder);
   assert.equal(folderResponse.status(), 200);
   const { items: persisted } = await folderResponse.json();
