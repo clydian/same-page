@@ -85,6 +85,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   const drive = `${origins.direct}/choirs/${choirId}`;
   const navigation = page.getByRole('navigation', { name: '主导航' });
   const tab = name => navigation.getByRole('link', { name, exact: true });
+  const link = name => page.getByRole('link', { name, exact: true });
+  const materials = page.getByRole('navigation', { name: '云盘栏目' }).getByRole('link', { name: '资料', exact: true });
+  const scoreReference = page.getByRole('list', { name: '资料' }).getByRole('link', { name: /^本地链路测试/ });
   const fab = page.locator('.connection-fab');
   const banner = page.locator('main > .identity-notice').filter({ hasText: '暂时无法连接' });
   await page.goto(origins.direct + '/login');
@@ -92,9 +95,17 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(credentials),
   })).status, account), 200);
   await page.goto(drive);
-  await expect(page.getByRole('link', { name: '本地链路测试', exact: true })).toBeVisible();
+  await expect(link('本地链路测试')).toBeVisible();
+  // Load the materials catalog so its score reference remains available during the outage.
+  await materials.click();
+  await page.getByRole('button', { name: '新建资料', exact: true }).click();
+  await page.getByRole('button', { name: '添加乐谱引用', exact: true }).click();
+  await page.getByLabel('选择乐谱').selectOption(scoreId);
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(scoreReference).toBeVisible();
+  await page.goBack();
   await tab('工具').click();
-  await expect(tab('工具')).toHaveAttribute('aria-current', 'page');
+  await expect(link('节拍器')).toBeVisible();
   for (const name of ['首页', '文件', '我的']) {
     await tab(name).click();
     await expect(tab(name)).toHaveAttribute('aria-current', 'page');
@@ -116,16 +127,37 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await context.setOffline(false);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+
+  // Follow the app links while the same document still knows both routes are down.
+  await tab('文件').click();
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+  await materials.click();
+  await expect(page).toHaveURL(`${drive}/materials`);
+  await expect(scoreReference).toBeVisible();
+  await expect(fab).toHaveCount(0);
+  await scoreReference.click();
+  await expect(page).toHaveURL(`${drive}/scores/${scoreId}`);
+  await expect(page.getByRole('heading', { name: '无法打开', exact: true })).toBeVisible();
+  await expect(fab).toHaveCount(0);
+  await page.goBack();
+
+  await tab('工具').click();
+  for (const [entry, path, content] of [
+    [link('节拍器'), 'tools/metronome', page.getByRole('textbox', { name: 'BPM', exact: true })],
+    [link('视唱练习'), 'sight-singing', page.locator('main.challenge-page')],
+  ]) {
+    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+    await entry.click();
+    await expect(page).toHaveURL(`${drive}/${path}`);
+    await expect(content).toBeVisible();
+    await expect(fab).toHaveCount(0);
+    await page.goBack();
+  }
+
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
   network.directBroken = network.backupBroken = false;
   await context.setOffline(true);
   await expect(fab).toHaveAttribute('aria-label', /浏览器离线/);
   await context.setOffline(false);
   await expect(fab).toHaveCount(0);
-
-  network.directBroken = network.backupBroken = true;
-  for (const path of [`${drive}/materials`, `${drive}/tools/metronome`, `${drive}/sight-singing`, `${drive}/scores/${scoreId}`]) {
-    await page.goto(path);
-    await expect(page.locator('#root > *').first()).toBeAttached();
-    await expect(fab).toHaveCount(0);
-  }
 });
