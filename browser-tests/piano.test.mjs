@@ -79,12 +79,27 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await key('C4').tap();
       await expect.poll(async () => (await frequencies(page, 261.63))[0],
         { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
-      await key('F♯4').focus();
+      const blackKey = key('F♯4');
+      const target = await blackKey.boundingBox();
+      const surface = () => blackKey.evaluate(button => {
+        const face = getComputedStyle(button, '::after');
+        return {
+          reflection: Number.parseFloat(face.backgroundPositionY),
+          travel: new DOMMatrixReadOnly(face.transform).m42,
+        };
+      });
+      const raised = await surface();
+      assert.ok(raised.reflection < 15 && raised.travel === 0, 'the raised key reflects light near the top');
+      await blackKey.focus();
       await page.keyboard.down('Space');
-      await expect(key('F♯4')).toHaveAttribute('data-active', 'true');
+      await expect(blackKey).toHaveAttribute('data-active', 'true');
+      await expect.poll(async () => (await surface()).reflection).toBeGreaterThan(85);
+      assert.ok((await surface()).travel > raised.travel, 'the black key face travels down when pressed');
+      assert.deepEqual(await blackKey.boundingBox(), target, 'pressing the key leaves its playable target in place');
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeGreaterThan(-58);
       await page.keyboard.up('Space');
-      await expect(key('F♯4')).not.toHaveAttribute('data-active');
+      await expect(blackKey).not.toHaveAttribute('data-active');
+      await expect.poll(surface).toEqual(raised);
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeLessThan(-85);
       const initial = Number(await range.inputValue());
       await key('向右移动一个白键').tap();
