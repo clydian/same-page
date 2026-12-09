@@ -96,6 +96,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await popup.getByRole('button', { name: sources[1], exact: true }).click();
     await expect(page).toHaveURL(reader);
     await expect(page.getByRole('region', { name: '乐谱练习' }).getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
+    await page.getByRole('button', { name: /^(全屏看谱|专注看谱)$/ }).click();
+    await expect(page.locator('.practice-dock')).toHaveAttribute('data-collapsed', 'true');
     await closePractice(page);
     await expect(page).toHaveURL(library);
     await expect(popup).toHaveCount(0);
