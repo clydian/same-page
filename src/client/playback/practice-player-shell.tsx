@@ -9,7 +9,8 @@ import { Button, MenuItem, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 
 import { Pause, Play, RotateCcw, RotateCw, ChevronDown, Check, SlidersHorizontal, X, LoaderCircle, ChevronUp, Maximize, Minimize } from 'lucide-react';
 import { Dialog, Menu } from '../navigation/overlays';
 import { useAppNavigation, useExitLayer } from '../navigation/navigation-context';
-import { playbackStore, playbackViewStore, setPlaybackView, stopPlayback, type PlaybackSource, type PlaybackView } from './playback-store';
+import { playbackStore, playbackViewStore, setPlaybackView, type PlaybackSource, type PlaybackView } from './playback-store';
+import { useClosePlayback } from './use-close-playback';
 import './practice-player.css';
 import { NotationZoom, type NotationZoomProps } from './notation-zoom';
 import type { PracticeFocus } from './use-practice-focus';
@@ -78,10 +79,7 @@ export function PracticePlayerShell(props: Props) {
     const path = `/choirs/${source.choirId}/scores/${source.score.id}`;
     if (location.pathname !== path) void navigate(readerHref({ choirId: source.choirId, scoreId: source.score.id, experience: source.experience === true || source.ownerKey.startsWith("experience:") }, location.search));
   });
-  const closePlayer = () => {
-    stopPlayback();
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.reader-shell')?.focus({ preventScroll: true }));
-  };
+  const closePlayer = useClosePlayback(source);
 
   const icon = (label: string, children: ReactNode, action: () => void, disabled = false) => <TooltipTrigger>
     <Button className="practice-icon" aria-label={label} isDisabled={disabled} onPress={action}>{children}</Button>

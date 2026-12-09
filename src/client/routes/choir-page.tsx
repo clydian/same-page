@@ -6,7 +6,7 @@ import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
 import type { AttachmentRevealRequest } from "../score-library/attachments/use-attachment-reveal";
 import { readerHref } from "../reader/reader-entry";
-import { startPlayback } from "../playback/playback-store";
+import { startPlayback, type PlaybackSource } from "../playback/playback-store";
 import { DrivePreparation } from "../score-library/drive-preparation";
 import { useLibraryAttachmentPresentation } from "../score-library/attachments/use-library-attachment-presentation";
 import { AttachmentEntry } from "../score-library/attachments/attachment-entry";
@@ -126,11 +126,23 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     });
     return () => cancelAnimationFrame(frame);
   }, [playbackSelection, exportSelection]);
+  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
+    setOpenedScoreId(score.id);
+    startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
+    library.prepareScoreOpen(scrollY);
+    rememberReaderScore(userId ?? "guest", score);
+  };
+  const playFromLibrary = (source: PlaybackSource) => {
+    if (source.attachment.kind === "musicxml") {
+      beforeScoreOpen(source.score);
+      startPlayback({ ...source, fromLibrary: true });
+      void navigate(readerHref({ choirId, scoreId: source.score.id, experience: source.experience === true }, location.search));
+    } else startPlayback(source);
+  };
   const selectAttachment = (selection: AttachmentSelection) => {
     if (selection.action === "open" && (selection.attachment?.kind === "musicxml" || selection.attachment?.kind === "audio")) {
       setAttachmentSelection(null);
-      startPlayback({ attachment: selection.attachment, score: selection.score, choirId, ownerKey: cacheOwner, sessionId: identity.authenticatedSessionId, experience: "choir" in access && access.choir?.isPreviewEntry === true });
-      if (selection.attachment.kind === "musicxml") void navigate(readerHref({ choirId, scoreId: selection.score.id, experience: "choir" in access && access.choir?.isPreviewEntry === true }, location.search));
+      playFromLibrary({ attachment: selection.attachment, score: selection.score, choirId, ownerKey: cacheOwner, sessionId: identity.authenticatedSessionId, experience: "choir" in access && access.choir?.isPreviewEntry === true });
     } else setAttachmentSelection({ ...selection, sessionId: identity.authenticatedSessionId });
   };
   const definitiveSession = identity.onlineState === "authenticated" || identity.onlineState === "signed-out" ? identity.authenticatedSessionId : undefined;
@@ -312,12 +324,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const can = (operation: Operation) => capabilities.operations.operations.includes(operation);
   const managementVisible = hasManagement(capabilities) || access.managementVisible;
   const localFilesOnly = Boolean(access.local);
-  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
-    setOpenedScoreId(score.id);
-    startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
-    library.prepareScoreOpen(scrollY);
-    rememberReaderScore(userId ?? "guest", score);
-  };
   const openUpload = () => {
     setFirstScoreUpload(result.scores.length === 0);
     setUploadOpen(true);
@@ -454,10 +460,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
       availability={access.retained ? "unavailable" : online && !access.local ? "online" : "offline"} canUpload={can("uploadFiles") && !access.retained}
       onClose={closePlaybackPicker} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }}
-      onPlay={() => {
-        beforeScoreOpen(playbackScore);
-        void navigate(readerHref({ choirId, scoreId: playbackScore.id, experience: choir.isPreviewEntry === true }, location.search));
-      }} />}</>
+      onPlay={playFromLibrary} />}</>
   );
 }
 

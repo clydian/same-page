@@ -97,7 +97,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page).toHaveURL(reader);
     await expect(page.getByRole('region', { name: '乐谱练习' }).getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
     await closePractice(page);
-    await page.goto(library);
+    await expect(page).toHaveURL(library);
+    await expect(popup).toHaveCount(0);
 
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto(reader);
@@ -129,7 +130,10 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     const bar = page.getByRole('region', { name: '乐谱练习' });
     await expect(bar.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
     await page.screenshot({ path: `${output}/${engine}-generated-player.png` });
-    await closePractice(page);
+    await page.goBack();
+    await expect(bar).toHaveCount(0);
+    await expect(page).toHaveURL(reader);
+    await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
     for (const id of [generated, user]) assert.equal((await context.request.delete(`${base}/${id}?expectedRevision=1`)).status(), 204);
     let staleSummaryServed = false;
     await page.route(url => url.pathname === `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/sync`, async route => {

@@ -18,10 +18,10 @@ export type ScorePlaybackPickerProps = {
   canUpload: boolean;
   onClose: () => void;
   onChanged: () => Promise<void>;
-  onPlay?: () => void;
+  onPlay?: (selection: PlaybackSource) => void;
 };
 
-export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay }: ScorePlaybackPickerProps) {
+export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay = startPlayback }: ScorePlaybackPickerProps) {
   const t = useMessages('practice');
   const identity = useApplicationIdentity();
   const settled = identity.onlineState === 'authenticated' || identity.onlineState === 'signed-out';
@@ -68,9 +68,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
         const generated = attachment.source === 'generated';
         const name = generated ? t('generatedVersion') : attachment.name;
         return <Button className="reader-practice-source" key={attachment.id} aria-label={name} onPress={() => {
-          startPlayback({ ...source, attachment });
           onClose();
-          onPlay?.();
+          onPlay({ ...source, attachment });
         }}>
           <FileMusic size={20} aria-hidden="true" /><span>{name}<small>{generated ? t('generatedBadge') : t('uploadedByUser')}</small></span><Play size={16} aria-hidden="true" />
         </Button>;
