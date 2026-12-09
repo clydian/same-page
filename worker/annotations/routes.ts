@@ -32,6 +32,37 @@ import type { AppEnvironment } from "../env";
 
 export const annotationRoutes = new Hono<AppEnvironment>();
 
+const scoreLayerReaderCte = `WITH reader AS (
+  SELECT ?1 AS choir_id, ?2 AS score_id, ?3 AS user_id, ?4 AS membership_id, ?5 AS include_own_deleted
+)`;
+
+function scoreLayerReader({ choirId, scoreId, principal, membership, experience }: ResolvedScoreAccess) {
+  const member = !experience && principal.kind === "user" ? membership : null;
+  return { member, bindings: [choirId, scoreId, member?.userId ?? null, member?.id ?? null] as const };
+}
+
+// The layer list and incremental pull must agree on access. Only the layer
+// list can include the reader's deleted personal layers for recovery.
+function selectReadableScoreLayers(columns: string, preferenceJoins = "") {
+  return `SELECT ${columns}
+    FROM annotation_layers AS layers JOIN reader
+    LEFT JOIN choir_shared_layer_settings AS settings
+      ON settings.choir_id = layers.choir_id AND settings.slot = layers.default_slot
+    LEFT JOIN effective_shared_layer_permissions AS grants
+      ON grants.slot = layers.default_slot AND grants.membership_id = reader.membership_id
+     AND grants.choir_id = layers.choir_id
+    LEFT JOIN memberships AS owner
+      ON owner.user_id = layers.owner_user_id AND owner.choir_id = layers.choir_id AND owner.status = 'active'
+    ${preferenceJoins}
+    WHERE layers.choir_id = reader.choir_id AND layers.score_id = reader.score_id
+      AND (layers.deleted_at IS NULL OR (reader.include_own_deleted = 1 AND layers.owner_user_id = reader.user_id))
+      AND ((layers.kind = 'shared' AND settings.active = 1 AND settings.deleted_at IS NULL)
+        OR layers.owner_user_id = reader.user_id
+        OR (layers.kind = 'personal' AND layers.sharing = 1 AND owner.id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM memberships WHERE id = reader.membership_id AND status = 'active')
+          AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = layers.owner_user_id)))`;
+}
+
 annotationRoutes.get("/choirs/:choirId/scores/:scoreId/layers", async (context) => {
   const access = await resolveScoreAccess(context);
   if (access instanceof Response) return access;
@@ -39,10 +70,11 @@ annotationRoutes.get("/choirs/:choirId/scores/:scoreId/layers", async (context) 
 });
 
 export async function readScoreLayers(context: Context<AppEnvironment>, access: ResolvedScoreAccess) {
-  const { choirId, scoreId, principal } = access;
-  const userId = !access.experience && access.membership && principal.kind === "user" ? principal.userId : null;
+  const { choirId, scoreId } = access;
+  const { member, bindings } = scoreLayerReader(access);
 
-  if (userId) {
+  if (member) {
+    const { id: membershipId, userId, lifecycleRevision } = member;
     const now = Date.now();
     await context.env.DB.prepare(
       `INSERT OR IGNORE INTO annotation_layers
@@ -52,11 +84,13 @@ export async function readScoreLayers(context: Context<AppEnvironment>, access: 
        WHERE EXISTS (SELECT 1 FROM memberships WHERE id = ? AND user_id = ? AND choir_id = ? AND status = 'active' AND lifecycle_revision = ?)
          AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = ?)
          AND NOT EXISTS (SELECT 1 FROM annotation_layers WHERE score_id = ? AND owner_user_id = ? AND kind = 'personal' AND deleted_at IS NULL)`,
-    ).bind(crypto.randomUUID(), choirId, scoreId, userId, access.membership!.id, now, now, access.membership!.id, userId, choirId, access.membership!.lifecycleRevision, userId, scoreId, userId).run();
+    ).bind(crypto.randomUUID(), choirId, scoreId, userId, membershipId, now, now, membershipId, userId, choirId, lifecycleRevision, userId, scoreId, userId).run();
   }
 
   const query = context.env.DB.prepare(
-    `SELECT layers.id, layers.kind, layers.default_slot, COALESCE(settings.name, layers.name) AS name, COALESCE(settings.sort_order, layers.sort_order) AS sort_order,
+    `${scoreLayerReaderCte}
+    ${selectReadableScoreLayers(
+      `layers.id, layers.kind, layers.default_slot, COALESCE(settings.name, layers.name) AS name, COALESCE(settings.sort_order, layers.sort_order) AS sort_order,
             layers.sharing, layers.revision, layers.deleted_at, owner.display_name AS owner_name,
             CASE WHEN subscriptions.subscribed = 0 THEN -1 WHEN subscriptions.user_id IS NULL THEN 0 ELSE 1 END AS personal_subscribed,
             layers.default_color AS product_default_color,
@@ -66,39 +100,28 @@ export async function readScoreLayers(context: Context<AppEnvironment>, access: 
             score_preferences.subscribed_override AS score_subscribed_override,
             score_preferences.color_override AS score_color_override,
             CASE
-              WHEN layers.kind = 'personal' AND layers.owner_user_id = ? THEN 1
+              WHEN layers.kind = 'personal' AND layers.owner_user_id = reader.user_id THEN 1
               WHEN layers.kind = 'shared' AND grants.id IS NOT NULL THEN 1
               ELSE 0
-            END AS can_edit
-     FROM annotation_layers AS layers
-     LEFT JOIN choir_shared_layer_settings AS settings
-       ON settings.choir_id = layers.choir_id AND settings.slot = layers.default_slot
-     LEFT JOIN user_drive_layer_preferences AS drive_preferences
-       ON drive_preferences.user_id = ? AND drive_preferences.choir_id = layers.choir_id
-      AND drive_preferences.slot = layers.default_slot
-     LEFT JOIN user_score_layer_preferences AS score_preferences
-       ON score_preferences.user_id = ? AND score_preferences.score_id = layers.score_id
-      AND score_preferences.slot = layers.default_slot
-     LEFT JOIN effective_shared_layer_permissions AS grants
-       ON grants.slot = layers.default_slot
-      AND grants.membership_id = ?
-      AND grants.choir_id = layers.choir_id
-     LEFT JOIN memberships owner ON owner.user_id = layers.owner_user_id AND owner.choir_id = layers.choir_id AND owner.status = 'active'
-     LEFT JOIN personal_layer_subscriptions subscriptions ON subscriptions.layer_id = layers.id AND subscriptions.user_id = ?
-     WHERE layers.choir_id = ? AND layers.score_id = ? AND (layers.deleted_at IS NULL OR (layers.owner_user_id = ? AND ? = 'deleted'))
-       AND ((layers.kind = 'shared' AND settings.active = 1 AND settings.deleted_at IS NULL) OR layers.owner_user_id = ?
-         OR (layers.sharing = 1 AND owner.id IS NOT NULL AND EXISTS (SELECT 1 FROM memberships reader WHERE reader.id = ? AND reader.status = 'active')
-             AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = layers.owner_user_id)))
+            END AS can_edit`,
+      `LEFT JOIN user_drive_layer_preferences AS drive_preferences
+         ON drive_preferences.user_id = reader.user_id AND drive_preferences.choir_id = layers.choir_id
+        AND drive_preferences.slot = layers.default_slot
+       LEFT JOIN user_score_layer_preferences AS score_preferences
+         ON score_preferences.user_id = reader.user_id AND score_preferences.score_id = layers.score_id
+        AND score_preferences.slot = layers.default_slot
+       LEFT JOIN personal_layer_subscriptions AS subscriptions
+         ON subscriptions.layer_id = layers.id AND subscriptions.user_id = reader.user_id`,
+    )}
      ORDER BY CASE layers.kind WHEN 'shared' THEN 0 ELSE 1 END,
               sort_order, layers.created_at`,
-  ).bind(userId, userId, userId,
-    userId ? access.membership?.id ?? null : null, userId, choirId, scoreId, userId, context.req.query("state") ?? "current", userId, userId ? access.membership?.id ?? null : null);
+  ).bind(...bindings, context.req.query("state") === "deleted" ? 1 : 0);
   const snapshot = await readSharedLayerSnapshot<LayerRow>(context.env.DB, choirId, query);
 
   return {
     sharedLayerRevision: snapshot.sharedLayerRevision,
-    layers: snapshot.rows.map(row => ({ ...serializeLayer(row), canShare: row.kind === "personal" && row.can_edit === 1 && !!access.membership })),
-    permissions: { canManageLayers: userId && access.membership ? memberCapabilities(access.membership).operations.operations.includes("configureLayers") : false },
+    layers: snapshot.rows.map(row => ({ ...serializeLayer(row), canShare: row.kind === "personal" && row.can_edit === 1 && !!member })),
+    permissions: { canManageLayers: member ? memberCapabilities(member).operations.operations.includes("configureLayers") : false },
   };
 }
 
@@ -452,40 +475,27 @@ annotationRoutes.get("/choirs/:choirId/scores/:scoreId/annotations", async (cont
 });
 
 export async function readScoreAnnotations(context: Context<AppEnvironment>, access: ResolvedScoreAccess, cursor: number) {
-  const userId = !access.experience && access.membership && access.principal.kind === "user" ? access.principal.userId : null;
+  const { bindings } = scoreLayerReader(access);
   const rows = await context.env.DB.prepare(
-    `WITH scope AS (SELECT ? AS actor, ? AS membership, ? AS score, ? AS choir, ? AS cursor),
-     readable AS (
-       SELECT layers.id, layers.owner_user_id, grants.id AS grant_id
-       FROM annotation_layers layers JOIN scope
-       LEFT JOIN effective_shared_layer_permissions grants ON grants.slot = layers.default_slot
-         AND grants.membership_id = scope.membership AND grants.choir_id = scope.choir
-       WHERE layers.score_id = scope.score AND layers.choir_id = scope.choir AND layers.deleted_at IS NULL
-         AND ((layers.kind = 'shared' AND EXISTS (SELECT 1 FROM choir_shared_layer_settings
-           WHERE choir_id = layers.choir_id AND slot = layers.default_slot AND active = 1 AND deleted_at IS NULL))
-           OR layers.owner_user_id = scope.actor
-           OR (layers.kind = 'personal' AND layers.sharing = 1
-             AND EXISTS (SELECT 1 FROM memberships WHERE id = scope.membership AND status = 'active')
-             AND EXISTS (SELECT 1 FROM memberships WHERE choir_id = layers.choir_id AND user_id = layers.owner_user_id AND status = 'active')
-             AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = layers.owner_user_id)))
-     )
+    `${scoreLayerReaderCte},
+     readable AS (${selectReadableScoreLayers("layers.id, layers.owner_user_id, grants.id AS grant_id")})
      SELECT operations.sequence, objects.id,
        COALESCE(current.id, previous.id, source.id) AS layer_id, objects.version,
        CASE WHEN current.id IS NULL THEN 1 ELSE objects.deleted END AS deleted,
        CASE WHEN current.id IS NULL THEN NULL ELSE objects.payload_json END AS payload_json,
-       CASE WHEN current.owner_user_id = scope.actor OR current.grant_id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
-       CASE WHEN current.owner_user_id = scope.actor OR current.grant_id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
+       CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
+       CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
        objects.updated_at
-     FROM annotation_sync_operations operations JOIN scope
+     FROM annotation_sync_operations operations JOIN reader
      JOIN annotation_objects objects ON objects.id = operations.annotation_id
      LEFT JOIN readable current ON current.id = objects.layer_id
      LEFT JOIN readable previous ON previous.id = operations.layer_id
      LEFT JOIN readable source ON source.id = operations.source_layer_id
-     WHERE operations.score_id = scope.score AND operations.choir_id = scope.choir
-       AND operations.status = 'accepted' AND operations.sequence > scope.cursor
+     WHERE operations.score_id = reader.score_id AND operations.choir_id = reader.choir_id
+       AND operations.status = 'accepted' AND operations.sequence > ?6
        AND (current.id IS NOT NULL OR previous.id IS NOT NULL OR source.id IS NOT NULL)
      ORDER BY operations.sequence ASC LIMIT 500`,
-  ).bind(userId, userId ? access.membership?.id ?? null : null, access.scoreId, access.choirId, cursor)
+  ).bind(...bindings, 0, cursor)
     .all<PullRow>();
   const latestById = new Map<string, AnnotationObjectRecord>();
   let nextCursor = cursor;
