@@ -331,9 +331,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.getByRole('button', { name: '重做', exact: true }).click();
     await expect.poll(notePages).toEqual([1]);
     await page.getByRole('button', { name: '完成编辑', exact: true }).click();
-    await page.getByRole('button', { name: '更多', exact: true }).click();
-    await page.getByText('阅读帮助', { exact: true }).click();
-    await page.getByRole('button', { name: '编辑操作指引', exact: true }).click();
+    await page.getByRole('button', { name: '编辑', exact: true }).click();
     await expect(hint.locator('.reader-edit-gesture-hint__detail')).toBeVisible();
     const directory = 'artifacts/verification/reader-editing-flow';
     await mkdir(directory, { recursive: true });
@@ -529,9 +527,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     }), 'tools retain nonoverlapping touch targets');
     await page.getByRole('button', { name: 'Finish editing', exact: true }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
-    await page.getByText('Read help', { exact: true }).click();
     await page.getByRole('button', { name: 'View reader guide', exact: true }).click();
-    await page.locator('.reader-guide summary').click();
     assert.ok(await page.locator('.reader-guide').evaluate(guide => {
       const rgb = value => value.match(/[\d.]+/g).map(Number);
       const background = rgb(getComputedStyle(guide).backgroundColor);
@@ -546,9 +542,9 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     assert.ok(await page.locator('.reader-guide__footer').evaluate(footer => {
       const [explanation, keyboard] = [...footer.children].map(element => element.getBoundingClientRect());
       return explanation.bottom <= keyboard.top;
-    }), 'expanded keyboard help follows the zoom explanation');
+    }), 'keyboard help follows the zoom explanation');
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.getByRole('button', { name: 'Got it', exact: true }).focus();
+    await page.getByRole('button', { name: 'Tap anywhere to close', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('.reader-guide')).toHaveCount(0);
   });

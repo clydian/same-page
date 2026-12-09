@@ -16,7 +16,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  const page=await context.newPage();let fileReads=0,workers=0;
  page.on('request',r=>{if(r.url().includes(`/attachments/${id}/file`))fileReads++;if(/prepare.worker/.test(r.url()))workers++;});
  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
- const guide=page.getByRole('dialog',{name:'阅读器使用指引',exact:true});await expect(guide).toBeVisible({timeout:20000});await guide.getByRole('button',{name:'知道了',exact:true}).click();
+ const guide=page.getByRole('dialog',{name:'阅读器使用指引',exact:true});await expect(guide).toBeVisible({timeout:20000});await guide.getByRole('button',{name:'轻点任意处退出',exact:true}).click();
  const reveal=async()=>{if(!await page.getByRole('button',{name:'练习谱',exact:true}).isVisible())await page.locator('.page-reader__viewport').click({position:{x:400,y:300}});};
  await reveal();await expect(page.getByRole('button',{name:'练习谱',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('button',{name:'完成编辑',exact:true}).click();

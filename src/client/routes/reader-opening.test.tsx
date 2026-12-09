@@ -68,6 +68,6 @@ it("displays engine progress and keeps loading through complete transfer until t
   expect(screen.getByRole("main", { name: "正在加载乐谱" })).toBeVisible();
   await act(async () => finishPaint());
   await waitFor(() => expect(screen.queryByRole("main", { name: "正在加载乐谱" })).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole("button", { name: "知道了" }));
+  fireEvent.click(screen.getByRole("button", { name: "轻点任意处退出" }));
   expect(screen.getByRole("img", { name: "第 1 页" })).toBeVisible();
 });

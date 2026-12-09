@@ -112,7 +112,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
           markPdf?.("initial-canvas-visible");
           // Attachment returns may restore visible chrome. A tap toggles it, and
-          // the viewport's outer thirds turn pages instead of revealing controls.
+          // the viewport's side zones turn pages instead of revealing controls.
           const chromeVisible = await page.locator(".reader-shell").getAttribute("data-chrome-visible");
           const viewport = page.locator(".page-reader__viewport");
           const bounds = await viewport.boundingBox();

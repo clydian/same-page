@@ -31,7 +31,7 @@ import "../playback/practice-player.css";
 import { useReaderSession } from "../reader/use-reader-session";
 import {
   ArrowLeft, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
-  RefreshCw, Rows3, X, Maximize, ChevronDown,
+  RefreshCw, Rows3, X, Maximize,
 } from "lucide-react";
 import {
   useEffect,
@@ -521,7 +521,8 @@ function ReaderPageContent() {
             ) : null}
           </div>
           {!editing && moreOpen ? (
-            <Popover triggerRef={moreTrigger} isOpen={moreOpen} onOpenChange={setMoreOpen} isNonModal placement="bottom end" className="reader-more-popover">
+            <Popover triggerRef={moreTrigger} isOpen={moreOpen} onOpenChange={setMoreOpen} isNonModal placement="bottom end" className="reader-more-popover"
+              shouldCloseOnInteractOutside={element => !moreTrigger.current?.contains(element)}>
             <Dialog className="reader-more-menu" aria-label={t("moreReaderOptions")} data-no-native-selection>
               <header className="reader-menu-heading"><strong>{t("readerOptions")}</strong><Button className="icon-button" aria-label={t("closeReaderOptions")} onPress={() => setMoreOpen(false)}><X size={20} aria-hidden="true" /></Button></header>
               <IdentityNotice identity={identity} />
@@ -608,10 +609,7 @@ function ReaderPageContent() {
               </>}
               <Link to={experience ? "/appearance?experience=1" : "/appearance"}>{t("appearanceSettings")}</Link>
               <Button className="secondary-button" onPress={() => { setMoreOpen(false); setFeedbackOpen(true); }}>{t("problemFeedback")}</Button>
-              <details className="reader-help"><summary>{t("readerHelp")}<ChevronDown size={15} aria-hidden="true" /></summary>
-                <Button onPress={() => { setMoreOpen(false); setChromeVisible(false); guide.show(); }}>{t("viewReaderGuide")}</Button>
-                {editAvailability === "ready" && <Button onPress={() => { requestEditing(); }}>{t("editGuide")}</Button>}
-              </details>
+              <Button className="secondary-button" onPress={() => { setMoreOpen(false); setChromeVisible(false); guide.show(); }}>{t("viewReaderGuide")}</Button>
             </Dialog>
             </Popover>
           ) : null}
