@@ -14,3 +14,24 @@ export function chordFixture(partNames = ['Soprano', 'Piano']) {
   };
   return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0"><work><work-title>数字混合谱测试</work-title></work><part-list>${partNames.map((name, index) => `<score-part id="P${index + 1}"><part-name>${name}</part-name></score-part>`).join('')}</part-list>${partNames.map((name, index) => `<part id="P${index + 1}"><measure number="1"><attributes>${attributes}${name === 'Piano' ? staves : '<clef><sign>G</sign><line>2</line></clef>'}</attributes>${tempo}${voices[name][0]}</measure><measure number="2">${voices[name][1]}</measure></part>`).join('')}</score-partwise>`);
 }
+
+export function accidentalFixture() {
+  const quarter = (step, alter = 0, accidental = '', chord = false) =>
+    `<note>${chord ? '<chord/>' : ''}<pitch><step>${step}</step><alter>${alter}</alter><octave>4</octave></pitch><duration>1</duration><type>quarter</type>${accidental ? `<accidental>${accidental}</accidental>` : ''}</note>`;
+  const key = fifths => `<key><fifths>${fifths}</fifths></key>`;
+  return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>临时变音测试</work-title></work>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>1</divisions>${key(0)}<time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      ${quarter('E')}${quarter('F', 1, 'sharp')}${quarter('F', 0, 'natural')}${quarter('F', 1, 'sharp')}${quarter('A', 0, '', true)}
+    </measure>
+    <measure number="2">
+      <attributes>${key(2)}</attributes>
+      ${quarter('F', 1)}${quarter('F', 0, 'natural')}${quarter('F')}${quarter('F', 1, 'sharp')}
+    </measure>
+  </part>
+</score-partwise>`);
+}
