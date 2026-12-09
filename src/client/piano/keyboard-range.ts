@@ -6,15 +6,15 @@ export const pianoKeys = Array.from({ length: 88 }, (_, index) => {
   const pitch = pitchClasses[midi % 12];
   const black = pitch.endsWith('♯');
   if (!black) whiteIndex++;
-  return { midi, name: `${pitch}${Math.floor(midi / 12) - 1}`, black, whiteIndex };
+  const octave = Math.floor(midi / 12) - 1;
+  return { midi, name: `${pitch}${octave}`, black, whiteIndex, octave };
 });
 export const whiteKeys = pianoKeys.filter(key => !key.black);
 export const middleC = whiteKeys.findIndex(key => key.midi === 60);
 
 export function keyboardRange(start: number, width: number) {
   const first = whiteKeys[start];
-  // A split between rows is at a white key's left edge. Keep the preceding
-  // sharp on the lower row, so a split never leaves a semitone unplayable.
+  // Keep the trailing sharp at the edge so adjacent ranges cover every semitone.
   const last = pianoKeys[(whiteKeys[start + width]?.midi ?? 109) - 22];
   return {
     first: first.name,

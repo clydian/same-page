@@ -61,7 +61,7 @@ declare let sampleRate: number;
 /** @target web @internal */
 declare let currentFrame: number;
 
-type LivePianoMessage = { type: 'on' | 'off'; key: number } | { type: 'silence' };
+type LivePianoMessage = { type: 'on' | 'off'; key: number } | { type: 'silence' } | { type: 'program'; program: number };
 const livePianoProcessor = 'alphatab-live-piano';
 
 /**
@@ -208,10 +208,14 @@ export class AlphaSynthWebWorklet {
                     super(options);
                     const soundFont = new Hydra();
                     soundFont.load(ByteBuffer.fromBuffer(options.processorOptions.soundFont));
-                    this._synth.loadPresets(soundFont, new Set([0]), new Set(), false);
-                    if (!this._synth.channelSetPresetNumber(0, 0)) {
-                        throw new Error('SoundFont has no General MIDI acoustic grand piano');
+                    const programs = new Set<number>([0, ...options.processorOptions.programs]);
+                    this._synth.loadPresets(soundFont, programs, new Set(), false);
+                    for (const program of programs) {
+                        if (!this._synth.channelSetPresetNumber(0, program)) {
+                            throw new Error(`SoundFont has no General MIDI program ${program}`);
+                        }
                     }
+                    this._synth.channelSetPresetNumber(0, 0);
                     this._synth.masterVolume = 0.65;
                     this.port.addEventListener('message', (event: MessageEvent<LivePianoMessage>) => {
                         const message = event.data;
@@ -230,6 +234,9 @@ export class AlphaSynthWebWorklet {
                                 this._pendingReleases.clear();
                                 this._earliestRelease.clear();
                                 this._synth.noteOffAll(true);
+                                break;
+                            case 'program':
+                                if (programs.has(message.program)) this._synth.channelSetPresetNumber(0, message.program);
                                 break;
                         }
                     });
@@ -263,11 +270,11 @@ export class AlphaSynthWebWorklet {
     }
 
     public static async createLivePiano(context: AudioContext, settings: Settings, soundFont: Uint8Array,
-        signal: AbortSignal, onError: () => void) {
+        signal: AbortSignal, onError: () => void, programs: readonly number[]) {
         await BrowserUiFacade.createAlphaSynthAudioWorklet(context, settings);
         signal.throwIfAborted();
         const node = new AudioWorkletNode(context, livePianoProcessor, {
-            numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { soundFont }
+            numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { soundFont, programs }
         });
         const post = (message: LivePianoMessage) => node.port.postMessage(message);
         node.addEventListener('processorerror', onError, { signal });
@@ -276,6 +283,7 @@ export class AlphaSynthWebWorklet {
             noteOn: (key: number) => post({ type: 'on', key }),
             noteOff: (key: number) => post({ type: 'off', key }),
             silence: () => post({ type: 'silence' }),
+            setProgram: (program: number) => post({ type: 'program', program }),
             close: () => { node.disconnect(); node.port.close(); }
         };
     }
