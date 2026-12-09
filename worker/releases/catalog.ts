@@ -5,6 +5,25 @@ export function releaseDB(env: Env) { return env.DB.withSession("first-primary")
 export async function channels(env: Env) {
   return releaseDB(env).prepare("SELECT stable,beta,revision FROM release_channels WHERE id=1").first<ChannelRow>();
 }
+
+export async function selectChannelRelease(env: Env, channel: ReleaseChannel) {
+  // Keep a missing pointer distinct from a pointer whose release is unavailable.
+  const row = await releaseDB(env).prepare(`WITH selected AS (
+      SELECT CASE ? WHEN 'beta' THEN beta ELSE stable END AS target, revision
+      FROM release_channels WHERE id = 1
+    )
+    SELECT selected.target, selected.revision, r.manifest_digest AS digest
+    FROM selected LEFT JOIN frontend_releases r
+      ON r.build_id = selected.target AND r.ready = 1 AND r.contract = ?`)
+    .bind(channel, releaseContract).first<{ target: string; revision: number; digest: string | null }>();
+  if (!row) return null;
+  return {
+    target: row.target,
+    revision: row.revision,
+    readManifest: () => readSealedManifest(env, row.target, row.digest),
+  };
+}
+
 export function preference(request: Request): { channel: ReleaseChannel; intent: string } {
   const value = request.headers.get("cookie")?.split(/;\s*/).find(v => v.startsWith("same-page-channel="))?.slice(18);
   const match = /^(stable|beta)\.([a-f0-9-]{36})$/.exec(value ?? "");
@@ -12,12 +31,16 @@ export function preference(request: Request): { channel: ReleaseChannel; intent:
 }
 export async function manifest(env: Env, id: string, staged = false): Promise<ReleaseManifest | null> {
   const row = await releaseDB(env).prepare("SELECT manifest_digest AS digest FROM frontend_releases WHERE build_id=? AND (ready=1 OR ?=1) AND contract=?").bind(id, staged ? 1 : 0, releaseContract).first<{ digest: string }>();
-  if (!row || !env.FRONTEND_RELEASES) return null;
+  return readSealedManifest(env, id, row?.digest ?? null);
+}
+
+async function readSealedManifest(env: Env, id: string, expectedDigest: string | null): Promise<ReleaseManifest | null> {
+  if (expectedDigest === null || !env.FRONTEND_RELEASES) return null;
   const object = await env.FRONTEND_RELEASES.get(`releases/${id}/sealed.json`);
   if (!object || object.size > 512 * 1024) return null;
   const bytes = await object.arrayBuffer();
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-  if (digest !== row.digest) return null;
+  if (digest !== expectedDigest) return null;
   const parsed = releaseManifestSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
   return parsed.success && parsed.data.buildId === id ? parsed.data : null;
 }
@@ -25,8 +48,8 @@ export async function manifest(env: Env, id: string, staged = false): Promise<Re
 // Only the current stable synthetic storage probe is public. No user data,
 // bucket access, arbitrary key lookup or extra persistent copy is exposed.
 export async function stableStorageBaseline(env: Env) {
-  const pointer = await channels(env);
-  const release = pointer && await manifest(env, pointer.stable);
+  const selected = await selectChannelRelease(env, "stable");
+  const release = await selected?.readManifest();
   if (!release || !env.FRONTEND_RELEASES) return null;
   const readVerified = async (name: string, expected: string, maxBytes: number) => {
     const object = await env.FRONTEND_RELEASES!.get(`releases/${release.buildId}/${name}`);
