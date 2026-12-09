@@ -1,13 +1,12 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { rhythmResultSubmissionSchema, rhythmVoiceIdSchema, type PublishedRhythmResult, type RhythmBadge, type RhythmLeaderboard } from '../../src/shared/rhythm-results';
+import { rhythmVoiceIdSchema, type PublishedRhythmResult, type RhythmBadge, type RhythmLeaderboard } from '../../src/shared/rhythm-results';
 import { sightSingingSpeedSchema } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
-import { limitDriveMutation } from '../security/drive-rate-limit';
 import {
-  activeResultActor, hasResultEdition, prepareResultReceipt, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
-  readResultWriter, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
+  activeResultActor, hasResultEdition, publishPracticeResult, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
+  resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
 const path = '/choirs/:choirId/rhythm/questions/:questionId/results';
@@ -91,37 +90,7 @@ rhythmResultRoutes.get(path, async context => {
     ({ ...row, own: own === 1, ...(includeBadges && rhythmBadge && { rhythmBadge }) })), voices: [], speed: speed.data });
 });
 
-rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
-  const { choirId, questionId } = context.req.param(), db = context.env.DB;
-  const member = await readResultWriter(context, choirId);
-  const input = rhythmResultSubmissionSchema.safeParse(await context.req.json().catch(() => null));
-  if (!resultUuid.safeParse(questionId).success || !input.success) return context.json({ error: 'invalid_result' }, 400);
-  const { id, version, score, voiceId, voiceName, speed, delay, rhythmBadge } = input.data;
-  const standard = speed === 1;
-  const edition = resultEdition('rhythm', choirId, questionId, version);
-  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
-  const limited = await limitDriveMutation(context, member.userId, 'publish-rhythm-result', 30);
-  if (limited) return limited;
-
-  const { insert, promotion, verified } = await prepareResultReceipt(db, 'rhythm', {
-    choirId, questionId, version, membershipId: member.id, resultId: id,
-  }, [score, voiceId, voiceName, delay, ...(rhythmBadge ? [rhythmBadge] : []), ...(standard ? [] : [speed])], edition);
-  const table = standard ? 'rhythm_best_results' : 'rhythm_speed_best_results';
-  const speedColumn = standard ? '' : ', speed';
-  const promote = db.prepare(`INSERT INTO ${table}(choir_id, question_id, version, membership_id, id, voice_id, voice_name, score_hundredths, rhythm_badge, achieved_order${speedColumn})
-    SELECT choir_id, question_id, version, membership_id, id, ?, ?, ?, ?, sequence${standard ? '' : ', ?'}
-    ${promotion.sql}
-    ON CONFLICT(choir_id, question_id, version, voice_id, membership_id${speedColumn}) DO UPDATE SET
-      id = excluded.id, voice_name = excluded.voice_name, score_hundredths = excluded.score_hundredths,
-      rhythm_badge = excluded.rhythm_badge, achieved_order = excluded.achieved_order
-    WHERE excluded.score_hundredths > ${table}.score_hundredths`)
-    .bind(voiceId, voiceName, Math.round(score * 100), rhythmBadge ?? null, ...(standard ? [] : [speed]), ...promotion.bindings);
-  const verify = db.prepare(`SELECT 1 WHERE ${verified.sql}`).bind(...verified.bindings);
-  const [, , status] = await db.batch([insert, promote, verify]);
-  if (status.results.length) return context.body(null, 204);
-  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
-  return context.json({ error: 'result_conflict' }, 409);
-});
+rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult('rhythm'));
 
 rhythmResultRoutes.get(`${path}/:resultId`, readResultReceipt('rhythm'));
 

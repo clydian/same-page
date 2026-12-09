@@ -2,14 +2,13 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import {
-  sightSingingResultSubmissionSchema, sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
-  type SightSingingExtraBadge, type SightSingingStandingNeighbor,
+  sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
+  type SightSingingExtraBadge,
 } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
-import { limitDriveMutation } from '../security/drive-rate-limit';
 import {
-  activeResultActor, hasResultEdition, prepareResultReceipt, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
-  readResultWriter, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
+  activeResultActor, hasResultEdition, publishPracticeResult, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
+  resultBadges, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
 const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
@@ -18,11 +17,6 @@ const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
 type BadgeFields = { perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null };
 type ResultRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { own: number };
 type LeaderboardRow = Omit<SightSingingLeaderboard['results'][number], 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { participantCount: number };
-type StandingRow = { place: number; tied: number; participants: number; previousPlace: number; previousHundredths: number | null; nearby: string };
-
-function resultBadges(perfect: number | boolean, writtenOctave: number | boolean, badge?: SightSingingExtraBadge | null) {
-  return { ...(perfect && { perfect: true }), ...(writtenOctave && { writtenOctave: true }), ...(badge && { badge }) };
-}
 
 export const sightSingingResultRoutes = new Hono<AppEnvironment>();
 sightSingingResultRoutes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
@@ -101,86 +95,7 @@ sightSingingResultRoutes.get(path, async context => {
     ...(voiceId.data && { voiceId: voiceId.data }) });
 });
 
-sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), async context => {
-  const { choirId, questionId } = context.req.param();
-  const db = context.env.DB;
-  const member = await readResultWriter(context, choirId);
-  const id = resultUuid.safeParse(questionId);
-  const submission = sightSingingResultSubmissionSchema.safeParse(await context.req.json().catch(() => null));
-  if (!id.success || !submission.success) return context.json({ error: 'invalid_result' }, 400);
-  const { id: resultId, version, score, voiceId, voiceName, speed, perfect, writtenOctave, badge } = submission.data;
-  const edition = resultEdition('sight-singing', choirId, id.data, version);
-  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
-  const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-result', 30);
-  if (limited) return limited;
-
-  const receiptFields = [score, voiceId, voiceName, speed, perfect, writtenOctave, ...(badge === undefined ? [] : [badge])];
-  const { insert, promotion, verified } = await prepareResultReceipt(db, 'sight-singing', {
-    choirId, questionId: id.data, version, membershipId: member.id, resultId,
-  }, receiptFields, edition);
-  const hundredths = Math.round(score * 100);
-  const promote = db.prepare(`INSERT INTO sight_singing_best_results
-      (choir_id, question_id, version, membership_id, id, score_hundredths, voice_id, voice_name, speed, perfect, written_octave, badge, achieved_order)
-    SELECT choir_id, question_id, version, membership_id, id, ?, ?, ?, ?, ?, ?, ?, sequence
-    ${promotion.sql}
-    ON CONFLICT(choir_id, question_id, version, membership_id, voice_id, speed) DO UPDATE SET id = excluded.id,
-      score_hundredths = excluded.score_hundredths, voice_name = excluded.voice_name,
-      perfect = excluded.perfect, written_octave = excluded.written_octave, badge = excluded.badge, achieved_order = excluded.achieved_order
-    WHERE excluded.score_hundredths > sight_singing_best_results.score_hundredths`)
-    .bind(hundredths, voiceId, voiceName, speed, Number(perfect), Number(writtenOctave), badge ?? null, ...promotion.bindings);
-  const verify = db.prepare(`SELECT singer.display_name AS displayName, EXISTS (
-      SELECT 1 FROM sight_singing_best_results WHERE choir_id = ? AND question_id = ?
-        AND version = ? AND membership_id = ? AND id = ?
-    ) AS published
-    FROM membership_capabilities singer WHERE singer.id = ? AND ${verified.sql}`)
-    .bind(choirId, id.data, version, member.id, resultId, member.id, ...verified.bindings);
-  // Use the same best-per-member scope as the question card, before promoting this take.
-  const rank = db.prepare(`WITH personal_bests AS (
-      SELECT result.id, result.membership_id, singer.display_name, result.achieved_order, result.score_hundredths AS hundredths,
-        ROW_NUMBER() OVER (PARTITION BY result.membership_id ORDER BY result.score_hundredths DESC, result.achieved_order) AS best
-      FROM sight_singing_best_results result
-      JOIN membership_capabilities singer ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
-      WHERE result.choir_id = ? AND result.question_id = ?
-    ), previous AS (
-      SELECT hundredths FROM personal_bests WHERE membership_id = ? AND best = 1
-    ), others AS (
-      SELECT id, display_name, hundredths,
-        ROW_NUMBER() OVER (ORDER BY hundredths DESC, achieved_order) AS position,
-        RANK() OVER (ORDER BY hundredths DESC) AS place,
-        COUNT(*) OVER (PARTITION BY hundredths) > 1 AS tied
-      FROM personal_bests WHERE membership_id <> ? AND best = 1
-    ), standing AS (
-      SELECT 1 + COUNT(CASE WHEN hundredths > ? THEN 1 END) AS place,
-        EXISTS (SELECT 1 FROM others WHERE hundredths = ?) AS tied,
-        1 + COUNT(*) AS participants,
-        1 + COUNT(CASE WHEN hundredths > (SELECT hundredths FROM previous) THEN 1 END) AS previousPlace,
-        (SELECT hundredths FROM previous) AS previousHundredths FROM others
-    )
-    SELECT standing.*, (SELECT json_group_array(json_object('id', id, 'displayName', display_name,
-      'score', hundredths / 100.0, 'position', position, 'place', place, 'tied', tied)) FROM (
-        SELECT * FROM others
-        WHERE position BETWEEN standing.place - 2 AND standing.place + 1
-          OR (standing.previousPlace > standing.place AND position BETWEEN standing.previousPlace - 2 AND standing.previousPlace + 1)
-        ORDER BY position
-      )) AS nearby FROM standing`)
-    .bind(choirId, id.data, member.id, member.id, hundredths, hundredths);
-  const [before, , , status] = await db.batch([rank, insert, promote, verify]);
-  const row = status.results[0] as { displayName: string; published: number } | undefined;
-  if (row) {
-    const rankRow = before.results[0] as StandingRow;
-    const standing = {
-      place: rankRow.place, tied: rankRow.tied === 1, participants: rankRow.participants,
-      ...(rankRow.previousHundredths !== null && { previous: { place: rankRow.previousPlace, score: rankRow.previousHundredths / 100 } }),
-      nearby: (JSON.parse(rankRow.nearby) as (Omit<SightSingingStandingNeighbor, 'tied'> & { tied: number })[])
-        .map(row => ({ ...row, tied: row.tied === 1 })),
-    };
-    return context.json({ result: { id: resultId, version, score, voiceId, voiceName,
-      speed, questionId: id.data, displayName: row.displayName, own: true, ...resultBadges(perfect, writtenOctave, badge) },
-      published: row.published === 1, standing });
-  }
-  if (!await hasResultEdition(db, member.id, edition)) return context.json({ error: 'question_version_not_found' }, 404);
-  return context.json({ error: 'result_conflict' }, 409);
-});
+sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult('sight-singing'));
 
 sightSingingResultRoutes.get(`${path}/:resultId`, readResultReceipt('sight-singing'));
 
