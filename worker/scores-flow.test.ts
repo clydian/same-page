@@ -129,10 +129,14 @@ describe("PDF file library and delivery", () => {
       .toEqual({ id: "derived-existing", created_at: 1 });
     expect((await env.DB.prepare("SELECT object_key FROM score_object_deletions ORDER BY object_key").all<{ object_key: string }>()).results.map(row => row.object_key))
       .toEqual(["derived-existing", "derived-new", "already-queued", pdfKey].sort());
-    const deletion = vi.spyOn(env.SCORES_BUCKET, "delete").mockRejectedValueOnce(new Error("storage unavailable"));
+    const deleteObject = env.SCORES_BUCKET.delete.bind(env.SCORES_BUCKET);
+    const deletion = vi.spyOn(env.SCORES_BUCKET, "delete").mockImplementation(async key => {
+      if (key === "derived-existing") throw new Error("storage unavailable");
+      return deleteObject(key);
+    });
     try {
       await expect(cleanupScoreStorage(env)).rejects.toThrow("storage unavailable");
-      expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM score_object_deletions").first()).toEqual({ count: 4 });
+      expect((await env.DB.prepare("SELECT id FROM score_object_deletions").all()).results).toEqual([{ id: "derived-existing" }]);
     } finally {
       deletion.mockRestore();
     }
