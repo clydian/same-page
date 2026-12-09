@@ -13,6 +13,7 @@ import {
   scoreFileNameKey,
   scoreFileNameSchema,
   scoreRenameRequestSchema,
+  type ScoreSummary,
 } from "../../src/shared/scores";
 import { pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities, operationPredicate } from "../permissions/access";
@@ -42,16 +43,17 @@ const scoreSummaryColumns = `scores.id AS id, scores.choir_id, scores.file_name,
   versions.id AS version_id, versions.version_number, versions.size_bytes, versions.sha256,
   versions.etag, versions.page_count, versions.created_at AS version_created_at`;
 
-// Live score reads expose the same protocol-aware directory and practice facts.
+// Aggregate the directory count and practice metadata in one lookup per score.
 function scoreAttachmentProjection(context: Context<AppEnvironment>) {
   const musicXml = supportsMusicXml(context);
-  const available = "a.score_id = scores.id AND a.trashed_at IS NULL AND a.purged_at IS NULL AND (a.kind = 'link' OR a.current_file_id IS NOT NULL)";
-  return `(SELECT count(*) FROM score_attachments a WHERE ${available}
-    AND (${musicXml ? "1" : "a.kind <> 'musicxml'"})) AS attachment_count,
-    (SELECT count(*) FROM score_attachments a WHERE ${available}
-      AND a.kind = 'musicxml' AND (${musicXml ? "1" : "0"})) AS music_xml_count,
-    EXISTS(SELECT 1 FROM score_attachments a WHERE ${available}
-      AND a.source = 'generated' AND (${musicXml ? "1" : "0"})) AS has_generated_xml`;
+  return `(SELECT json_object(
+      'attachmentCount', count(*),
+      'musicXmlCount', ${musicXml ? "count(*) FILTER (WHERE a.kind = 'musicxml')" : "0"},
+      'hasGeneratedXml', json(${musicXml ? "CASE WHEN max(a.source = 'generated') THEN 'true' ELSE 'false' END" : "'false'"})
+    ) FROM score_attachments a
+    WHERE a.score_id = scores.id AND a.trashed_at IS NULL AND a.purged_at IS NULL
+      AND (a.kind = 'link' OR a.current_file_id IS NOT NULL)
+      ${musicXml ? "" : "AND a.kind <> 'musicxml'"}) AS attachment_summary`;
 }
 
 const TRASH_RETENTION_MS = SCORE_TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -559,9 +561,7 @@ interface ScoreRow {
   choir_id: string;
   file_name: string;
   updated_at: number;
-  attachment_count?: number;
-  music_xml_count?: number;
-  has_generated_xml?: number;
+  attachment_summary?: string;
   version_id: string;
   version_number: number;
   size_bytes: number;
@@ -576,15 +576,16 @@ interface TrashedScoreRow extends ScoreRow {
   trash_expires_at: number;
 }
 
-function serializeScoreRow(row: ScoreRow) {
+function serializeScoreRow(row: ScoreRow): ScoreSummary {
+  const attachments = row.attachment_summary === undefined
+    ? {}
+    : JSON.parse(row.attachment_summary) as Pick<ScoreSummary, "attachmentCount" | "musicXmlCount" | "hasGeneratedXml">;
   return {
     id: row.id,
     choirId: row.choir_id,
     fileName: row.file_name,
     updatedAt: row.updated_at,
-    ...(row.attachment_count !== undefined ? { attachmentCount: row.attachment_count } : {}),
-    ...(row.music_xml_count !== undefined ? { musicXmlCount: row.music_xml_count } : {}),
-    ...(row.has_generated_xml !== undefined ? { hasGeneratedXml: Boolean(row.has_generated_xml) } : {}),
+    ...attachments,
     currentVersion: {
       id: row.version_id,
       versionNumber: row.version_number,
