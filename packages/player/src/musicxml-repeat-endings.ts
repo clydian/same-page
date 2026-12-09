@@ -1,22 +1,18 @@
-import { XMLBuilder, XMLParser } from 'fast-xml-parser';
+import { attributes, childNodes as children, parseOrderedMusicXml, tagName as tag, writeOrderedMusicXml, type OrderedNode as Node } from './musicxml-ordered.ts';
 
-type Node = Record<string, unknown>;
-const options = { ignoreAttributes: false, preserveOrder: true, parseTagValue: false, parseAttributeValue: false };
-const parser = new XMLParser(options);
-const builder = new XMLBuilder({ ...options, suppressEmptyNode: true });
-const tag = (node: Node) => Object.keys(node).find(key => key !== ':@') ?? '';
-const children = (node: Node, name: string): Node[] => Array.isArray(node[name]) ? node[name] as Node[] : [];
-const attributes = (node: Node): Record<string, string> => (node[':@'] ?? {}) as Record<string, string>;
+export function normalizeMusicXmlRepeatEndings(bytes: Uint8Array): Uint8Array {
+  const tree = parseOrderedMusicXml(new TextDecoder().decode(bytes));
+  return mirrorMusicXmlRepeatEndings(tree) ? writeOrderedMusicXml(tree) : bytes;
+}
 
 /** alphaTab 1.8.4 overwrites global volta flags while reading later parts.
  * Mirror only ending markers in the disposable playback input, keeping the
  * user's original bytes, pitches, durations and per-part bar styles intact. */
-export function normalizeMusicXmlRepeatEndings(bytes: Uint8Array): Uint8Array {
-  const tree = parser.parse(new TextDecoder().decode(bytes)) as Node[];
+export function mirrorMusicXmlRepeatEndings(tree: Node[]): boolean {
   const root = tree.find(node => tag(node) === 'score-partwise');
-  if (!root) return bytes;
+  if (!root) return false;
   const parts = children(root, 'score-partwise').filter(node => tag(node) === 'part');
-  if (parts.length < 2) return bytes;
+  if (parts.length < 2) return false;
   const measures = parts.map(part => children(part, 'part').filter(node => tag(node) === 'measure'));
   const endings = new Map<number, Map<string, Node[]>>();
   for (const part of measures) part.forEach((measure, index) => {
@@ -33,7 +29,7 @@ export function normalizeMusicXmlRepeatEndings(bytes: Uint8Array): Uint8Array {
       endings.set(index, byLocation);
     }
   });
-  if (!endings.size) return bytes;
+  if (!endings.size) return false;
   let changed = false;
   for (const part of measures) part.forEach((measure, index) => {
     const content = children(measure, 'measure');
@@ -54,5 +50,5 @@ export function normalizeMusicXmlRepeatEndings(bytes: Uint8Array): Uint8Array {
       }
     }
   });
-  return changed ? new TextEncoder().encode(builder.build(tree)) : bytes;
+  return changed;
 }

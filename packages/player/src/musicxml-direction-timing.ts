@@ -5,10 +5,8 @@ import { collectMusicXmlTempoMeasures } from './musicxml-metronome.ts';
 import type { MusicXmlTempoMeasure } from './musicxml-metronome.ts';
 import { collectMusicXmlCreatorCredits } from './musicxml-creator-credits.ts';
 import type { MusicXmlCreatorCredits } from './musicxml-creator-credits.ts';
-import { XMLBuilder, XMLParser } from "fast-xml-parser";
+import { childNodes, parseOrderedMusicXml, tagName, writeOrderedMusicXml, type OrderedNode } from './musicxml-ordered.ts';
 export { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from './preparation-format.ts';
-
-type OrderedNode = Record<string, unknown>;
 
 interface TimedChild {
   cursor: number;
@@ -82,31 +80,6 @@ export interface MusicXmlWedgeEvent {
   number: string;
   type: "crescendo" | "diminuendo" | "stop" | "continue";
 }
-
-const parser = new XMLParser({
-  attributeNamePrefix: "@_",
-  ignoreAttributes: false,
-  parseAttributeValue: false,
-  parseTagValue: false,
-  preserveOrder: true,
-  trimValues: true,
-});
-
-const builder = new XMLBuilder({
-  attributeNamePrefix: "@_",
-  format: false,
-  ignoreAttributes: false,
-  preserveOrder: true,
-  suppressEmptyNode: true,
-});
-
-const tagName = (node: OrderedNode): string =>
-  Object.keys(node).find((key) => key !== ":@") ?? "";
-
-const childNodes = (node: OrderedNode, tag: string): OrderedNode[] => {
-  const value = node[tag];
-  return Array.isArray(value) ? (value as OrderedNode[]) : [];
-};
 
 const directText = (children: OrderedNode[], tag: string): string | null => {
   const child = children.find((candidate) => tagName(candidate) === tag);
@@ -536,9 +509,7 @@ const collectSourceWordEvents = (partChildren: OrderedNode[]): MusicXmlWordEvent
     return events;
 };
 
-export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusicXml => {
-  const xml = new TextDecoder().decode(bytes);
-  const document = parser.parse(xml) as OrderedNode[];
+export function prepareMusicXmlDirectionTiming(document: OrderedNode[]): Omit<PreparedMusicXml, 'bytes'> {
   const tempoMeasures = collectMusicXmlTempoMeasures(document);
   const measureDurations = collectMusicXmlMeasureDurations(document);
   const dynamicEventsByPart: MusicXmlDynamicEvent[][] = [];
@@ -577,7 +548,6 @@ export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusi
   }
 
   return {
-    bytes: new TextEncoder().encode(builder.build(document)),
     measureLabels,
     measureDurations,
     tempoMeasures,
@@ -590,4 +560,10 @@ export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusi
     partsWithExplicitDynamics,
     partsWithVoiceScopedDynamics,
   };
-};
+}
+
+export function prepareMusicXmlForAlphaTabBytes(bytes: Uint8Array): PreparedMusicXml {
+  const document = parseOrderedMusicXml(new TextDecoder().decode(bytes));
+  const metadata = prepareMusicXmlDirectionTiming(document);
+  return { bytes: writeOrderedMusicXml(document), ...metadata };
+}
