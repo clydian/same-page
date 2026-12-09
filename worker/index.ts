@@ -14,6 +14,7 @@ import { attachmentRoutes } from "./attachments/routes";
 import { androidReleaseRoutes } from "./android-release";
 import { trialRoutes } from "./choirs/trial-routes";
 import { paddleLiveRoutes } from "./billing/live-routes";
+import { liveSettings } from "./billing/paddle-live";
 import { paddlePaymentLinkRoutes } from "./billing/payment-link";
 import { reconcileLiveEntitlements } from "./billing/live-entitlements";
 import { paddleSandboxRoutes } from "./billing/sandbox-routes";
@@ -94,7 +95,11 @@ app.get("/api/health", (context) => {
 
 app.get(pricingMarketPath, context => {
   const market = context.req.raw.cf?.country === goRegionalPricing.china.country ? "china" : "international";
-  return context.json({ market }, 200, { "Cache-Control": "private, no-store" });
+  const catalog = liveSettings(context.env, context.req.url, context.req.header("Origin"))?.catalog;
+  // Publish reference quotes only. Price IDs and credentials stay in the Worker.
+  return context.json({ market, catalog: catalog ? {
+    version: catalog.version, go: catalog.go?.pricing, plus: catalog.plus?.pricing,
+  } : null }, 200, { "Cache-Control": "private, no-store" });
 });
 
 app.on(["GET", "POST"], "/api/auth/*", handleAuthRequest);

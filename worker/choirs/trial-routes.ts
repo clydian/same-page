@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
-import { plusBillingVersion } from "../../src/shared/drive-paid-plans";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { readDriveBilling } from "../billing/live-routes";
 import { liveSettings } from "../billing/paddle-live";
@@ -40,7 +39,7 @@ trialRoutes.get("/choirs/:choirId/usage", async context => {
   if (expectedUser && expectedUser !== member.userId) return context.json({ error: "identity_changed" }, 403);
   const live = liveSettings(context.env, context.req.url, context.req.header("Origin"));
   // Installed clients on the prior schema must still be able to read usage while the new offer is enabled.
-  const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member, context.req.query("billing") === plusBillingVersion) : undefined;
+  const billing = live ? await readDriveBilling(context.env.DB, live, choirId, member, context.req.query("billing")) : undefined;
   const row = await context.env.DB.prepare(`SELECT plan, storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes,
     score_limit AS scoreLimit, member_limit AS memberLimit,
     (SELECT count(*) FROM scores WHERE choir_id = c.id AND trashed_at IS NULL) AS scoreCount,

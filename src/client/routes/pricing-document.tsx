@@ -34,18 +34,21 @@ export function PricingDocument() {
   const common = useMessages("common");
   const { locale } = useAppLocale();
   const { authenticatedUserId } = useApplicationIdentity();
-  const { market, region, selectRegion } = usePricingMarket();
+  const { market, region, selectRegion, catalog } = usePricingMarket(true, true);
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
     { id: "free", name: "Free", price: { currency: go.currency, amount: "0" }, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
-    ...comparisonPaidPlans.map(({ id, limits: { name, storageGb, members }, pricing }) => ({
-      id, name, price: market === "china" ? pricing.china : pricing.base,
-      storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
-      scores: t("pricing.scoresWithinStorage"),
-    })),
+    ...comparisonPaidPlans.map(({ id, limits: { name, storageGb, members }, pricing }) => {
+      const displayed = catalog === undefined ? pricing : catalog?.[id];
+      return {
+        id, name, price: market === "china" ? displayed?.china : displayed?.base,
+        storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
+        scores: t("pricing.scoresWithinStorage"),
+      };
+    }),
   ];
 
   return <main className="privacy-document policy-document pricing-document">
@@ -71,7 +74,7 @@ export function PricingDocument() {
           <tr className="pricing-price-row">
             <th scope="row">{t("pricing.annualPrice")}</th>
             {plans.map(plan => <td key={plan.id}>
-              <span className="pricing-price-amount">{market ? formatPrice(plan.price, locale) : <span aria-hidden="true">—</span>}</span>
+              <span className="pricing-price-amount">{market && plan.price ? formatPrice(plan.price, locale) : <span aria-hidden="true">—</span>}</span>
             </td>)}
           </tr>
         </tbody>

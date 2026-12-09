@@ -131,7 +131,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       await expect(page).toHaveURL(/\/login\?returnTo=%2Fdrives%3Fcreate%3D1$/);
 
       signedIn = true;
+      await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international", catalog: {
+        version: "test-prices-2",
+        go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
+        plus: { base: { currency: "USD", amount: "8900" }, china: { country: "CN", currency: "CNY", amount: "44900" } },
+      } } }));
       await page.goto(`${server.origin}/pricing`);
+      await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
+      await page.getByRole("combobox", { name: "Pricing region" }).selectOption("china");
+      await expect(page.getByText(/^(?:CN)?[¥￥]\s*449$/)).toBeVisible();
       await expect(create).toHaveAttribute("href", "/drives?create=1");
       await create.click();
       const dialog = page.getByRole("dialog", { name: "Create a Drive" });

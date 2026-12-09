@@ -77,7 +77,7 @@ it.each([false, true])("shows both Free Drive upgrades and requires consent (own
   const plus = screen.getByRole("button", { name: /购买 Plus 一年.*USD\s*79/ });
   expect(go).toBeDisabled();
   expect(plus).toBeDisabled();
-  expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/usage?billing=plus-v1", expect.anything());
+  expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/usage?billing=catalog-v1", expect.anything());
   expect(screen.queryByText(/¥99|¥399/)).not.toBeInTheDocument();
   expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
   expect(screen.getByRole("link", { name: "服务条款" })).toHaveAttribute("href", "/terms");

@@ -16,22 +16,24 @@ function savedRegion(): PricingRegion {
   return "auto";
 }
 
-export function usePricingMarket(enabled = true) {
+export function usePricingMarket(enabled = true, withCatalog = false) {
   const [region, setRegion] = useState(savedRegion);
-  const [detected, setDetected] = useState<Market>();
+  const [detected, setDetected] = useState<ReturnType<typeof pricingMarketSchema.parse>>();
+  const needsLookup = enabled && (withCatalog || region === "auto");
   useEffect(() => {
-    if (!enabled || region !== "auto") return;
+    if (!needsLookup) return;
     const request = new AbortController();
+    const unavailable = { market: "international" as const, catalog: null };
     void connectionFetch(pricingMarketPath, { credentials: "omit", cache: "no-store", signal: request.signal })
-      .then(async response => response.ok ? pricingMarketSchema.parse(await response.json()).market : "international" as const)
+      .then(async response => response.ok ? pricingMarketSchema.parse(await response.json()) : unavailable)
       .then(value => { if (!request.signal.aborted) setDetected(value); })
-      .catch(() => { if (!request.signal.aborted) setDetected("international"); });
+      .catch(() => { if (!request.signal.aborted) setDetected(unavailable); });
     return () => request.abort();
-  }, [enabled, region]);
+  }, [needsLookup]);
 
   function selectRegion(value: PricingRegion) {
     if (value === region) return;
-    setDetected(undefined);
+    if (!withCatalog) setDetected(undefined);
     setRegion(value);
     try {
       if (value === "auto") sessionStorage.removeItem(preferenceKey);
@@ -39,5 +41,6 @@ export function usePricingMarket(enabled = true) {
     } catch { /* The selection still applies on this page. */ }
   }
 
-  return { market: region === "auto" ? detected : region, region, selectRegion };
+  const market: Market | undefined = region === "auto" ? detected?.market : region;
+  return { market, region, selectRegion, catalog: withCatalog && !detected ? null : detected?.catalog };
 }

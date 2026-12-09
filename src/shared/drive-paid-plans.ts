@@ -27,18 +27,34 @@ export const regionalPricingByModel = {
 const regionalPricingModel = z.enum([goRegionalPricing.model, plusRegionalPricing.model]);
 export type RegionalPricingModel = z.infer<typeof regionalPricingModel>;
 
+const positiveAmount = z.string().regex(/^[1-9][0-9]{0,11}$/);
+export const regionalPriceSchema = z.strictObject({
+  base: z.strictObject({ currency: z.literal("USD"), amount: positiveAmount }),
+  china: z.strictObject({ country: z.literal("CN"), currency: z.literal("CNY"), amount: positiveAmount }),
+});
+export type RegionalPrice = z.infer<typeof regionalPriceSchema>;
+export const offerVersionSchema = z.string().min(1).max(160);
+
 export const drivePaidPlanIds = ["go", "plus", "pro"] as const;
 export const goPurchaseTermsVersion = "go-annual-v1";
 export const goOneTimeTermsVersion = "go-one-year-v1";
 export const plusOneTimeTermsVersion = "plus-one-year-v1";
 export const plusBillingVersion = "plus-v1";
+export const catalogBillingVersion = "catalog-v1";
 
 export function checkoutTermsVersion(plan: typeof drivePaidPlanIds[number], oneTime: boolean) {
   if (plan === "go") return oneTime ? goOneTimeTermsVersion : goPurchaseTermsVersion;
   if (plan === "plus" && oneTime) return plusOneTimeTermsVersion;
 }
 
-export const pricingMarketSchema = z.object({ market: z.enum(["china", "international"]) });
+export const pricingMarketSchema = z.object({
+  market: z.enum(["china", "international"]),
+  catalog: z.object({
+    version: z.string(),
+    go: regionalPriceSchema.optional(),
+    plus: regionalPriceSchema.optional(),
+  }).nullable().optional(),
+});
 
 export const sandboxUpgradeSchema = z.object({
   state: z.enum(["eligible", "creating", "ready", "active", "review"]),
@@ -55,9 +71,11 @@ export const driveBillingSchema = z.object({
   offers: z.array(z.object({
     plan: z.enum(drivePaidPlanIds),
     currency: z.string().regex(/^[A-Z]{3}$/),
-    amount: z.string().regex(/^[1-9][0-9]{0,11}$/),
+    amount: positiveAmount,
     taxMode: z.enum(["internal", "external"]),
     pricingModel: regionalPricingModel.optional(),
+    pricing: regionalPriceSchema.optional(),
+    offerVersion: offerVersionSchema.optional(),
     oneTime: z.literal(true).optional(),
     startsAt: z.number().optional(),
     limits: z.object({ storageGb: z.number(), members: z.number() }).optional(),
