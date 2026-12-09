@@ -330,7 +330,16 @@
     "title": "Seu resultado",
     "dismiss": "Entendi",
     "auto": "Ajustar o atraso automaticamente",
-    "autoNotApplied": "Não aplicado a esta tentativa",
+    "autoNotApplied": "Não aplicado a esta tentativa ({reason})",
+    "aligning": "Estimando o atraso desta tentativa…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "menos de 6 ataques de nota ou batidas válidas",
+      "unclear": "as batidas não puderam ser alinhadas à partitura com confiança",
+      "outOfRange": "o atraso estimado está fora da faixa ajustável",
+      "insufficientPitch": "há poucas alturas cantadas detectáveis na gravação",
+      "noPitchMatch": "as alturas cantadas não puderam ser associadas à partitura",
+      "unavailable": "a análise automática não pôde ser concluída"
+    },
     "earlier": "{ms} ms antes",
     "later": "{ms} ms depois",
     "manual": "Ajustar manualmente",

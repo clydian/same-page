@@ -330,7 +330,16 @@
     "title": "Tu resultado",
     "dismiss": "Entendido",
     "auto": "Ajustar el retraso automáticamente",
-    "autoNotApplied": "No se aplicó en este intento",
+    "autoNotApplied": "No se aplicó en este intento ({reason})",
+    "aligning": "Estimando el desfase de este intento…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "menos de 6 ataques de nota o pulsaciones utilizables",
+      "unclear": "no se pudieron alinear de forma fiable las pulsaciones con la partitura",
+      "outOfRange": "el desfase estimado está fuera del rango ajustable",
+      "insufficientPitch": "la grabación tiene muy poca voz con altura detectable",
+      "noPitchMatch": "no se pudieron emparejar las notas cantadas con la partitura",
+      "unavailable": "no se pudo completar el análisis automático"
+    },
     "earlier": "{ms} ms antes",
     "later": "{ms} ms después",
     "manual": "Ajustar manualmente",

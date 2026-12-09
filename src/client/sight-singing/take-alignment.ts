@@ -4,12 +4,13 @@ import { reviewSingingPart, scoreSingingPart } from './singing-part';
 
 type Review = ReturnType<typeof reviewSingingPart>;
 type Candidate = { delay: number; percent: number | null; matched: number };
-export type SingingAlignment = { delay: number; review: Review; sampleStep: number };
+export type SingingAlignment = { kind: 'aligned'; delay: number; review: Review; sampleStep: number }
+  | { kind: 'insufficientPitch' | 'noPitchMatch' };
 
-export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0], frames: PitchFrame[], preset: number): SingingAlignment | null {
+export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0], frames: PitchFrame[], preset: number): SingingAlignment {
   // Capture produces a regular grid (96 samples, about 2 ms at 44.1/48 kHz).
   const sampleStep = frames.length > 1 ? frames[1].time - frames[0].time : 0;
-  if (sampleStep <= 0 || frames.filter(frame => frame.midi !== null).length * sampleStep < .06) return null;
+  if (sampleStep <= 0 || frames.filter(frame => frame.midi !== null).length * sampleStep < .06) return { kind: 'insufficientPitch' };
 
   const limit = recordingMarginMs;
   const scores = new Map<number, Candidate>();
@@ -41,5 +42,7 @@ export function alignSingingTake(lines: Parameters<typeof reviewSingingPart>[0],
     refine(medium, 10, 2);
   }
   const { delay, matched } = [...scores.values()].sort(compare)[0];
-  return matched > 0 ? { delay, review: reviewSingingPart(lines, frames, (delay - preset) / 1000, sampleStep), sampleStep } : null;
+  return matched > 0
+    ? { kind: 'aligned', delay, review: reviewSingingPart(lines, frames, (delay - preset) / 1000, sampleStep), sampleStep }
+    : { kind: 'noPitchMatch' };
 }

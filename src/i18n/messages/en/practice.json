@@ -330,7 +330,16 @@
     "title": "Your score",
     "dismiss": "Got it",
     "auto": "Auto-adjust delay",
-    "autoNotApplied": "Not applied to this take",
+    "autoNotApplied": "Not applied to this take ({reason})",
+    "aligning": "Estimating this take’s delay…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "fewer than 6 note attacks or usable taps",
+      "unclear": "the taps could not be reliably aligned with the score",
+      "outOfRange": "the estimated delay is out of range",
+      "insufficientPitch": "too little detectable sung pitch in the recording",
+      "noPitchMatch": "the sung pitches could not be matched to the score",
+      "unavailable": "automatic analysis could not finish"
+    },
     "earlier": "{ms} ms earlier",
     "later": "{ms} ms later",
     "manual": "Adjust manually",

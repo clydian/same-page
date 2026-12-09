@@ -330,7 +330,16 @@
     "title": "이번 점수",
     "dismiss": "확인",
     "auto": "지연 자동 조정",
-    "autoNotApplied": "이번 시도에 적용되지 않음",
+    "autoNotApplied": "이번 시도에 적용되지 않음({reason})",
+    "aligning": "이번 시도의 지연 추정 중…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "악보의 음 시작이나 유효한 두드림이 6개 미만",
+      "unclear": "두드림을 악보에 안정적으로 맞출 수 없음",
+      "outOfRange": "추정한 지연이 조정 범위를 벗어남",
+      "insufficientPitch": "녹음에서 확인할 수 있는 노래 음높이가 너무 적음",
+      "noPitchMatch": "노래 음높이를 악보와 맞출 수 없음",
+      "unavailable": "자동 분석을 완료하지 못함"
+    },
     "earlier": "{ms}밀리초 앞당김",
     "later": "{ms}밀리초 늦춤",
     "manual": "수동 조정",

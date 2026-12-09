@@ -330,7 +330,16 @@
     "title": "本次成績",
     "dismiss": "知道了",
     "auto": "自動調整延遲",
-    "autoNotApplied": "本次未套用",
+    "autoNotApplied": "本次未套用（{reason}）",
+    "aligning": "正在估算本次延遲…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "譜面音頭或有效敲擊少於 6 個",
+      "unclear": "敲擊與譜面無法穩定對齊",
+      "outOfRange": "估算的延遲超出可調整範圍",
+      "insufficientPitch": "錄音中可辨識的演唱音高太少",
+      "noPitchMatch": "演唱音高與譜面無法配對",
+      "unavailable": "自動分析未能完成"
+    },
     "earlier": "提前 {ms} 毫秒",
     "later": "延後 {ms} 毫秒",
     "manual": "手動調整",

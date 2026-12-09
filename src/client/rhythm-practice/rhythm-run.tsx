@@ -33,7 +33,7 @@ type Run = {
 type Phase = 'ready' | 'loading' | 'count' | 'tap' | 'review';
 type View = { phase: Phase; elapsed: number; count: number; live?: Pick<Run, 'timing' | 'delay'> };
 type Take = Pick<Run, 'targets' | 'taps' | 'timing' | 'delay'> & {
-  original: RhythmScore; aligned?: Extract<TakeAlignment, { kind: 'aligned' }>;
+  original: RhythmScore; alignment?: TakeAlignment;
   appliedShift: number; delayMode: PracticeDelayMode;
   setup: Omit<RhythmResultSubmission, 'score' | 'delay' | 'rhythmBadge'>;
 };
@@ -43,14 +43,14 @@ const beatGlyph: Partial<Record<number, string>> = { 2: '𝅗𝅥', 4: '♩', 8: '�
 
 function scoreAtShift(take: Take, shift: number) {
   const delay = take.delay - shift;
-  if (take.aligned?.delay === delay) return take.aligned.score;
+  if (take.alignment?.kind === 'aligned' && take.alignment.delay === delay) return take.alignment.score;
   return shift === 0 ? take.original : scoreRhythm(take.targets, take.taps, take.timing, delay);
 }
 
 function autoAlignTake(take: Take): Take {
-  const result = alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
-  if (result.kind !== 'aligned') return { ...take, delayMode: 'auto', aligned: undefined };
-  return { ...take, delayMode: 'auto', aligned: result, appliedShift: take.delay - result.delay };
+  const alignment = alignRhythmTake(take.targets, take.taps, take.timing, take.delay, take.original);
+  return { ...take, delayMode: 'auto', alignment,
+    appliedShift: alignment.kind === 'aligned' ? take.delay - alignment.delay : take.appliedShift };
 }
 
 export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
@@ -77,7 +77,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   // A positive shift moves a tap later. Scoring continues to subtract the
   // effective compensation from the raw timestamp.
   const initialDelay = take?.delay ?? delay;
-  const defaultShift = take?.aligned ? initialDelay - take.aligned.delay : 0;
+  const alignment = take?.alignment;
+  const aligned = alignment?.kind === 'aligned';
+  const defaultShift = aligned ? -alignment.shift : 0;
   const shift = manualShift ?? take?.appliedShift ?? 0;
   const effectiveDelay = initialDelay - shift;
   const takeScore = useMemo(() => take && scoreAtShift(take, take.appliedShift), [take]);
@@ -313,7 +315,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
                 <button type="button" className="secondary-button" disabled={playing} onClick={() => {
                   setManualShift(defaultShift);
                   shiftSlider.current?.focus();
-                }}>{t(take.aligned ? 'resultSheet.restore' : 'sight.latency.reset')}</button>
+                }}>{t(aligned ? 'resultSheet.restore' : 'sight.latency.reset')}</button>
               </div>}
             </div>}
             <PracticeReviewActions reviewing={result.reviewing && !board} playing={playing} onRetry={retry}
@@ -349,7 +351,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       delay={take && selectedPoint && result.sheet ? {
         mode: take.delayMode, onMode: delayMode => setTake(current => current &&
           (delayMode === 'auto' ? autoAlignTake(current) : { ...current, delayMode })),
-        autoShift: take.aligned && take.appliedShift === defaultShift ? defaultShift : undefined,
+        alignment: aligned ? defaultShift : alignment?.kind,
         onAdjust: () => {
           setReviewPick(previous => previous?.key === selectedPoint.key ? previous : { key: selectedPoint.key, revision: 0 });
           result.adjust();

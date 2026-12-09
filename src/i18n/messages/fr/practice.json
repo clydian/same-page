@@ -330,7 +330,16 @@
     "title": "Votre résultat",
     "dismiss": "Compris",
     "auto": "Ajuster automatiquement le décalage",
-    "autoNotApplied": "Non appliqué à cet essai",
+    "autoNotApplied": "Non appliqué à cet essai ({reason})",
+    "aligning": "Estimation du décalage de cet essai…",
+    "alignmentFailure": {
+      "insufficientRhythmEvents": "moins de 6 attaques de notes ou frappes exploitables",
+      "unclear": "les frappes ne peuvent pas être alignées de façon fiable sur la partition",
+      "outOfRange": "le décalage estimé est hors de la plage de réglage",
+      "insufficientPitch": "trop peu de hauteurs chantées sont détectables dans l’enregistrement",
+      "noPitchMatch": "les hauteurs chantées ne correspondent pas à la partition",
+      "unavailable": "l’analyse automatique n’a pas pu aboutir"
+    },
     "earlier": "{ms} ms plus tôt",
     "later": "{ms} ms plus tard",
     "manual": "Ajuster manuellement",

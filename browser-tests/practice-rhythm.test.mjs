@@ -273,7 +273,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   assert.equal(await thirdTapTime(), 542);
   const manualScore = await headline.locator('strong').textContent();
   await automatic.click();
-  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take');
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (the taps could not be reliably aligned with the score)');
   await expect(headline.locator('strong')).toHaveText(manualScore);
   assert.equal(await thirdTapTime(), 542);
   await dismiss.click();
@@ -325,7 +325,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await doTake([]);
   await expect(adjust).toBeVisible();
   await automatic.click();
-  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take');
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (fewer than 6 note attacks or usable taps)');
   await expect(page.getByRole('status').filter({ hasText: 'This take scored 0' })).toBeVisible();
   await dismiss.click();
   assert.equal(writes.length, 4);

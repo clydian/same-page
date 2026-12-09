@@ -256,23 +256,52 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await auto.click();
   await dismiss.click();
   await retry.click();
+  await page.getByRole('button', { name: '练习设置', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: '练习设置' });
+  await settings.getByRole('button', { name: '人声对齐', exact: true }).click();
+  await settings.getByRole('switch', { name: '每次唱完自动对齐' }).press('Space');
+  await settings.getByRole('button', { name: '关闭', exact: true }).click();
   const after = await liveOffset('live-next-delayed-take.png');
   assert.ok(Math.abs(after - before) < 15, `live trace shifted ${after - before} ms`);
   await finishCapture();
+  await expect(adjust).toBeVisible();
+  await expect(grade).not.toHaveText(/88\.89/);
+  await page.evaluate(() => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) {
+      if (!Array.isArray(args[0])) return post.apply(this, args);
+      Worker.prototype.postMessage = post;
+      const receive = this.onmessage;
+      this.onmessage = event => { window.deliverResultAlignment = () => receive.call(this, event); };
+      return post.apply(this, args);
+    };
+  });
+  await auto.click();
+  await expect(offset).toHaveText('正在估计本次延迟…');
+  await expect(dismiss).toBeDisabled();
+  await expect.poll(() => page.evaluate(() => typeof window.deliverResultAlignment)).toBe('function');
+  await page.evaluate(() => window.deliverResultAlignment());
+  await expect(offset).toHaveText(`提前 ${learned} 毫秒`);
   await expect(grade).toHaveText(/88\.89/);
 
-  await auto.click();
-  await adjust.click();
-  await slider.fill('-400');
-  await run.getByRole('button', { name: '结束调整', exact: true }).click();
-  await expect(adjust).toBeFocused();
+  const adjustTo400 = async () => {
+    await auto.click();
+    await adjust.click();
+    await slider.fill('-400');
+    await run.getByRole('button', { name: '结束调整', exact: true }).click();
+    await expect(adjust).toBeFocused();
+  };
+  await adjustTo400();
   await expect(grade).not.toHaveText(/88\.89/);
   await expect(results.locator('.practice-result-detail')).not.toHaveText('唱准 8 / 9 个音');
   assert.equal(await savedDelay(), 0);
   const score = Number.parseFloat(await grade.textContent());
-  const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/results'));
   await auto.click();
-  await expect(offset).toHaveText('本次未应用');
+  await expect(offset).toHaveText(`提前 ${learned} 毫秒`);
+  await expect(grade).toHaveText(/88\.89/);
+  await expect(results.locator('.practice-result-detail')).toHaveText('唱准 8 / 9 个音');
+  await adjustTo400();
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/results'));
   await dismiss.click();
   assert.equal((await submitted).postDataJSON().score, score);
   await retry.click();
@@ -282,7 +311,9 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
 
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true, 0, true));
-  await expect(offset).toHaveText('本次未应用');
+  await expect(adjust).toBeVisible();
+  await auto.click();
+  await expect(offset).toHaveText('本次未应用（录音中可辨认的演唱音高太少）');
   await expect(results.locator('.practice-result-detail')).toHaveText('本次没有可判分的音');
   await expect(results.locator('.practice-result-ranking')).toHaveCount(0);
   await dismiss.click();
@@ -291,6 +322,8 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await retry.click();
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true));
+  await expect(adjust).toBeVisible();
+  await auto.click();
   await expect(grade).toHaveText(/88\.89/);
   await expect(results.locator('.practice-result-ranking')).toBeVisible();
   await results.getByRole('button', { name: '关闭', exact: true }).click();

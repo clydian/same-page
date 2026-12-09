@@ -5,7 +5,7 @@ import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import type { PracticeDelayMode } from '../playback/practice-delay-controls';
-import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
+import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeAutomaticAlignment, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, playAnswerClip, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
@@ -38,11 +38,28 @@ function claimAudioHint() {
 }
 
 const TuningFork = createLucideIcon('TuningFork', [['path', { d: 'M7 3v8a5 5 0 0 0 10 0V3M12 16v5', key: 'fork' }]]);
+type SingingTake = { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
+  latency: number; review: ReturnType<typeof reviewSingingPart>; delayMode: PracticeDelayMode;
+  alignment?: PracticeAutomaticAlignment; sampleStep?: number };
 type RunState = { phase: 'idle' | 'permission' | 'align' }
   | { phase: 'count'; count: number }
   | { phase: 'sing'; frame: PitchFrame; frames: PitchFrame[] }
-  | { phase: 'result'; id: string; frames: PitchFrame[]; captureLatency: number; recording: Blob;
-    latency: number; review: ReturnType<typeof reviewSingingPart>; delayMode: PracticeDelayMode; autoDelay?: number; sampleStep?: number };
+  | SingingTake;
+type AlignmentOutcome = SingingAlignment | { kind: 'unavailable' };
+
+function createAlignmentWorker() {
+  try {
+    return new Worker(new URL('./take-alignment.worker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    return undefined;
+  }
+}
+
+function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingTake {
+  if (alignment.kind !== 'aligned') return { ...take, alignment: alignment.kind };
+  return { ...take, latency: alignment.delay, review: alignment.review, sampleStep: alignment.sampleStep,
+    alignment: take.captureLatency - alignment.delay };
+}
 
 export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
   mix, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
@@ -111,7 +128,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const pendingMatch = !corrected && lines.length > 1;
   const { answer, retryAnswer } = useChallengeAnswer(take?.recording, corrected?.review, answerNotes, mix, melody.duration, latency);
   const recording = state.phase === 'permission' || state.phase === 'count' || state.phase === 'sing';
-  const audioBusy = recording || state.phase === 'align' || playing || answerPlaying || drone;
+  const audioBusy = recording || state.phase === 'align' || take?.alignment === 'pending' || playing || answerPlaying || drone;
   useEffect(() => { onAudioBusy(audioBusy); return () => onAudioBusy(false); }, [audioBusy, onAudioBusy]);
   const stopAnswer = useCallback(() => {
     if (!answerRun.current) return;
@@ -160,7 +177,11 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       stopTonic();
       setDrone(false);
       setHeadphoneHint(false);
-      setState(current => current.phase === 'permission' || current.phase === 'count' || current.phase === 'sing' || current.phase === 'align' ? { phase: 'idle' } : current);
+      setState(current => {
+        if (current.phase === 'result' && current.alignment === 'pending') return { ...current, alignment: 'unavailable' };
+        return current.phase === 'permission' || current.phase === 'count' || current.phase === 'sing' || current.phase === 'align'
+          ? { phase: 'idle' } : current;
+      });
     };
     const pageHide = () => { discard(); setDrone(false); setHeadphoneHint(false); setLatencyDraft(null); resetResult(); setState({ phase: 'idle' }); };
     window.document.addEventListener('visibilitychange', interrupt);
@@ -238,6 +259,28 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     }
   };
 
+  const analyze = (worker: Worker | undefined, frames: PitchFrame[], captureLatency: number,
+    complete: (alignment: AlignmentOutcome) => void) => {
+    if (!worker) {
+      complete({ kind: 'unavailable' });
+      return;
+    }
+    const analysisRun = { stop: () => worker.terminate() };
+    run.current = analysisRun;
+    const receive = (alignment: AlignmentOutcome) => {
+      if (run.current !== analysisRun) return;
+      release();
+      complete(alignment);
+    };
+    worker.onmessage = ({ data }: MessageEvent<SingingAlignment>) => receive(data);
+    worker.onerror = worker.onmessageerror = () => receive({ kind: 'unavailable' });
+    try {
+      worker.postMessage([lines, frames, captureLatency]);
+    } catch {
+      receive({ kind: 'unavailable' });
+    }
+  };
+
   const start = () => {
     const captureLatency = mix.latency;
     // Transfer the audible oscillator to the capture session without restarting it.
@@ -254,15 +297,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const releaseUpdate = holdUpdate();
     let paint = 0;
     let latest: Extract<RunState, { phase: 'sing' }>;
-    let analysis: Worker | undefined;
-    if (mix.delayMode === 'auto') {
-      try {
-        // Load the scorer while recording, including if the connection drops during the take.
-        const worker = new Worker(new URL('./take-alignment.worker.ts', import.meta.url), { type: 'module' });
-        worker.onerror = () => { worker.terminate(); analysis = undefined; };
-        analysis = worker;
-      } catch { /* The preset still gives a usable review without a worker. */ }
-    }
+    // Load the scorer while recording, including if the connection drops during the take.
+    let analysis = mix.delayMode === 'auto' ? createAlignmentWorker() : undefined;
+    if (analysis) analysis.onerror = () => { analysis?.terminate(); analysis = undefined; };
     const capture = beginCapture(melody, {
       onCount: count => {
         if (count === melody.beats) showAudioHint(advice);
@@ -280,29 +317,16 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         analysis = undefined;
         release();
         setDrone(false);
-        const complete = (alignment: SingingAlignment | null) => {
-          setState({ phase: 'result', id: takeId, frames, captureLatency, recording,
-            latency: alignment?.delay ?? captureLatency, review: alignment?.review ?? reviewSingingPart(lines, frames, 0),
-            delayMode: mix.delayMode, autoDelay: alignment?.delay, sampleStep: alignment?.sampleStep });
+        const complete = (alignment?: AlignmentOutcome) => {
+          const completed: SingingTake = { phase: 'result', id: takeId, frames, captureLatency, recording,
+            latency: captureLatency, review: alignment?.kind === 'aligned' ? alignment.review : reviewSingingPart(lines, frames, 0),
+            delayMode: mix.delayMode };
+          setState(alignment ? withAlignment(completed, alignment) : completed);
           result.complete();
         };
-        if (!worker) { complete(null); return; }
-        setState({ phase: 'align' });
-        const alignmentRun = { stop: () => worker.terminate() };
-        run.current = alignmentRun;
-        const receive = (alignment: SingingAlignment | null) => {
-          if (run.current !== alignmentRun) return;
-          release();
-          complete(alignment);
-        };
-        worker.onmessage = ({ data }: MessageEvent<SingingAlignment | null>) => receive(data);
-        worker.onerror = () => receive(null);
-        worker.onmessageerror = () => receive(null);
-        try {
-          worker.postMessage([lines, frames, captureLatency]);
-        } catch {
-          receive(null);
-        }
+        if (mix.delayMode === 'fixed') { complete(); return; }
+        if (worker) setState({ phase: 'align' });
+        analyze(worker, frames, captureLatency, complete);
       },
       onError: reason => { releaseUpdate(); discard(); setDrone(false); setError(reason); setState({ phase: 'idle' }); },
     }, accompaniment, mix, captureLatency, preview?.context);
@@ -342,6 +366,17 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     setReplayTime(beforeAlignment.current);
     setLatencyDraft(null);
     result.backToSheet();
+  };
+  const changeDelayMode = (delayMode: PracticeDelayMode) => {
+    if (!take || delayMode === take.delayMode) return;
+    release();
+    if (delayMode === 'fixed') {
+      setState({ ...take, delayMode, alignment: undefined });
+      return;
+    }
+    const pending: SingingTake = { ...take, delayMode, alignment: 'pending' };
+    setState(pending);
+    analyze(createAlignmentWorker(), take.frames, take.captureLatency, alignment => setState(withAlignment(pending, alignment)));
   };
   const playRecording = () => {
     const audio = replay.current;
@@ -446,7 +481,13 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     (answer.status === 'ready' || answer.status !== 'preparing' && answerNotes.length > 0)));
   const rankStatus = submissionStatus
     ?? (result.sheet && sightSingingResultSubmissionSchema.safeParse(attempt).success ? 'preview' : undefined);
-  const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
+  const settle = () => {
+    if (board?.open) board.close();
+    else {
+      if (take?.alignment === 'pending') changeDelayMode('fixed');
+      result.dismiss();
+    }
+  };
 
   return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined}
     data-reviewing={result.reviewing || undefined} data-replaying={playing || answerPlaying || undefined}
@@ -560,8 +601,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
           : t('resultSheet.noScorableNotes'),
       }}
-      delay={take && result.sheet ? { mode: take.delayMode, onMode: delayMode => setState({ ...take, delayMode }),
-        autoShift: take.autoDelay === take.latency ? take.captureLatency - take.latency : undefined,
+      delay={take && result.sheet ? { mode: take.delayMode, onMode: changeDelayMode, alignment: take.alignment,
         onAdjust: () => {
           beforeAlignment.current = recordedPosition.current;
           setLatencyDraft(take.latency);
