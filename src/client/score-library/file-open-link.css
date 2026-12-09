@@ -1,2 +1,5 @@
 .file-open-link { -webkit-touch-callout: none; }
 .file-open-link[data-touch-active] { -webkit-user-select: none; user-select: none; }
+
+.file-open-link.file-row__open { -webkit-tap-highlight-color: transparent; }
+.file-open-link.file-row__open[data-touch-active] { opacity: .84; }

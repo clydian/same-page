@@ -111,19 +111,21 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [uploadOpen, setUploadOpen] = useState(false);
   const [firstScoreUpload, setFirstScoreUpload] = useState(false);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
-  const [exportScore, setExportScore] = useState<ScoreSummary | null>(null);
+  const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; trigger: HTMLButtonElement | null } | null>(null);
   const [attachmentSelection, setAttachmentSelection] = useState<(AttachmentSelection & { sessionId: string | null }) | null>(null);
   const [playbackSelection, setPlaybackSelection] = useState<{ scoreId: string; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
-  const playbackFocus = useRef<HTMLButtonElement | null>(null);
+  const fileDialogFocus = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    if (playbackSelection || !playbackFocus.current) return;
-    // Wait until the upload dialog or picker has released its focus scope.
+    const trigger = fileDialogFocus.current;
+    if (playbackSelection || exportSelection || !trigger) return;
+    // Wait for the dialog to release its focus scope before restoring the trigger.
     const frame = requestAnimationFrame(() => {
-      playbackFocus.current?.focus({ preventScroll: true });
-      playbackFocus.current = null;
+      fileDialogFocus.current = null;
+      const doc = trigger.ownerDocument;
+      if (trigger.isConnected && doc.activeElement === doc.body) trigger.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
-  }, [playbackSelection]);
+  }, [playbackSelection, exportSelection]);
   const selectAttachment = (selection: AttachmentSelection) => {
     if (selection.action === "open" && (selection.attachment?.kind === "musicxml" || selection.attachment?.kind === "audio")) {
       setAttachmentSelection(null);
@@ -323,9 +325,14 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
   const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
+  const exportScore = exportSelection?.score;
   const closePlaybackPicker = () => {
-    playbackFocus.current = playbackSelection?.trigger ?? null;
+    fileDialogFocus.current = playbackSelection?.trigger ?? null;
     setPlaybackSelection(null);
+  };
+  const closeExportDialog = () => {
+    fileDialogFocus.current = exportSelection?.trigger ?? null;
+    setExportSelection(null);
   };
 
   return (
@@ -370,7 +377,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                   disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
                   onAction={(key, trigger) => {
                     if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: identity.authenticatedSessionId, trigger });
-                    else if (key === "export") setExportScore(score);
+                    else if (key === "export") setExportSelection({ score, trigger });
                     else if (key === "attachment-add") selectAttachment({ score, action: "add" });
                     else openScoreAction(score, key as ScoreAction);
                   }} menu={<>
@@ -411,7 +418,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       </main>
       </PullToRefresh>
 
-      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={() => setExportScore(null)} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} authenticatedUserId={userId ?? null} onClose={() => setExportScore(null)} /></Suspense>}
+      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} authenticatedUserId={userId ?? null} onClose={closeExportDialog} /></Suspense>}
       {visible("uploadFiles") && <UploadFab disabled={!online || Boolean(access.local)} onPress={openUpload} />}
 
 

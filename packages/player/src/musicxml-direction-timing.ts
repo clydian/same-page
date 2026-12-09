@@ -5,10 +5,8 @@ import { collectMusicXmlTempoMeasures } from './musicxml-metronome.ts';
 import type { MusicXmlTempoMeasure } from './musicxml-metronome.ts';
 import { collectMusicXmlCreatorCredits } from './musicxml-creator-credits.ts';
 import type { MusicXmlCreatorCredits } from './musicxml-creator-credits.ts';
-import { XMLBuilder, XMLParser } from "fast-xml-parser";
+import { childNodes, parseOrderedMusicXml, tagName, writeOrderedMusicXml, type OrderedNode } from './musicxml-ordered.ts';
 export { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from './preparation-format.ts';
-
-type OrderedNode = Record<string, unknown>;
 
 interface TimedChild {
   cursor: number;
@@ -39,6 +37,7 @@ export interface PreparedMusicXml {
   tempoMeasures?: MusicXmlTempoMeasure[];
   creatorCredits?: MusicXmlCreatorCredits;
   timeVisibility?: MusicXmlTimeVisibility;
+  partTimbres?: MusicXmlPartTimbre[];
   dynamicEventsByPart: MusicXmlDynamicEvent[][];
   dynamicGlyphsCompleteByPart?: boolean[];
   wedgeEventsByPart?: MusicXmlWedgeEvent[][];
@@ -57,6 +56,13 @@ export interface PreparedMusicXmlOpus {
 export type PreparedMusicXmlDocument = PreparedMusicXml | PreparedMusicXmlOpus;
 export const preparedScores = (document: PreparedMusicXmlDocument): PreparedMusicXml[] =>
   'kind' in document && document.kind === 'opus' ? document.scores : [document as PreparedMusicXml];
+
+export interface MusicXmlPartTimbre {
+  program?: number;
+  bank?: number;
+  names: string[];
+  openingProgramChange: boolean;
+}
 
 export interface MusicXmlDynamicEvent {
   /** Explicit direction placement; absent retains native below-staff behavior. */
@@ -82,31 +88,6 @@ export interface MusicXmlWedgeEvent {
   number: string;
   type: "crescendo" | "diminuendo" | "stop" | "continue";
 }
-
-const parser = new XMLParser({
-  attributeNamePrefix: "@_",
-  ignoreAttributes: false,
-  parseAttributeValue: false,
-  parseTagValue: false,
-  preserveOrder: true,
-  trimValues: true,
-});
-
-const builder = new XMLBuilder({
-  attributeNamePrefix: "@_",
-  format: false,
-  ignoreAttributes: false,
-  preserveOrder: true,
-  suppressEmptyNode: true,
-});
-
-const tagName = (node: OrderedNode): string =>
-  Object.keys(node).find((key) => key !== ":@") ?? "";
-
-const childNodes = (node: OrderedNode, tag: string): OrderedNode[] => {
-  const value = node[tag];
-  return Array.isArray(value) ? (value as OrderedNode[]) : [];
-};
 
 const directText = (children: OrderedNode[], tag: string): string | null => {
   const child = children.find((candidate) => tagName(candidate) === tag);
@@ -162,6 +143,40 @@ const findDescendant = (
   }
   return null;
 };
+
+function collectPartTimbres(document: OrderedNode[]): MusicXmlPartTimbre[] {
+  const score = document.flatMap(node => childNodes(node, 'score-partwise'));
+  const id = (node: OrderedNode) => (node[':@'] as Record<string, string> | undefined)?.['@_id'];
+  const parts = new Map(score.filter(node => tagName(node) === 'part').map(node => [id(node), node]));
+  const midiValue = (nodes: OrderedNode[], tag: string, max: number) => {
+    const value = Number(directText(nodes, tag));
+    return Number.isInteger(value) && value >= 1 && value <= max ? value - 1 : undefined;
+  };
+  return score.flatMap(node => childNodes(node, 'part-list')).filter(node => tagName(node) === 'score-part').map(node => {
+    const children = childNodes(node, 'score-part');
+    const instrument = children.find(child => tagName(child) === 'score-instrument');
+    const midi = children.flatMap(child => {
+      const settings = childNodes(child, 'midi-instrument');
+      const program = midiValue(settings, 'midi-program', 128);
+      return program === undefined ? [] : [{ id: id(child), program, bank: midiValue(settings, 'midi-bank', 16384) }];
+    });
+    const patch = midi.find(entry => instrument && entry.id === id(instrument)) ?? midi[0];
+    const details = childNodes(instrument ?? {}, 'score-instrument');
+    const names = [directText(details, 'instrument-name'), directText(details, 'instrument-sound'), directText(children, 'part-name')].filter(name => name !== null);
+    const firstMeasure = childNodes(parts.get(id(node)) ?? {}, 'part').find(child => tagName(child) === 'measure');
+    let openingProgramChange = false;
+    for (const child of childNodes(firstMeasure ?? {}, 'measure')) {
+      if (tagName(child) === 'note' || tagName(child) === 'forward') break;
+      const sound = findDescendant([child], 'sound');
+      if (sound && childNodes(sound, 'sound').some(event => midiValue(childNodes(event, 'midi-instrument'), 'midi-program', 128) !== undefined)) openingProgramChange = true;
+    }
+    return { program: patch?.program, bank: patch?.bank, names, openingProgramChange };
+  });
+}
+
+export function musicXmlPartTimbres(prepared: PreparedMusicXml): MusicXmlPartTimbre[] {
+  return prepared.partTimbres ?? collectPartTimbres(parser.parse(new TextDecoder().decode(prepared.bytes)) as OrderedNode[]);
+}
 
 const collectDynamicEvents = (partChildren: OrderedNode[]): MusicXmlDynamicEvent[] => {
   const events: MusicXmlDynamicEvent[] = [];
@@ -536,9 +551,7 @@ const collectSourceWordEvents = (partChildren: OrderedNode[]): MusicXmlWordEvent
     return events;
 };
 
-export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusicXml => {
-  const xml = new TextDecoder().decode(bytes);
-  const document = parser.parse(xml) as OrderedNode[];
+export function prepareMusicXmlDirectionTiming(document: OrderedNode[]): Omit<PreparedMusicXml, 'bytes'> {
   const tempoMeasures = collectMusicXmlTempoMeasures(document);
   const measureDurations = collectMusicXmlMeasureDurations(document);
   const dynamicEventsByPart: MusicXmlDynamicEvent[][] = [];
@@ -577,12 +590,12 @@ export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusi
   }
 
   return {
-    bytes: new TextEncoder().encode(builder.build(document)),
     measureLabels,
     measureDurations,
     tempoMeasures,
     creatorCredits: collectMusicXmlCreatorCredits(document),
     timeVisibility: collectMusicXmlTimeVisibility(document),
+    partTimbres: collectPartTimbres(document),
     dynamicEventsByPart,
     dynamicGlyphsCompleteByPart,
     wedgeEventsByPart,
@@ -590,4 +603,10 @@ export const prepareMusicXmlForAlphaTabBytes = (bytes: Uint8Array): PreparedMusi
     partsWithExplicitDynamics,
     partsWithVoiceScopedDynamics,
   };
-};
+}
+
+export function prepareMusicXmlForAlphaTabBytes(bytes: Uint8Array): PreparedMusicXml {
+  const document = parseOrderedMusicXml(new TextDecoder().decode(bytes));
+  const metadata = prepareMusicXmlDirectionTiming(document);
+  return { bytes: writeOrderedMusicXml(document), ...metadata };
+}

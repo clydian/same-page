@@ -258,6 +258,68 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await folder.tap();
       await expect(page).toHaveURL(/\/materials\/[^/]+$/);
     });
+    await scenario(t, fixture, engine, browserType, "menu-feedback-and-focus", async ({ page, context, file }) => {
+      const trigger = page.getByRole("button", { name: "本地链路测试 更多操作", exact: true });
+      const menu = page.getByRole("menu");
+      const share = menu.getByRole("menuitem", { name: "分享", exact: true });
+      const dialog = page.getByRole("dialog");
+      const expectClearButton = async () => {
+        await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        await expect(trigger).toHaveCSS("outline-style", "none");
+      };
+      const dismissAtEdge = async () => {
+        const { width, height } = page.viewportSize();
+        await page.touchscreen.tap(width - 5, Math.round(height * 0.75));
+        await expect(menu).toHaveCount(0);
+        await expect(trigger).toBeFocused();
+        await expect(trigger).not.toHaveAttribute("data-focus-visible");
+        await expectClearButton();
+      };
+      if (engine === "chromium") {
+        const box = await trigger.boundingBox();
+        assert.ok(box);
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const cdp = await context.newCDPSession(page);
+        try {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+          await expect(trigger).toHaveAttribute("data-pointer-pressed", "");
+          await expect(trigger).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+          await expect(trigger).toHaveCSS("outline-style", "none");
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        } finally { await cdp.detach(); }
+      } else {
+        await trigger.tap();
+      }
+      await expect(share).toBeVisible();
+      await expectClearButton();
+      await dismissAtEdge();
+      if (engine === "chromium") {
+        await hold(page, file);
+        await expectClearButton();
+        await dismissAtEdge();
+      }
+
+      await trigger.tap();
+      await share.tap();
+      await dialog.getByRole("button", { name: "取消", exact: true }).tap();
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(trigger).not.toHaveAttribute("data-focus-visible");
+      await expectClearButton();
+
+      await trigger.press("Enter");
+      await expect(menu.getByRole("menuitem", { name: "播放乐谱", exact: true })).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(share).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(dialog.getByRole("heading", { name: "分享 PDF", exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "取消", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+      await expect(trigger).toHaveAttribute("data-focus-visible", "true");
+      await expectClearButton();
+    });
     await scenario(t, fixture, engine, browserType, "native-modifier-navigation", async ({ page, context, library, scorePath, file }) => {
       // Prove native modifier activation and its target; PDF engine readiness
       // belongs to the dedicated reader/offline suites, not a link timing gate.

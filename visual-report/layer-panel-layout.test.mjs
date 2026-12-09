@@ -93,5 +93,26 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.getByRole('dialog', { name: '确认删除此层' }).getByRole('button', { name: '取消' }).press('Enter');
     await expect(renamedTools).toBeFocused();
     await expect(page.getByRole('checkbox', { name: '显示 排练标记', exact: true })).toBeVisible();
+
+    await add.tap();
+    const newName = page.getByRole('textbox', { name: '新个人层名称' });
+    await expect(newName).toBeFocused();
+    // A mobile keyboard can shrink the visual viewport while leaving the layout viewport unchanged.
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { configurable: true, value: 335 });
+      Object.defineProperty(visualViewport, 'offsetTop', { configurable: true, value: 34 });
+      visualViewport.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(() => newName.evaluate(element => {
+      const input = element.getBoundingClientRect();
+      const panel = element.closest('.reader-layer-panel').getBoundingClientRect();
+      return input.top >= Math.max(panel.top, visualViewport.offsetTop)
+        && input.bottom <= Math.min(panel.bottom, visualViewport.offsetTop + visualViewport.height);
+    })).toBe(true);
+    await page.keyboard.type('First tap');
+    await expect(newName).toHaveValue('First tap');
+    await page.getByRole('tabpanel', { name: '个人层', exact: true }).getByRole('button', { name: '取消', exact: true }).tap();
+    await expect(newName).toHaveCount(0);
+    await expect(add).toBeVisible();
   });
 }

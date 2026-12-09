@@ -85,16 +85,18 @@ function useFilePress<T extends HTMLElement>(destination?: string, unavailable?:
             if (other.pointerType !== "touch" || other.pointerId === current.pointerId) return;
             current.blocked = true;
             cancelHold.current?.();
+            target.current?.removeAttribute("data-touch-active");
           }, { capture: true, signal: controller.signal });
         }
       }
-      event.currentTarget.setAttribute("data-touch-active", "");
+      event.currentTarget.toggleAttribute("data-touch-active", event.isPrimary);
     },
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
       const current = press.current;
       if (event.pointerType === "touch" && current?.contacts.has(event.pointerId) && Math.hypot(event.clientX - current.x, event.clientY - current.y) >= MAX_TAP_MOVEMENT) {
         current.blocked = true;
         cancelHold.current?.();
+        event.currentTarget.removeAttribute("data-touch-active");
       }
     },
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => finish(event, false),

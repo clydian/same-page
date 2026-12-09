@@ -1,33 +1,31 @@
-import { XMLBuilder, XMLParser } from 'fast-xml-parser';
+import { attributes, childNodes as children, parseOrderedMusicXml, tagName as tag, writeOrderedMusicXml, type OrderedNode as Node } from './musicxml-ordered.ts';
 
-type Node = Record<string, unknown>;
 type Endpoint = { marker: Node; notation: Node; ordinal: number; onset: number; end: number; key: string; type: string; number: string };
 type Pair = { start: Endpoint; stop: Endpoint; id?: string };
-const options = { ignoreAttributes: false, preserveOrder: true, parseTagValue: false, parseAttributeValue: false };
-const parser = new XMLParser(options);
-const builder = new XMLBuilder({ ...options, suppressEmptyNode: true });
-const tag = (node: Node) => Object.keys(node).find(key => key !== ':@') ?? '';
-const children = (node: Node, name: string): Node[] => Array.isArray(node[name]) ? node[name] as Node[] : [];
-const attributes = (node: Node): Record<string, string> => (node[':@'] ?? {}) as Record<string, string>;
 const text = (nodes: Node[], name: string): string => {
   const element = nodes.find(node => tag(node) === name);
   return element ? children(element, name).map(node => node['#text'] ?? '').join('') : '';
 };
 const adjacent = (a: number, b: number) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-7;
 
+export function normalizeMusicXmlTransposedTies(bytes: Uint8Array): Uint8Array {
+  const source = new TextDecoder().decode(bytes);
+  if (!hasMusicXmlTieMarkers(source)) return bytes;
+  const tree = parseOrderedMusicXml(source);
+  return normalizeMusicXmlTies(tree) ? writeOrderedMusicXml(tree) : bytes;
+}
+
+export const hasMusicXmlTieMarkers = (source: string) => /<tied(?:\s|>)/.test(source);
+
 /** Assign importer-safe IDs only to complete, adjacent, unambiguous written-pitch
  * ties. alphaTab's numbered lookup is staff scoped and follows XML order, which
  * may differ from musical time across voices. Numbered stops leave a stale
  * origin in alphaTab's pitch-only fallback set, so later ordinary unnumbered
  * chains need the same repair as transposed chains. The original attachment
- * bytes are never changed.
- * Historical function name retained as an internal compatibility seam. */
-export function normalizeMusicXmlTransposedTies(bytes: Uint8Array): Uint8Array {
-  const source = new TextDecoder().decode(bytes);
-  if (!/<tied(?:\s|>)/.test(source)) return bytes;
-  const tree = parser.parse(source) as Node[];
+ * bytes are never changed. */
+export function normalizeMusicXmlTies(tree: Node[]): boolean {
   const root = tree.find(node => tag(node) === 'score-partwise');
-  if (!root) return bytes;
+  if (!root) return false;
   let changed = false;
   for (const part of children(root, 'score-partwise').filter(node => tag(node) === 'part')) {
     const contents = children(part, 'part');
@@ -155,5 +153,5 @@ export function normalizeMusicXmlTransposedTies(bytes: Uint8Array): Uint8Array {
       indices.forEach((index, markerIndex) => { content[index] = markers[markerIndex]; });
     }
   }
-  return changed ? new TextEncoder().encode(builder.build(tree)) : bytes;
+  return changed;
 }
