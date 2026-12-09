@@ -11,7 +11,10 @@ import { usePianoVoices, type PianoRow } from './use-piano-voices';
 import './piano.css';
 
 const DoubleKeyboard = createLucideIcon('double-keyboard', [
-  ['path', { d: 'M3 3h18v7H3zM3 14h18v7H3zM8 3v4m8-4v4M8 14v4m8-4v4', key: 'keys' }],
+  ['rect', { x: 2.5, y: 3, width: 19, height: 7.5, rx: 1.25, key: 'upper' }],
+  ['rect', { x: 2.5, y: 13.5, width: 19, height: 7.5, rx: 1.25, key: 'lower' }],
+  ['path', { d: 'M7 4v3.7m3.5-3.7v3.7M16.5 4v3.7M7 14.5v3.7m3.5-3.7v3.7m6-3.7v3.7', strokeWidth: 2.35, strokeLinecap: 'butt', key: 'black-keys' }],
+  ['path', { d: 'M7 7.7v1.8m3.5-1.8v1.8m6-1.8v1.8M7 18.2V20m3.5-1.8V20m6-1.8V20', strokeWidth: .9, strokeLinecap: 'butt', key: 'white-keys' }],
 ]);
 const OpposingKeyboards = createLucideIcon('opposing-keyboards', [
   ['path', { d: 'M3 3h18v5H3zM3 16h18v5H3zM8 8V5m8 3V5m-8 11v3m8-3v3', key: 'keys' }],
@@ -62,7 +65,7 @@ export default function PianoPage() {
             const label = t(`piano.${option}`);
             return <button type="button" key={option} aria-label={label} title={label} aria-pressed={layout === option}
               onClick={() => { if (option !== layout) { voices.reset(); setLayout(option); } }}
-            ><Icon size={19} aria-hidden="true" /></button>;
+            ><Icon size={21} aria-hidden="true" /></button>;
           })}
         </div>
         <label className="piano-sounds" title={t('piano.sound')}>

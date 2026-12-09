@@ -167,29 +167,35 @@
   pointer-events: none;
 }
 
-.piano-map-keys > i {
-  position: absolute;
-  top: 0;
+.piano-map-keys > i { position: absolute; top: 0; }
+
+.piano-map-keys > i:not([data-black], .piano-map-band) {
+  top: 14%;
+  bottom: 1px;
   width: calc(100% / 52);
-  height: 100%;
-  border-inline-end: 1px solid #4b5a55;
-  background: #869590;
+  border-inline-end: 1px solid #43544e;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(#485e56, #98a9a2 78%);
 }
 
-.piano-map-keys > i[data-in-range] { background: #eef4ed; }
+.piano-map-keys > i[data-in-range]:not([data-black]) {
+  background: linear-gradient(#a9bcb1, #f4f8f3 78%);
+}
 
 .piano-map-keys > i[data-black] {
   z-index: 1;
   width: calc(60% / 52);
-  height: 60%;
+  height: 68%;
   transform: translateX(-50%);
   border: 0;
-  border-radius: 0 0 1px 1px;
-  background: #202c29;
+  border-radius: 0 0 2px 2px;
+  box-shadow: 0 1px 2px #080e0cbd, inset 0 -1px #09130f;
+  background: linear-gradient(#41544c, #1b2a24 66%);
 }
 
 .piano-map-keys > .piano-map-band {
   z-index: 2;
+  height: 100%;
   border: 2px solid var(--piano-range);
   border-radius: .125rem;
   background: transparent;
@@ -283,31 +289,72 @@
 .piano-key span { pointer-events: none; }
 .piano-key[data-middle-c] { font-weight: 800; }
 
-.piano-key[data-black] {
-  --piano-key-face: var(--piano-black);
-  z-index: 1;
-  width: calc(var(--piano-key-width) * .59);
-  height: 57%;
-  border: 1px solid #11130f;
-  border-radius: 0 0 .1875rem .1875rem;
-  transform: translateX(-50%);
-  box-shadow: inset 0 -5px #11130f, inset 1px 0 #ffffff39, inset -1px 0 #ffffff1a, 0 2px 3px #13150f67;
-  background: linear-gradient(180deg, #40423b, var(--piano-key-face) 74%);
-}
-
-.piano-key[data-active] {
+.piano-key[data-active]:not([data-black]) {
   --piano-key-face: color-mix(in srgb, var(--piano-octave) 75%, var(--piano-white));
   box-shadow: inset 0 -2px var(--piano-octave);
   padding-bottom: clamp(.5rem, 1.85vh, 1rem);
 }
 
-.piano-key[data-black][data-active] {
-  --piano-key-face: var(--piano-octave);
-  box-shadow: inset 0 -2px #0008, inset 1px 0 #ffffff39, 0 1px 1px #13150f67;
+.piano-key[data-black] {
+  --piano-black-depth: clamp(4px, .8vh, 7px);
+  --piano-black-travel: 0px;
+  --piano-reflection: 2%;
+  --piano-bevel: #8caaa052;
+  z-index: 1;
+  width: calc(var(--piano-key-width) * .59);
+  height: 57%;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 .3rem .3rem;
+  transform: translateX(-50%);
+  box-shadow: none;
+  background: transparent;
 }
+
+/* Only the surfaces move, so the playable target stays put throughout a press. */
+.piano-key[data-black]::before,
+.piano-key[data-black]::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+}
+
+.piano-key[data-black]::before {
+  inset: 0;
+  border: 1px solid #0b1310;
+  border-radius: inherit;
+  box-shadow: 0 2px 4px #0d191680, inset 0 -1px #89a49832;
+  background: linear-gradient(#2c3b35, #0c1511 76%, #1e3029);
+  transition: box-shadow 90ms ease-out;
+}
+
+.piano-key[data-black]::after {
+  inset: 0 2px var(--piano-black-depth);
+  border: 1px solid #61786e5c;
+  border-bottom-color: var(--piano-bevel);
+  border-radius: 0 0 .2rem .2rem;
+  background:
+    radial-gradient(ellipse at center, #e9f5f0a6, #adccc145 42%, transparent 74%) center var(--piano-reflection) / 120% 46% no-repeat,
+    linear-gradient(90deg, #384c44, var(--piano-black) 19%, #24372f 50%, var(--piano-black) 84%, #2a3f35);
+  box-shadow: inset 0 -1px #95b4a628;
+  transform: translateY(var(--piano-black-travel));
+  transition: transform 70ms ease-out, background-position 100ms ease-out, border-color 90ms ease-out;
+}
+
+.piano-key[data-black][data-active] {
+  --piano-black-travel: calc(var(--piano-black-depth) - 1px);
+  --piano-reflection: 98%;
+  --piano-bevel: var(--piano-octave);
+}
+
+.piano-key[data-black][data-active]::before { box-shadow: 0 1px 2px #0d19165c; }
 
 .piano-key:focus-visible { outline: 2px solid #367563; outline-offset: -3px; }
 .piano-key[data-black]:focus-visible { outline-color: var(--piano-range); }
+
+@media (prefers-reduced-motion: reduce) {
+  .piano-key[data-black]::before, .piano-key[data-black]::after { transition: none; }
+}
 
 @media (min-width: 820px) {
   .piano-page {
