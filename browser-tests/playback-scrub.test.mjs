@@ -25,6 +25,12 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(page.locator('.at-surface svg')).not.toHaveCount(0);
  const output='artifacts/verification/xml-scrub';await mkdir(output,{recursive:true});
  const box=await slider.boundingBox(),y=box.y+box.height/2,x=box.x+10,target=box.x+box.width*.8;
+ assert.equal(box.height,28,'the native slider keeps its original height');
+ const coveredButtons=await bar.getByRole('button').evaluateAll(buttons=>buttons.filter(button=>{
+  const rect=button.getBoundingClientRect();
+  return document.elementFromPoint(rect.left+rect.width/2,rect.top+1)?.closest('button')!==button;
+ }).map(button=>button.getAttribute('aria-label')));
+ assert.deepEqual(coveredButtons,[],'the invisible scrub target leaves the top of the buttons clickable');
  const track=bar.locator('.practice-timeline-track');
  const preview=bar.locator('.practice-timeline-preview');
  const start=()=>page.mouse.move(x,y).then(()=>page.mouse.down());
@@ -52,7 +58,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
   await start();await page.mouse.move(target-30,y,{steps:6});await abort();await page.mouse.move(target-50,y,{steps:6});await page.mouse.up();await expect(slider).toHaveValue(value);
  }
  if(engine==='chromium'){
-  // Use the browser's touch input pipeline and hit testing at both edges of the wider target.
+  // Use the browser's touch input pipeline and hit testing above and below the visible track.
   const cdp=await context.newCDPSession(page);
   const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
   await touch('touchStart',x,y-18);
@@ -67,7 +73,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
 
   const play=bar.getByRole('button',{name:'播放',exact:true});
   const playBox=await play.boundingBox(), playX=playBox.x+playBox.width/2;
-  await touch('touchStart',x,y+18);
+  await touch('touchStart',x,y+8);
   await touch('touchMove',playX,y+24);
   await touch('touchMove',playX,playBox.y+playBox.height-1);
   const next=await slider.inputValue();
