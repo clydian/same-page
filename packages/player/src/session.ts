@@ -2,7 +2,7 @@ import { isPartTimbre, type PartTimbre, type DefaultPartTimbre } from './part-ti
 export type { PartTimbre } from './part-timbre.ts';
 import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
-import { createSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
+import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
 import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
@@ -235,7 +235,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   const notationObserver = options.onFirstReadableSystem || options.onLoadingStage ? new MutationObserver(reportReadableSystem) : null;
   notationObserver?.observe(element, { childList: true, subtree: true });
   let measureOverlay: HTMLDivElement | null = null;
-  let degreeOverlay: ReturnType<typeof createSolfegeOverlay> | null = null;
+  let degreeOverlay: ReturnType<typeof createPlayerSolfegeOverlay> | null = null;
   const instruments = new WeakSet<alphaTab.model.Track>();
   const focusedBeats = new WeakMap<alphaTab.model.Track, Set<alphaTab.model.Beat>>();
   const isFocused = (beat: alphaTab.model.Beat) => {
@@ -266,7 +266,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (showingHybrid()) { renderHybrid(); return; }
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
     const heads = renderedNoteHeads(api.boundsLookup, api.score);
-    degreeOverlay = createSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
+    degreeOverlay = createPlayerSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
     element.append(degreeOverlay.element);
     degreeOverlay.alignRenderedHeads();
   };

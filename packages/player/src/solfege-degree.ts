@@ -192,8 +192,15 @@ export function focusedSolfegeBeats(track: model.Track): Set<model.Beat> {
   return focused;
 }
 
-export function createSolfegeOverlay(root: HTMLElement, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
-  const document = root.ownerDocument;
+export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
+  return buildSolfegeOverlay(document, heads, scale, format).element;
+}
+
+export function createPlayerSolfegeOverlay(root: HTMLElement, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
+  return buildSolfegeOverlay(root.ownerDocument, heads, scale, format, root);
+}
+
+function buildSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat, root?: HTMLElement) {
   const overlay = document.createElement('div');
   overlay.className = 'solfege-overlay';
   overlay.setAttribute('aria-hidden', 'true');
@@ -205,7 +212,7 @@ export function createSolfegeOverlay(root: HTMLElement, heads: Iterable<renderin
   for (const { note, noteHeadBounds: head, beatBounds } of heads) {
     if (!note.isVisible || note.isPercussion || note.isDead) continue;
     const degree = solfegeDegreeLabel(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
-    const polyphonic = note.beat.voice.bar.voices.length > 1;
+    const polyphonic = root && note.beat.voice.bar.voices.length > 1;
     const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}:${polyphonic ? note.beat.id : ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -223,7 +230,7 @@ export function createSolfegeOverlay(root: HTMLElement, heads: Iterable<renderin
     place(head.x);
     label.style.top = `${head.y - gap}px`;
     // Keep the lower-left corner fixed when the font size changes.
-    label.style.transform = 'translateY(-100%)';
+    if (root) label.style.transform = 'translateY(-100%)';
     overlay.append(label);
     if (polyphonic) {
       const entries = polyphonicBeats.get(note.beat.id) ?? [];
@@ -234,7 +241,7 @@ export function createSolfegeOverlay(root: HTMLElement, heads: Iterable<renderin
 
   const aligned = new WeakSet<SVGSVGElement>();
   function alignRenderedHeads() {
-    if (!polyphonicBeats.size) return;
+    if (!root || !polyphonicBeats.size) return;
     const origin = root.getBoundingClientRect();
     const zoom = origin.width / parseFloat(getComputedStyle(root).width);
     if (!Number.isFinite(zoom) || zoom <= 0) return;
