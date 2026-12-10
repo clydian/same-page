@@ -2,6 +2,7 @@ import { NoteCloner } from '@coderline/alphatab/generated/model/NoteCloner';
 import { LayoutMode } from '@coderline/alphatab/LayoutMode';
 import { AlphaSynthMidiFileHandler } from '@coderline/alphatab/midi/AlphaSynthMidiFileHandler';
 import { MidiFile } from '@coderline/alphatab/midi/MidiFile';
+import { AlphaTabNoteSlideEvent, NoteOnEvent } from '@coderline/alphatab/midi/MidiEvent';
 import { MidiFileGenerator } from '@coderline/alphatab/midi/MidiFileGenerator';
 import { JsonConverter } from '@coderline/alphatab/model/JsonConverter';
 import { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
@@ -63,7 +64,7 @@ it.each([LayoutMode.Page, LayoutMode.Horizontal])('draws the authored scoop and 
     }
 });
 
-it('preserves per-head display metadata and the entire synth MIDI sequence', () => {
+it('preserves per-head display metadata and adds only attack-specific slide data to MIDI', () => {
     const score = load(xml);
     expect(chord(score).map(note => note.isSourceFalloff)).toEqual([true, false, true]);
     expect(chord(score).map(note => note.isSourceScoop)).toEqual([true, false, true]);
@@ -80,7 +81,36 @@ it('preserves per-head display metadata and the entire synth MIDI sequence', () 
     const synthEvents = (input: Score) => {
         const file = new MidiFile();
         new MidiFileGenerator(input, new Settings(), new AlphaSynthMidiFileHandler(file)).generate();
-        return file.tracks.flatMap(track => track.events);
+        return JsonConverter.jsObjectToMidiFile(JsonConverter.midiFileToJsObject(file)).events;
     };
-    expect(synthEvents(score)).toEqual(synthEvents(load(xml.replaceAll(mark, ''))));
+    const events = synthEvents(score);
+    const attacks = events.filter(e => e instanceof NoteOnEvent);
+    expect(attacks.map(e => e.sourceSlide?.semitones)).toEqual([-2, undefined, -2, undefined]);
+    const slides = events.filter(e => e instanceof AlphaTabNoteSlideEvent);
+    const first = slides.filter(e => e.slideId === attacks[0].sourceSlide?.id);
+    const hidden = slides.filter(e => e.slideId === attacks[2].sourceSlide?.id);
+    expect(first.map(e => e.semitones)).toEqual(hidden.map(e => e.semitones));
+    expect(first.find(e => e.semitones === 0)?.tick).toBe(307);
+    expect(first[first.length - 1]?.semitones).toBe(-2);
+    expect(first[first.length - 1]?.tick).toBe(960);
+    for (const noteOn of attacks) delete noteOn.sourceSlide;
+    expect(events.filter(e => !(e instanceof AlphaTabNoteSlideEvent)))
+        .toEqual(synthEvents(load(xml.replaceAll(mark, ''))));
+});
+
+it('uses the first and last segments of a tie for one sounding attack', () => {
+    const pitch = '<pitch><step>A</step><octave>4</octave></pitch>';
+    const note = (type: string, slide: string) => `<note>${pitch}<duration>1</duration><tie type="${type}"/><type>quarter</type>
+        <notations><tied type="${type}"/><articulations>${slide}</articulations></notations></note>`;
+    const score = load(xml.replace(/<note>[\s\S]*<\/note>/, note('start', '<scoop/>') + note('stop', '<falloff/>')));
+    const file = new MidiFile();
+    new MidiFileGenerator(score, new Settings(), new AlphaSynthMidiFileHandler(file)).generate();
+
+    const attacks = file.events.filter(e => e instanceof NoteOnEvent);
+    const slides = file.events.filter(e => e instanceof AlphaTabNoteSlideEvent);
+    expect(attacks).toHaveLength(1);
+    expect(slides.every(slide => slide.slideId === attacks[0].sourceSlide?.id)).toBe(true);
+    expect(slides.find(e => e.semitones === 0)?.tick).toBe(307);
+    expect(slides[16].tick).toBeGreaterThan(960);
+    expect(slides[slides.length - 1]).toMatchObject({ tick: 1920, semitones: -2 });
 });
