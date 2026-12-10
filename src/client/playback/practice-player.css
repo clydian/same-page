@@ -420,6 +420,17 @@
 .practice-timbre .practice-hint:not(:empty) { margin-top: 8px; }
 
 .practice-notation .hybrid-native-head { display: none; }
+.practice-notation .solfege-fallback {
+  transform: none;
+  fill: currentColor;
+  stroke: var(--paper-background, #fff);
+  stroke-width: 1.5px;
+  paint-order: stroke;
+  pointer-events: none;
+}
+.practice-notation .at-highlight .solfege-fallback {
+  --practice-highlight-stroke: var(--paper-background, #fff);
+}
 /* The native beat line can cover a whole digit at small score scales. Keep the cursor behind the hybrid score ink. */
 .practice-notation .at-cursors:has(~ .at-surface .hybrid-number) { z-index: 0 !important; }
 .practice-notation .hybrid-number { fill: #26392e; stroke-width: 0; pointer-events: none; }

@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "À côté des têtes de notes",
   "scaleDegrees": "Degrés de la gamme",
   "scaleDegreeSize": "Taille des syllabes",
-  "scaleDegreesHelp": "Affiche le solfège relatif dans la tonalité actuelle. L’option des sauts et des notes altérées signale les notes altérées et les notes distantes de plus d’une quinte de toute note du groupe précédent dans la même partie. Si une note d’un accord remplit la condition, tout l’accord est marqué.",
+  "scaleDegreesHelp": "Affiche le solfège relatif dans la tonalité actuelle. L’option des sauts et des notes altérées signale les notes altérées et les notes distantes de plus d’une quinte de toute note du groupe précédent dans la même partie. Si une note d’un accord remplit la condition, tout l’accord est marqué. Elle indique aussi la première nouvelle note de chaque voix au début et après chaque changement de tonalité.",
   "scaleDegreeFormat": "Format du solfège",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

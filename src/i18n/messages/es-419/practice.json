@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "Junto a las cabezas de nota",
   "scaleDegrees": "Grados de la escala",
   "scaleDegreeSize": "Tamaño del solfeo",
-  "scaleDegreesHelp": "Muestra el solfeo relativo según la tonalidad. La opción de saltos y notas alteradas marca notas alteradas y notas a más de una quinta de cualquier nota del grupo anterior de la misma parte. Si una nota de un acorde cumple la condición, se marca el acorde completo.",
+  "scaleDegreesHelp": "Muestra el solfeo relativo según la tonalidad. La opción de saltos y notas alteradas marca notas alteradas y notas a más de una quinta de cualquier nota del grupo anterior de la misma parte. Si una nota de un acorde cumple la condición, se marca el acorde completo. También marca la primera nota nueva de cada voz al comienzo y después de cada cambio de tonalidad.",
   "scaleDegreeFormat": "Formato de solfeo",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

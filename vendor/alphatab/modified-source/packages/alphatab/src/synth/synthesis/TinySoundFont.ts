@@ -3,6 +3,7 @@
 // TypeScript port for alphaTab: (C) 2020 by Daniel Kuschny
 // Licensed under: MPL-2.0
 import {
+    type AlphaTabNoteSlideEvent,
     type ControlChangeEvent,
     type MidiEvent,
     MidiEventType,
@@ -231,7 +232,7 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
                 break;
             case MidiEventType.NoteOn:
                 const noteOn = e as NoteOnEvent;
-                this.channelNoteOn(noteOn.channel, noteOn.noteKey, noteOn.noteVelocity / 127.0);
+                this.channelNoteOn(noteOn.channel, noteOn.noteKey, noteOn.noteVelocity / 127.0, noteOn.sourceSlide);
                 break;
             case MidiEventType.NoteOff:
                 const noteOff = e as NoteOffEvent;
@@ -260,6 +261,16 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
                 perNotePitchWheel = (perNotePitchWheel * SynthConstants.MaxPitchWheel) / SynthConstants.MaxPitchWheel20;
                 this.channelSetPerNotePitchWheel(noteBend.channel, noteBend.noteKey, perNotePitchWheel);
                 break;
+            case MidiEventType.AlphaTabNoteSlide: {
+                const slide = e as AlphaTabNoteSlideEvent;
+                for (const voice of this._voices) {
+                    if (voice.playingPreset !== -1 && voice.sourceSlideId === slide.slideId) {
+                        voice.sourceSlideSemitones = slide.semitones;
+                        voice.updatePitchRatio(this._channels!.channelList[voice.playingChannel], this.outSampleRate);
+                    }
+                }
+                break;
+            }
         }
     }
 
@@ -390,7 +401,7 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
      * @param key note value between 0 and 127 (60 being middle C)
      * @param vel velocity as a float between 0.0 (equal to note off) and 1.0 (full)
      */
-    public noteOn(presetIndex: number, key: number, vel: number): void {
+    public noteOn(presetIndex: number, key: number, vel: number, sourceSlide?: NoteOnEvent['sourceSlide']): void {
         if (!this.presets) {
             return;
         }
@@ -405,9 +416,16 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
             return;
         }
 
+        const preset = this.presets[presetIndex];
+        // Only the GM choir/voice samples get this vocal interpretation. Use the
+        // actual preset at attack, including part timbre changes made by the player.
+        if (sourceSlide && (preset.bank !== 0 || preset.presetNumber < 52 || preset.presetNumber > 54)) {
+            sourceSlide = undefined;
+        }
+
         // Play all matching regions.
         const voicePlayIndex: number = this._voicePlayIndex++;
-        for (const region of this.presets[presetIndex].regions!) {
+        for (const region of preset.regions!) {
             if (
                 key < region.loKey ||
                 key > region.hiKey ||
@@ -446,6 +464,8 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
             voice.playingPreset = presetIndex;
             voice.playingKey = key;
             voice.playIndex = voicePlayIndex;
+            voice.sourceSlideId = sourceSlide?.id;
+            voice.sourceSlideSemitones = sourceSlide?.semitones ?? 0;
             voice.noteGainDb = this.globalGainDb - region.attenuation - SynthHelper.gainToDecibels(1.0 / vel);
 
             if (this._channels) {
@@ -657,7 +677,7 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
      * @param key note value between 0 and 127 (60 being middle C)
      * @param vel velocity as a float between 0.0 (equal to note off) and 1.0 (full)
      */
-    public channelNoteOn(channel: number, key: number, vel: number): void {
+    public channelNoteOn(channel: number, key: number, vel: number, sourceSlide?: NoteOnEvent['sourceSlide']): void {
         if (!this._channels || channel > this._channels.channelList.length) {
             return;
         }
@@ -671,7 +691,7 @@ export class TinySoundFont implements IAudioSampleSynthesizer {
         }
 
         this._channels.activeChannel = channel;
-        this.noteOn(this._channels.channelList[channel].presetIndex, key, vel);
+        this.noteOn(this._channels.channelList[channel].presetIndex, key, vel, sourceSlide);
     }
 
     /**

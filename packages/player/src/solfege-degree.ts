@@ -156,11 +156,39 @@ export function solfegeKeySignature({ beat }: model.Note) {
 /** Compare adjacent onsets in one part. A qualifying pitch selects its whole chord. */
 export function focusedSolfegeBeats(track: model.Track): Set<model.Beat> {
   const focused = new Set<model.Beat>();
+  for (const staff of track.staves) {
+    let section = 0;
+    let key: model.KeySignature | undefined;
+    let mode: model.KeySignatureType | undefined;
+    const voiceSections = new Map<number, number>();
+    for (const bar of staff.bars) {
+      const starts = new Set([0]);
+      for (const change of bar.notationChanges ?? []) {
+        if (change.keySignature !== null || change.keySignatureType !== null) starts.add(change.displayStart);
+      }
+      const changes = [...starts].map(start => {
+        const signature = bar.getKeySignatureAt(start);
+        const type = bar.getKeySignatureTypeAt(start);
+        if (signature !== key || type !== mode) section++;
+        key = signature;
+        mode = type;
+        return { start, section };
+      });
+      for (const voice of bar.voices) for (const beat of voice.beats) {
+        if (!beat.notes.some(isSolfegeOnset)) continue;
+        const onsetSection = (changes.findLast(change => change.start <= beat.displayStart) ?? changes[0]).section;
+        if (voiceSections.get(voice.index) === onsetSection) continue;
+        focused.add(beat);
+        voiceSections.set(voice.index, onsetSection);
+      }
+    }
+  }
+
   let previous: number[] = [];
   for (const { index } of track.score.masterBars) {
     const onsets = new Map<number, model.Note[]>();
     for (const staff of track.staves) for (const voice of staff.bars[index]?.voices ?? []) for (const beat of voice.beats) {
-      const notes = beat.notes.filter(note => note.isVisible && !note.isPercussion && !note.isDead && !note.isTieDestination);
+      const notes = beat.notes.filter(isSolfegeOnset);
       if (!notes.length) continue;
       const tick = Math.round(beat.displayStart * 1e6);
       const group = onsets.get(tick);
@@ -190,6 +218,10 @@ export function focusedSolfegeBeats(track: model.Track): Set<model.Beat> {
     }
   }
   return focused;
+}
+
+function isSolfegeOnset(note: model.Note) {
+  return note.isVisible && !note.isPercussion && !note.isDead && !note.isTieDestination;
 }
 
 export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
