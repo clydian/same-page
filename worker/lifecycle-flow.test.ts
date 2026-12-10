@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { userLifecycleSchema } from "../src/shared/lifecycle";
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { cleanupLifecycles, RECOVERY_PERIOD_MS } from "./lifecycle/cleanup";
@@ -37,11 +38,12 @@ async function reauthenticate(user: Awaited<ReturnType<typeof person>>) {
   expect(login.status).toBe(200);
   return cookieFrom(login);
 }
-const state = async (cookie: string) => (await callWorker("/api/user/lifecycle", { headers: { cookie } })).json() as Promise<{
-  deletion: { deletionId: string; expiresAt: number; authMethod: string } | null;
-  memberships: { id: string; revision: number; status: string; isOwner: number; isPreviewEntry: number }[];
-  reauthenticated: boolean;
-}>;
+const state = async (cookie: string) => {
+  const response = await callWorker("/api/user/lifecycle", { headers: { cookie } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  return userLifecycleSchema.parse(await response.json());
+};
 async function drive(admin: Awaited<ReturnType<typeof person>>, member?: Awaited<ReturnType<typeof person>>) {
   const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: admin.id, ownerDisplayName: "管理员甲", inviteSecret: env.INVITE_SECRET });
   if (member) await env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name) VALUES (?, ?, ?, '成员乙')").bind(crypto.randomUUID(), choirId, member.id).run();
@@ -83,7 +85,13 @@ describe("user and membership lifecycle", () => {
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: member.cookie } })).status).toBe(403);
     const login = await signInWithPassword({ callWorker, email: member.email });
     const deleted = await state(cookieFrom(login));
-    expect(deleted.deletion?.authMethod).toBe("credential");
+    expect(deleted).toMatchObject({
+      userId: member.id,
+      deletion: { authMethod: "credential" },
+      reauthenticated: false,
+      methods: ["credential"],
+      memberships: [{ choirId, status: "removed", isOwner: 0 }],
+    });
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: cookieFrom(login) } })).status).toBe(403);
     expect(await (await callWorker("/api/auth/get-session", { headers: { cookie: cookieFrom(login) } })).json()).toBeNull();
     expect((await post("/api/user/lifecycle/restore", admin.cookie, { confirm: true, deletionId: deleted.deletion!.deletionId })).status).toBe(409);
@@ -91,7 +99,12 @@ describe("user and membership lifecycle", () => {
     expect((await post(`/api/choirs/${choirId}/memberships/${memberRow.id}`, admin.cookie, { action: "restore", expectedRevision: memberRow.revision })).status).toBe(409);
     expect((await post("/api/user/lifecycle/restore", cookieFrom(login), { confirm: true, deletionId: deleted.deletion!.deletionId })).status).toBe(204);
     const restoredLogin = await signInWithPassword({ callWorker, email: member.email });
-    expect((await state(cookieFrom(restoredLogin))).memberships[0]).toMatchObject({ id: memberRow.id, status: "active", isOwner: 0 });
+    expect(await state(cookieFrom(restoredLogin))).toMatchObject({
+      deletion: null,
+      reauthenticated: false,
+      methods: ["credential"],
+      memberships: [{ id: memberRow.id, status: "active", isOwner: 0 }],
+    });
     await env.DB.prepare("DELETE FROM rate_limits").run();
     const again = await reauthenticate({ ...member, cookie: cookieFrom(restoredLogin) });
     expect((await post("/api/user/lifecycle/delete", again, { confirm: true, expectedUserId: member.id })).status).toBe(204);

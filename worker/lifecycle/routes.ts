@@ -13,19 +13,33 @@ const FRESH_AUTH_MS = 10 * 60 * 1000;
 const mutationSchema = z.object({ expectedRevision: z.number().int().nonnegative(), action: z.enum(["remove", "restore"]) });
 
 lifecycleRoutes.get("/user/lifecycle", async (context) => {
-  const session = await readContextSession(context);
-  if (!session) return context.json({ error: "unauthorized" }, 401);
-  const deletion = await context.env.DB.prepare("SELECT deletion_id AS deletionId, expires_at AS expiresAt, auth_method AS authMethod FROM user_lifecycle WHERE user_id = ?").bind(session.user.id).first();
-  const challenge = await context.env.DB.prepare(`SELECT created_at FROM lifecycle_reauthentication
-    WHERE user_id = ? AND previous_session_id <> ? AND expires_at > ? AND created_at <= ?`).bind(session.user.id, session.session.id, Date.now(), session.session.createdAt.getTime()).first();
-  const methods = await context.env.DB.prepare("SELECT provider_id AS method FROM account WHERE user_id = ?").bind(session.user.id).all<{ method: string }>();
-  const drives = await context.env.DB.prepare(`SELECT memberships.id, memberships.choir_id AS choirId,
-    choirs.name, choirs.is_preview_entry AS isPreviewEntry, memberships.display_name AS displayName, memberships.status,
-    memberships.lifecycle_revision AS revision, memberships.removed_at AS removedAt,
-    choirs.owner_membership_id = memberships.id AS isOwner
-    FROM memberships JOIN choirs ON choirs.id = memberships.choir_id WHERE choirs.purged_at IS NULL AND memberships.user_id = ?`).bind(session.user.id).all();
+  const identity = await readContextSession(context);
+  if (!identity) return context.json({ error: "unauthorized" }, 401);
+  const { user: { id: userId }, session } = identity;
+  const { DB: db } = context.env;
+  // Deletion and recovery change several of these records in one transaction.
+  const [deletion, challenge, accounts, memberships] = await db.batch([
+    db.prepare(`SELECT deletion_id AS deletionId, expires_at AS expiresAt, auth_method AS authMethod
+      FROM user_lifecycle WHERE user_id = ?`).bind(userId),
+    db.prepare(`SELECT created_at FROM lifecycle_reauthentication
+      WHERE user_id = ? AND previous_session_id <> ? AND expires_at > ? AND created_at <= ?`)
+      .bind(userId, session.id, Date.now(), session.createdAt.getTime()),
+    db.prepare("SELECT provider_id AS method FROM account WHERE user_id = ?").bind(userId),
+    db.prepare(`SELECT memberships.id, memberships.choir_id AS choirId,
+      choirs.name, choirs.is_preview_entry AS isPreviewEntry, memberships.display_name AS displayName, memberships.status,
+      memberships.lifecycle_revision AS revision, memberships.removed_at AS removedAt,
+      choirs.owner_membership_id = memberships.id AS isOwner
+      FROM memberships JOIN choirs ON choirs.id = memberships.choir_id
+      WHERE choirs.purged_at IS NULL AND memberships.user_id = ?`).bind(userId),
+  ]);
   context.header("Cache-Control", "no-store");
-  return context.json({ userId: session.user.id, deletion, reauthenticated: Boolean(challenge), methods: methods.results.map((row) => row.method), memberships: drives.results });
+  return context.json({
+    userId,
+    deletion: deletion.results[0] ?? null,
+    reauthenticated: challenge.results.length > 0,
+    methods: (accounts.results as { method: string }[]).map(row => row.method),
+    memberships: memberships.results,
+  });
 });
 
 lifecycleRoutes.post("/user/lifecycle/reauthenticate", async (context) => {
