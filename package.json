@@ -55,7 +55,7 @@
     "@mdxeditor/editor": "^4.2.5",
     "@paddle/paddle-js": "1.6.6",
     "@same-page/player": "0.1.19-samepage.14",
-    "@tanstack/react-virtual": "^3.14.11",
+    "@tanstack/react-virtual": "^3.14.32",
     "better-auth": "1.7.10",
     "clipper2-ts": "2.0.1-18",
     "d3-polygon": "^3.0.1",
