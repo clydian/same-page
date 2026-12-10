@@ -3,74 +3,101 @@ import { isCompatibleMusicXmlPreparation } from '@same-page/player/preparation-f
 import { onNavigationReset, onDriveChange } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 const MAX_BYTES = 32 * 1024 * 1024, MAX_ITEMS = 4, TTL = 5 * 60_000;
-type Entry = { bytes: Uint8Array; prepared?: PreparedMusicXml; expires: number; choirId: string; metadataBytes: number; cacheIdentity: string };
+type Preparation = { bytes: Uint8Array; prepared?: PreparedMusicXml };
+type Entry = {
+  choirId: string;
+  leases: Set<object>;
+  cached?: { value: Preparation; cacheIdentity: string; sizeBytes: number };
+  idleUntil?: number;
+};
 const entries = new Map<string, Entry>();
-const holders = new Map<string, { tokens: Set<object>; choirId: string }>();
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 const keyFor = (source: PlaybackSource) => JSON.stringify([source.ownerKey, source.sessionId, source.choirId, source.score.id, source.attachment.id, source.attachment.revision]);
-// This is a conservative serialized-data budget, not a claim about the JS heap.
-const size = (entry: Entry) => entry.bytes.byteLength + (entry.prepared?.bytes.byteLength ?? 0) + entry.metadataBytes;
-function prune() {
-  for (const [key, entry] of entries) if (!holders.has(key) && entry.expires <= Date.now()) entries.delete(key);
-  const idle = [...entries].filter(([key]) => !holders.has(key));
-  let total = idle.reduce((sum, [, entry]) => sum + size(entry), 0);
-  while (idle.length > MAX_ITEMS || total > MAX_BYTES) {
-    const first = idle.shift();
-    if (!first) break;
-    total -= size(first[1]); entries.delete(first[0]);
+
+function maintainIdleCache() {
+  clearTimeout(expiryTimer);
+  const now = Date.now();
+  let count = 0, total = 0, nextExpiry = Infinity;
+  // Keep the newest unexpired prefix that fits both idle budgets.
+  for (const [key, { cached, idleUntil }] of [...entries].reverse()) {
+    if (!cached || idleUntil === undefined) continue;
+    if (idleUntil > now) {
+      count++;
+      total += cached.sizeBytes;
+      if (count <= MAX_ITEMS && total <= MAX_BYTES) {
+        nextExpiry = Math.min(nextExpiry, idleUntil);
+        continue;
+      }
+    }
+    entries.delete(key);
   }
+  expiryTimer = nextExpiry === Infinity ? undefined : setTimeout(maintainIdleCache, Math.max(1, nextExpiry - now));
 }
-function scheduleExpiry() {
-  clearTimeout(expiryTimer); expiryTimer = undefined;
-  const expiries = [...entries].filter(([key]) => !holders.has(key)).map(([, entry]) => entry.expires);
-  if (expiries.length) expiryTimer = setTimeout(() => { prune(); scheduleExpiry(); }, Math.max(1, Math.min(...expiries) - Date.now()));
+
+function markRecentlyUsed(key: string, entry: Entry) {
+  entries.delete(key);
+  entries.set(key, entry);
 }
-export function clearPlaybackPreparation(source: PlaybackSource) { const key = keyFor(source); entries.delete(key); holders.delete(key); scheduleExpiry(); }
+
+export function clearPlaybackPreparation(source: PlaybackSource) {
+  entries.delete(keyFor(source));
+  maintainIdleCache();
+}
 /** A lease keeps only immutable input alive; every opening still creates a new player. */
 export function acquirePlaybackPreparation(source: PlaybackSource) {
-  prune();
   const key = keyFor(source), token = {};
-  const holder = holders.get(key) ?? { tokens: new Set<object>(), choirId: source.choirId };
-  const leases = holder.tokens;
-  leases.add(token); holders.set(key, holder);
-  const entry = entries.get(key); if (entry) entry.expires = Infinity;
-  scheduleExpiry();
-  const current = () => holders.get(key)?.tokens.has(token) === true;
+  const previous = entries.get(key);
+  const expired = previous?.idleUntil !== undefined && previous.idleUntil <= Date.now();
+  const entry: Entry = previous && !expired ? previous : { leases: new Set<object>(), choirId: source.choirId };
+  entry.leases.add(token);
+  entry.idleUntil = undefined;
+  entries.set(key, entry);
+  maintainIdleCache();
+  const current = () => {
+    const entry = entries.get(key);
+    return entry?.leases.has(token) ? entry : undefined;
+  };
   return {
     read(cacheIdentity: string) {
-      if (!current()) return;
-      const entry = entries.get(key);
-      if (!entry) return;
-      entries.delete(key);
-      if (entry.cacheIdentity !== cacheIdentity) return;
-      entries.set(key, entry);
-      return entry;
+      const entry = current();
+      if (!entry?.cached) return;
+      if (entry.cached.cacheIdentity !== cacheIdentity) {
+        entry.cached = undefined;
+        return;
+      }
+      markRecentlyUsed(key, entry);
+      return entry.cached.value;
     },
     save(cacheIdentity: string, bytes: Uint8Array, prepared?: PreparedMusicXml) {
-      if (!current() || prepared && !isCompatibleMusicXmlPreparation(prepared)) return;
+      const entry = current();
+      if (!entry || prepared && !isCompatibleMusicXmlPreparation(prepared)) return;
       const scores = prepared && 'kind' in prepared ? prepared.scores : [];
       const metadata = prepared ? { ...prepared, bytes: undefined, ...(scores.length ? { scores: scores.map(score => ({ ...score, bytes: undefined })) } : {}) } : undefined;
       const metadataBytes = metadata ? new TextEncoder().encode(JSON.stringify(metadata)).byteLength + scores.reduce((sum, score) => sum + score.bytes.byteLength, 0) : 0;
-      entries.set(key, { bytes, prepared, expires: Infinity, choirId: source.choirId, metadataBytes, cacheIdentity });
+      // Count serialized bytes, including separately prepared Opus scores.
+      const sizeBytes = bytes.byteLength + (prepared?.bytes.byteLength ?? 0) + metadataBytes;
+      if (!entry.cached) markRecentlyUsed(key, entry);
+      entry.cached = { value: { bytes, prepared }, cacheIdentity, sizeBytes };
     },
     release() {
-      if (!current()) return;
-      leases.delete(token);
-      if (!leases.size) {
-        holders.delete(key);
-        const retained = entries.get(key); if (retained) retained.expires = Date.now() + TTL;
+      const entry = current();
+      if (!entry) return;
+      entry.leases.delete(token);
+      if (!entry.leases.size) {
+        if (entry.cached) entry.idleUntil = Date.now() + TTL;
+        else entries.delete(key);
       }
-      prune(); scheduleExpiry();
+      maintainIdleCache();
     },
   };
 }
-export function clearPlaybackPreparations() { entries.clear(); holders.clear(); clearTimeout(expiryTimer); expiryTimer = undefined; }
+export function clearPlaybackPreparations() {
+  entries.clear();
+  maintainIdleCache();
+}
 onNavigationReset(clearPlaybackPreparations);
 onDriveChange(impact => {
-  if (impact.dropAuthority) {
-    for (const [key, entry] of entries) if (entry.choirId === impact.driveId) { entries.delete(key); holders.delete(key); }
-    // Pending leases may not yet have produced an entry.
-    for (const [key, holder] of holders) if (holder.choirId === impact.driveId) holders.delete(key);
-  }
-  scheduleExpiry();
+  if (!impact.dropAuthority) return;
+  for (const [key, entry] of entries) if (entry.choirId === impact.driveId) entries.delete(key);
+  maintainIdleCache();
 });
