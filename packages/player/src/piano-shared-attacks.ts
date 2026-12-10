@@ -1,6 +1,6 @@
 import * as alphaTab from '@coderline/alphatab';
 
-type Note = [track: number, start: number, length: number, key: number, velocity: number, channel: number];
+type Note = Parameters<alphaTab.midi.AlphaSynthMidiFileHandler['addNote']>;
 interface Pair { on?: alphaTab.midi.NoteOnEvent; off?: alphaTab.midi.NoteOffEvent }
 const isAcousticPiano = (track: alphaTab.model.Track) =>
   !track.isPercussion && track.playbackInfo.program === 0 && track.playbackInfo.bank === 0 &&
