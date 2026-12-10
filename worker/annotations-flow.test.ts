@@ -299,6 +299,15 @@ describe("annotation layers and object synchronization", () => {
     expect((await update(rehearsal, { action: "delete", expectedRevision: 2 })).status).toBe(200);
     expect((await list()).some(layer => layer.id === rehearsal)).toBe(false);
     expect((await list(fixture.adminCookie)).some(layer => layer.id === rehearsal)).toBe(false);
+    const recovery = await callWorker(`${base}/layers?state=deleted`, { headers: { cookie: author.cookie } });
+    expect(await recovery.json()).toMatchObject({ layers: expect.arrayContaining([
+      expect.objectContaining({ id: rehearsal, deletedAt: expect.any(Number) }),
+    ]) });
+    const synced = await callWorker(`${base}/sync?cursor=0&layerIds=%5B%5D&state=deleted`, { headers: { cookie: author.cookie } });
+    expect(await synced.json()).toMatchObject({
+      layers: { layers: expect.arrayContaining([expect.objectContaining({ id: rehearsal })]) },
+      annotations: { objects: [expect.objectContaining({ id: second })] },
+    });
     expect(await (await push(actor, [operation(first, rehearsal, 1, "离线晚到"), operation(second, concert, 1, "另一层继续")])).json()).toMatchObject({ results: [{ status: "permission_denied" }, { status: "accepted" }] });
     expect((await update(rehearsal, { action: "restore", expectedRevision: 3 })).status).toBe(200);
     expect((await list()).find(layer => layer.id === rehearsal)).toMatchObject({ name: "排练记录二", sharing: false });
