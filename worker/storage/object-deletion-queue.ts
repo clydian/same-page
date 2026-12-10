@@ -11,12 +11,22 @@ export async function drainObjectDeletionQueue(db: D1Database, bucket: R2Bucket)
   const queued = await db.prepare(
     "SELECT id, object_key FROM score_object_deletions ORDER BY created_at LIMIT 100",
   ).all<{ id: string; object_key: string }>();
+  const deletionErrors: unknown[] = [];
   for (const item of queued.results) {
     const referenced = await db.prepare(`SELECT object_key FROM score_versions WHERE object_key = ?1
       UNION ALL SELECT object_key FROM score_attachment_files WHERE object_key = ?1
       UNION ALL SELECT object_key FROM sight_singing_score_snapshots WHERE object_key = ?1
       UNION ALL SELECT object_key FROM drive_materials WHERE object_key = ?1 LIMIT 1`).bind(item.object_key).first();
-    if (!referenced) await bucket.delete(item.object_key);
+    if (!referenced) {
+      try {
+        await bucket.delete(item.object_key);
+      } catch (error) {
+        deletionErrors.push(error);
+        continue;
+      }
+    }
     await db.prepare("DELETE FROM score_object_deletions WHERE id = ?").bind(item.id).run();
   }
+  // Keep failed rows for retry and report the incomplete run to the scheduler.
+  if (deletionErrors.length > 0) throw deletionErrors[0];
 }
