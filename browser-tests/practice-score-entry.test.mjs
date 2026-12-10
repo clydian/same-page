@@ -92,7 +92,34 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.screenshot({ path: `${output}/${engine}-library-playback.png` });
     await page.keyboard.press('Escape');
     await expect(rowMenu).toBeFocused();
-    await libraryPicker();
+
+    // A cold visit can show the cached PDF before the same session is confirmed.
+    const sessionRequest = url => url.pathname === '/api/auth/get-session';
+    const uploadButton = page.locator('.upload-fab');
+    const playScore = page.getByRole('menuitem', { name: '播放乐谱', exact: true });
+    for (const openPickerFirst of [false, true]) {
+      const { promise: confirmation, resolve: confirm } = Promise.withResolvers();
+      const holdSession = async route => { await confirmation; await route.continue(); };
+      await page.route(sessionRequest, holdSession);
+      try {
+        await page.reload({ waitUntil: 'commit' });
+        await expect(uploadButton).toBeDisabled();
+        await rowMenu.click();
+        if (openPickerFirst) await playScore.click();
+        const openControl = openPickerFirst ? popup : playScore;
+        await expect(openControl).toBeVisible();
+        const mounted = await openControl.elementHandle();
+        confirm();
+        await expect(uploadButton).toBeEnabled();
+        assert.equal(await mounted.evaluate(element => element.isConnected), true, 'session confirmation keeps the open control mounted');
+        if (!openPickerFirst) await playScore.click();
+        await expectSources();
+      } finally {
+        confirm();
+        await page.unroute(sessionRequest, holdSession);
+      }
+      if (!openPickerFirst) await page.keyboard.press('Escape');
+    }
     await popup.getByRole('button', { name: sources[1], exact: true }).click();
     await expect(page).toHaveURL(reader);
     await expect(page.getByRole('region', { name: '乐谱练习' }).getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
