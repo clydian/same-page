@@ -21,7 +21,9 @@ import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
+import { readAvailableOfflineSession } from "../auth/offline-session";
 import { IdentityNotice } from "../auth/local-entry";
+import { useLiveQuery } from "dexie-react-hooks";
 import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
@@ -89,10 +91,15 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const { session } = identity;
   // A remembered session scopes the mounted view; only authenticatedUserId grants authority.
   const [dialogSession, setDialogSession] = useState(session.data?.session?.id ?? null);
-  const presentationSessionId = resolvePresentationSessionId(identity, dialogSession);
   const userId = identity.localUserId ?? undefined;
+  const rememberedSession = useLiveQuery(() => userId ? readAvailableOfflineSession(userId).catch(() => null) : null, [userId]);
+  const presentationSessionId = resolvePresentationSessionId(identity, dialogSession ?? rememberedSession?.sessionId ?? null);
+  // Scope cached rows before exposing their controls on a cold visit.
+  const restoringPresentation = Boolean(userId && !presentationSessionId && rememberedSession === undefined &&
+    identity.onlineState !== "authenticated" && identity.onlineState !== "signed-out");
   const online = useNetworkStatus();
-  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId), !identity.restoring && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
+  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId),
+    !identity.restoring && !restoringPresentation && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
   const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
   const [materialSort, setMaterialSort] = useState(() => readMaterialsSort(cacheOwner, choirId));
@@ -331,6 +338,9 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
   const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
+  const playbackAvailability = access.retained ? "unavailable" : !online ? "offline"
+    : identity.onlineState === "checking" || (access.local && identity.onlineState === "authenticated" && !searchMessage) ? "checking"
+    : access.local ? "offline" : "online";
   const exportScore = exportSelection?.score;
   const closePlaybackPicker = () => {
     fileDialogFocus.current = playbackSelection?.trigger ?? null;
@@ -382,7 +392,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                   onOpen={scrollY => beforeScoreOpen(score, scrollY)}
                   disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
                   onAction={(key, trigger) => {
-                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: identity.authenticatedSessionId, trigger });
+                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
                     else if (key === "export") setExportSelection({ score, trigger });
                     else if (key === "attachment-add") selectAttachment({ score, action: "add" });
                     else openScoreAction(score, key as ScoreAction);
@@ -458,7 +468,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     {playbackScore && playbackSelection && <ScorePlaybackPicker
       key={`${playbackSelection.sessionId}:${playbackScore.id}`}
       source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
-      availability={access.retained ? "unavailable" : online && !access.local ? "online" : "offline"} canUpload={can("uploadFiles") && !access.retained}
+      availability={playbackAvailability} canUpload={can("uploadFiles") && !access.retained}
       onClose={closePlaybackPicker} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }}
       onPlay={playFromLibrary} />}</>
   );
