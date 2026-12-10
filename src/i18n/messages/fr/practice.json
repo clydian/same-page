@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "Piano",
+    "layout": "Disposition du clavier",
+    "single": "Simple",
+    "double": "Double",
+    "duet": "Duo",
+    "rotate": "Tournez votre appareil pour jouer.",
+    "sound": "Son",
+    "lowerKey": "Déplacer d’une touche blanche vers la gauche",
+    "higherKey": "Déplacer d’une touche blanche vers la droite",
+    "upperRange": "Étendue du haut",
+    "lowerRange": "Étendue du bas",
+    "sounds": {
+      "grandPiano": "Piano à queue",
+      "electricPiano": "Piano électrique",
+      "harpsichord": "Clavecin",
+      "celesta": "Célesta",
+      "musicBox": "Boîte à musique",
+      "organ": "Orgue à tuyaux",
+      "harp": "Harpe"
+    },
+    "range": "Étendue jouable",
+    "lowerOctave": "Descendre d’une octave",
+    "higherOctave": "Monter d’une octave",
+    "keys": "Touches {first}–{last}",
+    "upperKeys": "Touches du haut {first}–{last}",
+    "lowerKeys": "Touches du bas {first}–{last}",
+    "loading": "Chargement du son du piano…",
+    "audioError": "Le son du piano est indisponible. Appuyez de nouveau sur une touche."
+  },
   "standaloneMetronome": {
     "playback": "Lecture du métronome",
     "start": "Démarrer",

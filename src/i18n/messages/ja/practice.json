@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "ピアノ",
+    "layout": "鍵盤の配置",
+    "single": "1段",
+    "double": "2段",
+    "duet": "対面",
+    "rotate": "端末を横向きにして演奏してください。",
+    "sound": "音色",
+    "lowerKey": "左へ白鍵1つ分移動",
+    "higherKey": "右へ白鍵1つ分移動",
+    "upperRange": "上段の音域",
+    "lowerRange": "下段の音域",
+    "sounds": {
+      "grandPiano": "グランドピアノ",
+      "electricPiano": "エレクトリックピアノ",
+      "harpsichord": "チェンバロ",
+      "celesta": "チェレスタ",
+      "musicBox": "オルゴール",
+      "organ": "パイプオルガン",
+      "harp": "ハープ"
+    },
+    "range": "演奏できる音域",
+    "lowerOctave": "1オクターブ下げる",
+    "higherOctave": "1オクターブ上げる",
+    "keys": "鍵盤 {first}–{last}",
+    "upperKeys": "上段の鍵盤 {first}–{last}",
+    "lowerKeys": "下段の鍵盤 {first}–{last}",
+    "loading": "ピアノ音色を読み込み中…",
+    "audioError": "ピアノを再生できません。もう一度鍵盤を押してください。"
+  },
   "standaloneMetronome": {
     "playback": "メトロノーム再生",
     "start": "開始",

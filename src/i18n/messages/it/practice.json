@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "Pianoforte",
+    "layout": "Disposizione della tastiera",
+    "single": "Singola",
+    "double": "Doppia",
+    "duet": "Duetto",
+    "rotate": "Ruota il dispositivo per suonare.",
+    "sound": "Suono",
+    "lowerKey": "Sposta a sinistra di un tasto bianco",
+    "higherKey": "Sposta a destra di un tasto bianco",
+    "upperRange": "Estensione superiore",
+    "lowerRange": "Estensione inferiore",
+    "sounds": {
+      "grandPiano": "Pianoforte a coda",
+      "electricPiano": "Piano elettrico",
+      "harpsichord": "Clavicembalo",
+      "celesta": "Celesta",
+      "musicBox": "Carillon",
+      "organ": "Organo a canne",
+      "harp": "Arpa"
+    },
+    "range": "Estensione suonabile",
+    "lowerOctave": "Scendi di un’ottava",
+    "higherOctave": "Sali di un’ottava",
+    "keys": "Tasti {first}–{last}",
+    "upperKeys": "Tasti superiori {first}–{last}",
+    "lowerKeys": "Tasti inferiori {first}–{last}",
+    "loading": "Caricamento del suono del pianoforte…",
+    "audioError": "Impossibile riprodurre il pianoforte. Premi un tasto per riprovare."
+  },
   "standaloneMetronome": {
     "playback": "Riproduzione del metronomo",
     "start": "Avvia",

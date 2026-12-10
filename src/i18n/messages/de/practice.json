@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "Klavier",
+    "layout": "Tastaturanordnung",
+    "single": "Einreihig",
+    "double": "Zweireihig",
+    "duet": "Duett",
+    "rotate": "Drehe dein Gerät zum Spielen ins Querformat.",
+    "sound": "Klang",
+    "lowerKey": "Eine weiße Taste nach links",
+    "higherKey": "Eine weiße Taste nach rechts",
+    "upperRange": "Oberer Tonumfang",
+    "lowerRange": "Unterer Tonumfang",
+    "sounds": {
+      "grandPiano": "Flügel",
+      "electricPiano": "E-Piano",
+      "harpsichord": "Cembalo",
+      "celesta": "Celesta",
+      "musicBox": "Spieldose",
+      "organ": "Pfeifenorgel",
+      "harp": "Harfe"
+    },
+    "range": "Spielbarer Tonumfang",
+    "lowerOctave": "Eine Oktave tiefer",
+    "higherOctave": "Eine Oktave höher",
+    "keys": "Tasten {first}–{last}",
+    "upperKeys": "Obere Tasten {first}–{last}",
+    "lowerKeys": "Untere Tasten {first}–{last}",
+    "loading": "Klavierklang wird geladen…",
+    "audioError": "Der Klavierklang konnte nicht abgespielt werden. Drücke erneut eine Taste."
+  },
   "standaloneMetronome": {
     "playback": "Metronomwiedergabe",
     "start": "Starten",

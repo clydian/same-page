@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "Piano",
+    "layout": "Disposição do teclado",
+    "single": "Uma fileira",
+    "double": "Duas fileiras",
+    "duet": "Dueto",
+    "rotate": "Gire o dispositivo para tocar.",
+    "sound": "Som",
+    "lowerKey": "Mover uma tecla branca para a esquerda",
+    "higherKey": "Mover uma tecla branca para a direita",
+    "upperRange": "Extensão superior",
+    "lowerRange": "Extensão inferior",
+    "sounds": {
+      "grandPiano": "Piano de cauda",
+      "electricPiano": "Piano elétrico",
+      "harpsichord": "Cravo",
+      "celesta": "Celesta",
+      "musicBox": "Caixa de música",
+      "organ": "Órgão de tubos",
+      "harp": "Harpa"
+    },
+    "range": "Extensão tocável",
+    "lowerOctave": "Descer uma oitava",
+    "higherOctave": "Subir uma oitava",
+    "keys": "Teclas {first}–{last}",
+    "upperKeys": "Teclas de cima {first}–{last}",
+    "lowerKeys": "Teclas de baixo {first}–{last}",
+    "loading": "Carregando o som do piano…",
+    "audioError": "Não foi possível tocar o piano. Pressione uma tecla para tentar novamente."
+  },
   "standaloneMetronome": {
     "playback": "Reprodução do metrônomo",
     "start": "Iniciar",

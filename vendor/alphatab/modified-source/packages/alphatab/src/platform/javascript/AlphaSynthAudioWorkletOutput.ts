@@ -1,4 +1,5 @@
 import { Environment } from '@coderline/alphatab/Environment';
+import { ByteBuffer } from '@coderline/alphatab/io/ByteBuffer';
 import { Logger } from '@coderline/alphatab/Logger';
 import type { Settings } from '@coderline/alphatab/Settings';
 import { AlphaSynthWebAudioOutputBase } from '@coderline/alphatab/platform/javascript/AlphaSynthWebAudioOutputBase';
@@ -9,6 +10,8 @@ import type {
 } from '@coderline/alphatab/platform/worker/AlphaTabWorkerProtocol';
 import { SynthConstants } from '@coderline/alphatab/synth/SynthConstants';
 import { CircularSampleBuffer } from '@coderline/alphatab/synth/ds/CircularSampleBuffer';
+import { Hydra } from '@coderline/alphatab/synth/soundfont/Hydra';
+import { TinySoundFont } from '@coderline/alphatab/synth/synthesis/TinySoundFont';
 
 /**
  * @target web
@@ -20,8 +23,8 @@ type AudioWorkletProcessorMessagePort<T> = Omit<IAlphaTabWorker<T>, 'terminate'>
  * @target web
  * @internal
  */
-interface AudioWorkletProcessor {
-    readonly port: AudioWorkletProcessorMessagePort<IAlphaSynthWorkerMessage>;
+interface AudioWorkletProcessor<T> {
+    readonly port: AudioWorkletProcessorMessagePort<T>;
     process(inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean;
 }
 
@@ -30,8 +33,7 @@ interface AudioWorkletProcessor {
  * @internal
  */
 declare let AudioWorkletProcessor: {
-    prototype: AudioWorkletProcessor;
-    new (options?: AudioWorkletNodeOptions): AudioWorkletProcessor;
+    new <T = IAlphaSynthWorkerMessage>(options?: AudioWorkletNodeOptions): AudioWorkletProcessor<T>;
 };
 
 /**
@@ -55,6 +57,12 @@ declare let registerProcessor: any;
  * @internal
  */
 declare let sampleRate: number;
+
+/** @target web @internal */
+declare let currentFrame: number;
+
+type LivePianoMessage = { type: 'on' | 'off'; key: number } | { type: 'silence' } | { type: 'program'; program: number };
+const livePianoProcessor = 'alphatab-live-piano';
 
 /**
  * This class implements a HTML5 Web Audio API based audio output device
@@ -188,6 +196,96 @@ export class AlphaSynthWebWorklet {
                 }
             }
         );
+        registerProcessor(
+            livePianoProcessor,
+            class extends AudioWorkletProcessor<LivePianoMessage> {
+                private readonly _synth = new TinySoundFont(sampleRate);
+                private readonly _earliestRelease = new Map<number, number>();
+                private readonly _pendingReleases = new Set<number>();
+                private readonly _samples = new Float32Array(SynthConstants.MicroBufferSize * SynthConstants.AudioChannels);
+
+                constructor(options: AudioWorkletNodeOptions) {
+                    super(options);
+                    const soundFont = new Hydra();
+                    soundFont.load(ByteBuffer.fromBuffer(options.processorOptions.soundFont));
+                    const programs = new Set<number>([0, ...options.processorOptions.programs]);
+                    this._synth.loadPresets(soundFont, programs, new Set(), false);
+                    for (const program of programs) {
+                        if (!this._synth.channelSetPresetNumber(0, program)) {
+                            throw new Error(`SoundFont has no General MIDI program ${program}`);
+                        }
+                    }
+                    this._synth.channelSetPresetNumber(0, 0);
+                    this._synth.masterVolume = 0.65;
+                    this.port.addEventListener('message', (event: MessageEvent<LivePianoMessage>) => {
+                        const message = event.data;
+                        switch (message.type) {
+                            case 'on':
+                                this._pendingReleases.delete(message.key);
+                                if (this._earliestRelease.has(message.key)) this._synth.channelNoteOff(0, message.key);
+                                this._synth.channelNoteOn(0, message.key, 0.76);
+                                // A tap delivered in one batch still renders an audible attack before damping.
+                                this._earliestRelease.set(message.key, currentFrame + sampleRate * 0.018);
+                                break;
+                            case 'off':
+                                this._pendingReleases.add(message.key);
+                                break;
+                            case 'silence':
+                                this._pendingReleases.clear();
+                                this._earliestRelease.clear();
+                                this._synth.noteOffAll(true);
+                                break;
+                            case 'program':
+                                if (programs.has(message.program)) this._synth.channelSetPresetNumber(0, message.program);
+                                break;
+                        }
+                    });
+                    this.port.start();
+                }
+
+                public override process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+                    const [left, right] = outputs[0] ?? [];
+                    if (!left || !right) return true;
+                    const block = SynthConstants.MicroBufferSize;
+                    for (let offset = 0; offset < left.length; offset += block) {
+                        for (const key of this._pendingReleases) {
+                            if ((this._earliestRelease.get(key) ?? 0) > currentFrame + offset) continue;
+                            this._synth.channelNoteOff(0, key);
+                            this._pendingReleases.delete(key);
+                            this._earliestRelease.delete(key);
+                        }
+                        if (this._synth.activeVoiceCount === 0) break;
+                        const frames = Math.min(block, left.length - offset);
+                        this._samples.fill(0);
+                        this._synth.synthesize(this._samples, 0, frames);
+                        for (let i = 0; i < frames; i++) {
+                            left[offset + i] = this._samples[2 * i];
+                            right[offset + i] = this._samples[2 * i + 1];
+                        }
+                    }
+                    return true;
+                }
+            }
+        );
+    }
+
+    public static async createLivePiano(context: AudioContext, settings: Settings, soundFont: Uint8Array,
+        signal: AbortSignal, onError: () => void, programs: readonly number[]) {
+        await BrowserUiFacade.createAlphaSynthAudioWorklet(context, settings);
+        signal.throwIfAborted();
+        const node = new AudioWorkletNode(context, livePianoProcessor, {
+            numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { soundFont, programs }
+        });
+        const post = (message: LivePianoMessage) => node.port.postMessage(message);
+        node.addEventListener('processorerror', onError, { signal });
+        node.connect(context.destination);
+        return {
+            noteOn: (key: number) => post({ type: 'on', key }),
+            noteOff: (key: number) => post({ type: 'off', key }),
+            silence: () => post({ type: 'silence' }),
+            setProgram: (program: number) => post({ type: 'program', program }),
+            close: () => { node.disconnect(); node.port.close(); }
+        };
     }
 }
 

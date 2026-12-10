@@ -1,4 +1,34 @@
 {
+  "piano": {
+    "title": "Piano",
+    "layout": "Keyboard layout",
+    "single": "Single",
+    "double": "Double",
+    "duet": "Duet",
+    "rotate": "Rotate your device to play.",
+    "sound": "Sound",
+    "lowerKey": "Move left one white key",
+    "higherKey": "Move right one white key",
+    "upperRange": "Upper range",
+    "lowerRange": "Lower range",
+    "sounds": {
+      "grandPiano": "Grand piano",
+      "electricPiano": "Electric piano",
+      "harpsichord": "Harpsichord",
+      "celesta": "Celesta",
+      "musicBox": "Music box",
+      "organ": "Pipe organ",
+      "harp": "Harp"
+    },
+    "range": "Playable range",
+    "lowerOctave": "Down one octave",
+    "higherOctave": "Up one octave",
+    "keys": "Keys {first}–{last}",
+    "upperKeys": "Upper keys {first}–{last}",
+    "lowerKeys": "Lower keys {first}–{last}",
+    "loading": "Loading piano sound…",
+    "audioError": "Piano playback failed. Press a key to try again."
+  },
   "standaloneMetronome": {
     "playback": "Metronome playback",
     "start": "Start",
