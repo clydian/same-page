@@ -121,7 +121,7 @@ export function PracticePlayerShell(props: Props) {
         : props.message && <div className="practice-notice" role="status"><span>{props.message}</span>{props.failed && <Button onPress={props.retry}>{t("retry")}</Button>}</div>}
       {props.hint}
       <section className="practice-bar" aria-label={isXml ? t("scorePractice") : t("audioPlayback")} data-no-native-selection data-testid="musicxml-player">
-        <div id="practice-expanded-controls" className="practice-expanded-controls" hidden={controlsCollapsed}><PlaybackTimeline timeline={props.timeline} /></div>
+        <div id="practice-expanded-controls" className="practice-expanded-controls" hidden={controlsCollapsed}><PlaybackTimeline timeline={props.timeline} isXml={isXml} /></div>
 
         <div id="practice-bar-meta" className="practice-bar-meta" hidden={controlsCollapsed}>
           <Button ref={positionTrigger} className="practice-position" aria-label={isXml ? t("findMeasure") : t("findTime")} aria-expanded={panel === 'position'} isDisabled={props.timeline.disabled} onPress={() => setPanel(panel === 'position' ? null : 'position')} aria-description={props.timeline.label(props.timeline.value)}>{props.position}</Button>

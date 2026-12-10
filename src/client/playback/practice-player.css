@@ -84,15 +84,16 @@
 .reader-playback-error { display: flex; align-items: center; gap: 8px; padding-inline: 12px; border-radius: 10px; background: var(--ui-surface, #fcfdfb); color: var(--ui-ink, #31463a); font-size: 12px; }
 .reader-playback-error button { min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; }
 
-/* The transport stays in one row; the scrubber marks the dock's top edge. */
+/* The scrubber marks the dock's top edge. The track owns pointer gestures,
+   and the native range provides the keyboard and assistive actions. */
 .practice-dock { gap: 0; }
-.practice-timeline { appearance: none; display: block; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+.practice-timeline { appearance: none; display: block; width: 100%; height: 100%; margin: 0; background: transparent; pointer-events: none; }
 .practice-timeline::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right,var(--ui-accent-fill, #365747) var(--practice-progress),var(--ui-soft, #dce4de) var(--practice-progress)); }
 .practice-timeline::-moz-range-track { height: 3px; border-radius: 3px; background: linear-gradient(to right,var(--ui-accent-fill, #365747) var(--practice-progress),var(--ui-soft, #dce4de) var(--practice-progress)); }
-.practice-timeline::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 15px; height: 15px; margin-top: -6px; border: 3px solid var(--ui-line, #fcfdfb); border-radius: 50%; background: var(--ui-accent-fill, #365747); box-shadow: 0 0 0 1px #36574733,0 1px 3px #17352b22; }
-.practice-timeline::-moz-range-thumb { box-sizing: border-box; width: 15px; height: 15px; border: 3px solid var(--ui-line, #fcfdfb); border-radius: 50%; background: var(--ui-accent-fill, #365747); box-shadow: 0 0 0 1px #36574733,0 1px 3px #17352b22; }
+.practice-timeline::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: var(--practice-thumb-size); height: var(--practice-thumb-size); margin-top: -6px; border: 3px solid var(--ui-line, #fcfdfb); border-radius: 50%; background: var(--ui-accent-fill, #365747); box-shadow: 0 0 0 1px #36574733,0 1px 3px #17352b22; }
+.practice-timeline::-moz-range-thumb { box-sizing: border-box; width: var(--practice-thumb-size); height: var(--practice-thumb-size); border: 3px solid var(--ui-line, #fcfdfb); border-radius: 50%; background: var(--ui-accent-fill, #365747); box-shadow: 0 0 0 1px #36574733,0 1px 3px #17352b22; }
 .practice-timeline:focus-visible { outline: 2px solid var(--ui-accent, #769787); outline-offset: -2px; border-radius: 6px; }
-.practice-timeline:disabled { cursor: default; opacity: .45; }
+.practice-timeline:disabled { opacity: .45; }
 .practice-volumes h3 { margin: 0; font-size: 14px; }
 .practice-part > span { display: flex; justify-content: space-between; gap: 8px; }
 .practice-part output { font-variant-numeric: tabular-nums; }
@@ -149,8 +150,25 @@
 .practice-bar-actions { display: flex; align-items: center; justify-self: end; }
 .practice-skip { position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .practice-skip > span { position: absolute; top: 8px; left: 0; width: 100%; font-size: 10px; line-height: 12px; font-weight: 600; }
-.practice-timeline-track { position: absolute; z-index: 1; top: -14px; left: 0; width: 100%; height: 28px; }
-.practice-timeline-preview { position: absolute; bottom: 36px; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 6px 10px; border-radius: 8px; background: var(--ui-accent-fill, #31463a); color: var(--ui-on-accent, #fff); box-shadow: 0 2px 12px #17352b22; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.practice-timeline-track { position: absolute; z-index: 1; top: -14px; left: 0; width: 100%; height: 28px; cursor: pointer; touch-action: none; }
+.practice-timeline-track[data-disabled] { pointer-events: none; }
+/* Keep the floating score and PDF controls above the scrub target. */
+.practice-notation:has(.practice-reading-actions > button) ~ .practice-dock,
+.practice-dock:is([data-view=pdf], [data-view=compare]) {
+  --practice-scrub-hit-top: calc(50% - 8px);
+}
+/* Extend the score scrub target outside the displayed track, up to the buttons. */
+.practice-dock:not([data-audio]) .practice-timeline-track { pointer-events: none; }
+.practice-dock:not([data-audio]) .practice-timeline-track:not([data-disabled])::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: var(--practice-scrub-hit-top, calc(50% + var(--practice-bar-top-padding) - 44px));
+  bottom: calc(50% - var(--practice-bar-top-padding));
+  pointer-events: auto;
+}
+.practice-timeline-track, .practice-timeline-track .practice-timeline { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.practice-timeline-preview { position: absolute; bottom: calc(100% + 8px); transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 6px 10px; border-radius: 8px; background: var(--ui-accent-fill, #31463a); color: var(--ui-on-accent, #fff); box-shadow: 0 2px 12px #17352b22; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .reader-shell[data-practicing] .reader-page-indicator { top: 8px; }
 @media (max-width: 380px) {
   .practice-header { gap: 0; padding-inline: max(4px,var(--safe-left)) max(4px,var(--safe-right)); }
@@ -201,7 +219,7 @@
 .practice-view-option { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 44px; padding: 0 12px; border-radius: 9px; font-size: 13px; outline: none; cursor: pointer; }
 .practice-view-option[data-focused], .practice-view-option[data-hovered] { background: var(--ui-soft, #eaf0e8); }
 .practice-view-option[data-selected] { color: var(--ui-accent, #28533e); font-weight: 600; }
-.practice-bar { position: relative; box-sizing: border-box; width: 100%; color: var(--ui-ink, #31463a); background: var(--ui-surface, #fcfdfb); border-top: 1px solid var(--ui-line, #dce4de); pointer-events: auto; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 0; min-height: 64px; padding: 12px 8px 4px; }
+.practice-bar { --practice-bar-top-padding: 12px; position: relative; box-sizing: border-box; width: 100%; color: var(--ui-ink, #31463a); background: var(--ui-surface, #fcfdfb); border-top: 1px solid var(--ui-line, #dce4de); pointer-events: auto; display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 0; min-height: 64px; padding: var(--practice-bar-top-padding) 8px 4px; }
 .practice-transport { justify-content: center; gap: 0; }
 .practice-transport .practice-play { flex-basis: 48px; width: 48px; height: 48px; }
 .practice-bar-meta { display: flex; align-items: center; min-width: 0; grid-area: 2 / 1; }
@@ -266,7 +284,7 @@
 .reader-shell[data-practicing] .reader-page-indicator, .practice-comparison-pdf .reader-page-indicator { top: auto; bottom: 8px; left: max(8px,var(--safe-left)); right: auto; }
 .practice-focus-notice { position: fixed; z-index: 95; display: flex; align-items: center; gap: 4px; top: calc(var(--safe-top) + var(--practice-tools-clearance,64px) + 8px); left: max(12px,var(--safe-left)); max-width: min(320px,calc(100vw - 32px)); padding: 10px 14px; border-radius: 12px; background: #31463af5; color: white; font-size: 12px; line-height: 1.5; pointer-events: auto; }
 .practice-focus-notice .practice-icon { color: white; }
-@media (max-height: 500px) { .practice-bar { min-height: 56px; padding-block: 8px 0; } }
+@media (max-height: 500px) { .practice-bar { --practice-bar-top-padding: 8px; min-height: 56px; padding-block: var(--practice-bar-top-padding) 0; } }
 @media (max-width: 480px) {
   .practice-header[data-floating] .practice-view-trigger { min-width: 44px; padding-inline: 4px; gap: 2px; font-size: 11px; }
   .practice-header[data-floating] .practice-view-label, .practice-fullscreen > span { display: none; }

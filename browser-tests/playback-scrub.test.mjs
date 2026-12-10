@@ -25,6 +25,14 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(page.locator('.at-surface svg')).not.toHaveCount(0);
  const output='artifacts/verification/xml-scrub';await mkdir(output,{recursive:true});
  const box=await slider.boundingBox(),y=box.y+box.height/2,x=box.x+10,target=box.x+box.width*.8;
+ assert.equal(box.height,28,'the native slider keeps its original height');
+ const coveredButtons=await bar.getByRole('button').evaluateAll(buttons=>buttons.filter(button=>{
+  const rect=button.getBoundingClientRect();
+  return document.elementFromPoint(rect.left+rect.width/2,rect.top+1)?.closest('button')!==button;
+ }).map(button=>button.getAttribute('aria-label')));
+ assert.deepEqual(coveredButtons,[],'the invisible scrub target leaves the top of the buttons clickable');
+ const track=bar.locator('.practice-timeline-track');
+ const preview=bar.locator('.practice-timeline-preview');
  const start=()=>page.mouse.move(x,y).then(()=>page.mouse.down());
  await start();await page.mouse.move(target,y,{steps:12});
  await expect(page.locator('.practice-measure-preview')).toHaveCount(1);
@@ -32,21 +40,72 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  const marker = await page.locator('.practice-measure-preview').boundingBox(), region = await viewport.boundingBox();
  assert.ok(marker.y >= region.y && marker.y + marker.height <= region.y + region.height, 'target measure is visible inside the score viewport');
  await page.screenshot({ path: `${output}/after-${engine}-preview.png` });
- await page.mouse.move(target,y-100,{steps:8});await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'已取消跳转，播放位置未改变'})).toBeVisible();await expect(page.locator('.practice-measure-preview')).toHaveCount(0);
+ await page.mouse.move(target,y-95,{steps:6});await expect(preview).toBeVisible();
+ await page.mouse.move(target,y-130,{steps:8});await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'已取消跳转，播放位置未改变'})).toBeVisible();await expect(page.locator('.practice-measure-preview')).toHaveCount(0);
  await expect(page.locator('.feedback-toast')).toHaveCSS('opacity','1');await page.screenshot({path:`${output}/after-${engine}-cancel.png`});
  await page.mouse.move(target,y,{steps:8});await page.mouse.up();await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(slider).toHaveValue('0');await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(0);
  assert.deepEqual(await page.evaluate(()=>window.__seeks),[],'cancel sends no seek');await page.getByRole('button',{name:'关闭跳转提示',exact:true}).click();await expect(page.getByText('已取消跳转，播放位置未改变',{exact:true})).toHaveCount(0);
  // Mouse release, keyboard cancellation, and fresh gesture after abort.
  await start();await page.mouse.move(target,y,{steps:8});const value=await slider.inputValue();await page.mouse.up();await expect(slider).toHaveValue(value);assert.equal((await page.evaluate(()=>window.__seeks)).length,1);
- for(const abort of [()=>page.keyboard.press('Escape'),()=>page.evaluate(()=>window.dispatchEvent(new Event('blur'))),()=>slider.dispatchEvent('pointercancel')]){
+ await track.evaluate(element => {
+  element.addEventListener('gotpointercapture', event => { element.dataset.capturedPointer = String(event.pointerId); });
+ });
+ for(const abort of [
+  ()=>page.keyboard.press('Escape'),
+  ()=>page.evaluate(()=>window.dispatchEvent(new Event('blur'))),
+  ()=>track.evaluate(element => element.releasePointerCapture(Number(element.dataset.capturedPointer))),
+ ]){
   await start();await page.mouse.move(target-30,y,{steps:6});await abort();await page.mouse.move(target-50,y,{steps:6});await page.mouse.up();await expect(slider).toHaveValue(value);
  }
- // Real Chromium touch input uses browser hit testing and native range behavior.
  if(engine==='chromium'){
-  const cdp=await context.newCDPSession(page);const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
-  await touch('touchStart',x,y);await touch('touchMove',target-70,y);await expect(slider).not.toHaveValue(value);await expect(page.locator('.practice-measure-preview')).toHaveCount(1);await touch('touchMove',target-70,y-100);await touch('touchMove',target-70,y);await touch('touchEnd');await expect(slider).toHaveValue(value);
-  await touch('touchStart',x,y);await touch('touchMove',target-40,y);const next=await slider.inputValue();assert.notEqual(next,value);await touch('touchEnd');await expect(slider).toHaveValue(next);
+  // Use the browser's touch input pipeline and hit testing above and below the visible track.
+  const cdp=await context.newCDPSession(page);
+  const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x===undefined?[]:[{x,y}]});
+  await touch('touchStart',x,y-18);
+  await touch('touchMove',target-70,y-95);
+  await expect(slider).not.toHaveValue(value);
+  await expect(page.locator('.practice-measure-preview')).toHaveCount(1);
+  await touch('touchMove',target-70,y-130);
+  await touch('touchMove',target-70,y);
+  await touch('touchEnd');
+  await expect(slider).toHaveValue(value);
+  assert.equal((await page.evaluate(()=>window.__seeks)).length,1);
+
+  const play=bar.getByRole('button',{name:'播放',exact:true});
+  const playBox=await play.boundingBox(), playX=playBox.x+playBox.width/2;
+  await touch('touchStart',x,y+8);
+  await touch('touchMove',playX,y+24);
+  await touch('touchMove',playX,playBox.y+playBox.height-1);
+  const next=await slider.inputValue();
+  assert.notEqual(next,value);
+  await expect(preview).toBeVisible();
+  assert.equal(await page.evaluate(()=>window.getSelection().toString()),'');
+  await touch('touchEnd');
+  await expect(slider).toHaveValue(next);
+  await expect(preview).toHaveCount(0);
+  await expect(play).toBeVisible();
+  assert.equal((await page.evaluate(()=>window.__seeks)).length,2);
+
+  await touch('touchStart',x,y-18);
+  await touch('touchMove',target,y);
+  await touch('touchCancel');
+  await expect(slider).toHaveValue(next);
+  await expect(preview).toHaveCount(0);
+  assert.equal((await page.evaluate(()=>window.__seeks)).length,2);
+
+  const scrollStart=await viewport.evaluate(element=>element.scrollTop);
+  await touch('touchStart',330,y-35);
+  for(let i=1;i<=6;i++) await touch('touchMove',330,y-35-i*20);
+  await touch('touchEnd');
+  await expect.poll(()=>viewport.evaluate(element=>element.scrollTop)).toBeGreaterThan(scrollStart);
+  await expect(preview).toHaveCount(0);
  }
+ // Touch tap and native keyboard seek still work after an interrupted drag.
+ await page.touchscreen.tap(Math.round(box.x+box.width*.25),Math.round(y));
+ await expect(slider).toHaveValue('11');
+ await expect(preview).toHaveCount(0);
+ await slider.press('ArrowRight');
+ await expect(slider).toHaveValue('12');
  // Manual browsing followed by a valid score tap must restore following immediately.
  const wheelStart=await viewport.evaluate(e=>e.scrollTop);await viewport.hover();await page.mouse.wheel(0,-300);await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(Math.max(0,wheelStart-300));await expect(page.getByRole('button',{name:'恢复自动跟随'})).toBeVisible();
  await viewport.dispatchEvent('wheel',{deltaY:-60,ctrlKey:true,clientX:100,clientY:200});await expect(page.getByRole('button',{name:'恢复查看比例',exact:true})).toBeVisible();const browseLeft=await viewport.evaluate(e=>e.scrollLeft),browseTop=await viewport.evaluate(e=>e.scrollTop);await start();await page.mouse.move(target-30,y,{steps:6});const previewBox=await page.locator('.practice-measure-preview').boundingBox(),viewBox=await viewport.boundingBox();assert.ok(previewBox.y>=viewBox.y && previewBox.y+previewBox.height<=viewBox.y+viewBox.height,'magnified preview target is vertically visible');await page.keyboard.press('Escape');await page.mouse.up();await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(browseTop);await expect.poll(()=>viewport.evaluate(e=>e.scrollLeft)).toBe(browseLeft);await expect(page.getByRole('button',{name:'恢复查看比例',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'恢复自动跟随'})).toBeVisible();
@@ -54,7 +113,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  const rect=await note.evaluateAll(elements=>{const region=document.querySelector('.practice-notation-scroll').getBoundingClientRect();return elements.map(e=>e.getBoundingClientRect().toJSON()).find(r=>r.y>region.y+20&&r.bottom<region.bottom-20);});assert.ok(rect);
  await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);await expect(page.getByRole('button',{name:'恢复自动跟随'})).toHaveCount(0);await expect(page.getByRole('button',{name:'恢复查看比例',exact:true})).toHaveCount(0);
  await bar.getByRole('button',{name:'播放',exact:true}).click();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
- await start();await page.mouse.move(target,y,{steps:6});await page.mouse.move(target,y-100,{steps:6});await page.mouse.up();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
+ await start();await page.mouse.move(target,y,{steps:6});await page.mouse.move(target,y-130,{steps:6});await page.mouse.up();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await start();await page.mouse.move(target-50,y,{steps:6});const playingTarget=await slider.inputValue();await page.mouse.up();await expect(slider).toHaveValue(playingTarget);await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await bar.getByRole('button',{name:'暂停',exact:true}).click();
  await selectPracticeView(page,'原始 PDF');
