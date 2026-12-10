@@ -152,14 +152,19 @@
 .practice-skip > span { position: absolute; top: 8px; left: 0; width: 100%; font-size: 10px; line-height: 12px; font-weight: 600; }
 .practice-timeline-track { position: absolute; z-index: 1; top: -14px; left: 0; width: 100%; height: 28px; cursor: pointer; touch-action: none; }
 .practice-timeline-track[data-disabled] { pointer-events: none; }
+/* Keep the floating score and PDF controls above the scrub target. */
+.practice-notation:has(.practice-reading-actions > button) ~ .practice-dock,
+.practice-dock:is([data-view=pdf], [data-view=compare]) {
+  --practice-scrub-hit-top: calc(50% - 8px);
+}
 /* Extend the score scrub target outside the displayed track, up to the buttons. */
 .practice-dock:not([data-audio]) .practice-timeline-track { pointer-events: none; }
 .practice-dock:not([data-audio]) .practice-timeline-track:not([data-disabled])::before {
   content: "";
   position: absolute;
   inset-inline: 0;
+  top: var(--practice-scrub-hit-top, calc(50% + var(--practice-bar-top-padding) - 44px));
   bottom: calc(50% - var(--practice-bar-top-padding));
-  height: 44px;
   pointer-events: auto;
 }
 .practice-timeline-track, .practice-timeline-track .practice-timeline { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
