@@ -71,6 +71,18 @@ it('updates the running channel when an already permitted build is identical in 
  expect(useReleaseChannel()).toMatchObject({target:confirmed,runningChannel:'stable',error:''});
 });
 
+it('leaves an already confirmed display receipt intact during boot readback', async () => {
+  await writeReleaseReceipt(origin, { confirmed: beta, permitted: beta });
+  const cache = await caches.open('receipt');
+  const put = vi.fn().mockRejectedValue(new Error('unexpected receipt replacement'));
+  vi.stubGlobal('caches', { open: async () => ({ ...cache, put }) });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(beta)));
+
+  await expect(refreshReleaseChannel()).resolves.toEqual(beta);
+  expect(put).not.toHaveBeenCalled();
+  expect(await readReleaseReceipt(origin)).toEqual({ confirmed: beta, permitted: beta });
+});
+
 it('does not grant a first display permission or relabel another running build during reconciliation',async()=>{
  for(const receipt of [{},{permitted:stable},{permitted:beta}]){
   await writeReleaseReceipt(origin,receipt);

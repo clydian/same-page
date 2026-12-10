@@ -2,7 +2,7 @@ import { getMessages, getCurrentLocale } from "../../i18n";
 import { useSyncExternalStore } from "react";
 import { buildId } from "../../shared/build";
 import { releaseTargetSchema, type ReleaseTarget, type ReleaseChannel } from "../../shared/release-channels";
-import { readReleaseReceipt, writeReleaseReceipt, releaseSelectionLock } from "../../shared/release-receipt";
+import { readReleaseReceipt, writeReleaseReceipt, releaseSelectionLock, sameReleaseTarget } from "../../shared/release-receipt";
 import { holdUpdate } from "./update-safety";
 const systemText = (key: string) => getMessages(getCurrentLocale(), "system")(key);
 
@@ -29,7 +29,11 @@ async function reconcileSelection() {
   const permitted = receipt.permitted?.target === buildId && target.target === buildId ? target : receipt.permitted;
   // Handles a crash before POST, lost POST response and crash before confirmation.
   // Never restores a beta Cookie from local metadata; online readback is authoritative.
-  await writeReleaseReceipt(location.origin, { confirmed: target, ...(permitted ? { permitted } : {}) });
+  // Chromium replaces an existing Cache Storage entry by deleting it first.
+  // A routine readback must leave the committed offline permit intact at shutdown.
+  if (receipt.pending || !sameReleaseTarget(receipt.confirmed, target) || !sameReleaseTarget(receipt.permitted, permitted)) {
+    await writeReleaseReceipt(location.origin, { confirmed: target, ...(permitted ? { permitted } : {}) });
+  }
   update({ target, runningChannel: permitted?.target === buildId ? permitted.channel : target.target === buildId ? target.channel : null, error: "" });
   return target;
 }

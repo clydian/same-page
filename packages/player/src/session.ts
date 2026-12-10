@@ -2,10 +2,11 @@ import { isPartTimbre, type PartTimbre, type DefaultPartTimbre } from './part-ti
 export type { PartTimbre } from './part-timbre.ts';
 import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
-import { createSolfegeOverlay } from './solfege-degree.ts';
+import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
+export type { SolfegeFormat } from './solfege-degree.ts';
 import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
-import { applyMusicXmlTimbres } from './timbre-profile.ts';
+import { applyMusicXmlTimbres, isMusicXmlInstrument } from './timbre-profile.ts';
 import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
 import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPointerDrag } from './score-follow.ts';
 import { playbackTempo } from './practice-tempo.ts';
@@ -18,6 +19,8 @@ import { playbackAudioSession } from './playback-audio-session.ts';
 export { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from './preparation-format.ts';
 
 export interface PlayerPart { id: number; name: string; unnamed?: number; volume: number; baseVolume?: number; muted: boolean; solo: boolean; timbre?: PartTimbre; defaultTimbre?: DefaultPartTimbre | null; canChangeTimbre?: boolean }
+export type SolfegePart = number | 'exclude-instruments' | null;
+export type SolfegeCoverage = 'complete' | 'focused';
 export interface PlayerMeasure { index: number; label: string; number?: string; visit?: number; startTick: number; endTick: number }
 type PlayerMessageCode =
   | MusicXmlErrorCode
@@ -40,7 +43,9 @@ export interface PlayerState {
   audioHint?: string;
   parts: PlayerPart[]; measures: PlayerMeasure[]; measure: number; speed: number;
   tempo?: { bpm: number; unit: number }; metronome?: boolean; beatVolume?: number; countIn?: boolean; countInBeat?: number; countInBeats?: number;
-  notationScale: number; previewing?: boolean; solfege?: boolean; solfegeMode?: 'annotation' | 'hybrid'; solfegePart?: number | null; focus: number | null | 'custom'; otherVolume?: number; focusVolume?: number; following?: boolean;
+  notationScale: number; previewing?: boolean; solfege?: boolean; solfegeMode?: 'annotation' | 'hybrid'; solfegePart?: SolfegePart;
+  solfegeFormat?: SolfegeFormat; solfegeCoverage?: SolfegeCoverage;
+  focus: number | null | 'custom'; otherVolume?: number; focusVolume?: number; following?: boolean;
   loop: { start: number; end: number } | null;
 }
 export interface PlayerSession {
@@ -53,7 +58,7 @@ export interface PlayerSession {
   lyricSize?(value: number): void;
   /** Display only; keeps the existing playback and source model. */
   notationTheme?(theme: "original" | "inverted"): void;
-  solfege(visible: boolean, part?: number | null, mode?: PlayerState['solfegeMode']): void;
+  solfege(visible: boolean, part?: SolfegePart, mode?: PlayerState['solfegeMode'], options?: { format?: SolfegeFormat; coverage?: SolfegeCoverage }): void;
   focus(id: number | null): void; focusOther(volume: number): void; follow(): void; suspendFollow(): void;
   /** Preview a notation range, scrolling to index without seeking audio. Null cancels. */
   previewMeasure(index: number | null, range?: { start: number; end: number }): void;
@@ -222,31 +227,48 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   api.renderer.partialRenderFinished.on(result => {
     if (disposed || result.firstMasterBarIndex < 0 || typeof result.renderResult !== 'string' || !/<svg(?:\s|>)/.test(result.renderResult)) return;
     musicalSystemRendered = true; reportReadableSystem();
-    if (!api.isCollection && !layingOut && showingHybrid()) renderHybrid();
+    if (!api.isCollection && !layingOut) {
+      if (showingHybrid()) renderHybrid();
+      else degreeOverlay?.alignRenderedHeads();
+    }
   });
   const notationObserver = options.onFirstReadableSystem || options.onLoadingStage ? new MutationObserver(reportReadableSystem) : null;
   notationObserver?.observe(element, { childList: true, subtree: true });
   let measureOverlay: HTMLDivElement | null = null;
-  let degreeOverlay: HTMLDivElement | null = null;
-  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, scores: readonly alphaTab.model.Score[], part: number | null = null) {
-    for (const score of scores) for (const track of score.tracks.filter(track => part === null || track.index === part)) for (const staff of track.staves) for (const bar of staff.bars)
-      for (const voice of bar.voices) for (const beat of voice.beats)
+  let degreeOverlay: ReturnType<typeof createPlayerSolfegeOverlay> | null = null;
+  const instruments = new WeakSet<alphaTab.model.Track>();
+  const focusedBeats = new WeakMap<alphaTab.model.Track, Set<alphaTab.model.Beat>>();
+  const isFocused = (beat: alphaTab.model.Beat) => {
+    const track = beat.voice.bar.staff.track;
+    let selected = focusedBeats.get(track);
+    if (!selected) { selected = focusedSolfegeBeats(track); focusedBeats.set(track, selected); }
+    return selected.has(beat);
+  };
+  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, score: alphaTab.model.Score) {
+    const part = state.solfegePart ?? null;
+    const scores = api.isCollection && typeof part !== 'number' ? api.renderedScores : [score];
+    for (const entry of scores) for (const track of entry.tracks) {
+      if (part === 'exclude-instruments' ? instruments.has(track) : part !== null && track.index !== part) continue;
+      for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats) {
+        if (state.solfegeCoverage === 'focused' && !isFocused(beat)) continue;
         for (const bounds of lookup.findBeats(beat) ?? []) yield* bounds.notes ?? [];
+      }
+    }
   }
   const showingHybrid = () => state.solfege && state.solfegeMode === 'hybrid';
   const renderHybrid = () => {
     const lookup = api.boundsLookup, score = api.score;
     if (disposed || layingOut || !showingHybrid() || !lookup || !score) return;
-    const scores = api.isCollection && state.solfegePart === null ? api.renderedScores : [score];
-    renderHybridNotation(element, () => renderedNoteHeads(lookup, scores, state.solfegePart ?? null), state.notationScale);
+    renderHybridNotation(element, renderedNoteHeads(lookup, score), state.notationScale, state.solfegeFormat ?? 'number');
   };
   const renderDegrees = () => {
-    degreeOverlay?.remove(); degreeOverlay = null;
+    degreeOverlay?.element.remove(); degreeOverlay = null;
     if (showingHybrid()) { renderHybrid(); return; }
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
-    const scores = api.isCollection && state.solfegePart === null ? api.renderedScores : [api.score];
-    degreeOverlay = createSolfegeOverlay(element.ownerDocument, renderedNoteHeads(api.boundsLookup, scores, state.solfegePart === null ? null : state.solfegePart ?? 0), state.notationScale);
-    element.append(degreeOverlay);
+    const heads = renderedNoteHeads(api.boundsLookup, api.score);
+    degreeOverlay = createPlayerSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
+    element.append(degreeOverlay.element);
+    degreeOverlay.alignRenderedHeads();
   };
   const renderMeasureLabels = () => {
     measureOverlay?.remove(); measureOverlay = null;
@@ -276,7 +298,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const system = api.boundsLookup.staffSystems.find(system => origin + system.realBounds.y + system.realBounds.h > top);
     if (system?.bars[0]) anchor = { bar: system.bars[0].index, offset: origin + system.realBounds.y - top };
   };
-  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (showingHybrid()) clearHybridNotation(element); degreeOverlay?.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
+  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (showingHybrid()) clearHybridNotation(element); degreeOverlay?.element.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
   api.postRenderFinished.on(() => {
     layingOut = false;
     renderDegrees(); renderMeasureLabels();
@@ -363,14 +385,15 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   const savedMixes = new WeakMap<alphaTab.model.Score, Pick<PlayerState, 'parts' | 'focus' | 'focusVolume' | 'otherVolume' | 'solfegePart'>>();
   const showScore = (score: alphaTab.model.Score) => {
     if (visibleScore === score) return;
+    const generalScope = state.solfegePart === 'exclude-instruments' ? 'exclude-instruments' : null;
     if (visibleScore) savedMixes.set(visibleScore, { parts: state.parts, focus: state.focus, focusVolume: state.focusVolume, otherVolume: state.otherVolume, solfegePart: state.solfegePart });
     if (showingHybrid()) clearHybridNotation(element);
     visibleScore = score;
     const saved = savedMixes.get(score);
-    if (saved) update(saved);
+    if (saved) update(generalScope ? { ...saved, solfegePart: generalScope } : saved);
     else {
       const names = score.tracks.map((track, index) => track.name || `声部 ${index + 1}`), occurrences = new Map<string, number>();
-      update({ focus: null, focusVolume: undefined, otherVolume: .25, solfegePart: null, parts: score.tracks.map((track, id) => {
+      update({ focus: null, focusVolume: undefined, otherVolume: .25, solfegePart: generalScope, parts: score.tracks.map((track, id) => {
         const name = names[id], key = name.trim().toLowerCase(), occurrence = (occurrences.get(key) ?? 0) + 1;
         occurrences.set(key, occurrence);
         return { id, timbre: api.partTimbre(id), defaultTimbre: api.partDefaultTimbre(id), canChangeTimbre: !track.isPercussion, unnamed: track.name ? undefined : id + 1, name: names.filter(value => value.trim().toLowerCase() === key).length > 1 ? `${name} ${occurrence}` : name, volume: .75, baseVolume: .75, muted: false, solo: false };
@@ -502,7 +525,9 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         // replace those glyphs with labels positioned from the same post-render bounds.
         if (customMeasureLabels) for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) bar.barNumberDisplay = alphaTab.model.BarNumberDisplay.Hide;
         assignPlaybackChannels(score.tracks);
-        applyMusicXmlTimbres(score.tracks, musicXmlPartTimbres(prepared));
+        const partTimbres = musicXmlPartTimbres(prepared);
+        for (const track of score.tracks) if (isMusicXmlInstrument(track, partTimbres[track.index])) instruments.add(track);
+        applyMusicXmlTimbres(score.tracks, partTimbres);
         scores.push(score);
         if (inputs.length > 1) await new Promise<void>(resolve => setTimeout(resolve, 0));
         if (disposed) return;
@@ -702,11 +727,12 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       captureAnchor(); api.updateSettings();
       if (api.score) api.render();
     },
-    solfege(visible, part, mode = state.solfegeMode) {
-      if (disposed || part !== undefined && part !== null && !state.parts.some(item => item.id === part)) return;
+    solfege(visible, part, mode = state.solfegeMode, { format = state.solfegeFormat, coverage = state.solfegeCoverage } = {}) {
+      if (disposed || typeof part === 'number' && !state.parts.some(item => item.id === part)) return;
       const nextPart = part === undefined ? state.solfegePart : part;
-      if (showingHybrid() && (!visible || mode !== 'hybrid' || nextPart !== state.solfegePart)) clearHybridNotation(element);
-      update({ solfege: visible, solfegePart: nextPart, solfegeMode: mode });
+      if (showingHybrid() && (!visible || mode !== 'hybrid' || nextPart !== state.solfegePart
+        || format !== state.solfegeFormat || coverage !== state.solfegeCoverage)) clearHybridNotation(element);
+      update({ solfege: visible, solfegePart: nextPart, solfegeMode: mode, solfegeFormat: format, solfegeCoverage: coverage });
       renderDegrees();
     },
     follow() { if (!disposed) setFollow(true); },
@@ -736,7 +762,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       highlightLoop(); if (resume) play();
     },
     dispose() {
-      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.remove(); clearPreviewMarkers();
+      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
       viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', clearanceChanged); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
       viewport?.removeEventListener('keydown', keyDown);
       viewport?.removeEventListener('pointerup', pointerUp); viewport?.removeEventListener('pointercancel', pointerUp); viewport?.removeEventListener('scroll', scroll); api.destroy(); audioSession.release();

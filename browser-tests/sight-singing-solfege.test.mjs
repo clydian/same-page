@@ -40,7 +40,7 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   await changeNotationSize(player, '放大谱面', 3);
   await expect(player.getByRole('button', { name: '谱面大小' })).toHaveText('90%');
   await player.getByRole('button', { name: '练习设置' }).click();
-  await player.getByRole('switch', { name: '首调数字' }).press('Space');
+  await player.getByRole('switch', { name: '首调' }).press('Space');
   const digits = player.locator('.solfege-degree-label');
   await expect(digits).toHaveCount(60);
   const playerLabels = await digits.allTextContents();

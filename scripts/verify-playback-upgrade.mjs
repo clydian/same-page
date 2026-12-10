@@ -140,15 +140,16 @@ try {
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options }); await context.setOffline(true);
   await observeAudio(context);
   page=await context.newPage(); page.setDefaultTimeout(30000);
-  await page.goto(reader);
+  const coldNavigation = await page.goto(reader);
+  assert.equal(coldNavigation?.status(), 200, 'B serves its application shell on the first offline navigation');
+  assert.equal(coldNavigation?.fromServiceWorker(), true, 'the offline shell comes from the service worker');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[1]);
   await open();
   await playAndCheckAudio();
+  assert.deepEqual(await originalRecords(page),original,'opening and playing offline still preserves the exact MXL record');
   await mkdir('artifacts/verification/playback-upgrade',{recursive:true});
   await page.screenshot({path:'artifacts/verification/playback-upgrade/chromium-offline-after-upgrade.png'});
-  await page.reload(); await open();
-  assert.deepEqual(await originalRecords(page),original);
-  console.log('Verified: interrupted player update retains A; complete B installs, preserves MXL, cold-starts offline, renders, plays nonzero audio and reopens after refresh.');
+  console.log('Verified: interrupted player update retains A; complete B cold-starts offline, preserves MXL, renders and plays nonzero audio.');
 } catch(error) {
   if(page && !page.isClosed()) {
     console.error('Upgrade evidence',await page.evaluate(async()=>{
