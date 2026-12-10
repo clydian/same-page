@@ -58,10 +58,12 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
       const key = name => page.getByRole('button', { name, exact: true });
       const range = page.getByRole('slider', { name: '可演奏音域' });
+      const layout = key('键盘布局');
       const down = key('降低一个八度');
       const up = key('升高一个八度');
-      await expect(key('单排')).toHaveAttribute('aria-pressed', 'true');
-      await expect(key('单排')).toHaveText('');
+      await expect(layout).toHaveAccessibleDescription('单排');
+      await expect(layout.locator('svg')).toHaveAttribute('data-piano-icon', 'single');
+      await expect(page.getByRole('menu')).toHaveCount(0);
       await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
       await expect(page.locator('.piano-map-keys > i:not(.piano-map-band)')).toHaveCount(88);
       await expect(page.locator('.piano-map-keys > [data-black]')).toHaveCount(36);
@@ -79,6 +81,11 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await key('C4').tap();
       await expect.poll(async () => (await frequencies(page, 261.63))[0],
         { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
+      assert.deepEqual(await key('C4').evaluate(button => ({
+        highlight: getComputedStyle(button).webkitTapHighlightColor,
+        selection: window.getSelection()?.toString(),
+        focusRing: button.matches(':focus-visible'),
+      })), { highlight: 'rgba(0, 0, 0, 0)', selection: '', focusRing: false });
       const blackKey = key('F♯4');
       const target = await blackKey.boundingBox();
       const surface = () => blackKey.evaluate(button => {
@@ -137,6 +144,12 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       const harmonics = () => frequencies(page, 261.63, 523.25, 784.88, 1046.5);
       await key('C4').focus();
       await page.keyboard.down('Space');
+      const whiteGradient = await key('C4').evaluate(button => getComputedStyle(button).backgroundImage);
+      assert.match(whiteGradient, /^radial-gradient\(/);
+      for (const [, red, green, blue] of whiteGradient.matchAll(/rgb\((\d+), (\d+), (\d+)\)/g)) {
+        assert.equal(red, green);
+        assert.equal(green, blue);
+      }
       await expect.poll(async () => (await harmonics())[0]).toBeGreaterThan(-58);
       const piano = await harmonics();
       await page.keyboard.up('Space');
@@ -151,7 +164,19 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.keyboard.up('Space');
 
       await expect(range).toBeInViewport({ ratio: 1 });
-      await key('双排').tap();
+      await layout.tap();
+      const options = page.getByRole('menuitemradio');
+      await expect(options).toHaveCount(3);
+      await expect(options.filter({ hasText: '单排' })).toHaveAttribute('aria-checked', 'true');
+      await page.getByRole('menuitemradio', { name: '双排' }).tap();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(layout).toHaveAccessibleDescription('双排');
+      await expect(layout.locator('svg')).toHaveAttribute('data-piano-icon', 'double');
+      await layout.press('Enter');
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(layout).toBeFocused();
       await expect(page.getByRole('group', { name: /^上排琴键/ })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('group', { name: /^下排琴键/ })).toBeInViewport({ ratio: 1 });
       await key('返回').tap();
@@ -168,7 +193,8 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/tools?experience=1`);
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
       await expect(page).toHaveURL(/\/tools\/piano\?experience=1$/);
-      await expect(page.getByRole('button', { name: '双排', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      const layout = page.getByRole('button', { name: '键盘布局', exact: true });
+      await expect(layout).toHaveAccessibleDescription('双排');
       const lower = page.getByRole('group', { name: /^下排琴键/ });
       const upper = page.getByRole('group', { name: /^上排琴键/ });
       const upperRow = page.locator('.piano-player-row[data-row="upper"]');
@@ -196,7 +222,9 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(upperRange).toHaveValue(String(upperStart));
       await lowerRow.getByRole('button', { name: '升高一个八度' }).tap();
 
-      await page.getByRole('button', { name: '对弹', exact: true }).tap();
+      await layout.tap();
+      await page.getByRole('menuitemradio', { name: '对弹' }).tap();
+      await expect(layout.locator('svg')).toHaveAttribute('data-piano-icon', 'duet');
       await expect(upperRow).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)');
       await expect(lowerRow).toHaveCSS('transform', 'none');
       await expect(upper).toBeInViewport({ ratio: 1 });

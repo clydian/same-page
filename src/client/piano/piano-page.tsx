@@ -1,8 +1,10 @@
-import { createLucideIcon, Music2, Piano, RotateCw } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { Check, Music2, RotateCw } from 'lucide-react';
+import { useId, useState, useSyncExternalStore } from 'react';
+import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { TaskHeader } from '../components/task-header';
+import { Menu } from '../navigation/overlays';
 import { middleC, whiteKeys } from './keyboard-range';
 import { pianoSounds } from './piano-audio';
 import { PianoKeyboard } from './piano-keyboard';
@@ -10,19 +12,25 @@ import { PianoOverview } from './piano-overview';
 import { usePianoVoices, type PianoRow } from './use-piano-voices';
 import './piano.css';
 
-const DoubleKeyboard = createLucideIcon('double-keyboard', [
-  ['rect', { x: 2.5, y: 3, width: 19, height: 7.5, rx: 1.25, key: 'upper' }],
-  ['rect', { x: 2.5, y: 13.5, width: 19, height: 7.5, rx: 1.25, key: 'lower' }],
-  ['path', { d: 'M7 4v3.7m3.5-3.7v3.7M16.5 4v3.7M7 14.5v3.7m3.5-3.7v3.7m6-3.7v3.7', strokeWidth: 2.35, strokeLinecap: 'butt', key: 'black-keys' }],
-  ['path', { d: 'M7 7.7v1.8m3.5-1.8v1.8m6-1.8v1.8M7 18.2V20m3.5-1.8V20m6-1.8V20', strokeWidth: .9, strokeLinecap: 'butt', key: 'white-keys' }],
-]);
-const OpposingKeyboards = createLucideIcon('opposing-keyboards', [
-  ['path', { d: 'M3 3h18v5H3zM3 16h18v5H3zM8 8V5m8 3V5m-8 11v3m8-3v3', key: 'keys' }],
-  ['path', { d: 'm7 13 2-2 2 2m2-2 2 2 2-2', key: 'orientation' }],
-]);
-const layouts = { single: Piano, double: DoubleKeyboard, duet: OpposingKeyboards };
-type Layout = keyof typeof layouts;
-const layoutOptions = Object.keys(layouts) as Layout[];
+const layoutOptions = ['single', 'double', 'duet'] as const;
+type Layout = typeof layoutOptions[number];
+
+function KeyboardIconRow({ transform }: { transform: string }) {
+  return <g transform={transform}>
+    <rect x="1.5" width="21" height="9" rx="1" fill="#eef1ef" />
+    <path d="M5.7 0v9m4.2-9v9m4.2-9v9m4.2-9v9" stroke="#626664" strokeWidth=".7" />
+    <path d="M5.7 0v5.3m4.2-5.3v5.3m8.4-5.3v5.3" stroke="#202321" strokeWidth="2.2" />
+  </g>;
+}
+
+function LayoutIcon({ layout }: { layout: Layout }) {
+  return <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" data-piano-icon={layout}>
+    <KeyboardIconRow transform={
+      layout === 'single' ? 'translate(0 7)' : layout === 'duet' ? 'translate(24 10) rotate(180)' : 'translate(0 1)'
+    } />
+    {layout !== 'single' && <KeyboardIconRow transform="translate(0 14)" />}
+  </svg>;
+}
 const queries = ['(orientation: landscape)', '(min-width: 650px)', '(min-width: 820px)'];
 const matchSize = () => queries.map(query => matchMedia(query));
 
@@ -47,6 +55,7 @@ export default function PianoPage() {
   const t = useMessages('practice');
   const { choirId } = useParams();
   const { search } = useLocation();
+  const layoutDescription = useId();
   const [layout, setLayout] = useState(defaultLayout);
   const [ranges, setRanges] = useState<Partial<Record<PianoRow, number>>>({});
   const width = useSyncExternalStore(watchWidth, visibleWhiteKeys, () => 0);
@@ -59,15 +68,29 @@ export default function PianoPage() {
     <TaskHeader title={<span className="visually-hidden">{t('piano.title')}</span>}
       backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`}
       actions={width > 0 && <div className="piano-actions">
-        <div className="piano-layouts" role="group" aria-label={t('piano.layout')}>
-          {layoutOptions.map(option => {
-            const Icon = layouts[option];
-            const label = t(`piano.${option}`);
-            return <button type="button" key={option} aria-label={label} title={label} aria-pressed={layout === option}
-              onClick={() => { if (option !== layout) { voices.reset(); setLayout(option); } }}
-            ><Icon size={21} aria-hidden="true" /></button>;
-          })}
-        </div>
+        <MenuTrigger>
+          <Button className="piano-layout-trigger" aria-label={t('piano.layout')} aria-describedby={layoutDescription}>
+            <LayoutIcon layout={layout} />
+            <span className="visually-hidden" id={layoutDescription}>{t(`piano.${layout}`)}</span>
+          </Button>
+          <Popover className="piano-layout-menu" placement="bottom end" offset={6}>
+            <Menu aria-label={t('piano.layout')} selectionMode="single" disallowEmptySelection selectedKeys={[layout]}
+              onAction={option => {
+                if ((option === 'single' || option === 'double' || option === 'duet') && option !== layout) {
+                  voices.reset();
+                  setLayout(option);
+                }
+              }}>
+              {layoutOptions.map(option => {
+                const label = t(`piano.${option}`);
+                return <MenuItem key={option} id={option} textValue={label} className="piano-layout-option">
+                  <LayoutIcon layout={option} /><span>{label}</span>
+                  {option === layout && <Check size={16} aria-hidden="true" />}
+                </MenuItem>;
+              })}
+            </Menu>
+          </Popover>
+        </MenuTrigger>
         <label className="piano-sounds" title={t('piano.sound')}>
           <Music2 size={19} aria-hidden="true" />
           <select aria-label={t('piano.sound')} value={voices.program} onChange={event => voices.selectProgram(Number(event.target.value))}>
