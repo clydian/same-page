@@ -153,6 +153,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   const coverage = dialog.getByLabel('密度', { exact: true });
   const scope = dialog.getByLabel('范围', { exact: true });
   const mode = dialog.getByLabel('方式', { exact: true });
+  const size = dialog.getByRole('slider', { name: '唱名字号', exact: true });
   const labels = page.locator('.practice-notation .solfege-degree-label');
   const headSymbols = page.locator('.practice-notation .hybrid-number text');
   const capture = async name => {
@@ -183,6 +184,29 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(format.locator('option')).toHaveText(['1 2 3 4 5 6 7', 'd r m f s l t', 'Do Re Mi Fa Sol La Ti']);
   await expect(coverage.locator('option')).toHaveText(['全部音符', '超五度及变化音']);
   await expect(labels).toHaveCount(39);
+
+  // The lower G is engraved to the right of the simultaneous A in voice 2.
+  const voiceLabelAnchors = () => labels.evaluateAll(elements => ['5', '6'].map(degree => {
+    const label = elements.find(element => element.textContent === degree);
+    const origin = label.parentElement.getBoundingClientRect();
+    const box = label.getBoundingClientRect();
+    return [box.left - origin.left, box.bottom - origin.top];
+  }));
+  await expect.poll(async () => {
+    const [g, a] = await voiceLabelAnchors();
+    return g[0] - a[0];
+  }).toBeGreaterThan(2);
+  const anchors = await voiceLabelAnchors();
+  const anchorDrift = async () => Math.max(...(await voiceLabelAnchors()).flatMap((point, index) =>
+    point.map((coordinate, axis) => Math.abs(coordinate - anchors[index][axis]))));
+  await size.press('Home');
+  await expect(size).toHaveAttribute('aria-valuetext', '50%');
+  await expect.poll(anchorDrift).toBeLessThan(.25);
+  await size.press('End');
+  await expect(size).toHaveAttribute('aria-valuetext', '150%');
+  await expect.poll(anchorDrift).toBeLessThan(.25);
+  for (let step = 0; step < 5; step++) await size.press('ArrowLeft');
+
   await format.selectOption('lowercase');
   await coverage.selectOption('focused');
   await scope.selectOption({ label: '排除已识别乐器' });

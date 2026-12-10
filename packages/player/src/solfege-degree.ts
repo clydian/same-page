@@ -192,7 +192,8 @@ export function focusedSolfegeBeats(track: model.Track): Set<model.Beat> {
   return focused;
 }
 
-export function createSolfegeOverlay(document: Document, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
+export function createSolfegeOverlay(root: HTMLElement, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat = 'number') {
+  const document = root.ownerDocument;
   const overlay = document.createElement('div');
   overlay.className = 'solfege-overlay';
   overlay.setAttribute('aria-hidden', 'true');
@@ -200,24 +201,65 @@ export function createSolfegeOverlay(document: Document, heads: Iterable<renderi
   overlay.style.setProperty('--solfege-base-size', `${baseSize}px`);
   const seen = new Set<string>();
   const gap = 2 * scale / .8;
+  const polyphonicBeats = new Map<number, { head: rendering.NoteBounds['noteHeadBounds']; place: (headX: number) => void }[]>();
   for (const { note, noteHeadBounds: head, beatBounds } of heads) {
     if (!note.isVisible || note.isPercussion || note.isDead) continue;
     const degree = solfegeDegreeLabel(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
-    const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}`;
+    const polyphonic = note.beat.voice.bar.voices.length > 1;
+    const key = `${Math.round(head.x * 2)}:${Math.round(head.y * 2)}:${degree}:${polyphonic ? note.beat.id : ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const label = document.createElement('span');
     label.className = 'solfege-degree-label';
     label.textContent = degree;
-    const left = head.x + head.w + gap;
     const beat = beatBounds.realBounds;
-    // Constrain enlargement to the current beat when the next glyph is close.
-    const availableWidth = beat.x + beat.w - left - gap;
-    const maxSize = Math.max(baseSize, availableWidth / (.65 * degree.length));
-    label.style.setProperty('--solfege-max-size', `${maxSize}px`);
-    label.style.left = `${left}px`;
+    const place = (headX: number) => {
+      const left = headX + head.w + gap;
+      const availableWidth = beat.x + beat.w - left - gap;
+      const maxSize = Math.max(baseSize, availableWidth / (.65 * degree.length));
+      label.style.setProperty('--solfege-max-size', `${maxSize}px`);
+      label.style.left = `${left}px`;
+    };
+    place(head.x);
     label.style.top = `${head.y - gap}px`;
+    // Keep the lower-left corner fixed when the font size changes.
+    label.style.transform = 'translateY(-100%)';
     overlay.append(label);
+    if (polyphonic) {
+      const entries = polyphonicBeats.get(note.beat.id) ?? [];
+      entries.push({ head, place });
+      polyphonicBeats.set(note.beat.id, entries);
+    }
   }
-  return overlay;
+
+  const aligned = new WeakSet<SVGSVGElement>();
+  function alignRenderedHeads() {
+    if (!polyphonicBeats.size) return;
+    const origin = root.getBoundingClientRect();
+    const zoom = origin.width / parseFloat(getComputedStyle(root).width);
+    if (!Number.isFinite(zoom) || zoom <= 0) return;
+    // AlphaTab's note bounds omit the horizontal displacement between voices.
+    // Read the painted positions as SVG systems are mounted.
+    for (const svg of root.querySelectorAll<SVGSVGElement>('svg.at-surface-svg')) {
+      if (aligned.has(svg)) continue;
+      const rect = svg.getBoundingClientRect();
+      const left = (rect.left - origin.left) / zoom, top = (rect.top - origin.top) / zoom;
+      for (const group of svg.querySelectorAll<SVGGElement>('g[class^="b"]')) {
+        const id = /^b(\d+)(?:\s|$)/.exec(group.getAttribute('class') ?? '');
+        const entries = id && polyphonicBeats.get(Number(id[1]));
+        if (!entries) continue;
+        const glyphs = [...group.querySelectorAll<SVGGElement>(':scope > g.at')].flatMap(glyph =>
+          /^[\uE0A0-\uE0FF]$/u.test(glyph.textContent ?? '') && glyph.transform.baseVal.numberOfItems === 1
+            ? [glyph.transform.baseVal.getItem(0).matrix] : []);
+        for (const { head, place } of entries) {
+          const centerY = head.y + head.h / 2;
+          const match = glyphs.filter(({ f }) => Math.abs(top + f - centerY) < 1)
+            .sort((a, b) => Math.abs(left + a.e - head.x) - Math.abs(left + b.e - head.x))[0];
+          if (match) place(left + match.e);
+        }
+      }
+      aligned.add(svg);
+    }
+  }
+  return { element: overlay, alignRenderedHeads };
 }

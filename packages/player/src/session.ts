@@ -227,12 +227,15 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   api.renderer.partialRenderFinished.on(result => {
     if (disposed || result.firstMasterBarIndex < 0 || typeof result.renderResult !== 'string' || !/<svg(?:\s|>)/.test(result.renderResult)) return;
     musicalSystemRendered = true; reportReadableSystem();
-    if (!api.isCollection && !layingOut && showingHybrid()) renderHybrid();
+    if (!api.isCollection && !layingOut) {
+      if (showingHybrid()) renderHybrid();
+      else degreeOverlay?.alignRenderedHeads();
+    }
   });
   const notationObserver = options.onFirstReadableSystem || options.onLoadingStage ? new MutationObserver(reportReadableSystem) : null;
   notationObserver?.observe(element, { childList: true, subtree: true });
   let measureOverlay: HTMLDivElement | null = null;
-  let degreeOverlay: HTMLDivElement | null = null;
+  let degreeOverlay: ReturnType<typeof createSolfegeOverlay> | null = null;
   const instruments = new WeakSet<alphaTab.model.Track>();
   const focusedBeats = new WeakMap<alphaTab.model.Track, Set<alphaTab.model.Beat>>();
   const isFocused = (beat: alphaTab.model.Beat) => {
@@ -259,12 +262,13 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     renderHybridNotation(element, renderedNoteHeads(lookup, score), state.notationScale, state.solfegeFormat ?? 'number');
   };
   const renderDegrees = () => {
-    degreeOverlay?.remove(); degreeOverlay = null;
+    degreeOverlay?.element.remove(); degreeOverlay = null;
     if (showingHybrid()) { renderHybrid(); return; }
     if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
     const heads = renderedNoteHeads(api.boundsLookup, api.score);
-    degreeOverlay = createSolfegeOverlay(element.ownerDocument, heads, state.notationScale, state.solfegeFormat ?? 'number');
-    element.append(degreeOverlay);
+    degreeOverlay = createSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
+    element.append(degreeOverlay.element);
+    degreeOverlay.alignRenderedHeads();
   };
   const renderMeasureLabels = () => {
     measureOverlay?.remove(); measureOverlay = null;
@@ -294,7 +298,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const system = api.boundsLookup.staffSystems.find(system => origin + system.realBounds.y + system.realBounds.h > top);
     if (system?.bars[0]) anchor = { bar: system.bars[0].index, offset: origin + system.realBounds.y - top };
   };
-  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (showingHybrid()) clearHybridNotation(element); degreeOverlay?.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
+  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (showingHybrid()) clearHybridNotation(element); degreeOverlay?.element.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
   api.postRenderFinished.on(() => {
     layingOut = false;
     renderDegrees(); renderMeasureLabels();
@@ -758,7 +762,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       highlightLoop(); if (resume) play();
     },
     dispose() {
-      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.remove(); clearPreviewMarkers();
+      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
       viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', clearanceChanged); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
       viewport?.removeEventListener('keydown', keyDown);
       viewport?.removeEventListener('pointerup', pointerUp); viewport?.removeEventListener('pointercancel', pointerUp); viewport?.removeEventListener('scroll', scroll); api.destroy(); audioSession.release();
