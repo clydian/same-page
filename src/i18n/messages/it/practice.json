@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "Accanto alle teste delle note",
   "scaleDegrees": "Gradi della scala",
   "scaleDegreeSize": "Dimensione del solfeggio",
-  "scaleDegreesHelp": "Mostra il solfeggio relativo nella tonalità corrente. L’opzione per salti e note alterate segnala le note alterate e quelle distanti più di una quinta da una nota qualsiasi del gruppo precedente nella stessa parte. Se una nota di un accordo soddisfa la condizione, viene segnato tutto l’accordo.",
+  "scaleDegreesHelp": "Mostra il solfeggio relativo nella tonalità corrente. L’opzione per salti e note alterate segnala le note alterate e quelle distanti più di una quinta da una nota qualsiasi del gruppo precedente nella stessa parte. Se una nota di un accordo soddisfa la condizione, viene segnato tutto l’accordo. L’opzione indica anche la prima nuova nota di ogni voce all’inizio e dopo ogni cambio di tonalità.",
   "scaleDegreeFormat": "Formato del solfeggio",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

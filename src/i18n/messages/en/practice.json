@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "Beside noteheads",
   "scaleDegrees": "Scale degree numbers",
   "scaleDegreeSize": "Solfège size",
-  "scaleDegreesHelp": "Show movable-do solfège in the current key. The leaps and altered notes option marks altered notes and notes more than a fifth from any note in the preceding onset of the same part. If any note in a chord qualifies, the whole chord is marked.",
+  "scaleDegreesHelp": "Show movable-do solfège in the current key. The leaps and altered notes option marks altered notes and notes more than a fifth from any note in the preceding onset of the same part. If any note in a chord qualifies, the whole chord is marked. It also marks the first new note in each voice at the start and after each key change.",
   "scaleDegreeFormat": "Solfège format",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

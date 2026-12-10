@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "Neben den Notenköpfen",
   "scaleDegrees": "Tonstufen",
   "scaleDegreeSize": "Schriftgröße der Solmisation",
-  "scaleDegreesHelp": "Zeigt die relative Solmisation in der aktuellen Tonart. Die Option für Sprünge und alterierte Töne markiert alterierte Töne und Töne, die mehr als eine Quinte von einem Ton der vorherigen Notengruppe derselben Stimme entfernt sind. Sobald ein Ton eines Akkords die Bedingung erfüllt, wird der ganze Akkord markiert.",
+  "scaleDegreesHelp": "Zeigt die relative Solmisation in der aktuellen Tonart. Die Option für Sprünge und alterierte Töne markiert alterierte Töne und Töne, die mehr als eine Quinte von einem Ton der vorherigen Notengruppe derselben Stimme entfernt sind. Sobald ein Ton eines Akkords die Bedingung erfüllt, wird der ganze Akkord markiert. In jeder Stimme wird auch der erste neu angeschlagene Ton zu Beginn und nach jedem Tonartwechsel markiert.",
   "scaleDegreeFormat": "Solmisationsformat",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

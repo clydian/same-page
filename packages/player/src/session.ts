@@ -4,7 +4,7 @@ import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } fr
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
 import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
-import { clearHybridNotation, renderHybridNotation } from './hybrid-notation.ts';
+import { clearHybridNotation, notationSurface, renderHybridNotation } from './hybrid-notation.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { applyMusicXmlTimbres, isMusicXmlInstrument } from './timbre-profile.ts';
 import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
@@ -227,10 +227,6 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   api.renderer.partialRenderFinished.on(result => {
     if (disposed || result.firstMasterBarIndex < 0 || typeof result.renderResult !== 'string' || !/<svg(?:\s|>)/.test(result.renderResult)) return;
     musicalSystemRendered = true; reportReadableSystem();
-    if (!api.isCollection && !layingOut) {
-      if (showingHybrid()) renderHybrid();
-      else degreeOverlay?.alignRenderedHeads();
-    }
   });
   const notationObserver = options.onFirstReadableSystem || options.onLoadingStage ? new MutationObserver(reportReadableSystem) : null;
   notationObserver?.observe(element, { childList: true, subtree: true });
@@ -244,31 +240,58 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (!selected) { selected = focusedSolfegeBeats(track); focusedBeats.set(track, selected); }
     return selected.has(beat);
   };
-  function* renderedNoteHeads(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, score: alphaTab.model.Score) {
+  function* renderedSolfegeBeats(lookup: Pick<alphaTab.rendering.BoundsLookup, 'findBeats'>, score: alphaTab.model.Score) {
     const part = state.solfegePart ?? null;
     const scores = api.isCollection && typeof part !== 'number' ? api.renderedScores : [score];
     for (const entry of scores) for (const track of entry.tracks) {
       if (part === 'exclude-instruments' ? instruments.has(track) : part !== null && track.index !== part) continue;
       for (const staff of track.staves) for (const bar of staff.bars) for (const voice of bar.voices) for (const beat of voice.beats) {
         if (state.solfegeCoverage === 'focused' && !isFocused(beat)) continue;
-        for (const bounds of lookup.findBeats(beat) ?? []) yield* bounds.notes ?? [];
+        for (const bounds of lookup.findBeats(beat) ?? []) if (bounds.notes?.length) yield bounds;
       }
     }
   }
-  const showingHybrid = () => state.solfege && state.solfegeMode === 'hybrid';
-  const renderHybrid = () => {
-    const lookup = api.boundsLookup, score = api.score;
-    if (disposed || layingOut || !showingHybrid() || !lookup || !score) return;
-    renderHybridNotation(element, renderedNoteHeads(lookup, score), state.notationScale, state.solfegeFormat ?? 'number');
+  const hybridBeats = new Map<number, alphaTab.rendering.BeatBounds[]>();
+  const renderedHybrid = new WeakMap<SVGSVGElement, number>();
+  let solfegeRevision = 0;
+  let solfegeObserver: MutationObserver | undefined;
+  const syncSolfegeSurfaces = () => {
+    if (!solfegeObserver || disposed || layingOut) return;
+    const format = state.solfegeFormat ?? 'number';
+    for (const svg of element.querySelectorAll<SVGSVGElement>(notationSurface)) {
+      if (renderedHybrid.get(svg) === solfegeRevision) continue;
+      if (renderedHybrid.delete(svg)) clearHybridNotation(svg);
+      if (hybridBeats.size && svg.getBoundingClientRect().width > 0) {
+        renderHybridNotation(element, svg, hybridBeats, state.notationScale, format);
+        renderedHybrid.set(svg, solfegeRevision);
+      }
+    }
+    degreeOverlay?.alignRenderedHeads();
+  };
+  const resetSolfege = () => {
+    solfegeRevision++;
+    degreeOverlay?.element.remove(); degreeOverlay = null;
+    hybridBeats.clear();
   };
   const renderDegrees = () => {
+    if (disposed || layingOut) return;
     degreeOverlay?.element.remove(); degreeOverlay = null;
-    if (showingHybrid()) { renderHybrid(); return; }
-    if (disposed || !state.solfege || !api.score || !api.boundsLookup) return;
-    const heads = renderedNoteHeads(api.boundsLookup, api.score);
-    degreeOverlay = createPlayerSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
-    element.append(degreeOverlay.element);
-    degreeOverlay.alignRenderedHeads();
+    hybridBeats.clear();
+    if (state.solfege && api.score && api.boundsLookup) {
+      const beats = renderedSolfegeBeats(api.boundsLookup, api.score);
+      if (state.solfegeMode === 'hybrid') {
+        for (const bounds of beats) {
+          const entries = hybridBeats.get(bounds.beat.id);
+          if (entries) entries.push(bounds);
+          else hybridBeats.set(bounds.beat.id, [bounds]);
+        }
+      } else {
+        const heads = (function* () { for (const bounds of beats) yield* bounds.notes ?? []; })();
+        degreeOverlay = createPlayerSolfegeOverlay(element, heads, state.notationScale, state.solfegeFormat ?? 'number');
+        element.append(degreeOverlay.element);
+      }
+    }
+    syncSolfegeSurfaces();
   };
   const renderMeasureLabels = () => {
     measureOverlay?.remove(); measureOverlay = null;
@@ -298,7 +321,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const system = api.boundsLookup.staffSystems.find(system => origin + system.realBounds.y + system.realBounds.h > top);
     if (system?.bars[0]) anchor = { bar: system.bars[0].index, offset: origin + system.realBounds.y - top };
   };
-  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); if (showingHybrid()) clearHybridNotation(element); degreeOverlay?.element.remove(); degreeOverlay = null; measureOverlay?.remove(); measureOverlay = null; });
+  api.renderStarted.on(() => { cancelFollowScroll(); layingOut = true; followedSystem = null; musicalSystemRendered = false; captureAnchor(); resetSolfege(); measureOverlay?.remove(); measureOverlay = null; });
   api.postRenderFinished.on(() => {
     layingOut = false;
     renderDegrees(); renderMeasureLabels();
@@ -387,7 +410,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (visibleScore === score) return;
     const generalScope = state.solfegePart === 'exclude-instruments' ? 'exclude-instruments' : null;
     if (visibleScore) savedMixes.set(visibleScore, { parts: state.parts, focus: state.focus, focusVolume: state.focusVolume, otherVolume: state.otherVolume, solfegePart: state.solfegePart });
-    if (showingHybrid()) clearHybridNotation(element);
+    if (typeof state.solfegePart === 'number' || typeof savedMixes.get(score)?.solfegePart === 'number') resetSolfege();
     visibleScore = score;
     const saved = savedMixes.get(score);
     if (saved) update(generalScope ? { ...saved, solfegePart: generalScope } : saved);
@@ -730,8 +753,17 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     solfege(visible, part, mode = state.solfegeMode, { format = state.solfegeFormat, coverage = state.solfegeCoverage } = {}) {
       if (disposed || typeof part === 'number' && !state.parts.some(item => item.id === part)) return;
       const nextPart = part === undefined ? state.solfegePart : part;
-      if (showingHybrid() && (!visible || mode !== 'hybrid' || nextPart !== state.solfegePart
-        || format !== state.solfegeFormat || coverage !== state.solfegeCoverage)) clearHybridNotation(element);
+      if (visible === state.solfege && nextPart === state.solfegePart && mode === state.solfegeMode
+        && format === state.solfegeFormat && coverage === state.solfegeCoverage) return;
+      if (visible && !solfegeObserver) {
+        // AlphaTab remounts cached SVG nodes without another partial render event.
+        solfegeObserver = new MutationObserver(records => {
+          if (records.some(record => [...record.addedNodes].some(node =>
+            node instanceof Element && (node.matches(notationSurface) || node.querySelector(notationSurface))))) syncSolfegeSurfaces();
+        });
+        solfegeObserver.observe(element, { childList: true, subtree: true });
+      }
+      resetSolfege();
       update({ solfege: visible, solfegePart: nextPart, solfegeMode: mode, solfegeFormat: format, solfegeCoverage: coverage });
       renderDegrees();
     },
@@ -762,7 +794,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       highlightLoop(); if (resume) play();
     },
     dispose() {
-      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
+      if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); solfegeObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
       viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', clearanceChanged); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
       viewport?.removeEventListener('keydown', keyDown);
       viewport?.removeEventListener('pointerup', pointerUp); viewport?.removeEventListener('pointercancel', pointerUp); viewport?.removeEventListener('scroll', scroll); api.destroy(); audioSession.release();

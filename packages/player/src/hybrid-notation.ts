@@ -1,5 +1,5 @@
 import { model, type rendering } from '@coderline/alphatab';
-import { solfegeDegreeParts, solfegeKeySignature, type SolfegeFormat } from './solfege-degree.ts';
+import { solfegeDegreeLabel, solfegeDegreeParts, solfegeKeySignature, type SolfegeFormat } from './solfege-degree.ts';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 // Bravura's standard whole, half and black noteheads. Leave special heads alone.
@@ -15,68 +15,74 @@ function halfWidth(symbol: string) {
   }, 0);
 }
 
-export function clearHybridNotation(root: HTMLElement) {
-  root.querySelectorAll('.hybrid-native-head').forEach(glyph => glyph.classList.remove('hybrid-native-head'));
-  root.querySelectorAll('.hybrid-number').forEach(mark => mark.remove());
-  root.querySelectorAll('[data-hybrid-rendered]').forEach(svg => svg.removeAttribute('data-hybrid-rendered'));
+export const notationSurface = 'svg.at-surface-svg';
+
+export function clearHybridNotation(svg: SVGSVGElement) {
+  svg.querySelectorAll('.hybrid-native-head').forEach(glyph => glyph.classList.remove('hybrid-native-head'));
+  svg.querySelectorAll('.hybrid-number, .solfege-fallback').forEach(mark => mark.remove());
 }
 
-export function renderHybridNotation(root: HTMLElement, heads: Iterable<rendering.NoteBounds>, scale: number, format: SolfegeFormat) {
-  const surfaces = root.querySelectorAll<SVGSVGElement>('svg.at-surface-svg:not([data-hybrid-rendered])');
-  if (!surfaces.length || !root.offsetWidth) return;
-  const origin = root.getBoundingClientRect(), zoom = origin.width / root.offsetWidth;
-  if (!zoom) return;
-
-  // Select only native noteheads. Accidentals and other glyphs stay in the original engraving.
-  const glyphs = new Map<number, NativeGlyph[]>();
-  for (const svg of surfaces) {
-    const rect = svg.getBoundingClientRect();
-    for (const group of svg.querySelectorAll<SVGGElement>('g[class^="b"]')) {
-      const id = /^b(\d+)(?:\s|$)/.exec(group.getAttribute('class') ?? '');
-      if (!id) continue;
-      const candidates = glyphs.get(Number(id[1])) ?? [];
-      for (const glyph of group.querySelectorAll<SVGGElement>(':scope > g.at')) {
-        if (!standardHeads.has(glyph.textContent ?? '')) continue;
-        const transform = glyph.transform.baseVal;
-        if (transform.numberOfItems !== 1) continue;
-        const { e, f } = transform.getItem(0).matrix;
-        candidates.push({ glyph, x: (rect.left - origin.left) / zoom + e, y: (rect.top - origin.top) / zoom + f });
-      }
-      glyphs.set(Number(id[1]), candidates);
+export function renderHybridNotation(root: HTMLElement, svg: SVGSVGElement, beats: ReadonlyMap<number, rendering.BeatBounds[]>, scale: number, format: SolfegeFormat) {
+  const origin = root.getBoundingClientRect();
+  const zoom = origin.width / parseFloat(getComputedStyle(root).width);
+  if (!Number.isFinite(zoom) || zoom <= 0) return;
+  const rect = svg.getBoundingClientRect();
+  const left = (rect.left - origin.left) / zoom, top = (rect.top - origin.top) / zoom;
+  for (const group of svg.querySelectorAll<SVGGElement>('g[class^="b"]')) {
+    const id = /^b(\d+)(?:\s|$)/.exec(group.getAttribute('class') ?? '');
+    const bounds = id && beats.get(Number(id[1]));
+    if (!bounds) continue;
+    const glyphs: NativeGlyph[] = [];
+    for (const glyph of group.querySelectorAll<SVGGElement>(':scope > g.at')) {
+      if (!/^[\uE0A0-\uE0FF]$/u.test(glyph.textContent ?? '') || glyph.transform.baseVal.numberOfItems !== 1) continue;
+      const { e, f } = glyph.transform.baseVal.getItem(0).matrix;
+      glyphs.push({ glyph, x: left + e, y: top + f });
     }
-    svg.setAttribute('data-hybrid-rendered', '');
-  }
-
-  if (!glyphs.size) return;
-  const beats = new Set<rendering.BeatBounds>();
-  for (const { beatBounds } of heads) {
-    if (glyphs.has(beatBounds.beat.id)) beats.add(beatBounds);
-  }
-  for (const bounds of beats) {
-    renderBeat(root.ownerDocument, bounds, glyphs.get(bounds.beat.id)!, 12.25 * scale, format);
+    for (const beat of bounds) {
+      const used = new Set<NativeGlyph>();
+      const notes = (beat.notes ?? []).filter(({ note }) => note.isVisible && !note.isPercussion && !note.isDead)
+        .map(({ note, noteHeadBounds: head }) => {
+          // The beat group owns its heads. A second voice can shift a head
+          // horizontally without shifting its note bounds.
+          const native = glyphs.filter(glyph => !used.has(glyph) && Math.abs(glyph.y - head.y - head.h / 2) < 1)
+            .sort((a, b) => Math.abs(a.x - head.x) - Math.abs(b.x - head.x))[0];
+          if (native) used.add(native);
+          return { note, head, native };
+        });
+      if (notes.length && !replaceHeads(root.ownerDocument, beat, notes, 12.25 * scale, format)) {
+        for (const { note, head, native } of notes) {
+          // A shared beat ID can occur on multiple notation surfaces. Use
+          // this group's own staff bounds when no matching glyph exists.
+          if (!native && (head.y < top || head.y >= top + rect.height / zoom)) continue;
+          const gap = 2 * scale / .8;
+          const label = root.ownerDocument.createElementNS(svgNamespace, 'text');
+          label.classList.add('solfege-degree-label', 'solfege-fallback');
+          label.setAttribute('aria-hidden', 'true');
+          label.setAttribute('x', String((native?.x ?? head.x) - left + head.w + gap));
+          label.setAttribute('y', String(head.y - top - gap));
+          label.style.setProperty('--solfege-base-size', `${Math.max(5, 11.25 * scale)}px`);
+          label.textContent = solfegeDegreeLabel(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
+          group.append(label);
+        }
+      }
+    }
   }
 }
 
-function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: NativeGlyph[], size: number, format: SolfegeFormat) {
+type MatchedNote = { note: model.Note; head: rendering.NoteBounds['noteHeadBounds']; native?: NativeGlyph };
+
+function replaceHeads(document: Document, bounds: rendering.BeatBounds, matched: MatchedNote[], size: number, format: SolfegeFormat) {
   const { beat } = bounds;
   const dashes = beat.duration === model.Duration.Whole ? 3 : beat.duration === model.Duration.Half ? 1 : 0;
-  if (beat.graceType !== model.GraceType.None || (dashes && beat.dots)) return;
+  if (beat.graceType !== model.GraceType.None || (dashes && beat.dots)) return false;
 
   const notes: SolfegeHead[] = [];
-  const used = new Set<SVGGElement>();
-  for (const { note, noteHeadBounds: head } of bounds.notes ?? []) {
-    if (!note.isVisible) continue;
-    if (note.isPercussion || note.isSmall) return;
-    // Seconds and unisons can sit on opposite sides of the stem.
-    const match = glyphs.find(({ glyph, x, y }) => !used.has(glyph) && !glyph.classList.contains('hybrid-native-head')
-      && Math.abs(x - head.x) < 1 && Math.abs(y - head.y - head.h / 2) < 1);
-    if (!match) return;
-    const center = match.glyph.firstElementChild?.getAttribute('text-anchor') === 'middle' ? 0 : head.w / 2;
+  for (const { note, head, native } of matched) {
+    if (!native || note.isSmall || !standardHeads.has(native.glyph.textContent ?? '') || native.glyph.classList.contains('hybrid-native-head')) return false;
+    const center = native.glyph.firstElementChild?.getAttribute('text-anchor') === 'middle' ? 0 : head.w / 2;
     const { symbol } = solfegeDegreeParts(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
-    used.add(match.glyph);
-    notes.push({ ...match, center, symbol });
+    notes.push({ ...native, center, symbol });
   }
-  if (!notes.length) return;
 
   let maxSize = Infinity;
   notes.sort((first, second) => first.x + first.center - second.x - second.center);
@@ -107,7 +113,7 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
     const available = (dashes ? chordRight + spacing : right) - center;
     maxSize = Math.min(maxSize, available / (halfWidth(note.symbol) + (dashes ? .25 : 0)));
   }
-  if (maxSize < size) return;
+  if (maxSize < size) return false;
 
   const top = notes.reduce((first, second) => first.y <= second.y ? first : second);
   for (const note of notes) {
@@ -133,4 +139,5 @@ function renderBeat(document: Document, bounds: rendering.BeatBounds, glyphs: Na
     note.glyph.classList.add('hybrid-native-head');
     note.glyph.after(number);
   }
+  return true;
 }

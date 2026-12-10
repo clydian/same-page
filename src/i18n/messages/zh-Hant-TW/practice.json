@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "符頭旁標",
   "scaleDegrees": "首調音級數字",
   "scaleDegreeSize": "唱名字級",
-  "scaleDegreesHelp": "「超五度及變化音」只標變化音，以及與同聲部上一組任一音相差超過五度的後音。和弦中任一音符合條件，就標整個和弦。",
+  "scaleDegreesHelp": "「超五度及變化音」標變化音，以及與同聲部上一組任一音相差超過五度的後音。和弦中任一音符合條件，就標整個和弦。曲首和每次轉調後，各聲部第一個新起音也會標註。",
   "scaleDegreeFormat": "格式",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

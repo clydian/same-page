@@ -155,7 +155,7 @@
   "scaleDegreesBesideNotes": "음표 머리 옆에 표시",
   "scaleDegrees": "음계 도수",
   "scaleDegreeSize": "계이름 글자 크기",
-  "scaleDegreesHelp": "현재 조성에 맞춰 이동도 계이름을 표시합니다. 도약과 변화음 옵션은 변화음과 같은 성부의 직전 발음 그룹에서 어느 한 음과 5도를 초과하는 음을 표시합니다. 화음 중 한 음이라도 조건을 충족하면 화음 전체를 표시합니다.",
+  "scaleDegreesHelp": "현재 조성에 맞춰 이동도 계이름을 표시합니다. 도약과 변화음 옵션은 변화음과 같은 성부의 직전 발음 그룹에서 어느 한 음과 5도를 초과하는 음을 표시합니다. 화음 중 한 음이라도 조건을 충족하면 화음 전체를 표시합니다. 곡의 시작과 조성이 바뀐 뒤에는 각 성부에서 새로 시작하는 첫 음에도 표시합니다.",
   "scaleDegreeFormat": "계이름 형식",
   "scaleDegreeNumbers": "1 2 3 4 5 6 7",
   "scaleDegreeSyllables": "Do Re Mi Fa Sol La Ti",

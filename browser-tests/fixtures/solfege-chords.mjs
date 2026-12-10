@@ -60,3 +60,22 @@ ${part('P2', [note('C', 3) + n('C') + n('G') + n('G'), n('G').repeat(4), n('G').
 ${part('P3', [n('E') + note('C', 5) + note('C', 5) + note('C', 5), note('C', 5).repeat(4), note('C', 5).repeat(4)])}
 </score-partwise>`);
 }
+
+export function scrollingSolfegeFixture() {
+  const quarter = (step, voice = 1, sharp = false) => `<note><pitch><step>${step}</step>${sharp ? '<alter>1</alter>' : ''}<octave>4</octave></pitch><duration>1</duration><voice>${voice}</voice><type>quarter</type>${sharp ? '<accidental>sharp</accidental>' : ''}</note>`;
+  const part = (id, notes) => `<part id="${id}">${Array.from({ length: 96 }, (_, i) => `<measure number="${i + 1}">
+    ${i === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}
+    ${i === 70 ? '<attributes><key><fifths>1</fifths></key></attributes>' : ''}
+    ${notes(i)}
+  </measure>`).join('')}</part>`;
+  return Buffer.from(`<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0"><work><work-title>首调唱名 · 合成谱例</work-title></work>
+<part-list><score-part id="P1"><part-name>Soprano</part-name></score-part><score-part id="P2"><part-name>Alto</part-name></score-part></part-list>
+${part('P1', i => i === 0
+    ? quarter('E') + quarter('F', 1, true) + quarter('G') + quarter('A') + '<backup><duration>4</duration></backup>' + quarter('D', 2).repeat(4)
+    : quarter('G').repeat(4))}
+${part('P2', i => i === 0
+    ? '<note><pitch><step>C</step><octave>4</octave></pitch><duration>3</duration><type>half</type><dot/></note>' + quarter('C')
+    : quarter('C').repeat(4))}
+</score-partwise>`);
+}

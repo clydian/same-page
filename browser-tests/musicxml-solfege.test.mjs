@@ -3,8 +3,8 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
-import { closePractice } from './practice-controls.mjs';
-import { accidentalFixture, chordFixture, focusedSolfegeFixture } from './fixtures/solfege-chords.mjs';
+import { changeNotationSize, closePractice, expandPracticeTools } from './practice-controls.mjs';
+import { accidentalFixture, chordFixture, focusedSolfegeFixture, scrollingSolfegeFixture } from './fixtures/solfege-chords.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
@@ -212,7 +212,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await scope.selectOption({ label: '排除已识别乐器' });
   // Exact fifths are excluded. The A in the quarter chord and F♯ in the
   // half chord qualify, so both heads of each chord are marked.
-  await expect(labels).toHaveText(['d', 'l', 'd', 'l', 'fi', 's', 'f', 'd', 'd']);
+  await expect(labels).toHaveText(['d', 'd', 'l', 'd', 'l', 'fi', 's', 'f', 't', 'd', 'm', 'd']);
   await closeSettings();
   await capture('annotation');
 
@@ -238,5 +238,110 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(coverage).toHaveValue('focused');
   await expect(scope).toHaveValue('exclude-instruments');
   await scope.selectOption({ label: '仅 Piano' });
-  await expect(headSymbols).toHaveText(['Do']);
+  await expect(headSymbols).toHaveText(['Do', 'Do']);
+});
+
+for (const [engine, type, viewport] of devices) test(`XML solfege follows lazy systems after playback and settings changes (${engine})`, { timeout: 90_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  let browser;
+  t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
+  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
+  const context = await browser.newContext({ locale: 'zh-CN', viewport, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  await signInPracticeFixture(fixture, context.request);
+  const file = 'systems.musicxml';
+  await seedPracticeMusicXml(fixture, context.request, file, scrollingSolfegeFixture());
+  const page = await context.newPage();
+  const player = page.getByTestId('musicxml-player');
+  const dialog = page.getByRole('dialog', { name: '练习设置' });
+  const openSettings = () => player.getByRole('button', { name: '练习设置', exact: true }).click();
+  const closeSettings = () => dialog.getByRole('button', { name: '关闭练习设置', exact: true }).click();
+  const mode = dialog.getByLabel('方式', { exact: true });
+  const format = dialog.getByLabel('格式', { exact: true });
+  const toggle = dialog.getByRole('switch', { name: '首调', exact: true });
+  const sheet = page.locator('.practice-notation');
+  const systems = sheet.locator('svg.at-surface-svg').filter({ has: page.locator('g[class^="b"]') });
+  const scroll = sheet.locator('.practice-notation-scroll');
+  const play = player.getByRole('button', { name: '播放', exact: true });
+  const timeline = player.getByRole('slider', { name: '播放进度', exact: true });
+  const seek = async index => {
+    await timeline.fill(String(index));
+    await timeline.dispatchEvent('pointerup');
+    await expect(timeline).toHaveValue(String(index));
+  };
+  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
+  await page.getByRole('button', { name: /更多操作$/ }).click();
+  await page.getByRole('menuitem', { name: '播放乐谱', exact: true }).click();
+  await page.getByRole('button', { name: file, exact: true }).click();
+  await expect(play).toBeEnabled({ timeout: 45_000 });
+  await openSettings();
+  await toggle.press('Space');
+  await mode.selectOption('hybrid');
+  await closeSettings();
+  const firstSystem = await systems.first().elementHandle();
+  const firstSystemText = () => firstSystem.$$eval('.hybrid-number text', labels => labels.map(label => label.textContent));
+  // The dotted half note needs its original duration glyph and a single beside-head label.
+  const dotted = systems.first().locator('g[class^="b"]').filter({ has: page.locator('g.at', { hasText: /^\uE0A3$/u }) });
+  await expect.poll(firstSystemText).toContain('3');
+  await player.getByRole('button', { name: '播放', exact: true }).click();
+  await seek(75);
+  await expect.poll(() => firstSystem.evaluate(svg => svg.isConnected)).toBe(false);
+  await expect(player.getByRole('button', { name: '暂停', exact: true })).toBeVisible();
+  await player.getByRole('button', { name: '暂停', exact: true }).click();
+  await openSettings();
+  await format.selectOption('syllables');
+  await closeSettings();
+  await seek(0);
+  await expect.poll(() => firstSystem.evaluate(svg => svg.isConnected)).toBe(true);
+  await expect.poll(firstSystemText).toContain('Mi');
+  await expect(dotted.locator('.solfege-degree-label')).toHaveText('Do');
+  await expect(dotted.locator('.hybrid-native-head')).toHaveCount(0);
+  await expect(systems.first().locator('g.at').filter({ hasText: /^\uE262$/u })).toBeVisible();
+  const folder = process.env.SAME_PAGE_SOLFEGE_SCREENSHOTS;
+  if (folder) {
+    await mkdir(folder, { recursive: true });
+    await page.screenshot({ path: join(folder, `${engine === 'webkit' ? 'ipad' : 'phone'}-returned-system.png`), animations: 'disabled' });
+  }
+
+  await seek(75);
+  await expect.poll(() => firstSystem.evaluate(svg => svg.isConnected)).toBe(false);
+  await openSettings();
+  await mode.selectOption('annotation');
+  await closeSettings();
+  await seek(0);
+  await expect.poll(() => firstSystem.evaluate(svg => svg.isConnected)).toBe(true);
+  await expect.poll(firstSystemText).toEqual([]);
+  await expect(sheet.locator('.solfege-degree-label').filter({ hasText: /^Mi$/ })).not.toHaveCount(0);
+
+  await openSettings();
+  await mode.selectOption('hybrid');
+  await dialog.getByLabel('密度', { exact: true }).selectOption('focused');
+  await dialog.getByLabel('范围', { exact: true }).selectOption({ label: '仅 Soprano' });
+  await toggle.press('Space');
+  await expect(sheet.locator('.hybrid-native-head, .solfege-degree-label')).toHaveCount(0);
+  await toggle.press('Space');
+  await expect(mode).toHaveValue('hybrid');
+  await expect(format).toHaveValue('syllables');
+  await expect(dialog.getByLabel('密度', { exact: true })).toHaveValue('focused');
+  await expect(dialog.getByLabel('范围', { exact: true })).toHaveValue('0');
+  await closeSettings();
+  await expect.poll(firstSystemText).toContain('Mi');
+  const focusedCount = (await firstSystemText()).length;
+  await seek(75);
+  await expect.poll(() => firstSystem.evaluate(svg => svg.isConnected)).toBe(false);
+  await openSettings();
+  await dialog.getByLabel('密度', { exact: true }).selectOption('complete');
+  await closeSettings();
+  await seek(0);
+  await expect.poll(async () => (await firstSystemText()).length).toBeGreaterThan(focusedCount);
+  await openSettings();
+  await dialog.getByLabel('密度', { exact: true }).selectOption('focused');
+  await closeSettings();
+  await expandPracticeTools(page);
+  await changeNotationSize(page, '放大谱面');
+  await expect.poll(async () => {
+    if (await firstSystem.evaluate(svg => svg.isConnected)) return [];
+    return systems.first().locator('.hybrid-number text, .solfege-degree-label').allTextContents();
+  }).toEqual(expect.arrayContaining(['Mi', 'Re']));
+  await expect.poll(() => scroll.evaluate(view => view.scrollTop)).toBeLessThan(100);
 });
