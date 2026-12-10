@@ -218,6 +218,44 @@ describe("PDF file library and delivery", () => {
     expect(await env.DB.prepare("SELECT bytes FROM free_file_storage_usage").first()).toEqual({ bytes: 0 });
   });
 
+  it("refuses to publish a material if the uploader's membership ends during transfer", async () => {
+    const { adminCookie, choirId, joinCode } = await createAdminChoir();
+    const email = "material-uploader@example.test";
+    const { cookie } = await registerWithPassword({ callWorker, email, latestOtp: () => deliveredOtp });
+    const joined = await callWorker("/api/choirs/join", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ admission: "invite", joinCode, displayName: "资料上传员" }),
+    });
+    expect(joined.status).toBe(201);
+    const { membership } = await joined.json() as { membership: { id: string } };
+    const userId = await env.DB.prepare("UPDATE memberships SET permissions = ? WHERE id = ? RETURNING user_id")
+      .bind(JSON.stringify({ operations: ["uploadFiles"], sharedLayers: [] }), membership.id).first<string>("user_id");
+    if (!userId) throw new Error("Missing test material uploader");
+
+    const file = `/api/choirs/${choirId}/materials/file/${crypto.randomUUID()}`;
+    const contents = new TextEncoder().encode("Rehearsal material");
+    const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
+    const removeDuringPut = vi.spyOn(env.SCORES_BUCKET, "put").mockImplementationOnce(async (...args) => {
+      // Leave the stored upload grant in place to exercise the active-member filter.
+      await env.DB.prepare("UPDATE memberships SET status = 'removed', removed_at = ? WHERE id = ?")
+        .bind(Date.now(), membership.id).run();
+      return put(...args);
+    });
+    try {
+      const response = await callWorker(`${file}?name=rehearsal.txt`, {
+        method: "PUT",
+        headers: { cookie, "x-same-page-owner-user-id": userId, "content-length": String(contents.byteLength) },
+        body: contents,
+      });
+      expect(removeDuringPut).toHaveBeenCalledOnce();
+      expect(response.status).toBe(403);
+      expect((await callWorker(file, { headers: { cookie: adminCookie } })).status).toBe(404);
+    } finally {
+      removeDuringPut.mockRestore();
+    }
+  });
+
   it("does not truncate literal long filename searches on either library endpoint", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const name = "合唱排练".repeat(31) + "%_结尾.pdf";
