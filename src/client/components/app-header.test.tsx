@@ -31,3 +31,13 @@ it("opens diagnostics through help from the footer without losing the current se
     expect.objectContaining({ operation: "pdf", category: "network" }),
   ]);
 });
+
+it("keeps the manual steps available when an illustration cannot load", () => {
+  render(<MemoryRouter><HelpPage /></MemoryRouter>);
+
+  const task = within(screen.getByRole("region", { name: "用选择工具改笔记" }));
+  fireEvent.error(task.getByRole("img", { name: /从谱面空白处圈选/ }));
+
+  expect(task.queryByRole("img")).not.toBeInTheDocument();
+  expect(task.getByText(/拖选框旁的移动手柄/).closest("ol")?.children).toHaveLength(3);
+});

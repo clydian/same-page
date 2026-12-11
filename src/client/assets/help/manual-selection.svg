@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 328">
+  <rect width="576" height="328" fill="#eaf1ed"/>
+  <g fill="white" stroke="#8da8a0" stroke-width="2">
+    <rect x="44" y="37" width="214" height="254" rx="14"/>
+    <rect x="318" y="37" width="214" height="254" rx="14"/>
+  </g>
+  <g fill="#f3f7f5" stroke="#d4e1da" stroke-width="2">
+    <rect x="66" y="90" width="170" height="147" rx="4"/>
+    <rect x="340" y="90" width="170" height="147" rx="4"/>
+  </g>
+  <g fill="none" stroke="#8da8a0" stroke-width="2" stroke-linecap="round">
+    <path d="M84 121h134m-134 6h134m-134 6h134m-134 6h134m-134 6h134m-134 45h134m-134 6h134m-134 6h134m-134 6h134m-134 6h134"/>
+    <path d="M358 121h134m-134 6h134m-134 6h134m-134 6h134m-134 6h134m-134 45h134m-134 6h134m-134 6h134m-134 6h134m-134 6h134"/>
+    <path d="M108 135v-13m34 14v-13m40 15v-12m16 15v-14m184 8v-13m34 14v-13m40 15v-12m16 15v-14"/>
+  </g>
+  <g fill="#76958a">
+    <ellipse cx="105" cy="136" rx="4" ry="3"/><ellipse cx="139" cy="137" rx="4" ry="3"/><ellipse cx="179" cy="139" rx="4" ry="3"/><ellipse cx="195" cy="142" rx="4" ry="3"/>
+    <ellipse cx="379" cy="136" rx="4" ry="3"/><ellipse cx="413" cy="137" rx="4" ry="3"/><ellipse cx="453" cy="139" rx="4" ry="3"/><ellipse cx="469" cy="142" rx="4" ry="3"/>
+  </g>
+  <g fill="#07694e">
+    <rect x="202" y="54" width="36" height="24" rx="8"/>
+    <rect x="476" y="54" width="36" height="24" rx="8"/>
+  </g>
+  <path d="m214 66 4 4 8-8m262 4 4 4 8-8" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  <path d="M277 164h22m-7-7 7 7-7 7" fill="none" stroke="#476861" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#a52250">
+    <rect x="92" y="159" width="42" height="5" rx="2.5"/>
+    <rect x="152" y="171" width="57" height="5" rx="2.5"/>
+    <rect x="366" y="163" width="47" height="5" rx="2.5"/>
+    <rect x="426" y="163" width="57" height="5" rx="2.5"/>
+  </g>
+  <path d="M80 173c-1-19 12-25 41-22 38 3 96-3 99 21 3 13-32 14-63 14-38 1-70 2-77-13Z" fill="none" stroke="#07694e" stroke-width="2.5" stroke-dasharray="5 3"/>
+  <rect x="357" y="153" width="135" height="26" rx="4" fill="none" stroke="#07694e" stroke-width="2" stroke-dasharray="4 3"/>
+  <rect x="408" y="185" width="34" height="17" rx="8.5" fill="#e0f0e6" stroke="#07694e" stroke-width="2"/>
+  <path d="M419 191h.1m6 0h.1m6 0h.1m-12 5h.1m6 0h.1m6 0h.1" fill="none" stroke="#07694e" stroke-width="2.5" stroke-linecap="round"/>
+  <g fill="white" stroke="#8da8a0" stroke-width="2">
+    <rect x="67" y="247" width="168" height="29" rx="8"/>
+    <rect x="341" y="241" width="167" height="34" rx="8"/>
+  </g>
+  <rect x="76" y="251" width="25" height="21" rx="5" fill="#e0f0e6" stroke="#07694e" stroke-width="2"/>
+  <path d="m84 255 1 13 3-4 4 2-3-5 5-1z" fill="none" stroke="#07694e" stroke-width="1.6" stroke-linejoin="round"/>
+  <g fill="none" stroke="#476861" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m112 265 8-9 3 3-8 9-4 1zm19-3 7-7 4 4-7 7h-6zm18 1 6-7 5 4-6 8h-4zm21-6h11m-11 0v2m11-2v2m-5-2v10m16-9h11v9h-11zm22 2h9"/>
+    <path d="M360 257h10m-10 0 4-4m-4 4 4 4m90-4 4-4m-4 4 4 4m-4-4h9m15-1h9m0 0-4-4m4 4-4 4"/>
+  </g>
+  <rect x="383" y="247" width="29" height="21" rx="5" fill="#f3f7f5" stroke="#8da8a0" stroke-width="1.5"/>
+  <path d="M391 261l4-8 4 8m-7-3h6m4 3h4" fill="none" stroke="#476861" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="418" y="247" width="26" height="21" rx="5" fill="#e0f0e6" stroke="#07694e" stroke-width="2"/>
+  <path d="M423 262h16m-13-2 4-8 4 8m-7-2h6" fill="none" stroke="#07694e" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#07694e" stroke="white" stroke-width="2"><circle cx="76" cy="249" r="14"/><circle cx="220" cy="151" r="14"/><circle cx="444" cy="241" r="14"/></g>
+  <g text-anchor="middle" dominant-baseline="central" fill="white" font-family="sans-serif" font-size="14" font-weight="bold"><text x="76" y="249">1</text><text x="220" y="151">2</text><text x="444" y="241">3</text></g>
+</svg>

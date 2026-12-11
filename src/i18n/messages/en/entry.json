@@ -285,204 +285,75 @@
     "reload": "Reload page"
   },
   "help": {
-    "start": {
-      "title": "Get started: prepare for a rehearsal",
-      "intro": "Try finding a score and opening it offline. Then explore the other features as you need them.",
-      "walkthrough": {
-        "title": "Walk through a rehearsal",
-        "step1": "Log in with email or Google and use your invitation to join a Drive. Select the current Drive name to switch Drives, join another one, or create a new one. You can also create a Drive from the selection page. Choose a display name that other members will recognize.",
-        "step2": "Open the Drive and find your score by file name. If it is missing, ask a member with upload permission to add the PDF.",
-        "step3": "Tap the middle of the score to show the tools. Open Note layers and select the shared and personal layers you need for rehearsal.",
-        "step4": "Tap the pencil to edit, choose My notes, and add a mark. Tap the check mark to finish editing.",
-        "step5": "Check More → Note saving and sync. If edits are pending or failed to sync, reconnect to the internet and follow the prompts.",
-        "step6": "Save a copy under More → Offline use and wait until it is available offline. Before rehearsal, disconnect and reopen each score to check that you can see the pages and notes."
-      },
-      "try": {
-        "title": "Try it before joining",
-        "paragraph1": "As a guest, you can read the scores and shared notes you have access to. Sign up or log in and join a Drive to write your own notes and sync them across devices. Only the public example Drive lets you try writing in this browser. Example notes stay on this device, are never uploaded, and do not change shared content. They are not transferred into personal notes when you log in."
-      }
-    },
-    "read": {
-      "title": "Find scores and adjust the reader",
-      "intro": "Use reading mode to view the score and editing mode to change the notes on the current page.",
-      "navigation": {
-        "title": "Find a score and turn pages",
-        "paragraph1": "Search the Drive by file name and select a score. Tap the center to show the tools. With a keyboard, press Tab until Show reader tools is focused, then press Enter or Space. In page mode, tap either edge or swipe left or right to turn pages. Use the page preview to jump to a page.",
-        "paragraph2": "Open More → Page layout and zoom to choose page mode or continuous scrolling. You can also zoom in, zoom out, fit the page, or enter full screen on supported devices."
-      },
-      "layers": {
-        "title": "Choose note layers",
-        "paragraph1": "Open Note layers and select the layers you want to see. Personal layers are private by default. Shared layers are visible to people with access. Editing a layer requires a separate permission.",
-        "paragraph2": "In the panel, set the default display for scores in this Drive. Settings for an individual score take precedence. Use the Drive defaults to reset shared layer visibility and colors.",
-        "paragraph3": "The color next to a shared layer changes how you see it. Other members still see their own colors. Set the color of an individual personal note when using the editing tool."
-      }
-    },
-    "practice": {
-      "title": "Listen to parts and practice passages",
-      "intro": "The practice score uses MusicXML to lay out and play the music. Use the original PDF to check the notation.",
-      "open": {
-        "title": "Open a practice score",
-        "step1": "Open the score, tap its center to show the tools, and choose Practice score at the bottom right. Select a version. This option appears when MusicXML is available.",
-        "step2": "An Auto-generated · Beta version may contain recognition errors. Compare it with the original PDF. Uploaded versions keep their file names, and you can also open them from the library's attachments."
-      },
-      "repetition": {
-        "title": "Listen to parts and loop a passage",
-        "paragraph1": "Start playback and adjust the tempo in the bottom bar. Practice settings let you follow parts, adjust volume, mute or solo them, and set a loop. When you turn on looping, the current range repeats immediately. Dragging A or B pauses playback, previews the measure, and fades the settings panel. Releasing updates the range and restores the prior playback state. You can also select either endpoint and adjust it a measure at a time. While looping, the progress bar, measure controls, and score taps stay within that range. Turn off the switch to stop looping.",
-        "paragraph2": "Sound comes from the selected MusicXML and may differ from the original score. Synthesized sounds do not sing the lyrics. Open uploaded recordings from the library attachments and use Listen with score to open the original PDF alongside the audio."
-      },
-      "views": {
-        "title": "Change the score view and end practice",
-        "paragraph1": "Practice opens with the reflowed score. Use the top view menu to switch between Original PDF, Reflowed score, and Compare. Playback state stays the same. The reflowed score can follow playback, and you can resume following after browsing. Turn pages manually in the PDF. It does not track positions or scroll in sync with the reflowed score.",
-        "paragraph2": "Collapsing the bottom bar keeps playback, pause, and practice settings available. To stop, select End practice at the top. On narrow screens this may be labeled End. Leaving the score also stops playback. Reopening a practice score starts it from the beginning."
-      },
-      "offline": {
-        "title": "Prepare offline playback",
-        "step1": "Save an offline copy of the main score as described under Prepare for offline rehearsal and install Same Page. Then, while online, open each practice version you will need.",
-        "step2": "Check Practice settings and wait until the practice score can open and play offline. Retry offline preparation if it is incomplete. The main score and the practice score are prepared separately.",
-        "step3": "Before rehearsal, disconnect, reopen the main score, and test playback of the practice version. Prepare it again after changing devices or browsers. Audio attachments still need an internet connection."
-      }
+    "lead": "Pick a topic and try it on a score of your own.",
+    "contents": "Manual contents",
+    "more": "Permissions, accounts, and troubleshooting",
+    "layers": {
+      "title": "Annotation layers and sharing",
+      "alt": "The layers button in the reader opens the visibility panel. In editing mode, choose where to write from the bottom bar. A switch shares a personal layer.",
+      "display": "Tap the center of the score to reveal the tools, then open “{layers}” at the top right and check the layers you want to see.",
+      "edit": "Tap the pencil to edit. Tap the current layer name in the bottom bar and choose where to write, such as “{layer}”.",
+      "share": "Tap “{done}” to return to reading. Turn on sharing for a personal layer in “{layers} → {manage}”. Other drive members can check it under “{shared}” to read it.",
+      "visibility": "Personal layers are private by default. You alone can edit yours after sharing it. Writing to a shared layer requires editing permission for that layer."
     },
     "notes": {
-      "title": "Write and edit notes",
-      "intro": "Check which layer is active before you start writing.",
-      "edit": {
-        "title": "Start and finish editing",
-        "step1": "Tap the pencil and choose a personal layer or a shared layer you can edit. You can change only the active layer. Other visible layers are dimmed for reference.",
-        "step2": "Use one finger or a stylus with the active tool. Use two fingers to pan or zoom. In page mode, swipe horizontally with two fingers to turn pages. In continuous mode, you can edit each visible page separately and scroll with two fingers. Each stroke belongs to the page where it starts.",
-        "step3": "Tap the check mark to finish. Your reading-mode layers are restored, and you can continue turning pages."
-      },
-      "tools": {
-        "title": "Choose the right tool",
-        "paragraph1": "Use the pen for handwriting, the highlighter for emphasis, text for explanations, and rectangles or ellipses to mark areas. Available adjustments include color, stroke width, and text size, depending on the tool.",
-        "paragraph2": "To adjust or delete a note, select it with the selection tool. Use Undo or Redo to reverse or restore an edit. Changing a tool's default style does not update existing notes.",
-        "paragraph3": "New Drives come with shared Ensemble, Soprano, Alto, Tenor, and Bass layers. Members with permission to edit a shared layer can change its notes. Check the layer before writing a personal reminder."
-      },
-      "sync": {
-        "title": "Save locally and sync online",
-        "paragraph1": "Notes save to the current device first. Your edits sync when you are online and still have permission. Under More → Note saving and sync, check for pending edits, failures, or conflicts.",
-        "paragraph2": "The cloud state updates when you open a score, save edits successfully, or sync manually. It does not refresh periodically while you read. To check changes during rehearsal, sync manually. Reconnecting resumes sending local drafts."
-      }
+      "title": "Select and adjust notes",
+      "alt": "The arrow in the bottom bar is the selection tool. Draw a loop from a blank area around several text notes. Release to see the move handle and text controls.",
+      "select": "Tap the center of the score, then the pencil to edit. In the bottom bar, tap “{select}”. Tap a note to select it, then drag it or adjust its style in the properties bar.",
+      "group": "Start in a blank area and draw a loop around several notes. Drag the handle next to the selection to move the group together.",
+      "textGroup": "When all the selected notes are text, set one font size for them or choose “{align}” to line them up.",
+      "scope": "You can select notes on the current page and editing layer."
     },
-    "sharing": {
-      "title": "Manage and share personal notes",
-      "intro": "Only you can edit your personal layers. Other members can view the layers you share.",
-      "newLayer": {
-        "title": "Create layers for different purposes",
-        "paragraph1": "In the personal area of Note layers, create a personal layer for rehearsals, performances, or another purpose. Use Manage personal layers to work with existing layers. A name helps identify a layer and does not change its author or access."
-      },
-      "share": {
-        "title": "Share layers and view what members share",
-        "paragraph1": "Turn on Share for a personal layer to let members of this Drive read its current notes and future synced changes. Turn it off to stop sharing. Sharing does not give other members editing access.",
-        "paragraph2": "Other members can display the layer under Note layers → Shared by members on this score. It does not appear automatically or become a default across scores.",
-        "paragraph3": "Sharing stops when you turn it off, leave the Drive, or delete your user. Offline devices may keep downloaded content until they reconnect and sync. Exported files cannot be recalled remotely."
-      },
-      "restore": {
-        "title": "Delete and restore personal layers",
-        "paragraph1": "Deleting a personal layer stops sharing. You can restore it for 30 days under Manage personal layers → Deleted personal layers. Restoring does not share it again. Follow the prompts if there are unsynced edits."
-      }
+    "toolbar": {
+      "title": "Reader and annotation toolbars",
+      "read": "Tap the middle of the score to show the tools. Use “{more} → {layout}” to switch page layouts and change zoom. With a keyboard, focus “{tools}” and press Enter or Space.",
+      "write": "Use “{pen}” to write by hand, “{highlight}” to emphasize a passage, and “{text}” to add a note. “{shapes}” includes breath marks, arrows, and crescendos.",
+      "change": "Choose “{edit}” after selecting a text note. To use “{move}”, connect to the internet and make sure you can edit both layers.",
+      "correct": "Use “{eraser}” to erase strokes, or use “{undo}” and “{redo}” to step through your changes. Tap “{done}” at the top right to return to reading."
     },
     "offline": {
-      "title": "Prepare for offline rehearsal and install Same Page",
-      "intro": "You can install the app, save an offline copy, or export a PDF. Each serves a different purpose.",
-      "prepare": {
-        "title": "Save scores to this device",
-        "step1": "Open the score while connected and go to More → Offline use. Select Save for offline use. If there is a newer version, update the offline copy.",
-        "step2": "Wait for the download and verification to finish. Available offline means the current copy is ready. Older version available offline means the new copy is still being prepared.",
-        "step3": "Check every score you need. Disconnect and reopen each score to test it. Prepare the copies again if you switch devices or browsers."
-      },
-      "install": {
-        "title": "Add Same Page to your home screen",
-        "paragraph1": "Select Add to home screen from the rehearsal preparation prompt or the Drive list and follow the browser's instructions. After installation, you can open Same Page from its icon. Save scores for offline use separately.",
-        "paragraph2": "If you open Same Page inside WeChat, the installation prompt directs you to an external browser. Installation options vary by device and browser. Same Page also works in the browser without installation."
-      },
-      "storage": {
-        "title": "Free up space on this device",
-        "paragraph1": "Open Local storage in the Drive to check and remove downloaded scores. This frees space on this device and keeps cloud scores, personal drafts, pending changes, and conflicts. Download a removed copy again to open it offline later.",
-        "paragraph2": "Use the app's local storage controls to remove score files. Clearing browser site data can delete unsynced drafts and local example notes."
-      }
+      "title": "Prepare for offline rehearsal",
+      "alt": "Use the top-right menu to save an offline copy. Disconnect and reopen the score to check it.",
+      "open": "Open the score while online, tap its center, then open “{more} → {offline}”.",
+      "save": "Tap “{save}”. If a newer version is available, tap “{update}”.",
+      "check": "Wait for “{ready}”, then disconnect and reopen the score to confirm the pages and notes are there.",
+      "install": "After adding the app to your home screen, prepare the scores you need on each device."
     },
-    "files": {
-      "title": "Upload, replace, and export scores",
-      "intro": "Scores in a Drive, their PDF versions, and exported files are managed separately.",
-      "upload": {
-        "title": "Upload and replace files",
-        "paragraph1": "Members with upload permission can add PDFs. File names appear in the list. Renaming or replacing a PDF requires the corresponding permission. Use the score's action menu and check access first.",
-        "paragraph2": "Replacing a PDF keeps the score and its notes. They stay on their original pages and positions, so inspect the preview and adjust them manually if the layout changed. The old PDF stays in Trash for 30 days and can be restored as a separate score. Update offline copies separately on each device."
-      },
-      "export": {
-        "title": "Export a PDF with notes",
-        "paragraph1": "Open Export from the score list or reader and choose the layers to include. Same Page creates a separate PDF with the original score and notes you can view. Your usual layer visibility and offline copies stay as they were.",
-        "paragraph2": "The exported PDF is a snapshot. Later changes will not appear in it. Before sending it to anyone, check that the included personal notes are suitable for sharing."
-      },
-      "trash": {
-        "title": "Trash and permanent deletion",
-        "paragraph1": "Members with deletion and restore permission can move a score to Trash and restore it for 30 days. Restoring a replaced PDF creates a separate score without overwriting the current PDF or copying the original notes or attachments. Items in Trash and PDFs awaiting confirmation still take up space.",
-        "paragraph2": "The owner can permanently delete scores or PDFs in Trash, or the entire Drive, before the retention period ends. This ends access and the ability to restore the content. Deleting a score or Drive also removes its notes."
-      }
+    "practice": {
+      "title": "Listen to a part and rehearse a passage",
+      "alt": "Open the practice scores at the bottom right of the PDF, choose a version, then use the playback controls and settings in the bottom bar.",
+      "open": "Open the PDF, tap its center, then tap “{scores}” at the bottom right. This appears when MusicXML is available.",
+      "choose": "Choose a version. Check automatically generated versions against the original PDF for errors.",
+      "play": "Tap “{play}”. In “{settings}” on the bottom bar, adjust part volumes, or turn on “{loop}” and drag its two endpoints.",
+      "offline": "For offline practice, save the PDF, then open each practice score while online. Check that “{settings}” shows “{ready}”."
     },
     "members": {
-      "title": "Create Drives, invite people, and manage members",
-      "intro": "Members receive the permissions they need. The owner manages the Drive and delegates permissions.",
-      "create": {
-        "title": "Create and invite",
-        "paragraph1": "Select the current Drive name and choose Create a Drive at the bottom of the panel, or use the Drive selection page. Each user may own one free trial Drive with up to {scores, number} current scores, {storageMb, number} MB of Drive storage for scores and attachments, and {members, number} members including the owner. There is no fixed expiration date.",
-        "paragraph2": "Use the Drive's invitation controls to share a link or card. Give the invitation code only to people who need access. Replacing it invalidates the old code. You can set a different display name for each Drive under My profile → Drive identity."
-      },
-      "permissions": {
-        "title": "Find someone with the right permission",
-        "paragraph1": "Select the gear at the top of the Drive and open Drive settings → Members and permissions. View by member or by permission. Someone who can perform an action can handle it. Someone who can grant access can adjust permissions for regular members.",
-        "paragraph2": "Uploading, modifying, or deleting files, managing members, and editing shared layers are separate permissions. The owner can delegate permission management for regular members within a specified scope. Unshared personal layers stay private even to the owner."
-      },
-      "retention": {
-        "title": "How long inactive Drives are kept",
-        "paragraph1": "Free trial Drives may be removed after more than 30 consecutive days without online access by any member. We email the owner at least 14 days before removal. If any member opens the Drive online during that notice period, removal is canceled.",
-        "paragraph2": "Removal does not happen as soon as 30 days pass. The email explains how to keep the Drive. An offline copy does not count as online access."
-      }
+      "title": "Join a drive and request permissions",
+      "permissions": "Uploading, editing, restoring scores, and editing shared layers have separate permissions. See who can act or grant access under “{settings} → {members}”.",
+      "create": "Create a drive from the switcher at the top. Someone with invite permission can then send invitations. Each person can own one free trial drive with {scores, number} current scores, {storageMb, number} MB and {members, number} members.",
+      "guest": "Guests can read content they can access. Sign in and join the drive to sync personal notes across devices. Guest notes in the demo drive stay in this browser and do not move to your personal layer after sign-in.",
+      "retention": "Read the data retention policy"
+    },
+    "sharing": {
+      "title": "Restore a deleted personal layer",
+      "restore": "Restore a layer within 30 days in “{manage} → {deleted}”. Turn sharing back on if you want to share it again."
+    },
+    "files": {
+      "title": "Replace, export, or restore scores",
+      "replace": "After replacing a PDF from the file menu, check the notes against the new layout. They retain their original pages and positions. Exporting a PDF with selected layers creates a separate file with the notes as they are now.",
+      "restore": "Members with permission can restore a score from “{trash}” within 30 days. Replaced PDFs are restored as separate scores. Items permanently deleted by the owner cannot be restored."
     },
     "account": {
-      "title": "Leave a Drive, switch devices, or delete your user",
-      "intro": "Returning to the list, leaving a Drive, and logging out have different effects.",
-      "sync": {
-        "title": "Sync before switching devices",
-        "paragraph1": "Check sync on the original device, then log in as the same user on the new device. Unsynced drafts are available only on the original device. Prepare offline copies again on the new device."
-      },
-      "leave": {
-        "title": "Choose how to leave",
-        "paragraph1": "Returning to the list changes only the view. Leaving a Drive revokes the access and sync rights that membership granted. In a regular Drive, personal layers are kept for 30 days. Someone with restore permission can restore the membership within that period.",
-        "paragraph2": "Logging out clears personal layers, editing permissions, and preferences from this browser. Downloaded shared content can remain. Review warnings about pending edits or conflicts. Discard and log out permanently deletes those local changes."
-      },
-      "delete": {
-        "title": "Delete your user",
-        "paragraph1": "In My profile → Account → Delete user, verify your original login method again and confirm. If you own a Drive, first transfer ownership as instructed. Access ends immediately. Your identity and personal layers can be recovered within 30 days if you verify the original login method and explicitly confirm recovery.",
-        "paragraph2": "After the recovery period, deleted data cannot be restored. Shared notes keep your last display name in the Drive. Deleting your user does not delete the whole Drive or recall exported files."
-      }
+      "title": "Switch devices, leave, or recover an account",
+      "devices": "Check that notes have synced on your old device, then sign in with the same account on the new one. Prepare offline copies again.",
+      "leave": "Leaving a drive ends the online access granted by membership. On regular drives, personal layers are kept for 30 days and someone with permission can restore membership. Resolve pending notes and conflicts before signing out. Discarded changes cannot be recovered.",
+      "delete": "Go to “Me → Account → Delete account”. Drive owners must transfer ownership first. Within 30 days of deletion, verify with your original sign-in method and confirm recovery."
     },
     "questions": {
-      "title": "Troubleshoot problems",
-      "intro": "Check the current Drive, the identity you signed in with, and your connection first.",
-      "finding": {
-        "title": "A score is missing or cannot be edited",
-        "paragraph1": "Check the Drive and file name. Refresh the list while online or ask a member with upload permission to confirm. Offline, you can open only prepared copies.",
-        "paragraph2": "To edit, tap the pencil, select the correct layer, and check that you have permission. Restore scores from Trash first. See Members and permissions to find who can grant access."
-      },
-      "sync": {
-        "title": "A sync error or conflict",
-        "paragraph1": "Retry after your internet connection returns. If sync still fails, use Report a problem to send a description and diagnostic information. For permission issues, contact someone who can grant access and keep the drafts on the original device.",
-        "paragraph2": "A conflict means the same note changed in the cloud. Review the local and cloud versions before resolving it. Keep local changes you still need and leave browser site data in place."
-      },
-      "offline": {
-        "title": "An offline copy is not ready or a page will not display",
-        "paragraph1": "Retry saving or verifying under More → Offline use. If the old version is still available offline, it stays until the new version downloads fully. Use the retry or recovery options for display failures to preserve unsynced notes.",
-        "paragraph2": "If the problem persists, use Report a problem to send a description, steps to reproduce, and diagnostic information. Leave out passwords, verification codes, invitation codes, and private scores."
-      }
-    },
-    "updated": "Last updated on <date>2026-10-21</date>",
-    "contentsLabel": "Guide contents",
-    "lead": "Get your scores and notes ready for rehearsal. Start with the first chapter if you are new to Same Page, or find a topic in the table of contents.",
-    "contents": "Contents",
-    "back": "Back to contents",
-    "feedbackHint": "If you encounter a problem, send a description and diagnostic information so the Same Page team can investigate.",
-    "sendFeedback": "Report a problem"
+      "title": "Sync issues or low device storage",
+      "sync": "Reconnect and retry in “{more} → {sync}”. If there is a conflict, compare the local and cloud notes before choosing which to keep.",
+      "storage": "Use “{storage}” to clear downloaded score files. Clearing website data in your browser may erase unsynced drafts and local demo notes."
+    }
   },
   "privacy": {
     "updated": "Last updated on 2026-12-06",
