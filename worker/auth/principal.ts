@@ -1,6 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 
-import { readGuestChoir } from "../choirs/admission";
+import { readGuestChoir, type ChoirEntry } from "../choirs/admission";
 import { AuthorizationError } from "./authorization";
 import { createAuth } from "./create-auth";
 import type { Env, WaitUntilContext } from "../env";
@@ -29,10 +29,7 @@ export async function resolvePrincipal(options: {
 }): Promise<Principal | null> {
   const candidates = await resolvePrincipalCandidates(options);
   if (candidates.user) return candidates.user;
-  return resolveGuestPrincipalFromClaims({
-    env: options.env,
-    claims: candidates.guest,
-  });
+  return guestPrincipal(await readGuestSessionChoir(options.env.DB, candidates.guest));
 }
 
 export async function resolvePrincipalCandidates(options: {
@@ -65,10 +62,12 @@ export async function resolvePrincipalCandidates(options: {
   };
 }
 
-export async function resolveGuestPrincipal(options: {
+type GuestSessionOptions = {
   env: Env;
   guestToken?: string;
-}): Promise<Extract<Principal, { kind: "guest" }> | null> {
+};
+
+export async function resolveGuestSessionChoir(options: GuestSessionOptions) {
   if (!options.guestToken) {
     return null;
   }
@@ -77,23 +76,25 @@ export async function resolveGuestPrincipal(options: {
     options.guestToken,
     options.env.INVITE_SECRET,
   );
-  return resolveGuestPrincipalFromClaims({ env: options.env, claims });
+  return readGuestSessionChoir(options.env.DB, claims);
 }
 
-async function resolveGuestPrincipalFromClaims(options: {
-  env: Env;
-  claims: GuestSession | null;
-}): Promise<Extract<Principal, { kind: "guest" }> | null> {
-  if (!options.claims) return null;
-  const choir = await readGuestChoir(options.env.DB, options.claims);
+export async function resolveGuestPrincipal(options: GuestSessionOptions) {
+  return guestPrincipal(await resolveGuestSessionChoir(options));
+}
 
+function readGuestSessionChoir(db: D1Database, claims: GuestSession | null) {
+  return claims ? readGuestChoir(db, claims) : null;
+}
+
+function guestPrincipal(choir: ChoirEntry | null): Extract<Principal, { kind: "guest" }> | null {
   if (!choir) {
     return null;
   }
 
   return {
     kind: "guest",
-    choirId: options.claims.choirId,
-    guestSessionVersion: options.claims.guestSessionVersion,
+    choirId: choir.id,
+    guestSessionVersion: choir.guestSessionVersion,
   };
 }
