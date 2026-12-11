@@ -6,6 +6,31 @@ export async function channels(env: Env) {
   return releaseDB(env).prepare("SELECT stable,beta,revision FROM release_channels WHERE id=1").first<ChannelRow>();
 }
 
+export async function readAdminReleaseCatalog(env: Env) {
+  const pointer = await channels(env);
+  const { results: events } = await releaseDB(env).prepare(`SELECT id, operator_id AS operatorId, previous_stable AS previousStable,
+    expected_beta AS target, created_at AS createdAt FROM release_promotions ORDER BY created_at DESC, id DESC LIMIT 30`)
+    .all<{ id: string; operatorId: string; previousStable: string; target: string; createdAt: number }>();
+  const ids = [...new Set([...(pointer ? [pointer.stable, pointer.beta] : []), ...events.flatMap(event => [event.previousStable, event.target])])];
+  const rows = ids.length ? (await releaseDB(env).prepare(`SELECT build_id AS buildId, published_at AS publishedAt,
+    CASE WHEN contract = ? THEN manifest_digest END AS digest FROM frontend_releases
+    WHERE ready = 1 AND build_id IN (${ids.map(() => "?").join(",")})`)
+    .bind(releaseContract, ...ids).all<{ buildId: string; publishedAt: number; digest: string | null }>()).results : [];
+
+  // Both the version label and the compatibility proof use the same verified
+  // manifest for this request. A later request reads the catalog again.
+  const sealed = new Map(rows.map(({ buildId, digest }) => [buildId, readSealedManifest(env, buildId, digest)]));
+  const readManifest = (id: string) => sealed.get(id) ?? Promise.resolve(null);
+  const releases = await Promise.all(rows.map(async ({ buildId, publishedAt }) => ({
+    buildId, publishedAt, version: await releaseVersion(env, readManifest(buildId)),
+  })));
+  const [verification, storageCompatible] = pointer ? await Promise.all([
+    extendedVerification(env, pointer.beta),
+    verifyCompatibility(env, pointer.stable, pointer.beta, readManifest).catch(() => false),
+  ]) : [null, false];
+  return { ...pointer, releases, events, verification, storageCompatible };
+}
+
 export async function selectChannelRelease(env: Env, channel: ReleaseChannel) {
   // Keep a missing pointer distinct from a pointer whose release is unavailable.
   const row = await releaseDB(env).prepare(`WITH selected AS (
@@ -68,21 +93,26 @@ export async function stableStorageBaseline(env: Env) {
 
 // Display metadata comes from the same immutable bytes as the running app.
 // Older or unavailable metadata must not prevent viewing the release catalog.
-export async function releaseVersion(env: Env, id: string): Promise<string | null> {
+async function releaseVersion(env: Env, sealed: Promise<ReleaseManifest | null>): Promise<string | null> {
   try {
-    const release = await manifest(env, id), entry = release?.files["build.json"];
-    if (!entry || entry.bytes > 512 * 1024) return null;
-    const object = await env.FRONTEND_RELEASES!.get(`releases/${id}/build.json`);
+    const release = await sealed;
+    const entry = release?.files["build.json"];
+    if (!release || !env.FRONTEND_RELEASES || !entry || entry.bytes > 512 * 1024) return null;
+    const object = await env.FRONTEND_RELEASES.get(`releases/${release.buildId}/build.json`);
     if (!object || object.size !== entry.bytes) return null;
     const bytes = await object.arrayBuffer();
     const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
     if (digest !== entry.sha256) return null;
     const identity = JSON.parse(new TextDecoder().decode(bytes));
-    return identity?.buildId === id && typeof identity.version === "string" && /^v\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(identity.version) ? identity.version : null;
+    return identity?.buildId === release.buildId && typeof identity.version === "string" && /^v\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(identity.version) ? identity.version : null;
   } catch { return null; }
 }
 
-export async function compatibilityReady(env: Env, stable: string, candidate: string) {
+export function compatibilityReady(env: Env, stable: string, candidate: string) {
+  return verifyCompatibility(env, stable, candidate, id => manifest(env, id));
+}
+
+async function verifyCompatibility(env: Env, stable: string, candidate: string, readManifest: (id: string) => Promise<ReleaseManifest | null>) {
   const proof = await releaseDB(env).prepare("SELECT report_digest AS digest FROM release_compatibility WHERE stable=? AND candidate=?").bind(stable,candidate).first<{ digest: string }>();
   if (!proof || !env.FRONTEND_RELEASES) return false;
   const object = await env.FRONTEND_RELEASES.get(`compatibility/${candidate}/${stable}.json`);
@@ -92,7 +122,7 @@ export async function compatibilityReady(env: Env, stable: string, candidate: st
   if (digest !== proof.digest) return false;
   try {
     const report = JSON.parse(new TextDecoder().decode(bytes));
-    const [a,b] = await Promise.all([manifest(env,stable),manifest(env,candidate)]);
+    const [a,b] = await Promise.all([readManifest(stable), readManifest(candidate)]);
     return report.version === 1 && report.passed === true && report.stable === stable && report.candidate === candidate &&
       JSON.stringify(report.engines) === '["chromium","webkit"]' && report.stableProbe === a?.probeDigest && report.candidateProbe === b?.probeDigest;
   } catch { return false; }
