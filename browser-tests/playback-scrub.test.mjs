@@ -151,7 +151,17 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(resetZoom).toHaveCount(0);
  await bar.getByRole('button',{name:'播放',exact:true}).click();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await start();await page.mouse.move(target,y,{steps:6});await page.mouse.move(target,y-130,{steps:6});await page.mouse.up();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
- await start();await page.mouse.move(target-50,y,{steps:6});const playingTarget=await slider.inputValue();await page.mouse.up();await expect(slider).toHaveValue(playingTarget);await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
+ // At this viewport the drag ends at measure index 32. WebKit can still be
+ // displaying the previous pointer step when mouse.move returns.
+ const playingMeasure=32;
+ await start();await page.mouse.move(target-50,y,{steps:6});
+ await expect(slider).toHaveValue(String(playingMeasure));
+ const seeksBeforeRelease=await seekCount();
+ await page.mouse.up();
+ await expect(preview).toHaveCount(0);
+ // The fixture has four quarter notes' worth of ticks per measure.
+ await expect.poll(()=>page.evaluate(before=>window.__seeks.slice(before).at(-1),seeksBeforeRelease)).toBe(playingMeasure*4*960);
+ await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await bar.getByRole('button',{name:'暂停',exact:true}).click();
  await selectPracticeView(page,'原始 PDF');
  await start();await page.mouse.move(target,y,{steps:6});await expect(page.locator('.practice-notation')).toHaveAttribute('data-visible','true');await page.keyboard.press('Escape');await page.mouse.up();await expect(page.locator('.practice-notation')).toHaveAttribute('aria-hidden','true');
