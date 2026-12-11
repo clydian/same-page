@@ -30,6 +30,14 @@ export const publicIntroSchema = z.object({
   locales: z.record(z.string(), intro).refine(locales => Boolean(locales["zh-Hans"])),
 });
 
+const snapshotDigest = z.string().regex(/^[a-f0-9]{64}$/);
+export const publicIntroPointerSchema = z.object({
+  revision: z.number().int().positive(),
+  source: z.string().regex(/^[a-f0-9]{40}$/),
+  snapshot: snapshotDigest,
+  previous: snapshotDigest.nullable(),
+});
+
 // Export only the fields and media designated for the public introduction.
 export function productIntro(t: (key: string) => string, asset: (name: string) => string, locale: string): ProductIntro {
   const media = (name: string) => ({ illustration: asset(name + ".webp"), animation: asset(name + "-animation.webp") });

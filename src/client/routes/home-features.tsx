@@ -27,17 +27,19 @@ function HomeInstall() {
   );
 }
 
-export function HomeFeatures({ content }: { content: ProductIntro }) {
+export function HomeFeatures({ content }: { content?: ProductIntro }) {
   return (
     <div id="features" className="home-features">
-      <nav className="home-feature-nav" aria-label={content.features}>
-        {sections.map(section => (
-          <a key={section} href={`#feature-${section}`}>
-            {content[section].title}
-          </a>
-        ))}
-      </nav>
-      <ProductFeatureSections content={content} />
+      {content && <>
+        <nav className="home-feature-nav" aria-label={content.features}>
+          {sections.map(section => (
+            <a key={section} href={`#feature-${section}`}>
+              {content[section].title}
+            </a>
+          ))}
+        </nav>
+        <ProductFeatureSections content={content} />
+      </>}
       <HomeInstall />
     </div>
   );

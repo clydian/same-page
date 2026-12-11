@@ -38,6 +38,7 @@
   "feedback": "Feedback",
   "scoreDrive": "Score Drive",
   "routeFailed": "Couldn’t load {title}. Try again.",
+  "productIntroUnavailable": "Connect to the internet to view the product introduction.",
   "routeLoading": "Loading {title}…",
   "backToDrive": "Back to Drive",
   "backHome": "Back to home",

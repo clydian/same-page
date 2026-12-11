@@ -1,12 +1,21 @@
 import { startViteServer } from "../scripts/vite-server.mjs";
+import { join } from "node:path";
+import { getPlatformProxy } from "wrangler";
+import { seedPublicIntroFixture } from "../scripts/public-intro-fixture.mjs";
 
 let server;
+
+async function preparePublicIntro({ statePath, configPath }) {
+  const local = await getPlatformProxy({ configPath, persist: { path: join(statePath, "v3") } });
+  try { await seedPublicIntroFixture(local.env.FRONTEND_RELEASES, process.cwd()); }
+  finally { await local.dispose(); }
+}
 
 // Only the stateless dev server is shared. Every test still owns its browser
 // contexts, IndexedDB, API routes and fixture responses.
 export async function globalSetup() {
   if (!process.env.LAYOUT_TEST_ORIGIN) {
-    server = await startViteServer({ script: "dev" });
+    server = await startViteServer({ script: "dev", prepare: preparePublicIntro });
     process.env.LAYOUT_TEST_ORIGIN = server.origin;
   }
 }
@@ -19,5 +28,5 @@ export async function globalTeardown() {
 export async function startVisualServer(options) {
   return process.env.LAYOUT_TEST_ORIGIN
     ? { origin: process.env.LAYOUT_TEST_ORIGIN, stop: async () => {} }
-    : startViteServer(options);
+    : startViteServer({ prepare: preparePublicIntro, ...options });
 }

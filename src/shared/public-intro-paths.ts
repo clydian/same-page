@@ -1,5 +1,9 @@
 export const publicIntroPath = "/api/public-intro/v1";
 export const publicIntroKey = "public-intro/v1/current.json";
+export const publicIntroPointerKey = "public-intro/v1/live.json";
+export const publicIntroSnapshotKey = "public-intro/v1/snapshots/";
 export const publicIntroMediaPrefix = publicIntroPath + "/media/";
 export const publicIntroMediaKey = "public-intro/v1/media/";
 export const publicIntroDigest = /^[a-f0-9]{64}$/;
+export const publicIntroSnapshotLimit = 256_000;
+export const publicIntroMediaLimit = 4_000_000;

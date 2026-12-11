@@ -38,6 +38,7 @@
   "feedback": "Comentarios",
   "scoreDrive": "Unidad de partituras",
   "routeFailed": "No se pudo cargar «{title}». Vuelve a intentarlo.",
+  "productIntroUnavailable": "Conéctate a internet para ver la presentación del producto.",
   "routeLoading": "Cargando «{title}»…",
   "backToDrive": "Volver a la unidad",
   "backHome": "Volver al inicio",

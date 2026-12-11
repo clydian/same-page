@@ -29,6 +29,7 @@ jobs:
       build: ${{ steps.scope.outputs.build }}
       deploy: ${{ steps.scope.outputs.deploy }}
       smoke: ${{ steps.scope.outputs.smoke }}
+      publicIntro: ${{ steps.scope.outputs.publicIntro }}
       browserGroup: ${{ steps.scope.outputs.browserGroup }}
       base: ${{ steps.scope.outputs.base }}
       visualShards: ${{ steps.scope.outputs.visualShards }}
@@ -43,6 +44,25 @@ jobs:
       - name: Determine verification scope
         id: scope
         run: node scripts/ci-scope.mjs
+
+  public-intro:
+    needs: scope
+    if: needs.scope.outputs.publicIntro == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+      - run: node scripts/publish-public-intro.mjs check "$GITHUB_SHA"
+      - run: node --test scripts/publish-public-intro.test.mjs
 
   checks:
     needs: scope
@@ -253,6 +273,10 @@ jobs:
         timeout-minutes: 3
         # Read-only public probe, no production credentials or expiring artifact.
         run: node scripts/verify-built-storage.mjs "$GITHUB_SHA"
+      - name: Public introduction and reader in the same browser profile
+        if: needs.build.result == 'success' && needs.scope.outputs.publicIntro == 'true'
+        timeout-minutes: 3
+        run: node scripts/verify-public-intro.mjs
       - name: Loading performance feedback loop
         if: needs.scope.outputs.performance == 'true'
         run: node scripts/measure-loading-performance.mjs
@@ -322,11 +346,12 @@ jobs:
   # the successful scope job explicitly did not select it.
   verify:
     if: always()
-    needs: [scope, checks, backend, visual, build, platform, smoke]
+    needs: [scope, checks, backend, visual, build, platform, smoke, public-intro]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
       deploy: ${{ needs.scope.outputs.deploy }}
+      publicIntro: ${{ needs.scope.outputs.publicIntro }}
     steps:
       - name: Require every selected verification job
         env:
@@ -344,11 +369,52 @@ jobs:
             smoke: scope.smoke === 'true',
             build: ['build', 'smoke'].some(key => scope[key] === 'true'),
             platform: ['pwa', 'performance', 'build', 'smoke'].some(key => scope[key] === 'true'),
+            'public-intro': scope.publicIntro === 'true',
           };
           for (const [name, selected] of Object.entries(expected)) {
             assert.equal(jobs[name].result, selected ? 'success' : 'skipped', name);
           }
           JS
+
+  publish-public-intro:
+    needs: verify
+    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && github.ref_protected && needs.verify.outputs.publicIntro == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: same-page-public-intro
+      queue: max
+    environment: public-intro
+    permissions:
+      contents: read
+      deployments: none
+    steps:
+      - name: Checkout the verified main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Use Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            android/package-lock.json
+      - name: Install content publication dependencies
+        run: |
+          npm ci --ignore-scripts --prefer-offline --no-audit --no-fund
+          npm ci --prefix android --ignore-scripts --prefer-offline --no-audit --no-fund
+      - name: Refresh the protected main history
+        run: git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+      - name: Publish verified introduction snapshot
+        run: node scripts/publish-public-intro.mjs publish "$GITHUB_SHA"
+        env:
+          PUBLIC_INTRO_R2_ACCOUNT_ID: ${{ vars.PUBLIC_INTRO_R2_ACCOUNT_ID }}
+          PUBLIC_INTRO_R2_ACCESS_KEY_ID: ${{ secrets.PUBLIC_INTRO_R2_ACCESS_KEY_ID }}
+          PUBLIC_INTRO_R2_SECRET_ACCESS_KEY: ${{ secrets.PUBLIC_INTRO_R2_SECRET_ACCESS_KEY }}
+          PUBLIC_INTRO_R2_SESSION_TOKEN: ${{ secrets.PUBLIC_INTRO_R2_SESSION_TOKEN }}
 
   deploy:
     # ci-scope includes this production workflow so pipeline repairs exercise deployment.
@@ -356,8 +422,12 @@ jobs:
     # bootstrap workflow may deploy. Later main pushes cannot replace its baseline.
     # Unselected checks may be skipped. The verify gate decides whether every
     # selected check passed; do not inherit success() across skipped ancestors.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
-    needs: verify
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' &&
+      (needs.verify.outputs.publicIntro != 'true' || needs.publish-public-intro.result == 'success')
+    needs: [verify, publish-public-intro]
     runs-on: ubuntu-latest
     # Channel publication runs the same browser compatibility probe as platform.
     container:
@@ -491,6 +561,10 @@ jobs:
       - name: Verify production deployment
         if: steps.admission.outputs.proceed == 'true'
         run: npm run verify:deployment -- https://samepage.clyapps.com "$GITHUB_SHA"
+
+      - name: Verify public introduction before client admission
+        if: steps.admission.outputs.proceed == 'true' && needs.verify.outputs.publicIntro == 'true'
+        run: node scripts/publish-public-intro.mjs verify-online https://samepage.clyapps.com
 
       - name: Admit verified frontend to beta
         id: admit

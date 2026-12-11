@@ -51,6 +51,7 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 
 | Job | 职责 |
 | --- | --- |
+| `public-intro` | 校验介绍快照的候选提交、语言、词条、图片与发布原子性。纯介绍变更只选中此验证 |
 | `checks` | lint、typecheck、Node/组件测试 |
 | `backend` | 按 scope 顺序运行 Worker 与迁移验证；与前端检查并行，数据库保持独立隔离 |
 | `visual` | 使用 2 个 runner 执行所选核心交互及本次变更的核心用例，相关扩展独立报告 |
@@ -65,7 +66,9 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 
 `npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
 
-日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
+官网介绍由 `publish-public-intro` 独立发布至现有 R2 桶，限通过 `verify` 的受保护 main。详见[介绍发布说明](public-introduction.md)。
+
+日常应用部署要求 `verify` 成功、本次 main 变更选择发布、同批介绍候选已发布（若涉及），并且 repository variable
 `RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
 初始化来源见[发布记录](production-release.md#初始化记录)。
 

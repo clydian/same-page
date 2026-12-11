@@ -1,4 +1,6 @@
 import { installReadingPreferenceLocks } from "../test/reading-preference-locks";
+import { publicIntroResponse } from "../test/public-intro-fixture";
+import { publicIntroPath } from "../shared/public-intro-paths";
 import { storeOfflineScore } from "./platform/local-database";
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../shared/drive-permissions";
 import { Blob as NodeBlob } from "node:buffer";
@@ -118,6 +120,8 @@ describe("AppRoutes", () => {
   });
 
   it("introduces the three public features with login and drive creation as the public entry actions", async () => {
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation((input, init) => input === publicIntroPath ? Promise.resolve(publicIntroResponse()) : original(input, init));
     render(
       <MemoryRouter initialEntries={["/"]}>
         <AppRoutes />
@@ -137,7 +141,8 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("button", { name: "打开示例乐谱" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "输入邀请码" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("邀请码")).not.toBeInTheDocument();
-    expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
+    expect(fetch).toHaveBeenCalledWith(publicIntroPath, expect.objectContaining({ cache: "no-store", credentials: "omit" }));
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/guest/preview-choir")).toBe(false);
   });
 
   it("retains local intent independently when overlapping preference saves fail", async () => {
