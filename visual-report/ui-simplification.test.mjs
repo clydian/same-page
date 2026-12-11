@@ -26,7 +26,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const drive = `${app.origin}/choirs/visual-choir`;
     await page.goto(`${drive}/memberships`);
     await page.getByText("周宁", { exact: true }).click();
-    await page.locator("details.lifecycle-member").filter({ has: page.getByRole("heading", { name: "周宁", exact: true }) }).getByText("编辑权限", { exact: true }).click();
+    await page.getByText("编辑权限", { exact: true }).click();
     await assertFits();
     const info = page.getByRole("button", { name: "上传文件说明" });
     await info.focus(); await page.keyboard.press("Enter");

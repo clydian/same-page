@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { captureReadIdentity } from "../settings/read-resource";
 import { captureSettingsLifetime, useSettingsLifetime } from "../settings/use-settings-lifetime";
 
 export function useTrashRestore(writable: boolean) {
   const lifetime = useSettingsLifetime(writable);
+  const gate = useRef(false);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const reread = () => setAttempt(value => value + 1);
@@ -12,7 +13,8 @@ export function useTrashRestore(writable: boolean) {
     operation: (isCurrent: () => boolean) => Promise<void>,
     onError: () => void,
   ) {
-    if (!writable) return;
+    if (!writable || gate.current) return;
+    gate.current = true;
     const sameIdentity = captureReadIdentity();
     const sameLifetime = captureSettingsLifetime(lifetime);
     // Callers check again after each await that can precede a visible change.
@@ -23,6 +25,7 @@ export function useTrashRestore(writable: boolean) {
     } catch {
       if (isCurrent()) onError();
     } finally {
+      gate.current = false;
       setBusy(false);
       if (!isCurrent()) reread();
     }

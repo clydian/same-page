@@ -1,34 +1,45 @@
+import { Blob as NodeBlob } from "node:buffer";
 import * as localFiles from "../offline/local-files";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activateVerifiedOfflineScore, localDatabase } from "../platform/local-database";
 import { resolveLocalWorkspace } from "../platform/local-workspace";
-import { listLocalFiles } from "../offline/local-files";
+import { localFileInventory } from "../offline/local-files";
 import LocalStoragePage from "./local-storage-page";
 import { NavigationProvider } from "../navigation/navigation";
 
-beforeEach(async () => { await localDatabase.open(); });
-afterEach(() => vi.restoreAllMocks());
+beforeEach(async () => { vi.stubGlobal("Blob", NodeBlob); await localDatabase.open(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it("offers cancellation then clears this device's file and updates its space", async () => {
   const workspace = await resolveLocalWorkspace({ authenticatedUserId: "storage-user", choirId: "drive", scoreId: "score" });
   await activateVerifiedOfflineScore({ ...workspace, key: "stored-file", versionId: "v1", fileName: "排练.pdf", sha256: "a".repeat(64), pageCount: 1, blob: new Blob([new Uint8Array(1024)]), annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 } });
+  await localDatabase.offlineScores.put({ ...workspace, key: "older-file", versionId: "v0", fileName: "排练.pdf", sha256: "b".repeat(64), pageCount: 1, blob: new Blob([new Uint8Array(2048)]), active: 0, verifiedAt: 1 });
+  const xmlKey = JSON.stringify(["offline-musicxml", workspace.ownerKey, "drive", "score", "xml", 1]);
+  await localDatabase.system.put({ key: xmlKey, value: "{}", blob: new Blob([new Uint8Array(4096)]) });
   render(<MemoryRouter initialEntries={["/choirs/drive/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
-  expect(await screen.findByText(/副本不可用，需重新下载/)).toBeInTheDocument();
+  expect(await screen.findByText(/7.0 KB · 2 个 PDF 版本/)).toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: "移除 排练 的离线副本" }));
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
-  expect(await listLocalFiles()).toHaveLength(1);
+  expect((await localFileInventory("drive", "storage-user")).items).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "移除 排练 的离线副本" }));
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "确认清理" })); });
-  expect(await screen.findByText(/已清理 .* 本机谱面文件/)).toBeInTheDocument();
-  expect(await listLocalFiles()).toEqual([]);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "移除离线副本" })); });
+  expect(await screen.findByText(/已释放 /)).toBeInTheDocument();
+  expect((await localFileInventory("drive", "storage-user")).items).toEqual([]);
+  expect(await localDatabase.offlineScores.count()).toBe(0);
+  expect(await localDatabase.system.get(xmlKey)).toBeUndefined();
   await waitFor(() => expect(screen.queryByRole("button", { name: "移除 排练 的离线副本" })).not.toBeInTheDocument());
 });
 
 it("keeps failed files and retries only unfinished batch cleanup", async () => {
   for (const scoreId of ["first", "second"]) {
     const workspace = await resolveLocalWorkspace({ authenticatedUserId: "batch-user", choirId: "batch", scoreId });
-    await activateVerifiedOfflineScore({ ...workspace, key: scoreId, versionId: "v1", fileName: `${scoreId}.pdf`, sha256: "a".repeat(64), pageCount: 1, blob: new Blob([new Uint8Array(1024)]), annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 } });
+    if (scoreId === "first") {
+      await activateVerifiedOfflineScore({ ...workspace, key: scoreId, versionId: "v1", fileName: `${scoreId}.pdf`, sha256: "a".repeat(64), pageCount: 1, blob: new Blob([new Uint8Array(1024)]), annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 } });
+    } else {
+      await localDatabase.system.put({ key: JSON.stringify(["offline-musicxml", workspace.ownerKey, "batch", scoreId, "xml", 1]),
+        value: JSON.stringify({ scoreName: "XML-only" }), blob: new Blob([new Uint8Array(512)]) });
+    }
   }
   const realClear = localFiles.clearLocalFiles;
   let fail = true;
@@ -37,13 +48,14 @@ it("keeps failed files and retries only unfinished batch cleanup", async () => {
     return realClear(scope);
   });
   render(<MemoryRouter initialEntries={["/choirs/batch/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
+  expect(await screen.findByRole("link", { name: "XML-only" })).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: /清理全部/ }));
   fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
   await screen.findByText(/1 项未完成/);
-  expect(await listLocalFiles()).toHaveLength(1);
+  expect((await localFileInventory("batch", "batch-user")).items).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "重试未完成清理" }));
   fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
-  await screen.findByText(/已清理 .* 本机谱面文件/);
-  expect(await listLocalFiles()).toEqual([]);
+  await screen.findByText(/已释放 /);
+  expect((await localFileInventory("batch", "batch-user")).items).toEqual([]);
   expect(clear.mock.calls.map(([scope]) => scope.scoreId)).toEqual(["first", "second", "second"]);
 });

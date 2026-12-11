@@ -1,38 +1,46 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { Button, Form, Input, Label, MenuItem, MenuTrigger, Popover, TextField } from "react-aria-components";
+import { useMessages } from "../../i18n";
+import { attachmentListSchema, type ScoreAttachment } from "../../shared/attachments";
+import { scoreDisplayName, scorePdfFileName } from "../../shared/score-display-name";
+import { replacedPdfListSchema, scoreTrashResponseSchema, type ReplacedPdf, type TrashedScoreSummary } from "../../shared/scores";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
-import { useMessages } from "../../i18n";
-import { invalidateSettingsLifetime } from "../settings/use-settings-lifetime";
-import { SettingsRequestError, isSettingsReadDenied } from "../settings/settings-request";
-import { settingsError } from "../settings/settings-error";
-import { PurgeDialog } from "../drives/purge-dialog";
-import { ReplacedPdfTrash } from "./replaced-pdf-trash";
-import { AttachmentTrash } from "./attachments/attachment-trash";
-import { scoreDisplayName, scorePdfFileName } from "../../shared/score-display-name";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
-import { type FormEvent, useEffect, useState } from "react";
-import {
-  Button,
-
-  Form,
-  Input,
-  Label,
-  TextField,
-} from "react-aria-components";
-
-import {
-  scoreTrashResponseSchema,
-  type TrashedScoreSummary,
-} from "../../shared/scores";
+import { PurgeDialog } from "../drives/purge-dialog";
+import { Menu } from "../navigation/overlays";
+import { settingsError } from "../settings/settings-error";
+import { isSettingsReadDenied, SettingsRequestError } from "../settings/settings-request";
+import { invalidateSettingsLifetime } from "../settings/use-settings-lifetime";
+import { attachmentMessage, attachmentPath } from "./attachments/api";
+import { attachmentFetch } from "./attachments/request";
 import { uploadMessage } from "./library-format";
 import { useTrashRestore } from "./use-trash-restore";
+import "./file-row-menu.css";
 
-export function TrashContents({
-  userId,
-  choirId,
-  canPurge = false,
-  writable = true,
-  onRestored,
-}: {
+type TrashItem =
+  | { kind: "score"; file: TrashedScoreSummary }
+  | { kind: "attachment"; file: ScoreAttachment }
+  | { kind: "pdf"; file: ReplacedPdf };
+
+const groups = [
+  { kind: "score", title: "trashScores", error: "trashContentsRecycleBinCannotOpened" },
+  { kind: "attachment", title: "attachmentTrashDeletedAttachmentsAutomaticallyDeleted", error: "attachmentTrashDeletedAttachmentCannotRead" },
+  { kind: "pdf", title: "replacedPdfTrashReplacedPdf", error: "replacedPdfTrashReplacedPdfCannotRead" },
+] as const;
+
+function itemName(item: TrashItem) {
+  return item.kind === "attachment" ? item.file.name : scoreDisplayName(item.file.fileName);
+}
+
+async function readTrash(response: Promise<Response>, items: (body: unknown) => TrashItem[]) {
+  const result = await response;
+  if (!result.ok) throw new SettingsRequestError(result.status);
+  return items(await result.json());
+}
+
+export function TrashContents({ userId, choirId, canPurge = false, writable = true, onRestored }: {
   userId: string;
   choirId: string;
   canPurge?: boolean;
@@ -41,124 +49,179 @@ export function TrashContents({
 }) {
   const t = useMessages("library");
   const { lifetime, busy, attempt, reread, runRestore } = useTrashRestore(writable);
-  const [purging, setPurging] = useState<TrashedScoreSummary | null>(null);
-  const [trash, setTrash] = useState<TrashedScoreSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<TrashItem[]>([]);
+  const [pending, setPending] = useState(true);
+  const [previousWritable, setPreviousWritable] = useState(writable);
+  const [readErrors, setReadErrors] = useState<Partial<Record<TrashItem["kind"], string>>>({});
+  const [purging, setPurging] = useState<TrashItem | null>(null);
+  const [editing, setEditing] = useState<TrashItem | null>(null);
+  const [name, setName] = useState("");
+  const [now] = useState(Date.now);
   const feedback = useFeedbackMessage();
-  const { message, setMessage } = feedback;
-  const [restoreConflict, setRestoreConflict] = useState<TrashedScoreSummary | null>(null);
-  const [restoreName, setRestoreName] = useState("");
+  const { setMessage } = feedback;
+  const base = `/api/choirs/${choirId}`;
 
   useEffect(() => {
     if (!writable) return;
-    let active = true;
-    void diagnosticFetch(`/api/choirs/${choirId}/scores/trash`)
-      .then(async (response) => {
-        if (!response.ok) throw new SettingsRequestError(response.status);
-        const scores = scoreTrashResponseSchema.parse(await response.json()).scores;
-        if (active) { setTrash(scores); setLoading(false); }
-      })
-      .catch(error => {
-        if (active) {
-          if (isSettingsReadDenied(error)) {
-            invalidateSettingsLifetime(lifetime); setTrash([]); setRestoreConflict(null); setRestoreName(""); setPurging(null); }
-          setMessage(settingsError(error, t("trashContentsRecycleBinCannotOpened"))); setLoading(false);
+    const abort = new AbortController();
+    const options = { signal: abort.signal };
+    void Promise.allSettled([
+      readTrash(diagnosticFetch(base + "/scores/trash", options), body => scoreTrashResponseSchema.parse(body).scores.map(file => ({ kind: "score", file }))),
+      readTrash(attachmentFetch(base + "/attachments/trash", options), body => attachmentListSchema.parse(body).attachments.map(file => ({ kind: "attachment", file }))),
+      readTrash(diagnosticFetch(base + "/pdf-trash", options), body => replacedPdfListSchema.parse(body).files.map(file => ({ kind: "pdf", file }))),
+    ]).then(results => {
+      if (abort.signal.aborted) return;
+      const errors: typeof readErrors = {};
+      const denied = new Set<TrashItem["kind"]>();
+      groups.forEach(({ kind, error }, index) => {
+        const result = results[index];
+        if (result.status === "rejected") {
+          errors[kind] = settingsError(result.reason, t(error));
+          if (isSettingsReadDenied(result.reason)) denied.add(kind);
         }
       });
-    return () => {
-      active = false;
-    };
-  }, [choirId, attempt, writable, lifetime, setMessage, t]);
+      if (denied.size) {
+        invalidateSettingsLifetime(lifetime);
+        setEditing(null);
+        setPurging(null);
+      }
+      setItems(previous => results.flatMap((result, index) => result.status === "fulfilled" ? result.value
+        : previous.filter(item => item.kind === groups[index].kind && !denied.has(item.kind))));
+      setReadErrors(errors);
+      setPending(false);
+    });
+    return () => abort.abort();
+  }, [base, attempt, writable, lifetime, t]);
 
-  if (purging && !writable) setPurging(null);
+  if (previousWritable !== writable) {
+    setPreviousWritable(writable);
+    if (writable) setPending(true);
+  }
+  if (purging && (!writable || !canPurge)) setPurging(null);
+  if (editing && !writable) setEditing(null);
 
-  const restoreScore = (score: TrashedScoreSummary, nextName?: string) => {
+  function path(item: TrashItem) {
+    if (item.kind === "attachment") return attachmentPath(choirId, item.file.scoreId, item.file.id);
+    return `${base}/${item.kind === "pdf" ? "pdf-trash" : "scores"}/${item.file.id}`;
+  }
+
+  function removeRow(item: TrashItem) {
+    setItems(current => current.filter(entry => entry.kind !== item.kind || entry.file.id !== item.file.id));
+  }
+
+  function restore(item: TrashItem, nextName?: string) {
     let confirmed = false;
     return runRestore(async current => {
       setMessage(null);
-      if (nextName) {
-        const rename = await diagnosticFetch(`/api/choirs/${choirId}/scores/${score.id}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ fileName: scorePdfFileName(nextName) }),
-        });
+      const url = path(item);
+      const headers = { "content-type": "application/json" };
+      if (item.kind === "score" && nextName) {
+        const rename = await diagnosticFetch(url, { method: "PATCH", headers, body: JSON.stringify({ fileName: scorePdfFileName(nextName) }) });
         if (!current()) return;
         if (!rename.ok) {
           const payload = await rename.json().catch(() => null);
-          if (!current()) return;
-          setMessage(uploadMessage(rename.status, payload));
+          if (current()) setMessage(uploadMessage(rename.status, payload));
           return;
         }
       }
-      const response = await diagnosticFetch(`/api/choirs/${choirId}/scores/${score.id}/restore`, {
+      const send = item.kind === "attachment" ? attachmentFetch : diagnosticFetch;
+      const response = await send(url + "/restore", {
         method: "POST",
+        ...(item.kind === "pdf" && nextName ? { headers, body: JSON.stringify({ fileName: scorePdfFileName(nextName), expectedReplacedAt: item.file.replacedAt }) } : {}),
       });
       if (!current()) return;
-      if (response.status === 409) {
+      if (!response.ok) {
         const payload = await response.json().catch(() => null);
         if (!current()) return;
-        if (payload?.error !== "filename_conflict") { setMessage(uploadMessage(response.status, payload)); return; }
-        setRestoreConflict(score);
-        setRestoreName(scoreDisplayName(score.fileName));
-        setMessage(t("trashContents"));
+        if (item.kind === "score" && response.status === 409 && payload?.error === "filename_conflict") {
+          setEditing(item);
+          setName(itemName(item));
+          setMessage(t("trashContents"));
+        } else if (item.kind === "score" && response.status === 404) {
+          setEditing(null);
+          removeRow(item);
+          setMessage(t("trashContentsRefreshCloudDisk"));
+        } else if (item.kind === "attachment") setMessage(attachmentMessage(response.status, payload));
+        else if (item.kind === "pdf" && response.status === 404) setMessage(t("replacedPdfTrashPdfNoLongerRecoverable"));
+        else if (item.kind === "pdf" || response.status === 409) setMessage(uploadMessage(response.status, payload));
+        else setMessage(t("trashContentsRestoreNotCompletedTry"));
         return;
       }
-      if (response.status === 404) {
-        setRestoreConflict(null);
-        setTrash((current) => current.filter((entry) => entry.id !== score.id));
-        setMessage(t("trashContentsRefreshCloudDisk"));
-        return;
-      }
-      if (!response.ok) throw new Error("restore_failed");
-      setRestoreConflict(null);
-      setTrash((current) => current.filter((entry) => entry.id !== score.id));
       confirmed = true;
+      setEditing(null);
+      removeRow(item);
       await onRestored();
-      if (current()) setMessage(t("trashContents2"), { duration: 5000 });
-    }, () => setMessage(confirmed ? t("trashRestoreRefreshFailed") : t("trashContentsRestoreNotCompletedTry")));
-  };
+      if (current()) setMessage(t(item.kind === "score" ? "trashContents2" : item.kind === "pdf" ? "replacedPdfTrashPdfHasBeenRestored" : "trashAttachmentRestored"), { duration: 5000 });
+    }, () => setMessage(t(confirmed ? "trashRestoreRefreshFailed" : item.kind === "pdf" ? "replacedPdfTrashRestoringAgainNotCreate"
+      : item.kind === "attachment" ? "attachmentTrashRecoveryResultNotConfirmed" : "trashContentsRestoreNotCompletedTry")));
+  }
 
-  const submitConflict = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (restoreConflict) void restoreScore(restoreConflict, restoreName);
-  };
-
-  return (
-    <section aria-label={t("trashContentsRecycleBinFiles")}>
-              <p className="dialog-copy">{t("trashContents3")}</p>
-              {loading ? <p role="status">{t("trashContentsReadingRecycleBin")}</p> : trash.length > 0 ? (
-                <ul className="trash-list">
-                  {trash.map((score) => (
-                    <li key={score.id}>
-                      <span>
-                        <strong>{scoreDisplayName(score.fileName)}</strong>
-                        <small>{t("trashExpiresAfter", { days: daysRemaining(score.trashExpiresAt) })}</small>
-                      </span>
-                      <Button isDisabled={busy || !writable} onPress={() => void restoreScore(score)}>{t("membershipManagementRecoveryMembership")}</Button>
-                      {canPurge && <Button className="primary-button destructive-button" isDisabled={busy || !writable} onPress={() => setPurging(score)}>{t("replacedPdfTrashCompletelyDeleted")}</Button>}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                message && !feedback.temporary ? <Button isDisabled={!writable} onPress={() => { setMessage(null); setLoading(true); reread(); }}>{t("trashContentsReReadRecycleBin")}</Button> : <p className="dialog-copy">{t("trashContentsThereNoDeletedScores")}</p>
-              )}
-              {purging && writable && <PurgeDialog userId={userId} path={`/api/choirs/${choirId}/scores/${purging.id}/purge`} title={t("trashContentsCompletelyDeleteScore")} description={t("trashContentsPdfFilesAttachmentsNotes", { name: String(scoreDisplayName(purging.fileName)) })} onClose={() => setPurging(null)} onComplete={async () => { setTrash(current => current.filter(score => score.id !== purging.id)); setPurging(null); await onRestored(); }} />}
-              <ReplacedPdfTrash key={`pdf:${userId}:${choirId}`} userId={userId} choirId={choirId} canPurge={canPurge} writable={writable} onRestored={onRestored} />
-              <AttachmentTrash writable={writable} key={`${userId}:${choirId}`} choirId={choirId} onRestored={onRestored} />
-              {restoreConflict ? (
-                <Form className="entry-form restore-conflict" onSubmit={submitConflict}>
-                  <TextField isRequired value={restoreName} onChange={setRestoreName} maxLength={255}>
-                    <Label>{t("trashContentsNewFileNameUse")}</Label>
-                    <Input autoFocus />
-                  </TextField>
-                  <Button type="submit" isDisabled={busy || !writable}>{t("trashContentsRenameRestore")}</Button>
-                </Form>
-              ) : null}
-              <FeedbackMessage feedback={feedback} className="form-message" />
-    </section>
-  );
+  const errors = [...new Set(Object.values(readErrors))];
+  return <section className="drive-trash" aria-label={t("trashContentsRecycleBinFiles")}>
+    {(items.length > 0 || pending) && <p className="settings-copy">{t("trashRetention")}</p>}
+    {!writable ? <p role="status">{t("trashUnavailable")}</p> : pending && <p role="status">{t("trashContentsReadingRecycleBin")}</p>}
+    {writable && !pending && errors.length === 0 && items.length === 0 && <p className="library-empty-state">{t("trashEmpty")}</p>}
+    {groups.map(({ kind, title }) => {
+      const rows = items.filter(item => item.kind === kind);
+      if (!rows.length) return null;
+      return <section key={kind} className="trash-group" aria-label={t(title)}><h2>{t(title)}</h2>
+        <ul className="settings-file-list">{rows.map(item => {
+          const active = editing?.kind === kind && editing.file.id === item.file.id;
+          const disabled = busy || !writable || pending || Boolean(readErrors[kind]);
+          return <li key={item.file.id}>
+            <TrashRow name={itemName(item)} source={item.kind === "attachment" ? item.file.scoreName : undefined}
+              days={item.file.trashExpiresAt === null ? undefined : Math.max(1, Math.ceil((item.file.trashExpiresAt - now) / 86400000))}
+              actions={<>
+                <Button className="secondary-button" isDisabled={disabled || active} onPress={() => {
+                  if (item.kind !== "pdf") void restore(item);
+                  else {
+                    setEditing(item);
+                    setName(t("replacedPdfTrashRecovery", { name: itemName(item) }));
+                    setMessage(null);
+                  }
+                }}>{t(item.kind === "pdf" ? "replacedPdfTrashRevertIndependentScore" : "membershipManagementRecoveryMembership")}</Button>
+                {canPurge && kind !== "attachment" && <MenuTrigger>
+                  <Button className="file-menu-button" aria-label={t("trashMoreActions", { name: itemName(item) })} isDisabled={disabled}><MoreHorizontal size={20} aria-hidden="true" /></Button>
+                  <Popover className="file-menu-popover" placement="bottom end">
+                    <Menu onAction={() => setPurging(item)}><MenuItem className="destructive-link">{t("replacedPdfTrashCompletelyDeleted")}</MenuItem></Menu>
+                  </Popover>
+                </MenuTrigger>}
+              </>} />
+            {active && <Form className="entry-form restore-conflict" onSubmit={event => { event.preventDefault(); void restore(item, name); }}>
+              <TextField isRequired value={name} onChange={setName} maxLength={255} isDisabled={disabled}>
+                <Label>{t(kind === "pdf" ? "replacedPdfTrashRestoredFileName" : "trashContentsNewFileNameUse")}</Label><Input autoFocus />
+              </TextField>
+              <Button className="primary-button" type="submit" isDisabled={disabled}>{t(kind === "pdf" ? "trashConfirmIndependentRestore" : "trashContentsRenameRestore")}</Button>
+              <Button className="secondary-button" isDisabled={busy} onPress={() => { setEditing(null); setMessage(null); }}>{t("cancel")}</Button>
+            </Form>}
+          </li>;
+        })}</ul>
+      </section>;
+    })}
+    {errors.length > 0 && <div className="settings-feedback" role="alert">
+      {errors.map(error => <p key={error}>{error}</p>)}
+      <Button className="text-button" isDisabled={busy || !writable || pending} onPress={() => { setPending(true); reread(); }}>{t("readAgain")}</Button>
+    </div>}
+    <FeedbackMessage feedback={feedback} className="form-message" />
+    {purging && writable && canPurge && <PurgeDialog userId={userId} path={path(purging) + "/purge"}
+      title={t(purging.kind === "score" ? "trashContentsCompletelyDeleteScore" : "replacedPdfTrashCompletelyDeletePdf")}
+      description={purging.kind === "score" ? t("trashContentsPdfFilesAttachmentsNotes", { name: itemName(purging) }) : t("replacedPdfTrashRecycleBinPdfNot")}
+      onClose={() => setPurging(null)} onComplete={async current => {
+        if (!current()) return;
+        removeRow(purging);
+        setPurging(null);
+        await onRestored();
+      }} />}
+  </section>;
 }
 
-function daysRemaining(expiresAt: number) {
-  return Math.max(1, Math.ceil((expiresAt - Date.now()) / (24 * 60 * 60 * 1000)));
+function TrashRow({ name, source, days, actions }: { name: string; source?: string; days?: number; actions: ReactNode }) {
+  const t = useMessages("library");
+  return <div className="settings-file-row">
+    <div><strong>{name}</strong>
+      {source && <p>{t("trashSourceScore", { name: source })}</p>}
+      {days !== undefined && <p>{t("trashExpiresAfter", { days })}</p>}
+    </div>
+    <div className="trash-row-actions">{actions}</div>
+  </div>;
 }

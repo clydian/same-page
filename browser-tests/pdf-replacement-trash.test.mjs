@@ -103,12 +103,12 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     assert.notEqual(current, original);
     await page.goto(url + "/settings/trash");
     const trash = page.getByRole("region", { name: "被替换的 PDF", exact: true });
-    await expect(trash.getByRole("button", { name: "恢复", exact: true })).toHaveCount(2);
-    await trash.getByRole("button", { name: "恢复", exact: true }).first().click();
+    await expect(trash.getByRole("button", { name: "恢复为独立乐谱", exact: true })).toHaveCount(2);
+    await trash.getByRole("button", { name: "恢复为独立乐谱", exact: true }).first().click();
     await expect(trash.getByLabel("恢复后的文件名")).toHaveValue("本地链路测试（恢复）");
     await page.screenshot({ path: `artifacts/verification/pdf-replacement-trash/${engine}-trash.png`, fullPage: true });
-    await trash.getByRole("button", { name: "恢复为独立乐谱", exact: true }).click();
-    await expect(trash.getByRole("button", { name: "恢复", exact: true })).toHaveCount(1);
+    await trash.getByRole("button", { name: "确认恢复", exact: true }).click();
+    await expect(trash.getByRole("button", { name: "恢复为独立乐谱", exact: true })).toHaveCount(1);
     assert.equal((await (await context.request.get(`${source}/versions`)).json()).currentVersionId, current);
     await page.goto(url);
     await expect(page.getByRole("link", { name: /本地链路测试（恢复）/ })).toBeVisible();
