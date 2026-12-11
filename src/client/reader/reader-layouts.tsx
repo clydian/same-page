@@ -35,14 +35,10 @@ import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
 import type { PDFDocumentProxy } from "./pdf-document";
 import { PdfPageCanvas, type PdfPageRenderLease } from "./pdf-page";
-import {
-  calculateFittedPageWidth,
-  calculatePageTurnDistance,
-} from "./reader-dimensions";
+import { calculateFittedPageWidth } from "./reader-dimensions";
 import { PAGE_TURN_SETTLE_MS, type PagedReader, type PagedReaderItem } from "./use-paged-reader";
 import { useReaderGestures } from "./use-reader-gestures";
 
-const PAGE_TURN_GUTTER_PX = 14;
 const AnnotationOverlay = lazy(() =>
   import("../annotations/annotation-overlay").then((module) => ({
     default: module.AnnotationOverlay,
@@ -110,10 +106,8 @@ export function PageLayout({
   );
   const renderedWidth = Math.max(1, fitWidth * zoom);
   const renderedHeight = renderedWidth / pageRatio;
-  const pageTurnDistance = calculatePageTurnDistance(
-    size.width,
-    PAGE_TURN_GUTTER_PX,
-  );
+  // Full-width papers meet during the slide. Fitted papers keep their own margins.
+  const pageTurnDistance = Math.max(1, size.width);
   const showPageWindow = !annotationProps.editing || pager.phase !== "idle";
   const pageItems: PagedReaderItem[] = showPageWindow
     ? pager.items

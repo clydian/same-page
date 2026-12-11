@@ -91,7 +91,7 @@
 :root[data-paper-theme="inverted"] { --paper-background: #1a1a1a; --paper-ink: #e6e6e6; --paper-filter: invert(.9); }
 :root[data-paper-theme="inverted"][data-invert-annotations="true"] { --annotation-filter: invert(.9); }
 .pdf-page-canvas canvas, .pdf-thumbnail canvas { filter: var(--paper-filter); }
-.pdf-page-canvas, .pdf-thumbnail { background: var(--paper-background); }
+.pdf-thumbnail { background: var(--paper-background); }
 :root[data-paper-theme] .practice-notation-paper { background: var(--paper-background); color: var(--paper-ink); }
 :root[data-paper-theme] .reader-loading__paper { background: var(--paper-background); }
 .annotation-overlay > svg, .annotation-overlay > .annotation-text, .annotation-text-anchor textarea { filter: var(--annotation-filter); }
