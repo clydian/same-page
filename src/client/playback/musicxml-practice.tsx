@@ -66,6 +66,7 @@ export function MusicXmlPractice({
   container,
   viewport,
   embedded = false,
+  embeddedTitle,
   onReady,
 }: {
   source?: PlaybackSource;
@@ -78,6 +79,7 @@ export function MusicXmlPractice({
   container: RefObject<HTMLDivElement | null>;
   viewport: RefObject<HTMLDivElement | null>;
   embedded?: boolean;
+  embeddedTitle?: string;
   onReady?(ready: boolean): void;
 }) {
   const focus = usePracticeFocus(embedded);
@@ -180,6 +182,7 @@ export function MusicXmlPractice({
         source={source}
         loopPreviewing={loopPreviewing}
         embedded={embedded}
+        embeddedTitle={embeddedTitle}
         notationZoom={view !== "pdf" && view !== "compare" ? notationZoom : undefined}
         loopStatus={state.loop ? t("measureRange", { start: measureLabel(state.loop.start), end: measureLabel(state.loop.end) }) : undefined}
         ready={ready}

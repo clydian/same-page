@@ -600,5 +600,33 @@
     "sharp": "Sharp",
     "flat": "Flat",
     "inTune": "In tune"
+  },
+  "transcription": {
+    "title": "Transcribe score",
+    "localFixture": "This local demo uses a synthetic score and never contacts an AI service.",
+    "source": "Score source",
+    "library": "Choose from the drive",
+    "upload": "Upload a temporary PDF",
+    "pdf": "PDF score",
+    "choosePdf": "Choose a PDF",
+    "noPdf": "No eligible PDFs",
+    "disclosure": "Live transcription sends the one selected PDF to AI for processing. Temporary uploads stay out of the drive. Preview or download the result.",
+    "start": "Start transcription",
+    "loading": "Loading the drive…",
+    "unavailable": "Sign in and open a drive you can access.",
+    "inputError": "Choose a valid PDF up to 12 pages and 4 MiB.",
+    "requestError": "The request could not be completed. Try again shortly.",
+    "resultError": "Could not open the preview or download.",
+    "result": "Transcription result",
+    "running": "Transcribing…",
+    "ready": "Transcription complete. Preview or download the result.",
+    "failed": "Transcription failed. Check the input and try again.",
+    "cancelled": "Transcription cancelled.",
+    "expired": "This transcription has expired.",
+    "revoked": "Access to the source was lost. The result has been closed.",
+    "cancel": "Cancel transcription",
+    "preview": "Preview",
+    "closePreview": "Close preview",
+    "download": "Download MusicXML"
   }
 }

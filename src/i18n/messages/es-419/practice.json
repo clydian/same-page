@@ -600,5 +600,33 @@
     "sharp": "Alta",
     "flat": "Baja",
     "inTune": "Afinada"
+  },
+  "transcription": {
+    "title": "Transcribir partitura",
+    "localFixture": "Esta demostración local usa una partitura sintética y no se conecta a ningún servicio de IA.",
+    "source": "Origen de la partitura",
+    "library": "Elegir de la unidad",
+    "upload": "Subir un PDF temporal",
+    "pdf": "Partitura en PDF",
+    "choosePdf": "Elige un PDF",
+    "noPdf": "No hay archivos PDF aptos",
+    "disclosure": "La transcripción en vivo envía a la IA un solo PDF, el seleccionado. Los archivos temporales no se guardan en la unidad. Puedes escuchar o descargar el resultado.",
+    "start": "Iniciar transcripción",
+    "loading": "Cargando la unidad…",
+    "unavailable": "Inicia sesión y abre una unidad a la que tengas acceso.",
+    "inputError": "Elige un PDF válido de hasta 12 páginas y 4 MiB.",
+    "requestError": "No se pudo completar la solicitud. Inténtalo de nuevo en unos momentos.",
+    "resultError": "No se pudo abrir la vista previa ni descargar el resultado.",
+    "result": "Resultado de la transcripción",
+    "running": "Transcribiendo…",
+    "ready": "Transcripción completa. Escucha o descarga el resultado.",
+    "failed": "No se pudo transcribir. Revisa el archivo e inténtalo de nuevo.",
+    "cancelled": "Transcripción cancelada.",
+    "expired": "Esta transcripción venció.",
+    "revoked": "Se perdió el acceso al archivo de origen. Se cerró el resultado.",
+    "cancel": "Cancelar transcripción",
+    "preview": "Escuchar",
+    "closePreview": "Cerrar vista previa",
+    "download": "Descargar MusicXML"
   }
 }
