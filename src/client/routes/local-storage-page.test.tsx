@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { activateVerifiedOfflineScore, localDatabase } from "../platform/local-database";
-import { resolveLocalWorkspace } from "../platform/local-workspace";
+import { authenticatedLocalOwnerKey, resolveLocalWorkspace } from "../platform/local-workspace";
 import { localFileInventory } from "../offline/local-files";
 import LocalStoragePage from "./local-storage-page";
 import { NavigationProvider } from "../navigation/navigation";
@@ -18,17 +18,20 @@ it("offers cancellation then clears this device's file and updates its space", a
   const xmlKey = JSON.stringify(["offline-musicxml", workspace.ownerKey, "drive", "score", "xml", 1]);
   await localDatabase.system.put({ key: xmlKey, value: "{}", blob: new Blob([new Uint8Array(4096)]) });
   render(<MemoryRouter initialEntries={["/choirs/drive/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
-  expect(await screen.findByText(/7.0 KB · 2 个 PDF 版本/)).toBeInTheDocument();
-  fireEvent.click(await screen.findByRole("button", { name: "移除 排练 的离线副本" }));
+  expect(await screen.findByText(/2 个 PDF 版本/)).toBeInTheDocument();
+  expect(screen.getAllByText("7.0 KB")).toHaveLength(2);
+  fireEvent.click(await screen.findByRole("button", { name: "移除离线副本" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("离线时无法再打开");
+  expect(screen.getByRole("dialog")).toHaveTextContent("7.0 KB");
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
   expect((await localFileInventory("drive", "storage-user")).items).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "移除 排练 的离线副本" }));
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "移除离线副本" })); });
+  fireEvent.click(screen.getByRole("button", { name: "移除离线副本" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "确认清理" })); });
   expect(await screen.findByText(/已释放 /)).toBeInTheDocument();
   expect((await localFileInventory("drive", "storage-user")).items).toEqual([]);
   expect(await localDatabase.offlineScores.count()).toBe(0);
   expect(await localDatabase.system.get(xmlKey)).toBeUndefined();
-  await waitFor(() => expect(screen.queryByRole("button", { name: "移除 排练 的离线副本" })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "移除离线副本" })).not.toBeInTheDocument());
 });
 
 it("keeps failed files and retries only unfinished batch cleanup", async () => {
@@ -49,7 +52,9 @@ it("keeps failed files and retries only unfinished batch cleanup", async () => {
   });
   render(<MemoryRouter initialEntries={["/choirs/batch/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
   expect(await screen.findByRole("link", { name: "XML-only" })).toBeVisible();
-  fireEvent.click(await screen.findByRole("button", { name: /清理全部/ }));
+  fireEvent.click(screen.getByRole("button", { name: "选择" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "全选" }));
+  fireEvent.click(screen.getByRole("button", { name: "移除离线副本" }));
   fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
   await screen.findByText(/1 项未完成/);
   expect((await localFileInventory("batch", "batch-user")).items).toHaveLength(1);
@@ -58,4 +63,24 @@ it("keeps failed files and retries only unfinished batch cleanup", async () => {
   await screen.findByText(/已释放 /);
   expect((await localFileInventory("batch", "batch-user")).items).toEqual([]);
   expect(clear.mock.calls.map(([scope]) => scope.scoreId)).toEqual(["first", "second", "second"]);
+});
+
+it("sorts across types and limits selection to the filtered rows", async () => {
+  const scope = { ownerKey: authenticatedLocalOwnerKey("storage-user"), choirId: "drive" };
+  vi.spyOn(localFiles, "localFileInventory").mockResolvedValue({ items: [
+    { kind: "scores", name: "排练", size: 2048, scope: { ...scope, scoreId: "score" } },
+    { kind: "materials", name: "录音", size: 8192, scope: { ...scope, scoreId: "recording" } },
+    { kind: "materials", name: "讲义", size: 1024, scope: { ...scope, scoreId: "text" } },
+  ] });
+  const clear = vi.spyOn(localFiles, "clearLocalFiles").mockResolvedValue(1024);
+  render(<MemoryRouter initialEntries={["/choirs/drive/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
+  expect((await screen.findAllByRole("listitem"))[0]).toHaveTextContent("录音");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "materials" } });
+  expect(screen.getByText("9.0 KB")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "选择" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "讲义" }));
+  fireEvent.click(screen.getByRole("button", { name: "移除离线副本" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("移除 讲义 的离线副本");
+  fireEvent.click(screen.getByRole("button", { name: "确认清理" }));
+  await waitFor(() => expect(clear).toHaveBeenCalledExactlyOnceWith({ ...scope, scoreId: "text" }));
 });

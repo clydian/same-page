@@ -95,6 +95,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     navigation.afterEditing(() => setParams(next, { replace: Boolean(memberId), state: routeState, preventScrollReset: true }));
   };
   useLayoutEffect(() => {
+    if (detailPane.current) detailPane.current.scrollTop = 0;
     if (mobileDetail) detailPane.current?.focus();
     else if (compact && previousMember.current) {
       const previous = previousMember.current;
@@ -106,12 +107,13 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
 
   const visibleMembers = state?.memberships.filter(member => member.status === (showRemoved ? "removed" : "active") &&
     member.displayName.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) ?? [];
+  const showDetail = mobileDetail || visibleMembers.some(member => member.id === memberId) || dirtyMembers.some(member => member.id === memberId);
   const editor = state && selected && <MemberEditor titleInHeader={mobileDetail} focus={view === "permission" ? permission : undefined} key={selected.id}
     member={selected} state={state} layers={layers} busy={mutation.blocked} draft={drafts[selected.id]}
     cancel={() => setDrafts(current => { const next = { ...current }; delete next[selected.id]; return next; })}
     onDraft={draft => setDrafts(current => ({ ...current, [selected.id]: draft }))}
-    save={(operations, management) => void mutate(`memberships/${selected.id}/permissions`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
-    change={action => setConfirmation({ title: action === "restore" ? t("membershipManagementRestoreMembership") : t("membershipManagementRemoveMembers"), action: action === "restore" ? t("membershipManagementConfirmRecovery") : t("membershipManagementConfirmRemoval"), destructive: action === "remove", message: action === "restore" ? t("membershipManagementRestoreMembershipIndividualTiers") : t("membershipManagementImmediatelyRevokeMemberPermissions"), onConfirm: async () => { await mutate(`memberships/${selected.id}`, { action, expectedRevision: selected.revision }); } })}
+    save={(operations, management) => mutate(`memberships/${selected.id}/permissions`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
+    change={action => setConfirmation({ title: action === "restore" ? t("membershipManagementRestoreMembership") : t("membershipManagementRemoveMembers"), action: action === "restore" ? t("membershipManagementConfirmRecovery") : t("membershipManagementConfirmRemoval"), destructive: action === "remove", message: selected.displayName + " · " + t(action === "restore" ? "membershipManagementRestoreMembershipIndividualTiers" : "membershipManagementImmediatelyRevokeMemberPermissions"), onConfirm: async () => { await mutate(`memberships/${selected.id}`, { action, expectedRevision: selected.revision }); } })}
     transfer={() => {
       const former = state.memberships.find(row => row.id === state.actorId)!;
       setConfirmation({ title: t("membershipManagementTransferOwnership"), action: t("membershipManagementConfirmTransfer"), message: t("membershipManagementTransferOwnershipExplicitOperation", { displayName: selected.displayName, value2: describe(former.operations, layers, t), value3: describe(former.management, layers, t) }), onConfirm: async () => { await mutate("ownership", { membershipId: selected.id, confirm: true }); } });
@@ -130,19 +132,21 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
           <Button className="text-button" onPress={() => setShowRemoved(value => !value)}>{t(showRemoved ? "membershipManagementActivityMembers" : "membershipManagementMembersRemoved")}</Button>
           <Button className="text-button" onPress={() => setView("permission")}>{t("membershipFindByPermission")}</Button>
         </div>
-        {visibleMembers.length ? <ul className="settings-file-list member-list" ref={list}>
-          {visibleMembers.map(member => <li key={member.id}>
-            <Button className="member-row" data-member={member.id} data-selected={member.id === memberId || undefined}
-              aria-current={member.id === memberId || undefined} onPress={() => changeSelection(member.id)}>
-              <span className="member-identity"><strong>{member.displayName}</strong><MemberIdentity member={member} actorId={state.actorId} /></span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </Button>
-          </li>)}
-        </ul> : <p className="library-empty-state">{t(query.trim() ? "membershipNoSearchResults" : "membershipManagementNoMembersYet")}</p>}
-        {state.capabilities.isOwner && <AuditLog choirId={choirId} revision={state.memberships.map(member => member.revision).join(":")} />}
+        <div className="member-results">
+          {visibleMembers.length ? <ul className="settings-file-list member-list" ref={list}>
+            {visibleMembers.map(member => <li key={member.id}>
+              <Button className="member-row" data-member={member.id} data-selected={member.id === memberId || undefined}
+                aria-current={member.id === memberId || undefined} onPress={() => changeSelection(member.id)}>
+                <span className="member-identity"><strong>{member.displayName}</strong><MemberIdentity member={member} actorId={state.actorId} /></span>
+                <ChevronRight size={18} aria-hidden="true" />
+              </Button>
+            </li>)}
+          </ul> : <p className="library-empty-state">{t(query.trim() ? "membershipNoSearchResults" : "membershipManagementNoMembersYet")}</p>}
+          {state.capabilities.isOwner && <AuditLog choirId={choirId} revision={state.memberships.map(member => member.revision).join(":")} />}
+        </div>
       </div>
       <section className="member-directory-detail" ref={detailPane} tabIndex={-1} aria-label={t("membershipManagementMemberPermissions")}>
-        {editor ?? <p className="settings-copy">{t("membershipSelectToView")}</p>}
+        {editor && showDetail ? editor : <p className="settings-copy">{t("membershipSelectToView")}</p>}
       </section>
     </div>}
     {state && view === "permission" && <>
@@ -153,7 +157,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
       {state.capabilities.isOwner || hasPermission(state.capabilities.management, permission) ? <details className="permission-edit-entry"><summary>{t("membershipManagementAdjustPermission")}</summary><label>{t("membershipManagementSelectMembers")}<select value={editingMember} onChange={event => setEditingMember(event.target.value)}><option value="">{t("membershipManagementSelectMemberAdjust")}</option>{state.memberships.filter(member => member.status === "active" && (state.capabilities.isOwner || !member.isOwner && !isDelegated(member.management) && member.id !== state.actorId)).map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label><p className="settings-copy">{t("membershipManagementTrusteeOnlyAdjustOrdinary")}</p></details> : <p className="settings-copy permission-note">{t("membershipManagementPermissionNotWithinScope")}</p>}
       {editor}
     </>}
-    {dirtyMembers.length > 0 && <p role="status">{t("memberPermissionPendingCount", { count: dirtyMembers.length })}</p>}
+    {dirtyMembers.some(member => member.id !== selected?.id) && <p role="status">{t("memberPermissionPendingCount", { count: dirtyMembers.length })}</p>}
     <SettingsFeedback loading={resource.loading} loadError={resource.error ? settingsError(resource.error, t("membershipManagementMemberListUpdateFailed")) : null} message={message} retry={() => void reload().catch(() => undefined)} />
     {(!resource.data || needsRefresh) && <Button className="secondary-button" isDisabled={busy || loading} onPress={() => void reload().catch(() => undefined)}>{t("membershipManagementRereadMemberList")}</Button>}
     <ConfirmDialog confirmation={confirmation} busy={busy} onClose={() => setConfirmation(null)} />
@@ -186,33 +190,77 @@ function MemberPermissionGroup({ title, labels }: { title: string; labels: strin
   </section>;
 }
 
-function MemberEditor({ titleInHeader, focus, member, state, layers, busy, save, change, transfer, draft, onDraft, cancel }: { titleInHeader: boolean; cancel(): void; focus?: string; draft?: { operations: PermissionSet; management: PermissionSet }; onDraft: (draft: { operations: PermissionSet; management: PermissionSet }) => void; member: Member; state: State; layers: Layer[]; busy: boolean; save: (operations: PermissionSet, management: PermissionSet) => void; change: (action: "remove" | "restore") => void; transfer: () => void }) {
+function permissionChanges(before: PermissionSet, after: PermissionSet, layers: Layer[], t: ReturnType<typeof useMessages>) {
+  const changesAll = (before.sharedLayers === "all") !== (after.sharedLayers === "all");
+  function difference(a: PermissionSet, b: PermissionSet) {
+    return permissionLabels({
+      operations: a.operations.filter(key => !b.operations.includes(key)),
+      sharedLayers: changesAll || a.sharedLayers === "all" ? [] : a.sharedLayers.filter(slot => !b.sharedLayers.includes(slot)),
+    }, layers, t);
+  }
+  const changes = [...difference(after, before).map(label => "+ " + label), ...difference(before, after).map(label => "− " + label)];
+  if (changesAll) {
+    const summary = (set: PermissionSet) => describe({ operations: [], sharedLayers: set.sharedLayers }, layers, t);
+    changes.push(summary(before) + " → " + summary(after));
+  }
+  return changes;
+}
+
+function MemberEditor({ titleInHeader, focus, member, state, layers, busy, save, change, transfer, draft, onDraft, cancel }: { titleInHeader: boolean; cancel(): void; focus?: string; draft?: { operations: PermissionSet; management: PermissionSet }; onDraft: (draft: { operations: PermissionSet; management: PermissionSet }) => void; member: Member; state: State; layers: Layer[]; busy: boolean; save: (operations: PermissionSet, management: PermissionSet) => Promise<boolean>; change: (action: "remove" | "restore") => void; transfer: () => void }) {
   const t = useMessages("library");
   const { operations, management } = draft ?? member;
   const dirty = !sameMemberPermissions({ operations, management }, member);
+  const [editing, setEditing] = useState(Boolean(focus || dirty));
+  const [granting, setGranting] = useState(false);
   const owner = state.capabilities.isOwner;
   const outsideScope = Boolean(focus && !owner && !hasPermission(state.capabilities.management, focus));
   const canAuthorize = !outsideScope && (owner || (isDelegated(state.capabilities.management) && !member.isOwner && !isDelegated(member.management) && member.id !== state.actorId));
   const protectedMember = Boolean(member.isOwner) || isDelegated(member.management);
-  return <article className="lifecycle-member"><header className="member-detail-identity">
-    {!titleInHeader && <h2>{member.displayName}</h2>}<MemberIdentity member={member} actorId={state.actorId} />
+  const showEditor = canAuthorize && member.status === "active" && !member.userDeleted && (editing || Boolean(focus));
+  const grantMode = owner && granting;
+  const changes = [
+    { title: t("memberPersonal"), items: permissionChanges(member.operations, operations, layers, t) },
+    { title: t("memberDelegation"), items: permissionChanges(member.management, management, layers, t) },
+  ].filter(group => group.items.length);
+  return <article className="lifecycle-member">
+    <header className="member-detail-identity">
+      {!titleInHeader && <h2>{member.displayName}</h2>}
+      <MemberIdentity member={member} actorId={state.actorId} />
     </header>
-    {!focus && <>
+    {!showEditor && !focus && <>
       <MemberPermissionGroup title={t("membershipCanDo")} labels={permissionLabels(member.isOwner ? allPermissions() : member.operations, layers, t)} />
       <MemberPermissionGroup title={t("membershipCanGrant")} labels={permissionLabels(member.isOwner ? allPermissions() : member.management, layers, t)} />
     </>}
     {focus && <p>{t("memberPermissionSummary", { operations: t(member.isOwner || hasPermission(member.operations, focus) ? "membershipManagementOperable" : "membershipManagementInoperable"), management: t(member.isOwner || hasPermission(member.management, focus) ? "membershipManagementAuthorizeOthers" : "membershipManagementCannotAuthorizeOthers") })}</p>}
-    {!canAuthorize && <p className="settings-copy member-edit-note"> {outsideScope ? t("membershipManagementPermissionNotWithinAuthorized") : member.isOwner || isDelegated(member.management) ? t("membershipManagementOnlyCloudDiskOwner") : member.id === state.actorId ? t("membershipManagementIfCannotAuthorizeYourself") : t("membershipManagementDoNotAuthorizedManagement")}</p>}
+    {!canAuthorize && <p className="settings-copy member-edit-note">{outsideScope ? t("membershipManagementPermissionNotWithinAuthorized") : member.isOwner || isDelegated(member.management) ? t("membershipManagementOnlyCloudDiskOwner") : member.id === state.actorId ? t("membershipManagementIfCannotAuthorizeYourself") : t("membershipManagementDoNotAuthorizedManagement")}</p>}
     {member.userDeleted ? <p>{t("membershipManagementUserDeletionRecoveryPeriod")}</p> : member.status === "active" ? <>
-      {canAuthorize && <>
+      {showEditor ? <>
         {member.isOwner === 1 && <p>{t("membershipManagementOwnerAlwaysHasFull")}</p>}
-        <details className="member-actions" open={focus || dirty ? true : undefined}><summary>{t("membershipManagementEditPermissions")}</summary><PermissionMatrix focus={focus} operations={operations} management={management} onOperations={operations => onDraft({ operations, management })} onManagement={management => onDraft({ operations, management })} scope={owner ? allPermissions() : state.capabilities.management} owner={owner} layers={layers} disabled={busy} />
-        <Button className="primary-button" isDisabled={busy || !dirty} onPress={() => save(operations, management)}>{t("saveMemberPermissions", { name: member.displayName })}</Button>{dirty && <><span role="status">{t("membershipManagementNotSaved")}</span><Button className="secondary-button" isDisabled={busy} onPress={cancel}>{t("membershipManagementCancelModification")}</Button></>}</details>
+        {owner && <div className="permission-intent">
+          <Button aria-pressed={!grantMode} onPress={() => setGranting(false)}>{t("memberPersonal")}</Button>
+          <Button aria-pressed={grantMode} onPress={() => setGranting(true)}>{t("memberDelegation")}</Button>
+        </div>}
+        {grantMode && <p className="settings-copy">{t("memberDelegationHint", { name: member.displayName })}</p>}
+        <PermissionMatrix focus={focus} value={grantMode ? management : operations} granting={grantMode}
+          onChange={value => onDraft(grantMode ? { operations, management: value } : { operations: value, management })}
+          scope={owner ? allPermissions() : state.capabilities.management} layers={layers} disabled={busy} />
+        <div className="permission-save">
+          {dirty && <div role="status">{changes.map(group =>
+            <div key={group.title}><b>{group.title}</b> {group.items.join(" · ")}</div>)}</div>}
+          <div>
+            {(!focus || dirty) && <Button className="secondary-button" isDisabled={busy} onPress={() => { cancel(); setEditing(false); setGranting(false); }}>{t(dirty ? "membershipManagementCancelModification" : "cancel")}</Button>}
+            <Button className="primary-button" isDisabled={busy || !dirty} onPress={async () => {
+              if (await save(operations, management)) { setEditing(false); setGranting(false); }
+            }}>{t("saveMemberPermissions", { name: member.displayName })}</Button>
+          </div>
+        </div>
+      </> : <>
+        {canAuthorize && <Button className="primary-button" onPress={() => setEditing(true)}>{t("membershipManagementEditPermissions")}</Button>}
+        {!member.isOwner && (owner || (!protectedMember && state.capabilities.operations.operations.includes("removeMembers"))) && <details className="member-actions"><summary>{t("membershipManagementMemberOperations")}</summary>
+          <div className="settings-actions"><Button className="secondary-button destructive-link" isDisabled={busy} onPress={() => change("remove")}>{t("removeMemberAction", { name: member.displayName })}</Button>
+          {owner && <Button className="secondary-button" isDisabled={busy} onPress={transfer}>{t("transferOwnershipAction", { name: member.displayName })}</Button>}</div>
+        </details>}
       </>}
-      {!member.isOwner && (owner || (!protectedMember && state.capabilities.operations.operations.includes("removeMembers"))) && <details className="member-actions"><summary>{t("membershipManagementMemberOperations")}</summary>
-        <div className="settings-actions"><Button className="secondary-button destructive-link" isDisabled={busy} onPress={() => change("remove")}>{t("removeMemberAction", { name: member.displayName })}</Button>
-        {owner && <Button className="secondary-button" isDisabled={busy} onPress={transfer}>{t("transferOwnershipAction", { name: member.displayName })}</Button>}</div>
-      </details>}
     </> : (owner || state.capabilities.operations.operations.includes("removeMembers")) && <Button className="secondary-button" isDisabled={busy || member.recoverable !== 1} onPress={() => change("restore")}>{t("restoreMemberAction", { name: member.displayName })}</Button>}
   </article>;
 }

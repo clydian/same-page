@@ -69,6 +69,15 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true }).click();
       await expect(page.getByRole("searchbox")).toHaveValue("排练");
     });
+    await scenario("selecting a deep row keeps both panes visible", async (page, drive) => {
+      await page.setViewportSize({ width: 1194, height: 834 });
+      await page.goto(`${drive}/memberships`);
+      const last = page.getByRole("button", { name: /排练成员96/ });
+      await last.click();
+      await expect(last).toBeInViewport();
+      await expect(page.getByRole("heading", { name: "排练成员96", exact: true })).toBeInViewport();
+      await expect(page.getByRole("searchbox", { name: "搜索成员" })).toBeInViewport();
+    });
     await scenario("changed-form-decisions", async (page, drive) => {
       await page.goto(`${drive}/shared-layers/E`);
       await page.getByRole("textbox", { name: "名称", exact: true }).fill("新的排练提醒");

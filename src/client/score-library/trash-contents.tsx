@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import { Button, Form, Input, Label, MenuItem, MenuTrigger, Popover, TextField } from "react-aria-components";
-import { useMessages } from "../../i18n";
+import { Button, Form, Heading, Input, Label, Modal, ModalOverlay, MenuItem, MenuTrigger, Popover, TextField } from "react-aria-components";
+import { useAppLocale, useMessages } from "../../i18n";
 import { attachmentListSchema, type ScoreAttachment } from "../../shared/attachments";
 import { scoreDisplayName, scorePdfFileName } from "../../shared/score-display-name";
 import { replacedPdfListSchema, scoreTrashResponseSchema, type ReplacedPdf, type TrashedScoreSummary } from "../../shared/scores";
@@ -9,7 +9,7 @@ import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { PurgeDialog } from "../drives/purge-dialog";
-import { Menu } from "../navigation/overlays";
+import { Dialog, Menu } from "../navigation/overlays";
 import { settingsError } from "../settings/settings-error";
 import { isSettingsReadDenied, SettingsRequestError } from "../settings/settings-request";
 import { invalidateSettingsLifetime } from "../settings/use-settings-lifetime";
@@ -25,9 +25,9 @@ type TrashItem =
   | { kind: "pdf"; file: ReplacedPdf };
 
 const groups = [
-  { kind: "score", title: "trashScores", error: "trashContentsRecycleBinCannotOpened" },
-  { kind: "attachment", title: "attachmentTrashDeletedAttachmentsAutomaticallyDeleted", error: "attachmentTrashDeletedAttachmentCannotRead" },
-  { kind: "pdf", title: "replacedPdfTrashReplacedPdf", error: "replacedPdfTrashReplacedPdfCannotRead" },
+  { kind: "score", error: "trashContentsRecycleBinCannotOpened" },
+  { kind: "attachment", error: "attachmentTrashDeletedAttachmentCannotRead" },
+  { kind: "pdf", error: "replacedPdfTrashReplacedPdfCannotRead" },
 ] as const;
 
 function itemName(item: TrashItem) {
@@ -48,13 +48,14 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
   onRestored: () => void | Promise<void>;
 }) {
   const t = useMessages("library");
+  const { locale } = useAppLocale();
   const { lifetime, busy, attempt, reread, runRestore } = useTrashRestore(writable);
   const [items, setItems] = useState<TrashItem[]>([]);
   const [pending, setPending] = useState(true);
   const [previousWritable, setPreviousWritable] = useState(writable);
   const [readErrors, setReadErrors] = useState<Partial<Record<TrashItem["kind"], string>>>({});
   const [purging, setPurging] = useState<TrashItem | null>(null);
-  const [editing, setEditing] = useState<TrashItem | null>(null);
+  const [editing, setEditing] = useState<Exclude<TrashItem, { kind: "attachment" }> | null>(null);
   const [name, setName] = useState("");
   const [now] = useState(Date.now);
   const feedback = useFeedbackMessage();
@@ -157,55 +158,71 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
   }
 
   const errors = [...new Set(Object.values(readErrors))];
+  const ordered = [...items].sort((a, b) => (a.file.trashExpiresAt ?? Infinity) - (b.file.trashExpiresAt ?? Infinity));
+  const time = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const pdfLabel = (file: ReplacedPdf) => t("trashPdfVersion", { pages: file.pageCount, time: time.format(file.replacedAt) });
+  const target = (item: TrashItem) => item.kind === "pdf" ? itemName(item) + " · " + pdfLabel(item.file) : itemName(item);
+  const closeEditor = () => { setEditing(null); setMessage(null); };
+  const blocked = (item: TrashItem) => busy || !writable || pending || Boolean(readErrors[item.kind]);
   return <section className="drive-trash" aria-label={t("trashContentsRecycleBinFiles")}>
     {(items.length > 0 || pending) && <p className="settings-copy">{t("trashRetention")}</p>}
     {!writable ? <p role="status">{t("trashUnavailable")}</p> : pending && <p role="status">{t("trashContentsReadingRecycleBin")}</p>}
     {writable && !pending && errors.length === 0 && items.length === 0 && <p className="library-empty-state">{t("trashEmpty")}</p>}
-    {groups.map(({ kind, title }) => {
-      const rows = items.filter(item => item.kind === kind);
-      if (!rows.length) return null;
-      return <section key={kind} className="trash-group" aria-label={t(title)}><h2>{t(title)}</h2>
-        <ul className="settings-file-list">{rows.map(item => {
-          const active = editing?.kind === kind && editing.file.id === item.file.id;
-          const disabled = busy || !writable || pending || Boolean(readErrors[kind]);
-          return <li key={item.file.id}>
-            <TrashRow name={itemName(item)} source={item.kind === "attachment" ? item.file.scoreName : undefined}
-              days={item.file.trashExpiresAt === null ? undefined : Math.max(1, Math.ceil((item.file.trashExpiresAt - now) / 86400000))}
-              actions={<>
-                <Button className="secondary-button" isDisabled={disabled || active} onPress={() => {
-                  if (item.kind !== "pdf") void restore(item);
-                  else {
-                    setEditing(item);
-                    setName(t("replacedPdfTrashRecovery", { name: itemName(item) }));
-                    setMessage(null);
-                  }
-                }}>{t(item.kind === "pdf" ? "replacedPdfTrashRevertIndependentScore" : "membershipManagementRecoveryMembership")}</Button>
-                {canPurge && kind !== "attachment" && <MenuTrigger>
-                  <Button className="file-menu-button" aria-label={t("trashMoreActions", { name: itemName(item) })} isDisabled={disabled}><MoreHorizontal size={20} aria-hidden="true" /></Button>
-                  <Popover className="file-menu-popover" placement="bottom end">
-                    <Menu onAction={() => setPurging(item)}><MenuItem className="destructive-link">{t("replacedPdfTrashCompletelyDeleted")}</MenuItem></Menu>
-                  </Popover>
-                </MenuTrigger>}
-              </>} />
-            {active && <Form className="entry-form restore-conflict" onSubmit={event => { event.preventDefault(); void restore(item, name); }}>
-              <TextField isRequired value={name} onChange={setName} maxLength={255} isDisabled={disabled}>
-                <Label>{t(kind === "pdf" ? "replacedPdfTrashRestoredFileName" : "trashContentsNewFileNameUse")}</Label><Input autoFocus />
-              </TextField>
-              <Button className="primary-button" type="submit" isDisabled={disabled}>{t(kind === "pdf" ? "trashConfirmIndependentRestore" : "trashContentsRenameRestore")}</Button>
-              <Button className="secondary-button" isDisabled={busy} onPress={() => { setEditing(null); setMessage(null); }}>{t("cancel")}</Button>
-            </Form>}
-          </li>;
-        })}</ul>
-      </section>;
-    })}
+    {ordered.length > 0 && <ul className="settings-file-list">{ordered.map(item => {
+      const days = item.file.trashExpiresAt === null ? null : Math.max(1, Math.ceil((item.file.trashExpiresAt - now) / 86400000));
+      const version = item.kind === "pdf" ? pdfLabel(item.file) : null;
+      const source = item.kind === "attachment" && item.file.scoreName ? t("trashSourceScore", { name: item.file.scoreName }) : null;
+      return <li className="settings-file-row" key={item.kind + item.file.id}>
+        <div>
+          <strong>{itemName(item)}</strong>
+          {version && <p>{version}</p>}
+          {source && <p>{source}</p>}
+          {days !== null && <p className={days === 1 ? "trash-expiring" : undefined}>{t("trashExpiresAfter", { days })}</p>}
+        </div>
+        <div className="trash-row-actions">
+          <Button className="secondary-button" isDisabled={blocked(item)}
+            aria-label={item.kind === "pdf" ? t("replacedPdfTrashRevertIndependentScore") : undefined} aria-description={target(item)}
+            onPress={() => {
+              if (item.kind !== "pdf") void restore(item);
+              else {
+                setEditing(item);
+                setName(t("replacedPdfTrashRecovery", { name: itemName(item) }));
+                setMessage(null);
+              }
+            }}>{t("membershipManagementRecoveryMembership")}</Button>
+          {canPurge && item.kind !== "attachment" && <MenuTrigger>
+            <Button className="file-menu-button" aria-label={t("trashMoreActions", { name: target(item) })} isDisabled={blocked(item)}><MoreHorizontal size={20} aria-hidden="true" /></Button>
+            <Popover className="file-menu-popover" placement="bottom end">
+              <Menu onAction={() => setPurging(item)}><MenuItem className="destructive-link">{t("replacedPdfTrashCompletelyDeleted")}</MenuItem></Menu>
+            </Popover>
+          </MenuTrigger>}
+        </div>
+      </li>;
+    })}</ul>}
+    {editing && <ModalOverlay className="modal-overlay" isOpen isDismissable={!busy} isKeyboardDismissDisabled={busy}
+      onOpenChange={open => { if (!open && !busy) closeEditor(); }}>
+      <Modal className="app-modal"><Dialog className="app-dialog" exitDisabled={busy}>
+        <Heading slot="title">{t(editing.kind === "pdf" ? "replacedPdfTrashRevertIndependentScore" : "trashContentsRenameRestore")}</Heading>
+        <strong>{target(editing)}</strong>
+        {editing.kind === "pdf" && <p>{t("replacedPdfTrashRevertIndependentScoreWithout")}</p>}
+        <Form className="entry-form" onSubmit={event => { event.preventDefault(); if (!blocked(editing)) void restore(editing, name); }}>
+          <TextField isRequired value={name} onChange={setName} maxLength={255} isDisabled={blocked(editing)}>
+            <Label>{t(editing.kind === "pdf" ? "replacedPdfTrashRestoredFileName" : "trashContentsNewFileNameUse")}</Label><Input />
+          </TextField>
+          <FeedbackMessage feedback={feedback} className="form-message" />
+          <Button className="primary-button" type="submit" isDisabled={blocked(editing) || !name.trim()}>{t(editing.kind === "pdf" ? "trashConfirmIndependentRestore" : "trashContentsRenameRestore")}</Button>
+          <Button className="secondary-button" isDisabled={busy} onPress={closeEditor}>{t("cancel")}</Button>
+        </Form>
+      </Dialog></Modal>
+    </ModalOverlay>}
     {errors.length > 0 && <div className="settings-feedback" role="alert">
       {errors.map(error => <p key={error}>{error}</p>)}
       <Button className="text-button" isDisabled={busy || !writable || pending} onPress={() => { setPending(true); reread(); }}>{t("readAgain")}</Button>
     </div>}
-    <FeedbackMessage feedback={feedback} className="form-message" />
+    {!editing && <FeedbackMessage feedback={feedback} className="form-message" />}
     {purging && writable && canPurge && <PurgeDialog userId={userId} path={path(purging) + "/purge"}
       title={t(purging.kind === "score" ? "trashContentsCompletelyDeleteScore" : "replacedPdfTrashCompletelyDeletePdf")}
-      description={purging.kind === "score" ? t("trashContentsPdfFilesAttachmentsNotes", { name: itemName(purging) }) : t("replacedPdfTrashRecycleBinPdfNot")}
+      description={purging.kind === "score" ? t("trashContentsPdfFilesAttachmentsNotes", { name: itemName(purging) }) : target(purging) + " · " + t("replacedPdfTrashRecycleBinPdfNot")}
       onClose={() => setPurging(null)} onComplete={async current => {
         if (!current()) return;
         removeRow(purging);
@@ -213,15 +230,4 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
         await onRestored();
       }} />}
   </section>;
-}
-
-function TrashRow({ name, source, days, actions }: { name: string; source?: string; days?: number; actions: ReactNode }) {
-  const t = useMessages("library");
-  return <div className="settings-file-row">
-    <div><strong>{name}</strong>
-      {source && <p>{t("trashSourceScore", { name: source })}</p>}
-      {days !== undefined && <p>{t("trashExpiresAfter", { days })}</p>}
-    </div>
-    <div className="trash-row-actions">{actions}</div>
-  </div>;
 }

@@ -158,6 +158,7 @@ it("keeps membership unchanged when removal is cancelled", async () => {
   fireEvent.click(screen.getByText("成员操作"));
   fireEvent.click(screen.getByRole("button", { name: "移除 小花" }));
   const dialog = await screen.findByRole("dialog", { name: "移除成员" });
+  expect(dialog).toHaveTextContent("小花");
   fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
   expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TrashContents } from "./trash-contents";
 const file = { id: "old", scoreId: "score", fileName: "排练.pdf", sizeBytes: 100, pageCount: 2, replacedAt: 123, trashExpiresAt: Date.now() + 86400000 };
@@ -52,4 +52,17 @@ it("fences a delayed restoration after authority loss and drops denied rows", as
   await act(async () => finish(Response.json({ scoreId: "restored" })));
   expect(complete).not.toHaveBeenCalled();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+});
+
+it("identifies the same-day PDF in the list and the restore confirmation", async () => {
+  const second = { ...file, id: "second", pageCount: 8, replacedAt: 3600123, trashExpiresAt: file.trashExpiresAt - 1000 };
+  vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => trashList(url, () => Response.json({ files: [file, second] }))));
+  render(<TrashContents userId="user" choirId="drive" onRestored={() => {}} />);
+  const rows = await screen.findAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent(/旧 PDF · 8 页 · .*\d+:\d+/);
+  expect(rows[1]).toHaveTextContent(/旧 PDF · 2 页/);
+  fireEvent.click(within(rows[0]).getByRole("button", { name: "恢复为独立乐谱" }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent(/排练 · 旧 PDF · 8 页/);
+  expect(dialog).toHaveTextContent("不覆盖当前 PDF");
 });

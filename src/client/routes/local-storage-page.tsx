@@ -21,7 +21,12 @@ const groups = [
   { kind: "materials", label: "localStorageMaterials", fallback: "localStorageUnnamedMaterial" },
 ] as const;
 
-type Selection = { name?: string; items: LocalFileItem[] };
+type Row = { id: string; item: LocalFileItem; name: string };
+type Selection = Row[];
+
+function sizeOf(rows: Row[]) {
+  return formatBytes(rows.reduce((sum, row) => sum + row.item.size, 0));
+}
 
 export default function LocalStoragePage() {
   const { choirId = "" } = useParams();
@@ -36,58 +41,84 @@ function LocalStorage({ choirId, userId, ready }: { choirId: string; userId: str
   const inventory = useLiveQuery(() => ready ? localFileInventory(choirId, userId).catch(() => null) : undefined, [ready, choirId, userId, revision]);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [retrySelection, setRetrySelection] = useState<Selection | null>(null);
+  const [filter, setFilter] = useState<"all" | LocalFileItem["kind"]>("all");
+  const [checked, setChecked] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedbackMessage();
   const { setMessage } = feedback;
   const items = inventory?.items ?? [];
-  const total = items.reduce((sum, item) => sum + item.size, 0);
+  const available = groups.filter(group => items.some(item => item.kind === group.kind));
+  const type = available.some(group => group.kind === filter) ? filter : "all";
+  const rows = items.filter(item => type === "all" || item.kind === type).map(item => {
+    const fileName = item.name ?? item.pdf?.fileName;
+    const fallback = groups.find(group => group.kind === item.kind)!.fallback;
+    const name = fileName ? (item.kind === "scores" ? scoreDisplayName(fileName) : fileName) : t(fallback);
+    return { item, name, id: JSON.stringify(item.scope) };
+  }).sort((a, b) => b.item.size - a.item.size || a.name.localeCompare(b.name, locale));
+  const picked = rows.filter(row => checked?.includes(row.id));
+  const allChecked = picked.length === rows.length;
+  const single = selection?.length === 1 ? selection[0] : null;
   const clear = async () => {
     if (!selection || busy) return;
     setBusy(true);
     let bytes = 0;
-    const failures: LocalFileItem[] = [];
-    for (const item of selection.items) {
-      try { bytes += await clearLocalFiles(item.scope); } catch { failures.push(item); }
+    const failures: Selection = [];
+    for (const row of selection) {
+      try { bytes += await clearLocalFiles(row.item.scope); } catch { failures.push(row); }
     }
-    setRetrySelection(failures.length ? { items: failures, name: selection.name } : null);
+    setRetrySelection(failures.length ? failures : null);
+    setChecked(null);
+    setFilter("all");
     setMessage(failures.length ? t("localStorageCleanedItemsNotCompleted", { bytes: formatBytes(bytes), length: String(failures.length) })
       : t("localStorageBytesRemoved", { bytes: formatBytes(bytes) }), failures.length ? undefined : { duration: 5000 });
     setBusy(false);
     setSelection(null);
   };
 
-  return <div className="app-page">
-    <TaskHeader title={t("localStorageLocalStorage")} backTo={`/choirs/${choirId}`} />
+  return <div className="app-page storage-page-shell">
+    <TaskHeader title={t("localStorageLocalStorage")} subtitle={t("localStorageDriveOnDevice", { name: inventory?.driveName ?? t("localStorageCurrentCloudDisk") })} backTo={`/choirs/${choirId}`} />
     <main className="page-shell settings-page settings-ux local-storage-page">
-      <p className="settings-copy">{t("localStorageDriveOnDevice", { name: inventory?.driveName ?? t("localStorageCurrentCloudDisk") })}</p>
       {inventory === null ? <p role="alert">{t("localStorageUnableReadLocalFile")} <Button className="text-button" onPress={() => refresh(value => value + 1)}>{t("retry")}</Button></p>
         : inventory === undefined ? <p role="status">{t("localStorageCountingLocalFiles")}</p> : <>
           <div className="local-storage-total">
-            <div><span>{t("localStorageReclaimable")}</span><strong>{formatBytes(total)}</strong></div>
-            {items.length > 0 && <Button className="text-button" onPress={() => setSelection({ items })}>{t("localStorageCleanAll")}</Button>}
+            <div><span>{t("localStorageReclaimable")}</span><strong>{sizeOf(rows)}</strong></div>
+            {rows.length > 0 && <Button className="secondary-button" onPress={() => {
+              if (checked) setChecked(null);
+              else if (rows.length === 1) setSelection(rows);
+              else setChecked([]);
+            }}>{t(checked ? "cancel" : rows.length === 1 ? "localStorageRemoveCopy" : "localStorageSelect")}</Button>}
           </div>
-          {items.length === 0 ? <p className="library-empty-state">{t("localStorageEmpty")}</p> : groups.map(({ kind, label, fallback }) => {
-            const rows = items.filter(item => item.kind === kind).map(item => {
-              const fileName = item.name ?? item.pdf?.fileName;
-              return { item, name: fileName ? (kind === "scores" ? scoreDisplayName(fileName) : fileName) : t(fallback) };
-            }).sort((a, b) => b.item.size - a.item.size || a.name.localeCompare(b.name, locale));
-            return <section className="local-storage-group" key={kind} aria-label={t(label)}>
-              <h2>{t(label)} <span>{formatBytes(rows.reduce((sum, { item }) => sum + item.size, 0))}</span></h2>
-              {rows.length > 0 && <ul className="settings-file-list">{rows.map(({ item, name }) =>
-                <LocalFileRow key={JSON.stringify(item.scope)} item={item} name={name} onClear={() => setSelection({ name, items: [item] })} />
-              )}</ul>}
-            </section>;
-          })}
+          {rows.length === 0 ? <p className="library-empty-state">{t("localStorageEmpty")}</p> : <>
+            {checked ? <label className="storage-select-all"><input type="checkbox" checked={allChecked}
+              onChange={() => setChecked(allChecked ? [] : rows.map(row => row.id))} />{t("localStorageSelectAll")}</label>
+              : available.length > 1 && <select className="storage-filter" aria-label={t("localStorageTypes")} value={type}
+                onChange={event => setFilter(event.target.value as typeof filter)}>
+                <option value="all">{t("localStorageTypes")}</option>
+                {available.map(group => <option key={group.kind} value={group.kind}>{t(group.label)}</option>)}
+              </select>}
+            <ul className="settings-file-list storage-files">{rows.map(row =>
+              <LocalFileRow key={row.id} item={row.item} name={row.name} checked={checked?.includes(row.id)}
+                toggle={() => setChecked(current => current?.includes(row.id) ? current.filter(id => id !== row.id) : [...(current ?? []), row.id])} />
+            )}</ul>
+            {checked && <div className="storage-actions">
+              <strong role="status">{t("localStorageSelectedSize", { count: picked.length, bytes: sizeOf(picked) })}</strong>
+              <Button className="primary-button" isDisabled={!picked.length} onPress={() => setSelection(picked)}>{t("localStorageRemoveCopy")}</Button>
+            </div>}
+          </>}
         </>}
       <FeedbackMessage feedback={feedback} />
       {retrySelection && <Button className="secondary-button" onPress={() => setSelection(retrySelection)}>{t("localStorageRetryingButNotCompleting")}</Button>}
       <ModalOverlay className="modal-overlay" isOpen={Boolean(selection)} onOpenChange={open => { if (!open && !busy) setSelection(null); }} isDismissable={!busy} isKeyboardDismissDisabled={busy}>
         <Modal className="app-modal"><Dialog className="app-dialog" exitDisabled={busy}>
-          <Heading slot="title">{selection?.name ? t("localStorageRemoveOfflineCopy", { name: selection.name }) : t("localStorageCleanAll")}</Heading>
+          <Heading slot="title">{single ? t("localStorageRemoveOfflineCopy", { name: single.name }) : t("localStorageRemoveCopy")}</Heading>
+          {selection && <strong>{t("localStorageSelectedSize", { count: selection.length, bytes: sizeOf(selection) })}
+            {single?.item.pdfCount && single.item.pdfCount > 1 ? " · " + t("localStoragePdfVersions", { count: single.item.pdfCount }) : null}
+            {single?.item.hasMusicXml && " · " + t("localStorageCachedMusicXml")}</strong>}
+          {selection && !single && <ul className="storage-confirm-files">{selection.map(row => <li key={row.id}>{row.name}</li>)}</ul>}
           <p>{t("localStorageRemovalEffect")}</p>
           <div className="settings-actions">
             <Button className="secondary-button" isDisabled={busy} onPress={() => setSelection(null)}>{t("cancel")}</Button>
-            <Button className="primary-button" isDisabled={busy} onPress={() => void clear()}>{busy ? t("localStorageCleaningUp") : selection?.name ? t("localStorageRemoveCopy") : t("localStorageConfirmCleanup")}</Button>
+            <Button className="primary-button" isDisabled={busy} onPress={() => void clear()}>{busy ? t("localStorageCleaningUp") : t("localStorageConfirmCleanup")}</Button>
           </div>
         </Dialog></Modal>
       </ModalOverlay>
@@ -95,7 +126,7 @@ function LocalStorage({ choirId, userId, ready }: { choirId: string; userId: str
   </div>;
 }
 
-function LocalFileRow({ item, name, onClear }: { item: LocalFileItem; name: string; onClear(): void }) {
+function LocalFileRow({ item, name, checked, toggle }: { item: LocalFileItem; name: string; checked?: boolean; toggle(): void }) {
   const t = useMessages("library");
   const { ownerKey, choirId, scoreId } = item.scope;
   const experience = ownerKey.startsWith("experience:");
@@ -105,11 +136,18 @@ function LocalFileRow({ item, name, onClear }: { item: LocalFileItem; name: stri
     : !offline.record ? t("localStorageCopyNotAvailableNeeds")
     : item.currentVersionId && offline.record.versionId !== item.currentVersionId ? t("localStorageNeedsUpdateOldVersion")
     : t("localStorageAvailableOffline");
-  return <li className="settings-file-row">
-    <div>
-      {item.kind === "scores" ? <FileOpenLink to={`/choirs/${choirId}/scores/${scoreId}${experience ? "?experience=1" : ""}`}>{name}</FileOpenLink> : <strong>{name}</strong>}
-      <p>{[formatBytes(item.size), item.pdfCount && item.pdfCount > 1 ? t("localStoragePdfVersions", { count: item.pdfCount }) : null, status, experience ? t("localStorageExperienceCopy") : null].filter(Boolean).join(" · ")}</p>
-    </div>
-    <Button className="text-button" onPress={onClear} aria-label={t("localStorageRemoveOfflineCopy", { name })}>{t("localStorageRemoveCopy")}</Button>
-  </li>;
+  const selecting = checked !== undefined;
+  const Wrapper = selecting ? "label" : "div";
+  const kind = t(groups.find(group => group.kind === item.kind)!.label);
+  const details = [item.kind !== "scores" ? kind : null,
+    item.pdfCount && item.pdfCount > 1 ? t("localStoragePdfVersions", { count: item.pdfCount }) : null,
+    status, experience ? t("localStorageExperienceCopy") : null].filter(Boolean).join(" · ");
+  return <li><Wrapper className="storage-row">
+    {selecting && <input type="checkbox" aria-label={name} checked={checked} onChange={toggle} />}
+    <span>
+      {!selecting && item.kind === "scores" ? <FileOpenLink to={`/choirs/${choirId}/scores/${scoreId}${experience ? "?experience=1" : ""}`}>{name}</FileOpenLink> : <strong>{name}</strong>}
+      <small>{details}</small>
+    </span>
+    <span className="storage-size">{formatBytes(item.size)}</span>
+  </Wrapper></li>;
 }

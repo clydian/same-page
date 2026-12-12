@@ -35,6 +35,7 @@ export type LocalFileItem = {
   name?: string;
   pdf?: OfflineScoreFile;
   pdfCount?: number;
+  hasMusicXml?: boolean;
   currentVersionId?: string;
 };
 
@@ -69,6 +70,7 @@ export async function localFileInventory(choirId: string, userId: string | null)
         const [, , , scoreId] = JSON.parse(file.key) as string[];
         if (!scoreId || !file.blob) continue;
         const item = add(scoreId, "scores", file.blob.size);
+        item.hasMusicXml = true;
         item.name ??= cachedName(file.value, "score");
       }
       for (const file of questions) {
