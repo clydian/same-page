@@ -1,4 +1,5 @@
 import { configuredAssetReader } from "../src/shared/public-asset-fetch";
+import { defaultAppShellPermissions, withAppShellPermissions } from "../src/shared/app-shell-permissions";
 import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackCachePrefix } from '../src/shared/playback-assets';
 import { isPublicIntroMedia, publicIntroMedia } from "./public-intro-media";
@@ -139,7 +140,11 @@ scope.addEventListener('fetch', event => {
       const canonical = new URL(scope.registration.scope); canonical.search = url.search;
       event.respondWith(Promise.resolve(Response.redirect(canonical.href, 307)));
     } else {
-      const response = runtime.navigation(event.request.headers.get("Accept-Language"));
+      // The verified root is shared by all routes. Adapt only the response
+      // for this navigation, leaving the cached shell and recovery page intact.
+      const response = runtime.navigation(event.request.headers.get("Accept-Language"))
+        .then(shell => shell.ok && shell.headers.get("Permissions-Policy") === defaultAppShellPermissions
+          ? withAppShellPermissions(shell, url) : shell);
       event.respondWith(response);
       event.waitUntil(response.then(() => runtime.auditAfterNavigation()));
     }

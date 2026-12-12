@@ -84,8 +84,9 @@ it("uses one primary D1 lookup per current channel request", async () => {
     await response.text();
   }
 });
-it("permits a same-origin microphone prompt on the release shell and its PWA precache copy", async () => {
-  for (const path of ["/", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
+it("allows a same-origin camera prompt only on the public join page, not the shared PWA shell", async () => {
+  expect((await call("/?join=1")).headers.get("permissions-policy")).toBe("camera=(self), geolocation=(), microphone=(self)");
+  for (const path of ["/", "/?join=0", "/?join=1&join=1", "/login?join=1", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
     expect((await call(path)).headers.get("permissions-policy")).toBe("camera=(), geolocation=(), microphone=(self)");
   }
   for (const path of ["/sw.js", `/_releases/${A}/app.js`, "/missing.js"]) {
@@ -119,6 +120,7 @@ it("retains archived third-party resources while bridge routing is disabled", as
   };
   const shell = await bridgeCall('choirs/deep');
   expect(shell.headers.get('permissions-policy')).toBe('camera=(), geolocation=(), microphone=(self)');
+  expect((await bridgeCall('?join=1')).headers.get('permissions-policy')).toBe('camera=(self), geolocation=(), microphone=(self)');
   const response = await bridgeCall(file);
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('text/javascript');

@@ -127,7 +127,8 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
         <section className="drive-entry-welcome" aria-labelledby="app-entry-title">
           <h1 id="app-entry-title">{t("home.appWelcome")}</h1>
           <div className="installed-entry-actions">
-            <Link className="primary-button" to="/?join=1">{t("drive.join")}</Link>
+            {/* The join page needs its own document-scoped camera policy. */}
+            <Link className="primary-button" to="/?join=1" reloadDocument>{t("drive.join")}</Link>
             {previewAction}
             <Link className="hero-text-link" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
           </div>
