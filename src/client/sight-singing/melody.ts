@@ -254,12 +254,14 @@ type PlaybackRange = Pick<Melody, 'measures'> & { pickup?: number };
 
 export function voicePlayback(document: MelodyScore, voice: MelodyVoice, melody: Melody,
   purpose: 'backing' | 'answer' = 'backing'): PlaybackNote[] | null {
-  return projectVoicePlayback(document, voice, melody, purpose === 'answer' ? melody : undefined);
+  return projectVoicePlayback(document, voice, playbackRangeClock(document, melody), purpose === 'answer' ? melody : undefined);
 }
 
 export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, range: PlaybackRange, omitWholePart = false) {
-  const lanes = document.voices.filter(part => omitWholePart ? part.track !== target.track : part.id !== target.id)
-    .map(part => projectVoicePlayback(document, part, range));
+  const parts = document.voices.filter(part => omitWholePart ? part.track !== target.track : part.id !== target.id);
+  if (!parts.length) return { otherParts: [], unavailable: false };
+  const clock = playbackRangeClock(document, range);
+  const lanes = parts.map(part => projectVoicePlayback(document, part, clock));
   return {
     otherParts: lanes.flatMap(notes => notes?.length ? [notes] : []),
     unavailable: lanes.includes(null),
@@ -267,20 +269,33 @@ export function otherPartsPlayback(document: MelodyScore, target: MelodyVoice, r
 }
 
 export function selectedPartPlayback(document: MelodyScore, voice: MelodyVoice, range: PlaybackRange) {
-  return projectVoicePlayback(document, voice, range, undefined, document.score.tracks[voice.track].isPercussion);
+  const clock = playbackRangeClock(document, range);
+  return projectVoicePlayback(document, voice, clock, undefined, document.score.tracks[voice.track].isPercussion);
 }
 
 export function playbackNotesAtSpeed(notes: PlaybackNote[], speed: number) {
   return speed === 1 ? notes : notes.map(note => ({ ...note, start: note.start / speed, end: note.end / speed }));
 }
 
-function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice, { measures, pickup }: PlaybackRange,
-  answer?: Pick<Melody, 'notes' | 'leadIn'>, includePercussion = false): PlaybackNote[] | null {
+function playbackRangeClock(document: MelodyScore, { measures, pickup }: PlaybackRange) {
   const opening = measures[0], closing = measures.at(-1)!;
   const bars = document.bars.slice(opening.visit, closing.visit + 1);
   const clocks = bars.map((bar, index) => visitClock(bar, document.score.tempo,
     index === 0 && pickup !== undefined ? pickup : measures[index].start));
   const firstTick = bars[0].start;
+  const lastBar = bars.at(-1)!;
+  const lastTick = closing.clip ? lastBar.start + closing.clip.until : lastBar.end;
+  const toSeconds = (tick: number) => {
+    let index = bars.length - 1;
+    while (index > 0 && bars[index].start > tick) index--;
+    return Math.max(0, clocks[index].toSeconds(tick));
+  };
+  return { opening, closing, firstTick, lastTick, toSeconds };
+}
+
+function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice,
+  { opening, closing, firstTick, lastTick, toSeconds }: ReturnType<typeof playbackRangeClock>,
+  answer?: Pick<Melody, 'notes' | 'leadIn'>, includePercussion = false): PlaybackNote[] | null {
   const answerStart = answer && opening.clip?.from ? firstTick + opening.clip.from : undefined;
   const firstTarget = answer && answerStart !== undefined
     ? answer.notes.find(note => note.visit === opening.visit && note.start >= answer.leadIn) : undefined;
@@ -290,13 +305,6 @@ function projectVoicePlayback(document: MelodyScore, voice: MelodyVoice, { measu
   // Match the first target's written grace group to native attacks in this lane and visit.
   const isOpeningGrace = (event: MidiNote) => event.visit === opening.visit && beforeBeat.some(beat =>
     event.start === firstTick + beat.playbackStart && beat.notes.some(note => !note.isCue && !note.isPercussion && note.realValue === event.midi));
-  const lastBar = bars.at(-1)!;
-  const lastTick = closing.clip ? lastBar.start + closing.clip.until : lastBar.end;
-  const toSeconds = (tick: number) => {
-    let index = bars.length - 1;
-    while (index > 0 && bars[index].start > tick) index--;
-    return Math.max(0, clocks[index].toSeconds(tick));
-  };
   const notes: PlaybackNote[] = [];
   for (const event of document.playbackFor(voice, includePercussion)) {
     if (event.visit > closing.visit || event.start >= lastTick) continue;
