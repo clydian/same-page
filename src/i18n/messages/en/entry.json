@@ -102,6 +102,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "rateLimited": "Too many checkout requests. Wait {seconds, number} s before choosing a plan again.",
+    "checkoutPending": "Your order is unconfirmed. Don’t pay again. Refresh in a moment and report the issue if the status doesn’t change.",
     "resume": "Reopen checkout",
     "wechatDesktop": "For a mainland China billing address, check for WeChat Pay in desktop checkout.",
     "oneTimeTerm": "One payment covers a year. You can buy another year manually. There are no automatic charges.",

@@ -102,6 +102,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "rateLimited": "Muitas solicitações de pagamento. Aguarde {seconds, number} s antes de escolher um plano novamente.",
+    "checkoutPending": "Seu pedido ainda não foi confirmado. Não pague novamente. Atualize em instantes e informe o problema se o status não mudar.",
     "resume": "Reabrir checkout",
     "wechatDesktop": "Com endereço de cobrança na China continental, verifique no computador se o WeChat Pay está disponível.",
     "oneTimeTerm": "Um pagamento cobre um ano. Você pode comprar outro ano manualmente. Não há cobrança automática.",

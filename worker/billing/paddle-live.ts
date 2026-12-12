@@ -141,6 +141,7 @@ export async function livePriceMatches(settings: LiveSettings, offer: LiveOffer)
 
 const billingPeriod = z.object({ starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }) });
 const address = z.object({ id: addressId, country_code: z.string().regex(/^[A-Z]{2}$/) });
+const checkoutMetadata = z.object({ samepage_live_checkout: z.uuid() });
 const transaction = z.object({
   id: transactionId,
   origin: z.string(),
@@ -154,7 +155,7 @@ const transaction = z.object({
   currency_code: currency,
   discount_id: discountId.nullable(),
   items: z.tuple([z.object({ price: priceTerms, quantity: z.literal(1) })]),
-  custom_data: z.object({ samepage_live_checkout: z.uuid() }).nullable(),
+  custom_data: checkoutMetadata.nullable(),
   billing_period: billingPeriod.nullable(),
   payments: z.array(z.object({ status: z.string(), amount: minorAmount })).optional(),
 });
@@ -191,6 +192,7 @@ export const eventReference = z.object({
   data: z.object({
     id: z.string(),
     origin: z.string().optional(),
+    custom_data: checkoutMetadata.nullish().catch(null),
     subscription_id: subscriptionId.nullish(),
     transaction_id: transactionId.optional(),
   }),
@@ -198,9 +200,19 @@ export const eventReference = z.object({
 
 type CheckoutOrder = z.infer<typeof transaction>;
 
+function matchesIntent(order: CheckoutOrder, intent: string) {
+  return order.origin === "api" && order.custom_data?.samepage_live_checkout === intent && order.subscription_id === null;
+}
+
+export function checkoutRecoveryState(order: CheckoutOrder, offer: LiveOffer, intent: string, id: string) {
+  if (order.id !== id) return;
+  if (order.status === "canceled" && matchesIntent(order, intent) && matchesPrice(order.items[0].price, offer)) return "closed";
+  if (offer.purchaseMode === "one_time" && isConfirming(order, offer, intent)) return "confirming";
+  if (matchesCheckout(order, offer, intent, id) && order.discount_id === null) return "ready";
+}
+
 export function isConfirming(order: CheckoutOrder, offer: LiveOffer, intent: string) {
-  if (order.origin !== "api" || order.custom_data?.samepage_live_checkout !== intent ||
-      order.subscription_id !== null || !matchesPrice(order.items[0].price, offer)) return false;
+  if (!matchesIntent(order, intent) || !matchesPrice(order.items[0].price, offer)) return false;
   return order.status === "paid" || order.status === "completed" || (order.status === "ready" &&
     Boolean(order.payments?.some(payment => ["authorized", "authorized_flagged", "captured"].includes(payment.status))));
 }
@@ -218,8 +230,7 @@ function matchesRegionalQuote(order: CheckoutOrder, model: RegionalPricingModel)
 }
 
 export function matchesCheckout(order: CheckoutOrder, offer: LiveOffer, intent: string, id: string) {
-  if (id !== order.id || order.origin !== "api" || !["draft", "ready"].includes(order.status) ||
-    order.subscription_id !== null || order.custom_data?.samepage_live_checkout !== intent ||
+  if (id !== order.id || !["draft", "ready"].includes(order.status) || !matchesIntent(order, intent) ||
     !matchesPrice(order.items[0].price, offer)) return false;
   if (!offer.pricingModel) return order.currency_code === offer.currency;
   // Let Paddle quote an unlocated draft when the buyer supplies a billing address.

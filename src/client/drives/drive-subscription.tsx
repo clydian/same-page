@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Button } from "react-aria-components";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 import { useAppLocale, useMessages } from "../../i18n";
 import { checkoutTermsVersion, drivePaidPlans, goRegionalPricing, regionalPricingByModel, paddlePortalSchema, type driveBillingSchema } from "../../shared/drive-paid-plans";
@@ -13,6 +14,7 @@ import { usePricingMarket } from "./use-pricing-market";
 type Billing = z.infer<typeof driveBillingSchema>;
 type Offer = Billing["offers"][number];
 type Action = { kind: "checkout"; plan: Offer["plan"] } | { kind: "cancel" } | { kind: "manage" };
+const checkoutLimit = z.object({ error: z.literal("checkout_rate_limited"), retryAfterSeconds: z.int().positive() });
 const checkoutSchema = z.union([z.object({ confirming: z.literal(true) }), z.object({
   transactionId: z.string().regex(/^txn_[a-z0-9]{26}$/),
   clientToken: z.string().startsWith("live_"),
@@ -27,6 +29,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [retryAfter, setRetryAfter] = useState(0);
   const [opened, setOpened] = useState(false);
   const [waitingForPayment, setWaitingForPayment] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
@@ -37,6 +40,12 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const quoteCurrency = (market === "china" ? goRegionalPricing.china : goRegionalPricing.base).currency;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
+  useEffect(() => {
+    if (!retryAfter) return;
+    const timer = window.setTimeout(() => setRetryAfter(0), Math.min(retryAfter * 1000, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [retryAfter]);
+
   useEffect(() => {
     if (!confirming) return;
     const timer = window.setInterval(() => { if (!document.hidden) refresh(); }, 8_000);
@@ -59,6 +68,13 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
           ...(terms && acceptedTerms ? { acceptTerms: terms } : {}) }) : undefined,
       });
       if (!current()) return;
+      if (response.status === 429 && action.kind === "checkout") {
+        const limit = checkoutLimit.safeParse(await response.json());
+        if (limit.success) {
+          if (current()) setRetryAfter(limit.data.retryAfterSeconds);
+          return;
+        }
+      }
       if (response.status === 409 && action.kind === "checkout") {
         setFailed(billing.status === "ready");
         refresh();
@@ -116,18 +132,22 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         }
       }
     } catch {
-      if (current()) setFailed(true);
+      if (current()) {
+        setFailed(true);
+        if (action.kind === "checkout") refresh();
+      }
     } finally {
       if (current()) setBusy(false);
     }
   }
 
+  const status = billing.checkoutPending ? "checkoutPending" : billing.status;
   return <section className="drive-subscription" aria-label={t("billingLive.title")}>
     <p role="status">{confirming ? t("billingLive.confirming") : billing.expiresAt
       ? t("billingLive.termEnds", { plan: drivePaidPlans[billing.plan ?? "go"].name, date: date.format(billing.expiresAt) })
-      : billing.scheduledPlusAt ? t("billingLive.plusScheduled", { date: date.format(billing.scheduledPlusAt) }) : t(`billingLive.${billing.status}`)}</p>
+      : billing.scheduledPlusAt ? t("billingLive.plusScheduled", { date: date.format(billing.scheduledPlusAt) }) : t(`billingLive.${status}`)}</p>
     {billing.expiresAt && billing.scheduledPlusAt && <p>{t("billingLive.plusScheduled", { date: date.format(billing.scheduledPlusAt) })}</p>}
-    {billing.expiresAt && billing.status === "processing" && !billing.scheduledPlusAt && <p>{t("billingLive.processing")}</p>}
+    {billing.expiresAt && billing.status === "processing" && !billing.scheduledPlusAt && <p role="status">{t(`billingLive.${status}`)}</p>}
     {oneTime && !resuming && <p>{t("billingLive.oneTimeTerm")}</p>}
     {billing.offers.some(({ plan, oneTime }) => checkoutTermsVersion(plan, Boolean(oneTime))) && <div className="drive-subscription-terms">
       <input id={termsId} type="checkbox" checked={acceptedTerms} onChange={event => setAcceptedTerms(event.currentTarget.checked)}
@@ -154,7 +174,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
         const checkoutLabel = resuming ? t("billingLive.resume") : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: plan.name, price: label });
         const terms = checkoutTermsVersion(offer.plan, Boolean(offer.oneTime));
-        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || loading || Boolean(terms && !acceptedTerms)}
+        return <li key={offer.plan}><Button className="secondary-button drive-upgrade-option" isDisabled={busy || retryAfter > 0 || loading || Boolean(terms && !acceptedTerms)}
           aria-describedby={`subscription-limits-${offer.plan}`} aria-label={loading ? plan.name : checkoutLabel}
           onPress={() => void apply({ kind: "checkout", plan: offer.plan })}>
           <span><strong translate="no">{plan.name}</strong><small id={`subscription-limits-${offer.plan}`}>
@@ -174,7 +194,10 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       {t("billingLive.manage")}
     </Button>}
     {opened && !oneTime && billing.offers.length > 0 && <p role="status">{t("billingLive.refreshAfter")}</p>}
-    {(confirming || billing.status === "ready" || billing.status === "processing") && <Button className="secondary-button" isDisabled={busy} onPress={refresh}>{t("usage.refresh")}</Button>}
-    {failed && <p role="alert">{t("billingLive.error")}</p>}
+    {(confirming || billing.status === "ready" || billing.status === "processing") && <Button className="secondary-button" isDisabled={busy}
+      onPress={() => { setFailed(false); refresh(); }}>{t("usage.refresh")}</Button>}
+    {billing.checkoutPending && <Link className="secondary-button" to="/diagnostics">{common("feedback")}</Link>}
+    {retryAfter > 0 && <p role="status">{t("billingLive.rateLimited", { seconds: retryAfter })}</p>}
+    {failed && !billing.checkoutPending && <p role="alert">{t("billingLive.error")}</p>}
   </section>;
 }
