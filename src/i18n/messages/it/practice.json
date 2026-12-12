@@ -600,5 +600,33 @@
     "sharp": "Crescente",
     "flat": "Calante",
     "inTune": "Intonata"
+  },
+  "transcription": {
+    "title": "Trascrivi partitura",
+    "localFixture": "Questa demo locale usa una partitura di esempio e non contatta servizi di IA.",
+    "source": "Origine della partitura",
+    "library": "Scegli dall’unità",
+    "upload": "Carica un PDF temporaneo",
+    "pdf": "Partitura in PDF",
+    "choosePdf": "Scegli un PDF",
+    "noPdf": "Nessun PDF idoneo",
+    "disclosure": "La trascrizione reale invia all’IA solo il PDF selezionato. I file temporanei non vengono salvati nell’unità. Puoi ascoltare o scaricare il risultato.",
+    "start": "Avvia trascrizione",
+    "loading": "Caricamento dell’unità…",
+    "unavailable": "Accedi e apri un’unità a cui hai accesso.",
+    "inputError": "Scegli un PDF valido di massimo 12 pagine e 4 MiB.",
+    "requestError": "Impossibile completare la richiesta. Riprova tra poco.",
+    "resultError": "Impossibile aprire l’anteprima o scaricare il risultato.",
+    "result": "Risultato della trascrizione",
+    "running": "Trascrizione in corso…",
+    "ready": "Trascrizione completata. Ascolta o scarica il risultato.",
+    "failed": "Trascrizione non riuscita. Controlla il file e riprova.",
+    "cancelled": "Trascrizione annullata.",
+    "expired": "Questa trascrizione è scaduta.",
+    "revoked": "L’accesso al file sorgente è stato revocato. Il risultato è stato chiuso.",
+    "cancel": "Annulla trascrizione",
+    "preview": "Ascolta",
+    "closePreview": "Chiudi anteprima",
+    "download": "Scarica MusicXML"
   }
 }

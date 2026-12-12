@@ -1,0 +1,51 @@
+.transcription-main {
+  max-inline-size: 52rem;
+  padding-block: 1.25rem 3rem;
+}
+
+.transcription-local-note {
+  margin-block: 0 1rem;
+}
+
+.transcription-form fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.transcription-field {
+  display: grid;
+  gap: .4rem;
+}
+
+.transcription-form label { font-weight: 600; }
+
+.transcription-form :is(select, input[type="file"]) {
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  font: inherit;
+}
+
+.transcription-form p, .transcription-result p { margin: 0; }
+.transcription-result { margin-block-start: 1.75rem; }
+.transcription-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .75rem; }
+
+.transcription-preview {
+  display: grid;
+  grid-template-rows: auto minmax(14rem, 1fr) auto;
+  min-inline-size: 0;
+  position: relative;
+  height: clamp(24rem, 60vh, 42rem);
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: .75rem;
+}
+
+.transcription-preview .practice-notation { position: relative; inset: auto; min-block-size: 0; grid-row: 2; }
+.transcription-preview .practice-dock { position: relative; inset: auto; grid-row: 3; }
+.transcription-preview .practice-header { position: relative; inset: auto; grid-row: 1; }

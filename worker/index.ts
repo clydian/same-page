@@ -48,6 +48,7 @@ import { serverTimingMiddleware } from "./performance/server-timing";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { scoreRoutes } from "./scores/routes";
 import { cleanupRateLimits } from "./security/rate-limit";
+import { cleanupTranscriptionJobs, transcriptionRoutes } from "./transcription/routes";
 
 const app = new Hono<AppEnvironment>();
 
@@ -122,6 +123,7 @@ app.route("/api", lifecycleRoutes);
 app.route("/api", choirRoutes);
 app.route("/api", driveSettingsRoutes);
 app.route("/api", scoreRoutes);
+app.route("/api", transcriptionRoutes);
 app.route("/api", materialsRoutes);
 app.route("/api", attachmentRoutes);
 app.route("/api", annotationRoutes);
@@ -152,6 +154,7 @@ export default {
     return connectionBoundary(request, env, context, async (routed, bindings) => app.fetch(routed, bindings, context));
   },
   scheduled(_controller, env, context) {
+    context.waitUntil(cleanupTranscriptionJobs(env.DB));
     context.waitUntil(cleanupDriveVisits(env.DB));
     context.waitUntil(env.DB.batch(reconcileLiveEntitlements(env.DB, null)));
     context.waitUntil(cleanupPendingMaterials(env.DB));

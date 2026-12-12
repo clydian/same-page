@@ -9,7 +9,7 @@ import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
 // opens them, so the seed and server never contend for the same SQLite files.
-export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, cwd = process.cwd() } = {}) {
+export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
   const { buildId } = JSON.parse(await readFile(path.join(cwd, "dist/client/build.json"), "utf8"));
   const accounts = authenticated ? [0, 1].map(() => ({ id: randomUUID(), email: `${randomUUID()}@example.test`, password: randomBytes(24).toString("hex") })) : [];
   const joinCode = invite ? Array.from(randomBytes(8), value => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[value & 31]).join("") : null;
@@ -20,14 +20,16 @@ export async function startStorageFixture({ authenticated = false, invite = fals
   const server = await startViteServer({
     script, cwd, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
     env: { ...process.env, ...(script === "preview" ? { SAME_PAGE_BUILD_ID: buildId } : {}),
-      ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
+      ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}),
+      ...(transcriptionMusicXml ? { VITE_LOCAL_TRANSCRIPTION: "true" } : {}) },
     prepare: async ({ statePath, configPath, signal }) => {
-      if (connectionOrigins || authOrigin || seedFrontendReleases) {
+      if (connectionOrigins || authOrigin || seedFrontendReleases || transcriptionMusicXml) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
         if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });
         else if (authOrigin) config.vars.CONNECTIONS_ENABLED = "false";
         if (seedFrontendReleases) config.vars.RELEASE_CHANNELS_ENABLED = "true";
+        if (transcriptionMusicXml) config.vars.TRANSCRIPTION_LOCAL_FIXTURE = { pdfSha256: hash, musicXml: transcriptionMusicXml };
         await writeFile(configPath, JSON.stringify(config));
       }
       const platform = await getPlatformProxy({ configPath, persist: { path: path.join(statePath, "v3") } });

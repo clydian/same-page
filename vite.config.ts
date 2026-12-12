@@ -85,7 +85,7 @@ export default defineConfig(({ isPreview, command }) => {
   // these output options instead of inheriting Vite's client minifier.
   worker: { rolldownOptions: { output: { minify: true } } },
   plugins: [
-    playbackAssets(buildId, assetBase),
+    command === "build" && playbackAssets(buildId, assetBase),
     pdfJsAssets(),
     alphaTab(),
     {

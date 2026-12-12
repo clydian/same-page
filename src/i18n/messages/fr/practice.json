@@ -600,5 +600,33 @@
     "sharp": "Trop haut",
     "flat": "Trop bas",
     "inTune": "Juste"
+  },
+  "transcription": {
+    "title": "Transcrire une partition",
+    "localFixture": "Cette démo locale utilise une partition synthétique et ne contacte aucun service d’IA.",
+    "source": "Source de la partition",
+    "library": "Choisir dans l’espace de stockage",
+    "upload": "Importer un PDF temporaire",
+    "pdf": "Partition PDF",
+    "choosePdf": "Choisir un PDF",
+    "noPdf": "Aucun PDF admissible",
+    "disclosure": "La transcription réelle envoie uniquement le PDF sélectionné à l’IA pour traitement. Les fichiers temporaires ne sont pas enregistrés dans l’espace de stockage. Vous pouvez écouter ou télécharger le résultat.",
+    "start": "Lancer la transcription",
+    "loading": "Chargement de l’espace de stockage…",
+    "unavailable": "Connectez-vous et ouvrez un espace de stockage auquel vous avez accès.",
+    "inputError": "Choisissez un PDF valide de 12 pages et 4 Mio maximum.",
+    "requestError": "Impossible de terminer la demande. Réessayez dans un instant.",
+    "resultError": "Impossible d’ouvrir l’aperçu ou de télécharger le résultat.",
+    "result": "Résultat de la transcription",
+    "running": "Transcription en cours…",
+    "ready": "Transcription terminée. Écoutez ou téléchargez le résultat.",
+    "failed": "Échec de la transcription. Vérifiez le fichier et réessayez.",
+    "cancelled": "Transcription annulée.",
+    "expired": "Cette transcription a expiré.",
+    "revoked": "L’accès à la source a été perdu. Le résultat a été fermé.",
+    "cancel": "Annuler la transcription",
+    "preview": "Écouter",
+    "closePreview": "Fermer l’aperçu",
+    "download": "Télécharger le MusicXML"
   }
 }

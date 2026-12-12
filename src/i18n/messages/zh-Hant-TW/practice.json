@@ -600,5 +600,33 @@
     "sharp": "偏高",
     "flat": "偏低",
     "inTune": "準確"
+  },
+  "transcription": {
+    "title": "轉譜",
+    "localFixture": "本機示範僅支援合成範例樂譜，不會連線至 AI 服務。",
+    "source": "樂譜來源",
+    "library": "從雲端硬碟選譜",
+    "upload": "暫時上傳 PDF",
+    "pdf": "PDF 樂譜",
+    "choosePdf": "選擇一份 PDF",
+    "noPdf": "沒有符合條件的 PDF",
+    "disclosure": "正式轉譜會將選取的一份 PDF 傳給 AI 處理。暫時上傳不會儲存到雲端硬碟，結果可試聽或下載。",
+    "start": "開始轉譜",
+    "loading": "正在讀取雲端硬碟…",
+    "unavailable": "請登入並使用有存取權的雲端硬碟。",
+    "inputError": "請選擇有效的 PDF，上限 12 頁、4 MiB。",
+    "requestError": "操作未完成，請稍後再試。",
+    "resultError": "無法讀取試聽或下載結果。",
+    "result": "轉譜結果",
+    "running": "正在轉譜…",
+    "ready": "轉譜完成，可以試聽或下載。",
+    "failed": "轉譜失敗，請檢查輸入後再試。",
+    "cancelled": "轉譜已取消。",
+    "expired": "這次轉譜已過期。",
+    "revoked": "原譜已無法讀取，這次結果已關閉。",
+    "cancel": "取消轉譜",
+    "preview": "試聽",
+    "closePreview": "關閉試聽",
+    "download": "下載 MusicXML"
   }
 }

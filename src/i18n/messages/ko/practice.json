@@ -600,5 +600,33 @@
     "sharp": "높음",
     "flat": "낮음",
     "inTune": "정확"
+  },
+  "transcription": {
+    "title": "악보 변환",
+    "localFixture": "이 로컬 데모는 합성 악보를 사용하며 AI 서비스에 연결하지 않습니다.",
+    "source": "악보 출처",
+    "library": "드라이브에서 선택",
+    "upload": "PDF 임시 업로드",
+    "pdf": "PDF 악보",
+    "choosePdf": "PDF 선택",
+    "noPdf": "사용할 수 있는 PDF가 없습니다",
+    "disclosure": "실제 변환은 선택한 PDF 한 개를 처리하기 위해 AI에 보냅니다. 임시 업로드 파일은 드라이브에 저장되지 않습니다. 결과를 미리 듣거나 다운로드할 수 있습니다.",
+    "start": "변환 시작",
+    "loading": "드라이브 불러오는 중…",
+    "unavailable": "로그인한 후 접근 권한이 있는 드라이브를 여세요.",
+    "inputError": "12페이지, 4 MiB 이하의 유효한 PDF를 선택하세요.",
+    "requestError": "요청을 완료하지 못했습니다. 잠시 후 다시 시도하세요.",
+    "resultError": "미리 듣거나 다운로드할 결과를 열 수 없습니다.",
+    "result": "변환 결과",
+    "running": "변환 중…",
+    "ready": "변환이 완료되었습니다. 미리 듣거나 다운로드하세요.",
+    "failed": "변환에 실패했습니다. 파일을 확인하고 다시 시도하세요.",
+    "cancelled": "변환이 취소되었습니다.",
+    "expired": "이 변환의 유효 기간이 만료되었습니다.",
+    "revoked": "원본 악보에 접근할 수 없어 결과를 닫았습니다.",
+    "cancel": "변환 취소",
+    "preview": "미리 듣기",
+    "closePreview": "미리 듣기 닫기",
+    "download": "MusicXML 다운로드"
   }
 }

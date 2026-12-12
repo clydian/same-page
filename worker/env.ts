@@ -28,6 +28,7 @@ export interface Env {
   PADDLE_LIVE_WEBHOOK_SECRET?: string;
   PADDLE_LIVE_CATALOG?: string;
   PERFORMANCE_TEST_DELAY_MS?: string;
+  TRANSCRIPTION_LOCAL_FIXTURE?: { pdfSha256: string; musicXml: string };
 }
 
 export interface AppEnvironment {

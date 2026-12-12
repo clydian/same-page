@@ -422,7 +422,12 @@ export async function resolveScorePdfVersion(context: Context<AppEnvironment>, r
   const choirId = context.req.param("choirId") ?? "";
   const scoreId = context.req.param("scoreId") ?? "";
   const access = await resolveChoirAccess(context, choirId);
-  const row = await measureServerTiming(context, "d1", () => context.env.DB.prepare(
+  return measureServerTiming(context, "d1", () => readScorePdfVersion(context.env.DB, choirId, scoreId, requestedVersionId,
+    access.capabilities.operations.operations.includes("modifyFiles")));
+}
+
+export function readScorePdfVersion(db: D1Database, choirId: string, scoreId: string, requestedVersionId?: string, canReadCandidate = false) {
+  return db.prepare(
     `SELECT scores.current_version_id, versions.id AS version_id,
             versions.object_key, versions.size_bytes, versions.etag,
             versions.sha256, versions.page_count
@@ -436,9 +441,8 @@ export async function resolveScorePdfVersion(context: Context<AppEnvironment>, r
        AND (versions.retention_expires_at IS NULL OR versions.retention_expires_at > ?)
      LIMIT 1`,
   )
-    .bind(scoreId, choirId, requestedVersionId ?? null, access.capabilities.operations.operations.includes("modifyFiles") ? 1 : 0, Date.now(), Date.now())
-    .first<PdfRow>());
-  return row;
+    .bind(scoreId, choirId, requestedVersionId ?? null, Number(canReadCandidate), Date.now(), Date.now())
+    .first<PdfRow>();
 }
 
 async function resolveChoirAccess(

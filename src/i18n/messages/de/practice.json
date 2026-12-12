@@ -600,5 +600,33 @@
     "sharp": "Zu hoch",
     "flat": "Zu tief",
     "inTune": "Getroffen"
+  },
+  "transcription": {
+    "title": "Partitur transkribieren",
+    "localFixture": "Diese lokale Demo verwendet eine synthetische Partitur und kontaktiert keinen KI-Dienst.",
+    "source": "Quelle der Partitur",
+    "library": "Aus dem Laufwerk auswählen",
+    "upload": "PDF vorübergehend hochladen",
+    "pdf": "PDF-Partitur",
+    "choosePdf": "PDF auswählen",
+    "noPdf": "Keine geeigneten PDFs",
+    "disclosure": "Bei der regulären Transkription wird genau das ausgewählte PDF zur Verarbeitung an die KI gesendet. Temporäre Uploads bleiben außerhalb des Laufwerks. Das Ergebnis lässt sich anhören oder herunterladen.",
+    "start": "Transkription starten",
+    "loading": "Laufwerk wird geladen …",
+    "unavailable": "Melden Sie sich an und öffnen Sie ein Laufwerk, auf das Sie Zugriff haben.",
+    "inputError": "Wählen Sie ein gültiges PDF mit maximal 12 Seiten und 4 MiB.",
+    "requestError": "Die Anfrage konnte nicht abgeschlossen werden. Versuchen Sie es erneut.",
+    "resultError": "Vorschau oder Download konnte nicht geöffnet werden.",
+    "result": "Transkriptionsergebnis",
+    "running": "Transkription läuft …",
+    "ready": "Transkription abgeschlossen. Das Ergebnis kann angehört oder heruntergeladen werden.",
+    "failed": "Transkription fehlgeschlagen. Prüfen Sie die Eingabe und versuchen Sie es erneut.",
+    "cancelled": "Transkription abgebrochen.",
+    "expired": "Diese Transkription ist abgelaufen.",
+    "revoked": "Der Zugriff auf die Quelle ging verloren. Das Ergebnis wurde geschlossen.",
+    "cancel": "Transkription abbrechen",
+    "preview": "Anhören",
+    "closePreview": "Vorschau schließen",
+    "download": "MusicXML herunterladen"
   }
 }

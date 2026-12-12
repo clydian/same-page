@@ -600,5 +600,33 @@
     "sharp": "偏高",
     "flat": "偏低",
     "inTune": "准确"
+  },
+  "transcription": {
+    "title": "转谱",
+    "localFixture": "本地演示仅支持合成样谱，不会联系 AI 服务。",
+    "source": "乐谱来源",
+    "library": "从云盘选谱",
+    "upload": "临时上传 PDF",
+    "pdf": "PDF 乐谱",
+    "choosePdf": "选择一份 PDF",
+    "noPdf": "没有符合要求的 PDF",
+    "disclosure": "正式转谱会把所选的一份 PDF 发送给 AI 处理。临时上传不会存入云盘，结果可试听或下载。",
+    "start": "开始转谱",
+    "loading": "正在读取云盘…",
+    "unavailable": "请登录并使用有权限的云盘。",
+    "inputError": "请选择有效的 PDF，最多 12 页、4 MiB。",
+    "requestError": "操作未完成，请稍后重试。",
+    "resultError": "无法读取试听或下载结果。",
+    "result": "转谱结果",
+    "running": "正在转谱…",
+    "ready": "转谱完成，可以试听或下载。",
+    "failed": "转谱失败，请检查输入后重试。",
+    "cancelled": "转谱已取消。",
+    "expired": "本次转谱已过期。",
+    "revoked": "原谱已不可读，本次结果已关闭。",
+    "cancel": "取消转谱",
+    "preview": "试听",
+    "closePreview": "关闭试听",
+    "download": "下载 MusicXML"
   }
 }

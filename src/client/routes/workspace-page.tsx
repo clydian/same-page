@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { createLucideIcon, Drum, Mic } from "lucide-react";
+import { createLucideIcon, Drum, FileMusic, Mic } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -53,6 +53,12 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
             </Link>
           </li>
         ))}
+        {import.meta.env.VITE_LOCAL_TRANSCRIPTION === "true" && choirId && !experience && <li>
+          <Link className="workspace-tool" to={`${drive}/tools/transcription`}>
+            <FileMusic size={40} strokeWidth={1.6} aria-hidden="true" />
+            <strong>{practice("transcription.title")}</strong>
+          </Link>
+        </li>}
         <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
           <PitchTrace size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("pitchMonitor.title")}</strong>
