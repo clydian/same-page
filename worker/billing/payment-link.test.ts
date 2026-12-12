@@ -22,7 +22,7 @@ const call = (target: string, override: Partial<Env> = {}, from = origin) => wor
 it("serves the direct Paddle link from the Worker with just the public token and without reflecting the query", async () => {
   expect(isApiPath(path)).toBe(true);
   const response = await call(`${path}?_ptxn=${transaction}&next=${encodeURIComponent("<script>alert(1)</script>")}`, {
-    PADDLE_LIVE_API_KEY: undefined, PADDLE_LIVE_WEBHOOK_SECRET: undefined, PADDLE_LIVE_CATALOG: undefined,
+    PADDLE_LIVE_API_KEY: undefined, PADDLE_LIVE_WEBHOOK_SECRET: undefined, PADDLE_LIVE_OFFERS: undefined,
   });
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Language")).toBe("zh-Hans");

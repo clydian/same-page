@@ -3,7 +3,8 @@ import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test"
 import { env } from "cloudflare:workers";
 import { http, HttpResponse } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
-import { goOneTimeTermsVersion, goPurchaseTermsVersion, goRegionalPricing, plusBillingVersion, plusOneTimeTermsVersion, plusRegionalPricing } from "../../src/shared/drive-paid-plans";
+import { catalogBillingVersion, goOneTimeTermsVersion, goPurchaseTermsVersion, goRegionalPricing, plusBillingVersion,
+  plusOneTimeTermsVersion, plusRegionalPricing } from "../../src/shared/drive-paid-plans";
 import { provisionChoir } from "../choirs/provision";
 import type { Env } from "../env";
 import worker from "../index";
@@ -14,6 +15,7 @@ const origin = "https://samepage.clyapps.com";
 const api = "https://api.paddle.com";
 const go = `pri_${"a".repeat(26)}`;
 const plus = `pri_${"b".repeat(26)}`;
+const repricedPlus = `pri_${"h".repeat(26)}`;
 const productId = `pro_${"c".repeat(26)}`;
 const plusProduct = `pro_${"f".repeat(26)}`;
 const legacyPlus = `pri_${"f".repeat(26)}`;
@@ -22,20 +24,25 @@ const customerId = `ctm_${"e".repeat(26)}`;
 const liveSecret = "synthetic-live-webhook";
 let oneTime = true;
 const sandboxSecret = "synthetic-sandbox-webhook";
-const offer = (priceId: string, amount: string) => ({ priceId, amount, currency: "CNY", taxMode: "internal" });
-const goOffer = { priceId: go, productId, purchaseMode: "one_time" };
-const plusOffer = { priceId: plus, productId: plusProduct, purchaseMode: "one_time" };
+const goOffer = { priceId: go, productId, pricing: { base: goRegionalPricing.base, china: goRegionalPricing.china } };
+const plusOffer = { priceId: plus, productId: plusProduct, pricing: { base: plusRegionalPricing.base, china: plusRegionalPricing.china } };
+const repricedPlusPricing = {
+  ...plusRegionalPricing, base: { ...plusRegionalPricing.base, amount: "8900" },
+  china: { ...plusRegionalPricing.china, amount: "44900" },
+} as const;
+const liveOffers = { version: "launch", go: goOffer, plus: plusOffer };
 const settings: Partial<Env> = {
   PADDLE_LIVE_API_KEY: ["pdl", "live", "apikey", "z".repeat(26), "Z".repeat(22), "000"].join("_"),
   PADDLE_LIVE_WEBHOOK_SECRET: liveSecret, PADDLE_LIVE_CLIENT_TOKEN: "live_synthetic",
-  PADDLE_LIVE_CATALOG: JSON.stringify({ go: goOffer, plus: plusOffer }),
+  PADDLE_LIVE_OFFERS: liveOffers,
   PADDLE_SANDBOX_WEBHOOK_SECRET: sandboxSecret,
 };
-const regionalPrice = (id: string) => id === go ? goRegionalPricing : id === plus ? plusRegionalPricing : undefined;
-const prepaidPrice = (id: string) => id === plus || (id === go && oneTime);
+const regionalPrice = (id: string) => id === go ? goRegionalPricing : id === plus ? plusRegionalPricing
+  : id === repricedPlus ? repricedPlusPricing : undefined;
+const prepaidPrice = (id: string) => id === plus || id === repricedPlus || (id === go && oneTime);
 function price(id: string) {
   const regional = regionalPrice(id);
-  return { id, product_id: id === plus ? plusProduct : productId, status: "active", type: "standard", tax_mode: regional?.taxMode ?? "internal",
+  return { id, product_id: id === plus || id === repricedPlus ? plusProduct : productId, status: "active", type: "standard", tax_mode: regional?.taxMode ?? "internal",
     billing_cycle: prepaidPrice(id) ? null : { interval: "year", frequency: 1 }, quantity: { minimum: 1, maximum: 1 },
     unit_price: regional ? { amount: regional.base.amount, currency_code: regional.base.currency } : { amount: "19900", currency_code: "CNY" },
     unit_price_overrides: regional ? [{ country_codes: [regional.china.country], unit_price: { amount: regional.china.amount, currency_code: regional.china.currency } }] : [],
@@ -216,14 +223,14 @@ async function addMember(f: Awaited<ReturnType<typeof fixture>>, user: Awaited<R
 const accountBilling = "/api/billing/live-subscriptions";
 const portalUrl = (subscription: string) => `https://buyer-portal.paddle.com/subscriptions/${subscription}/view-subscription`;
 
-async function notify(type: string, data: object, secret = liveSecret, occurredAt = new Date().toISOString()) {
+async function notify(type: string, data: object, secret = liveSecret, occurredAt = new Date().toISOString(), overrides?: Partial<Env>) {
   const ts = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({ event_type: type, occurred_at: occurredAt, data });
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${ts}:${body}`));
   const hex = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
-  return call("/api/billing/paddle/live-webhook", { method: "POST", body, headers: { "Paddle-Signature": `ts=${ts};h1=${hex}` } });
+  return call("/api/billing/paddle/live-webhook", { method: "POST", body, headers: { "Paddle-Signature": `ts=${ts};h1=${hex}` } }, overrides);
 }
 
 function complete(order: Order, secret = liveSecret) {
@@ -231,7 +238,7 @@ function complete(order: Order, secret = liveSecret) {
   return notify("transaction.completed", { id: order.id, subscription_id: prepaidPrice(order.price) ? null : order.sub }, secret);
 }
 
-const oneTimeCatalog = { PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go, productId, purchaseMode: "one_time" } }) };
+const oneTimeCatalog = { PADDLE_LIVE_OFFERS: { version: "go-only", go: goOffer } };
 const day = 86_400_000;
 
 it("holds the same Go purchase through authorization, verifies capture once, extends it and refunds only its order", async () => {
@@ -321,7 +328,8 @@ it("offers Go and Plus to eligible Free members and rejects guests, outsiders, p
   const other = await fixture();
   expect(await f.usage()).toMatchObject({ billing: { status: "available", offers: [{ plan: "go" }, { plan: "plus" }] } });
   expect(await f.usage({ PADDLE_LIVE_API_KEY: undefined })).not.toHaveProperty("billing");
-  expect(await f.usage({ PADDLE_LIVE_CATALOG: "bad" })).not.toHaveProperty("billing");
+  expect(await f.usage({ PADDLE_LIVE_OFFERS: "bad" })).not.toHaveProperty("billing");
+  expect(await f.usage({ PADDLE_LIVE_OFFERS: { ...liveOffers, plus: { ...plusOffer, priceId: go } } })).not.toHaveProperty("billing");
   expect((await f.checkout("go", { PADDLE_LIVE_CLIENT_TOKEN: "test_synthetic" })).status).toBe(404);
   expect((await f.checkout("go", {}, "https://samepage-alt.clyapps.com")).status).toBe(404);
   const buy = (headers: HeadersInit, plan = "plus") => call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody(plan) });
@@ -423,7 +431,7 @@ it.each([
   const invoice = `${accountBilling}/${list.subscriptions[0].id}/invoice`;
   expect((await call(invoice, { method: "POST", headers: newOwner.headers })).status).toBe(404);
   expect((await call(invoice, { method: "POST", headers: { ...newOwner.headers, "x-same-page-owner-user-id": payer.headers["x-same-page-owner-user-id"] } })).status).toBe(403);
-  expect(await (await call(invoice, { method: "POST", headers: payer.headers }, { PADDLE_LIVE_CATALOG: undefined })).json())
+  expect(await (await call(invoice, { method: "POST", headers: payer.headers }, { PADDLE_LIVE_OFFERS: undefined })).json())
     .toEqual({ url: "https://paddle-production-invoice-service-pdfs.s3.amazonaws.com/invoices/fixture.pdf" });
   expect((await notify("transaction.completed", {
     id: id("txn", 2), subscription_id: order.sub, origin: "subscription_payment_method_change",
@@ -615,9 +623,8 @@ it("previews Paddle's prices for both markets and refuses a mismatched catalog o
     { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1" },
     { plan: "plus", currency: "USD", amount: "7900", taxMode: "external", oneTime: true, pricingModel: "plus-country-v1" },
   ] } });
-  const oldPlus = { PADDLE_LIVE_CATALOG: JSON.stringify({ go: goOffer, plus: offer(legacyPlus, "19900") }) };
-  expect(await f.usage(oldPlus)).toMatchObject({ billing: { offers: [{ plan: "go" }] } });
-  expect((await f.checkout("plus", oldPlus)).status).toBe(404);
+  expect(await f.usage(oneTimeCatalog)).toMatchObject({ billing: { offers: [{ plan: "go" }] } });
+  expect((await f.checkout("plus", oneTimeCatalog)).status).toBe(404);
   autoConvert = true;
   expect((await f.checkout("go")).status).toBe(502);
   expect(previewCountries).toEqual([]);
@@ -632,6 +639,38 @@ it("previews Paddle's prices for both markets and refuses a mismatched catalog o
   expect((await f.checkout("go")).status).toBe(502);
   expect(providerPosts).toBe(0);
   expect((await f.checkout("plus")).status).toBe(201);
+});
+
+it("shares configured prices, rejects a stale quote and settles a draft on its original offer after the catalog changes", async () => {
+  const f = await fixture();
+  const pricing = { base: repricedPlusPricing.base, china: repricedPlusPricing.china };
+  const current = { PADDLE_LIVE_OFFERS: { ...liveOffers, plus: { ...plusOffer, priceId: repricedPlus, pricing } } };
+  const reference = await call("/api/pricing/market", undefined, current);
+  expect(await reference.json()).toEqual({ market: "international",
+    catalog: { version: liveOffers.version, go: goOffer.pricing, plus: pricing } });
+  expect(await f.usage(current)).toMatchObject({ billing: { offers: [{ plan: "go" }] } });
+  const usage = async (overrides: Partial<Env>) => (await call(`/api/choirs/${f.choirId}/usage?billing=${catalogBillingVersion}`,
+    { headers: f.headers }, overrides)).json<{ billing: { offers: { plan: string; offerVersion?: string }[] } }>();
+  const checkout = (offerVersion: string | undefined, overrides: Partial<Env>) => call(`${f.billing}/live-checkout`, {
+    method: "POST", headers: f.headers, body: JSON.stringify({ plan: "plus", acceptTerms: plusOneTimeTermsVersion, offerVersion }),
+  }, overrides);
+  const older = (await usage(settings)).billing.offers.find(offer => offer.plan === "plus")!;
+  const quote = (await usage(current)).billing.offers.find(offer => offer.plan === "plus")!;
+  expect(quote).toMatchObject({ amount: "8900", pricing, offerVersion: expect.any(String) });
+  expect(quote.offerVersion).not.toBe(older.offerVersion);
+  expect((await checkout(older.offerVersion, current)).status).toBe(409);
+  expect((await checkout(undefined, current)).status).toBe(409);
+  expect(providerPosts).toBe(0);
+  expect((await checkout(quote.offerVersion, current)).status).toBe(201);
+
+  const order = orders.get(id("txn", 1))!;
+  expect(order.price).toBe(repricedPlus);
+  expect((await usage(oneTimeCatalog)).billing.offers).toMatchObject([{ plan: "plus", pricing, offerVersion: quote.offerVersion }]);
+  expect((await checkout(quote.offerVersion, oneTimeCatalog)).status).toBe(200);
+  Object.assign(order, { status: "completed", country: "CN", currency: "CNY", subtotal: 44900 });
+  expect((await notify("transaction.completed", { id: order.id }, liveSecret, new Date().toISOString(), oneTimeCatalog)).status).toBe(200);
+  expect(await f.usage(oneTimeCatalog)).toMatchObject({ limitBytes: 25 * 1024 ** 3, memberLimit: 100,
+    billing: { plan: "plus", status: "active" } });
 });
 
 it.each([
@@ -679,7 +718,7 @@ it("keeps a historical Go checkout and renewal valid after retiring recurring Go
   oneTime = false;
   const f = await fixture();
   const other = await fixture();
-  expect((await f.checkout("go", { PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go } }) })).status).toBe(404);
+  expect((await f.checkout("go", { PADDLE_LIVE_OFFERS: { version: "invalid", go: { priceId: go } } })).status).toBe(404);
   const order: Order = { id: id("txn", 1), sub: id("sub", 1), price: go, intent: crypto.randomUUID(), status: "draft", origin: "api",
     discount: 0, captured: null, discountMatches: true, refund: 0 };
   orders.set(order.id, order);
@@ -732,7 +771,9 @@ it.each([
     cf: { country: "CN" }, headers: { origin, "cf-ipcountry": "US" },
   }, connection);
   expect(quote.status).toBe(200);
-  expect(await quote.json()).toEqual({ market: "china" });
+  expect(await quote.json()).toEqual({ market: "china", catalog: {
+    version: liveOffers.version, go: goOffer.pricing, plus: plusOffer.pricing,
+  } });
   const usage = await call(`/api/_entry/${route}/choirs/${f.choirId}/usage?billing=${plusBillingVersion}`, { headers }, connection);
   expect(await usage.json()).toMatchObject({ billing: { status: "available", offers: expect.arrayContaining([expect.objectContaining({ plan })]) } });
   const checkoutPath = `/api/_entry/${route}/choirs/${f.choirId}/billing/live-checkout`;

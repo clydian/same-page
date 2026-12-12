@@ -23,7 +23,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const t = useMessages("entry");
   const common = useMessages("common");
   const { locale } = useAppLocale();
-  const showsRegionalPrice = billing.offers.some(offer => offer.pricingModel);
+  const showsRegionalPrice = billing.offers.some(offer => offer.pricing || offer.pricingModel);
   const lifetime = useSettingsLifetime();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -56,6 +56,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-same-page-owner-user-id": userId },
         body: action.kind === "checkout" ? JSON.stringify({ plan: action.plan,
+          ...(offer?.offerVersion && { offerVersion: offer.offerVersion }),
           ...(terms && acceptedTerms ? { acceptTerms: terms } : {}) }) : undefined,
       });
       if (!current()) return;
@@ -85,8 +86,8 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
         const paddle = await initializePaddle({ environment: "production", token: clientToken });
         if (!paddle) throw new Error("live_checkout_unavailable");
         if (current()) {
-          if (offer?.pricingModel) {
-            const pricing = regionalPricingByModel[offer.pricingModel];
+          const pricing = offer?.pricing ?? (offer?.pricingModel && regionalPricingByModel[offer.pricingModel]);
+          if (offer && pricing) {
             paddle.Update({ eventCallback: ({ name, data }) => {
               if (offer.oneTime && data?.transaction_id === transactionId && name === "checkout.completed") {
                 if (current()) { setWaitingForPayment(true); refresh(); }
@@ -145,7 +146,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       {billing.offers.map(offer => {
         const plan = drivePaidPlans[offer.plan];
         const { storageGb, members } = offer.limits ?? plan;
-        const regional = offer.pricingModel && regionalPricingByModel[offer.pricingModel];
+        const regional = offer.pricing ?? (offer.pricingModel && regionalPricingByModel[offer.pricingModel]);
         const quote = regional ? (market === "china" ? regional.china : regional.base) : offer;
         const label = quote.currency === quoteCurrency ? t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", {
           price: formatPrice(quote, locale),
