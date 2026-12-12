@@ -11,6 +11,7 @@ import {
 import { operationPredicate, requireOperation } from "../permissions/access";
 import {
   resolveContextGuestPrincipal,
+  resolveContextGuestSessionChoir,
   resolveContextPrincipal,
 } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
@@ -125,13 +126,7 @@ choirRoutes.get("/guest/choirs/:choirId", async (context) => {
 
 choirRoutes.get("/guest/session", async (context) => {
   context.header("Cache-Control", "no-store");
-  const principal = await resolveContextGuestPrincipal(context);
-  if (!principal) {
-    deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
-    return context.json({ error: "unauthorized" }, 401);
-  }
-
-  const choir = await readGuestChoir(context.env.DB, principal);
+  const choir = await resolveContextGuestSessionChoir(context);
   if (!choir) {
     deleteCookie(context, GUEST_SESSION_COOKIE, { path: "/" });
     return context.json({ error: "unauthorized" }, 401);
@@ -213,12 +208,7 @@ choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
   if (!principal || principal.kind !== "user") {
     return context.json({ error: "unauthorized" }, 401);
   }
-  const guest = await resolveContextGuestPrincipal(context);
-  if (!guest) {
-    return context.json({ error: "guest_session_required" }, 401);
-  }
-
-  const choir = await readGuestChoir(context.env.DB, guest);
+  const choir = await resolveContextGuestSessionChoir(context);
   if (!choir) {
     return context.json({ error: "guest_session_required" }, 401);
   }

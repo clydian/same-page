@@ -602,9 +602,20 @@ describe("authentication and choir boundaries", () => {
     const guestCookie = cookieFrom(guestResponse);
     expect(guestCookie).toContain("same_page_guest=");
 
-    const guestSessionResponse = await callWorker("/api/guest/session", {
-      headers: { cookie: guestCookie },
-    });
+    const readGuestAdmission = async (path: string, cookie: string) => {
+      const prepare = vi.spyOn(env.DB, "prepare");
+      try {
+        const response = await callWorker(path, { headers: { cookie } });
+        const admissionReads = prepare.mock.calls.filter(([sql]) => sql.includes("guest_session_version = ?"));
+        expect(admissionReads, path).toHaveLength(1);
+        return response;
+      } finally {
+        prepare.mockRestore();
+      }
+    };
+    const guestSessionResponse = await readGuestAdmission("/api/guest/session", guestCookie);
+    expect(guestSessionResponse.status).toBe(200);
+    expect(guestSessionResponse.headers.get("cache-control")).toBe("no-store");
     expect(await guestSessionResponse.json()).toEqual({
       choir: {
         id: provisioned.choirId,
@@ -633,6 +644,8 @@ describe("authentication and choir boundaries", () => {
       headers: { cookie: guestCookie },
     });
     expect(expiredGuestResponse.status).toBe(401);
+    expect(await expiredGuestResponse.json()).toEqual({ error: "unauthorized" });
+    expect(expiredGuestResponse.headers.get("set-cookie")).toMatch(/same_page_guest=;\s*Max-Age=0\b/);
 
     const currentGuestResponse = await callWorker("/api/guest/session", {
       method: "POST",
@@ -651,12 +664,11 @@ describe("authentication and choir boundaries", () => {
       latestOtp,
     });
     const memberCookie = memberRegistration.cookie;
-    const joinStateBeforeDisplayName = await callWorker(
+    const joinStateBeforeDisplayName = await readGuestAdmission(
       "/api/choirs/current-guest/join-state",
-      {
-        headers: { cookie: `${memberCookie}; ${currentGuestCookie}` },
-      },
+      `${memberCookie}; ${currentGuestCookie}`,
     );
+    expect(joinStateBeforeDisplayName.status).toBe(200);
     expect(await joinStateBeforeDisplayName.json()).toMatchObject({
       status: "display-name-required",
       choir: { id: provisioned.choirId },

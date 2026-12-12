@@ -181,6 +181,9 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   expect(await (await read(listing + '?voiceId=1:0:0&version=2')).json()).toMatchObject({
     results: [{ id: otherV2.id }], voiceId: '1:0:0',
   });
+  const missingEdition = await read(listing + '?version=3');
+  expect(missingEdition.status).toBe(404);
+  expect(await missingEdition.json()).toEqual({ error: 'question_version_not_found' });
   expect((await read(listing + '?voiceId=Tenor&version=2')).status).toBe(400);
   const readOverview = async () => {
     const response = await read(overview);
@@ -372,6 +375,9 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   expect(edition.headers.get('cache-control')).toBe('no-store');
   expect(await edition.json()).toMatchObject({ results: [{ id: a.id, score: 82.6, own: true }] });
   expect(await (await read(listing(2))).json()).toMatchObject({ results: [] });
+  const missingEdition = await read(listing(3));
+  expect(missingEdition.status).toBe(404);
+  expect(await missingEdition.json()).toEqual({ error: 'question_version_not_found' });
   expect(await (await read(listing(1, '1:0:0'))).json()).toMatchObject({ results: [] });
   expect(await (await read(`${base}/sight-singing/leaderboard`)).json()).toMatchObject({ results: [], participants: [] });
   expect(await (await read(podium)).json()).toEqual({ boards: [] });
