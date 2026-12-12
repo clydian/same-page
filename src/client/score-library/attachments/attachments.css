@@ -76,8 +76,6 @@
 .attachment-pdf-toolbar button:disabled { opacity: .35; }
 .attachment-pdf-container { position: absolute; inset: 44px 0 0; overflow: auto; }
 .attachment-pdf > p[role="alert"] { position: absolute; inset: 50px 1rem auto; z-index: 1; background: var(--ui-surface, white); padding: 1rem; }
-.attachment-trash { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.attachment-trash h3 { font-size: .9rem; color: var(--muted); }
 @media (max-width: 600px) {
   .attachment-list, .attachment-pending { padding-left: 3.25rem; }
   .attachment-dialog { padding: 1rem; }

@@ -20,7 +20,7 @@ it("keeps confirmed saves and the member list when refreshing fails, and only re
     return saved && unavailable ? new Response(null, { status: 503 }) : Response.json({ ...state, memberships: [{ ...member, revision: saved ? 2 : 1 }] });
   }));
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
   fireEvent.click(screen.getByText("编辑权限"));
   fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
   fireEvent.click(screen.getByRole("button", { name: "保存 小花 的权限" }));
@@ -58,12 +58,12 @@ it("recovers a revision conflict without discarding the failed permission edits"
     return Response.json({ ...state, memberships: [{ ...member, revision: conflict ? 2 : 1 }] });
   }));
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
+  fireEvent.click(screen.getByText("编辑权限"));
   fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
   fireEvent.click(screen.getByRole("button", { name: "保存 小花 的权限" }));
   fireEvent.click(await screen.findByRole("button", { name: "重新读取成员列表" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "重新读取成员列表" })).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole("heading", { name: "小花" }));
   expect(screen.getByRole("checkbox", { name: "上传文件：可以操作" })).toBeChecked();
 });
 
@@ -79,10 +79,11 @@ it("clears a failed audit read when a permission save automatically refreshes th
   render(page());
   fireEvent.click(await screen.findByText("最近权限变更记录"));
   await screen.findByText(/权限记录读取失败/);
-  fireEvent.click(screen.getByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
   fireEvent.click(screen.getByText("编辑权限"));
   fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
   fireEvent.click(screen.getByRole("button", { name: "保存 小花 的权限" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
   expect(await screen.findByText("暂无权限变更记录。")).toBeVisible();
   expect(screen.queryByText(/权限记录读取失败/)).not.toBeInTheDocument();
 });
@@ -90,17 +91,19 @@ it("clears a failed audit read when a permission save automatically refreshes th
 it("lets ordinary members inspect owner, delegated scopes and layer grants from either view", async () => {
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json(overview) : url.endsWith("/permission-layers") ? Response.json({ layers: [{ slot: "S", name: "Soprano" }] }) : Response.json({ ...state, capabilities: effectiveCapabilities(false, emptyPermissions(), emptyPermissions()), memberships: [{ ...member, operations: { operations: ["uploadFiles"], sharedLayers: ["S"] }, management: { operations: ["modifyFiles"], sharedLayers: [] } }] })));
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
-  expect(screen.getByText(/操作权限：上传文件、Soprano/)).toBeVisible();
-  expect(screen.getByText(/授权管理范围：修改文件/)).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
+  expect(screen.getByText("可以做什么").parentElement).toHaveTextContent("上传文件Soprano");
+  expect(screen.getByText("可以授权什么").parentElement).toHaveTextContent("修改文件");
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("radio", { name: "按权限" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
+  fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "layer:S" } });
   expect(within(screen.getByRole("region", { name: "可以操作" })).getByText("小花")).toBeVisible();
-  expect(screen.queryByText(/操作权限：上传文件/)).not.toBeInTheDocument();
+  expect(screen.queryByText("可以做什么")).not.toBeInTheDocument();
 });
 
 it("shares drafts and revision checks across member and permission views", async () => {
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true, addEventListener() {}, removeEventListener() {} })));
   const writes: unknown[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith("/management")) return Response.json(overview);
@@ -108,9 +111,10 @@ it("shares drafts and revision checks across member and permission views", async
     return url.endsWith("/permission-layers") ? Response.json({ layers: [{ slot: "S", name: "Soprano" }] }) : url.endsWith("/permission-changes") ? Response.json({ changes: [] }) : Response.json(state);
   }));
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
+  fireEvent.click(screen.getByText("编辑权限"));
   fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
-  fireEvent.click(screen.getByRole("radio", { name: "按权限" }));
+  fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "layer:S" } });
   fireEvent.click(screen.getByText("调整此项权限"));
   fireEvent.change(screen.getByLabelText("选择成员"), { target: { value: "member" } });
@@ -126,15 +130,16 @@ it("limits a delegated manager in both permission views", async () => {
     : url.endsWith("/permission-layers") ? Response.json({ layers: [] })
     : Response.json({ capabilities, actorId: "owner", memberships: [member, driveOwner] })));
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
   fireEvent.click(screen.getByText("编辑权限"));
   expect(screen.getByRole("checkbox", { name: "上传文件：可以操作" })).toBeVisible();
   expect(screen.queryByRole("checkbox", { name: /可以授权他人|修改文件/ })).not.toBeInTheDocument();
-  const ownerHeading = screen.getByRole("heading", { name: "团长" });
-  fireEvent.click(ownerHeading);
-  expect(within(ownerHeading.closest("details")!).queryByText("编辑权限")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
+  fireEvent.click(screen.getByRole("button", { name: /团长/ }));
+  expect(screen.queryByText("编辑权限")).not.toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("radio", { name: "按权限" }));
+  fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
+  fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "modifyFiles" } });
   expect(screen.getByText(/这项权限不在你的授权管理范围内/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
@@ -149,10 +154,11 @@ it("keeps membership unchanged when removal is cancelled", async () => {
   });
   vi.stubGlobal("fetch", fetch);
   render(page());
-  fireEvent.click(await screen.findByRole("heading", { name: "小花" }));
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
   fireEvent.click(screen.getByText("成员操作"));
   fireEvent.click(screen.getByRole("button", { name: "移除 小花" }));
   const dialog = await screen.findByRole("dialog", { name: "移除成员" });
+  expect(dialog).toHaveTextContent("小花");
   fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
   expect(fetch.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);

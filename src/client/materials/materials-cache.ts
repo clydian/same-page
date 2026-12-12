@@ -166,15 +166,3 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
     },
   });
 }
-
-export async function listLocalMaterials(userId: string, choirId: string) {
-  const owner = authenticatedLocalOwnerKey(userId);
-  const workspace = createLocalWorkspace(owner, choirId, "materials");
-  return withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
-    const drive = await localDatabase.driveDirectories.get(JSON.stringify([owner, choirId]));
-    if (!drive?.membership || drive.accessRevoked || !await readAvailableOfflineSession(userId)) return [];
-    return (await readMaterialCatalog(owner)).filter(file => file.choirId === choirId).map(({ key, entry }) => ({
-      key, entry, size: entry.sizeBytes, scope: { ownerKey: owner, choirId, scoreId: materialStorageId(entry.id) },
-    }));
-  });
-}

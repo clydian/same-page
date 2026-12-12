@@ -16,30 +16,32 @@ const sections = [
 ] as const;
 
 type Section = typeof sections[number]["id"];
-export function DriveSettingsContent({ choirId, name, section, index = false, children, className = "" }: {
+export function DriveSettingsContent({ choirId, name, section, index = false, children, className = "", wideSection = false, detail }: {
   choirId: string; name?: string; section: Section; index?: boolean; children: ReactNode; className?: string;
+  wideSection?: boolean; detail?: { title: string; backLabel: string; onBack(): void };
 }) {
   const t = useMessages("library");
   const compact = useCompactLayout();
   const { state } = useLocation();
   const Layout = compact && index ? "main" : "div";
-  const inSection = compact && !index;
+  const inSection = (compact || wideSection) && !index;
   const driveSettingsReturn = driveSettingsParent(choirId, state?.driveSettingsReturn);
   const returnState = driveSettingsReturn === state?.driveSettingsReturn ? { driveSettingsReturn } : undefined;
   const current = sections.find(item => item.id === section)!;
   if (index && !compact) return <Navigate to={`/choirs/${choirId}/settings/info`} state={returnState} replace />;
-  return <div className={`app-page drive-settings-page${index ? " drive-settings-index" : ""}`}>
-    <TaskHeader title={index || !compact ? t("driveSettings") : t(current.titleKey)} subtitle={name} backBehavior="parent"
+  return <div className={`app-page drive-settings-page${index ? " drive-settings-index" : ""}${wideSection ? " drive-settings-wide" : ""}`}>
+    <TaskHeader title={detail?.title ?? (inSection ? t(current.titleKey) : t("driveSettings"))} subtitle={name} backBehavior="parent"
+      onBack={detail?.onBack} backLabel={detail?.backLabel}
       backTo={inSection ? `/choirs/${choirId}/settings` : driveSettingsReturn} backState={inSection ? returnState : undefined} />
     <Layout className="drive-settings-layout page-shell">
-      {(!compact || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
+      {((!compact && !wideSection) || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
         {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} state={returnState} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}
           aria-label={t(titleKey)} aria-description={t(descriptionKey)} aria-current={!index && section === id ? "page" : undefined}>
           <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong><small>{t(descriptionKey)}</small></span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
         </Link>)}
       </nav>}
       {(!compact || !index) && <main className={`drive-settings-main settings-page settings-ux ${className}`}>
-        {!compact && <h2 className="drive-settings-content-title">{t(current.titleKey)}</h2>}
+        {!compact && !wideSection && <h2 className="drive-settings-content-title">{t(current.titleKey)}</h2>}
         {children}
       </main>}
     </Layout>

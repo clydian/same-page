@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TrashContents } from "./trash-contents";
-import { AttachmentTrash } from "./attachments/attachment-trash";
 vi.mock("../drives/purge-dialog", () => ({ PurgeDialog: () => <div role="alertdialog">删除确认</div> }));
 afterEach(() => vi.unstubAllGlobals());
 const score = { id: "score", choirId: "drive", fileName: "排练.pdf", updatedAt: 1, trashedAt: 1, trashExpiresAt: Date.now() + 86400000,
@@ -22,12 +21,16 @@ it.each([401, 403, 404, 503])("handles %i after resuming a retained trash view",
 });
 it.each([401, 403, 404, 503])("handles %i after resuming retained attachment trash", async status => {
   let denied = false;
-  vi.stubGlobal("fetch", vi.fn(async () => denied ? new Response(null, { status }) : Response.json({ attachments: [attachment] })));
-  const view = render(<AttachmentTrash choirId="drive" onRestored={() => {}} />);
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith("pdf-trash")) return Response.json({ files: [] });
+    if (String(input).endsWith("scores/trash")) return Response.json({ scores: [], storage: { usedBytes: 0, limitBytes: 1000 } });
+    return denied ? new Response(null, { status }) : Response.json({ attachments: [attachment] });
+  }));
+  const view = render(<TrashContents userId="user" choirId="drive" onRestored={() => {}} />);
   const row = await screen.findByText("练习音频");
-  view.rerender(<AttachmentTrash choirId="drive" writable={false} onRestored={() => {}} />);
+  view.rerender(<TrashContents userId="user" choirId="drive" writable={false} onRestored={() => {}} />);
   denied = true;
-  view.rerender(<AttachmentTrash choirId="drive" onRestored={() => {}} />);
+  view.rerender(<TrashContents userId="user" choirId="drive" onRestored={() => {}} />);
   await screen.findByText(status === 401 ? "登录已失效，请重新登录后再试。" : status === 403 ? "你没有操作此设置的权限，请联系云盘拥有者。" : "暂时无法读取已删除的附件。");
   if (status === 503) expect(row).toBeInTheDocument();
   else { expect(row).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "恢复" })).not.toBeInTheDocument(); }
@@ -36,7 +39,8 @@ it("does not reopen an old permanent-deletion confirmation after authority resum
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("pdf-trash") ? Response.json({ files: [] }) : String(input).endsWith("attachments/trash") ? Response.json({ attachments: [] }) : Response.json({ scores: [score], storage: { usedBytes: 100, limitBytes: 1000 } })));
   const props = { userId: "user", choirId: "drive", canPurge: true, onRestored: () => {} };
   const view = render(<TrashContents {...props} />);
-  fireEvent.click(await screen.findByRole("button", { name: "彻底删除" }));
+  fireEvent.keyDown(await screen.findByRole("button", { name: "排练 的更多操作" }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "彻底删除" }));
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   view.rerender(<TrashContents {...props} writable={false} />);
   view.rerender(<TrashContents {...props} />);
@@ -67,19 +71,22 @@ it("does not reintroduce a restore conflict from a response that predates a writ
 it("rereads the attachment trash without accepting a late restoration after writable authority changes", async () => {
   let reads = 0;
   let finish!: (response: Response) => void;
-  vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === "POST") return new Promise<Response>(resolve => { finish = resolve; });
+    if (String(input).endsWith("pdf-trash")) return Response.json({ files: [] });
+    if (String(input).endsWith("scores/trash")) return Response.json({ scores: [], storage: { usedBytes: 0, limitBytes: 1000 } });
     reads++;
     return reads === 1 ? Response.json({ attachments: [attachment] }) : new Response(null, { status: 403 });
   }));
   const onRestored = vi.fn();
-  const view = render(<AttachmentTrash choirId="drive" onRestored={onRestored} />);
+  const view = render(<TrashContents userId="user" choirId="drive" onRestored={onRestored} />);
   fireEvent.click(await screen.findByRole("button", { name: "恢复" }));
-  view.rerender(<AttachmentTrash choirId="drive" onRestored={onRestored} writable={false} />);
-  view.rerender(<AttachmentTrash choirId="drive" onRestored={onRestored} />);
+  view.rerender(<TrashContents userId="user" choirId="drive" onRestored={onRestored} writable={false} />);
+  view.rerender(<TrashContents userId="user" choirId="drive" onRestored={onRestored} />);
   await screen.findByText("你没有操作此设置的权限，请联系云盘拥有者。");
   await act(async () => finish(new Response(null, { status: 204 })));
   expect(onRestored).not.toHaveBeenCalled();
+  expect(screen.queryByText("回收站为空。")).not.toBeInTheDocument();
   await vi.waitFor(() => expect(reads).toBe(3));
 });
 

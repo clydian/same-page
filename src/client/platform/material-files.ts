@@ -19,20 +19,23 @@ export async function readMaterialCatalog(owner: string): Promise<StoredMaterial
 export async function writeMaterialCatalog(owner: string, files: StoredMaterial[]) {
   await localDatabase.system.put({ key: catalogKey(owner), value: JSON.stringify(files) });
 }
+export function storedMaterialFiles(owner: string, choirId?: string, storageId?: string) {
+  if (storageId !== undefined && !storageId.startsWith("material:")) return Promise.resolve([]);
+  if (storageId !== undefined && choirId !== undefined) {
+    return materialFileRecords().get(JSON.stringify(["offline-material", owner, choirId, storageId]))
+      .then(file => file ? [file] : []);
+  }
+  return materialFileRecords().where("key").startsWith(prefix("offline-material", owner, choirId)).toArray();
+}
 export async function deleteMaterialFiles(owner: string, choirId?: string, storageId?: string) {
   if (storageId !== undefined && !storageId.startsWith("material:")) return 0;
+  const stored = await storedMaterialFiles(owner, choirId, storageId);
+  await localDatabase.system.bulkDelete(stored.map(file => file.key));
   const files = await readMaterialCatalog(owner);
-  const remove = files.filter(file => (choirId === undefined || file.choirId === choirId) &&
-    (storageId === undefined || materialStorageId(file.entry.id) === storageId));
-  if (storageId !== undefined && choirId !== undefined) {
-    await localDatabase.system.delete(JSON.stringify(["offline-material", owner, choirId, storageId]));
-  } else {
-    await localDatabase.system.where("key").startsWith(prefix("offline-material", owner, choirId)).delete();
-  }
-  if (!remove.length) return 0;
-  const keys = new Set(remove.map(file => file.key));
-  await writeMaterialCatalog(owner, files.filter(file => !keys.has(file.key)));
-  return remove.reduce((total, file) => total + file.entry.sizeBytes, 0);
+  const remaining = files.filter(file => (choirId !== undefined && file.choirId !== choirId) ||
+    (storageId !== undefined && materialStorageId(file.entry.id) !== storageId));
+  if (remaining.length !== files.length) await writeMaterialCatalog(owner, remaining);
+  return stored.reduce((total, file) => total + (file.materialBytes?.byteLength ?? 0), 0);
 }
 export function isMaterialCacheKey(key: string, owner: string) {
   return key === catalogKey(owner) || ["offline-material", "material-directory", "material-fence"].some(kind => key.startsWith(prefix(kind, owner)));

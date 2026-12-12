@@ -314,9 +314,13 @@ describe("AppRoutes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<MemoryRouter initialEntries={["/choirs/choir-1/memberships"]}><AppRoutes /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole("heading", { name: "小林" }));
+    fireEvent.click(await screen.findByRole("button", { name: "小林" }));
+    fireEvent.click(await screen.findByText("编辑权限"));
     fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
+    expect(screen.queryByRole("checkbox", { name: /可以授权他人/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "可授权他人" }));
     expect(screen.getByRole("checkbox", { name: "上传文件：可以授权他人" })).not.toBeChecked();
+    fireEvent.click(screen.getByText("共享层"));
     fireEvent.click(screen.getByRole("checkbox", { name: "编辑 Soprano：可以授权他人" }));
     fireEvent.click(screen.getByRole("button", { name: "保存 小林 的权限" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/choirs/choir-1/memberships/member/permissions", expect.objectContaining({ method: "PUT", body: JSON.stringify({ expectedRevision: 0, operations: { operations: ["uploadFiles"], sharedLayers: [] }, management: { operations: [], sharedLayers: ["S"] } }) })));

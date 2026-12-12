@@ -1217,8 +1217,7 @@ h1 {
 .library-heading,
 .library-actions,
 .file-row,
-.file-row__open,
-.trash-list li {
+.file-row__open {
   display: flex;
   align-items: center;
 }
@@ -1293,15 +1292,6 @@ h1 {
   background: var(--ui-surface, #f8fbfa);
 }
 
-.trash-list button {
-  min-height: 2.8rem;
-  border: 1px solid var(--ui-line, #b9c8c4);
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  color: var(--ink);
-  background: var(--surface);
-  cursor: pointer;
-}
 
 .storage-warning,
 .library-message {
@@ -1486,13 +1476,11 @@ h1 {
 .upload-dropzone label:has(input:disabled) { opacity: 0.45; cursor: default; }
 .upload-format-hint { margin-block: 0.75rem; }
 
-.upload-dropzone small,
-.trash-list small {
+.upload-dropzone small {
   color: var(--muted);
 }
 
-.upload-list,
-.trash-list {
+.upload-list {
   display: grid;
   gap: 0.5rem;
   margin: 1rem 0 0;
@@ -1548,25 +1536,6 @@ h1 {
 
 .upload-list li[data-status="error"] strong {
   color: var(--ui-danger, #9b3e26);
-}
-
-.trash-list li {
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  padding: 0.75rem 0;
-}
-
-.trash-list li > span {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.trash-list strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .restore-conflict {
@@ -2936,8 +2905,6 @@ h1 {
 .permission-fields input { width: 20px; height: 20px; flex: 0 0 auto; }
 .permission-fields > div + div { margin-top: .75rem; }
 .lifecycle-member { overflow-wrap: anywhere; }
-.lifecycle-member > summary { cursor: pointer; min-height: 44px; padding: .5rem 0; }
-.lifecycle-member > summary h2 { display: inline; margin: 0; font-size: 1.15rem; }
 .permission-fields .text-button { margin-left: .5rem; min-height: 44px; }
 
 .app-footer a { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
