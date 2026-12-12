@@ -22,3 +22,27 @@ it("submits a score reference for the selected score in the open folder", () => 
     payload: { id: expect.any(String), parentId: folderId, kind: "score", scoreId: score.id },
   });
 });
+
+it("keeps the opened version and draft until the user loads the latest material", async () => {
+  const edit = { id: crypto.randomUUID(), parentId: null, kind: "text" as const, name: "排练", text: "14 点",
+    url: null, scoreId: null, sizeBytes: 0, updatedAt: 1 };
+  const latest = { ...edit, text: "16 点", updatedAt: 2 };
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const props = { kind: edit.kind, scores: [], busy: false, writable: true, error: null, onClose: () => {}, onSave };
+  const view = render(<MaterialEditor {...props} edit={edit} />);
+  const body = screen.getByRole("textbox", { name: "正文" });
+  fireEvent.change(body, { target: { value: "14 点带谱架" } });
+  view.rerender(<MaterialEditor {...props} edit={latest} />);
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(JSON.parse(onSave.mock.calls[0][2])).toMatchObject({ text: "14 点带谱架", expectedUpdatedAt: 1 });
+
+  view.rerender(<MaterialEditor {...props} edit={latest} error="资料已更改" onReload={async () => latest} />);
+  expect(body).toHaveValue("14 点带谱架");
+  fireEvent.click(screen.getByRole("button", { name: "加载最新版" }));
+  await screen.findByText("未保存的草稿");
+  expect(body).toHaveValue("16 点");
+  expect(screen.getByText("14 点带谱架")).toBeInTheDocument();
+  view.rerender(<MaterialEditor {...props} edit={latest} />);
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(JSON.parse(onSave.mock.calls[1][2])).toMatchObject({ text: "16 点", expectedUpdatedAt: 2 });
+});
