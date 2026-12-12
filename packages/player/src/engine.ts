@@ -5,7 +5,7 @@ import { restoreMusicXmlWedgeGlyphs } from './musicxml-wedge-glyphs.ts';
 import { applyMusicXmlTimeVisibility, readMusicXmlTimeVisibility } from './musicxml-hidden-time.ts';
 export { preparePianoPlaybackMidi } from './piano-shared-attacks.ts';
 import { bindPianoMidiCorrection } from './piano-shared-attacks.ts';
-import { readMusicXmlTempoMeasures } from './musicxml-metronome.ts';
+import { readMusicXmlTempoMeasures, type MusicXmlTempoMeasure } from './musicxml-metronome.ts';
 import { readMusicXmlCreatorCredits } from './musicxml-creator-credits.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { musicXmlImportBytes, prepareMusicXmlForPlaybackBytes } from './musicxml-preparation.ts';
@@ -19,6 +19,17 @@ export function loadMusicXml(bytes: Uint8Array, settings: alphaTab.Settings): al
 }
 
 export function loadPreparedMusicXml(prepared: PreparedMusicXml, settings: alphaTab.Settings): alphaTab.model.Score {
+  return loadMusicXmlPlaybackScore(prepared, settings).score;
+}
+
+export interface MusicXmlPlaybackScore {
+  score: alphaTab.model.Score;
+  tempoMeasures: readonly MusicXmlTempoMeasure[];
+  measureLabels?: readonly string[];
+}
+
+/** Keep the source beat units with the score whose MIDI uses this tempo map. */
+export function loadMusicXmlPlaybackScore(prepared: PreparedMusicXml, settings: alphaTab.Settings): MusicXmlPlaybackScore {
   const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(musicXmlImportBytes(prepared), settings);
   const durations = prepared.measureDurations ?? readMusicXmlMeasureDurations(prepared.bytes);
   for (const bar of score.masterBars) {
@@ -78,7 +89,7 @@ export function loadPreparedMusicXml(prepared: PreparedMusicXml, settings: alpha
   score.tracks.forEach((track,index) => restoreMusicXmlWedgeGlyphs(track, prepared.wedgeEventsByPart?.[index] ?? []));
   score.tracks.forEach((track,index)=>{ const events=prepared.wedgeEventsByPart?.[index]; if(Array.isArray(events)) restoreSourceWedgeDeclarations(track,events); });
   score.tracks.forEach((track,index)=>restoreSourceTextDeclarations(track,prepared.wordEventsByPart?.[index]));
-  return score;
+  return { score, tempoMeasures, measureLabels: prepared.measureLabels };
 }
 
 export class PlaybackChannelError extends Error {

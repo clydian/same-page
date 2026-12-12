@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as alphaTab from '@coderline/alphatab';
-import { loadMusicXml, loadPreparedMusicXml } from '../src/engine.ts';
+import { loadMusicXml, loadMusicXmlPlaybackScore, loadPreparedMusicXml } from '../src/engine.ts';
 import { prepareMusicXmlForAlphaTabBytes } from '../src/musicxml-direction-timing.ts';
 import { readMusicXmlTempoMeasures } from '../src/musicxml-metronome.ts';
+import { playbackTempo } from '../src/practice-tempo.ts';
 
 const bytes = text => new TextEncoder().encode(text);
 const note = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>';
@@ -91,10 +92,18 @@ test('sound-only tempo does not invent a printed metronome', () => {
   assert.equal(score.masterBars[0].tempoAutomations[0].isVisible, false);
 });
 
-test('old prepared payloads use the same timing fallback', () => {
+test('old prepared payloads retain the playback beat unit and MIDI tempo', () => {
   const prepared = prepareMusicXmlForAlphaTabBytes(bytes(scoreXml(direction(metronome('quarter', 56, 1), 84) + note.repeat(4))));
   delete prepared.tempoMeasures;
-  assert.deepEqual(tempos(loadPreparedMusicXml(prepared, new alphaTab.Settings())), [[0, 84]]);
+  const settings = new alphaTab.Settings();
+  const { score, tempoMeasures } = loadMusicXmlPlaybackScore(prepared, settings);
+  const midi = new alphaTab.midi.MidiFile();
+  const generator = new alphaTab.midi.MidiFileGenerator(score, settings, new alphaTab.midi.AlphaSynthMidiFileHandler(midi));
+  generator.generate();
+
+  assert.deepEqual(playbackTempo(generator.tickLookup.masterBars, 0, tempoMeasures), { bpm: 84, unit: 1.5 });
+  assert.deepEqual(tempos(loadPreparedMusicXml(prepared, settings)), [[0, 84]]);
+  assert.equal(Object.hasOwn(prepared, 'tempoMeasures'), false, 'import does not rewrite the prepared payload');
 });
 
 test('backup, chord and carried divisions locate a second-voice direction', () => {
