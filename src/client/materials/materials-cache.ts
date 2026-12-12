@@ -103,9 +103,12 @@ async function readWithMaterialCache<T>(
   }
 }
 
-export function readMaterialDirectory(userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal) {
+export function readMaterialDirectory(
+  userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
+  { requireFresh = false } = {},
+) {
   return readWithMaterialCache(userId, choirId, { kind: "folder", id: folderId }, online, signal, {
-    restore: async owner => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value),
+    restore: async owner => requireFresh ? null : parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value),
     load: async cache => {
       const fresh = await loadMaterials(choirId, folderId, signal, userId);
       if (!cache) return fresh;
