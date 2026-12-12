@@ -35,6 +35,15 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  const track=bar.locator('.practice-timeline-track');
  const preview=bar.locator('.practice-timeline-preview');
  const start=()=>page.mouse.move(x,y).then(()=>page.mouse.down());
+ const seekCommands=(after=0)=>page.evaluate(offset=>window.__seeks.slice(offset),after);
+ const seekCount=()=>page.evaluate(()=>window.__seeks.length);
+ const ticksPerMeasure=4*960; // The fixture has one whole note per measure.
+ const dragToMeasure=async (endX,measure,steps)=>{
+  await start();
+  await page.mouse.move(endX,y,{steps});
+  // The previous pointer step can still be displayed when mouse.move returns.
+  await expect(slider).toHaveValue(String(measure));
+ };
  await start();await page.mouse.move(target,y,{steps:12});
  await expect(page.locator('.practice-measure-preview')).toHaveCount(1);
  await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
@@ -45,9 +54,16 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await page.mouse.move(target,y-130,{steps:8});await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'已取消跳转，播放位置未改变'})).toBeVisible();await expect(page.locator('.practice-measure-preview')).toHaveCount(0);
  await expect(page.locator('.feedback-toast')).toHaveCSS('opacity','1');await page.screenshot({path:`${output}/after-${engine}-cancel.png`});
  await page.mouse.move(target,y,{steps:8});await page.mouse.up();await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(slider).toHaveValue('0');await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(0);
- assert.deepEqual(await page.evaluate(()=>window.__seeks),[],'cancel sends no seek');await page.getByRole('button',{name:'关闭跳转提示',exact:true}).click();await expect(page.getByText('已取消跳转，播放位置未改变',{exact:true})).toHaveCount(0);
+ assert.deepEqual(await seekCommands(),[],'cancel sends no seek');await page.getByRole('button',{name:'关闭跳转提示',exact:true}).click();await expect(page.getByText('已取消跳转，播放位置未改变',{exact:true})).toHaveCount(0);
  // Mouse release, keyboard cancellation, and fresh gesture after abort.
- await start();await page.mouse.move(target,y,{steps:8});const value=await slider.inputValue();await page.mouse.up();await expect(slider).toHaveValue(value);assert.equal((await page.evaluate(()=>window.__seeks)).length,1);
+ const pausedMeasure=38; // The 80% drag in this viewport lands at index 38.
+ const value=String(pausedMeasure);
+ await dragToMeasure(target,pausedMeasure,8);
+ assert.deepEqual(await seekCommands(),[],'paused preview sends no seek before release');
+ await page.mouse.up();
+ await expect(preview).toHaveCount(0);
+ await expect(slider).toHaveValue(value);
+ await expect.poll(seekCommands).toEqual([pausedMeasure*ticksPerMeasure]);
  await track.evaluate(element => {
   element.addEventListener('gotpointercapture', event => { element.dataset.capturedPointer = String(event.pointerId); });
  });
@@ -58,6 +74,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  ]){
   await start();await page.mouse.move(target-30,y,{steps:6});await abort();await page.mouse.move(target-50,y,{steps:6});await page.mouse.up();await expect(slider).toHaveValue(value);
  }
+ assert.equal(await seekCount(),1,'aborted drags send no seek');
  if(engine==='chromium'){
   // Use the browser's touch input pipeline and hit testing above and below the visible track.
   const cdp=await context.newCDPSession(page);
@@ -70,7 +87,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
   await touch('touchMove',target-70,y);
   await touch('touchEnd');
   await expect(slider).toHaveValue(value);
-  assert.equal((await page.evaluate(()=>window.__seeks)).length,1);
+  assert.equal(await seekCount(),1);
 
   const play=bar.getByRole('button',{name:'播放',exact:true});
   const playBox=await play.boundingBox(), playX=playBox.x+playBox.width/2;
@@ -85,14 +102,14 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
   await expect(slider).toHaveValue(next);
   await expect(preview).toHaveCount(0);
   await expect(play).toBeVisible();
-  assert.equal((await page.evaluate(()=>window.__seeks)).length,2);
+  assert.equal(await seekCount(),2);
 
   await touch('touchStart',x,y-18);
   await touch('touchMove',target,y);
   await touch('touchCancel');
   await expect(slider).toHaveValue(next);
   await expect(preview).toHaveCount(0);
-  assert.equal((await page.evaluate(()=>window.__seeks)).length,2);
+  assert.equal(await seekCount(),2);
 
   const scrollStart=await viewport.evaluate(element=>element.scrollTop);
   await touch('touchStart',330,y-35);
@@ -111,7 +128,6 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  const resetZoom=page.getByRole('button',{name:'恢复查看比例',exact:true});
  const resumeFollow=page.getByRole('button',{name:'恢复自动跟随',exact:true});
  const scrollPosition=()=>viewport.evaluate(element=>({left:element.scrollLeft,top:element.scrollTop}));
- const seekCount=()=>page.evaluate(()=>window.__seeks.length);
  const wheelStart=await scrollPosition();
  await viewport.hover();await page.mouse.wheel(0,-300);
  await expect.poll(async()=>(await scrollPosition()).top).toBe(Math.max(0,wheelStart.top-300));
@@ -151,16 +167,13 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(resetZoom).toHaveCount(0);
  await bar.getByRole('button',{name:'播放',exact:true}).click();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await start();await page.mouse.move(target,y,{steps:6});await page.mouse.move(target,y-130,{steps:6});await page.mouse.up();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
- // At this viewport the drag ends at measure index 32. WebKit can still be
- // displaying the previous pointer step when mouse.move returns.
+ // The shorter drag in this viewport lands at index 32.
  const playingMeasure=32;
- await start();await page.mouse.move(target-50,y,{steps:6});
- await expect(slider).toHaveValue(String(playingMeasure));
+ await dragToMeasure(target-50,playingMeasure,6);
  const seeksBeforeRelease=await seekCount();
  await page.mouse.up();
  await expect(preview).toHaveCount(0);
- // The fixture has four quarter notes' worth of ticks per measure.
- await expect.poll(()=>page.evaluate(before=>window.__seeks.slice(before).at(-1),seeksBeforeRelease)).toBe(playingMeasure*4*960);
+ await expect.poll(async()=>(await seekCommands(seeksBeforeRelease)).at(-1)).toBe(playingMeasure*ticksPerMeasure);
  await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await bar.getByRole('button',{name:'暂停',exact:true}).click();
  await selectPracticeView(page,'原始 PDF');
