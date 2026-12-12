@@ -17,6 +17,7 @@ const plus = `pri_${"b".repeat(26)}`;
 const productId = `pro_${"c".repeat(26)}`;
 const plusProduct = `pro_${"f".repeat(26)}`;
 const legacyPlus = `pri_${"f".repeat(26)}`;
+const legacyPro = `pri_${"g".repeat(26)}`;
 const discountId = `dsc_${"d".repeat(26)}`;
 const customerId = `ctm_${"e".repeat(26)}`;
 const liveSecret = "synthetic-live-webhook";
@@ -216,14 +217,14 @@ async function addMember(f: Awaited<ReturnType<typeof fixture>>, user: Awaited<R
 const accountBilling = "/api/billing/live-subscriptions";
 const portalUrl = (subscription: string) => `https://buyer-portal.paddle.com/subscriptions/${subscription}/view-subscription`;
 
-async function notify(type: string, data: object, secret = liveSecret, occurredAt = new Date().toISOString()) {
+async function notify(type: string, data: object, secret = liveSecret, occurredAt = new Date().toISOString(), overrides?: Partial<Env>) {
   const ts = String(Math.floor(Date.now() / 1000));
   const body = JSON.stringify({ event_type: type, occurred_at: occurredAt, data });
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(`${ts}:${body}`));
   const hex = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
-  return call("/api/billing/paddle/live-webhook", { method: "POST", body, headers: { "Paddle-Signature": `ts=${ts};h1=${hex}` } });
+  return call("/api/billing/paddle/live-webhook", { method: "POST", body, headers: { "Paddle-Signature": `ts=${ts};h1=${hex}` } }, overrides);
 }
 
 function complete(order: Order, secret = liveSecret) {
@@ -233,6 +234,63 @@ function complete(order: Order, secret = liveSecret) {
 
 const oneTimeCatalog = { PADDLE_LIVE_CATALOG: JSON.stringify({ go: { priceId: go, productId, purchaseMode: "one_time" } }) };
 const day = 86_400_000;
+
+it("adds a separate Plus offer alongside Go and Pro and settles from the original snapshot after it is removed", async () => {
+  const catalog = { PADDLE_LIVE_CATALOG: JSON.stringify({ go: goOffer, pro: offer(legacyPro, "39900") }) };
+  const supplemental = { ...catalog, PADDLE_LIVE_PLUS_OFFER: JSON.stringify(plusOffer) };
+  const f = await fixture();
+  expect(await f.usage(catalog)).toMatchObject({ billing: { offers: [{ plan: "go" }, { plan: "pro" }] } });
+  expect(await f.usage(supplemental)).toMatchObject({ billing: { offers: [
+    { plan: "go", amount: "1900", currency: "USD", oneTime: true },
+    { plan: "plus", amount: "7900", currency: "USD", oneTime: true },
+    { plan: "pro", amount: "39900", currency: "CNY", taxMode: "internal" },
+  ] } });
+  const checkout = await f.checkout("plus", supplemental);
+  expect(checkout.status).toBe(201);
+  const order = orders.get(id("txn", 1))!;
+  expect(order.price).toBe(plus);
+  const resumed = await f.checkout("plus", catalog);
+  expect(resumed.status).toBe(200);
+  expect(await resumed.json()).toMatchObject({ transactionId: order.id });
+  const another = await fixture();
+  expect((await another.checkout("go", supplemental)).status).toBe(201);
+  expect(orders.get(id("txn", 2))?.price).toBe(go);
+  expect(providerPosts).toBe(2);
+  Object.assign(order, { status: "completed", country: "US" });
+  expect((await notify("transaction.completed", { id: order.id }, liveSecret, undefined, catalog)).status).toBe(200);
+  expect(await f.usage(catalog)).toMatchObject({ limitBytes: 25 * 1024 ** 3, memberLimit: 100,
+    billing: { plan: "plus", status: "active" } });
+});
+
+it("keeps the original catalog when the separate offer is invalid, conflicts, or lacks a valid base", async () => {
+  const f = await fixture();
+  const pro = offer(legacyPro, "39900");
+  const base = JSON.stringify({ go: goOffer, pro });
+  const extra = JSON.stringify(plusOffer);
+  const cases = [
+    { name: "malformed supplement", catalog: base, extra: "{", plans: ["go", "pro"] },
+    { name: "unsupported purchase mode", catalog: base, extra: JSON.stringify({ ...plusOffer, purchaseMode: "subscription" }), plans: ["go", "pro"] },
+    { name: "quote overrides", catalog: base, extra: JSON.stringify({ ...plusOffer, amount: "1" }), plans: ["go", "pro"] },
+    { name: "duplicate Go price", catalog: base, extra: JSON.stringify({ ...plusOffer, priceId: go }), plans: ["go", "pro"] },
+    { name: "duplicate Pro price", catalog: base, extra: JSON.stringify({ ...plusOffer, priceId: legacyPro }), plans: ["go", "pro"] },
+    { name: "missing base", catalog: undefined, extra, plans: [] },
+    { name: "malformed base", catalog: "null", extra, plans: [] },
+    { name: "empty base", catalog: "{}", extra, plans: [] },
+    { name: "valid Pro-only base", catalog: JSON.stringify({ pro }), extra, plans: ["plus", "pro"] },
+    { name: "invalid Go retained as unavailable", catalog: JSON.stringify({ go: offer(go, "9900"), pro }), extra, plans: ["pro"] },
+    { name: "duplicate base prices", catalog: JSON.stringify({ go: goOffer, pro: { ...pro, priceId: go } }), extra, plans: [] },
+    { name: "legacy Plus blocks replacement", catalog: JSON.stringify({ go: goOffer, pro, plus: offer(legacyPlus, "19900") }), extra, plans: ["go", "pro"] },
+    { name: "invalid Plus blocks replacement", catalog: JSON.stringify({ go: goOffer, pro, plus: null }), extra, plans: ["go", "pro"] },
+  ];
+  for (const test of cases) {
+    const usage = await f.usage({ PADDLE_LIVE_CATALOG: test.catalog, PADDLE_LIVE_PLUS_OFFER: test.extra });
+    if (test.plans.length === 0) expect(usage, test.name).not.toHaveProperty("billing");
+    else expect(usage, test.name).toMatchObject({ billing: { offers: test.plans.map(plan => ({ plan })) } });
+  }
+  const existing = await f.checkout("plus", { PADDLE_LIVE_PLUS_OFFER: JSON.stringify({ ...plusOffer, priceId: legacyPlus }) });
+  expect(existing.status).toBe(201);
+  expect(orders.get(id("txn", 1))?.price).toBe(plus);
+});
 
 it("holds the same Go purchase through authorization, verifies capture once, extends it and refunds only its order", async () => {
   oneTime = true;
