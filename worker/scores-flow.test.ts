@@ -1,4 +1,5 @@
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/shared/drive-permissions";
+import { PDF_UPLOAD_RECOVERY_MS } from "../src/shared/pdf-uploads";
 import { scoreVersionHistorySchema } from "../src/shared/scores";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
@@ -89,13 +90,18 @@ describe("PDF file library and delivery", () => {
     const { version } = candidate;
     expect(await staged.json()).toEqual(candidate);
     expect(await (await stage()).json()).toEqual(candidate);
-    const publish = (keepGeneratedXml = true) => callWorker(`${versions}/${version.id}/publish`, {
+    const publish = ({ id = replacementId, keepGeneratedXml = true } = {}) => callWorker(`${versions}/${version.id}/publish`, {
       method: "POST", headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ expectedRevision: 1, uploadId: replacementId, keepGeneratedXml }),
+      body: JSON.stringify({ expectedRevision: 1, uploadId: id, keepGeneratedXml }),
     });
-    expect((await publish()).status).toBe(204);
-    expect((await publish()).status).toBe(204);
-    expect((await publish(false)).status).toBe(409);
+    expect((await publish({ id: uploadId })).status).toBe(409);
+    const shiftReceiptTime = (offset: number) => env.DB.prepare("UPDATE pdf_upload_operations SET created_at = created_at + ? WHERE id = ?")
+      .bind(offset, replacementId).run();
+    await shiftReceiptTime(-PDF_UPLOAD_RECOVERY_MS);
+    expect((await publish()).status).toBe(409);
+    await shiftReceiptTime(PDF_UPLOAD_RECOVERY_MS);
+    expect((await Promise.all([publish(), publish()])).map(response => response.status)).toEqual([204, 204]);
+    expect((await publish({ keepGeneratedXml: false })).status).toBe(409);
     expect(await (await callWorker(replacementReceipt, { headers })).json()).toEqual({ version, published: true });
     expect((await callWorker(versions, uploadRequest(replacement, adminCookie, "旧窗口.pdf", 1, crypto.randomUUID()))).status).toBe(409);
     expect(await (await callWorker(versions, { headers })).json()).toMatchObject({ revision: 2, currentVersionId: version.id });
