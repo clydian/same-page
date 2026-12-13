@@ -164,16 +164,22 @@ materialsRoutes.put(`${root}/order`, async context => {
   return changed.meta.changes === order.length ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
 });
 
+// Older installed shells cannot send a baseline. Only entries that have never
+// received a versioned edit still accept that shape during the transition.
+const compatibleUpdateSchema = materialUpdateSchema.partial({ expectedUpdatedAt: true });
+
 materialsRoutes.patch(`${root}/:id`, async context => {
   const choirId = context.req.param("choirId");
   const writer = await member(context, choirId, "modifyFiles");
-  const value = materialUpdateSchema.safeParse(await context.req.json().catch(() => null));
+  const value = compatibleUpdateSchema.safeParse(await context.req.json().catch(() => null));
   if (!value.success) return context.json({ error: "invalid_material" }, 400);
-  const { name, text, url } = value.data;
-  const changed = await context.env.DB.prepare(`UPDATE drive_materials SET name = ?, body_text = COALESCE(?, body_text),
-    url = COALESCE(?, url), updated_at = ? WHERE choir_id = ? AND id = ? AND ready = 1 AND kind <> 'score'
-    AND (? IS NULL OR kind = 'text') AND (? IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} RETURNING id`)
-    .bind(name, text ?? null, url ?? null, Date.now(), choirId, context.req.param("id"), text ?? null, url ?? null, writer.id).first();
+  const { name, text, url, expectedUpdatedAt } = value.data;
+  const changed = await context.env.DB.prepare(`UPDATE drive_materials SET name = ?1, body_text = COALESCE(?2, body_text),
+    url = COALESCE(?3, url), updated_at = MAX(?4, updated_at + 1), edit_version_required = (?5 IS NOT NULL)
+    WHERE choir_id = ?6 AND id = ?7 AND ready = 1 AND kind <> 'score'
+      AND (updated_at = ?5 OR (?5 IS NULL AND edit_version_required = 0))
+      AND (?2 IS NULL OR kind = 'text') AND (?3 IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} RETURNING id`)
+    .bind(name, text ?? null, url ?? null, Date.now(), expectedUpdatedAt ?? null, choirId, context.req.param("id"), writer.id).first();
   return changed ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
 });
 

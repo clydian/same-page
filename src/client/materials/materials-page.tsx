@@ -65,7 +65,8 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
   const pdfs = items.filter(isMaterialPdf);
   const canReorder = !query && canEdit && items.length > 1;
   const errors = issue instanceof MaterialRequestError ? issue : null;
-  const message = issue && t(errors?.code === "material_conflict" ? "materials.conflict" :
+  const editConflict = task?.action === "edit" && errors?.code === "material_conflict";
+  const message = issue && t(editConflict ? "materials.editConflict" : errors?.code === "material_conflict" ? "materials.conflict" :
     errors?.code === "choir_storage_quota_exceeded" || errors?.code === "platform_storage_limit_reached" ? "materials.quota" : "materials.saveFailed");
 
   useEffect(() => {
@@ -110,6 +111,34 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     setTask(next);
   }
 
+  async function reloadEdit() {
+    if (task?.action !== "edit" || !canEdit || operation.current) return;
+    const controller = operation.current = new AbortController();
+    setBusy(true);
+    try {
+      const fresh = await readMaterialDirectory(userId, choirId, folderId, true, controller.signal, { requireFresh: true });
+      if (!fresh || controller.signal.aborted) return;
+      directories.set(folderId, fresh);
+      setDirectory(fresh);
+      setLoadIssue(null);
+      const latest = fresh.items.find(item => item.id === task.entry.id && item.kind === task.entry.kind);
+      if (!latest || latest.updatedAt <= task.entry.updatedAt) return;
+      show({ action: "edit", entry: latest });
+      return latest;
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof MaterialRequestError && [401, 403].includes(error.status)) {
+        directories.clear();
+        setDirectory(undefined);
+        setLoadIssue(error.status);
+        show(null);
+      }
+    } finally {
+      operation.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
   async function mutate(suffix: string, method: string, body?: BodyInit, onSaved?: () => void) {
     if (operation.current || !writable) return;
     const controller = operation.current = new AbortController();
@@ -141,7 +170,10 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     } catch (error) {
       if (controller.signal.aborted) return;
       setIssue(error instanceof Error ? error : new Error());
-      if (error instanceof MaterialRequestError && [403, 409].includes(error.status)) setAttempt(value => value + 1);
+      // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
+      if (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && method !== "PATCH")) {
+        setAttempt(value => value + 1);
+      }
     } finally {
       operation.current = null;
       release();
@@ -255,7 +287,11 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     {task?.action === "add" && <MaterialEditor kind={task.kind} folderId={folderId} scores={scores} busy={busy}
       writable={writable} error={message} onSave={mutate} onClose={() => show(null)} />}
     {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId} scores={scores}
-      busy={busy} writable={writable} error={message} onSave={mutate} onClose={() => show(null)} />}
+      busy={busy} writable={canEdit} error={message} onSave={mutate} onReload={editConflict ? reloadEdit : undefined}
+      onClose={() => {
+        if (editConflict) setAttempt(value => value + 1);
+        show(null);
+      }} />}
     {task?.action === "remove" && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
       <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}

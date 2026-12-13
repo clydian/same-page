@@ -21,7 +21,10 @@ export const materialOrderSchema = z.object({
   order: z.array(z.uuid()).min(1).max(MAX_MATERIAL_ITEMS),
 }).refine(({ previous, order }) => new Set(previous).size === previous.length &&
   new Set(order).size === order.length && previous.length === order.length && order.every(id => previous.includes(id)));
-export const materialUpdateSchema = z.object({ name: materialNameSchema, text: z.string().trim().min(1).max(50000).optional(), url: materialUrlSchema.optional() });
+export const materialUpdateSchema = z.object({
+  name: materialNameSchema, text: z.string().trim().min(1).max(50000).optional(), url: materialUrlSchema.optional(),
+  expectedUpdatedAt: z.number().int().nonnegative(),
+});
 
 export const materialEntrySchema = z.object({
   ...materialBase, name: z.string().min(1), kind: materialKindSchema, scoreId: materialScoreId.nullable(), text: z.string().nullable(),
