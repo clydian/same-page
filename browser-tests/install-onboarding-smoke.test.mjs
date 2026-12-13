@@ -99,11 +99,15 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
   await expect(freshLaunch.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveAttribute("href", /^\/login\?returnTo=/);
   await expect(freshLaunch.locator(".marketing-hero")).toHaveCount(0);
+  await freshLaunch.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), false);
   await freshLaunch.getByRole("link", { name: "加入云盘", exact: true }).click();
   await expect(freshLaunch.getByRole("heading", { name: "加入云盘", exact: true })).toBeVisible();
+  assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), true);
   await expect(freshLaunch.getByLabel("邀请码", { exact: true })).toBeVisible();
   await freshLaunch.getByRole("link", { name: "合谱 Same Page 首页", exact: true }).click();
   await expect(freshLaunch.locator(".marketing-hero h1")).toBeVisible();
+  assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), false);
   await freshLaunch.close();
   const android = await browser.newContext({ locale: "zh-CN", viewport: { width: 360, height: 800 }, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36" });
   const androidPage = await android.newPage();

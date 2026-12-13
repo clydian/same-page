@@ -63,8 +63,9 @@ for (const path of ['/assets/*', '/pdfjs/*', '/font/*', '/soundfont/*', '/playba
     const url = new URL(c.req.url);
     const match = /^\/_releases\/([a-f0-9]{40})\/(.*)$/.exec(url.pathname);
     if (match) {
-      url.pathname = match[2] === 'index.html' ? '/' : '/' + match[2];
-      if (match[2] === 'index.html') return serveStaticAppShell(new Request(url, c.req.raw), c.env.ASSETS);
+      // The fixed precache URL must not inherit a join query on the alias.
+      if (match[2] === 'index.html') return serveStaticAppShell(new Request(new URL('/', url), c.req.raw), c.env.ASSETS);
+      url.pathname = '/' + match[2];
     }
     const response = await serveStaticAsset(new Request(url, c.req.raw), c.env.ASSETS);
     return response.status === 404 ? await legacyAsset(c.req.raw, c.env) ?? response : response;

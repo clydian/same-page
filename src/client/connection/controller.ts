@@ -21,6 +21,7 @@ export interface ConnectionSnapshot {
 export interface ConnectionOptions {
   origins: ConnectionOrigins;
   pageOrigin: string;
+  initialRoute?: ConnectionRoute;
   send: typeof fetch;
   now?: () => number;
   random?: () => number;
@@ -77,6 +78,7 @@ export class ConnectionController {
 
   constructor(private options: ConnectionOptions) {
     this.routes = configuredRoutes(options.origins);
+    if (options.initialRoute && this.routes.includes(options.initialRoute)) this.snapshot.active = options.initialRoute;
     this.sessionId = options.sessionId ?? null;
     this.now = options.now ?? Date.now;
     this.random = options.random ?? Math.random;
@@ -597,6 +599,9 @@ export class ConnectionController {
           }
           if (!id && this.sessionId && missingSessions === this.routes.length) { this.invalidateIdentity(); this.options.changedIdentity?.(null); }
           if (id === this.sessionId && id) this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
+          // Checking the page's own cookie does not undo guest admission
+          // through another route on the previous document.
+          if (!id && index === 0 && this.snapshot.active === this.options.initialRoute) return response;
           // LocalIdentityObserver prepares credentials only after the existing
           // logout fence has accepted the session and its workspace ownership.
         }
