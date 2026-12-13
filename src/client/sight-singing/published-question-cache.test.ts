@@ -14,6 +14,7 @@ const scope = { userId: 'singer', sessionId: 'session', choirId: 'drive' };
 const score: PublishedQuestion = { id: 'd6cd0fb9-ea47-48fe-8ef3-86ac8993b1c3', title: 'Synthesized', first: 0, last: 0,
   version: 1, scoreId: null, attachmentId: null, revision: null, canEdit: true, publisher: { kind: 'official' },
   snapshot: { name: 'question.musicxml', editToken: '2938659c-728e-4819-b2ce-adf1e9444860' } };
+const rhythm = { ...score, id: '2b79e80e-99d7-4744-92a1-252011ee3c2c', exerciseType: 'rhythm' } as const;
 const signal = () => new AbortController().signal;
 const bytes = new Uint8Array([60, 65, 62]);
 const expiresAt = () => Date.now() + 60_000;
@@ -74,7 +75,6 @@ it('invalidates obsolete copies and fences a pending save after replacement, del
 });
 
 it('keeps separate exercise catalogs while sharing the copy store', async () => {
-  const rhythm = { ...score, id: '2b79e80e-99d7-4744-92a1-252011ee3c2c', exerciseType: 'rhythm' } as const;
   const singingCopy = await capturePublishedQuestionCopy(scope, score, signal());
   await singingCopy.save(bytes, signal());
   await (await capturePublishedCatalog(scope, 'rhythm', signal()))([rhythm]);
@@ -98,6 +98,27 @@ it('keeps separate exercise catalogs while sharing the copy store', async () => 
   await forgetPublishedQuestionAccess(scope, signal());
   await nextRhythm.save(bytes, signal());
   expect(await list()).toEqual([]);
+});
+
+it('rolls back both catalogs and their copies if saving the second revocation fails', async () => {
+  await (await capturePublishedCatalog(scope, 'rhythm', signal()))([rhythm]);
+  const singingCopy = await capturePublishedQuestionCopy(scope, score, signal());
+  const rhythmCopy = await capturePublishedQuestionCopy(scope, rhythm, signal());
+  await singingCopy.save(bytes, signal());
+  await rhythmCopy.save(bytes, signal());
+
+  const failRhythmWrite = (_changes: object, key: string) => {
+    if (key.endsWith('"rhythm-catalog"]')) throw new Error('catalog_write_failed');
+  };
+  localDatabase.system.hook('updating', failRhythmWrite);
+  try {
+    await expect(forgetPublishedQuestionAccess(scope, signal())).rejects.toThrow('catalog_write_failed');
+  } finally {
+    localDatabase.system.hook.updating.unsubscribe(failRhythmWrite);
+  }
+
+  expect(await singingCopy.read()).toEqual(bytes);
+  expect(await rhythmCopy.read()).toEqual(bytes);
 });
 
 it('drops protected copies after denial and rejects storage reads across expiry, logout and user changes', async () => {
