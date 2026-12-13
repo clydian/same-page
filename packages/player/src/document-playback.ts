@@ -1,10 +1,8 @@
 import * as at from '@coderline/alphatab';
 import { PartTimbres, type PartTimbre, type DefaultPartTimbre } from './part-timbre.ts';
-import { createPlaybackApi, preparePianoPlaybackMidi } from './engine.ts';
-import type { PreparedMusicXml } from './musicxml-direction-timing.ts';
+import { createPlaybackApi, preparePianoPlaybackMidi, type MusicXmlPlaybackScore } from './engine.ts';
 import { playbackMeasureVisits, type PlaybackMeasureVisit } from './playback-measures.ts';
 import { playbackTempo } from './practice-tempo.ts';
-import { readMusicXmlTempoMeasures } from './musicxml-metronome.ts';
 
 class Signal<T = void> {
   private listeners = new Set<(value: T) => void>();
@@ -14,8 +12,8 @@ class Signal<T = void> {
 type Native = at.AlphaTabApi;
 type TickCache = NonNullable<Native['tickCache']>;
 type TickBar = TickCache['masterBars'][number];
-type Piece = {
-  score: at.model.Score; prepared: PreparedMusicXml; sourceOffset: number; tickOffset: number;
+type Piece = MusicXmlPlaybackScore & {
+  sourceOffset: number; tickOffset: number;
   lookup?: TickCache; midi?: at.midi.MidiFile; shift: number; transpositions: Map<number, number>;
   element: HTMLDivElement; bounds: at.rendering.BoundsLookup | null; top: number; height: number;
 };
@@ -37,7 +35,7 @@ export type DocumentPlaybackApi = Omit<Native, 'boundsLookup' | 'renderer' | 'ti
   partTimbre(id: number): PartTimbre;
   partDefaultTimbre(id: number): DefaultPartTimbre | null;
   changePartTimbre(id: number, value: PartTimbre): Promise<boolean>;
-  renderScores(scores: at.model.Score[], prepared: PreparedMusicXml[]): void;
+  renderScores(scores: MusicXmlPlaybackScore[]): void;
 };
 
 export class CollectionPlaybackError extends Error {
@@ -423,7 +421,11 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
     get boundsLookup() { return collection ? bounds : native.boundsLookup; },
     get tickCache() { return collection ? { masterBars: globalBars, getBeatStart(beat: at.model.Beat) { const piece = sourcePiece.get(beat.voice.bar.staff.track.score)!; return piece.lookup!.getBeatStart(beat) + piece.tickOffset; } } : native.tickCache; },
     get playbackVisits() { return visits; }, sourceIndex,
-    tempoAt(tick: number) { const index = collection ? Math.max(0, pieceAt(tick)) : 0, piece = pieces[index]; return playbackTempo(collection ? piece?.lookup?.masterBars ?? [] : native.tickCache?.masterBars ?? [], tick - (piece?.tickOffset ?? 0), piece?.prepared.tempoMeasures ?? []); },
+    tempoAt(tick: number) {
+      const piece = pieces[collection ? Math.max(0, pieceAt(tick)) : 0];
+      const bars = collection ? piece?.lookup?.masterBars : native.tickCache?.masterBars;
+      return playbackTempo(bars ?? [], tick - (piece?.tickOffset ?? 0), piece?.tempoMeasures);
+    },
     error, renderStarted: started, postRenderFinished: rendered, renderer: { partialRenderFinished: partial }, playerPositionChanged: position, scoreLoaded,
     get tickPosition() { return collection ? player().tickPosition - pieces[active].shift + pieces[active].tickOffset : native.tickPosition; },
     set tickPosition(tick: number) { if (!collection) { native.tickPosition = tick; return; } pending = { tick, resume: wantedPlaying }; void switchPending(); },
@@ -467,16 +469,27 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
         return true;
       } finally { switching = false; }
     },
-    renderScores(scores: at.model.Score[], prepared: PreparedMusicXml[]) {
-      for (const score of scores) timbres.set(score, new PartTimbres(score));
-      collection = scores.length > 1; visits = []; sourcePiece.clear();
+    renderScores(scores: MusicXmlPlaybackScore[]) {
+      collection = scores.length > 1;
+      visits = [];
+      sourcePiece.clear();
       let sourceOffset = 0;
-      pieces = scores.map((score, index) => {
-        const source = prepared[index];
-        const piece: Piece = { score, prepared: { ...source, tempoMeasures: source.tempoMeasures ?? readMusicXmlTempoMeasures(source.bytes) }, sourceOffset, tickOffset: 0, shift: 0, transpositions: new Map(), element: document.createElement('div'), bounds: null, top: 0, height: 0 };
-        sourceOffset += score.masterBars.length; sourcePiece.set(score, piece); return piece;
+      pieces = scores.map(source => {
+        const { score } = source;
+        timbres.set(score, new PartTimbres(score));
+        const piece: Piece = {
+          ...source, sourceOffset, tickOffset: 0, shift: 0, transpositions: new Map(),
+          element: document.createElement('div'), bounds: null, top: 0, height: 0,
+        };
+        sourceOffset += score.masterBars.length;
+        sourcePiece.set(score, piece);
+        return piece;
       });
-      if (!collection) { native.renderScore(scores[0], scores[0].tracks.map(track => track.index)); return; }
+      if (!collection) {
+        const { score } = scores[0];
+        native.renderScore(score, score.tracks.map(track => track.index));
+        return;
+      }
       native.settings.player.enableCursor = false; native.settings.player.enableElementHighlighting = false; native.updateSettings();
       void (async () => {
         let tickOffset = 0; globalBars = [];
@@ -489,7 +502,7 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
           piece.lookup = generator.tickLookup; piece.midi = file; piece.shift = handler.tickShift; piece.transpositions = generator.transpositionPitches; piece.tickOffset = tickOffset;
           globalBars.push(...piece.lookup.masterBars.map(bar => Object.assign(Object.create(Object.getPrototypeOf(bar)), bar, { start: bar.start + tickOffset, end: bar.end + tickOffset })));
           const index = pieces.indexOf(piece);
-          visits.push(...playbackMeasureVisits(piece.lookup.masterBars.map(bar => `${index + 1}-${piece.prepared.measureLabels?.[bar.masterBar.index] ?? bar.masterBar.index + 1}`)));
+          visits.push(...playbackMeasureVisits(piece.lookup.masterBars.map(bar => `${index + 1}-${piece.measureLabels?.[bar.masterBar.index] ?? bar.masterBar.index + 1}`)));
           tickOffset += piece.lookup.masterBars.at(-1)?.end ?? 0; await yieldToBrowser();
         }
         await prepareViews();
