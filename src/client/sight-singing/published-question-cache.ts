@@ -51,32 +51,45 @@ function currentCatalog(scope: PublishedQuestionScope, type: PracticeQuestionTyp
       ? { ...catalog, expiresAt: Math.min(session.expiresAt, catalog.expiresAt) } : null);
 }
 
-export async function capturePublishedCatalog(scope: PublishedQuestionScope, type: PracticeQuestionType, signal: AbortSignal) {
+async function captureCatalogUpdate(scope: PublishedQuestionScope, signal: AbortSignal) {
   const checkedAt = Date.now();
   const workspace = await captureWorkspace(scope);
-  return (questions: PublishedQuestion[]) => withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
+  return (updates: [PracticeQuestionType, PublishedQuestion[]][]) => withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
     signal.throwIfAborted();
     const session = await currentSession(scope);
     if (!session) return;
-    const previous = await readCatalog(scope, type);
-    if (previous?.sessionId === scope.sessionId && previous.checkedAt > checkedAt) return;
-    const versions = Object.fromEntries(questions.map(question => [question.id, question.version]));
-    const catalog: Catalog = { sessionId: scope.sessionId, expiresAt: session.expiresAt, checkedAt, versions };
-    await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify(catalog) });
+    const versionsByType = new Map<PracticeQuestionType, Catalog['versions']>();
+    for (const [type, questions] of updates) {
+      const previous = await readCatalog(scope, type);
+      if (previous?.sessionId === scope.sessionId && previous.checkedAt > checkedAt) continue;
+      const versions = Object.fromEntries(questions.map(question => [question.id, question.version]));
+      const catalog: Catalog = { sessionId: scope.sessionId, expiresAt: session.expiresAt, checkedAt, versions };
+      await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify(catalog) });
+      versionsByType.set(type, versions);
+    }
+    if (versionsByType.size === 0) return;
+
     const obsolete = await publishedQuestionFiles(workspace.ownerKey, scope.choirId).filter(row => {
       if (!row.blob) return false;
       const copy = decodeCopy(row, scope);
-      return !copy || questionType(copy.question) === type && versions[copy.question.id] !== copy.question.version;
+      if (!copy) return true;
+      const versions = versionsByType.get(questionType(copy.question));
+      return versions !== undefined && versions[copy.question.id] !== copy.question.version;
     }).primaryKeys();
     await localDatabase.system.bulkDelete(obsolete);
     signal.throwIfAborted();
   });
 }
 
+export async function capturePublishedCatalog(scope: PublishedQuestionScope, type: PracticeQuestionType, signal: AbortSignal) {
+  const update = await captureCatalogUpdate(scope, signal);
+  return (questions: PublishedQuestion[]) => update([[type, questions]]);
+}
+
 export async function forgetPublishedQuestionAccess(scope: PublishedQuestionScope, signal: AbortSignal) {
-  const forget = async (type: PracticeQuestionType) => (await capturePublishedCatalog(scope, type, signal))([]);
-  // Both catalogs share the same membership gate. An empty list only replaces its own catalog.
-  await Promise.all([forget('sight-singing'), forget('rhythm')]);
+  const update = await captureCatalogUpdate(scope, signal);
+  // Both catalogs share the same membership gate and copy store.
+  await update([['sight-singing', []], ['rhythm', []]]);
 }
 
 // A confirmed write invalidates the exact old tuple even if the subsequent

@@ -16,13 +16,17 @@ const rest = '<note><rest/><duration>2</duration><type>eighth</type></note>';
 const attrs = '<attributes><divisions>4</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>';
 const metre = '<attributes><time><beats>3</beats><beat-type>8</beat-type></time></attributes>';
 const xml = `<score-partwise version="4.0">
-<part-list><score-part id="S"><part-name>Soprano</part-name></score-part><score-part id="A"><part-name>Alto</part-name></score-part></part-list>
+<part-list><score-part id="S"><part-name>Soprano</part-name></score-part><score-part id="A"><part-name>Alto</part-name></score-part>
+<score-part id="T"><part-name>Tenor</part-name></score-part></part-list>
 <part id="S"><measure number="0" implicit="yes">${attrs}<direction><sound tempo="120"/></direction>${note('A', 2, 'eighth')}</measure>
 <measure number="1">${rest}${note('G', 1, '16th')}${note('B', 1, '16th', '<chord/>')}${note('A', 1, '16th')}${tied('start', 4, 'quarter')}</measure>
 <measure number="2">${metre}<direction><sound tempo="60"/></direction>${tied('stop', 2, 'eighth')}${note('C', 2, 'eighth')}${rest}</measure></part>
 <part id="A"><measure number="0" implicit="yes">${attrs}${note('E', 2, 'eighth')}</measure>
 <measure number="1">${note('E', 8, 'half')}</measure>
 <measure number="2">${metre}${note('A', 6, 'quarter').replace('</type>', '</type><dot/>')}</measure></part>
+<part id="T"><measure number="0" implicit="yes">${attrs}${note('C', 2, 'eighth')}</measure>
+<measure number="1">${note('C', 4, 'quarter')}${note('D', 4, 'quarter')}</measure>
+<measure number="2">${metre}${note('F', 2, 'eighth')}${note('F', 4, 'quarter')}</measure></part>
 </score-partwise>`;
 
 it('uses real pickup lengths, one attack per chord, selected lanes, tempo, meter and inclusive beat cuts', () => {
@@ -45,15 +49,19 @@ it('uses real pickup lengths, one attack per chord, selected lanes, tempo, meter
   expect([later.countBeats, later.countBeatSeconds, later.denominator, later.bpm, later.targets[0].time]).toEqual([3, .5, 8, 60, 0]);
 });
 
-it('starts the other voice at the scored cut, clips its ending, and follows the attempt speed', () => {
+it('aligns both accompanying voices to the scored cut and tempo, and follows the attempt speed', () => {
   const document = loadMelodyScore(new TextEncoder().encode(xml));
   const [soprano] = document.rhythmVoices;
   const cut = buildRhythmTimeline(document, soprano, 1, 2, { firstBeat: 2, lastBeat: 1 }) as RhythmTimeline;
   const { otherParts, unavailable } = otherPartsPlayback(document, soprano, cut);
   expect(unavailable).toBe(false);
-  expect(otherParts).toEqual([[{ midi: 64, start: 0, end: .5 }, { midi: 69, start: .5, end: 1 }]]);
-  expect(playbackNotesAtSpeed(otherParts[0], .5)).toEqual([
-    { midi: 64, start: 0, end: 1 }, { midi: 69, start: 1, end: 2 },
+  expect(otherParts).toEqual([
+    [{ midi: 64, start: 0, end: .5 }, { midi: 69, start: .5, end: 1 }],
+    [{ midi: 62, start: 0, end: .5 }, { midi: 65, start: .5, end: 1 }],
+  ]);
+  expect(otherParts.map(notes => playbackNotesAtSpeed(notes, .5))).toEqual([
+    [{ midi: 64, start: 0, end: 1 }, { midi: 69, start: 1, end: 2 }],
+    [{ midi: 62, start: 0, end: 1 }, { midi: 65, start: 1, end: 2 }],
   ]);
 });
 
