@@ -265,6 +265,9 @@ it("delegates only a bounded grant scope, protects trustees and keeps issued gra
   const update = (cookie: string, id: string, expectedRevision: number, operations: object, management: object = empty) => callWorker(`/api/choirs/${choirId}/memberships/${id}/permissions`, {
     method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ expectedRevision, operations, management }),
   });
+  const invalidLayer = await update(owner.cookie, targetId, 0, { operations: [], sharedLayers: ["missing"] });
+  expect(invalidLayer.status).toBe(400);
+  expect(await invalidLayer.json()).toEqual({ error: "invalid_layer" });
   expect((await update(owner.cookie, trusteeId, 0, empty, { operations: ["manageInvites"], sharedLayers: ["S"] })).status).toBe(204);
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: trustee.cookie } })).status).toBe(403);
   expect((await update(trustee.cookie, trusteeId, 1, { operations: ["manageInvites"], sharedLayers: [] })).status).toBe(403);
@@ -290,19 +293,16 @@ it("rejects future revisions before authorizing a permission update", async () =
   expect(response.status).toBe(409);
 });
 
-it("rejects an owner's permission write when ownership changed between authorization reads", async () => {
+it("rejects an owner's permission write when ownership changes before the write", async () => {
   const owner = await person("race-owner@example.test"); const successor = await person("race-successor@example.test");
   const choirId = await drive(owner, successor);
   const own = (await state(owner.cookie)).memberships[0]; const target = (await state(successor.cookie)).memberships[0];
   let transferred = false;
   const DB = new Proxy(env.DB, { get(db, key) {
-    if (key === "prepare") return (sql: string) => {
-      if (sql === "SELECT owner_membership_id FROM choirs WHERE id = ?") return { bind: (...args: unknown[]) => ({ first: async () => {
-        transferred = true;
-        expect((await post(`/api/choirs/${choirId}/ownership`, owner.cookie, { membershipId: target.id, confirm: true })).status).toBe(204);
-        return db.prepare(sql).bind(...args).first();
-      } }) };
-      return db.prepare(sql);
+    if (key === "batch") return async (statements: D1PreparedStatement[]) => {
+      expect((await post(`/api/choirs/${choirId}/ownership`, owner.cookie, { membershipId: target.id, confirm: true })).status).toBe(204);
+      transferred = true;
+      return db.batch(statements);
     };
     const value = Reflect.get(db, key); return typeof value === "function" ? value.bind(db) : value;
   }});
@@ -311,6 +311,9 @@ it("rejects an owner's permission write when ownership changed between authoriza
   await waitOnExecutionContext(execution);
   expect(transferred).toBe(true); expect(response.status).toBe(409);
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: owner.cookie } })).status).toBe(403);
+  const audit = await callWorker(`/api/choirs/${choirId}/permission-changes`, { headers: { cookie: successor.cookie } });
+  const { changes } = await audit.json<{ changes: { after: string }[] }>();
+  expect(changes.map(change => JSON.parse(change.after))).toEqual([{ ownerMembershipId: target.id }]);
 });
 
 it("lets active members read minimal permission facts and management configuration without acquiring write authority", async () => {
