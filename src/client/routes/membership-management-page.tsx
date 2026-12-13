@@ -146,7 +146,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
         </div>
       </div>
       <section className="member-directory-detail" ref={detailPane} tabIndex={-1} aria-label={t("membershipManagementMemberPermissions")}>
-        {editor && showDetail ? editor : <p className="settings-copy">{t("membershipSelectToView")}</p>}
+        {showDetail && editor}
       </section>
     </div>}
     {state && view === "permission" && <>
@@ -154,7 +154,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
       <div className="permission-filter"><label>{t("membershipManagementSelectPermissions")}<select value={permission} onChange={event => { setPermission(event.target.value); setEditingMember(""); }}>{operationKeys.map(key => <option key={key} value={key}>{t(permissionMessageKeys[key])}</option>)}<option value="all-layers">{t("membershipManagementEditAllSharedLayers")}</option>{layers.map(layer => <option key={layer.slot} value={`layer:${layer.slot}`}>{t("permissionMatrixEdit", { name: layer.name })}</option>)}</select></label></div>
       <PermissionPeople title={t("membershipManagementOperable")} members={state.memberships.filter(member => member.status === "active" && (member.isOwner || hasPermission(member.operations, permission)))} />
       <PermissionPeople title={t("membershipManagementAuthorized")} members={state.memberships.filter(member => member.status === "active" && (member.isOwner || hasPermission(member.management, permission)))} />
-      {state.capabilities.isOwner || hasPermission(state.capabilities.management, permission) ? <details className="permission-edit-entry"><summary>{t("membershipManagementAdjustPermission")}</summary><label>{t("membershipManagementSelectMembers")}<select value={editingMember} onChange={event => setEditingMember(event.target.value)}><option value="">{t("membershipManagementSelectMemberAdjust")}</option>{state.memberships.filter(member => member.status === "active" && (state.capabilities.isOwner || !member.isOwner && !isDelegated(member.management) && member.id !== state.actorId)).map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label><p className="settings-copy">{t("membershipManagementTrusteeOnlyAdjustOrdinary")}</p></details> : <p className="settings-copy permission-note">{t("membershipManagementPermissionNotWithinScope")}</p>}
+      {state.capabilities.isOwner || hasPermission(state.capabilities.management, permission) ? <details className="permission-edit-entry"><summary>{t("membershipManagementAdjustPermission")}</summary><label>{t("membershipManagementSelectMembers")}<select value={editingMember} onChange={event => setEditingMember(event.target.value)}><option value="">{t("membershipManagementSelectMemberAdjust")}</option>{state.memberships.filter(member => member.status === "active" && (state.capabilities.isOwner || !member.isOwner && !isDelegated(member.management) && member.id !== state.actorId)).map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label></details> : <p className="settings-copy permission-note">{t("membershipManagementPermissionNotWithinScope")}</p>}
       {editor}
     </>}
     {dirtyMembers.some(member => member.id !== selected?.id) && <p role="status">{t("memberPermissionPendingCount", { count: dirtyMembers.length })}</p>}
@@ -228,11 +228,11 @@ function MemberEditor({ titleInHeader, focus, member, state, layers, busy, save,
       <MemberIdentity member={member} actorId={state.actorId} />
     </header>
     {!showEditor && !focus && <>
-      <MemberPermissionGroup title={t("membershipCanDo")} labels={permissionLabels(member.isOwner ? allPermissions() : member.operations, layers, t)} />
-      <MemberPermissionGroup title={t("membershipCanGrant")} labels={permissionLabels(member.isOwner ? allPermissions() : member.management, layers, t)} />
+      <MemberPermissionGroup title={t("memberPersonal")} labels={permissionLabels(member.isOwner ? allPermissions() : member.operations, layers, t)} />
+      <MemberPermissionGroup title={t("memberDelegation")} labels={permissionLabels(member.isOwner ? allPermissions() : member.management, layers, t)} />
     </>}
     {focus && <p>{t("memberPermissionSummary", { operations: t(member.isOwner || hasPermission(member.operations, focus) ? "membershipManagementOperable" : "membershipManagementInoperable"), management: t(member.isOwner || hasPermission(member.management, focus) ? "membershipManagementAuthorizeOthers" : "membershipManagementCannotAuthorizeOthers") })}</p>}
-    {!canAuthorize && <p className="settings-copy member-edit-note">{outsideScope ? t("membershipManagementPermissionNotWithinAuthorized") : member.isOwner || isDelegated(member.management) ? t("membershipManagementOnlyCloudDiskOwner") : member.id === state.actorId ? t("membershipManagementIfCannotAuthorizeYourself") : t("membershipManagementDoNotAuthorizedManagement")}</p>}
+    {!canAuthorize && <p className="settings-copy member-edit-note">{outsideScope ? t("membershipManagementPermissionNotWithinScope") : member.isOwner || isDelegated(member.management) ? t("membershipManagementOnlyCloudDiskOwner") : member.id === state.actorId ? t("membershipManagementIfCannotAuthorizeYourself") : t("membershipManagementDoNotAuthorizedManagement")}</p>}
     {member.userDeleted ? <p>{t("membershipManagementUserDeletionRecoveryPeriod")}</p> : member.status === "active" ? <>
       {showEditor ? <>
         {member.isOwner === 1 && <p>{t("membershipManagementOwnerAlwaysHasFull")}</p>}
@@ -240,7 +240,6 @@ function MemberEditor({ titleInHeader, focus, member, state, layers, busy, save,
           <Button aria-pressed={!grantMode} onPress={() => setGranting(false)}>{t("memberPersonal")}</Button>
           <Button aria-pressed={grantMode} onPress={() => setGranting(true)}>{t("memberDelegation")}</Button>
         </div>}
-        {grantMode && <p className="settings-copy">{t("memberDelegationHint", { name: member.displayName })}</p>}
         <PermissionMatrix focus={focus} value={grantMode ? management : operations} granting={grantMode}
           onChange={value => onDraft(grantMode ? { operations, management: value } : { operations: value, management })}
           scope={owner ? allPermissions() : state.capabilities.management} layers={layers} disabled={busy} />

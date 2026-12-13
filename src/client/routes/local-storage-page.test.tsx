@@ -21,8 +21,9 @@ it("offers cancellation then clears this device's file and updates its space", a
   expect(await screen.findByText(/2 个 PDF 版本/)).toBeInTheDocument();
   expect(screen.getAllByText("7.0 KB")).toHaveLength(2);
   fireEvent.click(await screen.findByRole("button", { name: "移除离线副本" }));
-  expect(screen.getByRole("dialog")).toHaveTextContent("离线时无法再打开");
-  expect(screen.getByRole("dialog")).toHaveTextContent("7.0 KB");
+  expect(screen.getByRole("dialog")).toHaveTextContent("无法离线打开");
+  expect(screen.getByRole("dialog")).toHaveTextContent("7.0 KB · 2 个 PDF 版本 · MusicXML");
+  expect(screen.getByRole("dialog")).toHaveTextContent("保留云端文件、草稿和待同步修改");
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
   expect((await localFileInventory("drive", "storage-user")).items).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "移除离线副本" }));
@@ -70,11 +71,16 @@ it("sorts across types and limits selection to the filtered rows", async () => {
   vi.spyOn(localFiles, "localFileInventory").mockResolvedValue({ items: [
     { kind: "scores", name: "排练", size: 2048, scope: { ...scope, scoreId: "score" } },
     { kind: "materials", name: "录音", size: 8192, scope: { ...scope, scoreId: "recording" } },
+    { kind: "practice", name: "讲义", size: 1024, scope: { ...scope, scoreId: "exercise" } },
     { kind: "materials", name: "讲义", size: 1024, scope: { ...scope, scoreId: "text" } },
   ] });
   const clear = vi.spyOn(localFiles, "clearLocalFiles").mockResolvedValue(1024);
   render(<MemoryRouter initialEntries={["/choirs/drive/storage"]}><NavigationProvider><Routes><Route path="/choirs/:choirId/storage" element={<LocalStoragePage />} /></Routes></NavigationProvider></MemoryRouter>);
-  expect((await screen.findAllByRole("listitem"))[0]).toHaveTextContent("录音");
+  const rows = await screen.findAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("录音");
+  expect(rows[0]).not.toHaveTextContent("资料");
+  expect(screen.getByText("讲义 · 练习")).toBeVisible();
+  expect(screen.getByText("讲义 · 资料")).toBeVisible();
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "materials" } });
   expect(screen.getByText("9.0 KB")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "选择" }));

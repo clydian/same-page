@@ -92,14 +92,14 @@ it("lets ordinary members inspect owner, delegated scopes and layer grants from 
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json(overview) : url.endsWith("/permission-layers") ? Response.json({ layers: [{ slot: "S", name: "Soprano" }] }) : Response.json({ ...state, capabilities: effectiveCapabilities(false, emptyPermissions(), emptyPermissions()), memberships: [{ ...member, operations: { operations: ["uploadFiles"], sharedLayers: ["S"] }, management: { operations: ["modifyFiles"], sharedLayers: [] } }] })));
   render(page());
   fireEvent.click(await screen.findByRole("button", { name: "小花" }));
-  expect(screen.getByText("可以做什么").parentElement).toHaveTextContent("上传文件Soprano");
-  expect(screen.getByText("可以授权什么").parentElement).toHaveTextContent("修改文件");
+  expect(screen.getByText("本人操作").parentElement).toHaveTextContent("上传文件Soprano");
+  expect(screen.getByText("可授权他人").parentElement).toHaveTextContent("修改文件");
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
   fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "layer:S" } });
   expect(within(screen.getByRole("region", { name: "可以操作" })).getByText("小花")).toBeVisible();
-  expect(screen.queryByText("可以做什么")).not.toBeInTheDocument();
+  expect(screen.queryByText("本人操作")).not.toBeInTheDocument();
 });
 
 it("shares drafts and revision checks across member and permission views", async () => {
@@ -141,7 +141,7 @@ it("limits a delegated manager in both permission views", async () => {
   fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
   fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "modifyFiles" } });
-  expect(screen.getByText(/这项权限不在你的授权管理范围内/)).toBeVisible();
+  expect(screen.getByText(/请联系能授予此权限的成员/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
 });
 
@@ -168,7 +168,7 @@ it("shows nonmember feature guidance without requesting the member list", async 
   const fetch = vi.fn(async () => Response.json({ ...overview, isMember: false, capabilities: effectiveCapabilities(false, emptyPermissions(), emptyPermissions()) }));
   vi.stubGlobal("fetch", fetch);
   render(page());
-  expect(await screen.findByText(/成员名单与个人权限仅向云盘成员开放/)).toBeVisible();
+  expect(await screen.findByText(/仅云盘成员可查看名单和权限/)).toBeVisible();
   expect(screen.queryByText("小花")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "重新读取成员列表" })).not.toBeInTheDocument();
   expect(fetch.mock.calls).toHaveLength(1);

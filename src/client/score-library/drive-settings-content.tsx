@@ -37,7 +37,7 @@ export function DriveSettingsContent({ choirId, name, section, index = false, ch
       {((!compact && !wideSection) || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
         {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} state={returnState} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}
           aria-label={t(titleKey)} aria-description={t(descriptionKey)} aria-current={!index && section === id ? "page" : undefined}>
-          <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong><small>{t(descriptionKey)}</small></span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
+          <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong>{(index || section !== "trash") && <small>{t(descriptionKey)}</small>}</span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
         </Link>)}
       </nav>}
       {(!compact || !index) && <main className={`drive-settings-main settings-page settings-ux ${className}`}>

@@ -165,7 +165,7 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
   const closeEditor = () => { setEditing(null); setMessage(null); };
   const blocked = (item: TrashItem) => busy || !writable || pending || Boolean(readErrors[item.kind]);
   return <section className="drive-trash" aria-label={t("trashContentsRecycleBinFiles")}>
-    {(items.length > 0 || pending) && <p className="settings-copy">{t("trashRetention")}</p>}
+    {items.length > 0 && <p className="settings-copy">{t("trashRetention")}</p>}
     {!writable ? <p role="status">{t("trashUnavailable")}</p> : pending && <p role="status">{t("trashContentsReadingRecycleBin")}</p>}
     {writable && !pending && errors.length === 0 && items.length === 0 && <p className="library-empty-state">{t("trashEmpty")}</p>}
     {ordered.length > 0 && <ul className="settings-file-list">{ordered.map(item => {

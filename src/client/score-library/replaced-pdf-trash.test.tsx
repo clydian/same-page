@@ -64,5 +64,5 @@ it("identifies the same-day PDF in the list and the restore confirmation", async
   fireEvent.click(within(rows[0]).getByRole("button", { name: "恢复为独立乐谱" }));
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent(/排练 · 旧 PDF · 8 页/);
-  expect(dialog).toHaveTextContent("不覆盖当前 PDF");
+  expect(dialog).toHaveTextContent("不覆盖当前 PDF，不复制笔记和附件");
 });
