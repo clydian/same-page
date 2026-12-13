@@ -193,7 +193,10 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
           {canPurge && item.kind !== "attachment" && <MenuTrigger>
             <Button className="file-menu-button" aria-label={t("trashMoreActions", { name: target(item) })} isDisabled={blocked(item)}><MoreHorizontal size={20} aria-hidden="true" /></Button>
             <Popover className="file-menu-popover" placement="bottom end">
-              <Menu onAction={() => setPurging(item)}><MenuItem className="destructive-link">{t("replacedPdfTrashCompletelyDeleted")}</MenuItem></Menu>
+              <Menu onAction={() => {
+                if (feedback.temporary) feedback.dismiss();
+                setPurging(item);
+              }}><MenuItem className="destructive-link">{t("replacedPdfTrashCompletelyDeleted")}</MenuItem></Menu>
             </Popover>
           </MenuTrigger>}
         </div>

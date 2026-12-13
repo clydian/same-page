@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TrashContents } from "./trash-contents";
 vi.mock("../drives/purge-dialog", () => ({ PurgeDialog: () => <div role="alertdialog">删除确认</div> }));
@@ -35,6 +35,23 @@ it.each([401, 403, 404, 503])("handles %i after resuming retained attachment tra
   if (status === 503) expect(row).toBeInTheDocument();
   else { expect(row).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "恢复" })).not.toBeInTheDocument(); }
 });
+it("clears the previous restore notice when confirming a permanent deletion", async () => {
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method === "POST") return new Response(null, { status: 204 });
+    if (String(input).endsWith("pdf-trash")) return Response.json({ files: [] });
+    if (String(input).endsWith("attachments/trash")) return Response.json({ attachments: [attachment] });
+    return Response.json({ scores: [score], storage: { usedBytes: 100, limitBytes: 1000 } });
+  }));
+  render(<TrashContents userId="user" choirId="drive" canPurge onRestored={() => {}} />);
+  const row = (await screen.findByText(attachment.name)).closest("li")!;
+  fireEvent.click(within(row).getByRole("button", { name: "恢复" }));
+  await screen.findByText("附件已恢复。");
+  fireEvent.keyDown(screen.getByRole("button", { name: "排练 的更多操作" }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "彻底删除" }));
+  expect(screen.getByText("删除确认")).toBeVisible();
+  expect(screen.queryByText("附件已恢复。")).not.toBeInTheDocument();
+});
+
 it("does not reopen an old permanent-deletion confirmation after authority resumes", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).endsWith("pdf-trash") ? Response.json({ files: [] }) : String(input).endsWith("attachments/trash") ? Response.json({ attachments: [] }) : Response.json({ scores: [score], storage: { usedBytes: 100, limitBytes: 1000 } })));
   const props = { userId: "user", choirId: "drive", canPurge: true, onRestored: () => {} };
