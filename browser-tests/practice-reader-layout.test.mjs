@@ -11,7 +11,15 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
   browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
   const context = await browser.newContext({ locale: "zh-CN", viewport:{width:390,height:844},serviceWorkers:'block',hasTouch:true,isMobile:engine === 'chromium'});
-  await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen','true'));
+  await context.addInitScript(() => {
+    localStorage.setItem('reader-gesture-hint-seen','true');
+    window.__layoutSeeks = [];
+    const postMessage = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function(message, ...args) {
+      if (message?.cmd === 'alphaSynth.setTickPosition') window.__layoutSeeks.push(message.value);
+      return postMessage.call(this, message, ...args);
+    };
+  });
   await signInPracticeFixture(fixture, context.request);
   const bytes = Buffer.from(musicXmlFixture(128).toString().replaceAll('<measure number="1">','<measure number="0" implicit="yes">').replaceAll('<measure number="2">','<measure number="25">').replaceAll(/(<measure[^>]*>)/g,'$1<print new-system="yes"/>'));
   await seedPracticeMusicXml(fixture, context.request, 'layout.xml', bytes);
@@ -151,18 +159,27 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect.poll(async()=>Math.round((await bar.boundingBox()).y+(await bar.boundingBox()).height)).toBe(844);
   // Use real coordinates: preview is visible before release, committed only on release.
   const track = await range.boundingBox();
+  const target = 77; // At 390px, the 60% pointer position lands at zero-based index 77.
+  const seekCountBeforeDrag = await page.evaluate(() => window.__layoutSeeks.length);
+  const dragSeeks = () => page.evaluate(offset => window.__layoutSeeks.slice(offset), seekCountBeforeDrag);
   await page.mouse.move(track.x+track.width*.25,track.y+track.height/2); await page.mouse.down();
   await page.mouse.move(track.x+track.width*.6,track.y+track.height/2);
-  const preview = page.locator('.practice-timeline-preview'); await expect(preview).toBeVisible();
-  const target = await range.inputValue(); assert.ok(Number(target)>20);
-  await expect(preview).toHaveText(`第 ${Number(target)+1} 小节`);
+  const preview = page.locator('.practice-timeline-preview');
+  // Pointer-down can already show a preview while the final move is still pending.
+  await expect(range).toHaveValue(String(target));
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveText(`第 ${target+1} 小节`);
   const bubble = await preview.boundingBox(); assert.ok(bubble.x>=0 && bubble.x+bubble.width<=390 && bubble.y+bubble.height<track.y,'target stays above thumb and inside screen');
   await expect(bar.locator('.practice-position')).toHaveText('0');
+  assert.deepEqual(await dragSeeks(), [], 'preview sends no seek before release');
   await page.mouse.up(); await expect(preview).toHaveCount(0);
-  await expect(bar.locator('.practice-position')).toHaveText(String(Number(target)+1));
+  await expect(range).toHaveValue(String(target));
+  await expect(bar.locator('.practice-position')).toHaveText(String(target+1));
+  // Each measure of the fixture is one whole note at 960 ticks per quarter note.
+  await expect.poll(dragSeeks).toEqual([target*4*960]);
   await expect.poll(() => page.locator('.at-cursor-bar').evaluate(cursor => { const b=cursor.getBoundingClientRect(),v=document.querySelector('.practice-notation-scroll').getBoundingClientRect(); return b.y>=v.y && b.y<v.bottom; })).toBe(true);
-  await bar.getByRole('button',{name:'前一小节',exact:true}).click(); await expect(range).toHaveValue(String(Number(target)-1));
-  await bar.getByRole('button',{name:'后一小节',exact:true}).click(); await expect(range).toHaveValue(target);
+  await bar.getByRole('button',{name:'前一小节',exact:true}).click(); await expect(range).toHaveValue(String(target-1));
+  await bar.getByRole('button',{name:'后一小节',exact:true}).click(); await expect(range).toHaveValue(String(target));
 
   await bar.getByRole('button',{name:'练习设置',exact:true}).click();
   await page.locator('.practice-setting-row').filter({hasText:'首调'}).locator('.practice-switch').click();
