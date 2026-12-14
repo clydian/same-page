@@ -54,8 +54,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.goto(library);
     await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toBeVisible();
     await expect(page.getByText('自动练习版', { exact: true })).toHaveCount(0);
-    const preparation = page.getByRole('button', { name: '暂时不用，关闭排练准备', exact: true });
-    if (await preparation.isVisible()) await preparation.click();
+    await expect(page.locator('.drive-suggestion + .library-workspace')).toBeVisible();
     await expect(page.locator('.attachment-count')).toHaveCount(0);
     await page.screenshot({ path: `${output}/${engine}-library-generated-only.png` });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -104,6 +103,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
       try {
         await page.reload({ waitUntil: 'commit' });
         await expect(uploadButton).toBeDisabled();
+        await expect(rowMenu).toBeVisible();
+        const rowY = await rowMenu.evaluate(node => node.getBoundingClientRect().top);
         await rowMenu.click();
         if (openPickerFirst) await playScore.click();
         const openControl = openPickerFirst ? popup : playScore;
@@ -111,6 +112,9 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
         const mounted = await openControl.elementHandle();
         confirm();
         await expect(uploadButton).toBeEnabled();
+        await expect(page.locator('.library-workspace + .drive-suggestion')).toBeVisible();
+        const confirmedY = await rowMenu.evaluate(node => node.getBoundingClientRect().top);
+        assert.ok(Math.abs(confirmedY - rowY) < 1, 'session confirmation keeps the score under the pointer');
         assert.equal(await mounted.evaluate(element => element.isConnected), true, 'session confirmation keeps the open control mounted');
         if (!openPickerFirst) await playScore.click();
         await expectSources();

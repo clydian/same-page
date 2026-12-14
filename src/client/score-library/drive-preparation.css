@@ -3,3 +3,4 @@
 .preparation-step-marker { display: grid; place-items: center; flex: 0 0 26px; height: 26px; border: 1px solid var(--ui-line, #bad0c9); border-radius: 50%; color: var(--ui-accent, #204a40); background: var(--ui-surface, #fff); font-size: 13px; font-weight: 650; }
 .preparation-steps strong { display: block; color: var(--ui-accent, #173d44); font-size: 14px; line-height: 26px; }
 .preparation-steps p { margin: 2px 0 0; font-size: 13px; line-height: 1.65; }
+.library-workspace + .drive-suggestion { margin-top: 16px; }
