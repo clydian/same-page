@@ -45,6 +45,13 @@
 2. 授权和完成收款之间，合谱显示「正在确认付款」。关闭付款窗口后可回到同一笔订单查看进度。在 Paddle 查到同一笔 `completed` 交易、付款方式为 `wechat_pay` 且已捕获金额，核对签名通知成功返回 `2xx`。合谱仅为该云盘开通 Go，标准 Free 云盘显示 5 GB、25 位成员和到期日。
 3. 付款人在个人账户核对发票。只有用微信支付正金额并看到 Paddle 捕获的这笔交易，才验证了真实扣款。折扣测试可验证订单和权益路径。实际发款入账按 Paddle 结算记录另行核对。历史订阅的收据链接和更新付款方式链接仍应分别验收。[微信完成事件](https://developer.paddle.com/changelog/2025/wechat-pay-payment-method/) · [发票](https://developer.paddle.com/api-reference/transactions/get-transaction-invoice/)
 
+## 创建结账中断
+
+- 在 Live 通知目标中核对已订阅 [`transaction.created`](https://developer.paddle.com/webhooks/transactions/transaction-created/)。若没有这项通知，丢失创建响应的草稿可能一直没有后续事件。原有的 ready、updated、canceled、completed 交易通知仍需保留。
+- 创建请求收到 [Paddle 限流拒绝](https://developer.paddle.com/errors/shared/too_many_requests/)（HTTP 429 且错误码为 `too_many_requests`）后，合谱按 `Retry-After` 的秒数暂停这个云盘的新结账，缺少有效秒数时等待 60 秒。到时由用户再次选择方案。
+- 超时、5xx、缺少明确错误码的 429 或无法解析的响应均保留原记录。原付款人可从「基本信息 → 云盘订阅」刷新或反馈问题。合谱只用验签通过的 API 交易通知定位 `custom_data.samepage_live_checkout` 对应的创建记录，回读并核对交易号、原标识和方案后才能继续原单或确认已取消。开通权益仍须通过结算核验。
+- 若一直未恢复，获授权的维护人员应按云盘、付款人和创建时间定位原记录，核对同一标识的 Paddle 交易和通知投递。存在对应通知时可请求重送。没有可靠依据时保持锁定，包括旧版遗留的 `creating` 记录。刷新、等待超时或查不到交易都不能证明未创建。
+
 ## 退款、续买与提醒
 
 - 同一云盘只允许一笔待确认订单。其他成员只看到升级正在处理。若 Paddle 创建结果未知，先核对该笔交易，避免重复下单。若换了账单国家但结账仍显示旧价，停止提交；合谱不会按错价发放权益。

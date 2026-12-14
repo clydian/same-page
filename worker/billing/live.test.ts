@@ -446,7 +446,54 @@ it("sets up only one checkout per Drive, supports canceling a draft, and holds a
   expect(providerPosts).toBe(2);
 });
 
-it.each([{ status: 422, retry: 201 }, { status: 429, retry: 409 }])(
+it("respects a Paddle rejection across payers before allowing a fresh Go checkout", async () => {
+  const f = await fixture();
+  const { headers } = await addMember(f, await identity());
+  network.use(http.post(`${api}/transactions`, () =>
+    HttpResponse.json({ error: { type: "api_error", code: "too_many_requests" } },
+      { status: 429, headers: { "Retry-After": "45" } }), { once: true }));
+  const first = await f.checkout("go");
+  expect(first.status).toBe(429);
+  expect(first.headers.get("Retry-After")).toBe("45");
+  expect(await first.json()).toEqual({ error: "checkout_rate_limited", retryAfterSeconds: 45 });
+  expect(await f.usage()).toMatchObject({ billing: { status: "available" } });
+  const retry = await call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody("go") });
+  expect(retry.status).toBe(429);
+  expect(Number(retry.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(previewCountries).toHaveLength(2);
+  expect(providerPosts).toBe(0);
+  await env.DB.prepare("UPDATE rate_limits SET window_expires_at = 0 WHERE key = ?").bind(`paddle-live-create:${f.choirId}`).run();
+  expect((await f.checkout("go")).status).toBe(201);
+  expect(providerPosts).toBe(1);
+});
+
+it("recovers a lost Go response only for its payer from a signed event and matching Paddle read", async () => {
+  const f = await fixture();
+  const { headers } = await addMember(f, await identity());
+  const buy = () => call(`${f.billing}/live-checkout`, { method: "POST", headers, body: selectionBody("go") });
+  const usage = () => call(`/api/choirs/${f.choirId}/usage`, { headers }).then(r => r.json());
+  rejectCreation = true;
+  expect((await buy()).status).toBe(502);
+  const order = orders.get(id("txn", 1))!;
+  const event = paddleOrder(order);
+  await env.DB.prepare("UPDATE paddle_live_subscriptions SET created_at = 1 WHERE id = ?").bind(order.intent).run();
+  expect((await buy()).status).toBe(409);
+  expect((await notify("transaction.created", event, sandboxSecret)).status).toBe(403);
+  order.intent = crypto.randomUUID();
+  expect((await notify("transaction.created", event)).status).toBe(502);
+  expect(await usage()).toMatchObject({ billing: { status: "processing", checkoutPending: true, offers: [] } });
+  const other = await f.usage();
+  expect(other).toMatchObject({ billing: { status: "processing", offers: [] } });
+  expect(other).not.toHaveProperty("billing.checkoutPending");
+  order.intent = event.custom_data.samepage_live_checkout;
+  expect((await notify("transaction.created", event)).status).toBe(200);
+  expect(await usage()).toMatchObject({ plan: "free", billing: { status: "ready", offers: [{ plan: "go" }] } });
+  expect((await f.checkout("go")).status).toBe(409);
+  expect(await (await buy()).json()).toMatchObject({ transactionId: order.id });
+  expect(providerPosts).toBe(1);
+});
+
+it.each([{ status: 422, retry: 201 }, { status: 429, retry: 409 }, { status: 503, retry: 409 }])(
   "handles a subsequent checkout after Paddle returns $status", async ({ status, retry }) => {
     const f = await fixture();
     network.use(http.post(`${api}/transactions`, () => new HttpResponse(null, { status }), { once: true }));
