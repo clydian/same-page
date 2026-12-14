@@ -88,19 +88,23 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       })), { highlight: 'rgba(0, 0, 0, 0)', selection: '', focusRing: false });
       const blackKey = key('F♯4');
       const target = await blackKey.boundingBox();
-      const surface = () => blackKey.evaluate(button => {
-        const face = getComputedStyle(button, '::after');
+      const surface = () => blackKey.locator('.piano-black-face').evaluate(element => {
+        const face = getComputedStyle(element);
         return {
-          reflection: Number.parseFloat(face.backgroundPositionY),
+          reflection: Number.parseFloat(getComputedStyle(element, '::after').backgroundPositionY),
+          shade: Number(getComputedStyle(element, '::before').opacity),
+          finish: face.backgroundImage,
           travel: new DOMMatrixReadOnly(face.transform).m42,
         };
       });
       const raised = await surface();
-      assert.ok(raised.reflection < 15 && raised.travel === 0, 'the raised key reflects light near the top');
+      assert.ok(raised.reflection < 15 && raised.travel === 0 && raised.shade === 0, 'the raised key reflects light near the top');
       await blackKey.focus();
       await page.keyboard.down('Space');
       await expect(blackKey).toHaveAttribute('data-active', 'true');
       await expect.poll(async () => (await surface()).reflection).toBeGreaterThan(85);
+      await expect.poll(async () => (await surface()).shade).toBe(1);
+      assert.equal((await surface()).finish, raised.finish, 'the finish stays painted while the grey layer fades in');
       assert.ok((await surface()).travel > raised.travel, 'the black key face travels down when pressed');
       assert.deepEqual(await blackKey.boundingBox(), target, 'pressing the key leaves its playable target in place');
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeGreaterThan(-58);
@@ -179,9 +183,37 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(layout).toBeFocused();
       await expect(page.getByRole('group', { name: /^上排琴键/ })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('group', { name: /^下排琴键/ })).toBeInViewport({ ratio: 1 });
+
+      const whiteNotes = page.locator('.piano-key:not([data-black])');
+      const settings = key('钢琴设置');
+      await settings.tap();
+      const settingsPanel = page.getByRole('dialog', { name: '钢琴设置' });
+      const count = settingsPanel.getByRole('slider', { name: '每排白键数' });
+      const auto = settingsPanel.getByRole('button', { name: '自动' });
+      await expect(count).toHaveValue('12');
+      await expect(auto).toHaveAttribute('aria-pressed', 'true');
+      await count.press('Home');
+      await expect(count).toHaveValue('7');
+      await expect(whiteNotes).toHaveCount(14);
+      await count.press('End');
+      await expect(count).toHaveValue('21');
+      await expect(auto).toHaveAttribute('aria-pressed', 'false');
+      await expect(whiteNotes).toHaveCount(42);
+      const bands = await page.locator('.piano-map-band').evaluateAll(bands => bands.map(band => parseFloat(band.style.width)));
+      assert.ok(bands.every(percent => Math.abs(percent - 21 / 52 * 100) < .01));
+      await page.keyboard.press('Escape');
+      await expect(settingsPanel).toHaveCount(0);
+      await expect(settings).toBeFocused();
       await key('返回').tap();
       await expect(page.getByRole('link', { name: '钢琴', exact: true })).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.pianoOutput.context.state)).toBe('closed');
+      await page.getByRole('link', { name: '钢琴', exact: true }).tap();
+      await expect(whiteNotes).toHaveCount(21);
+      await settings.tap();
+      await expect(count).toHaveValue('21');
+      await auto.tap();
+      await expect(count).toHaveValue('12');
+      await expect(whiteNotes).toHaveCount(12);
     } finally { await context.close(); }
   });
 

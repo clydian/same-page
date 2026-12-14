@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "Pianoforte",
+    "settings": "Impostazioni del pianoforte",
+    "visibleWhiteKeys": "Tasti bianchi per fila",
+    "automatic": "Automatico",
     "layout": "Disposizione della tastiera",
     "single": "Singola",
     "double": "Doppia",

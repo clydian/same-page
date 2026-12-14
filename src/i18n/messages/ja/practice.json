@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "ピアノ",
+    "settings": "ピアノ設定",
+    "visibleWhiteKeys": "1段あたりの白鍵数",
+    "automatic": "自動",
     "layout": "鍵盤の配置",
     "single": "1段",
     "double": "2段",

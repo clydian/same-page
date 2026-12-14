@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "Piano",
+    "settings": "Ajustes del piano",
+    "visibleWhiteKeys": "Teclas blancas por fila",
+    "automatic": "Automático",
     "layout": "Distribución del teclado",
     "single": "Una fila",
     "double": "Dos filas",

@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "鋼琴",
+    "settings": "鋼琴設定",
+    "visibleWhiteKeys": "每排白鍵數",
+    "automatic": "自動",
     "layout": "鍵盤配置",
     "single": "單排",
     "double": "雙排",

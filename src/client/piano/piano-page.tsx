@@ -1,11 +1,11 @@
-import { Check, Music2, RotateCw } from 'lucide-react';
+import { Check, Music2, RotateCw, Settings } from 'lucide-react';
 import { useId, useState, useSyncExternalStore } from 'react';
-import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { TaskHeader } from '../components/task-header';
-import { Menu } from '../navigation/overlays';
-import { middleC, whiteKeys } from './keyboard-range';
+import { Dialog, Menu } from '../navigation/overlays';
+import { middleC, octaveWidth, whiteKeys } from './keyboard-range';
 import { pianoSounds } from './piano-audio';
 import { PianoKeyboard } from './piano-keyboard';
 import { PianoOverview } from './piano-overview';
@@ -14,6 +14,17 @@ import './piano.css';
 
 const layoutOptions = ['single', 'double', 'duet'] as const;
 type Layout = typeof layoutOptions[number];
+const minWhiteKeys = octaveWidth;
+const maxWhiteKeys = 3 * octaveWidth;
+const countPreference = 'same-page:piano:white-keys';
+
+function readKeyCount() {
+  try {
+    const saved = Number(localStorage.getItem(countPreference));
+    if (Number.isInteger(saved) && saved >= minWhiteKeys && saved <= maxWhiteKeys) return saved;
+  } catch { /* The piano also works without storage. */ }
+  return undefined;
+}
 
 function KeyboardIconRow({ transform }: { transform: string }) {
   return <g transform={transform}>
@@ -56,24 +67,37 @@ export default function PianoPage() {
   const { choirId } = useParams();
   const { search } = useLocation();
   const layoutDescription = useId();
+  const keyCountLabel = useId();
   const [layout, setLayout] = useState(defaultLayout);
-  const [ranges, setRanges] = useState<Partial<Record<PianoRow, number>>>({});
-  const width = useSyncExternalStore(watchWidth, visibleWhiteKeys, () => 0);
+  const [centers, setCenters] = useState<Partial<Record<PianoRow, number>>>({});
+  const [keyCount, setKeyCount] = useState(readKeyCount);
+  const autoWidth = useSyncExternalStore(watchWidth, visibleWhiteKeys, () => 0);
+  const width = autoWidth === 0 ? 0 : keyCount ?? autoWidth;
   const voices = usePianoVoices();
   const single = layout === 'single';
   const rows: readonly PianoRow[] = single ? ['lower'] : ['upper', 'lower'];
-  const defaultLower = middleC - Math.floor((width - 1) / 2);
+  const halfWidth = Math.floor((width - 1) / 2);
+  const defaultLowerCenter = single ? middleC : Math.min(middleC, whiteKeys.length - 2 * width + halfWidth);
+
+  function changeKeyCount(next: number | undefined) {
+    if ((next ?? autoWidth) !== width) voices.reset();
+    setKeyCount(next);
+    try {
+      if (next === undefined) localStorage.removeItem(countPreference);
+      else localStorage.setItem(countPreference, String(next));
+    } catch { /* Keep the choice for this session. */ }
+  }
 
   return <div className="app-page piano-page" data-layout={layout} data-no-native-selection>
     <TaskHeader title={<span className="visually-hidden">{t('piano.title')}</span>}
       backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`}
       actions={width > 0 && <div className="piano-actions">
         <MenuTrigger>
-          <Button className="piano-layout-trigger" aria-label={t('piano.layout')} aria-describedby={layoutDescription}>
+          <Button className="piano-panel-trigger" aria-label={t('piano.layout')} aria-describedby={layoutDescription}>
             <LayoutIcon layout={layout} />
             <span className="visually-hidden" id={layoutDescription}>{t(`piano.${layout}`)}</span>
           </Button>
-          <Popover className="piano-layout-menu" placement="bottom end" offset={6}>
+          <Popover className="piano-popover piano-layout-menu" placement="bottom end" offset={6}>
             <Menu aria-label={t('piano.layout')} selectionMode="single" disallowEmptySelection selectedKeys={[layout]}
               onAction={option => {
                 if ((option === 'single' || option === 'double' || option === 'duet') && option !== layout) {
@@ -97,6 +121,26 @@ export default function PianoPage() {
             {pianoSounds.map(sound => <option key={sound.program} value={sound.program}>{t(`piano.sounds.${sound.label}`)}</option>)}
           </select>
         </label>
+        <DialogTrigger>
+          <Button className="piano-panel-trigger" aria-label={t('piano.settings')}>
+            <Settings size={20} aria-hidden="true" />
+          </Button>
+          <Popover className="piano-popover" placement="bottom end" offset={6}>
+            <Dialog aria-label={t('piano.settings')} className="piano-key-count">
+              <div className="piano-key-count-label">
+                <label htmlFor={keyCountLabel}>{t('piano.visibleWhiteKeys')}</label>
+                <span aria-hidden="true">{width}</span>
+              </div>
+              <input id={keyCountLabel} type="range" min={minWhiteKeys} max={maxWhiteKeys}
+                value={width} onChange={event => changeKeyCount(event.target.valueAsNumber)} />
+              <Button className="piano-key-count-auto" aria-pressed={keyCount === undefined}
+                onPress={() => changeKeyCount(keyCount === undefined ? width : undefined)}>
+                {keyCount === undefined && <Check size={15} aria-hidden="true" />}
+                {t('piano.automatic')}
+              </Button>
+            </Dialog>
+          </Popover>
+        </DialogTrigger>
       </div>} />
     <main className="piano-main">
       {width === 0 ? <div className="piano-rotate">
@@ -106,13 +150,14 @@ export default function PianoPage() {
         {voices.audioError && <p className="piano-audio-status" role="alert">{t('piano.audioError')}</p>}
         {voices.loading && <p className="piano-audio-status" role="status">{t('piano.loading')}</p>}
         {rows.map(row => {
-          const start = Math.min(whiteKeys.length - width, ranges[row] ?? defaultLower + (row === 'upper' ? width : 0));
+          const center = centers[row] ?? defaultLowerCenter + (row === 'upper' ? width : 0);
+          const start = Math.max(0, Math.min(whiteKeys.length - width, center - halfWidth));
           const flipped = layout === 'duet' && row === 'upper';
           return <div className="piano-player-row" key={row} data-row={row} data-flipped={flipped || undefined}>
             <PianoOverview start={start} width={width} row={row} single={single} flipped={flipped} onChange={next => {
               if (next === start) return;
               voices.reset(row);
-              setRanges(previous => ({ ...previous, [row]: next }));
+              setCenters(previous => ({ ...previous, [row]: next + halfWidth }));
             }} />
             <PianoKeyboard start={start} width={width} row={row} single={single} voices={voices} />
           </div>;

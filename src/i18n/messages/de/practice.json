@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "Klavier",
+    "settings": "Klaviereinstellungen",
+    "visibleWhiteKeys": "Weiße Tasten pro Reihe",
+    "automatic": "Automatisch",
     "layout": "Tastaturanordnung",
     "single": "Einreihig",
     "double": "Zweireihig",

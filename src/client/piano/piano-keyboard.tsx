@@ -57,6 +57,6 @@ export function PianoKeyboard({ start, width, row, single, voices }: {
         if (activationKey(event.key)) { event.preventDefault(); voices.release('keyboard'); }
       }} onClick={event => {
         if (event.detail === 0) { voices.press('keyboard', key.midi, row); voices.release('keyboard'); }
-      }}>{key.midi % 12 === 0 && <span>{key.name}</span>}</button>)}
+      }}>{key.black ? <span className="piano-black-face" aria-hidden="true" /> : key.midi % 12 === 0 && <span>{key.name}</span>}</button>)}
   </div>;
 }

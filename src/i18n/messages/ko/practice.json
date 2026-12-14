@@ -1,6 +1,9 @@
 {
   "piano": {
     "title": "피아노",
+    "settings": "피아노 설정",
+    "visibleWhiteKeys": "한 줄에 표시할 흰 건반 수",
+    "automatic": "자동",
     "layout": "건반 배열",
     "single": "한 줄",
     "double": "두 줄",
