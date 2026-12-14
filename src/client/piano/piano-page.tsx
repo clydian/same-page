@@ -35,7 +35,7 @@ function KeyboardIconRow({ transform }: { transform: string }) {
 }
 
 function LayoutIcon({ layout }: { layout: Layout }) {
-  return <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" data-piano-icon={layout}>
+  return <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
     <KeyboardIconRow transform={
       layout === 'single' ? 'translate(0 7)' : layout === 'duet' ? 'translate(24 10) rotate(180)' : 'translate(0 1)'
     } />
@@ -88,7 +88,7 @@ export default function PianoPage() {
     } catch { /* Keep the choice for this session. */ }
   }
 
-  return <div className="app-page piano-page" data-layout={layout} data-no-native-selection>
+  return <div className="app-page piano-page" data-no-native-selection>
     <TaskHeader title={<span className="visually-hidden">{t('piano.title')}</span>}
       backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`}
       actions={width > 0 && <div className="piano-actions">
@@ -153,7 +153,7 @@ export default function PianoPage() {
           const center = centers[row] ?? defaultLowerCenter + (row === 'upper' ? width : 0);
           const start = Math.max(0, Math.min(whiteKeys.length - width, center - halfWidth));
           const flipped = layout === 'duet' && row === 'upper';
-          return <div className="piano-player-row" key={row} data-row={row} data-flipped={flipped || undefined}>
+          return <div className="piano-player-row" key={row} data-flipped={flipped || undefined}>
             <PianoOverview start={start} width={width} row={row} single={single} flipped={flipped} onChange={next => {
               if (next === start) return;
               voices.reset(row);

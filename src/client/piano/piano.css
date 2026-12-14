@@ -342,7 +342,7 @@
 .piano-key[data-octave="8"] { --piano-octave: #9bafd4; }
 
 .piano-key span { pointer-events: none; }
-.piano-key[data-middle-c] { font-weight: 800; }
+.piano-key[data-midi="60"] { font-weight: 800; }
 
 .piano-key[data-active]:not([data-black]) {
   border-inline-end-color: #898989;

@@ -1,8 +1,10 @@
 export const octaveWidth = 7;
 const pitchClasses = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const firstMidi = 21;
+const lastMidi = 108;
 let whiteIndex = -1;
-export const pianoKeys = Array.from({ length: 88 }, (_, index) => {
-  const midi = 21 + index;
+const pianoKeys = Array.from({ length: lastMidi - firstMidi + 1 }, (_, index) => {
+  const midi = firstMidi + index;
   const pitch = pitchClasses[midi % 12];
   const black = pitch.endsWith('♯');
   if (!black) whiteIndex++;
@@ -15,11 +17,11 @@ export const middleC = whiteKeys.findIndex(key => key.midi === 60);
 export function keyboardRange(start: number, width: number) {
   const first = whiteKeys[start];
   // Keep the trailing sharp at the edge so adjacent ranges cover every semitone.
-  const last = pianoKeys[(whiteKeys[start + width]?.midi ?? 109) - 22];
+  const endMidi = whiteKeys[start + width]?.midi ?? lastMidi + 1;
   return {
     first: first.name,
-    last: last.name,
-    keys: pianoKeys.slice(first.midi - 21, last.midi - 20).map(key => ({
+    last: pianoKeys[endMidi - firstMidi - 1].name,
+    keys: pianoKeys.slice(first.midi - firstMidi, endMidi - firstMidi).map(key => ({
       ...key, position: (key.whiteIndex - start + Number(key.black)) / width * 100,
     })),
   };
