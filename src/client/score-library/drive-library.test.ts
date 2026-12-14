@@ -231,6 +231,35 @@ describe("DriveLibrary interface", () => {
     expect(library.getSnapshot().refreshMessage).toContain("当前内容已保留");
   });
 
+  it("restores only the guest’s saved files offline without inheriting cloud permissions or another drive", async () => {
+    vi.stubGlobal("Blob", NodeBlob);
+    const drive = "guest-saved";
+    const guest = await workspaceState.activateGuestLocalOwner(drive);
+    const base = createLocalWorkspace(guest, drive, "");
+    const remote = opened();
+    await directoryStorage.rememberLocalDriveDirectory(base, { ...remote.choir, id: drive }, remote.result.scores,
+      new AbortController().signal, false, remote.result.permissions.capabilities);
+    const file = {
+      ...createLocalWorkspace(guest, drive, "local"), key: "guest-copy", versionId: "v1", fileName: "本机.pdf",
+      sha256: "test", pageCount: 1, blob: new Blob(["PDF"]), active: 1 as const, verifiedAt: 1,
+      annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 },
+    };
+    await storeOfflineScore(file);
+    await storeOfflineScore({ ...file, ...createLocalWorkspace(guest, "other", "other"), key: "other-copy" });
+    const offline = async () => { throw new TypeError("offline"); };
+    const { library } = create(offline, `guest:${drive}`, drive);
+    await library.refresh();
+    expect(library.getSnapshot().scores.map(score => score.id)).toEqual(["local"]);
+    expect(library.getSnapshot().access).toMatchObject({ local: true, isMember: false,
+      result: { permissions: { capabilities: noCapabilities() } } });
+    expect(readDriveLibrary(`guest:${drive}`, drive)).toBeNull();
+    await activateAuthenticatedLocalOwner("two");
+    library.stop();
+    const { library: next } = create(offline, `guest:${drive}`, drive);
+    await next.refresh();
+    expect(next.getSnapshot().scores).toEqual([]);
+  });
+
   it("keeps a guest's cached library available when session refresh is offline", async () => {
     rememberDriveLibrary("guest:drive-one", choirId, opened());
     const { library } = create(() => Promise.reject(new TypeError("offline")), "guest:drive-one");
