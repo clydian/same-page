@@ -773,6 +773,7 @@
     "customLayers": "Ebenen für diese Partitur auswählen",
     "layersFailed": "Notizebenen konnten nicht gelesen werden. Versuche es erneut.",
     "progress": "PDF-Zusammenführung: {done} von {count} verarbeitet…",
+    "exportOnline": "Zum Zusammenführen von PDFs ist eine Internetverbindung erforderlich. Stelle die Verbindung wieder her und versuche es erneut.",
     "exportFileFailed": "„{name}“ konnte nicht exportiert werden. Prüfe, ob es sich öffnen lässt, und versuche es erneut.",
     "exportFailed": "Zusammenführen fehlgeschlagen. Prüfe Ordnerinhalt und Notizebenen und versuche es erneut."
   }

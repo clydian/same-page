@@ -9,6 +9,8 @@ import { isMaterialPdf, type MaterialDirectory, type MaterialEntry } from "../..
 import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import type { ScoreSummary } from "../../shared/scores";
+import { FeedbackMessage } from "../components/feedback-message";
+import { useFeedbackMessage } from "../components/use-feedback-message";
 import { FloatingAddButton } from "../components/floating-add-button";
 import { LoadingStatus } from "../components/loading-status";
 import { Menu } from "../navigation/overlays";
@@ -46,6 +48,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
 }) {
   const t = useMessages("library");
   const reader = useMessages("reader");
+  const feedback = useFeedbackMessage();
   const [directory, setDirectory] = useState(() => directories.get(folderId));
   const [loadIssue, setLoadIssue] = useState<number | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -205,6 +208,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
   const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
+    <FeedbackMessage feedback={feedback} />
     <main className="page-shell file-library materials-library">
       {folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
@@ -223,7 +227,11 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
             <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
               <Menu aria-label={t("materials.folderActions")} onAction={action => {
                 if (action === "order") changeReordering(true);
-                if (action === "export") show({ action: "export" });
+                if (action === "export") {
+                  if (!navigator.onLine) return feedback.setMessage(t("materials.exportOnline"), { duration: 5000 });
+                  feedback.dismiss();
+                  show({ action: "export" });
+                }
               }}>
                 {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
                 {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}

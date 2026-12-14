@@ -1,4 +1,5 @@
 import { PDFDocument } from "pdf-lib";
+import { networkFailure } from "../../shared/read-transport";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
 import type { MaterialEntry } from "../../shared/drive-materials";
 import { isMaterialPdf } from "../../shared/drive-materials";
@@ -58,6 +59,7 @@ export async function mergeFolderPdfs({
     const score = entry.scoreId ? liveScores?.get(entry.scoreId) : undefined;
     signal.throwIfAborted();
     const selected = selections.get(entry.id);
+    let reading = true;
     try {
       let bytes: ArrayBuffer;
       if (entry.kind === "score" && !score) throw new Error("score_missing");
@@ -81,11 +83,13 @@ export async function mergeFolderPdfs({
         bytes = (await readMaterialFile(path, signal)).buffer;
       }
       signal.throwIfAborted();
+      reading = false;
       const pdf = await PDFDocument.load(bytes);
       if (!pdf.getPageCount()) throw new Error("folder_export_empty");
       for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
+      if (reading && networkFailure(error)) throw error;
       throw new FolderPdfError(name);
     }
     onProgress(index + 1);

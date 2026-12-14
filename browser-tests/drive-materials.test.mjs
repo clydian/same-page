@@ -241,6 +241,13 @@ test("drive materials persist, share references, and merge the ordered folder wi
   }
   const overlayCount = pdf => pdf.getPages().map(page => page.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict)?.keys().length ?? 0);
 
+  const offlineMessage = "合并导出 PDF 需要联网，请恢复网络后重试。";
+  await context.setOffline(true);
+  await folderActions.click();
+  await folderAction("合并导出 PDF").click();
+  await expect(page.getByText(offlineMessage, { exact: true })).toBeVisible();
+  await expect(button("生成 PDF")).toHaveCount(0);
+  await context.setOffline(false);
   await folderActions.click();
   await folderAction("合并导出 PDF").click();
   const original = await getMergedPdf();
@@ -254,6 +261,19 @@ test("drive materials persist, share references, and merge the ordered folder wi
 
   await dialog().getByRole("radio", { name: "包含笔记" }).check();
   await dialog().getByRole("checkbox", { name: shared.name, exact: true }).check();
+  // Lose connectivity during the merge. Keep the layer selection and retry
+  // only after an explicit press, including the final cloud checks.
+  const scoresPath = api + "/scores";
+  const interrupt = async route => {
+    await context.setOffline(true);
+    await route.abort("internetdisconnected");
+  };
+  await page.route(scoresPath, interrupt, { times: 1 });
+  await button("生成 PDF").click();
+  await expect(dialog().getByText(offlineMessage, { exact: true })).toBeVisible();
+  await expect(button("生成 PDF")).toBeDisabled();
+  await context.setOffline(false);
+  await expect(dialog().getByRole("checkbox", { name: shared.name, exact: true })).toBeChecked();
   const withShared = await getMergedPdf();
   assert.deepEqual(overlayCount(withShared), [0, 1, 0]);
   await dialog().getByText("单首乐谱设置", { exact: true }).click();

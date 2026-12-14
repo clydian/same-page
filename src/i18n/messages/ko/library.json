@@ -773,6 +773,7 @@
     "customLayers": "이 악보의 레이어 따로 선택",
     "layersFailed": "메모 레이어를 읽지 못했습니다. 다시 시도하세요.",
     "progress": "PDF 병합 중, {count}개 중 {done}개 처리…",
+    "exportOnline": "PDF를 병합하려면 인터넷 연결이 필요합니다. 다시 연결한 후 시도하세요.",
     "exportFileFailed": "“{name}”을 내보내지 못했습니다. 열 수 있는지 확인하고 다시 시도하세요.",
     "exportFailed": "병합하지 못했습니다. 폴더 내용과 메모 레이어를 확인하고 다시 시도하세요."
   }

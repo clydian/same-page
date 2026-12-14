@@ -773,6 +773,7 @@
     "customLayers": "Scegli i livelli per questa partitura",
     "layersFailed": "Impossibile leggere i livelli delle note. Riprova.",
     "progress": "Unione PDF, {done} di {count} elaborati…",
+    "exportOnline": "Per unire i PDF serve una connessione internet. Riconnettiti e riprova.",
     "exportFileFailed": "Impossibile esportare «{name}». Verifica che si possa aprire e riprova.",
     "exportFailed": "Unione non riuscita. Controlla la cartella e i livelli delle note e riprova."
   }
