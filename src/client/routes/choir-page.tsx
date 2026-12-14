@@ -360,12 +360,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       <FeedbackMessage feedback={feedback} />
       {online && !access.local && !access.retained && !choir.isPreviewEntry && result.permissions.capabilities.isOwner &&
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
-      <LibraryLayout hasLocalRows={localFilesOnly && result.scores.length > 0} suggestion={
-        choir.isPreviewEntry ? <InstallSuggestion /> : !identity.restoring && !access.retained &&
-          !access.local && (identity.onlineState === "authenticated" || identity.onlineState === "signed-out") &&
-          <DrivePreparation choirId={choirId} accountReady={Boolean(identity.authenticatedUserId) && access.isMember} />
-      }>
+      <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
+        {choir.isPreviewEntry ? <InstallSuggestion /> : !identity.restoring && !access.retained &&
+          !access.local && (identity.onlineState === "authenticated" || identity.onlineState === "signed-out") &&
+          <DrivePreparation choirId={choirId} accountReady={Boolean(identity.authenticatedUserId) && access.isMember} />}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
 
@@ -432,7 +431,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
             <div className="library-empty-state">{access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}{search.trim() ? <><p>{t("scoreSearchNoMatch", { search })}</p><Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button></> : <><p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p><p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>{can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}</>}</div>
           )}
         </section>
-      </LibraryLayout>
+      </main>
       </PullToRefresh>
 
       {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} authenticatedUserId={userId ?? null} onClose={closeExportDialog} /></Suspense>}
@@ -504,15 +503,4 @@ function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${Math.round(bytes / (1024 * 1024))} MB`;
-}
-
-// Preserve the onboarding position on a fresh visit. Once a local list is
-// on screen, later session confirmation must not push rows away from a tap.
-function LibraryLayout({ hasLocalRows, suggestion, children }: { hasLocalRows: boolean; suggestion: ReactNode; children: ReactNode }) {
-  const [openedLocally] = useState(hasLocalRows);
-  return <main className="page-shell file-library">
-    {!openedLocally && suggestion}
-    {children}
-    {openedLocally && suggestion}
-  </main>;
 }
