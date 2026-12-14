@@ -53,12 +53,14 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   }
 
   useEffect(() => {
-    if (!online) {
+    function handleOffline() {
       exporting.current?.abort();
       setError(undefined);
       setLayersFailed(false);
     }
-  }, [online]);
+    window.addEventListener("offline", handleOffline);
+    return () => window.removeEventListener("offline", handleOffline);
+  }, []);
 
   useEffect(() => {
     if (!online || !includeNotes || layers) return;
