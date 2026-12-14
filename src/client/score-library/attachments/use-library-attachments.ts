@@ -48,12 +48,12 @@ class AttachmentMetadata {
     void (async () => {
       for (let start = 0; start < requested.length; start += 100) {
         const batch = requested.slice(start, start + 100);
-        const attachments = await refreshLibraryAttachmentDirectories(this.choirId,
+        const byScore = await refreshLibraryAttachmentDirectories(this.choirId,
           batch.map(([id, updatedAt, attachmentCount]) => ({ id, updatedAt, attachmentCount: attachmentCount ?? undefined })), this.owner, abort.signal);
         if (abort.signal.aborted) return;
         for (const row of batch) {
           this.entries.delete(row[0]);
-          this.entries.set(row[0], { revision: JSON.stringify(row), items: attachments.filter(item => item.scoreId === row[0]), readAt: Date.now(), attempt });
+          this.entries.set(row[0], { revision: JSON.stringify(row), items: byScore.get(row[0]) ?? [], readAt: Date.now(), attempt });
         }
         this.trim(visible);
         this.publish(key, false, start + 100 < requested.length);

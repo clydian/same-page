@@ -61,7 +61,9 @@ type DirectoryTarget = {
 
 // Both callers capture their local write fences before the cloud request.
 // Only a definitive denial clears the retained directory for that drive.
-async function refreshDirectories(choirId: string, targets: DirectoryTarget[], signal: AbortSignal, persistence: "required" | "best-effort") {
+async function refreshDirectories(
+  choirId: string, targets: DirectoryTarget[], signal: AbortSignal, persistence: "required" | "best-effort",
+): Promise<ReadonlyMap<string, ScoreAttachment[]>> {
   const persist = (operation: Promise<void>) => persistence === "required" ? operation : operation.catch(() => undefined);
   const query = new URLSearchParams({ scoreIds: targets.map(({ score }) => score.id).join(",") });
   signal.throwIfAborted();
@@ -74,9 +76,11 @@ async function refreshDirectories(choirId: string, targets: DirectoryTarget[], s
   }
   const { attachments } = attachmentListSchema.parse(await response.json());
   signal.throwIfAborted();
-  await Promise.all(targets.map(({ score, save }) => save ? persist(save(score, attachments, signal)) : undefined));
+  const byScore = new Map<string, ScoreAttachment[]>(targets.map(({ score }) => [score.id, []]));
+  for (const attachment of attachments) byScore.get(attachment.scoreId)?.push(attachment);
+  await Promise.all(targets.map(({ score, save }) => save ? persist(save(score, byScore.get(score.id) ?? [], signal)) : undefined));
   signal.throwIfAborted();
-  return attachments;
+  return byScore;
 }
 
 // A live library batch still displays fresh results if local storage fails.
