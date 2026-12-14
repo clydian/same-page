@@ -180,9 +180,14 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/settings`);
     await page.getByRole("link", { name: "成员与权限", exact: true }).click();
     await expect(page.getByRole("heading", { name: "成员与权限", exact: true, level: 1 })).toBeVisible();
-    // A phone detail rotated to a tablet exits the whole settings task once.
+    // Member management stays a standalone settings page on tablets.
     await page.setViewportSize({ width: 834, height: 1112 });
-    await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/memberships`);
+    await expect(page.getByRole("heading", { name: "成员与权限", exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("searchbox", { name: "搜索成员", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/settings/info`);
+    await expect(page.getByRole("navigation", { name: "云盘设置分类" })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
     await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
     assert.deepEqual(errors, []);
