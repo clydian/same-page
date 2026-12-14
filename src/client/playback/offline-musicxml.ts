@@ -53,7 +53,7 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
         await assertCurrent();
         taskSignal?.throwIfAborted();
         const key = keyFor(source, workspace.ownerKey);
-        await localDatabase.system.put({ key, value: JSON.stringify({ sha256 }), blob });
+        await localDatabase.system.put({ key, value: JSON.stringify({ sha256, scoreName: source.score.fileName }), blob });
         await musicXmlFiles({ ...workspace, attachmentId: source.attachment.id }).filter(record => record.key !== key).delete();
         await assertCurrent(); // Roll back if cancellation/navigation arrived during the writes.
         taskSignal?.throwIfAborted();

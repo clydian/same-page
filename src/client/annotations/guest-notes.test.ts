@@ -1,5 +1,5 @@
 import { clearPrivateLocalDataAfterLogout, getLogoutLocalSummary } from "../auth/logout-local-data";
-import { clearLocalFiles, listLocalFiles } from "../offline/local-files";
+import { clearLocalFiles, localFileInventory } from "../offline/local-files";
 import { captureOfflineAnnotationSnapshot } from "./offline-snapshot";
 import { beforeEach, expect, it, vi } from "vitest";
 import { activateVerifiedOfflineScore, localDatabase } from "../platform/local-database";
@@ -71,9 +71,9 @@ it("isolates signed-in experience from account notes without changing the active
   expect((await readScoreAnnotationState(account)).annotations).toHaveLength(0);
   expect((await readScoreAnnotationState(experience)).layersReady).toBe(true);
   await activateVerifiedOfflineScore({ ...experience, key: "experience-pdf", versionId: "v1", fileName: "体验.pdf", pageCount: 1, sha256: "a".repeat(64), blob: new Blob(["pdf"]), annotationSnapshot: await captureOfflineAnnotationSnapshot(experience) });
-  expect((await listLocalFiles()).map(file => file.key)).toEqual(["experience-pdf"]);
+  expect((await localFileInventory("public", "member")).items.map(item => item.pdf?.key)).toEqual(["experience-pdf"]);
   await clearLocalFiles(experience);
-  expect(await listLocalFiles()).toEqual([]);
+  expect((await localFileInventory("public", "member")).items).toEqual([]);
   expect((await readScoreAnnotationState(experience)).annotations).toHaveLength(1);
   await activateAuthenticatedLocalOwner("other");
   await expect(readScoreAnnotationState(experience)).rejects.toThrow();
