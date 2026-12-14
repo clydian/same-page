@@ -1350,35 +1350,74 @@ it("keeps finite shared-slot grants stable and separates configuration from cont
   expect(await layerBySlot(fixture, member.cookie, slot)).toMatchObject({ canEdit: false });
 });
 
-it("reader sync combines current score, layers and cursor data with one authorization pass", async () => {
+it("reader sync gathers the layer list and note changes in one D1 call after authorization", async () => {
   const fixture = await createFixture();
+  const member = await createMember(fixture.joinCode!, "first-sync@example.test", "初次阅读成员");
+  const guest = await createGuestCookie(fixture.joinCode!);
   const sql: string[] = [];
+  const noteCalls: string[][] = [];
+  const prepared = new WeakMap<D1PreparedStatement, string>();
+  const isNoteSql = (query: string) => query.includes("WITH reader AS") ||
+    query.includes("INSERT OR IGNORE INTO annotation_layers") || query.includes("SELECT shared_layer_revision AS revision");
+  const track = (statement: D1PreparedStatement, query: string): D1PreparedStatement => {
+    const tracked = new Proxy(statement, { get(target, key) {
+      if (key === "bind") return (...args: unknown[]) => track(target.bind(...args), query);
+      const value = Reflect.get(target, key);
+      if (typeof value !== "function") return value;
+      return (...args: unknown[]) => {
+        if (isNoteSql(query)) noteCalls.push([query]);
+        return value.apply(target, args);
+      };
+    } });
+    prepared.set(tracked, query);
+    return tracked;
+  };
   const binding = new Proxy(env.DB, { get(target, key) {
-    if (key === "prepare") return (query: string) => { sql.push(query); return target.prepare(query); };
+    if (key === "prepare") return (query: string) => { sql.push(query); return track(target.prepare(query), query); };
+    if (key === "batch") return (statements: D1PreparedStatement[]) => {
+      const notes = statements.flatMap(statement => prepared.get(statement) ?? []).filter(isNoteSql);
+      if (notes.length) noteCalls.push(notes);
+      return target.batch(statements);
+    };
     const value = Reflect.get(target, key);
     return typeof value === "function" ? value.bind(target) : value;
   } });
-  const context = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://same-page.test/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/sync`, {
-    headers: { cookie: fixture.adminCookie },
-  }), { ...env, DB: binding }, context);
-  await waitOnExecutionContext(context);
-  expect(response.status).toBe(200);
-  const body = await response.json() as { state: string; score: { id: string }; layers: { layers: unknown[] }; annotations: { objects: unknown[]; hasMore: boolean } };
-  expect(body).toMatchObject({ state: "active", score: { id: fixture.scoreId }, annotations: { objects: [], hasMore: false } });
-  expect(body.layers.layers).toHaveLength(6);
+  const sync = async (cookie: string) => {
+    noteCalls.length = 0;
+    const context = createExecutionContext();
+    const response = await worker.fetch(new Request(`https://same-page.test/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/sync?cursor=999999`, {
+      headers: { cookie },
+    }), { ...env, DB: binding }, context);
+    await waitOnExecutionContext(context);
+    expect(response.status).toBe(200);
+    const body = await response.json<{ layers: { layers: Array<{ kind: string; canEdit: boolean }> } }>();
+    expect(body).toMatchObject({ state: "active", score: { id: fixture.scoreId }, annotations: { cursor: 0, objects: [], hasMore: false } });
+    return { layers: body.layers.layers, notesPerCall: noteCalls.map(statements => statements.length) };
+  };
+  const memberRead = await sync(member.cookie);
   expect(sql.filter(query => query.includes('from "session"'))).toHaveLength(1);
   expect(sql.filter(query => query.includes('from "user"'))).toHaveLength(1);
   expect(sql.some(query => query === "SELECT trashed_at FROM scores WHERE id = ? AND choir_id = ?")).toBe(false);
+  expect(memberRead.layers).toHaveLength(6);
+  expect(memberRead.layers.filter(layer => layer.kind === "personal")).toMatchObject([{ name: "我的笔记", canEdit: true }]);
+  const guestRead = await sync(guest);
+  expect(guestRead.layers).toHaveLength(5);
+  expect(guestRead.layers.every(layer => layer.kind === "shared" && !layer.canEdit)).toBe(true);
+  expect({ member: memberRead.notesPerCall, guest: guestRead.notesPerCall }).toEqual({ member: [3], guest: [2] });
 });
 
-it("reader sync resets the cursor when the visible layer set changes", async () => {
+it("reader sync preserves the cursor only for the same listed layer IDs", async () => {
   const fixture = await createFixture();
   const id = crypto.randomUUID();
   expect((await push(fixture, [operation(id, fixture.layerId, 0, "早先的笔记")])).status).toBe(200);
   const base = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/sync`;
-  const request = () => callWorker(`${base}?cursor=999999&layerIds=%5B%5D`, { headers: { cookie: fixture.adminCookie } });
-  expect(await (await request()).json()).toMatchObject({ annotations: { objects: [expect.objectContaining({ id })] } });
+  const request = (layerIds: string[] = []) => callWorker(`${base}?${new URLSearchParams({ cursor: "999999", layerIds: JSON.stringify(layerIds) })}`, { headers: { cookie: fixture.adminCookie } });
+  const initial = await (await request()).json<{ layers: { layers: Array<{ id: string }> } }>();
+  expect(initial).toMatchObject({ annotations: { objects: [expect.objectContaining({ id })] } });
+  const layerIds = initial.layers.layers.map(layer => layer.id).reverse();
+  expect(await (await request(layerIds)).json()).toMatchObject({ annotations: { cursor: 999999, objects: [], hasMore: false } });
+  const duplicateIds = [layerIds[1], ...layerIds.slice(1)];
+  expect(await (await request(duplicateIds)).json()).toMatchObject({ annotations: { objects: [expect.objectContaining({ id })] } });
   const invalid = await callWorker(`${base}?cursor=-1`, { headers: { cookie: fixture.adminCookie } });
   expect(invalid.status).toBe(400);
   await env.DB.prepare("UPDATE scores SET trashed_at = ?, trash_expires_at = ? WHERE id = ?").bind(Date.now(), Date.now() + 10000, fixture.scoreId).run();
