@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {zipSync,strToU8} from 'fflate';
 import {readMusicXmlDocument,validateMusicXmlSource} from '../dist/format.js';
-import {prepareMusicXmlDocumentForPlaybackBytes} from '../dist/musicxml-preparation.js';
+import {prepareMusicXmlDocumentForPlaybackBytes, prepareMusicXmlForPlaybackBytes} from '../dist/musicxml-preparation.js';
 import {isCompatibleMusicXmlPreparation} from '../dist/preparation-format.js';
 
 // Independently authored synthetic controls; no third-party score material.
@@ -17,6 +17,10 @@ test('flat local Opus keeps scores independently prepared and leaves input intac
  assert.deepEqual(readMusicXmlDocument(bytes).sources.map(xml=>xml.match(/<fifths>(.*?)<\/fifths>/)[1]),['0','2'],'Opus link order is retained; the alternative PDF rootfile is not a score');
  assert.notDeepEqual(prepared.scores[0].bytes,prepared.scores[1].bytes);
  assert.equal(prepared.bytes.length,0,'the compiled document does not retain another archive copy');
+});
+
+test('single-score playback requires the collection entry for a valid Opus', () => {
+  assert.throws(() => prepareMusicXmlForPlaybackBytes(archive()), { code: 'validationOpusRequiresCollection' });
 });
 
 test('Opus references cannot escape the archive, recurse, or bypass source validation and CRC',()=>{

@@ -1,4 +1,4 @@
-import { prepareMusicXmlSource, readMusicXmlDocument } from './format.ts';
+import { readMusicXmlDocument, readSingleMusicXmlSource } from './format.ts';
 import { prepareMusicXmlDirectionTiming } from './musicxml-direction-timing.ts';
 import { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from './preparation-format.ts';
 import type { PreparedMusicXml, PreparedMusicXmlDocument } from './musicxml-direction-timing.ts';
@@ -39,7 +39,8 @@ function prepareScore(xml: string): PreparedMusicXml {
 }
 
 export function prepareMusicXmlForPlaybackBytes(bytes: Uint8Array): PreparedMusicXml {
-  return prepareScore(new TextDecoder().decode(prepareMusicXmlSource(bytes)));
+  // Keep the previous UTF-8 decoder's handling of a remaining leading BOM.
+  return prepareScore(readSingleMusicXmlSource(bytes).replace(/^\uFEFF/, ''));
 }
 
 export function prepareMusicXmlDocumentForPlaybackBytes(bytes: Uint8Array): PreparedMusicXmlDocument {
