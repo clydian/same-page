@@ -17,7 +17,7 @@ import { ChevronRight } from "lucide-react";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
-import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/drive-permissions";
+import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 
@@ -51,7 +51,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     if (!overviewResponse.ok) throw new SettingsRequestError(overviewResponse.status);
     const overview = await parseDiagnosticResponse(overviewResponse, driveManagementSchema);
     if (!overview.isMember) return { next: null, layers: [], overview };
-    const response = await diagnosticFetch(`/api/choirs/${choirId}/memberships`, { signal });
+    const response = await diagnosticFetch(`/api/choirs/${choirId}/memberships?credits=1`, { signal });
     if (!response.ok) throw new SettingsRequestError(response.status);
     const next = await parseDiagnosticResponse(response, managedMembershipsSchema);
     const definitions = await diagnosticFetch(`/api/choirs/${choirId}/permission-layers`, { signal });
@@ -78,7 +78,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     discard: () => setDrafts({}),
     save: async () => {
       for (const member of dirtyMembers) {
-        if (!await mutate(`memberships/${member.id}/permissions`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
+        if (!await mutate(`memberships/${member.id}/permissions?credits=1`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
       }
       return true;
     },
@@ -112,7 +112,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     member={selected} state={state} layers={layers} busy={mutation.blocked} draft={drafts[selected.id]}
     cancel={() => setDrafts(current => { const next = { ...current }; delete next[selected.id]; return next; })}
     onDraft={draft => setDrafts(current => ({ ...current, [selected.id]: draft }))}
-    save={(operations, management) => mutate(`memberships/${selected.id}/permissions`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
+    save={(operations, management) => mutate(`memberships/${selected.id}/permissions?credits=1`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
     change={action => setConfirmation({ title: action === "restore" ? t("membershipManagementRestoreMembership") : t("membershipManagementRemoveMembers"), action: action === "restore" ? t("membershipManagementConfirmRecovery") : t("membershipManagementConfirmRemoval"), destructive: action === "remove", message: selected.displayName + " · " + t(action === "restore" ? "membershipManagementRestoreMembershipIndividualTiers" : "membershipManagementImmediatelyRevokeMemberPermissions"), onConfirm: async () => { await mutate(`memberships/${selected.id}`, { action, expectedRevision: selected.revision }); } })}
     transfer={() => {
       const former = state.memberships.find(row => row.id === state.actorId)!;

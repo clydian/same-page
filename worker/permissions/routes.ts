@@ -1,16 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { isDelegated, mayChangePermissions, permissionSetSchema } from "../../src/shared/drive-permissions";
+import { isDelegated, mayChangePermissions, permissionSetSchema } from "../../src/shared/member-permissions";
 import { AuthorizationError } from "../auth/authorization";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
-import { memberCapabilities, readPermissionMember, requireDriveOwner } from "./access";
+import { legacyPermissionJson, withCreditPermission, memberCapabilities, readPermissionMember, requireDriveOwner } from "./access";
 
 export const permissionRoutes = new Hono<AppEnvironment>();
 const updateSchema = z.object({ expectedRevision: z.number().int().nonnegative(), operations: permissionSetSchema, management: permissionSetSchema }).strict();
 
 type PermissionEditSnapshot = {
   actorId: string; actorName: string; actorRevision: number; actorPermissions: string; actorManagementScope: string;
+  actorGrant: number; targetSpend: number; targetGrant: number;
   ownerId: string; validSlots: string;
 } & (
   | { targetRevision: number; targetPermissions: string; targetManagementScope: string }
@@ -23,6 +24,8 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
   if (principal?.kind !== "user") throw new AuthorizationError();
   const db = context.env.DB;
   const snapshot = await db.prepare(`SELECT actor.id AS actorId, actor.display_name AS actorName, actor.lifecycle_revision AS actorRevision,
+    (SELECT grant_credits FROM memberships WHERE id = actor.id) AS actorGrant,
+    target.spend_credits AS targetSpend, target.grant_credits AS targetGrant,
     actor.permissions AS actorPermissions, actor.management_scope AS actorManagementScope, drive.owner_membership_id AS ownerId,
     target.lifecycle_revision AS targetRevision, target.permissions AS targetPermissions, target.management_scope AS targetManagementScope,
     (SELECT json_group_array(slot) FROM choir_shared_layer_settings WHERE choir_id = drive.id) AS validSlots
@@ -35,16 +38,24 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
   if (snapshot.targetRevision === null) return context.json({ error: "membership_not_found" }, 404);
   if (snapshot.targetRevision !== parsed.data.expectedRevision) return context.json({ error: "membership_conflict" }, 409);
   const before = {
-    operations: permissionSetSchema.parse(JSON.parse(snapshot.targetPermissions)),
-    management: permissionSetSchema.parse(JSON.parse(snapshot.targetManagementScope)),
+    operations: withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetPermissions)), snapshot.targetSpend),
+    management: withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetManagementScope)), snapshot.targetGrant),
   };
   const after = parsed.data;
+  if (context.req.query("credits") !== "1") {
+    if (after.operations.operations.includes("spendCredits") || after.management.operations.includes("spendCredits")) {
+      return context.json({ error: "invalid_permissions" }, 400);
+    }
+    after.operations = withCreditPermission(after.operations, snapshot.targetSpend);
+    after.management = withCreditPermission(after.management, snapshot.targetGrant);
+  }
   const { actorId, actorName, actorRevision, ownerId, targetRevision } = snapshot;
   const isOwner = ownerId === actorId;
   const capabilities = memberCapabilities({ isOwner, permissions: snapshot.actorPermissions, managementScope: snapshot.actorManagementScope });
+  const management = withCreditPermission(capabilities.management, snapshot.actorGrant);
   if (!isOwner && (actorId === membershipId || ownerId === membershipId || isDelegated(before.management)
-    || isDelegated(after.management) || !isDelegated(capabilities.management)
-    || !mayChangePermissions(capabilities.management, before.operations, after.operations))) throw new AuthorizationError();
+    || isDelegated(after.management) || !isDelegated(management)
+    || !mayChangePermissions(management, before.operations, after.operations))) throw new AuthorizationError();
   const slots = [...(after.operations.sharedLayers === "all" ? [] : after.operations.sharedLayers), ...(after.management.sharedLayers === "all" ? [] : after.management.sharedLayers)];
   if (slots.length) {
     const valid = new Set<string>(JSON.parse(snapshot.validSlots));
@@ -59,8 +70,9 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
   const results = await db.batch([
     db.prepare(`INSERT INTO permission_changes SELECT ?, ?, ?, display_name, ?, ?, ? FROM memberships WHERE ${condition}`)
       .bind(changeId, choirId, actorName, JSON.stringify(before), JSON.stringify({ operations: after.operations, management: after.management }), Date.now(), ...bindings),
-    db.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, lifecycle_revision = lifecycle_revision + 1
-      WHERE ${condition}`).bind(JSON.stringify(after.operations), JSON.stringify(after.management), ...bindings),
+    db.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, spend_credits = ?, grant_credits = ?, lifecycle_revision = lifecycle_revision + 1
+      WHERE ${condition}`).bind(legacyPermissionJson(after.operations), legacyPermissionJson(after.management),
+        Number(after.operations.operations.includes("spendCredits")), Number(after.management.operations.includes("spendCredits")), ...bindings),
   ]);
   return results[1].meta.changes ? context.body(null, 204) : context.json({ error: "membership_conflict" }, 409);
 });

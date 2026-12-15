@@ -48,7 +48,7 @@ import { serverTimingMiddleware } from "./performance/server-timing";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { scoreRoutes } from "./scores/routes";
 import { cleanupRateLimits } from "./security/rate-limit";
-import { cleanupTranscriptionJobs, transcriptionRoutes } from "./transcription/routes";
+import { cleanupTranscriptionJobs, sweepTranscriptions, transcriptionRoutes } from "./transcription/routes";
 
 const app = new Hono<AppEnvironment>();
 
@@ -155,6 +155,7 @@ export default {
     return connectionBoundary(request, env, context, async (routed, bindings) => app.fetch(routed, bindings, context));
   },
   scheduled(_controller, env, context) {
+    if (_controller.cron === "* * * * *") { context.waitUntil(sweepTranscriptions(env)); return; }
     context.waitUntil(cleanupTranscriptionJobs(env.DB));
     context.waitUntil(cleanupDriveVisits(env.DB));
     context.waitUntil(env.DB.batch(reconcileLiveEntitlements(env.DB, null)));

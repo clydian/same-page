@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Freier Speicher: {available} von {limit}. Papierkorb und unbestätigte PDFs belegen Speicherplatz.",
   "uploadQueueWaitingCount": "· {count} ausstehend",
   "uploadTransferRate": "· Durchschnitt {rate}/s",
+  "permissionSpendCredits": "Laufwerkguthaben nutzen",
+  "permissionSpendCreditsDescription": "Guthaben dieses Laufwerks für Transkriptionen nutzen. Uploads erfordern eigene Rechte.",
   "permissionUploadScores": "Dateien hochladen",
   "permissionModifyScores": "Dateien bearbeiten",
   "permissionTrashScores": "Dateien löschen und wiederherstellen",

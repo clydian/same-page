@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "드라이브 남은 공간: {available} / {limit}. 휴지통과 확인 대기 중인 PDF도 공간을 차지합니다.",
   "uploadQueueWaitingCount": "· {count}개 대기 중",
   "uploadTransferRate": "· 평균 {rate}/초",
+  "permissionSpendCredits": "드라이브 크레딧 사용",
+  "permissionSpendCreditsDescription": "악보 변환에 드라이브 크레딧을 사용합니다. 업로드 권한은 별도입니다.",
   "permissionUploadScores": "파일 업로드",
   "permissionModifyScores": "파일 수정",
   "permissionTrashScores": "파일 삭제 및 복원",

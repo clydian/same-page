@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Espaço livre no drive: {available} de {limit}. A lixeira e os PDFs pendentes de confirmação ocupam espaço.",
   "uploadQueueWaitingCount": "· {count} em espera",
   "uploadTransferRate": "· Média de {rate}/s",
+  "permissionSpendCredits": "Usar créditos do drive",
+  "permissionSpendCreditsDescription": "Usar créditos deste drive para transcrever. O envio de arquivos exige outra permissão.",
   "permissionUploadScores": "Enviar arquivos",
   "permissionModifyScores": "Editar arquivos",
   "permissionTrashScores": "Excluir e restaurar arquivos",

@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "雲端硬碟剩餘空間 {available} / {limit}。垃圾桶及待確認的 PDF 均佔用空間。",
   "uploadQueueWaitingCount": "· 等候 {count} 份",
   "uploadTransferRate": "· 平均 {rate}/秒",
+  "permissionSpendCredits": "使用雲端硬碟點數",
+  "permissionSpendCreditsDescription": "允許使用此雲端硬碟的點數轉譜，不授予上傳權限。",
   "permissionUploadScores": "上傳檔案",
   "permissionModifyScores": "修改檔案",
   "permissionTrashScores": "刪除與復原檔案",

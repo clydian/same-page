@@ -1,6 +1,15 @@
+import { legacyPermissions, type PermissionSet } from "../../src/shared/member-permissions";
 import { effectiveCapabilities, permissionSetSchema, type Operation } from "../../src/shared/drive-permissions";
 import { AuthorizationError } from "../auth/authorization";
 import type { Principal } from "../auth/principal";
+
+// Legacy clients reject unknown operations in their strict permission arrays.
+export function withCreditPermission(set: PermissionSet, enabled: number | boolean): PermissionSet {
+  return enabled ? { ...set, operations: [...set.operations, "spendCredits"] } : set;
+}
+export function legacyPermissionJson(set: PermissionSet) {
+  return JSON.stringify(legacyPermissions(set));
+}
 
 export interface PermissionMember {
   id: string; choirId: string; userId: string; displayName: string; status: "active" | "removed";

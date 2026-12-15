@@ -3,15 +3,16 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import type practiceMessages from "../../i18n/messages/zh-Hans/practice.json";
-import { transcriptionJobSchema, transcriptionPdfLimit, type TranscriptionJob } from "../../shared/transcription";
+import { transcriptionJobSchema, transcriptionPageLimit, transcriptionPdfLimit, type TranscriptionJob } from "../../shared/transcription";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { TaskHeader } from "../components/task-header";
 import { MusicXmlPractice } from "../playback/musicxml-practice";
 import "./transcription.css";
 
-type Score = { id: string; name: string; versionId: string };
+type Score = { id: string; name: string; versionId: string; pages: number };
+type Credits = { personal: number; drive: number; allowed: boolean };
 type ScoreList = { state: "loading" | "failed"; scores?: undefined } | { state: "ready"; scores: Score[] };
-type ErrorMessage = "inputError" | "requestError" | "unavailable" | "resultError";
+type ErrorMessage = "inputError" | "requestError" | "unavailable" | "resultError" | "failedQuote";
 
 function useTranscriptionMessages() {
   const t = useMessages("practice");
@@ -39,6 +40,12 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   const [source, setSource] = useState("library");
   const [scoreId, setScoreId] = useState("");
   const [file, setFile] = useState<File>();
+  const messages = useMessages("practice");
+  const [credits, setCredits] = useState<Credits>();
+  const [local, setLocal] = useState(false);
+  const [payer, setPayer] = useState<"personal" | "drive">("personal");
+  const [uploadPages, setUploadPages] = useState<number>();
+  const requestId = useRef<string | null>(null);
   const [job, setJob] = useState<TranscriptionJob>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorMessage>();
@@ -51,12 +58,39 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   const ready = state === "ready";
   const score = scores.scores?.find(item => item.id === scoreId);
 
+  const pages = source === "library" ? score?.pages : uploadPages;
+  const insufficient = credits && credits[payer] < (pages ?? 1);
+  useEffect(() => {
+    requestId.current = null;
+  }, [file, payer, source, scoreId]);
+
+  useEffect(() => {
+    if (source !== "upload" || !file) return;
+    let cancelled = false;
+    let task: import("../reader/pdf-document").PdfDocumentLoad | undefined;
+    async function inspect(selected: File) {
+      if (!selected.size || selected.size > transcriptionPdfLimit) throw new Error("invalid_pdf");
+      const [{ loadPdfDocument }, bytes] = await Promise.all([import("../reader/pdf-document"), selected.arrayBuffer()]);
+      if (cancelled) return;
+      task = loadPdfDocument(bytes);
+      const { document } = await task.promise;
+      if (document.numPages > transcriptionPageLimit) throw new Error("invalid_pdf");
+      if (!cancelled) setUploadPages(document.numPages);
+    }
+    void inspect(file).catch(() => { if (!cancelled) setError("inputError"); }).finally(() => task?.destroy());
+    return () => { cancelled = true; task?.destroy(); };
+  }, [source, file]);
+
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
     void fetch(base, { signal: controller.signal, cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error("unavailable");
-      const data: { scores: Score[] } = await response.json();
+      const data: { scores: Score[]; credits: Credits; local: boolean; job: TranscriptionJob | null } = await response.json();
+      if (controller.signal.aborted) return;
+      setCredits(data.credits);
+      setLocal(data.local);
+      if (data.job) setJob(transcriptionJobSchema.parse(data.job));
       if (!controller.signal.aborted) setScores({ state: "ready", scores: data.scores });
     }).catch(() => { if (!controller.signal.aborted) setScores({ state: "failed" }); });
     return () => controller.abort();
@@ -74,22 +108,24 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
           return;
         }
         if (!response.ok) throw new Error("status_failed");
-        const next = transcriptionJobSchema.parse(await response.json());
+        const data = await response.json();
+        const next = transcriptionJobSchema.parse(data);
+        if (!controller.signal.aborted && data.credits) setCredits(data.credits);
         if (!controller.signal.aborted) setJob(current => current?.id === jobId && current.state !== "cancelled" ? next : current);
       } catch {
         if (!controller.signal.aborted) setError("requestError");
       } finally {
-        if (!controller.signal.aborted) timer = setTimeout(() => void check(), ready ? 3000 : 600);
+        if (!controller.signal.aborted) timer = setTimeout(() => void check(), ready ? 5000 : local ? 600 : 3000);
       }
     };
     void check();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [jobId, jobUrl, active, ready]);
+  }, [jobId, jobUrl, active, ready, local]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const signal = lifetime.current?.signal;
-    if (!signal || busy || active || (source === "library" ? !score : !file)) return;
+    if (!signal || busy || active || !pages || insufficient || !credits || (payer === "drive" && !credits.allowed) || (source === "library" ? !score : !file)) return;
     if (source === "upload" && file && (file.size === 0 || file.size > transcriptionPdfLimit)) {
       setError("inputError");
       return;
@@ -99,14 +135,21 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     setJob(undefined);
     setPreview(false);
     try {
-      const response = await fetch(base, {
+      requestId.current ??= crypto.randomUUID();
+      const query = new URLSearchParams({ payer, pages: String(pages), requestId: requestId.current });
+      const response = await fetch(base + "?" + query, {
         method: "POST", signal,
         headers: { "Content-Type": source === "library" ? "application/json" : "application/pdf", "X-Same-Page-Owner-User-Id": userId },
         body: source === "library" ? JSON.stringify({ scoreId: score?.id, versionId: score?.versionId }) : file,
       });
       if (signal.aborted) return;
-      if (response.ok) setJob(transcriptionJobSchema.parse(await response.json()));
-      else setError([400, 413, 415].includes(response.status) ? "inputError" : response.status === 403 ? "unavailable" : "requestError");
+      if (response.ok) {
+        setJob(transcriptionJobSchema.parse(await response.json()));
+        requestId.current = null;
+      } else {
+        setError([402, 403, 409].includes(response.status) ? "failedQuote" : [400, 413, 415].includes(response.status) ? "inputError" : "requestError");
+        if (response.status === 503) requestId.current = null;
+      }
     } catch {
       if (!signal.aborted) setError("requestError");
     } finally {
@@ -121,7 +164,8 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     try {
       const response = await fetch(jobUrl, { method: "DELETE", signal });
       if (!response.ok) throw new Error("cancel_failed");
-      if (!signal.aborted) setJob({ id: job.id, state: "cancelled" });
+      const data = await response.json();
+      if (!signal.aborted) { setCredits(data.credits); setJob({ id: job.id, state: "cancelled" }); }
     } catch {
       if (!signal.aborted) setError("requestError");
     } finally {
@@ -148,13 +192,14 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     }
   }
 
-  if (scores.state !== "ready") return <p role="status">{t(scores.state === "loading" ? "loading" : "unavailable")}</p>;
+  if (scores.state !== "ready" || !credits) return <p role="status">{t(scores.state === "loading" ? "loading" : "unavailable")}</p>;
   return <>
-    <p className="transcription-local-note">{t("localFixture")}</p>
+    {local && <p className="transcription-local-note">{t("localFixture")}</p>}
     <form onSubmit={event => void submit(event)} className="transcription-form">
       <fieldset disabled={busy || active}>
+        <legend className="visually-hidden">{t("title")}</legend>
         <div className="transcription-field"><label htmlFor={`${field}-source`}>{t("source")}</label>
-        <select id={`${field}-source`} value={source} onChange={event => { setSource(event.target.value); setError(undefined); }}>
+        <select id={`${field}-source`} value={source} onChange={event => { setSource(event.target.value); setFile(undefined); setUploadPages(undefined); setError(undefined); }}>
           <option value="library">{t("library")}</option>
           <option value="upload">{t("upload")}</option>
         </select></div>
@@ -163,10 +208,25 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
           <option value="">{t(scores.scores.length ? "choosePdf" : "noPdf")}</option>
           {scores.scores.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select> : <input id={`${field}-pdf`} type="file" accept=".pdf,application/pdf" required
-          onChange={event => { setFile(event.target.files?.[0]); setError(undefined); }} />}
+          onChange={event => { setUploadPages(undefined); setFile(event.target.files?.[0]); setError(undefined); }} />}
         </div>
-        <p>{t("disclosure")}</p>
-        <div><button type="submit" className="primary-button" disabled={source === "library" ? !score : !file}>{t("start")}</button></div>
+        <fieldset className="transcription-payer">
+          <legend>{t("payer")}</legend>
+          {(["personal", "drive"] as const).map(scope => <label key={scope}>
+            <input type="radio" name="payer" value={scope} checked={payer === scope}
+              disabled={scope === "drive" && !credits.allowed}
+              onChange={() => { setPayer(scope); setError(undefined); }} />
+            <span>{t(scope)}</span><strong>{credits[scope]}</strong>
+          </label>)}
+          {!credits.allowed && <small>{t("denied")}</small>}
+        </fieldset>
+        <p>{t("rate")}</p>
+        <div role="status">
+          {pages && <strong>{messages("transcription.quote", { pages, amount: pages })}</strong>}
+          {!active && !ready && insufficient && <p>{t("insufficient")}</p>}
+        </div>
+        {!local && <p>{t("disclosure")}</p>}
+        <div><button type="submit" className="primary-button" disabled={!pages || insufficient || (payer === "drive" && !credits.allowed)}>{t("start")}</button></div>
       </fieldset>
     </form>
     {error && <p role="alert">{t(error)}</p>}

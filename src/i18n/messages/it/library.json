@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Spazio libero nel drive: {available} su {limit}. Cestino e PDF in attesa di conferma occupano spazio.",
   "uploadQueueWaitingCount": "· {count} in attesa",
   "uploadTransferRate": "· Media {rate}/s",
+  "permissionSpendCredits": "Usare i crediti dell’unità",
+  "permissionSpendCreditsDescription": "Usare i crediti dell’unità per trascrivere. Il permesso di caricare file è separato.",
   "permissionUploadScores": "Carica file",
   "permissionModifyScores": "Modifica file",
   "permissionTrashScores": "Elimina e ripristina file",

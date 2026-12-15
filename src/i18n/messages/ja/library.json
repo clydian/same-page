@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "ドライブの空き容量：{available} / {limit}。ゴミ箱と確認待ちの PDF も容量を使用します。",
   "uploadQueueWaitingCount": "· 待機中 {count} 件",
   "uploadTransferRate": "· 平均 {rate}/秒",
+  "permissionSpendCredits": "ドライブのクレジットを使用",
+  "permissionSpendCreditsDescription": "採譜にドライブのクレジットを使えます。アップロード権限は別です。",
   "permissionUploadScores": "ファイルをアップロード",
   "permissionModifyScores": "ファイルを変更",
   "permissionTrashScores": "ファイルの削除と復元",

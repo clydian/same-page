@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "云盘剩余空间 {available} / {limit}。回收站和待确认 PDF 均占空间。",
   "uploadQueueWaitingCount": "· 等待 {count} 份",
   "uploadTransferRate": "· 平均 {rate}/s",
+  "permissionSpendCredits": "使用云盘点数",
+  "permissionSpendCreditsDescription": "允许使用本云盘的点数转谱，不授予上传权限。",
   "permissionUploadScores": "上传文件",
   "permissionModifyScores": "修改文件",
   "permissionTrashScores": "删除与恢复文件",

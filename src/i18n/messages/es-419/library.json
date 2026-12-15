@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Espacio disponible en la unidad: {available} de {limit}. La papelera y los PDF pendientes de confirmación ocupan espacio.",
   "uploadQueueWaitingCount": "· {count} en espera",
   "uploadTransferRate": "· Promedio {rate}/s",
+  "permissionSpendCredits": "Usar créditos de la unidad",
+  "permissionSpendCreditsDescription": "Usar créditos de esta unidad para transcribir. El permiso para subir archivos es independiente.",
   "permissionUploadScores": "Cargar archivos",
   "permissionModifyScores": "Modificar archivos",
   "permissionTrashScores": "Eliminar y restaurar archivos",

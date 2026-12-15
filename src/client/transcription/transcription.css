@@ -49,3 +49,21 @@
 .transcription-preview .practice-notation { position: relative; inset: auto; min-block-size: 0; grid-row: 2; }
 .transcription-preview .practice-dock { position: relative; inset: auto; grid-row: 3; }
 .transcription-preview .practice-header { position: relative; inset: auto; grid-row: 1; }
+
+.transcription-form .transcription-payer { gap: .5rem; }
+.transcription-payer legend { font-weight: 600; margin-block-end: .45rem; }
+.transcription-payer label {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+  min-block-size: 2.9rem;
+  padding: .55rem .8rem;
+  border: 1px solid var(--ui-line);
+  border-radius: .7rem;
+  cursor: pointer;
+}
+.transcription-payer label:has(:checked) { border-color: currentColor; }
+.transcription-payer strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.transcription-payer input { margin: 0; inline-size: 1rem; block-size: 1rem; }
+.transcription-payer small { line-height: 1.5; }
+.transcription-form [role="status"]:empty { display: none; }

@@ -22,7 +22,7 @@ export async function startStorageFixture({ authenticated = false, invite = fals
     script, cwd, timeoutMs: 30_000, seedPreviewRelease: false,
     env: { ...process.env, ...(script === "preview" ? { SAME_PAGE_BUILD_ID: buildId } : {}),
       ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}),
-      ...(transcriptionMusicXml ? { VITE_LOCAL_TRANSCRIPTION: "true" } : {}) },
+    },
     prepare: async ({ statePath, configPath, signal }) => {
       if (connectionOrigins || authOrigin || seedFrontendReleases || transcriptionMusicXml) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -61,6 +61,12 @@ export async function startStorageFixture({ authenticated = false, invite = fals
           DB.prepare("INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'ready')").bind(versionId, choirId, scoreId, objectKey, pdf.length, hash, object.etag, pageCount),
           ...accountStatements,
         ]);
+        if (transcriptionMusicXml) {
+          await DB.batch([
+            DB.prepare("INSERT INTO credit_entries VALUES('personal', ?, 'test', 'grant', 1, 0)").bind(accounts[1].id),
+            DB.prepare("INSERT INTO credit_entries VALUES('drive', ?, 'test', 'grant', 1, 0)").bind(choirId),
+          ]);
+        }
         if (productAdmin) {
           if (accounts.length < 2) throw new Error("Product admin fixture requires authenticated accounts");
           const secondKey = `${adminDriveId}/${adminScoreId}/${adminVersionId}.pdf`;

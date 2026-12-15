@@ -3,9 +3,10 @@ import { permissionMessageKeys } from "./permission-messages";
 import { Info } from "lucide-react";
 import { Button, DialogTrigger, Heading, Popover } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
-import { operationKeys, type Operation, type PermissionSet } from "../../shared/drive-permissions";
+import { operationKeys, type Operation, type PermissionSet } from "../../shared/member-permissions";
 
 const descriptions: Record<Operation, string> = {
+  spendCredits: "permissionSpendCreditsDescription",
   uploadFiles: "permissionMatrixUploadNewPdfScore",
   modifyFiles: "permissionMatrixRenameSheetMusicReplace",
   trashFiles: "permissionMatrixMoveSheetMusicAttachments",

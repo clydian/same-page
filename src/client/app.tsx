@@ -102,8 +102,8 @@ export function AppRoutes() {
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
             <Route path="/choirs/:choirId/sight-singing" element={<RouteContent><SightSingingPage /></RouteContent>} />
             <Route path="/choirs/:choirId/rhythm" element={<RouteContent><SightSingingPage exerciseType="rhythm" /></RouteContent>} />
-            {import.meta.env.VITE_LOCAL_TRANSCRIPTION === "true" && <Route path="/choirs/:choirId/tools/transcription"
-              element={<RouteContent showHeader={false}><TranscriptionPage /></RouteContent>} />}
+            <Route path="/choirs/:choirId/tools/transcription"
+              element={<RouteContent showHeader={false}><TranscriptionPage /></RouteContent>} />
             <Route path="/choirs/:choirId/me" element={<RouteContent><LeaveDrivePage /></RouteContent>} />
             <Route path="/install" element={<RouteContent><InstallPage /></RouteContent>} />
             <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
