@@ -3,7 +3,7 @@ import type { AppEnvironment } from "../env";
 import { requireAdmin } from "../admin/access";
 import { buildId } from "../../src/shared/build";
 import { releaseContract, releaseSelectionSchema, releasePromotionSchema } from "../../src/shared/release-channels";
-import { channels, manifest, preference, releaseDB, compatibilityReady, readAdminReleaseCatalog, stableStorageBaseline, selectChannelRelease } from "./catalog";
+import { preference, releaseDB, readAdminReleaseCatalog, readStableForPromotion, stableStorageBaseline, selectChannelRelease } from "./catalog";
 export const releaseRoutes = new Hono<AppEnvironment>();
 releaseRoutes.use("*", async (c, next) => { c.header("Cache-Control", "private, no-store"); await next(); });
 releaseRoutes.get("/release-storage-baseline", async c => {
@@ -37,11 +37,11 @@ releaseRoutes.post("/admin/releases/promote", async c => {
   const d = input.data;
   const prior = await releaseDB(c.env).prepare("SELECT operator_id,expected_beta,expected_revision FROM release_promotions WHERE id=?").bind(d.id).first<{ operator_id: string; expected_beta: string; expected_revision: number }>();
   if (prior) return prior.operator_id === auth.userId && prior.expected_beta === d.expectedBeta && prior.expected_revision === d.expectedRevision ? c.body(null, 204) : c.json({ error: "release_conflict" }, 409);
-  const pointer = await channels(c.env);
-  if (!pointer || !await manifest(c.env, d.expectedBeta) || !await compatibilityReady(c.env,pointer.stable,d.expectedBeta)) return c.json({ error: "release_unavailable" }, 503);
+  const stable = await readStableForPromotion(c.env, d.expectedBeta);
+  if (stable === null) return c.json({ error: "release_unavailable" }, 503);
   try {
     await releaseDB(c.env).prepare("INSERT INTO release_promotions(id,operator_id,session_id,expected_beta,expected_revision,previous_stable,created_at) VALUES(?,?,?,?,?,?,?)")
-      .bind(d.id, auth.userId, auth.sessionId, d.expectedBeta, d.expectedRevision, pointer.stable, Date.now()).run();
+      .bind(d.id, auth.userId, auth.sessionId, d.expectedBeta, d.expectedRevision, stable, Date.now()).run();
     return c.body(null, 204);
   } catch { return c.json({ error: "release_conflict" }, 409); }
 });
