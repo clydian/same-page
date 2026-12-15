@@ -76,6 +76,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     for (const [route, content] of [
       ['/about', '.about-shell'],
       ['/privacy', '.privacy-document'],
+      ['/tools/music-glossary', '.music-glossary-results'],
+      ['/choirs/visual-choir/tools/metronome', '.metronome-player'],
       ['/choirs/visual-choir', '.library-workspace'],
     ]) {
       await page.goto(`${server.origin}${route}`);
@@ -83,11 +85,13 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       // after route content mounts, so a fallback header cannot detach mid-read.
       await page.locator(content).waitFor();
       await setInsets(page);
-      const control = page.locator(route.includes('choirs') ? '.drive-header' : '.task-header');
+      const library = content === '.library-workspace';
+      const control = page.locator(library ? '.drive-header' : '.task-header');
       await control.waitFor();
       const box = await control.boundingBox();
-      assert.ok(box.y >= 32 && box.x >= 18 && box.x + box.width <= 816, `${route}: header inside safe bounds`);
-      if (route.includes('choirs')) {
+      assert.equal(box.y, 32, `${route}: header clears the top inset exactly once`);
+      assert.ok(box.x >= 18 && box.x + box.width <= 816, `${route}: header inside safe bounds`);
+      if (library) {
         await page.locator('.file-row').nth(59).waitFor();
         await page.evaluate(() => window.scrollTo(0, 400));
         assert.ok(await page.evaluate(() => scrollY > 0), 'fixture actually scrolls');
