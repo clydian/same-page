@@ -67,11 +67,12 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await expect(renamed).toHaveCount(0);
   await expect(notices.getByRole("status")).toContainText("文件已移到回收站");
   await page.goto(`${fixture.origin}/choirs/${driveId}/settings/trash`);
-  await page.getByRole("button",{name:"彻底删除",exact:true}).click();
+  await page.getByRole("button", { name: "排练乐谱 的更多操作", exact: true }).click();
+  await page.getByRole("menuitem", { name: "彻底删除", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("所有成员的笔记");
   await page.screenshot({path:"artifacts/verification/free-trial/purge-mobile.png"});
   await page.getByRole("button",{name:"确认彻底删除",exact:true}).click();
-  await expect(page.getByText("没有已删除的乐谱。",{exact:true})).toBeVisible();
+  await expect(page.getByText("回收站为空。",{exact:true})).toBeVisible();
   assert.equal((await context.request.get(`${fixture.origin}/api/choirs/${driveId}/scores/${scoreId}/pdf`)).status(),404);
   await page.goto(`${fixture.origin}/choirs/${driveId}/settings/info`);
   const usage = page.getByRole("region", { name: "云盘用量", exact: true });

@@ -12,11 +12,12 @@ import { AttachmentError, saveAttachmentFile } from "./storage";
 
 export const attachmentRoutes = new Hono<AppEnvironment>();
 const base = "/choirs/:choirId/scores/:scoreId/attachments";
-const selection = `SELECT a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
+const attachmentColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
   a.trash_expires_at AS trashExpiresAt, a.trashed_at, a.purged_at, s.file_name AS scoreName, COALESCE(f.size_bytes, 0) AS sizeBytes,
-  f.object_key, f.content_type, f.etag
-  FROM score_attachments a JOIN scores s ON s.id = a.score_id
-  LEFT JOIN score_attachment_files f ON f.id = a.current_file_id AND f.state = 'ready' AND f.purged_at IS NULL`;
+  f.object_key, f.content_type, f.etag`;
+const readyFileJoin = `LEFT JOIN score_attachment_files f ON f.id = a.current_file_id AND f.state = 'ready' AND f.purged_at IS NULL`;
+const selection = `SELECT ${attachmentColumns}
+  FROM score_attachments a JOIN scores s ON s.id = a.score_id ${readyFileJoin}`;
 const readable = `a.purged_at IS NULL AND s.purged_at IS NULL AND s.trashed_at IS NULL AND (a.kind = 'link' OR f.id IS NOT NULL)`;
 interface AttachmentRow {
   id: string; scoreId: string; name: string; kind: "link" | "audio" | "pdf" | "markdown" | "musicxml"; url: string | null;
@@ -103,12 +104,14 @@ attachmentRoutes.get(base + "/:attachmentId/recovery", async context => {
   const scoreId = context.req.param("scoreId")!;
   const permission = { create: "uploadFiles", modify: "modifyFiles", trash: "trashFiles" } as const;
   await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, permission[operation.data]);
-  const parent = await context.env.DB.prepare("SELECT id FROM scores WHERE id = ? AND choir_id = ? AND trashed_at IS NULL AND purged_at IS NULL AND current_version_id IS NOT NULL")
-    .bind(scoreId, choirId).first();
-  if (!parent) return context.json({ error: "resource_deleted" }, 404);
-  const row = await context.env.DB.prepare(`${selection} WHERE a.id = ? AND a.choir_id = ? AND a.score_id = ?`)
-    .bind(context.req.param("attachmentId"), choirId, scoreId).first<AttachmentRow>();
-  if (!row) return context.json({ state: "absent" });
+  // A live score with no matching attachment still has a row in this snapshot.
+  const row = await context.env.DB.prepare(`SELECT ${attachmentColumns} FROM scores s
+    LEFT JOIN score_attachments a ON a.id = ? AND a.choir_id = s.choir_id AND a.score_id = s.id
+    ${readyFileJoin}
+    WHERE s.id = ? AND s.choir_id = ? AND s.trashed_at IS NULL AND s.purged_at IS NULL AND s.current_version_id IS NOT NULL`)
+    .bind(context.req.param("attachmentId"), scoreId, choirId).first<AttachmentRow | { id: null }>();
+  if (!row) return context.json({ error: "resource_deleted" }, 404);
+  if (row.id === null) return context.json({ state: "absent" });
   if (row.purged_at !== null || row.trashed_at !== null) {
     if (operation.data === "trash") return context.json({ state: "trashed" });
     return context.json({ error: "resource_deleted" }, 404);

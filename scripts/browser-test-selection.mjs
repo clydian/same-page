@@ -28,14 +28,16 @@ export function selectBrowserTests({ suite, group = "all", shard = "1/1", entrie
   return files;
 }
 
-// Rounded CI file costs (seconds) keep the core shards within six minutes.
+// Rounded CI wall times per file (seconds), including fixture setup.
 // Connections and preview notes reflect runs 47796425028 and 47796649628.
-// Solfège and sight-singing continuity reflect run 48340752107.
+// Sight-singing continuity reflects run 48340752107.
+// Core costs recalibrated from 49225730493, 49225909662, 49225929191 and 49226285370.
 const smokeCosts = {
   "access-smoke": 25,
   "admin-workbench": 35,
   "annotations-smoke": 20,
-  "attachment-revision-cors": 65,
+  "app-settings": 10,
+  "attachment-revision-cors": 75,
   "attachments-smoke": 40,
   "connections": 100,
   "connection-sampling": 50,
@@ -43,35 +45,44 @@ const smokeCosts = {
   "file-touch-links": 40,
   "free-trial-smoke": 15,
   "install-onboarding-smoke": 20,
-  "invite-entry-smoke": 45,
+  "invite-entry-smoke": 25,
   "invite-connection-failover": 90,
   "loading-stability": 25,
+  "music-glossary": 10,
+  "musicxml-audio-clock": 15,
   "musicxml-audio-startup": 40,
-  "musicxml-audio-session": 45,
+  "musicxml-audio-session": 25,
   "musicxml-cursor-overflow": 25,
   "musicxml-native-selection": 30,
   "musicxml-offline": 25,
   "musicxml-playback": 75,
-  "musicxml-solfege": 55,
+  "musicxml-solfege": 75,
   "musicxml-startup": 65,
   "offline-entry-smoke": 55,
   "opus-playback": 50,
   "outbox-browser": 5,
   "pdf-codecs-smoke": 45,
   "pdf-replacement-trash": 30,
+  "pitch-monitor-spectrogram": 15,
   "playback-load-failure": 80,
   "playback-scrub": 35,
   "playback-ux": 35,
   "practice-compare": 60,
   "practice-loop": 35,
-  "practice-panel-safe-area": 35,
+  "practice-panel-safe-area": 25,
   "practice-reader-layout": 35,
   "practice-rhythm": 50,
   "practice-score-entry": 30,
   "practice-unified-controls": 30,
   "preview-notes-smoke": 50,
-  "resilient-update": 130,
+  "reader-first-page": 10,
+  "resilient-update": 100,
+  "rhythm-practice-controls": 10,
+  "rhythm-practice-review": 45,
   "sight-singing-continuity": 55,
+  "sight-singing-part-lines": 15,
+  "sight-singing-solfege": 10,
+  "standalone-metronome": 15,
   "storage-smoke": 15
 };
 

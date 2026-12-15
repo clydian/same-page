@@ -61,11 +61,29 @@ export function resultEdition(kind: PracticeQuestionType, choirId: string, quest
   };
 }
 
-export async function hasResultEdition(db: D1Database, membershipId: string, edition: EditionGuard) {
-  const row = await db.prepare(`SELECT ${activeResultActor} AS active, ${edition.sql} AS available`)
-    .bind(membershipId, ...edition.bindings).first<{ active: number; available: number }>();
+type EditionAccess = { active: number; available: number };
+
+function resultEditionAccess(db: D1Database, membershipId: string, edition: EditionGuard) {
+  return db.prepare(`SELECT ${activeResultActor} AS active, ${edition.sql} AS available`)
+    .bind(membershipId, ...edition.bindings);
+}
+
+function editionAvailable(row: EditionAccess | null | undefined) {
   if (!row?.active) throw new AuthorizationError();
   return row.available === 1;
+}
+
+async function hasResultEdition(db: D1Database, membershipId: string, edition: EditionGuard) {
+  return editionAvailable(await resultEditionAccess(db, membershipId, edition).first<EditionAccess>());
+}
+
+export async function readResultListing(
+  db: D1Database, membershipId: string, edition: EditionGuard,
+  ...statements: [D1PreparedStatement, ...D1PreparedStatement[]]
+) {
+  // Question deletion and membership changes must be read in the same snapshot as scores.
+  const [access, ...listing] = await db.batch([resultEditionAccess(db, membershipId, edition), ...statements]);
+  return editionAvailable(access.results[0] as EditionAccess | undefined) ? listing : null;
 }
 
 export function readResultReceipt(kind: PracticeQuestionType) {

@@ -1,6 +1,6 @@
 import { isPartTimbre, type PartTimbre, type DefaultPartTimbre } from './part-timbre.ts';
 export type { PartTimbre } from './part-timbre.ts';
-import { assignPlaybackChannels, loadPreparedMusicXml, PlaybackChannelError } from './engine.ts';
+import { assignPlaybackChannels, loadMusicXmlPlaybackScore, PlaybackChannelError, type MusicXmlPlaybackScore } from './engine.ts';
 import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi } from './document-playback.ts';
 import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
@@ -9,9 +9,9 @@ import * as alphaTab from '@coderline/alphatab';
 import { applyMusicXmlTimbres, isMusicXmlInstrument } from './timbre-profile.ts';
 import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
 import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPointerDrag } from './score-follow.ts';
-import { playbackTempo } from './practice-tempo.ts';
-import { readMusicXmlTempoMeasures, type MusicXmlTempoMeasure } from './musicxml-metronome.ts';
-import { playbackMeasureLabel, playbackMeasureVisits } from './playback-measures.ts';
+import { playbackMeasureVisits } from './playback-measures.ts';
+import { createPlaybackMeasureIndex, type PlayerMeasure } from './playback-measure-index.ts';
+export type { PlayerMeasure } from './playback-measure-index.ts';
 import { MusicXmlError, type MusicXmlErrorCode } from './format.ts';
 import type { PreparedMusicXml, PreparedMusicXmlDocument } from './musicxml-direction-timing.ts';
 import { isCompatibleMusicXmlPreparation } from './preparation-format.ts';
@@ -21,7 +21,6 @@ export { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from '.
 export interface PlayerPart { id: number; name: string; unnamed?: number; volume: number; baseVolume?: number; muted: boolean; solo: boolean; timbre?: PartTimbre; defaultTimbre?: DefaultPartTimbre | null; canChangeTimbre?: boolean }
 export type SolfegePart = number | 'exclude-instruments' | null;
 export type SolfegeCoverage = 'complete' | 'focused';
-export interface PlayerMeasure { index: number; label: string; number?: string; visit?: number; startTick: number; endTick: number }
 type PlayerMessageCode =
   | MusicXmlErrorCode
   | PlaybackChannelError["code"]
@@ -128,8 +127,6 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   let countInActive = false;
   let countInRequest = 0;
   let heldCursor: typeof api.customCursorHandler;
-  let tempoMeasures: MusicXmlTempoMeasure[] = [];
-  const tempoAt = (tick: number) => api.isCollection ? api.tempoAt(tick) : playbackTempo(api.tickCache?.masterBars ?? [], tick, tempoMeasures);
   const sourceIndex = (bar: alphaTab.model.MasterBar) => api.isCollection ? api.sourceIndex(bar) : bar.index;
   const stopCountIn = () => {
     countInActive = false; api.countInVolume = 0;
@@ -426,15 +423,16 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     renderDegrees();
   };
   api.scoreLoaded.on(showScore);
+  let measureIndex: ReturnType<typeof createPlaybackMeasureIndex> | undefined;
   const ready = () => {
     if (disposed || state.status === 'error' || state.status === 'ready' || !api.isReadyForPlayback || !api.score) return;
     const bars = api.tickCache?.masterBars ?? [];
     const visits = api.isCollection ? api.playbackVisits
       : playbackMeasureVisits(bars.map(item => String(measureLabels[item.masterBar.index] ?? item.masterBar.index + 1)));
-    const measures = bars.map((item, index) => ({
-      index, ...visits[index], label: playbackMeasureLabel(visits[index]), startTick: item.start, endTick: item.end,
-    }));
-    clearTimeout(deadline); applyMix(state.parts); update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures, tempo: tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
+    const index = createPlaybackMeasureIndex(bars, visits, sourceIndex);
+    clearTimeout(deadline); applyMix(state.parts);
+    measureIndex = index;
+    update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures: index.measures, tempo: api.tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
   };
   element.addEventListener('alphaTab.midiFileLoaded', ready);
   api.playerReady.on(ready);
@@ -476,9 +474,10 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       if (event.isSeek && Math.abs(event.currentTick - seekReplyTick) > 1) return;
       seekReplyTick = null;
     }
-    const index = state.measures.findLastIndex(item => item.startTick <= event.currentTick);
-    const tempo = tempoAt(event.currentTick);
-    if (index < 0) return;
+    const measure = measureIndex?.atTick(event.currentTick);
+    if (!measure) return;
+    const { index } = measure;
+    const tempo = api.tempoAt(event.currentTick);
     if (index !== state.measure || tempo.bpm !== state.tempo?.bpm || tempo.unit !== state.tempo?.unit) update({ measure: index, tempo });
     if (state.following && viewport && !preview && !layingOut) {
       const master = api.tickCache?.masterBars[index]?.masterBar;
@@ -531,7 +530,6 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     try {
       loadingStage('source-prepared');
       const inputs: PreparedMusicXml[] = 'kind' in document && document.kind === 'opus' ? document.scores : [document as PreparedMusicXml];
-      tempoMeasures = inputs[0].tempoMeasures ?? readMusicXmlTempoMeasures(inputs[0].bytes);
       measureLabels = inputs.flatMap((prepared, piece) => {
         if (prepared.measureLabels !== undefined) return prepared.measureLabels.map(label => inputs.length > 1 ? `${piece + 1}-${label}` : label);
         const xml = new DOMParser().parseFromString(new TextDecoder().decode(prepared.bytes), 'application/xml');
@@ -539,9 +537,10 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         return Array.from(part?.children ?? []).filter(node => node.localName === 'measure').map((node, index) => inputs.length > 1 ? `${piece + 1}-${node.getAttribute('number')?.trim() || index + 1}` : node.getAttribute('number')?.trim() || String(index + 1));
       });
       customMeasureLabels = measureLabels.some((label, index) => label !== String(index + 1));
-      const scores: alphaTab.model.Score[] = [];
+      const scores: MusicXmlPlaybackScore[] = [];
       for (const prepared of inputs) {
-        const score = loadPreparedMusicXml(prepared, api.settings);
+        const imported = loadMusicXmlPlaybackScore(prepared, api.settings);
+        const { score } = imported;
         // Reflow follows the viewport rather than print-system/page breaks from the source.
         for (const track of score.tracks) track.lineBreaks?.clear();
         // alphaTab 1.8 prints ordinal numbers only. For custom source numbering,
@@ -551,13 +550,13 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         const partTimbres = musicXmlPartTimbres(prepared);
         for (const track of score.tracks) if (isMusicXmlInstrument(track, partTimbres[track.index])) instruments.add(track);
         applyMusicXmlTimbres(score.tracks, partTimbres);
-        scores.push(score);
+        scores.push(imported);
         if (inputs.length > 1) await new Promise<void>(resolve => setTimeout(resolve, 0));
         if (disposed) return;
       }
-      showScore(scores[0]);
+      showScore(scores[0].score);
       modelReady = true; reportPreparation();
-      loadingStage('model-ready'); api.renderScores(scores, inputs);
+      loadingStage('model-ready'); api.renderScores(scores);
     } catch (error) { const code = error instanceof PlaybackChannelError || error instanceof MusicXmlError ? error.code : undefined;
       fail(error instanceof Error ? error.message : '无法播放此乐谱。', code ?? 'scorePlaybackFailure'); }
   };
@@ -634,15 +633,16 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const first = state.measures[state.loop?.start ?? 0], last = state.measures[state.loop?.end ?? state.measures.length - 1];
     if (!first || !last) return;
     const tick = requested < first.startTick ? first.startTick : requested >= last.endTick ? last.startTick : requested;
-    const index = state.measures.findLastIndex(item => item.startTick <= tick);
+    const measure = measureIndex?.atTick(tick);
+    if (!measure) return;
+    const { index, startTick } = measure;
     const resume = manual && (pendingSeek?.resume ?? (previewPlaying || (state.playing || playRequested) && !pauseRequested || countInActive));
     const pauseFirst = manual && (awaitingPause || state.playing || playRequested || countInActive);
     if (manual) {
       stopCountIn();
       pendingCountIn = Boolean(state.countIn);
     }
-    const startTick = state.measures[index].startTick;
-    update({ measure: index, tempo: tempoAt(startTick) });
+    update({ measure: index, tempo: api.tempoAt(startTick) });
     if (pauseFirst) {
       pendingSeek = { tick: startTick, resume };
       if (!awaitingPause) { awaitingPause = true; api.pause(); }
@@ -675,11 +675,8 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       const beat = api.boundsLookup?.getBeatAtPos(x, y);
       if (beat && api.tickCache) {
         const master = beat.voice?.bar.masterBar;
-        const source = master ? sourceIndex(master) : undefined;
-        const occurrences = api.tickCache.masterBars.map((bar, index) => ({ bar, index })).filter(item => sourceIndex(item.bar.masterBar) === source);
-        const inside = occurrences.filter(item => !state.loop || item.index >= state.loop.start && item.index <= state.loop.end);
-        const nearest = (inside.length ? inside : occurrences).sort((a, b) => Math.abs(a.index - state.measure) - Math.abs(b.index - state.measure))[0];
-        seekTick(nearest ? nearest.bar.start : api.tickCache.getBeatStart(beat));
+        const visit = master && measureIndex?.nearestVisit(sourceIndex(master), state.measure, state.loop);
+        seekTick(visit?.startTick ?? api.tickCache.getBeatStart(beat));
         if (!state.following) setFollow(true);
       }
     },

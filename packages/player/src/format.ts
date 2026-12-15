@@ -268,10 +268,13 @@ export function readMusicXmlDocument(bytes: Uint8Array): MusicXmlDocumentSource 
 export function validateMusicXmlSource(bytes: Uint8Array): void {
   readMusicXmlDocument(bytes);
 }
-export function prepareMusicXmlSource(bytes: Uint8Array): Uint8Array {
+
+export function readSingleMusicXmlSource(bytes: Uint8Array): string {
   const document = readMusicXmlDocument(bytes);
   if (document.opus) fail('validationOpusRequiresCollection');
-  const result = new TextEncoder().encode(document.sources[0]);
-  if (result.length > MAX_MUSICXML_BYTES) fail('validationDecodedSize');
-  return result;
+  return document.sources[0];
+}
+
+export function prepareMusicXmlSource(bytes: Uint8Array): Uint8Array {
+  return new TextEncoder().encode(readSingleMusicXmlSource(bytes));
 }

@@ -7,7 +7,7 @@ import {
 } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
 import {
-  activeResultActor, hasResultEdition, publishPracticeResult, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
+  activeResultActor, publishPracticeResult, readOrdinaryPracticeMember, readResultListing, readResultMember, readResultReceipt,
   resultBadges, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
@@ -65,7 +65,6 @@ sightSingingResultRoutes.get(path, async context => {
   const speed = z.coerce.number().pipe(sightSingingSpeedSchema).optional().safeParse(context.req.query('speed'));
   if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
   const requested = version.data ?? null;
-  if (!await hasResultEdition(db, member.id, resultEdition('sight-singing', choirId, id.data, requested))) return context.json({ error: 'question_version_not_found' }, 404);
   const scores = db.prepare(`WITH ranked AS (
     SELECT result.*,
       ROW_NUMBER() OVER (PARTITION BY membership_id ORDER BY result.score_hundredths DESC, achieved_order) AS position
@@ -88,7 +87,9 @@ sightSingingResultRoutes.get(path, async context => {
     ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
     WHERE result.choir_id = ? AND result.question_id = ? AND ${activeResultActor} ORDER BY voice`)
     .bind(choirId, id.data, member.id);
-  const [listing, metadata] = await db.batch([scores, facets]);
+  const snapshot = await readResultListing(db, member.id, resultEdition('sight-singing', choirId, id.data, requested), scores, facets);
+  if (!snapshot) return context.json({ error: 'question_version_not_found' }, 404);
+  const [listing, metadata] = snapshot;
   const results = (listing.results as ResultRow[]).map(({ own, perfect, writtenOctave, badge, ...row }) =>
     ({ ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, context.req.query('badges') === '1' ? badge : undefined) }));
   return context.json({ results, voices: (metadata.results as { voice: string }[]).map(row => row.voice),

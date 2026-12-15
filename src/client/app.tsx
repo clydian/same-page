@@ -4,6 +4,7 @@ import { DriveVisitReporter } from "./drives/drive-visit-reporter";
 import { AppearanceProvider } from "./appearance/appearance";
 import { PlaybackGate } from "./playback/playback-gate";
 import { ConnectionControl, ConnectionHelpProvider } from "./connection/connection-control";
+import { reloadAfterJoin } from "./connection/connection";
 import { InstallProvider } from "./install/install-provider";
 import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
@@ -13,6 +14,7 @@ import { lazy, useLayoutEffect, useState } from "react";
 import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useParams } from "react-router-dom";
 import { useMessages } from "../i18n";
 import { appLaunchPath } from "./pwa-navigation";
+import { isPublicJoinPage } from "../shared/app-shell-permissions";
 
 import { AppFooter } from "./components/app-footer";
 import { ReloadPrompt } from "./components/reload-prompt";
@@ -33,6 +35,7 @@ const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
 const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
+const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
 const MetronomePage = lazy(() => import("./metronome/metronome-page"));
 const TranscriptionPage = lazy(() => import("./transcription/transcription-page"));
 const WorkspacePage = lazy(() => import("./routes/workspace-page"));
@@ -132,6 +135,8 @@ export function AppRoutes() {
             element={<RouteContent><PitchMonitorPage /></RouteContent>} />)}
           {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/metronome`} path={`${scope}/tools/metronome`}
             element={<RouteContent><MetronomePage /></RouteContent>} />)}
+          {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/music-glossary`} path={`${scope}/tools/music-glossary`}
+            element={<RouteContent><MusicGlossaryPage /></RouteContent>} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
             element={<RouteContent><ReaderPage /></RouteContent>}
@@ -182,6 +187,16 @@ export function App() {
 }
 
 function AppContent() {
+  // Permissions-Policy belongs to the document. After a join or cancellation,
+  // load the destination with its own policy before rendering it.
+  const location = useLocation();
+  const [joinDocument] = useState(() => isPublicJoinPage(location));
+  const leavingJoin = joinDocument && !isPublicJoinPage(location);
+  useLayoutEffect(() => {
+    if (leavingJoin) reloadAfterJoin();
+  }, [leavingJoin]);
+  if (leavingJoin) return null;
+
   return <>
     <LocalIdentityObserver />
     <AppRoutes />

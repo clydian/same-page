@@ -48,6 +48,7 @@ export const sandboxUpgradeSchema = z.object({
 
 export const driveBillingSchema = z.object({
   plan: z.enum(drivePaidPlanIds).optional(),
+  checkoutPending: z.literal(true).optional(),
   status: z.enum(["available", "ready", "confirming", "processing", "active", "canceling", "past_due", "paused", "unpaid"]),
   expiresAt: z.number().optional(),
   scheduledPlusAt: z.number().optional(),

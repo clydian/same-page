@@ -355,8 +355,15 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await expect(cold.getByText(/V2 · 可离线/)).toBeVisible({ timeout: 15_000 });
 
   await cold.goto(`${drive}/storage`);
-  await cold.getByRole("button", { name: `移除 ${replacement} 的离线副本`, exact: true }).click();
-  await cold.getByRole("button", { name: "确认清理", exact: true }).click();
+  await expect(cold.getByText(replacement, { exact: true })).toBeVisible();
+  const select = cold.getByRole("button", { name: "选择", exact: true });
+  if (await select.isVisible()) {
+    await select.click();
+    await cold.getByRole("checkbox", { name: replacement, exact: true }).check();
+  }
+  await cold.getByRole("button", { name: "移除离线副本", exact: true }).click();
+  await expect(cold.getByRole("dialog")).toContainText(replacement);
+  await cold.getByRole("dialog").getByRole("button", { name: "确认清理", exact: true }).click();
   await expect(cold.getByText(replacement, { exact: true })).toHaveCount(0);
 
   await context.setOffline(true);

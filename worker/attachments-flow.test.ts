@@ -255,6 +255,12 @@ it("distinguishes absent, pending, saved and trashed results without hiding auth
   const recovery = (operation = "create", headers = {}) => call(`${base()}/${id}/recovery?operation=${operation}`, { headers });
   expect(await (await recovery()).json()).toEqual({ state: "absent" });
   expect((await recovery("create", { cookie: "" })).status).toBe(403);
+  const linkId = crypto.randomUUID();
+  const link = await call(`${base()}/links`, { method: "POST", ...json({ id: linkId, url: "https://example.org/reference" }) });
+  expect(link.status).toBe(201);
+  expect(await (await call(`${base()}/${linkId}/recovery?operation=create`)).json()).toMatchObject({
+    state: "available", attachment: { id: linkId, kind: "link" },
+  });
   const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
   vi.spyOn(env.SCORES_BUCKET, "put").mockImplementationOnce(async (...args) => {
     expect(await (await recovery()).json()).toEqual({ state: "pending" });
@@ -266,7 +272,9 @@ it("distinguishes absent, pending, saved and trashed results without hiding auth
   expect((await recovery()).status).toBe(404);
   expect(await (await recovery("trash")).json()).toEqual({ state: "trashed" });
   await call(`/api/choirs/${choirId}/scores/${scoreId}`, { method: "DELETE" });
-  expect((await recovery("trash")).status).toBe(404);
+  const trashedScore = await recovery("trash");
+  expect(trashedScore.status).toBe(404);
+  expect(await trashedScore.json()).toEqual({ error: "resource_deleted" });
 });
 
 it("does not acknowledge a newer cleanup request after a late upload finishes", async () => {

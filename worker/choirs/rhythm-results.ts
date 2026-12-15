@@ -5,7 +5,7 @@ import { rhythmVoiceIdSchema, type PublishedRhythmResult, type RhythmBadge, type
 import { sightSingingSpeedSchema } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
 import {
-  activeResultActor, hasResultEdition, publishPracticeResult, readOrdinaryPracticeMember, readResultMember, readResultReceipt,
+  activeResultActor, publishPracticeResult, readOrdinaryPracticeMember, readResultListing, readResultMember, readResultReceipt,
   resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
 } from './practice-result-storage';
 
@@ -69,8 +69,7 @@ rhythmResultRoutes.get(path, async context => {
   if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
   // Old clients expect exclusively 1× rows when the parameter is absent.
   const rate = speed.data === 'all' ? null : speed.data ?? 1;
-  if (!await hasResultEdition(db, member.id, resultEdition('rhythm', choirId, questionId, version.data))) return context.json({ error: 'question_version_not_found' }, 404);
-  const listing = await db.prepare(`WITH bests AS (
+  const scores = db.prepare(`WITH bests AS (
     SELECT result.*, ROW_NUMBER() OVER (
       PARTITION BY result.membership_id ORDER BY result.score_hundredths DESC, result.achieved_order
     ) AS best
@@ -84,9 +83,12 @@ rhythmResultRoutes.get(path, async context => {
     FROM bests result JOIN membership_capabilities singer ON singer.choir_id = result.choir_id AND singer.id = result.membership_id
     WHERE result.best = 1 AND ${activeResultActor}
     ORDER BY result.score_hundredths DESC, result.achieved_order`)
-    .bind(choirId, questionId, version.data, voice.data, rate, rate, member.id, member.id).all<ResultRow>();
+    .bind(choirId, questionId, version.data, voice.data, rate, rate, member.id, member.id);
+  const snapshot = await readResultListing(db, member.id, resultEdition('rhythm', choirId, questionId, version.data), scores);
+  if (!snapshot) return context.json({ error: 'question_version_not_found' }, 404);
+  const [listing] = snapshot;
   const includeBadges = context.req.query('badges') === '1';
-  return context.json({ results: listing.results.map(({ own, rhythmBadge, ...row }) =>
+  return context.json({ results: (listing.results as ResultRow[]).map(({ own, rhythmBadge, ...row }) =>
     ({ ...row, own: own === 1, ...(includeBadges && rhythmBadge && { rhythmBadge }) })), voices: [], speed: speed.data });
 });
 

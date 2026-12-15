@@ -102,6 +102,8 @@
     "count": "{amount, number}"
   },
   "billingLive": {
+    "rateLimited": "结账请求过多，请等待 {seconds, number} 秒后再选择方案。",
+    "checkoutPending": "订单状态尚未确认，请勿重复付款。请稍后刷新，若仍未确认，可提交问题反馈。",
     "resume": "继续查看订单",
     "wechatDesktop": "使用中国大陆账单地址时，可在电脑结账查看微信扫码是否可用。",
     "oneTimeTerm": "一次付费使用一年。到期可手动再买，不会自动扣款。",

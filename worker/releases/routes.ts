@@ -3,7 +3,7 @@ import type { AppEnvironment } from "../env";
 import { requireAdmin } from "../admin/access";
 import { buildId } from "../../src/shared/build";
 import { releaseContract, releaseSelectionSchema, releasePromotionSchema } from "../../src/shared/release-channels";
-import { channels, manifest, preference, releaseDB, compatibilityReady, releaseVersion, extendedVerification, stableStorageBaseline, selectChannelRelease } from "./catalog";
+import { preference, releaseDB, readAdminReleaseCatalog, readStableForPromotion, stableStorageBaseline, selectChannelRelease } from "./catalog";
 export const releaseRoutes = new Hono<AppEnvironment>();
 releaseRoutes.use("*", async (c, next) => { c.header("Cache-Control", "private, no-store"); await next(); });
 releaseRoutes.get("/release-storage-baseline", async c => {
@@ -28,16 +28,7 @@ releaseRoutes.post("/client-release", async c => {
 });
 releaseRoutes.get("/admin/releases", async c => {
   await requireAdmin(c);
-  const pointer = await channels(c.env);
-  const events = (await releaseDB(c.env).prepare("SELECT id,operator_id AS operatorId,previous_stable AS previousStable,expected_beta AS target,created_at AS createdAt FROM release_promotions ORDER BY created_at DESC,id DESC LIMIT 30").all<{ id: string; operatorId: string; previousStable: string; target: string; createdAt: number }>()).results;
-  const ids = [...new Set([...(pointer ? [pointer.stable, pointer.beta] : []), ...events.flatMap(event => [event.previousStable, event.target])])];
-  const rows = ids.length ? (await releaseDB(c.env).prepare(`SELECT build_id AS buildId,published_at AS publishedAt FROM frontend_releases WHERE build_id IN (${ids.map(() => "?").join(",")}) AND ready=1`).bind(...ids).all<{ buildId: string; publishedAt: number }>()).results : [];
-  const releases = await Promise.all(rows.map(async release => ({ ...release, version: await releaseVersion(c.env, release.buildId) })));
-  const [verification, storageCompatible] = pointer ? await Promise.all([
-    extendedVerification(c.env, pointer.beta),
-    compatibilityReady(c.env, pointer.stable, pointer.beta).catch(() => false),
-  ]) : [null, false];
-  return c.json({ ...pointer, releases, events, verification, storageCompatible });
+  return c.json(await readAdminReleaseCatalog(c.env));
 });
 releaseRoutes.post("/admin/releases/promote", async c => {
   const auth = await requireAdmin(c);
@@ -46,11 +37,11 @@ releaseRoutes.post("/admin/releases/promote", async c => {
   const d = input.data;
   const prior = await releaseDB(c.env).prepare("SELECT operator_id,expected_beta,expected_revision FROM release_promotions WHERE id=?").bind(d.id).first<{ operator_id: string; expected_beta: string; expected_revision: number }>();
   if (prior) return prior.operator_id === auth.userId && prior.expected_beta === d.expectedBeta && prior.expected_revision === d.expectedRevision ? c.body(null, 204) : c.json({ error: "release_conflict" }, 409);
-  const pointer = await channels(c.env);
-  if (!pointer || !await manifest(c.env, d.expectedBeta) || !await compatibilityReady(c.env,pointer.stable,d.expectedBeta)) return c.json({ error: "release_unavailable" }, 503);
+  const stable = await readStableForPromotion(c.env, d.expectedBeta);
+  if (stable === null) return c.json({ error: "release_unavailable" }, 503);
   try {
     await releaseDB(c.env).prepare("INSERT INTO release_promotions(id,operator_id,session_id,expected_beta,expected_revision,previous_stable,created_at) VALUES(?,?,?,?,?,?,?)")
-      .bind(d.id, auth.userId, auth.sessionId, d.expectedBeta, d.expectedRevision, pointer.stable, Date.now()).run();
+      .bind(d.id, auth.userId, auth.sessionId, d.expectedBeta, d.expectedRevision, stable, Date.now()).run();
     return c.body(null, 204);
   } catch { return c.json({ error: "release_conflict" }, 409); }
 });

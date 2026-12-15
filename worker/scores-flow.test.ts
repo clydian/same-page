@@ -1,4 +1,5 @@
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/shared/drive-permissions";
+import { PDF_UPLOAD_RECOVERY_MS } from "../src/shared/pdf-uploads";
 import { scoreVersionHistorySchema } from "../src/shared/scores";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
@@ -89,13 +90,18 @@ describe("PDF file library and delivery", () => {
     const { version } = candidate;
     expect(await staged.json()).toEqual(candidate);
     expect(await (await stage()).json()).toEqual(candidate);
-    const publish = (keepGeneratedXml = true) => callWorker(`${versions}/${version.id}/publish`, {
+    const publish = ({ id = replacementId, keepGeneratedXml = true } = {}) => callWorker(`${versions}/${version.id}/publish`, {
       method: "POST", headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ expectedRevision: 1, uploadId: replacementId, keepGeneratedXml }),
+      body: JSON.stringify({ expectedRevision: 1, uploadId: id, keepGeneratedXml }),
     });
-    expect((await publish()).status).toBe(204);
-    expect((await publish()).status).toBe(204);
-    expect((await publish(false)).status).toBe(409);
+    expect((await publish({ id: uploadId })).status).toBe(409);
+    const shiftReceiptTime = (offset: number) => env.DB.prepare("UPDATE pdf_upload_operations SET created_at = created_at + ? WHERE id = ?")
+      .bind(offset, replacementId).run();
+    await shiftReceiptTime(-PDF_UPLOAD_RECOVERY_MS);
+    expect((await publish()).status).toBe(409);
+    await shiftReceiptTime(PDF_UPLOAD_RECOVERY_MS);
+    expect((await Promise.all([publish(), publish()])).map(response => response.status)).toEqual([204, 204]);
+    expect((await publish({ keepGeneratedXml: false })).status).toBe(409);
     expect(await (await callWorker(replacementReceipt, { headers })).json()).toEqual({ version, published: true });
     expect((await callWorker(versions, uploadRequest(replacement, adminCookie, "旧窗口.pdf", 1, crypto.randomUUID()))).status).toBe(409);
     expect(await (await callWorker(versions, { headers })).json()).toMatchObject({ revision: 2, currentVersionId: version.id });
@@ -145,6 +151,33 @@ describe("PDF file library and delivery", () => {
     expect(await env.SCORES_BUCKET.head(pdfKey)).not.toBeNull();
     expect(await env.DB.prepare("SELECT COUNT(*) AS count FROM score_object_deletions").first()).toEqual({ count: 0 });
     expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}/pdf`, { headers: { cookie: adminCookie } })).status).toBe(200);
+  });
+
+  it("rejects stale and unversioned material edits after a versioned save in the same millisecond", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
+    const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
+    const path = `/api/choirs/${choirId}/materials`;
+    const id = crypto.randomUUID();
+    const edit = (text: string, expectedUpdatedAt?: number | null) => callWorker(`${path}/${id}`, {
+      method: "PATCH", headers, body: JSON.stringify({ name: "排练", text, expectedUpdatedAt }),
+    });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      expect((await callWorker(path, { method: "POST", headers,
+        body: JSON.stringify({ id, parentId: null, kind: "text", name: "排练", text: "待定" }),
+      })).status).toBe(201);
+      expect((await edit("无效版本", null)).status).toBe(400);
+      expect((await edit("14 点")).status).toBe(204);
+      expect((await edit("过期", now)).status).toBe(409);
+      expect((await edit("16 点", now + 1)).status).toBe(204);
+      expect((await edit("14 点带谱架", now + 1)).status).toBe(409);
+      expect((await edit("旧客户端重试")).status).toBe(409);
+      expect(await (await callWorker(path, { headers })).json()).toMatchObject({
+        items: [{ id, text: "16 点", updatedAt: now + 2 }],
+      });
+    } finally { clock.mockRestore(); }
   });
 
   it("preserves a referenced drive material while draining queued object cleanup", async () => {

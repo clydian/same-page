@@ -23,7 +23,14 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  await page.getByLabel('选择附件文件').setInputFiles({name:'Original-opus.mxl',mimeType:'application/vnd.recordare.musicxml',buffer:bytes});await page.getByRole('button',{name:'上传',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.getByRole('button',{name:'本地链路测试：1 个附件',exact:true}).click();await page.getByRole('button',{name:'Original-opus.mxl',exact:true}).click();
  const bar=page.getByTestId('musicxml-player'),timeline=bar.getByRole('slider',{name:'播放进度',exact:true});
+ const expectSourceTempo = async bpm => {
+  await bar.getByRole('button',{name:'调节速度',exact:true}).click();
+  const speed=page.getByRole('dialog',{name:'调节速度',exact:true});
+  await expect(speed).toContainText(`当前位置原速 ♩ = ${bpm}`);
+  await speed.getByRole('button',{name:'关闭速度调节',exact:true}).click();
+ };
  await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
+ await expectSourceTempo(180);
  await expect(timeline).toHaveAttribute('max','5');
  await expect(page.locator('.practice-measure-label')).toHaveText(['1-1','1-2','2-1','2-2']);
  const pieces=page.locator('.practice-score-piece');await expect(pieces).toHaveCount(2);
@@ -35,6 +42,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  await expect(page.locator('.practice-timeline-preview')).toContainText('第 2-1 小节');
  if(engine==='chromium') await page.screenshot({path:output+'/drag-second-score.png'});
  await page.mouse.up();await expect(timeline).toHaveValue('2');
+ await expectSourceTempo(240);
  await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByRole('button',{name:'声部混音',exact:true}).click();
  await expect(page.getByRole('button',{name:'静音 Piano',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'进阶设置',exact:true}).click();

@@ -8,39 +8,58 @@ import { memberCapabilities, readPermissionMember, requireDriveOwner } from "./a
 
 export const permissionRoutes = new Hono<AppEnvironment>();
 const updateSchema = z.object({ expectedRevision: z.number().int().nonnegative(), operations: permissionSetSchema, management: permissionSetSchema }).strict();
+
+type PermissionEditSnapshot = {
+  actorId: string; actorName: string; actorRevision: number; actorPermissions: string; actorManagementScope: string;
+  ownerId: string; validSlots: string;
+} & (
+  | { targetRevision: number; targetPermissions: string; targetManagementScope: string }
+  | { targetRevision: null; targetPermissions: null; targetManagementScope: null }
+);
+
 permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", async context => {
   const { choirId, membershipId } = context.req.param();
-  const actor = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
+  const principal = await resolveContextPrincipal(context);
+  if (principal?.kind !== "user") throw new AuthorizationError();
+  const db = context.env.DB;
+  const snapshot = await db.prepare(`SELECT actor.id AS actorId, actor.display_name AS actorName, actor.lifecycle_revision AS actorRevision,
+    actor.permissions AS actorPermissions, actor.management_scope AS actorManagementScope, drive.owner_membership_id AS ownerId,
+    target.lifecycle_revision AS targetRevision, target.permissions AS targetPermissions, target.management_scope AS targetManagementScope,
+    (SELECT json_group_array(slot) FROM choir_shared_layer_settings WHERE choir_id = drive.id) AS validSlots
+    FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
+    LEFT JOIN memberships target ON target.id = ? AND target.choir_id = drive.id AND target.status = 'active'
+    WHERE drive.id = ? AND actor.user_id = ?`).bind(membershipId, choirId, principal.userId).first<PermissionEditSnapshot>();
+  if (!snapshot) throw new AuthorizationError();
   const parsed = updateSchema.safeParse(await context.req.json().catch(() => null));
   if (!parsed.success) return context.json({ error: "invalid_permissions" }, 400);
-  const target = await context.env.DB.prepare(`SELECT display_name, permissions, management_scope, lifecycle_revision
-    FROM memberships WHERE id = ? AND choir_id = ? AND status = 'active'`).bind(membershipId, choirId)
-    .first<{ display_name: string; permissions: string; management_scope: string; lifecycle_revision: number }>();
-  if (!target) return context.json({ error: "membership_not_found" }, 404);
-  if (target.lifecycle_revision !== parsed.data.expectedRevision) return context.json({ error: "membership_conflict" }, 409);
-  const before = { operations: permissionSetSchema.parse(JSON.parse(target.permissions)), management: permissionSetSchema.parse(JSON.parse(target.management_scope)) };
+  if (snapshot.targetRevision === null) return context.json({ error: "membership_not_found" }, 404);
+  if (snapshot.targetRevision !== parsed.data.expectedRevision) return context.json({ error: "membership_conflict" }, 409);
+  const before = {
+    operations: permissionSetSchema.parse(JSON.parse(snapshot.targetPermissions)),
+    management: permissionSetSchema.parse(JSON.parse(snapshot.targetManagementScope)),
+  };
   const after = parsed.data;
-  const capabilities = memberCapabilities(actor);
-  const owner = await context.env.DB.prepare("SELECT owner_membership_id FROM choirs WHERE id = ?").bind(choirId).first<{ owner_membership_id: string }>();
-  if (actor.isOwner !== (owner?.owner_membership_id === actor.id)) return context.json({ error: "membership_conflict" }, 409);
-  if (!actor.isOwner && (actor.id === membershipId || owner?.owner_membership_id === membershipId || isDelegated(before.management)
+  const { actorId, actorName, actorRevision, ownerId, targetRevision } = snapshot;
+  const isOwner = ownerId === actorId;
+  const capabilities = memberCapabilities({ isOwner, permissions: snapshot.actorPermissions, managementScope: snapshot.actorManagementScope });
+  if (!isOwner && (actorId === membershipId || ownerId === membershipId || isDelegated(before.management)
     || isDelegated(after.management) || !isDelegated(capabilities.management)
     || !mayChangePermissions(capabilities.management, before.operations, after.operations))) throw new AuthorizationError();
   const slots = [...(after.operations.sharedLayers === "all" ? [] : after.operations.sharedLayers), ...(after.management.sharedLayers === "all" ? [] : after.management.sharedLayers)];
   if (slots.length) {
-    const valid = await context.env.DB.prepare("SELECT slot FROM choir_shared_layer_settings WHERE choir_id = ?").bind(choirId).all<{ slot: string }>();
-    if (slots.some(slot => !valid.results.some(row => row.slot === slot))) return context.json({ error: "invalid_layer" }, 400);
+    const valid = new Set<string>(JSON.parse(snapshot.validSlots));
+    if (slots.some(slot => !valid.has(slot))) return context.json({ error: "invalid_layer" }, 400);
   }
   const changeId = crypto.randomUUID();
   // Both membership revisions and the ownership observed during authorization must still match.
   const condition = `id = ? AND choir_id = ? AND status = 'active' AND lifecycle_revision = ?
     AND EXISTS (SELECT 1 FROM membership_capabilities actor WHERE actor.id = ? AND actor.lifecycle_revision = ?)
     AND EXISTS (SELECT 1 FROM choirs WHERE id = ? AND owner_membership_id = ?)`;
-  const bindings = [membershipId, choirId, target.lifecycle_revision, actor.id, actor.lifecycleRevision, choirId, owner!.owner_membership_id];
-  const results = await context.env.DB.batch([
-    context.env.DB.prepare(`INSERT INTO permission_changes SELECT ?, ?, ?, display_name, ?, ?, ? FROM memberships WHERE ${condition}`)
-      .bind(changeId, choirId, actor.displayName, JSON.stringify(before), JSON.stringify({ operations: after.operations, management: after.management }), Date.now(), ...bindings),
-    context.env.DB.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, lifecycle_revision = lifecycle_revision + 1
+  const bindings = [membershipId, choirId, targetRevision, actorId, actorRevision, choirId, ownerId];
+  const results = await db.batch([
+    db.prepare(`INSERT INTO permission_changes SELECT ?, ?, ?, display_name, ?, ?, ? FROM memberships WHERE ${condition}`)
+      .bind(changeId, choirId, actorName, JSON.stringify(before), JSON.stringify({ operations: after.operations, management: after.management }), Date.now(), ...bindings),
+    db.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, lifecycle_revision = lifecycle_revision + 1
       WHERE ${condition}`).bind(JSON.stringify(after.operations), JSON.stringify(after.management), ...bindings),
   ]);
   return results[1].meta.changes ? context.body(null, 204) : context.json({ error: "membership_conflict" }, 409);

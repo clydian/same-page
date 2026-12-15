@@ -51,6 +51,28 @@ it("keeps the authoritative storage total visible when the breakdown cannot be r
   expect(usage.queryByText("资料", { exact: true })).not.toBeInTheDocument();
 });
 
+it("lets the payer reopen an unconfirmed checkout from Drive info and refresh without placing another order", async () => {
+  const offer = { plan: "go", currency: "USD", amount: "1900", taxMode: "external", pricingModel: "go-country-v1", oneTime: true };
+  let ready = false;
+  const fetch = vi.fn(async (url: string) => Response.json(url.endsWith("/management")
+    ? { name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [], capabilities: noCapabilities() }
+    : { plan: "free", usedBytes: 0, limitBytes: 1024, scoreCount: 0, scoreLimit: 10, memberCount: 1, memberLimit: 5,
+      billing: ready ? { status: "ready", offers: [offer], canManage: false }
+        : { status: "processing", checkoutPending: true, offers: [], canManage: false } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<MemoryRouter initialEntries={["/choirs/drive/settings/info"]}><Routes>
+    <Route path="/choirs/:choirId/settings/info" element={<DriveManagementPage section="info" />} />
+    <Route path="/choirs/:choirId/settings/subscription" element={<DriveManagementPage section="subscription" />} />
+  </Routes></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("link", { name: "云盘订阅" }));
+  expect(await screen.findByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
+  expect(screen.queryByRole("button", { name: /购买|取消待结账/ })).not.toBeInTheDocument();
+  ready = true;
+  fireEvent.click(screen.getByRole("button", { name: "刷新用量" }));
+  expect(await screen.findByRole("button", { name: "继续查看订单" })).toBeDisabled();
+  expect(fetch.mock.calls.every(([url]) => !url.includes("/live-checkout"))).toBe(true);
+});
+
 it.each([false, true])("shows both Free Drive upgrades and requires consent (owner: %s)", async isOwner => {
   const fetch = vi.fn(async (url: string) => {
     if (url === "/api/pricing/market") return Response.json({ market: "international" });
