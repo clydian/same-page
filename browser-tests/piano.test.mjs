@@ -262,6 +262,26 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(page.locator('.piano-key[data-active]')).toHaveCount(0);
       await expect.poll(async () => Math.max(...await frequencies(page, 261.63, 739.99))).toBeLessThan(-85);
 
+      await page.getByRole('combobox', { name: '音色' }).selectOption({ label: '管风琴' });
+      await upperRange.fill(String(lowerStart));
+      const upperC = upper.getByRole('button', { name: 'C4', exact: true });
+      const upperCPoint = await keyPoint(upperC, .15, 2);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [cPoint, upperCPoint] });
+      await expect(c).toHaveAttribute('data-active', 'true');
+      await expect(upperC).toHaveAttribute('data-active', 'true');
+      await expect.poll(async () => (await frequencies(page, 261.63))[0]).toBeGreaterThan(-62);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [cPoint, { ...upperCPoint, y: 3 }],
+      });
+      await expect(upperC).not.toHaveAttribute('data-active');
+      await expect(c).toHaveAttribute('data-active', 'true');
+      const until = await page.evaluate(() => window.pianoOutput.context.currentTime + 0.8);
+      await page.waitForFunction(until => window.pianoOutput.context.currentTime >= until, until);
+      assert.ok((await frequencies(page, 261.63))[0] > -62, 'the shared note sustains while either player holds it');
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(c).not.toHaveAttribute('data-active');
+      await expect.poll(async () => (await frequencies(page, 261.63))[0]).toBeLessThan(-85);
+
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [cPoint] });
       await expect(c).toHaveAttribute('data-active', 'true');
       await page.setViewportSize(devices['iPad Pro 11'].viewport);
