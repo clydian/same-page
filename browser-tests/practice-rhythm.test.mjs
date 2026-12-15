@@ -1,7 +1,6 @@
 import { closePractice } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
@@ -27,7 +26,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
  const speed=page.getByRole('dialog',{name:'调节速度',exact:true});
  await speed.getByRole('slider',{name:'播放速度',exact:true}).fill('0.83');
  await expect(speed).toContainText('当前位置原速 ♩ = 80');await expect(speed).toContainText('调整后 ♩ = 66.4');
- if(engine==='chromium'){await mkdir('artifacts/verification/issue-575',{recursive:true});await page.screenshot({path:'artifacts/verification/issue-575/mobile-speed.png'});}
  await speed.getByRole('button',{name:'速度增加 0.01 倍',exact:true}).click();await expect(speed.locator('output')).toHaveText('0.84×');
  await speed.getByRole('slider',{name:'播放速度',exact:true}).fill('2');await expect(speed.getByRole('button',{name:'速度增加 0.01 倍',exact:true})).toBeDisabled();
  await speed.getByRole('button',{name:'恢复 1.00×',exact:true}).click();await page.getByRole('button',{name:'关闭速度调节',exact:true}).click();
@@ -37,7 +35,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
  await expect(settings.getByRole('switch',{name:'节拍器',exact:true})).not.toBeChecked();
  await settings.getByRole('switch',{name:'跳转后预备一小节',exact:true}).locator('xpath=ancestor::label').click();
  await settings.getByRole('switch',{name:'节拍器',exact:true}).locator('xpath=ancestor::label').click();
- if(engine==='chromium') await page.screenshot({path:'artifacts/verification/issue-575/mobile-rhythm.png'});
  await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  const progress=bar.getByRole('slider',{name:'播放进度',exact:true});await progress.fill('4');
  await bar.getByRole('button',{name:'播放',exact:true}).click();

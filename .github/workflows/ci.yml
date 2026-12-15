@@ -160,7 +160,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
       - name: Production build
-        run: npm run build
+        # npm ci runs prepare (build:player). The required checks job runs
+        # tsc -b with noEmit, so it need not delay every artifact consumer.
+        run: npm run copy:native-source && npm run build:artifacts
         env:
           # Seal one channel-capable artifact per source, independently of routing.
           SAME_PAGE_RELEASE_CHANNELS: '1'

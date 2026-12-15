@@ -1,55 +1,48 @@
 import { prepareDriveOwners } from "./prepare-drive-owners.mjs";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { backfillLegacyScoreFileNames } from "./backfill-score-file-names.mjs";
+import { createMigrationFixture } from "./migration-fixture.mjs";
 
-import {
-  backfillLegacyScoreFileNames,
-  executeD1,
-} from "./backfill-score-file-names.mjs";
-
-const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
-const persistencePath = mkdtempSync(join(tmpdir(), "same-page-migration-"));
-const targetArgs = ["--local", "--persist-to", persistencePath];
+const { execute, applyMigrations, runCli, dispose } = await createMigrationFixture();
 
 try {
-  applyMigrations(
+  await applyMigrations(
     "0001_auth_and_choirs.sql",
     "0002_scores_and_pdf_versions.sql",
     "0003_queue_deleted_score_objects.sql",
     "0004_annotations_and_sync.sql",
   );
 
-  executeD1({ command: legacyFixtureSql(), targetArgs });
-  applyMigrations("0005_filename_library_and_trash.sql");
-  assert.equal(backfillLegacyScoreFileNames(targetArgs), 4);
-  assert.equal(backfillLegacyScoreFileNames(targetArgs), 0);
-  applyMigrations(
+  await execute(legacyFixtureSql());
+  await applyMigrations("0005_filename_library_and_trash.sql");
+  await runCli(targetArgs => {
+    assert.equal(backfillLegacyScoreFileNames(targetArgs), 4);
+    assert.equal(backfillLegacyScoreFileNames(targetArgs), 0);
+  });
+  await applyMigrations(
     "0006_default_shared_layer_slots.sql",
     "0006_preview_entry.sql",
   );
-  executeD1({ command: legacyPreviewFixtureSql(), targetArgs });
-  applyMigrations(
+  await execute(legacyPreviewFixtureSql());
+  await applyMigrations(
     "0007_rename_product_drives.sql",
     "0008_text_annotation_font_scale.sql",
     "0009_fixed_layer_preferences.sql",
     "0010_remove_score_layer_colors.sql",
   );
 
-  const inviteState = query("SELECT id, join_code_hash, guest_session_version FROM choirs ORDER BY id");
-  applyMigrations("0011_retrievable_join_codes.sql");
-  const [currentInviteState, inviteCiphertexts] = queryMany([
+  const inviteState = await query("SELECT id, join_code_hash, guest_session_version FROM choirs ORDER BY id");
+  await applyMigrations("0011_retrievable_join_codes.sql");
+  const [currentInviteState, inviteCiphertexts] = await queryMany([
     "SELECT id, join_code_hash, guest_session_version FROM choirs ORDER BY id",
     "SELECT join_code_ciphertext FROM choirs",
   ]);
   assert.deepEqual(currentInviteState, inviteState);
   assert(inviteCiphertexts.every((row) => row.join_code_ciphertext === null));
 
-  executeD1({ command: "INSERT INTO rate_limits VALUES ('expired-fixture', 3, 0), ('live-fixture', 4, 9999999999999)", targetArgs });
-  applyMigrations("0012_rate_limit_expiry_index.sql");
-  const [rateLimits, expiryIndex, expiryPlan] = queryMany([
+  await execute("INSERT INTO rate_limits VALUES ('expired-fixture', 3, 0), ('live-fixture', 4, 9999999999999)");
+  await applyMigrations("0012_rate_limit_expiry_index.sql");
+  const [rateLimits, expiryIndex, expiryPlan] = await queryMany([
     "SELECT * FROM rate_limits ORDER BY key",
     "PRAGMA index_info(rate_limits_expiry_key_idx)",
     "EXPLAIN QUERY PLAN SELECT key FROM rate_limits WHERE window_expires_at <= 100 ORDER BY window_expires_at, key LIMIT 500",
@@ -62,8 +55,8 @@ try {
   assert(expiryPlan.some((row) => /COVERING INDEX rate_limits_expiry_key_idx/.test(row.detail)));
   assert(!expiryPlan.some((row) => /SCAN rate_limits|TEMP B-TREE/.test(row.detail)));
 
-  applyMigrations("0013_safe_pdf_replacement.sql");
-  const state = queryNamed({
+  await applyMigrations("0013_safe_pdf_replacement.sql");
+  const state = await queryNamed({
     scoreVersions: "SELECT version_revision, last_version_number FROM scores",
     scoreColumns: "PRAGMA table_info(scores)",
     scoreIndexes: "PRAGMA index_list(scores)",
@@ -85,15 +78,15 @@ try {
   verifySchema(state);
   verifyDriveNames(state.drives);
   verifyResetAndRelatedRecords(state);
-  executeD1({ command: `
+  await execute(`
     INSERT INTO sqlite_sequence (name, seq)
       SELECT 'annotation_sync_operations', 1000
       WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'annotation_sync_operations');
     UPDATE sqlite_sequence SET seq = 1000 WHERE name = 'annotation_sync_operations';
-  `, targetArgs });
-  assert.deepEqual(query("SELECT seq FROM sqlite_sequence WHERE name = 'annotation_sync_operations'"), [{ seq: 1000 }]);
-  applyMigrations("0014_user_and_membership_lifecycle.sql");
-  const [sequence, userLifecycle, operationForeignKeys] = queryMany([
+  `);
+  assert.deepEqual(await query("SELECT seq FROM sqlite_sequence WHERE name = 'annotation_sync_operations'"), [{ seq: 1000 }]);
+  await applyMigrations("0014_user_and_membership_lifecycle.sql");
+  const [sequence, userLifecycle, operationForeignKeys] = await queryMany([
     "SELECT seq FROM sqlite_sequence WHERE name = 'annotation_sync_operations'",
     "SELECT * FROM user_lifecycle",
     "PRAGMA foreign_key_list(annotation_sync_operations)",
@@ -102,8 +95,8 @@ try {
   assert.equal(userLifecycle.length, 0);
   assert(operationForeignKeys
     .some((row) => row.from === "actor_user_id" && row.on_delete === "SET NULL"));
-  applyMigrations("0015_score_images.sql", "0016_diagnostic_reports.sql");
-  executeD1({ command: `
+  await applyMigrations("0015_score_images.sql", "0016_diagnostic_reports.sql");
+  await execute(`
     INSERT INTO scores (id, choir_id, file_name, file_name_key, created_at, updated_at)
       VALUES ('preserved-score', 'choir', '保留.pdf', '保留.pdf', 1, 1);
     INSERT INTO annotation_layers(id, choir_id, score_id, kind, default_slot, name, default_color)
@@ -116,7 +109,7 @@ try {
     INSERT INTO user_score_layer_preferences(user_id, choir_id, score_id, slot, subscribed_override) VALUES ('user', 'choir', 'preserved-score', 'E', 1);
     INSERT INTO shared_layer_edit_grants(id, choir_id, slot, membership_id) VALUES ('preserved-grant', 'choir', 'E', 'membership');
     UPDATE sqlite_sequence SET seq = 2000 WHERE name = 'annotation_sync_operations';
-  `, targetArgs });
+  `);
   const preservedQueries = {
     objects: "SELECT * FROM annotation_objects",
     operations: "SELECT * FROM annotation_sync_operations",
@@ -125,78 +118,80 @@ try {
     scorePreferences: "SELECT * FROM user_score_layer_preferences",
     sequence: "SELECT seq FROM sqlite_sequence WHERE name = 'annotation_sync_operations'",
   };
-  const preserved = queryNamed(preservedQueries);
-  applyMigrations("0017_configurable_and_published_layers.sql");
-  const driveNames = query("SELECT id, name FROM choirs");
-  applyMigrations("0018_drive_name_revision.sql");
-  assert.deepEqual(query("SELECT id, name FROM choirs"), driveNames);
-  assert(query("SELECT name_revision FROM choirs").every(row => row.name_revision === 0));
-  applyMigrations("0019_shared_layer_recycle.sql");
-  assert(query("SELECT deleted_at, revision FROM choir_shared_layer_settings").every(row => row.deleted_at === null && row.revision === 0));
-  assert.deepEqual(queryNamed(preservedQueries), preserved);
-  assert.deepEqual(query("PRAGMA foreign_key_check"), []);
-  assert.deepEqual(query("SELECT id, sharing FROM annotation_layers"), [{ id: "preserved-layer", sharing: 0 }]);
-  executeD1({ command: "INSERT INTO choir_shared_layer_settings(choir_id, slot, name, default_color) VALUES ('choir', 'custom-piano', '钢琴', '#123456')", targetArgs });
-  assert.equal(query("SELECT name FROM choir_shared_layer_settings WHERE slot = 'custom-piano'")[0].name, "钢琴");
+  const preserved = await queryNamed(preservedQueries);
+  await applyMigrations("0017_configurable_and_published_layers.sql");
+  const driveNames = await query("SELECT id, name FROM choirs");
+  await applyMigrations("0018_drive_name_revision.sql");
+  assert.deepEqual(await query("SELECT id, name FROM choirs"), driveNames);
+  assert((await query("SELECT name_revision FROM choirs")).every(row => row.name_revision === 0));
+  await applyMigrations("0019_shared_layer_recycle.sql");
+  assert((await query("SELECT deleted_at, revision FROM choir_shared_layer_settings")).every(row => row.deleted_at === null && row.revision === 0));
+  assert.deepEqual(await queryNamed(preservedQueries), preserved);
+  assert.deepEqual(await query("PRAGMA foreign_key_check"), []);
+  assert.deepEqual(await query("SELECT id, sharing FROM annotation_layers"), [{ id: "preserved-layer", sharing: 0 }]);
+  await execute("INSERT INTO choir_shared_layer_settings(choir_id, slot, name, default_color) VALUES ('choir', 'custom-piano', '钢琴', '#123456')");
+  assert.equal((await query("SELECT name FROM choir_shared_layer_settings WHERE slot = 'custom-piano'"))[0].name, "钢琴");
   // A second active administrator makes ownership ambiguous; preview has none.
-  executeD1({ command: `INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('second-user', 'Second', 'second@example.test', 1, 1, 1);
+  await execute(`INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES ('second-user', 'Second', 'second@example.test', 1, 1, 1);
     INSERT INTO memberships (id, choir_id, user_id, display_name, role) VALUES ('second-member', 'choir', 'second-user', 'Second', 'admin');
-    INSERT INTO memberships (id, choir_id, user_id, display_name) SELECT 'preview-member', id, 'user', 'Preview' FROM choirs WHERE id <> 'choir';`, targetArgs });
-  assert.throws(() => prepareDriveOwners(targetArgs), /explicit valid active member/);
-  const mapping = Object.fromEntries(query("SELECT id FROM choirs").map(row => [row.id, 'user']));
-  assert.throws(() => prepareDriveOwners(targetArgs, { ...mapping, choir: 'missing-user' }), /explicit valid active member/);
-  prepareDriveOwners(targetArgs, mapping);
-  applyMigrations("0020_drive_permissions.sql");
-  assert(!query("PRAGMA table_info(memberships)").some(row => row.name === 'role'));
-  assert(query("SELECT owner_membership_id FROM choirs").every(row => row.owner_membership_id));
-  const formerAdmin = query("SELECT permissions, management_scope FROM memberships WHERE id = 'second-member'")[0];
+    INSERT INTO memberships (id, choir_id, user_id, display_name) SELECT 'preview-member', id, 'user', 'Preview' FROM choirs WHERE id <> 'choir';`);
+  const mapping = Object.fromEntries((await query("SELECT id FROM choirs")).map(row => [row.id, 'user']));
+  await runCli(targetArgs => {
+    assert.throws(() => prepareDriveOwners(targetArgs), /explicit valid active member/);
+    assert.throws(() => prepareDriveOwners(targetArgs, { ...mapping, choir: 'missing-user' }), /explicit valid active member/);
+    prepareDriveOwners(targetArgs, mapping);
+  });
+  await applyMigrations("0020_drive_permissions.sql");
+  assert(!(await query("PRAGMA table_info(memberships)")).some(row => row.name === 'role'));
+  assert((await query("SELECT owner_membership_id FROM choirs")).every(row => row.owner_membership_id));
+  const formerAdmin = (await query("SELECT permissions, management_scope FROM memberships WHERE id = 'second-member'"))[0];
   assert.equal(JSON.parse(formerAdmin.permissions).operations.length, 7);
   assert.equal(JSON.parse(formerAdmin.management_scope).sharedLayers, 'all');
-  assert.deepEqual(query("PRAGMA foreign_key_check"), []);
-  assert.throws(() => query("UPDATE memberships SET status = 'removed' WHERE id = 'membership'"));
-  assert.throws(() => query("UPDATE choirs SET owner_membership_id = 'preview-member' WHERE id = 'choir'"));
-  query("UPDATE choirs SET owner_membership_id = 'second-member' WHERE id = 'choir'");
-  query("UPDATE memberships SET status = 'removed' WHERE id = 'membership'");
-  assert.equal(query("SELECT count(*) AS count FROM effective_shared_layer_permissions WHERE membership_id = 'membership'")[0].count, 0);
-  executeD1({ command: `INSERT INTO annotation_layers
+  assert.deepEqual(await query("PRAGMA foreign_key_check"), []);
+  await assert.rejects(query("UPDATE memberships SET status = 'removed' WHERE id = 'membership'"), /owner_requires_transfer/);
+  await assert.rejects(query("UPDATE choirs SET owner_membership_id = 'preview-member' WHERE id = 'choir'"), /owner_required/);
+  await query("UPDATE choirs SET owner_membership_id = 'second-member' WHERE id = 'choir'");
+  await query("UPDATE memberships SET status = 'removed' WHERE id = 'membership'");
+  assert.equal((await query("SELECT count(*) AS count FROM effective_shared_layer_permissions WHERE membership_id = 'membership'"))[0].count, 0);
+  await execute(`INSERT INTO annotation_layers
     (id, choir_id, score_id, kind, owner_user_id, name, sort_order, default_color, created_at, updated_at)
     SELECT 'personal-before-209', 'choir', score_id, 'personal', 'second-user', 'Personal', 10000, '#b4235a', 1, 1
-    FROM annotation_layers WHERE id = 'preserved-layer';`, targetArgs });
-  const before209 = queryNamed({ objects: "SELECT * FROM annotation_objects", colors: "SELECT choir_id, slot, default_color FROM choir_shared_layer_settings ORDER BY choir_id, slot" });
-  applyMigrations("0021_personal_layers_and_score_colors.sql");
-  const after209 = queryNamed({ objects: "SELECT * FROM annotation_objects", colors: "SELECT choir_id, slot, default_color FROM choir_shared_layer_settings ORDER BY choir_id, slot", personal: "SELECT id, name, revision, deleted_at FROM annotation_layers WHERE kind = 'personal'", indexes: "PRAGMA index_list(annotation_layers)", preferences: "PRAGMA table_info(user_score_layer_preferences)", foreignKeys: "PRAGMA foreign_key_check" });
+    FROM annotation_layers WHERE id = 'preserved-layer';`);
+  const before209 = await queryNamed({ objects: "SELECT * FROM annotation_objects", colors: "SELECT choir_id, slot, default_color FROM choir_shared_layer_settings ORDER BY choir_id, slot" });
+  await applyMigrations("0021_personal_layers_and_score_colors.sql");
+  const after209 = await queryNamed({ objects: "SELECT * FROM annotation_objects", colors: "SELECT choir_id, slot, default_color FROM choir_shared_layer_settings ORDER BY choir_id, slot", personal: "SELECT id, name, revision, deleted_at FROM annotation_layers WHERE kind = 'personal'", indexes: "PRAGMA index_list(annotation_layers)", preferences: "PRAGMA table_info(user_score_layer_preferences)", foreignKeys: "PRAGMA foreign_key_check" });
   assert.deepEqual(after209.objects, before209.objects);
   assert.deepEqual(after209.colors, before209.colors);
   assert.deepEqual(after209.personal, [{ id: 'personal-before-209', name: '我的笔记', revision: 0, deleted_at: null }]);
   assert(!after209.indexes.some(row => row.name === 'annotation_layers_personal_owner_uidx'));
   assert(after209.preferences.some(row => row.name === 'color_override'));
   assert.deepEqual(after209.foreignKeys, []);
-  executeD1({ command: `INSERT INTO annotation_layers
+  await execute(`INSERT INTO annotation_layers
     (id, choir_id, score_id, kind, owner_user_id, name, sort_order, default_color, created_at, updated_at)
     SELECT 'personal-after-209', choir_id, score_id, kind, owner_user_id, '演出提示', sort_order, default_color, 2, 2
-    FROM annotation_layers WHERE id = 'personal-before-209';`, targetArgs });
-  assert.equal(query("SELECT count(*) AS count FROM annotation_layers WHERE owner_user_id = 'second-user'")[0].count, 2);
-  const beforeTrial = query("SELECT id, storage_limit_bytes, storage_used_bytes FROM choirs ORDER BY id");
-  applyMigrations("0022_annotation_brush_styles.sql", "0023_annotation_nib.sql", "0024_free_trial_drives.sql");
-  assert.deepEqual(query("SELECT id, storage_limit_bytes, storage_used_bytes FROM choirs ORDER BY id"), beforeTrial);
-  assert(query("SELECT plan, score_limit, member_limit, purged_at FROM choirs").every(row => row.plan === "configured" && row.score_limit === null && row.member_limit === null && row.purged_at === null));
-  assert.deepEqual(query("PRAGMA foreign_key_check"), []);
-  verifyImageRetirement();
-  verifyAttachmentMigration();
-  verifyPdfTrashMigration();
-  verifyDriveVisitsMigration();
-  const beforeMoves = queryNamed({ notes: "SELECT * FROM annotation_objects ORDER BY id", operations: "SELECT * FROM annotation_sync_operations ORDER BY op_id" });
-  applyMigrations("0041_annotation_moves.sql");
-  const afterMoves = queryNamed({ notes: "SELECT * FROM annotation_objects ORDER BY id", operations: "SELECT * FROM annotation_sync_operations ORDER BY op_id" });
+    FROM annotation_layers WHERE id = 'personal-before-209';`);
+  assert.equal((await query("SELECT count(*) AS count FROM annotation_layers WHERE owner_user_id = 'second-user'"))[0].count, 2);
+  const beforeTrial = await query("SELECT id, storage_limit_bytes, storage_used_bytes FROM choirs ORDER BY id");
+  await applyMigrations("0022_annotation_brush_styles.sql", "0023_annotation_nib.sql", "0024_free_trial_drives.sql");
+  assert.deepEqual(await query("SELECT id, storage_limit_bytes, storage_used_bytes FROM choirs ORDER BY id"), beforeTrial);
+  assert((await query("SELECT plan, score_limit, member_limit, purged_at FROM choirs")).every(row => row.plan === "configured" && row.score_limit === null && row.member_limit === null && row.purged_at === null));
+  assert.deepEqual(await query("PRAGMA foreign_key_check"), []);
+  await verifyImageRetirement();
+  await verifyAttachmentMigration();
+  await verifyPdfTrashMigration();
+  await verifyDriveVisitsMigration();
+  const beforeMoves = await queryNamed({ notes: "SELECT * FROM annotation_objects ORDER BY id", operations: "SELECT * FROM annotation_sync_operations ORDER BY op_id" });
+  await applyMigrations("0041_annotation_moves.sql");
+  const afterMoves = await queryNamed({ notes: "SELECT * FROM annotation_objects ORDER BY id", operations: "SELECT * FROM annotation_sync_operations ORDER BY op_id" });
   assert(afterMoves.operations.every(row => row.source_layer_id === null));
   for (const row of afterMoves.operations) delete row.source_layer_id;
   assert.deepEqual(afterMoves, beforeMoves, "Move migration preserves existing notes and deployed-client operations");
   process.stdout.write("Verified legacy score schema migration, including image retirement and score attachments.\n");
 } finally {
-  rmSync(persistencePath, { recursive: true, force: true });
+  await dispose();
 }
 
-function verifyDriveVisitsMigration() {
+async function verifyDriveVisitsMigration() {
   const preserved = {
     drives: "SELECT id,name,plan,created_at,storage_limit_bytes,storage_used_bytes,score_limit,member_limit,purged_at FROM choirs ORDER BY id",
     members: "SELECT * FROM memberships ORDER BY id",
@@ -211,21 +206,21 @@ function verifyDriveVisitsMigration() {
     audit: "SELECT * FROM product_admin_audit ORDER BY id",
     foreignKeys: "PRAGMA foreign_key_check",
   };
-  const before = queryNamed(preserved);
-  applyMigrations("0040_drive_visits.sql");
-  assert.deepEqual(queryNamed(preserved), before, "Visit collection preserves existing content, identity, quotas and permissions");
-  assert(query("SELECT last_member_visit_at FROM choirs").every(row => row.last_member_visit_at === null), "Historical access stays unknown");
-  assert.deepEqual(query("SELECT * FROM drive_member_visits"), []);
-  assert(query("SELECT started_at FROM drive_visit_collection")[0].started_at > 0);
+  const before = await queryNamed(preserved);
+  await applyMigrations("0040_drive_visits.sql");
+  assert.deepEqual(await queryNamed(preserved), before, "Visit collection preserves existing content, identity, quotas and permissions");
+  assert((await query("SELECT last_member_visit_at FROM choirs")).every(row => row.last_member_visit_at === null), "Historical access stays unknown");
+  assert.deepEqual(await query("SELECT * FROM drive_member_visits"), []);
+  assert((await query("SELECT started_at FROM drive_visit_collection"))[0].started_at > 0);
 }
 
-function verifyPdfTrashMigration() {
-  applyMigrations("0030_musicxml_rollout.sql");
-  executeD1({ command: `
+async function verifyPdfTrashMigration() {
+  await applyMigrations("0030_musicxml_rollout.sql");
+  await execute(`
     UPDATE choirs SET storage_used_bytes = storage_used_bytes + 7 WHERE id = 'choir';
     INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state, retention_expires_at)
       VALUES ('old-retained-pdf', 'choir', 'preserved-score', 2, 'scores/old.pdf', 7, 'hash', 'etag', 1, 'ready', 4000000000000);
-  `, targetArgs });
+  `);
   const queries = { quota: "SELECT id,storage_used_bytes FROM choirs ORDER BY id",
     objects: "SELECT id,object_key,size_bytes,score_id FROM score_versions ORDER BY id",
     notes: "SELECT * FROM annotation_objects ORDER BY id",
@@ -233,27 +228,27 @@ function verifyPdfTrashMigration() {
     attachments: "SELECT id,name,kind,trashed_at,current_file_id FROM score_attachments ORDER BY id",
     queue: "SELECT * FROM score_object_deletions ORDER BY id",
     foreignKeys: "PRAGMA foreign_key_check" };
-  const before = queryNamed(queries);
-  applyMigrations("0031_pdf_trash_and_generated_xml.sql");
-  assert.deepEqual(queryNamed(queries), before, "PDF trash migration preserves objects, notes, attachments, quota and deletion queue");
-  assert.deepEqual(query("SELECT replaced_file_name,replaced_at,replaced_from_score_id,retention_expires_at FROM score_versions WHERE id='old-retained-pdf'"),
+  const before = await queryNamed(queries);
+  await applyMigrations("0031_pdf_trash_and_generated_xml.sql");
+  assert.deepEqual(await queryNamed(queries), before, "PDF trash migration preserves objects, notes, attachments, quota and deletion queue");
+  assert.deepEqual(await query("SELECT replaced_file_name,replaced_at,replaced_from_score_id,retention_expires_at FROM score_versions WHERE id='old-retained-pdf'"),
     [{ replaced_file_name: "保留.pdf", replaced_at: 4000000000000 - 2592000000, replaced_from_score_id: "preserved-score", retention_expires_at: 4000000000000 }]);
-  assert(query("SELECT source FROM score_attachments").every(row => row.source === "user"));
-  assert(query("SELECT generated_xml_disabled FROM scores").every(row => row.generated_xml_disabled === 0));
-  const beforeAdmin = queryNamed(queries);
-  applyMigrations("0032_product_admin_xml.sql");
-  assert.deepEqual(queryNamed(queries), beforeAdmin, "Product admin migration is additive and preserves all user contents and quota");
-  assert.deepEqual(query("SELECT * FROM product_operators"), []);
-  assert.deepEqual(query("SELECT * FROM product_admin_drives"), []);
-  assert(query("SELECT source_pdf_version_id FROM score_attachments").every(row => row.source_pdf_version_id === null));
-  executeD1({ command: "INSERT INTO diagnostic_reports(id,payload,payload_hash,created_at,expires_at) VALUES ('legacy-report','{}','hash',1000,2592001000)", targetArgs });
-  const beforeInbox = queryNamed({ ...queries, reports: "SELECT * FROM diagnostic_reports" });
-  applyMigrations("0033_diagnostic_inbox.sql");
-  assert.deepEqual(queryNamed({ ...queries, reports: "SELECT * FROM diagnostic_reports" }), beforeInbox, "Feedback inbox preserves user content and the original report expiry");
-  assert.deepEqual(query("SELECT * FROM diagnostic_operators"), []);
-  assert.deepEqual(query("SELECT * FROM diagnostic_report_tombstones"), []);
-  applyMigrations("0034_release_channels.sql");
-  executeD1({ command: `
+  assert((await query("SELECT source FROM score_attachments")).every(row => row.source === "user"));
+  assert((await query("SELECT generated_xml_disabled FROM scores")).every(row => row.generated_xml_disabled === 0));
+  const beforeAdmin = await queryNamed(queries);
+  await applyMigrations("0032_product_admin_xml.sql");
+  assert.deepEqual(await queryNamed(queries), beforeAdmin, "Product admin migration is additive and preserves all user contents and quota");
+  assert.deepEqual(await query("SELECT * FROM product_operators"), []);
+  assert.deepEqual(await query("SELECT * FROM product_admin_drives"), []);
+  assert((await query("SELECT source_pdf_version_id FROM score_attachments")).every(row => row.source_pdf_version_id === null));
+  await execute("INSERT INTO diagnostic_reports(id,payload,payload_hash,created_at,expires_at) VALUES ('legacy-report','{}','hash',1000,2592001000)");
+  const beforeInbox = await queryNamed({ ...queries, reports: "SELECT * FROM diagnostic_reports" });
+  await applyMigrations("0033_diagnostic_inbox.sql");
+  assert.deepEqual(await queryNamed({ ...queries, reports: "SELECT * FROM diagnostic_reports" }), beforeInbox, "Feedback inbox preserves user content and the original report expiry");
+  assert.deepEqual(await query("SELECT * FROM diagnostic_operators"), []);
+  assert.deepEqual(await query("SELECT * FROM diagnostic_report_tombstones"), []);
+  await applyMigrations("0034_release_channels.sql");
+  await execute(`
     INSERT INTO product_operators(user_id,publish_xml) VALUES('second-user',1);
     INSERT INTO product_admin_drives(choir_id) VALUES('choir');
     INSERT INTO session(id,expires_at,token,updated_at,user_id) VALUES('legacy-admin-session',4000000000000,'legacy-admin-token',1,'second-user');
@@ -263,7 +258,7 @@ function verifyPdfTrashMigration() {
     INSERT INTO xml_publications(id,candidate_id,choir_id,score_id,source_version_id,operator_id,session_id,attachment_id,expected_attachment_revision,expected_review_revision,file_id,etag,created_at)
       VALUES('legacy-publication','legacy-candidate','choir','preserved-score','preserved-version','second-user','legacy-admin-session','legacy-generated-attachment',0,1,'legacy-published-file','xml-etag',2);
     INSERT INTO xml_publish_staging(id,object_key,size_bytes,created_at) VALUES('legacy-staging','legacy-staging.musicxml',3,3);
-  `, targetArgs });
+  `);
   const globalScopeQueries = { ...queries,
     grants: "SELECT * FROM product_operators",
     legacyScopes: "SELECT * FROM product_admin_drives",
@@ -274,36 +269,36 @@ function verifyPdfTrashMigration() {
     files: "SELECT * FROM score_attachment_files ORDER BY id",
     attachments: "SELECT * FROM score_attachments ORDER BY id",
     limits: "SELECT * FROM product_admin_limits" };
-  const beforeGlobalScope = queryNamed(globalScopeQueries);
+  const beforeGlobalScope = await queryNamed(globalScopeQueries);
   // 0035 belongs to the independent restricted-CLI change and is not required.
-  applyMigrations("0036_admin_global_score_scope.sql");
-  assert.deepEqual(queryNamed(globalScopeQueries), beforeGlobalScope, "Global operator scope preserves existing grants, legacy scopes, notes, candidates, publications, quota and audit without migration 0035");
-  applyMigrations("0037_connection_exchanges.sql", "0038_release_verification.sql");
-  executeD1({ command: `
+  await applyMigrations("0036_admin_global_score_scope.sql");
+  assert.deepEqual(await queryNamed(globalScopeQueries), beforeGlobalScope, "Global operator scope preserves existing grants, legacy scopes, notes, candidates, publications, quota and audit without migration 0035");
+  await applyMigrations("0037_connection_exchanges.sql", "0038_release_verification.sql");
+  await execute(`
     INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES
       ('release-admin','Release','release@example.test',1,1,1),
       ('feedback-only','Feedback','feedback@example.test',1,1,1);
     INSERT INTO release_operators(user_id) VALUES('release-admin');
     INSERT INTO diagnostic_operators(user_id,can_delete) VALUES('feedback-only',1);
-  `, targetArgs });
+  `);
   const preserved = { ...globalScopeQueries };
   delete preserved.grants;
   const preservedQueries = { ...preserved, reports: "SELECT * FROM diagnostic_reports",
     sessions: "SELECT * FROM session ORDER BY id", memberships: "SELECT * FROM memberships ORDER BY id" };
-  const beforeUnified = queryNamed(preservedQueries);
-  applyMigrations("0039_product_administrators.sql");
-  assert.deepEqual(queryNamed(preservedQueries), beforeUnified, "Unified admin migration preserves contents, expiry, quota, audit, sessions and memberships");
-  assert.deepEqual(query("SELECT * FROM product_administrators"), [{ user_id: "release-admin" }], "Only release admins migrate; neither XML/feedback-only grants nor drive owners gain access");
-  assert.deepEqual(query("SELECT * FROM release_operators"), [{ user_id: "release-admin" }]);
-  assert.deepEqual(query("SELECT * FROM product_operators"), [{ user_id: "release-admin", view_scores: 1, review_xml: 1, publish_xml: 1 }]);
-  assert.deepEqual(query("SELECT * FROM diagnostic_operators"), [{ user_id: "release-admin", can_delete: 1 }]);
-  executeD1({ command: "DELETE FROM product_administrators WHERE user_id='release-admin'", targetArgs });
+  const beforeUnified = await queryNamed(preservedQueries);
+  await applyMigrations("0039_product_administrators.sql");
+  assert.deepEqual(await queryNamed(preservedQueries), beforeUnified, "Unified admin migration preserves contents, expiry, quota, audit, sessions and memberships");
+  assert.deepEqual(await query("SELECT * FROM product_administrators"), [{ user_id: "release-admin" }], "Only release admins migrate; neither XML/feedback-only grants nor drive owners gain access");
+  assert.deepEqual(await query("SELECT * FROM release_operators"), [{ user_id: "release-admin" }]);
+  assert.deepEqual(await query("SELECT * FROM product_operators"), [{ user_id: "release-admin", view_scores: 1, review_xml: 1, publish_xml: 1 }]);
+  assert.deepEqual(await query("SELECT * FROM diagnostic_operators"), [{ user_id: "release-admin", can_delete: 1 }]);
+  await execute("DELETE FROM product_administrators WHERE user_id='release-admin'");
   for (const table of ["release_operators", "product_operators", "diagnostic_operators"]) {
-    assert.deepEqual(query(`SELECT * FROM ${table}`), [], "Revocation is immediately reflected for old Workers too");
+    assert.deepEqual(await query(`SELECT * FROM ${table}`), [], "Revocation is immediately reflected for old Workers too");
   }
 }
 
-function verifyAttachmentMigration() {
+async function verifyAttachmentMigration() {
   const preservedQueries = {
     drives: "SELECT * FROM choirs ORDER BY id",
     scores: "SELECT * FROM scores ORDER BY id",
@@ -313,63 +308,63 @@ function verifyAttachmentMigration() {
     operations: "SELECT * FROM annotation_sync_operations ORDER BY op_id",
     deletions: "SELECT * FROM score_object_deletions ORDER BY id",
   };
-  const before = queryNamed(preservedQueries);
-  applyMigrations("0027_score_attachments.sql");
-  assert.deepEqual(queryNamed(preservedQueries), before);
-  const state = queryNamed({
+  const before = await queryNamed(preservedQueries);
+  await applyMigrations("0027_score_attachments.sql");
+  assert.deepEqual(await queryNamed(preservedQueries), before);
+  const state = await queryNamed({
     attachments: "SELECT * FROM score_attachments",
     files: "SELECT * FROM score_attachment_files",
     foreignKeys: "PRAGMA foreign_key_check",
   });
   assert.deepEqual(state, { attachments: [], files: [], foreignKeys: [] });
-  executeD1({ command: `
+  await execute(`
     INSERT INTO score_attachments (id, choir_id, score_id, kind, name, created_at, updated_at)
       VALUES ('preserved-attachment', 'choir', 'preserved-score', 'markdown', '保留.md', 1, 1);
     INSERT INTO score_attachment_files (id, attachment_id, choir_id, object_key, size_bytes, content_type, state, etag, created_at)
       VALUES ('preserved-attachment-file', 'preserved-attachment', 'choir', 'preserved.md', 10, 'text/markdown', 'ready', 'md-etag', 1);
     UPDATE score_attachments SET current_file_id = 'preserved-attachment-file' WHERE id = 'preserved-attachment';
-  `, targetArgs });
+  `);
   const compatibleQueries = { ...preservedQueries,
     deletions: "SELECT id, object_key, created_at FROM score_object_deletions ORDER BY id",
     attachments: "SELECT * FROM score_attachments", files: "SELECT * FROM score_attachment_files" };
-  const prior = queryNamed(compatibleQueries);
-  applyMigrations("0028_count_pending_object_deletions.sql");
-  assert.deepEqual(queryNamed(compatibleQueries), prior);
-  assert.deepEqual(query("PRAGMA foreign_key_check"), []);
-  assert(query("SELECT platform_bytes FROM score_object_deletions").every(row => row.platform_bytes === 0));
-  executeD1({ command: `
+  const prior = await queryNamed(compatibleQueries);
+  await applyMigrations("0028_count_pending_object_deletions.sql");
+  assert.deepEqual(await queryNamed(compatibleQueries), prior);
+  assert.deepEqual(await query("PRAGMA foreign_key_check"), []);
+  assert((await query("SELECT platform_bytes FROM score_object_deletions")).every(row => row.platform_bytes === 0));
+  await execute(`
     INSERT INTO score_attachments (id, choir_id, score_id, kind, name, created_at, updated_at)
       VALUES ('pending-attachment', 'choir', 'preserved-score', 'audio', 'pending.wav', 2, 2);
     INSERT INTO score_attachment_files (id, attachment_id, choir_id, object_key, size_bytes, content_type, state, created_at)
       VALUES ('pending-file', 'pending-attachment', 'choir', 'pending.wav', 24, 'audio/wav', 'pending', 2);
     UPDATE score_attachments SET trashed_at=3, trash_expires_at=9999999999999 WHERE id='preserved-attachment';
     UPDATE score_object_deletions SET platform_bytes=17;
-  `, targetArgs });
+  `);
   const musicQueries = { ...compatibleQueries, deletions: "SELECT * FROM score_object_deletions ORDER BY id",
     usage: "SELECT * FROM free_file_storage_usage", foreignKeys: "PRAGMA foreign_key_check" };
-  const beforeMusic = queryNamed(musicQueries);
-  applyMigrations("0029_musicxml_attachments.sql");
-  assert.deepEqual(queryNamed(musicQueries), beforeMusic, "MusicXML migration preserves attachments, pending files, trash, quota and cleanup queue");
-  executeD1({ command: `
+  const beforeMusic = await queryNamed(musicQueries);
+  await applyMigrations("0029_musicxml_attachments.sql");
+  assert.deepEqual(await queryNamed(musicQueries), beforeMusic, "MusicXML migration preserves attachments, pending files, trash, quota and cleanup queue");
+  await execute(`
     INSERT INTO score_attachments (id, choir_id, score_id, kind, name, created_at, updated_at)
       VALUES ('music-attachment', 'choir', 'preserved-score', 'musicxml', 'score.mxl', 4, 4);
     INSERT INTO score_attachment_files (id, attachment_id, choir_id, object_key, size_bytes, content_type, state, created_at)
       VALUES ('music-file', 'music-attachment', 'choir', 'music.mxl', 13, 'application/vnd.recordare.musicxml', 'ready', 4);
     UPDATE score_attachments SET current_file_id='music-file' WHERE id='music-attachment';
-  `, targetArgs });
+  `);
   const originalUsage=beforeMusic.drives.find(row=>row.id==='choir').storage_used_bytes;
-  assert.equal(query("SELECT storage_used_bytes FROM choirs WHERE id='choir'")[0].storage_used_bytes, originalUsage+13);
-  executeD1({ command: "DELETE FROM score_attachments WHERE id='music-attachment'", targetArgs });
-  assert.equal(query("SELECT storage_used_bytes FROM choirs WHERE id='choir'")[0].storage_used_bytes, originalUsage);
-  assert.equal(query("SELECT count(*) AS count FROM score_object_deletions WHERE object_key='music.mxl'")[0].count,1);
-  assert.deepEqual(query("PRAGMA foreign_key_check"), []);
+  assert.equal((await query("SELECT storage_used_bytes FROM choirs WHERE id='choir'"))[0].storage_used_bytes, originalUsage+13);
+  await execute("DELETE FROM score_attachments WHERE id='music-attachment'");
+  assert.equal((await query("SELECT storage_used_bytes FROM choirs WHERE id='choir'"))[0].storage_used_bytes, originalUsage);
+  assert.equal((await query("SELECT count(*) AS count FROM score_object_deletions WHERE object_key='music.mxl'"))[0].count,1);
+  assert.deepEqual(await query("PRAGMA foreign_key_check"), []);
 
 }
 
-function verifyImageRetirement() {
+async function verifyImageRetirement() {
   // Seed the actual 0015 tables after every preceding migration, with an
   // authorized uploader and a current PDF belonging to the existing note tree.
-  executeD1({ command: `
+  await execute(`
     UPDATE choirs SET storage_used_bytes = storage_used_bytes + 100 WHERE id = 'choir';
     INSERT INTO score_versions
       (id, choir_id, score_id, version_number, object_key, size_bytes, sha256,
@@ -388,7 +383,7 @@ function verifyImageRetirement() {
       ('original-derivative-deletion', 'derived/already-queued.png', 123),
       ('original-pdf-deletion', 'scores/preserved.pdf', 456),
       ('original-unrelated-deletion', 'unrelated/queued.pdf', 789);
-  `, targetArgs });
+  `);
   const preservedQueries = {
     drives: "SELECT * FROM choirs ORDER BY id",
     scores: "SELECT * FROM scores ORDER BY id",
@@ -400,7 +395,7 @@ function verifyImageRetirement() {
     scorePreferences: "SELECT * FROM user_score_layer_preferences ORDER BY user_id, choir_id, score_id, slot",
     sequence: "SELECT seq FROM sqlite_sequence WHERE name = 'annotation_sync_operations'",
   };
-  const before = queryNamed({
+  const before = await queryNamed({
     ...preservedQueries,
     foreignKeys: "PRAGMA foreign_key_check",
     jobs: "SELECT * FROM score_image_jobs",
@@ -414,9 +409,9 @@ function verifyImageRetirement() {
   assert(before.objects.length > 0 && before.operations.length > 0);
   const expectedKeys = [...new Set([...before.deletions, ...before.objectsToRetire].map(row => row.object_key))].sort();
 
-  applyMigrations("0025_remove_score_images.sql");
+  await applyMigrations("0025_remove_score_images.sql");
 
-  const after = queryNamed({
+  const after = await queryNamed({
     ...preservedQueries,
     foreignKeys: "PRAGMA foreign_key_check",
     retiredSchema: "SELECT name FROM sqlite_master WHERE name GLOB 'score_image_*'",
@@ -489,28 +484,21 @@ function verifyResetAndRelatedRecords(state) {
   assert.deepEqual(state.foreignKeyCheck, []);
 }
 
-function query(command) {
-  return executeD1({ command, targetArgs })[0]?.results ?? [];
+async function query(command) {
+  const [rows] = await execute(command);
+  return rows;
 }
 
-function queryMany(commands) {
-  const result = executeD1({ command: commands.join(";\n"), targetArgs });
-  assert.equal(result.length, commands.length);
-  return result.map((entry) => entry.results ?? []);
+async function queryMany(commands) {
+  const results = await execute(commands.join(";\n"));
+  assert.equal(results.length, commands.length);
+  return results;
 }
 
-function queryNamed(commands) {
+async function queryNamed(commands) {
   const entries = Object.entries(commands);
-  const results = queryMany(entries.map(([, command]) => command));
+  const results = await queryMany(entries.map(([, command]) => command));
   return Object.fromEntries(entries.map(([name], index) => [name, results[index]]));
-}
-
-function applyMigrations(...names) {
-  // Calls are the data-observation boundaries above. Preserve SQL order and
-  // per-migration PRAGMAs while avoiding a Wrangler process for each file.
-  const file = join(persistencePath, "migration-batch.sql");
-  writeFileSync(file, names.map(name => readFileSync(join(repositoryRoot, "migrations", name), "utf8")).join("\n;\n"));
-  executeD1({ file, targetArgs });
 }
 
 function legacyFixtureSql() {

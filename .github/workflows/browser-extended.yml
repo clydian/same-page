@@ -71,7 +71,9 @@ jobs:
         if: github.event_name == 'pull_request' && steps.related.outputs.smoke == 'true'
         run: |
           npm ci --prefer-offline --no-audit --no-fund
-          npm run build
+          # Same artifact steps as CI. prepare already built the player.
+          npm run copy:native-source
+          npm run build:artifacts
           node scripts/release-artifact.mjs seal "$GITHUB_SHA"
           tar -cf release.tar dist migrations wrangler.jsonc package-lock.json release.json
         env:

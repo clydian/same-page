@@ -11,6 +11,17 @@ const extended = {
   smoke: ["admin-workbench", "connection-sampling", "diagnostic-reports", "file-touch-links", "invite-connection-failover", "loading-stability", "musicxml-audio-startup", "musicxml-cursor-overflow", "musicxml-native-selection", "musicxml-playback", "musicxml-startup", "pdf-codecs-smoke", "playback-load-failure", "playback-scrub", "playback-ux", "practice-compare", "practice-loop", "practice-reader-layout", "practice-rhythm", "practice-score-entry", "practice-unified-controls"],
 };
 
+// Only direct, runnable core specs from a single suite can opt into a
+// smaller PR run. Renames include the deleted path in the unfiltered diff.
+export function changedCoreSpecs({ suite, entries, changedFiles, eventName }) {
+  if (eventName !== "pull_request" || !changedFiles?.length) return null;
+  const directory = suite === "visual" ? "visual-report" : "browser-tests";
+  const changed = new Set(changedFiles);
+  const matches = entries.filter(file => file.endsWith(".test.mjs") && changed.has(`${directory}/${file}`) &&
+    !extended[suite].includes(file.slice(0, -".test.mjs".length)));
+  return matches.length === changed.size ? matches.sort() : null;
+}
+
 // Select the complete scope and reject empty shards. Visual tests retain
 // native Node shards; the smoke runner partitions by recorded file cost.
 export function selectBrowserTests({ suite, group = "all", shard = "1/1", entries }) {

@@ -4,7 +4,7 @@ import { revokeDriveReadResources, type ReadState } from "../settings/read-resou
 import { localDatabase } from "../platform/local-database";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
-import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
+import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, experienceOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
 import { clearLocalDriveMaterials, readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, recordLocalDriveScoreChange } from "./local-drive-directory";
 import { noCapabilities, hasManagement } from "../../shared/drive-permissions";
 import type { ScoreSummary } from "../../shared/scores";
@@ -417,7 +417,26 @@ export class DriveLibrary {
       : captured ? await localDatabase.driveDirectories.get(JSON.stringify([captured.ownerKey, this.choirId])) : null;
     signal.throwIfAborted();
     if (directory?.accessRevoked && captured) return this.retainedAccess(await readRetainedScores(captured));
-    if (!this.ownerKey.startsWith("user:")) return null;
+    if (this.ownerKey.startsWith("guest:")) {
+      if (!captured) return null;
+      // A first PDF open can create the guest workspace after bootstrap, so
+      // there may be saved files without a persisted directory. Preview files
+      // use a separate owner. Never merge the two sets or grant membership.
+      const preview = { ...createLocalWorkspace(experienceOwnerKey(captured.ownerKey), this.choirId, ""), sessionEpoch: captured.sessionEpoch };
+      let isPreview = directory?.choir.isPreviewEntry === true;
+      let scores = await readRetainedScores(isPreview ? preview : captured);
+      if (!directory && !scores.length) {
+        scores = await readRetainedScores(preview);
+        isPreview = true;
+      }
+      signal.throwIfAborted();
+      if (!scores.length) return null;
+      return { kind: "opened", local: true, isMember: false,
+        choir: directory?.choir ?? { id: this.choirId, name: t("driveLibraryMusicScoresRetainedDevice"),
+          guestAdmissionMode: "invite", ...(isPreview && { isPreviewEntry: true as const }) },
+        result: { scores, permissions: { capabilities: noCapabilities() }, storage: { usedBytes: 0, limitBytes: 1 } },
+      };
+    }
     return { kind: "opened", local: true, isMember: false,
       rememberedMembership: directory?.membership ?? false,
       managementVisible: hasManagement(directory?.capabilities ?? noCapabilities()), rememberedCapabilities: directory?.capabilities,

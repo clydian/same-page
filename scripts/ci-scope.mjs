@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { changedCoreSpecs } from "./browser-test-selection.mjs";
 
 const rootDocuments = new Set(["README.md", "CONTEXT.md", "AGENTS.md"]);
 const checkNames = [
@@ -78,12 +79,20 @@ export function determineCiScope({ cwd, eventName, event }) {
     const selected = selectChecks(files);
     if (browserGroup === "library") selected.performance = false;
     if (selected.deploy) selected.build = true;
+    let focused;
+    const directory = files[0].split("/")[0];
+    if (eventName === "pull_request" && ["visual-report", "browser-tests"].includes(directory) &&
+        files.every(file => file.startsWith(directory + "/") && file.endsWith(".test.mjs"))) {
+      const suite = directory === "visual-report" ? "visual" : "smoke";
+      focused = changedCoreSpecs({ suite, entries: readdirSync(path.join(cwd, directory)), changedFiles: files, eventName });
+    }
     return {
       full: true,
       ...selected,
       browserGroup,
       base,
-      reason: `Selected checks for: ${files.join(", ")}`,
+      ...(focused && { focusedCount: focused.length }),
+      reason: `${focused ? "Only core browser tests changed" : "Selected checks for"}: ${files.join(", ")}`,
     };
   } catch {
     return full("Comparison history unavailable; running all checks.");
@@ -216,8 +225,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.env.GITHUB_OUTPUT) {
     const outputs = {
       ...scope,
-      visualShards: JSON.stringify(coreBrowserShards.visual),
-      smokeShards: JSON.stringify(scope.browserGroup === "library" ? [1, 2] : coreBrowserShards.smoke),
+      visualShards: JSON.stringify(coreBrowserShards.visual.slice(0, scope.focusedCount)),
+      smokeShards: JSON.stringify(scope.browserGroup === "library" ? [1, 2] : coreBrowserShards.smoke.slice(0, scope.focusedCount)),
     };
     const output = ["full", ...checkNames, "browserGroup", "base", "visualShards", "smokeShards"]
       .map((name) => `${name}=${outputs[name] ?? ""}`)
