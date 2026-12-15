@@ -20,7 +20,7 @@ import { usePracticePopoverHeight } from './use-practice-popover-height';
 import { PracticeSpeed } from './practice-speed';
 
 type Props = {
-  source?: PlaybackSource; embedded?: boolean; focus: PracticeFocus; notationZoom?: NotationZoomProps; ready: boolean; playing: boolean; message?: string; failed?: boolean;
+  source?: PlaybackSource; embedded?: boolean; embeddedTitle?: string; focus: PracticeFocus; notationZoom?: NotationZoomProps; ready: boolean; playing: boolean; message?: string; failed?: boolean;
   preparation?: { loaded: number; total: number };
   hint?: ReactNode;
   loopPreviewing?: boolean; position: string; loopStatus?: string; timeline: Timeline; tempo?: { bpm: number; unit: number }; speed?: number; setSpeed?(value: number): void; previousDisabled: boolean; nextDisabled: boolean;
@@ -102,7 +102,7 @@ export function PracticePlayerShell(props: Props) {
     {!props.embedded && isXml && source && <PracticeSplit active={view === 'compare'} ownerKey={source.ownerKey} />}
     {isXml && <header className="practice-header" aria-label={t("practiceReading")} data-no-native-selection data-floating={!props.embedded || undefined} ref={header}>
       <div id="practice-view-controls" className="practice-header-tools" hidden={toolsCollapsed}>
-      {props.embedded ? <strong>{t("candidatePreview")}</strong> : <MenuTrigger>
+      {props.embedded ? <strong>{props.embeddedTitle ?? t("candidatePreview")}</strong> : <MenuTrigger>
         <Button className="practice-view-trigger" aria-label={t("showScore")} aria-description={t("currentView", { view: viewLabels[view] })} data-short-label={view === 'pdf' ? 'PDF' : view === 'compare' ? t("compare") : t("reflow")}><span className="practice-view-label">{viewLabels[view]}</span><ChevronDown size={14} aria-hidden="true" /></Button>
         <Popover className="practice-view-popover" placement="bottom start" offset={6}>
           <Menu aria-label={t("showScore")} selectionMode="single" selectedKeys={[view]} onAction={key => { if (key === 'pdf' || key === 'xml' || key === 'compare') selectView(key); }}>

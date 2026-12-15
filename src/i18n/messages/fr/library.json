@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Espace disponible : {available} sur {limit}. La corbeille et les PDF en attente de confirmation occupent de l’espace.",
   "uploadQueueWaitingCount": "· {count} en attente",
   "uploadTransferRate": "· Moyenne {rate}/s",
+  "permissionSpendCredits": "Utiliser les crédits du disque",
+  "permissionSpendCreditsDescription": "Utiliser les crédits du disque pour transcrire. Le droit d’importer reste indépendant.",
   "permissionUploadScores": "Importer des fichiers",
   "permissionModifyScores": "Modifier des fichiers",
   "permissionTrashScores": "Supprimer et restaurer des fichiers",

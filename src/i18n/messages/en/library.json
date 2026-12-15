@@ -671,6 +671,8 @@
   "uploadStorageCapacity": "Drive space remaining: {available} / {limit}. Trash and unconfirmed PDFs count toward storage.",
   "uploadQueueWaitingCount": "· {count} waiting",
   "uploadTransferRate": "· Average {rate}/s",
+  "permissionSpendCredits": "Spend drive credits",
+  "permissionSpendCreditsDescription": "Use credits from this drive for transcription. Upload permission is separate.",
   "permissionUploadScores": "Upload files",
   "permissionModifyScores": "Modify files",
   "permissionTrashScores": "Delete and restore files",
