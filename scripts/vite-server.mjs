@@ -58,7 +58,7 @@ export async function startViteServer({ script, port, cwd = process.cwd(), env =
       }
       shutdown.signal.throwIfAborted();
       await prepare?.({ statePath, configPath, origin, signal: shutdown.signal });
-      if (script === "preview" && seedPreviewRelease) await preparePreviewRelease({ cwd, statePath, configPath, config });
+      if (script === "preview" && seedPreviewRelease) await preparePreviewRelease({ cwd, statePath, configPath });
       shutdown.signal.throwIfAborted();
       return { origin, configPath };
     })();
