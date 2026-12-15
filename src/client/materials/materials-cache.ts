@@ -4,7 +4,7 @@ import { readAvailableOfflineSession } from "../auth/offline-session";
 import { offlineFileFenceKeys } from "../offline/offline-file-fence";
 import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
-import { clearDriveMaterialCache, deleteMaterialFiles, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
+import { clearDriveMaterialCache, deleteMaterialFilesById, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
 import { captureNavigationIdentity } from "../settings/navigation-events";
 import { loadMaterials, MaterialRequestError, readMaterialContent } from "./materials-api";
 
@@ -47,24 +47,36 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
       signal.throwIfAborted();
       if ((await localDatabase.system.get(fence))?.value !== started[0]) return;
       if (!item) return clearDriveMaterialCache(owner, choirId);
-      await forgetItem(owner, choirId, item.id, item.parentId);
+      const parentKey = materialDirectoryKey(owner, choirId, item.parentId);
+      const parent = parseDirectory((await localDatabase.system.get(parentKey))?.value);
+      if (parent) {
+        const items = parent.items.filter(entry => entry.id !== item.id);
+        await localDatabase.system.put({ key: parentKey, value: JSON.stringify({ ...parent, items }) });
+      }
+      await forgetMaterialEntries(owner, choirId, new Set([item.id]));
       await localDatabase.system.put({ key: fence, value: crypto.randomUUID() });
     }),
   };
 }
 
-async function forgetItem(owner: string, choirId: string, entryId: string, parentId?: string | null) {
-  await deleteMaterialFiles(owner, choirId, materialStorageId(entryId));
-  const parentKey = materialDirectoryKey(owner, choirId, parentId);
-  const parent = parseDirectory((await localDatabase.system.get(parentKey))?.value);
-  if (parent) await localDatabase.system.put({ key: parentKey, value: JSON.stringify({ ...parent, items: parent.items.filter(item => item.id !== entryId) }) });
-  for (const row of await materialDirectories(owner, choirId).toArray()) {
-    if (row.key !== materialDirectoryKey(owner, choirId, entryId) && !parseDirectory(row.value)?.ancestors.some(folder => folder.id === entryId)) continue;
-    for (const item of parseDirectory(row.value)?.items ?? []) {
-      if (item.kind === "file") await deleteMaterialFiles(owner, choirId, materialStorageId(item.id));
+async function forgetMaterialEntries(
+  owner: string, choirId: string, removedIds: ReadonlySet<string>, revisedIds: readonly string[] = [],
+) {
+  const fileIds = new Set([...removedIds, ...revisedIds]);
+  if (removedIds.size > 0) {
+    const removedDirectoryKeys = new Set(Array.from(removedIds, id => materialDirectoryKey(owner, choirId, id)));
+    const directoryKeys: string[] = [];
+    for (const { key, value } of await materialDirectories(owner, choirId).toArray()) {
+      const directory = parseDirectory(value);
+      if (!removedDirectoryKeys.has(key) && !directory?.ancestors.some(folder => removedIds.has(folder.id))) continue;
+      directoryKeys.push(key);
+      for (const item of directory?.items ?? []) {
+        if (item.kind === "file") fileIds.add(item.id);
+      }
     }
-    await localDatabase.system.delete(row.key);
+    await localDatabase.system.bulkDelete(directoryKeys);
   }
+  await deleteMaterialFilesById(owner, choirId, fileIds);
 }
 
 export async function forgetRemovedMaterial(userId: string, choirId: string, entry: MaterialEntry, signal: AbortSignal) {
@@ -116,13 +128,16 @@ export function readMaterialDirectory(
       await cache.save(async () => {
         const entries = new Map(fresh.items.map(entry => [entry.id, entry]));
         const old = parseDirectory((await localDatabase.system.get(key))?.value);
+        const removedIds = new Set<string>();
+        const revisedIds: string[] = [];
         for (const previous of old?.items ?? []) {
           const entry = entries.get(previous.id);
-          if (!entry) await forgetItem(cache.owner, choirId, previous.id, previous.parentId);
+          if (!entry) removedIds.add(previous.id);
           else if (previous.kind === "file" && revision(previous) !== revision(entry)) {
-            await deleteMaterialFiles(cache.owner, choirId, materialStorageId(previous.id));
+            revisedIds.push(previous.id);
           }
         }
+        await forgetMaterialEntries(cache.owner, choirId, removedIds, revisedIds);
         await localDatabase.system.put({ key, value: JSON.stringify(fresh) });
       });
       return fresh;
