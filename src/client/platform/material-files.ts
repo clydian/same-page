@@ -31,11 +31,21 @@ export async function deleteMaterialFiles(owner: string, choirId?: string, stora
   if (storageId !== undefined && !storageId.startsWith("material:")) return 0;
   const stored = await storedMaterialFiles(owner, choirId, storageId);
   await localDatabase.system.bulkDelete(stored.map(file => file.key));
-  const files = await readMaterialCatalog(owner);
-  const remaining = files.filter(file => (choirId !== undefined && file.choirId !== choirId) ||
-    (storageId !== undefined && materialStorageId(file.entry.id) !== storageId));
-  if (remaining.length !== files.length) await writeMaterialCatalog(owner, remaining);
+  await pruneMaterialCatalog(owner, file => (choirId === undefined || file.choirId === choirId) &&
+    (storageId === undefined || materialStorageId(file.entry.id) === storageId));
   return stored.reduce((total, file) => total + (file.materialBytes?.byteLength ?? 0), 0);
+}
+
+export async function deleteMaterialFilesById(owner: string, choirId: string, entryIds: ReadonlySet<string>) {
+  if (entryIds.size === 0) return;
+  await localDatabase.system.bulkDelete(Array.from(entryIds, id => materialFileKey(owner, choirId, id)));
+  await pruneMaterialCatalog(owner, file => file.choirId === choirId && entryIds.has(file.entry.id));
+}
+
+async function pruneMaterialCatalog(owner: string, remove: (file: StoredMaterial) => boolean) {
+  const files = await readMaterialCatalog(owner);
+  const remaining = files.filter(file => !remove(file));
+  if (remaining.length !== files.length) await writeMaterialCatalog(owner, remaining);
 }
 export function isMaterialCacheKey(key: string, owner: string) {
   return key === catalogKey(owner) || ["offline-material", "material-directory", "material-fence"].some(kind => key.startsWith(prefix(kind, owner)));
