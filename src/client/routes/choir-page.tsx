@@ -9,6 +9,7 @@ import { readerHref } from "../reader/reader-entry";
 import { startPlayback, type PlaybackSource } from "../playback/playback-store";
 import { DrivePreparation } from "../score-library/drive-preparation";
 import { useLibraryAttachmentPresentation } from "../score-library/attachments/use-library-attachment-presentation";
+import type { AttachmentChanged } from "../score-library/attachments/use-attachment-mutation";
 import { AttachmentEntry } from "../score-library/attachments/attachment-entry";
 import { LibraryTaskLoading } from "../score-library/library-task-dialog";
 import { AttachmentCount, AttachmentPending, AttachmentRows, type AttachmentSelection } from "../score-library/attachments/attachment-list";
@@ -183,6 +184,16 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     return library.refresh();
   };
   const refreshAfterMutation = library.changed;
+  const attachmentChanged: AttachmentChanged = async update => {
+    if (!update) {
+      setAttachmentGeneration(value => value + 1);
+      await refreshAfterMutation();
+      return;
+    }
+    const change = library.confirmAttachment(update.attachment, update.created);
+    if (change) attachments.confirm(change.previous, change.score, update.attachment);
+    void refreshAfterMutation();
+  };
   const updateSearch = (value: string) => {
     setAttachmentReveal(undefined);
     library.setSearch(value);
@@ -209,7 +220,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const attachmentDialog = attachmentSelection && attachmentSessionCurrent && (access.kind === "loading" || (access.kind === "opened" && !access.retained)) && <AttachmentEntry
         key={`${attachmentSelection.sessionId ?? "guest"}:${attachmentSelection.score.id}:${attachmentSelection.attachment?.id ?? attachmentSelection.action}`}
         selection={attachmentSelection} choirId={choirId} ownerKey={cacheOwner} canModify={access.kind === "opened" && access.result.permissions.capabilities.operations.operations.includes("modifyFiles")} writable={attachmentsEnabled}
-        onClose={() => setAttachmentSelection(null)} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }} />;
+        onClose={() => setAttachmentSelection(null)} onChanged={attachmentChanged} />;
 
   // Reset private task selections only at a definitive boundary; temporary
   // connection checks keep the same mounted form and its unsaved input.
@@ -470,7 +481,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       key={`${playbackSelection.sessionId}:${playbackScore.id}`}
       source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
       availability={playbackAvailability} canUpload={can("uploadFiles") && !access.retained}
-      onClose={closePlaybackPicker} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }}
+      onClose={closePlaybackPicker} onChanged={attachmentChanged}
       onPlay={playFromLibrary} />}</>
   );
 }

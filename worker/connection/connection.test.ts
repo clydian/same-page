@@ -164,6 +164,7 @@ it('has credentialed exact-origin CORS, rejects missing/untrusted mutation origi
   expect(streamed.status).toBe(206);
   expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Score-Version');
   expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Attachment-Revision');
+  expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Same-Page-Material-Revision');
   expect(streamed.headers.get('x-attachment-revision')).toBe('1');
   expect((await streamed.arrayBuffer()).byteLength).toBe(128);
   expect((await worker.fetch(request, { ...bindings, CONNECTIONS_ENABLED: 'false' }, ctx())).status).toBe(404);

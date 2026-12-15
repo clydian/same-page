@@ -10,6 +10,7 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
   const metadata = useLibraryAttachments(choirId, requested, active, generation, owner);
   return {
     retry: metadata.retry,
+    confirm: metadata.confirm,
     forScore(score: ScoreSummary) {
       const status = metadata.statusFor(score.id);
       const rows: ScoreAttachment[] = [];

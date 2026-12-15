@@ -8,6 +8,7 @@ import { isSettingsReadDenied } from "../../settings/settings-request";
 const FRESH_MS = 30_000;
 const MAX_SCORES = 100;
 type ScoreRevision = [string, number, number | null];
+const scoreRevision = (score: ScoreSummary): ScoreRevision => [score.id, score.updatedAt, score.attachmentCount ?? null];
 type Entry = { revision: string; items: ScoreAttachment[]; readAt: number; attempt: number };
 type Snapshot = { key: string; entries: Map<string, Entry>; failed: boolean; refreshing: boolean };
 
@@ -16,6 +17,7 @@ type Snapshot = { key: string; entries: Map<string, Entry>; failed: boolean; ref
 class AttachmentMetadata {
   constructor(private choirId: string, private generation: string, private owner?: string) {}
   private entries = new Map<string, Entry>();
+  private currentRead?: AbortController;
   private listeners = new Set<() => void>();
   private snapshot: Snapshot = { key: "", entries: new Map(), failed: false, refreshing: false };
   getSnapshot = () => this.snapshot;
@@ -34,8 +36,21 @@ class AttachmentMetadata {
     for (const [id, entry] of this.entries) this.entries.set(id, { ...entry, readAt: -Infinity });
     this.publish(this.snapshot.key, this.snapshot.failed, false);
   }
+  confirm(previous: ScoreSummary, score: ScoreSummary, attachment: ScoreAttachment) {
+    this.currentRead?.abort();
+    const prior = this.entries.get(score.id);
+    // Only patch a complete matching list. A collapsed, unread directory
+    // keeps its count and will be fetched normally on expansion.
+    if (previous.attachmentCount && prior?.revision !== JSON.stringify(scoreRevision(previous))) return;
+    const items = previous.attachmentCount && prior ? [...prior.items] : [];
+    const index = items.findIndex(item => item.id === attachment.id);
+    if (index === -1) items.push(attachment);
+    else if (items[index].revision <= attachment.revision) items[index] = attachment;
+    this.entries.set(score.id, { revision: JSON.stringify(scoreRevision(score)), items, readAt: -Infinity, attempt: -1 });
+    this.publish(this.snapshot.key, false, true);
+  }
   load(scoreKey: string, attempt: number) {
-    const abort = new AbortController();
+    const abort = this.currentRead = new AbortController();
     const rows = JSON.parse(scoreKey) as ScoreRevision[];
     const visible = new Set(rows.map(row => row[0]));
     this.trim(visible);
@@ -71,7 +86,7 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
   const resource = useMemo(() => new AttachmentMetadata(choirId, generation, owner), [choirId, generation, owner]);
   const snapshot = useSyncExternalStore(resource.subscribe, resource.getSnapshot);
   const [attempt, setAttempt] = useState(0);
-  const scoreKey = JSON.stringify(scores.filter(score => includeEmpty || (score.attachmentCount ?? 0) > 0).map(score => [score.id, score.updatedAt, score.attachmentCount ?? null]));
+  const scoreKey = JSON.stringify(scores.filter(score => includeEmpty || (score.attachmentCount ?? 0) > 0).map(scoreRevision));
   const key = JSON.stringify([owner ?? null, generation, scoreKey, attempt]);
   useEffect(() => {
     if (active) return resource.load(scoreKey, attempt);
@@ -102,6 +117,10 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     loading: active && scores.some(score => (score.attachmentCount ?? 0) > 0 && statusFor(score.id) === "loading"),
     pending: active && (!current || current.refreshing),
     refreshing: current?.refreshing ?? false, error: current?.failed ?? false,
+    confirm: (previous: ScoreSummary, score: ScoreSummary, attachment: ScoreAttachment) => {
+      resource.confirm(previous, score, attachment);
+      setAttempt(value => value + 1);
+    },
     retry: () => setAttempt(value => value + 1),
   };
 }

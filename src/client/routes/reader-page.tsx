@@ -624,7 +624,13 @@ function ReaderPageContent() {
             cloudState === "active" ? "online" : loadedOffline ? "offline" : "unavailable"}
           canUpload={reader.snapshot.canUploadAttachments === true && !guestExperience}
           open={playbackEntryOpen} onOpenChange={setPlaybackEntryOpen}
-          onChanged={async () => { await syncReader(workspace, { push: false, fresh: true }); }} />
+          onChanged={async update => {
+            const refresh = syncReader(workspace, { push: false, fresh: true });
+            // A confirmed upload can close the picker. Reader sync reports
+            // failures and access changes through its existing subscription.
+            if (update) void refresh.catch(() => undefined);
+            else await refresh;
+          }} />
       </Suspense>}
 
       {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (

@@ -11,11 +11,11 @@ import { scoreDisplayName } from "../../../shared/score-display-name";
 import { AttachmentConnectionFeedback, AttachmentShell } from "./attachment-shell";
 import type { AttachmentSelection } from "./attachment-list";
 import { readMarkdown } from "./api";
-import { useAttachmentMutation, type AttachmentReceipt } from "./use-attachment-mutation";
+import { type AttachmentChanged, useAttachmentMutation, type AttachmentReceipt } from "./use-attachment-mutation";
 import { markdownDraftEpoch, readMarkdownDraft, removeMarkdownDraft, writeMarkdownDraft } from "./markdown-drafts";
 
 const loadEditor = () => import("./markdown-editor");
-type Props = { selection: AttachmentSelection; choirId: string; ownerKey: string; canModify: boolean; writable: boolean; onClose: () => void; onBack?: () => void; onChanged: () => Promise<void> };
+type Props = { selection: AttachmentSelection; choirId: string; ownerKey: string; canModify: boolean; writable: boolean; onClose: () => void; onBack?: () => void; onChanged: AttachmentChanged };
 type Snapshot = { attachment: ScoreAttachment | null; text: string };
 
 export default function MarkdownAttachment(props: Props) {
