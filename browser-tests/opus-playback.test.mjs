@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mkdir} from 'node:fs/promises';
 import {chromium,webkit,expect} from '@playwright/test';
 import {startStorageFixture} from './storage-fixture.mjs';
 import {setLoopRange,changeNotationSize,closePractice} from './practice-controls.mjs';
@@ -36,11 +35,9 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  const pieces=page.locator('.practice-score-piece');await expect(pieces).toHaveCount(2);
  const boxes=await pieces.evaluateAll(nodes=>nodes.map(node=>({y:node.getBoundingClientRect().y,bottom:node.getBoundingClientRect().bottom,systems:node.querySelectorAll('svg').length})));
  assert.ok(boxes[1].y>=boxes[0].bottom,'each independent score begins a new block');
- const output='artifacts/verification/flat-opus';if(engine==='chromium'){await mkdir(output,{recursive:true});await page.screenshot({path:output+'/independent-scores.png'});}
  // Drag uses the existing timeline, including its normal preview and commit.
  const box=await timeline.boundingBox();await page.mouse.move(box.x+8,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width*.4,box.y+box.height/2,{steps:5});
  await expect(page.locator('.practice-timeline-preview')).toContainText('第 2-1 小节');
- if(engine==='chromium') await page.screenshot({path:output+'/drag-second-score.png'});
  await page.mouse.up();await expect(timeline).toHaveValue('2');
  await expectSourceTempo(240);
  await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByRole('button',{name:'声部混音',exact:true}).click();
@@ -76,7 +73,6 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  await changeNotationSize(page,'放大谱面');await expect(page.locator('.practice-measure-label')).toHaveText(['1-1','1-2','2-1','2-2']);
  await bar.getByRole('button',{name:'练习设置',exact:true}).click();await page.getByRole('button',{name:'声部混音',exact:true}).click();
  await expect(page.getByRole('button',{name:'独奏 Bass',exact:true})).toHaveAttribute('aria-pressed','true');
- if(engine==='chromium') await page.screenshot({path:output+'/cross-score-loop.png'});
  await page.getByRole('button',{name:'关闭练习设置',exact:true}).click();
  await page.setViewportSize({width:390,height:600});
  const viewport=page.locator('.practice-notation-scroll');await viewport.hover();await page.mouse.wheel(0,220);
@@ -87,6 +83,9 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  await expect(pieces.nth(1).locator('svg text').first()).toHaveCSS('fill','rgb(230, 230, 230)');
  await expect(timeline).toHaveValue('1');
  await closePractice(page);
+ // Both engines have exercised audio, reflow and cross-piece loops. One
+ // engine is enough for the large synthetic book and distant seek matrix.
+ if (engine === 'webkit') { assert.deepEqual(errors, []); return; }
  // One longer synthetic book exercises the notation window and musical anchor.
  const longBytes=await opusMusicXmlFixture(24);
  assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${crypto.randomUUID()}/file?name=Original-long-opus.mxl&size=${longBytes.length}`,{data:longBytes})).status(),201);
@@ -101,11 +100,9 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  const reading=page.locator('.practice-measure-label').filter({hasText:/^12-1$/}),readingY=()=>reading.evaluate(node=>node.getBoundingClientRect().y);await expect(reading).toBeVisible();
  await viewport.hover();await page.mouse.wheel(0,40);await expect(page.getByRole('button',{name:'恢复自动跟随',exact:true})).toBeVisible();
  const before=(await readingY());
- if(engine==='chromium')await page.screenshot({path:output+'/local-reflow-before.png'});
  await changeNotationSize(page,'放大谱面');await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('70%');
  await expect(reading).toBeVisible();await expect.poll(async()=>Math.abs(await readingY()-before),{message:'reflow preserves the source measure at the reading position'}).toBeLessThan(12);
  assert.ok(await mounted.count()<8,'reflow does not engrave the whole book');
- if(engine==='chromium')await page.screenshot({path:output+'/local-reflow-after.png'});
  await viewport.hover();await page.mouse.wheel(0,900);
  await expect.poll(()=>page.locator('.practice-score-piece').evaluateAll(nodes=>{const view=document.querySelector('.practice-notation-scroll').getBoundingClientRect();return nodes.some((node,index)=>{const box=node.getBoundingClientRect();return index>11&&node.querySelector('svg')&&box.bottom>view.top&&box.top<view.bottom;});})).toBe(true);
  await expect(timeline).toHaveValue('34');assert.ok(await mounted.count()<8,'manual browsing keeps notation bounded without seeking audio');

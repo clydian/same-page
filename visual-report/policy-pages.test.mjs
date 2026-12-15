@@ -60,9 +60,14 @@ async function verifyPlans(page, english) {
     : /Go 和 Plus 在云盘内购买.*一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
   await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  assert.equal(await table.evaluate(element => [...element.rows].every(row => [...row.cells].every(cell => cell.scrollWidth <= cell.clientWidth))), true);
+  await checkLayout(page, table);
   return create;
+}
+
+async function checkLayout(page, table) {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  if (table) assert.equal(await table.evaluate(element =>
+    [...element.rows].every(row => [...row.cells].every(cell => cell.scrollWidth <= cell.clientWidth))), true);
 }
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
@@ -72,9 +77,8 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     let browser;
     try {
       browser = await engine.launch({ headless: true });
-      for (const width of [320, 390, 820, 1280]) {
-        // Policy navigation does not exercise the home page demos. Keep them still when leaving home between cases.
-        const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block" });
+      {
+        const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width: 320, height: 900 }, serviceWorkers: "block" });
         await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
         await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china" } }));
         const page = await context.newPage();
@@ -91,14 +95,21 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
             await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
               .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
-            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+            await checkLayout(page);
           }
           assert.equal(await page.getByRole("button", { name: /购买|支付|管理订阅/ }).count(), 0);
           assert.equal(await page.locator('a[href*="checkout"], a[href*="customer-portal"]').count(), 0);
-          if (process.env.POLICY_SCREENSHOTS === "1" && name === "chromium" && width !== 320) {
-            await mkdir("docs/evidence/pricing-policies", { recursive: true });
-            await page.screenshot({ path: `docs/evidence/pricing-policies/${path}-${width}.png`, fullPage: true });
+          // The offer, legal copy and links are independent of width. Resize
+          // the live page to check the remaining layouts without replaying them.
+          for (const width of [390, 820, 1280]) {
+            await page.setViewportSize({ width, height: 900 });
+            await checkLayout(page, path === "pricing" ? page.getByRole("table", { name: "比较云盘方案" }) : undefined);
+            if (process.env.POLICY_SCREENSHOTS === "1" && name === "chromium") {
+              await mkdir("docs/evidence/pricing-policies", { recursive: true });
+              await page.screenshot({ path: `docs/evidence/pricing-policies/${path}-${width}.png`, fullPage: true });
+            }
           }
+          await page.setViewportSize({ width: 320, height: 900 });
           await page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" }).click();
           await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
           await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");

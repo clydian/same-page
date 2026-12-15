@@ -125,3 +125,44 @@ it("the real runner executes only related files across shards and propagates fai
   const empty = run("1/1", repo.git("rev-parse", "HEAD"));
   expect(empty.status).toBe(0); expect(empty.stdout).toContain("no related tests selected");
 });
+
+it("focuses only direct core spec PRs, never a push, deletion, mixed change or missing history", () => {
+  const gate = selectBrowserTests({ suite: "visual", group: "gate", entries });
+  const file = "visual-report/auth-keyboard.test.mjs";
+  const focused = (changedFiles, eventName = "pull_request") =>
+    planBrowserTests({ suite: "visual", entries, changedFiles, eventName }).required;
+  expect(focused([file])).toEqual(["auth-keyboard.test.mjs"]);
+  expect(focused([file], "push")).toEqual(gate);
+  for (const changed of [
+    null, [], [file, "src/client/app.tsx"], [file, "visual-report/setup.mjs"],
+    [file, "visual-report/deleted.test.mjs"], [file, "visual-report/reader-ux.test.mjs"],
+    [file, "browser-tests/access-smoke.test.mjs"],
+  ]) expect(focused(changed)).toEqual(gate);
+});
+
+it("the PR workflow runs exactly the edited core spec and propagates its failure", () => {
+  const repo = repository();
+  for (const file of readdirSync("browser-tests").filter(file => file.endsWith(".test.mjs"))) {
+    repo.put(`browser-tests/${file}`, "throw Error('unexpected spec');\n");
+  }
+  const base = repo.commit();
+  repo.put("browser-tests/access-smoke.test.mjs", "import test from 'node:test'; test('sentinel', () => { throw Error('expected failure'); });\n");
+  repo.commit();
+  const output = path.join(repo.cwd, ".git", "scope");
+  const event = path.join(repo.cwd, ".git", "event.json");
+  writeFileSync(event, JSON.stringify({ pull_request: { base: { sha: base } } }));
+  const options = { cwd: repo.cwd, encoding: "utf8", env: {
+    ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: event,
+    GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: "",
+  } };
+  execFileSync(process.execPath, [fileURLToPath(new URL("./ci-scope.mjs", import.meta.url))], options);
+  const scope = readFileSync(output, "utf8");
+  expect(scope).toContain("smoke=true\n");
+  expect(scope).toContain("smokeShards=[1]\n");
+  expect(scope).toContain("build=true\n");
+  const runner = fileURLToPath(new URL("./run-browser-tests.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [runner, "smoke", "gate", "1/1", base], options);
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain("expected failure");
+  expect(result.stdout).not.toContain("unexpected spec");
+});

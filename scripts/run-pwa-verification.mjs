@@ -16,15 +16,26 @@ async function verify(script, ...args) {
 const workspace = await createBrowserBuildWorkspace();
 try {
   const rootBuilds = await buildBrowserPair(workspace, false);
-  const channelBuilds = await buildBrowserPair(workspace, true);
-  console.log('Prepared two root-path and two channel-enabled fixture builds');
-  await verify('verify-pwa-update', ...rootBuilds);
-  await verify('verify-playback-upgrade', ...channelBuilds);
   const current = join(rootBuilds[1], 'client');
-  await verify('verify-shell-lifecycle', current);
-  await verify('verify-shell-retention');
-  await verify('verify-update-diagnostics', current);
-  await verify('verify-release-channels');
+
+  // Root builds have already been moved out of dist. Only the channel task
+  // writes there now. Each verifier owns its server, profile and evidence.
+  const verifyRoot = async () => {
+    await verify('verify-pwa-update', ...rootBuilds);
+    await verify('verify-shell-lifecycle', current);
+  };
+  const verifyChannels = async () => {
+    const channelBuilds = await buildBrowserPair(workspace, true);
+    await verify('verify-playback-upgrade', ...channelBuilds);
+    await verify('verify-shell-retention');
+    await verify('verify-update-diagnostics', current);
+    await verify('verify-release-channels');
+  };
+
+  // Even on failure, wait for both tasks before removing their inputs.
+  const results = await Promise.allSettled([verifyRoot(), verifyChannels()]);
+  const errors = results.filter(result => result.status === 'rejected').map(result => result.reason);
+  if (errors.length) throw new AggregateError(errors, 'PWA verification failed');
 } finally {
   await workspace.dispose();
 }
