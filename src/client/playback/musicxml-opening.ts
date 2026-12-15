@@ -10,6 +10,10 @@ import { holdUpdate } from '../updates/update-safety';
 import { captureNavigationIdentity, onDriveChange } from '../settings/navigation-events';
 import { prepareOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 
+// This module is lazy. Keep the public engine result for this document just
+// like the player shell, including failures until the recovery page reloads.
+const engineModule = import('@same-page/player').catch(cause => new PlayerModuleLoadError('player_module_load_failed', { cause }));
+
 export interface MusicXmlOpeningSnapshot {
   session: PlayerSession | null;
   progress: MusicXmlReadProgress;
@@ -90,7 +94,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
         resolveMusicXmlSource(source, abort.signal, lease,
           () => loading.stage('authorized'), progress => { if (active && !abort.signal.aborted) publish({ progress }); }),
         // A missing module must not mask a simultaneous access denial.
-        import('@same-page/player').catch(cause => new PlayerModuleLoadError('player_module_load_failed', { cause })),
+        engineModule,
       ]);
       if (!current()) throw new Error('offline_identity_changed');
       abort.signal.throwIfAborted();
