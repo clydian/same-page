@@ -3,10 +3,14 @@ import type { PDFDocumentProxy } from "./pdf-document";
 import { ExportSession } from "./export-session";
 import { authenticatedLocalOwnerKey, createLocalWorkspace, LocalWorkspaceOwnerChangedError } from "../platform/local-workspace";
 
-const io = vi.hoisted(() => ({ read: vi.fn(), prepare: vi.fn(), generate: vi.fn(), hold: vi.fn(), refresh: () => {} }));
-vi.mock("../annotations/annotation-state", () => ({ readScoreAnnotationState: io.read }));
-vi.mock("./prepare-export", () => ({ prepareExport: io.prepare }));
-vi.mock("./export-score", () => ({ exportScore: io.generate }));
+const io = vi.hoisted(() => ({ access: vi.fn(), read: vi.fn(), prepare: vi.fn(), generate: vi.fn(), hold: vi.fn(), refresh: () => {} }));
+vi.mock("../annotations/annotation-state", () => ({ readAnnotationLayers: async () => (await io.read()).layers }));
+vi.mock("./prepare-export", () => ({ prepareExport: io.prepare, assertExportAccess: io.access }));
+vi.mock("./export-score", async importOriginal => ({
+  ...await importOriginal<typeof import("./export-score")>(),
+  exportScore: io.generate,
+  prepareExportLayers: async () => ({ layers: (await io.read()).layers, ready: new Set() }),
+}));
 vi.mock("../updates/update-safety", () => ({ holdUpdate: io.hold }));
 vi.mock("dexie", async importOriginal => ({
   ...await importOriginal<typeof import("dexie")>(),
@@ -18,8 +22,10 @@ vi.mock("dexie", async importOriginal => ({
   } }),
 }));
 
+const score = { id: "score", choirId: "drive", fileName: "score.pdf", updatedAt: 1,
+  currentVersion: { id: "v1", versionNumber: 1, sizeBytes: 3, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 } };
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("reader"), "drive", "score");
-const target = { workspace, versionId: "v1", fileName: "score.pdf", authenticatedUserId: "reader" };
+const target = { workspace, score, authenticatedUserId: "reader" };
 const sessions: ExportSession[] = [];
 function start() {
   const session = new ExportSession(target);
@@ -32,7 +38,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 const state = { layers: [], annotations: [] };
-const pdf = (snapshot: unknown = state) => ({ blob: new Blob(["pdf"]), snapshot: JSON.stringify(snapshot) });
+const pdf = (snapshot: { layers: object[] } = state) => ({ blob: new Blob(["pdf"]), layers: snapshot.layers });
 const tick = () => vi.advanceTimersByTimeAsync(300);
 
 beforeEach(() => {
@@ -70,40 +76,44 @@ it("ignores a cancelled generation completing after its replacement, including i
   expect(session.getSnapshot().file).not.toBeNull();
 });
 
-it("keeps files unavailable while notes change during generation, then regenerates", async () => {
-  const old = deferred<ReturnType<typeof pdf>>();
-  io.generate.mockReturnValueOnce(old.promise);
-  const session = start(); await tick();
-  const changed = { layers: [], annotations: [{ id: "new-note" }] };
-  io.read.mockResolvedValue(changed); io.refresh();
-  await vi.advanceTimersByTimeAsync(0);
-  old.resolve(pdf());
-  io.generate.mockResolvedValue({ blob: new Blob(["new"]), snapshot: JSON.stringify(changed) });
-  await tick();
-  expect(io.generate).toHaveBeenCalledTimes(2);
-  expect(await session.getSnapshot().file?.text()).toBe("new");
-});
-
-it("accepts the generation's fresh pull without starting a second generation", async () => {
+it("ignores note updates during and after original export without reading their contents", async () => {
   const pending = deferred<ReturnType<typeof pdf>>();
   io.generate.mockReturnValueOnce(pending.promise);
   const session = start(); await tick();
-  const fresh = { layers: [], annotations: [] , revision: 2 };
-  io.read.mockResolvedValue(fresh); io.refresh();
+  io.read.mockResolvedValue({ ...state, annotations: [{ id: "new-note" }] }); io.refresh();
   await vi.advanceTimersByTimeAsync(0);
-  pending.resolve({ blob: new Blob(["fresh"]), snapshot: JSON.stringify(fresh) });
+  pending.resolve(pdf());
   await tick();
-  expect(session.getSnapshot().file).not.toBeNull();
+  const file = session.getSnapshot().file;
+  expect(file).not.toBeNull();
+  io.refresh(); await tick();
+  expect(session.getSnapshot().file).toBe(file);
+  expect(io.read).not.toHaveBeenCalled();
   expect(io.generate).toHaveBeenCalledOnce();
+});
+
+it("preserves the selected snapshot when colors, notes or unrelated layers change", async () => {
+  const shared = { id: "shared", kind: "shared", subscribed: true, sharedSlot: "E" };
+  io.read.mockResolvedValue({ layers: [shared] });
+  const session = start(); await tick();
+  io.generate.mockResolvedValue(pdf({ layers: [shared] }));
+  session.setIncludeNotes(true); await tick();
+  const file = session.getSnapshot().file;
+  expect(file).not.toBeNull();
+  io.read.mockResolvedValue({ layers: [{ ...shared, displayColor: "red" }, { id: "other" }], annotations: [{ id: "changed" }] });
+  io.refresh(); await tick();
+  expect(session.getSnapshot().file).toBe(file);
+  expect(io.generate).toHaveBeenCalledTimes(2);
 });
 
 it("invalidates ready output and refreshes layer choices when permission changes", async () => {
   const permitted = { layers: [{ id: "shared", kind: "shared", subscribed: true }], annotations: [] };
-  io.prepare.mockReturnValueOnce({ promise: Promise.resolve({ source: {}, layers: permitted.layers }), destroy: vi.fn() });
-  io.read.mockResolvedValue(permitted); io.generate.mockResolvedValue(pdf(permitted));
+  io.read.mockResolvedValue(permitted);
   const session = start(); await tick();
-  expect(session.getSnapshot().selected).toEqual(["shared"]);
+  io.generate.mockResolvedValue(pdf(permitted));
   session.setIncludeNotes(true); await tick();
+  expect(session.getSnapshot().selected).toEqual(["shared"]);
+  expect(session.getSnapshot().file).not.toBeNull();
   const observations: ReturnType<ExportSession["getSnapshot"]>[] = [];
   const unsubscribe = session.subscribe(() => observations.push(session.getSnapshot()));
   io.read.mockResolvedValue(state); io.refresh(); await vi.advanceTimersByTimeAsync(0);
@@ -134,10 +144,10 @@ it("retries preparation and generation failures in the same session", async () =
 
 it("disables an existing file on read failure and allows a fresh observed read", async () => {
   const session = start(); await tick();
-  io.read.mockRejectedValue(new LocalWorkspaceOwnerChangedError()); io.refresh(); await tick();
+  io.access.mockRejectedValue(new LocalWorkspaceOwnerChangedError()); io.refresh(); await tick();
   expect(session.getSnapshot().file).toBeNull();
   expect(session.getSnapshot().readError).toContain("登录状态已变化");
-  io.read.mockResolvedValue(state); session.retry(); await tick();
+  io.access.mockResolvedValue(undefined); session.retry(); await tick();
   expect(session.getSnapshot().readError).toBeNull();
   expect(session.getSnapshot().file).not.toBeNull();
 });
@@ -203,10 +213,9 @@ it("starts with the original score and leaves personal layers opt-in after prepa
   const prepared = { ...state, layers };
   pending.resolve({ source: {}, layers });
   io.read.mockResolvedValue(prepared);
-  io.generate.mockResolvedValue(pdf(prepared));
   io.refresh();
   await tick();
-  expect(session.getSnapshot()).toMatchObject({ includeNotes: false, selected: ["ensemble"] });
+  expect(session.getSnapshot()).toMatchObject({ includeNotes: false, selected: [] });
   expect(io.generate.mock.lastCall?.[3]).toEqual([]);
   session.setIncludeNotes(true);
   await tick();

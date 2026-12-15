@@ -773,6 +773,7 @@
     "customLayers": "Selecionar camadas para esta partitura",
     "layersFailed": "Não foi possível ler as camadas de anotações. Tente novamente.",
     "progress": "Mesclando PDFs, {done} de {count} processados…",
+    "exportFileMissing": "Esta versão de “{name}” não está neste dispositivo. Conecte-se à internet e tente de novo.",
     "exportFileFailed": "Não foi possível exportar “{name}”. Confira se é possível abrir e tente novamente.",
     "exportFailed": "A mesclagem falhou. Confira a pasta e as camadas de anotações e tente novamente."
   }

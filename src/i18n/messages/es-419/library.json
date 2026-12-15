@@ -773,6 +773,7 @@
     "customLayers": "Elegir capas para esta partitura",
     "layersFailed": "No se pudieron leer las capas de notas. Inténtalo de nuevo.",
     "progress": "Combinando PDF, {done} de {count} procesados…",
+    "exportFileMissing": "Esta versión de «{name}» no está en este dispositivo. Conéctate a Internet y vuelve a intentarlo.",
     "exportFileFailed": "No se pudo exportar «{name}». Comprueba que se pueda abrir e inténtalo de nuevo.",
     "exportFailed": "No se completó la combinación. Revisa la carpeta y las capas de notas e inténtalo de nuevo."
   }

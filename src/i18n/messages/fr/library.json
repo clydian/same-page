@@ -773,6 +773,7 @@
     "customLayers": "Choisir les calques de cette partition",
     "layersFailed": "Impossible de lire les calques de notes. Réessayez.",
     "progress": "Fusion des PDF, {done} sur {count} traités…",
+    "exportFileMissing": "Cette version de « {name} » est absente de cet appareil. Connectez-vous à Internet et réessayez.",
     "exportFileFailed": "Impossible d’exporter « {name} ». Vérifiez qu’il peut être ouvert et réessayez.",
     "exportFailed": "La fusion a échoué. Vérifiez le contenu du dossier et les calques de notes, puis réessayez."
   }

@@ -773,6 +773,7 @@
     "customLayers": "為這首譜單獨選擇筆記層",
     "layersFailed": "無法讀取筆記層，請再試。",
     "progress": "正在合併 PDF，已處理 {done} / {count} 份…",
+    "exportFileMissing": "本機缺少「{name}」的這個版本。請連上網路後再試。",
     "exportFileFailed": "無法匯出「{name}」。請確認仍可開啟後再匯出。",
     "exportFailed": "合併未完成，請核對資料夾內容和筆記層後再試。"
   }
