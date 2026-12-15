@@ -27,11 +27,17 @@ uv pip install --python /tmp/samepage-score-025/bin/python \
   --scope system --measure 1 --output /tmp/samepage-transcription-system.png
 ```
 
-## 托管验证待办
+## 托管验证结果
+
+2026-12-15 使用 Agents API 和 gpt-6-astra 在小型托管沙箱完成一次公开合成 PDF 盲测。沙箱安装了 Python 3.14.8、Score CLI 0.2.25、Verovio 6.3.0 和 resvg-py 0.5.0。仅提供 PDF 和精简后的 CLI 安装包，未提供参考 XML。会话创建至完成并读取用量耗时 78.4 秒，平台当时记录约 0.57 美元，包含 143714 个输入 token（117452 个缓存）和 2632 个输出 token。这是单次会话估值，不能用于推算其他谱面的准确率、延迟或最终账单。
+
+已下载 XML、系统渲染图和校验记录，清理远端制品与会话，撤销临时密钥。四小节的 9 个音符、1 个休止符、各自时值和速度 92 均与参考匹配。回看没有发现需要更正的音符，纠错能力尚未验证。本地 Score CLI 校验通过，将真实结果注入浏览器夹具后，试听和下载回归通过。合谱 Worker 仍只支持本地夹具，当前 20 秒运行时限不足以完成这次真实任务。
+
+## 托管验证范围
 
 在服务支持的地区、获准使用的独立 API 项目里，只把公开的 `transcription.pdf` 和固定版 Score CLI 源码交给一个 OpenAI 托管沙箱。先验证 Python 3.14、Verovio 6.3.0 和 resvg-py 0.5.0 能在沙箱内安装并实际渲染。再让 Agent 仅依据 PDF 生成 XML，渲染后对照原谱并修正，把最终 XML 写到 `/workspace/outputs/`。取回后与测试目录里的参考 XML 核对四小节音高、时值、休止和速度，再在合谱内实际播放。这个实验使用真实输入图像进行识谱，本地夹具只验证文件传递和播放。清理沙箱、发布制品和用 Files API 上传的副本。额度与容器费用以获准项目为准，地区覆盖以官方清单为准。 [托管沙箱](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) · [文件与制品](https://developers.openai.com/api/docs/guides/agents-api/environments/files) · [支持地区](https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories)
 
-通过后再接入真实任务执行器。合谱服务端每次以发起用户和云盘范围复核读取，只向 Agent 提供指定 PDF。合谱凭证保留在服务端。生效的工具权限由服务端配置决定。失权或过期时阻断制品交付并请求终止仍在运行的托管任务。未来助理的只读工具按用户明确授权的范围逐项增加。
+下一步接入真实任务执行器。合谱服务端每次以发起用户和云盘范围复核读取，只向 Agent 提供指定 PDF。合谱凭证保留在服务端。生效的工具权限由服务端配置决定。失权或过期时阻断制品交付并请求终止仍在运行的托管任务。未来助理的只读工具按用户明确授权的范围逐项增加。
 
 ## 单次托管盲测
 
@@ -45,7 +51,7 @@ curl -fsSL https://codeload.github.com/clydian/score-cli/tar.gz/ba2eac636b334b86
 "$trial/venv/bin/python" scripts/transcription-hosted.py "$trial/score.tgz"
 ```
 
-只有显式传入 `--live` 才创建一个计费会话。用独立项目的临时密钥设置进程环境变量 `OPENAI_API_KEY`，不要把密钥写到仓库或命令历史里。使用前确认项目授权、地区和额度。会话支出限制设为 200 美分，等待上限五分钟，实际费用以平台为准。脚本不自动重试创建。中断后根据打印的会话 ID 检查残留制品和会话，测试结束撤销临时密钥。
+只有显式传入 `--live` 才创建一个计费会话。用独立项目的临时密钥设置进程环境变量 `OPENAI_API_KEY`，不要把密钥写到仓库或命令历史里。使用前确认项目授权、地区和额度。受限密钥需要 Agents → Write 和 Model capabilities → Responses → Write。仅开启前者会在启动任务时收到缺少 `api.responses.write` 的 401。会话支出限制设为 200 美分，等待上限五分钟，实际费用以平台为准。脚本不自动重试创建。中断后根据打印的会话 ID 检查残留制品和会话，测试结束撤销临时密钥。
 
 ```bash
 "$trial/venv/bin/python" scripts/transcription-hosted.py "$trial/score.tgz" --live "$trial/output"
