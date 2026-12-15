@@ -1,8 +1,8 @@
 import type { Env } from "../env";
 import { releaseContract, releaseManifestSchema, type ReleaseManifest, type ReleaseChannel } from "../../src/shared/release-channels";
-export type ChannelRow = { stable: string; beta: string; revision: number };
+type ChannelRow = { stable: string; beta: string; revision: number };
 export function releaseDB(env: Env) { return env.DB.withSession("first-primary"); }
-export async function channels(env: Env) {
+async function channels(env: Env) {
   return releaseDB(env).prepare("SELECT stable,beta,revision FROM release_channels WHERE id=1").first<ChannelRow>();
 }
 
@@ -108,8 +108,16 @@ async function releaseVersion(env: Env, sealed: Promise<ReleaseManifest | null>)
   } catch { return null; }
 }
 
-export function compatibilityReady(env: Env, stable: string, candidate: string) {
-  return verifyCompatibility(env, stable, candidate, id => manifest(env, id));
+export async function readStableForPromotion(env: Env, candidate: string): Promise<string | null> {
+  const pointer = await channels(env);
+  if (!pointer) return null;
+  const candidateManifest = await manifest(env, candidate);
+  if (!candidateManifest) return null;
+
+  // Readiness and the compatibility proof use the same verified candidate seal.
+  const compatible = await verifyCompatibility(env, pointer.stable, candidate,
+    id => id === candidate ? Promise.resolve(candidateManifest) : manifest(env, id));
+  return compatible ? pointer.stable : null;
 }
 
 async function verifyCompatibility(env: Env, stable: string, candidate: string, readManifest: (id: string) => Promise<ReleaseManifest | null>) {

@@ -228,7 +228,8 @@ it("uses product admin authority and retries exactly one audited promotion",asyn
       expect.objectContaining({ buildId: B, version: 'v26.10.22.1530' }),
     ]) });
     const input={id:crypto.randomUUID(),expectedBeta:B,expectedRevision:1};
-    const promote=()=>call('/api/admin/releases/promote',{method:'POST',headers,body:JSON.stringify(input)});
+    const promote = (frontEndReleases = env.FRONTEND_RELEASES) =>
+      call('/api/admin/releases/promote', { method: 'POST', headers, body: JSON.stringify(input) }, { FRONTEND_RELEASES: frontEndReleases });
     expect((await promote()).status).toBe(503); // A ready artifact alone is not a compatibility proof.
     const report=JSON.stringify({version:1,passed:true,stable:A,candidate:B,stableProbe:'0'.repeat(64),candidateProbe:'0'.repeat(64),engines:['chromium','webkit']});
     await env.FRONTEND_RELEASES!.put(`compatibility/${B}/${A}.json`,report);
@@ -250,7 +251,12 @@ it("uses product admin authority and retries exactly one audited promotion",asyn
       expect.objectContaining({ buildId: B, version: 'v26.10.22.1530' }),
     ]) });
     expect(sealedReads.sort()).toEqual([`releases/${A}/sealed.json`, `releases/${B}/sealed.json`]);
-    expect((await promote()).status).toBe(204);expect((await promote()).status).toBe(204);
+    sealedReads.length = 0;
+    expect((await promote(FRONTEND_RELEASES)).status).toBe(204);
+    expect(sealedReads.sort()).toEqual([`releases/${A}/sealed.json`, `releases/${B}/sealed.json`]);
+    sealedReads.length = 0;
+    expect((await promote(FRONTEND_RELEASES)).status).toBe(204);
+    expect(sealedReads).toEqual([]);
     expect((await env.DB.prepare('SELECT * FROM release_promotions').all()).results).toHaveLength(1);
     const promoted = await (await call('/api/admin/releases', { headers })).json();
     expect(promoted).toMatchObject({ stable: B, beta: B, releases: expect.arrayContaining([
