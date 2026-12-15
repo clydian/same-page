@@ -7,7 +7,7 @@ import { signInPracticeFixture } from "./musicxml-fixture.mjs";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
 const validPdf = new URL("./fixtures/transcription.pdf", import.meta.url);
-const expectedXml = new URL("./fixtures/transcription.musicxml", import.meta.url);
+const expectedXml = process.env.TRANSCRIPTION_RESULT_XML ?? new URL("./fixtures/transcription.musicxml", import.meta.url);
 const startButton = (page) => page.getByRole("button", { name: "开始转谱", exact: true });
 const downloadButton = (page) => page.getByRole("button", { name: "下载 MusicXML", exact: true });
 
