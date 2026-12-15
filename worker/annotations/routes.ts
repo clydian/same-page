@@ -66,17 +66,24 @@ function selectReadableScoreLayers(columns: string, preferenceJoins = "") {
 annotationRoutes.get("/choirs/:choirId/scores/:scoreId/layers", async (context) => {
   const access = await resolveScoreAccess(context);
   if (access instanceof Response) return access;
-  return context.json(await readScoreLayers(context, access));
+  const { layers } = await readScoreNotes(context, access);
+  return context.json(layers);
 });
 
-export async function readScoreLayers(context: Context<AppEnvironment>, access: ResolvedScoreAccess) {
+export async function readScoreNotes(context: Context<AppEnvironment>, access: ResolvedScoreAccess, checkpoint?: {
+  cursor: number;
+  layerIds: readonly string[];
+}) {
+  const { DB: db } = context.env;
   const { choirId, scoreId } = access;
   const { member, bindings } = scoreLayerReader(access);
+  const includeDeleted = context.req.query("state") === "deleted" ? 1 : 0;
+  const statements: D1PreparedStatement[] = [];
 
   if (member) {
     const { id: membershipId, userId, lifecycleRevision } = member;
     const now = Date.now();
-    await context.env.DB.prepare(
+    statements.push(db.prepare(
       `INSERT OR IGNORE INTO annotation_layers
          (id, choir_id, score_id, kind, owner_user_id, name, sort_order,
           default_color, created_by_membership_id, created_at, updated_at)
@@ -84,14 +91,14 @@ export async function readScoreLayers(context: Context<AppEnvironment>, access: 
        WHERE EXISTS (SELECT 1 FROM memberships WHERE id = ? AND user_id = ? AND choir_id = ? AND status = 'active' AND lifecycle_revision = ?)
          AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = ?)
          AND NOT EXISTS (SELECT 1 FROM annotation_layers WHERE score_id = ? AND owner_user_id = ? AND kind = 'personal' AND deleted_at IS NULL)`,
-    ).bind(crypto.randomUUID(), choirId, scoreId, userId, membershipId, now, now, membershipId, userId, choirId, lifecycleRevision, userId, scoreId, userId).run();
+    ).bind(crypto.randomUUID(), choirId, scoreId, userId, membershipId, now, now, membershipId, userId, choirId, lifecycleRevision, userId, scoreId, userId));
   }
 
-  const query = context.env.DB.prepare(
-    `${scoreLayerReaderCte}
+  statements.push(db.prepare(
+    `${scoreLayerReaderCte}, listed AS (
     ${selectReadableScoreLayers(
       `layers.id, layers.kind, layers.default_slot, COALESCE(settings.name, layers.name) AS name, COALESCE(settings.sort_order, layers.sort_order) AS sort_order,
-            layers.sharing, layers.revision, layers.deleted_at, owner.display_name AS owner_name,
+            layers.sharing, layers.revision, layers.deleted_at, layers.created_at, owner.display_name AS owner_name,
             CASE WHEN subscriptions.subscribed = 0 THEN -1 WHEN subscriptions.user_id IS NULL THEN 0 ELSE 1 END AS personal_subscribed,
             layers.default_color AS product_default_color,
             settings.default_color AS admin_default_color,
@@ -112,16 +119,26 @@ export async function readScoreLayers(context: Context<AppEnvironment>, access: 
         AND score_preferences.slot = layers.default_slot
        LEFT JOIN personal_layer_subscriptions AS subscriptions
          ON subscriptions.layer_id = layers.id AND subscriptions.user_id = reader.user_id`,
-    )}
-     ORDER BY CASE layers.kind WHEN 'shared' THEN 0 ELSE 1 END,
-              sort_order, layers.created_at`,
-  ).bind(...bindings, context.req.query("state") === "deleted" ? 1 : 0);
-  const snapshot = await readSharedLayerSnapshot<LayerRow>(context.env.DB, choirId, query);
+    )})
+    SELECT choirs.shared_layer_revision, listed.*
+    FROM reader JOIN choirs ON choirs.id = reader.choir_id LEFT JOIN listed ON 1
+    ORDER BY CASE listed.kind WHEN 'shared' THEN 0 ELSE 1 END, listed.sort_order, listed.created_at`,
+  ).bind(...bindings, includeDeleted));
+  if (checkpoint) {
+    statements.push(scoreAnnotationQuery(db, bindings, checkpoint.cursor, includeDeleted, checkpoint.layerIds));
+  }
 
+  // Provisioning, the displayed layer list and the cursor's visibility check
+  // share a transaction. Legacy layer reads use the same list without a pull.
+  const [listed, pulled] = (await db.batch(statements)).slice(member ? 1 : 0);
+  const layerRows = listed.results as ScoreLayerRow[];
   return {
-    sharedLayerRevision: snapshot.sharedLayerRevision,
-    layers: snapshot.rows.map(row => ({ ...serializeLayer(row), canShare: row.kind === "personal" && row.can_edit === 1 && !!member })),
-    permissions: { canManageLayers: member ? memberCapabilities(member).operations.operations.includes("configureLayers") : false },
+    layers: {
+      sharedLayerRevision: layerRows[0].shared_layer_revision,
+      layers: layerRows.flatMap(row => row.id === null ? [] : [{ ...serializeLayer(row), canShare: row.kind === "personal" && row.can_edit === 1 && !!member }]),
+      permissions: { canManageLayers: member ? memberCapabilities(member).operations.operations.includes("configureLayers") : false },
+    },
+    annotations: pulled ? serializePulledAnnotations(pulled.results as PullResultRow[]) : undefined,
   };
 }
 
@@ -471,14 +488,26 @@ annotationRoutes.get("/choirs/:choirId/scores/:scoreId/annotations", async (cont
   const access = await resolveScoreAccess(context);
   if (access instanceof Response) return access;
   const cursor = Math.max(0, Number.parseInt(context.req.query("cursor") ?? "0", 10) || 0);
-  return context.json(await readScoreAnnotations(context, access, cursor));
+  const { bindings } = scoreLayerReader(access);
+  const { results } = await scoreAnnotationQuery(context.env.DB, bindings, cursor, 0).all<PullResultRow>();
+  return context.json(serializePulledAnnotations(results));
 });
 
-export async function readScoreAnnotations(context: Context<AppEnvironment>, access: ResolvedScoreAccess, cursor: number) {
-  const { bindings } = scoreLayerReader(access);
-  const rows = await context.env.DB.prepare(
+function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreLayerReader>["bindings"],
+  cursor: number, includeDeleted: 0 | 1, layerIds?: readonly string[]) {
+  // Recovery can list a deleted personal layer. Its ID counts toward the
+  // checkpoint while its notes stay out of the incremental pull.
+  return db.prepare(
     `${scoreLayerReaderCte},
-     readable AS (${selectReadableScoreLayers("layers.id, layers.owner_user_id, grants.id AS grant_id")})
+     listed AS MATERIALIZED (${selectReadableScoreLayers("layers.id, layers.owner_user_id, layers.deleted_at, grants.id AS grant_id")}),
+     readable AS (SELECT * FROM listed WHERE deleted_at IS NULL),
+     checkpoint AS (
+       SELECT CASE
+         WHEN ?7 IS NULL THEN ?6
+         WHEN json_array_length(?7) = (SELECT count(*) FROM listed)
+           AND NOT EXISTS (SELECT id FROM listed EXCEPT SELECT value FROM json_each(?7)) THEN ?6
+         ELSE 0 END AS cursor
+     ), delta AS (
      SELECT operations.sequence, objects.id,
        COALESCE(current.id, previous.id, source.id) AS layer_id, objects.version,
        CASE WHEN current.id IS NULL THEN 1 ELSE objects.deleted END AS deleted,
@@ -486,24 +515,30 @@ export async function readScoreAnnotations(context: Context<AppEnvironment>, acc
        CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
        CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
        objects.updated_at
-     FROM annotation_sync_operations operations JOIN reader
+     FROM annotation_sync_operations operations JOIN reader JOIN checkpoint
      JOIN annotation_objects objects ON objects.id = operations.annotation_id
      LEFT JOIN readable current ON current.id = objects.layer_id
      LEFT JOIN readable previous ON previous.id = operations.layer_id
      LEFT JOIN readable source ON source.id = operations.source_layer_id
      WHERE operations.score_id = reader.score_id AND operations.choir_id = reader.choir_id
-       AND operations.status = 'accepted' AND operations.sequence > ?6
+       AND operations.status = 'accepted' AND operations.sequence > checkpoint.cursor
        AND (current.id IS NOT NULL OR previous.id IS NOT NULL OR source.id IS NOT NULL)
-     ORDER BY operations.sequence ASC LIMIT 500`,
-  ).bind(...bindings, 0, cursor)
-    .all<PullRow>();
+     ORDER BY operations.sequence ASC LIMIT 500)
+     SELECT checkpoint.cursor AS effective_cursor, delta.* FROM checkpoint LEFT JOIN delta ON 1
+     ORDER BY delta.sequence ASC`,
+  ).bind(...bindings, includeDeleted, cursor, layerIds ? JSON.stringify(layerIds) : null);
+}
+
+function serializePulledAnnotations(rows: PullResultRow[]) {
   const latestById = new Map<string, AnnotationObjectRecord>();
-  let nextCursor = cursor;
-  for (const row of rows.results) {
-    nextCursor = Math.max(nextCursor, row.sequence);
+  // The checkpoint is present even when there are no operations in the page.
+  let nextCursor = rows[0].effective_cursor;
+  for (const row of rows) {
+    if (row.sequence === null) break;
+    nextCursor = row.sequence;
     latestById.set(row.id, serializeObject(row));
   }
-  return { hasMore: rows.results.length === 500, cursor: nextCursor, objects: [...latestById.values()] };
+  return { hasMore: rows.length === 500, cursor: nextCursor, objects: [...latestById.values()] };
 }
 
 async function resolveScoreAccess(
@@ -648,6 +683,8 @@ interface LayerRow {
   can_edit: number;
 }
 
+type ScoreLayerRow = { shared_layer_revision: number } & (LayerRow | { id: null });
+
 interface ObjectRow {
   id: string;
   layer_id: string;
@@ -659,6 +696,4 @@ interface ObjectRow {
   updated_at: number;
 }
 
-interface PullRow extends ObjectRow {
-  sequence: number;
-}
+type PullResultRow = { effective_cursor: number } & (ObjectRow & { sequence: number } | { sequence: null });
