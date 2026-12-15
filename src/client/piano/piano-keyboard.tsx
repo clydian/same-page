@@ -49,7 +49,7 @@ export function PianoKeyboard({ start, width, row, single, voices }: {
     onLostPointerCapture={event => voices.cancel(event.pointerId)}>
     {keys.map((key, index) => <button className="piano-key" type="button" key={key.midi} data-midi={key.midi}
       data-black={key.black || undefined} data-active={voices.pressed[row].has(key.midi) || undefined}
-      aria-label={key.name} data-octave={key.octave} tabIndex={key.midi === tabKey ? 0 : -1}
+      aria-label={key.name} tabIndex={key.midi === tabKey ? 0 : -1}
       style={{ left: `${key.position}%` }}
       onFocus={() => setFocused(key.midi)} onBlur={() => voices.cancel('keyboard')}
       onKeyDown={event => keyDown(event, index)} onKeyUp={event => {

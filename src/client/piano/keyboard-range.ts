@@ -9,7 +9,7 @@ const pianoKeys = Array.from({ length: lastMidi - firstMidi + 1 }, (_, index) =>
   const black = pitch.endsWith('♯');
   if (!black) whiteIndex++;
   const octave = Math.floor(midi / 12) - 1;
-  return { midi, name: `${pitch}${octave}`, black, whiteIndex, octave };
+  return { midi, name: `${pitch}${octave}`, black, whiteIndex };
 });
 export const whiteKeys = pianoKeys.filter(key => !key.black);
 export const middleC = whiteKeys.findIndex(key => key.midi === 60);

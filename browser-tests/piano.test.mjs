@@ -66,6 +66,9 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(page.locator('.piano-map-keys > i:not(.piano-map-band)')).toHaveCount(88);
       await expect(key('C4')).toHaveAttribute('data-midi', '60');
       await expect(key('C4')).toHaveText('C4');
+      const whiteKeyFaces = await page.locator('.piano-key:not([data-black])').evaluateAll(keys =>
+        keys.map(key => getComputedStyle(key).backgroundImage));
+      assert.equal(new Set(whiteKeyFaces).size, 1);
       await expect(key('F♯4')).toHaveAttribute('data-midi', '66');
       await expect(key('F♯4')).toHaveText('');
 
