@@ -38,7 +38,16 @@ test("real Worker D1/R2 score survives a browser restart offline via IndexedDB",
     context = await chromium.launchPersistentContext(profilePath, { locale: "zh-CN", headless: true, serviceWorkers: "allow" });
     await context.setOffline(true);
     const offlinePage = await context.newPage();
-    await offlinePage.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}?experience=1`);
+    const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+    await offlinePage.goto(drive);
+    const saved = offlinePage.getByRole("link", { name: fixture.fileName.replace(/\.pdf$/i, ""), exact: true });
+    await expect(saved).toHaveAttribute("href", `/choirs/${fixture.choirId}/scores/${fixture.scoreId}?experience=1`);
+    await expect(saved).not.toHaveAttribute("aria-disabled", "true");
+    await saved.click();
+    await expect(offlinePage).toHaveURL(`${drive}/scores/${fixture.scoreId}?experience=1`);
+    await expectSampleScoreContent(offlinePage);
+    stage = "offline reader deep link";
+    await offlinePage.reload();
     await expectSampleScoreContent(offlinePage);
     // Storage is exercised through product download/reopen, never preloaded or mocked.
     assert.equal(await offlinePage.evaluate(async () => {
