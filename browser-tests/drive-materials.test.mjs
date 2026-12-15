@@ -243,7 +243,26 @@ test("drive materials persist, share references, and merge the ordered folder wi
 
   await folderActions.click();
   await folderAction("合并导出 PDF").click();
+  // Save a new order in a second client while the original selection is open.
+  // Only the missing score bytes should be fetched. The cover was already opened.
+  const initialOrder = persisted.map(item => item.id);
+  const reorder = async previous => {
+    const response = await context.request.put(api + "/materials/order", {
+      headers: { "x-same-page-owner-user-id": owner.id },
+      data: { parentId: folder, previous, order: [...previous].reverse() },
+    });
+    assert.ok(response.ok());
+  };
+  await reorder(initialOrder);
+  const reads = [];
+  const recordRead = request => {
+    if (request.url().startsWith(api) && request.method() === "GET") reads.push(request.url().slice(api.length));
+  };
+  page.on("request", recordRead);
   const original = await getMergedPdf();
+  page.off("request", recordRead);
+  assert.deepEqual(reads, [`/scores/${fixture.scoreId}/versions/${fixture.versionId}/pdf`]);
+  await reorder([...initialOrder].reverse());
   assert.deepEqual(original.getPages().map(page => page.getWidth()), [400, 612, 612]);
   assert.deepEqual(overlayCount(original), [0, 0, 0]);
   await button("打开 PDF").click();
@@ -263,6 +282,15 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await scoreSettings.getByRole("checkbox", { name: personal.name, exact: true }).check();
   const withPersonal = await getMergedPdf();
   assert.deepEqual(overlayCount(withPersonal), [0, 0, 1]);
+  await button("关闭").click();
+
+  await folderActions.click();
+  await folderAction("合并导出 PDF").click();
+  await context.setOffline(true);
+  await button("生成 PDF").click();
+  await expect(dialog().getByRole("alert")).toContainText("本机缺少「本地链路测试」");
+  await expect(dialog().getByRole("link", { name: "下载 PDF" })).toHaveCount(0);
+  await context.setOffline(false);
   await button("关闭").click();
 
   await openFile("演出数据.json");

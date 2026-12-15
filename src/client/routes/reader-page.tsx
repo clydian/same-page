@@ -672,7 +672,7 @@ function ReaderPageContent() {
           {t("newerOfflineVersionAvailable")}
         </aside>
       ) : null}
-      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} versionId={score.currentVersion.id} fileName={score.fileName} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
+      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
       {readerPanel === "layers" ? (
         <Suspense fallback={null}>
         {/* Suspend before mounting the focus scope, including on the first open. */}

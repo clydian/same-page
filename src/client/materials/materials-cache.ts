@@ -6,7 +6,7 @@ import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
 import { clearDriveMaterialCache, deleteMaterialFilesById, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
 import { captureNavigationIdentity } from "../settings/navigation-events";
-import { loadMaterials, MaterialRequestError, readMaterialContent } from "./materials-api";
+import { loadMaterials, materialFilePath, MaterialRequestError, readMaterialContent } from "./materials-api";
 
 const maxCachedBytes = 100 * 1024 * 1024;
 const revision = (entry: MaterialEntry) => JSON.stringify([entry.updatedAt, entry.sizeBytes]);
@@ -35,11 +35,12 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
       await apply();
       await verify();
     }).catch(() => {}),
-    read: <T>(read: () => Promise<T>) => withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
+    read: <T>(read: (sessionId: string) => Promise<T>) => withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
       await verify(false);
       const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, choirId]));
-      if (!directory?.membership || directory.accessRevoked || !await readAvailableOfflineSession(userId)) return null;
-      const result = await read();
+      const session = await readAvailableOfflineSession(userId);
+      if (!directory?.membership || directory.accessRevoked || !session) return null;
+      const result = await read(session.sessionId);
       await verify(false);
       return result;
     }),
@@ -183,4 +184,34 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
       return blob;
     },
   });
+}
+
+// A directory refresh may change the order, but cannot replace the exporting member or session.
+export async function captureFolderExportAccess(userId: string, choirId: string, signal: AbortSignal) {
+  const access = await captureAccess(userId, choirId, signal);
+  const session = await access.read(async id => id);
+  if (!session) throw new Error("material_access_unavailable");
+  return async () => {
+    if (await access.read(async id => id) !== session) throw new Error("material_access_changed");
+  };
+}
+
+export async function captureMaterialPdf(userId: string, choirId: string, entry: MaterialEntry, online: boolean, signal: AbortSignal) {
+  const path = materialFilePath(choirId, entry.id);
+  const local = await readMaterialPreview(userId, choirId, entry, path, false, signal);
+  return async () => {
+    signal.throwIfAborted();
+    if (local) return local.arrayBuffer();
+    if (!online || !navigator.onLine) return null;
+    // Keep denial handling, but never cache export downloads or substitute a newer revision.
+    return readWithMaterialCache(userId, choirId, { kind: "file", id: entry.id, parentId: entry.parentId }, true, signal, {
+      restore: async () => null,
+      load: async () => {
+        const { response, body } = await readMaterialContent(path, signal, userId);
+        if (response.status !== 200 || response.headers.get("X-Same-Page-Material-Revision") !== String(entry.updatedAt) ||
+            body.byteLength !== entry.sizeBytes) throw new Error("material_revision_unavailable");
+        return body.buffer;
+      },
+    });
+  };
 }
