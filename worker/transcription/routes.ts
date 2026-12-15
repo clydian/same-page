@@ -38,8 +38,8 @@ async function balances(db: D1Database, userId: string, choirId: string, members
   const row = await db.prepare(`SELECT
     (SELECT coalesce(sum(delta),0) FROM credit_entries WHERE scope='personal' AND account_id=?) AS personal,
     (SELECT coalesce(sum(delta),0) FROM credit_entries WHERE scope='drive' AND account_id=?) AS drive,
-    (SELECT is_owner OR spend_credits FROM membership_capabilities WHERE id=?) AS allowed`)
-    .bind(userId, choirId, membershipId).first<{ personal: number; drive: number; allowed: number }>();
+    (is_owner OR spend_credits) AS allowed FROM membership_capabilities WHERE id=? AND user_id=? AND choir_id=? AND status='active'`)
+    .bind(userId, choirId, membershipId, userId, choirId).first<{ personal: number; drive: number; allowed: number }>();
   if (!row) throw new AuthorizationError();
   return { personal: row.personal, drive: row.drive, allowed: Boolean(row.allowed) };
 }

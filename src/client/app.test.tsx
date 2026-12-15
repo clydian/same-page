@@ -307,9 +307,9 @@ describe("AppRoutes", () => {
     const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
       if (input.endsWith("/permission-layers")) return Response.json({ layers: [{ slot: "S", name: "Soprano" }] });
       if (input.endsWith("/permission-changes")) return Response.json({ changes: [] });
-      if (input.endsWith("/permissions") && init?.method === "PUT") return new Response(null, { status: 204 });
+      if (input.endsWith("/permissions?credits=1") && init?.method === "PUT") return new Response(null, { status: 204 });
       if (input.endsWith("/management")) return Response.json({ isMember: true, name: "测试云盘", guestAdmissionMode: "open", capabilities: effectiveCapabilities(true, emptyPermissions(), emptyPermissions()), layers: [] });
-      if (input.endsWith("/memberships")) return Response.json({ actorId: "owner", capabilities: effectiveCapabilities(true, emptyPermissions(), emptyPermissions()), memberships: [member] });
+      if (input.endsWith("/memberships?credits=1")) return Response.json({ actorId: "owner", capabilities: effectiveCapabilities(true, emptyPermissions(), emptyPermissions()), memberships: [member] });
       return new Response(null, { status: 404 });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -317,13 +317,14 @@ describe("AppRoutes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "小林" }));
     fireEvent.click(await screen.findByText("编辑权限"));
     fireEvent.click(screen.getByRole("checkbox", { name: "上传文件：可以操作" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "使用云盘点数：可以操作" }));
     expect(screen.queryByRole("checkbox", { name: /可以授权他人/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "可授权他人" }));
     expect(screen.getByRole("checkbox", { name: "上传文件：可以授权他人" })).not.toBeChecked();
     fireEvent.click(screen.getByText("共享层"));
     fireEvent.click(screen.getByRole("checkbox", { name: "编辑 Soprano：可以授权他人" }));
     fireEvent.click(screen.getByRole("button", { name: "保存 小林 的权限" }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/choirs/choir-1/memberships/member/permissions", expect.objectContaining({ method: "PUT", body: JSON.stringify({ expectedRevision: 0, operations: { operations: ["uploadFiles"], sharedLayers: [] }, management: { operations: [], sharedLayers: ["S"] } }) })));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/choirs/choir-1/memberships/member/permissions?credits=1", expect.objectContaining({ method: "PUT", body: JSON.stringify({ expectedRevision: 0, operations: { operations: ["uploadFiles", "spendCredits"], sharedLayers: [] }, management: { operations: [], sharedLayers: ["S"] } }) })));
   });
 
   it("keeps the installed app's preview available through a failed lookup and retry", async () => {
