@@ -22,10 +22,10 @@ if (group === "related" || (base !== undefined && ["gate", "library"].includes(g
   selected = selectBrowserTests({ suite, group: "all", shard, entries: selected });
 } else selected = selectBrowserTests({ suite, group, shard, entries });
 const files = suite === "smoke" ? partitionSmokeTests(selected, shard) : selected;
-const args = ["--test", "--test-reporter=tap"];
-if (suite === "visual") args.push(`--test-shard=${shard}`);
-if (suite === "visual") args.push("--test-global-setup=./visual-report/setup.mjs", "--test-concurrency=2");
-else args.push("--test-concurrency=1"); // Stateful workerd fixtures must not compete for Vite dependency optimization.
+// Each file runs in its own process. startViteServer gives every fixture a
+// private Vite cache, listener and workerd store, including in preview mode.
+const args = ["--test", "--test-reporter=tap", "--test-concurrency=2"];
+if (suite === "visual") args.push(`--test-shard=${shard}`, "--test-global-setup=./visual-report/setup.mjs");
 console.log(`Browser suite ${suite}/${group} shard ${shard}, selected files: ${files.join(", ")}`);
 const result = spawnSync(process.execPath, [...args, ...files.map(file => `${directory}/${file}`)], { stdio: "inherit" });
 if (result.error) throw result.error;
