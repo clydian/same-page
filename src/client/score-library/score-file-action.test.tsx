@@ -16,6 +16,7 @@ const opened = (scores = [score]): DriveLibraryAccess & { kind: "opened" } => ({
   kind: "opened", choir: { id: "drive", name: "云盘", guestAdmissionMode: "invite" }, isMember: true,
   result: { scores, storage: { usedBytes: 100, limitBytes: 1000 }, permissions: { capabilities: effectiveCapabilities(true, emptyPermissions(), emptyPermissions()) } },
 });
+const renameReceipt = (fileName = "新谱.pdf") => Response.json({ score: { id: score.id, fileName, trashed: false } });
 const libraries: DriveLibrary[] = [];
 async function setup() {
   await activateAuthenticatedLocalOwner("one");
@@ -68,16 +69,34 @@ it("serializes rename submission and preserves the confirmed filename through fa
   let submission!: Promise<void>;
   await act(async () => { submission = result.current.submit("  新谱  "); await result.current.submit("错误重放"); });
   expect(request).toHaveBeenCalledTimes(1);
-  await act(async () => { response.resolve(Response.json({ score: { id: score.id, fileName: "新谱.pdf", trashed: false } })); await submission; });
+  await act(async () => { response.resolve(renameReceipt()); await submission; });
   const renamed = { ...score, fileName: "新谱.pdf" };
   expect(library.getSnapshot().scores).toEqual([renamed]);
   expect(readDriveLibrary("user:one", "drive")?.result.scores[0].fileName).toBe("新谱.pdf");
   expect((await directories.readLocalDriveDirectories("one"))[0].scores).toEqual([renamed, persistedOnly]);
-  expect(result.current.message).toContain("已保存");
-  transport.load.mockResolvedValue(opened([{ ...score, fileName: "新谱.pdf" }]));
-  await act(async () => { await result.current.retry(); });
+  await library.whenSettled();
+  expect(library.getSnapshot().refreshMessage).not.toBeNull();
+  expect(result.current.blocked).toBe(false);
   expect(complete).toHaveBeenCalledExactlyOnceWith("文件已重命名。");
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/choirs/drive/scores/score", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ fileName: "新谱.pdf" }) }));
+});
+
+it("releases a confirmed rename before reread and ignores the first list after a second rename", async () => {
+  const { library, transport, request, complete } = await setup();
+  const first = deferred<ReturnType<typeof opened>>();
+  transport.load.mockReturnValueOnce(first.promise).mockResolvedValueOnce(opened([{ ...score, fileName: "终稿.pdf" }]));
+  request.mockResolvedValueOnce(renameReceipt("确认名.pdf")).mockResolvedValueOnce(renameReceipt("终稿.pdf"));
+  const { result } = renderHook(() => useScoreFileAction(library, score, "rename", complete));
+  await act(async () => { await result.current.submit("草稿"); });
+  expect(complete).toHaveBeenCalledOnce();
+  expect(library.getSnapshot().scores[0].fileName).toBe("确认名.pdf");
+  expect(library.scoreChangeRecovery(score.id)).toBeUndefined();
+  await act(async () => { await result.current.submit("终稿"); });
+  await library.whenSettled();
+  first.resolve(opened());
+  await first.promise;
+  expect(library.getSnapshot().scores[0].fileName).toBe("终稿.pdf");
+  expect(complete).toHaveBeenCalledTimes(2);
 });
 
 it.each(["network", "persistence"])("keeps uncertain writes blocked through a %s recovery failure without repeating them", async failure => {
@@ -151,7 +170,10 @@ it("finishes a normal dialog action after the directory is persisted and refresh
 it.each(["unconfirmed", "saved"])("retains %s recovery across closing and reopening the real dialog", async outcome => {
   const { library, transport, request, complete } = await setup();
   if (outcome === "unconfirmed") request.mockRejectedValueOnce(new TypeError("connection lost"));
-  else vi.spyOn(directories, "recordLocalDriveScoreChange").mockRejectedValueOnce(new Error("disk unavailable"));
+  else {
+    request.mockResolvedValueOnce(renameReceipt());
+    vi.spyOn(directories, "recordLocalDriveScoreChange").mockRejectedValueOnce(new Error("disk unavailable"));
+  }
   const close = vi.fn();
   const element = <ScoreActionDialog library={library} choirId="drive" selection={{ score, action: "rename" }} onClose={close} onComplete={complete} />;
   const first = render(element);
@@ -184,7 +206,7 @@ it("waits for the departed dialog's pending write before rereading in a reopened
   await act(async () => { recovery = reopened.result.current.retry(); });
   expect(transport.load).toHaveBeenCalledTimes(before);
   transport.load.mockResolvedValue(opened([{ ...score, fileName: "新谱.pdf" }]));
-  await act(async () => { response.resolve(new Response(null, { status: 204 })); await submission; await recovery; });
+  await act(async () => { response.resolve(renameReceipt()); await submission; await recovery; });
   expect(complete).toHaveBeenCalledExactlyOnceWith("文件已重命名。");
   expect(request).toHaveBeenCalledTimes(1);
 });

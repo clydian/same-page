@@ -1,5 +1,7 @@
 import { getMessages, sourceLocale } from "../../i18n";
 
+export class PlayerModuleLoadError extends Error {}
+
 export type PracticeOpeningErrorCode =
   | "attachmentTimeout"
   | "localVerificationInterrupted"

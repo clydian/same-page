@@ -7,7 +7,7 @@ import { useUpdateStatus } from '../updates/use-update-status';
 import { useAppNavigation, useExitLayer } from '../navigation/navigation-context';
 import { playbackStore, setPlaybackView, stopPlayback } from './playback-store';
 import { useClosePlayback } from './use-close-playback';
-class PlayerModuleLoadError extends Error {}
+import { PlayerModuleLoadError } from './practice-error';
 function loadPlayer<T>(load: () => Promise<T>) {
   return load().catch(cause => { throw new PlayerModuleLoadError('player_module_load_failed', { cause }); });
 }

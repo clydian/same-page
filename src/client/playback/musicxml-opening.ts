@@ -1,5 +1,5 @@
-import { PracticeOpeningError, type PracticeOpeningErrorCode } from "./practice-error";
-import { createPlayerSession, type PlayerSession } from '@same-page/player';
+import { PlayerModuleLoadError, PracticeOpeningError, type PracticeOpeningErrorCode } from "./practice-error";
+import type { PlayerSession } from '@same-page/player';
 import { acquirePlaybackPreparation, clearPlaybackPreparation } from './playback-preparation';
 import { resolveMusicXmlSource, MUSICXML_READ_TIMEOUT_MS, type MusicXmlReadProgress } from './musicxml-source';
 import { musicXmlLoadingTracker } from './musicxml-loading';
@@ -7,7 +7,7 @@ import { playbackStore, stopPlayback, type PlaybackSource } from './playback-sto
 import { readAttachment } from '../score-library/attachments/api';
 import { isSettingsReadDenied } from '../settings/settings-request';
 import { holdUpdate } from '../updates/update-safety';
-import { onDriveChange } from '../settings/navigation-events';
+import { captureNavigationIdentity, onDriveChange } from '../settings/navigation-events';
 import { prepareOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 
 export interface MusicXmlOpeningSnapshot {
@@ -15,6 +15,7 @@ export interface MusicXmlOpeningSnapshot {
   progress: MusicXmlReadProgress;
   error: string | null;
   errorCode?: PracticeOpeningErrorCode;
+  moduleError?: PlayerModuleLoadError;
   offlineStatus: 'preparing' | 'ready' | 'failed';
 }
 interface OpeningTarget { source: PlaybackSource; container: HTMLDivElement; viewport: HTMLDivElement }
@@ -82,11 +83,24 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
       stopOffline(); unsubscribe?.(); player?.dispose(); lease.release(); loading.end('cancelled');
     };
     void (async () => {
-      const resolved = await resolveMusicXmlSource(source, abort.signal, lease,
-        () => loading.stage('authorized'), progress => { if (active && !abort.signal.aborted) publish({ progress }); });
+      // The public engine needs no score data. Keep authorization and source
+      // validation inside the resolver, and join before starting a session.
+      const current = captureNavigationIdentity();
+      const [resolved, engine] = await Promise.all([
+        resolveMusicXmlSource(source, abort.signal, lease,
+          () => loading.stage('authorized'), progress => { if (active && !abort.signal.aborted) publish({ progress }); }),
+        // A missing module must not mask a simultaneous access denial.
+        import('@same-page/player').catch(cause => new PlayerModuleLoadError('player_module_load_failed', { cause })),
+      ]);
+      if (!current()) throw new Error('offline_identity_changed');
       abort.signal.throwIfAborted();
       if (!active) return;
       clearTimeout(timeout);
+      if (engine instanceof PlayerModuleLoadError) {
+        loading.end('error');
+        publish({ moduleError: engine });
+        return;
+      }
       loading.source(resolved.tier); loading.stage('raw-ready');
       publish({ offlineStatus: resolved.tier === 'offline' ? 'ready' : resolved.retainPreparation ? 'preparing' : 'failed' });
       if (resolved.tier === 'offline') loading.stage('offline-ready');
@@ -121,7 +135,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
           automaticStarted = true; prepareOffline();
         }
       };
-      player = createPlayerSession(container, resolved.bytes, {
+      player = engine.createPlayerSession(container, resolved.bytes, {
         scrollElement: viewport, prepared: resolved.prepared,
         onLoadingStage: stage => { if (active) loading.stage(stage); },
         onFirstReadableSystem: () => { firstSystem = true; frontReady(); },

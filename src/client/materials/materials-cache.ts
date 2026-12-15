@@ -6,7 +6,7 @@ import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
 import { clearDriveMaterialCache, deleteMaterialFilesById, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
 import { captureNavigationIdentity } from "../settings/navigation-events";
-import { loadMaterials, materialFilePath, MaterialRequestError, readMaterialContent } from "./materials-api";
+import { loadMaterials, materialFilePath, MaterialRequestError, materialOwnerHeader, readMaterialContent, requestMaterial } from "./materials-api";
 
 const maxCachedBytes = 100 * 1024 * 1024;
 const revision = (entry: MaterialEntry) => JSON.stringify([entry.updatedAt, entry.sizeBytes]);
@@ -111,6 +111,8 @@ async function readWithMaterialCache<T>(
       }
     }
     signal.throwIfAborted();
+    // A slow online file check is not an offline access decision.
+    if (target.kind === "file" && navigator.onLine && error instanceof DOMException && error.name === "TimeoutError") throw error;
     if (networkFailure(error)) return restore();
     throw error;
   }
@@ -152,19 +154,33 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
     const directory = parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, entry.parentId)))?.value);
     return directory?.items.some(item => item.id === entry.id && revision(item) === expectedRevision);
   };
+  let checkedOnline = false;
+  const restore = async (owner: string) => {
+    if (!await hasCachedRevision(owner)) return null;
+    const saved = await materialFileRecords().get(materialFileKey(owner, choirId, entry.id));
+    return saved?.materialBytes?.byteLength === entry.sizeBytes && saved.value === expectedRevision
+      ? new Blob([saved.materialBytes]) : null;
+  };
   return readWithMaterialCache(userId, choirId, { kind: "file", id: entry.id, parentId: entry.parentId }, online, signal, {
-    restore: async owner => {
-      if (!await hasCachedRevision(owner)) return null;
-      const saved = await materialFileRecords().get(materialFileKey(owner, choirId, entry.id));
-      return saved?.materialBytes?.byteLength === entry.sizeBytes && saved.value === expectedRevision
-        ? new Blob([saved.materialBytes]) : null;
-    },
+    // If HEAD already ruled out reuse, a failed GET must not revive those bytes.
+    restore: owner => checkedOnline ? Promise.resolve(null) : restore(owner),
     load: async cache => {
+      // Probe only the key before authorization. Read the bytes and recheck the
+      // directory, workspace and cleanup fences after the same file endpoint answers.
+      const key = cache && materialFileKey(cache.owner, choirId, entry.id);
+      if (cache && key && await materialFileRecords().where("key").equals(key).count().catch(() => 0)) {
+        const head = await requestMaterial(path, { method: "HEAD", signal, headers: materialOwnerHeader(userId) });
+        checkedOnline = true;
+        if (head.status === 200 && head.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt) &&
+            head.headers.get("Content-Length") === String(entry.sizeBytes)) {
+          const saved = await cache.read(() => restore(cache.owner)).catch(() => null);
+          if (saved) return saved;
+        }
+      }
       const { response, body } = await readMaterialContent(path, signal, userId);
       if (response.status !== 200 || body.byteLength !== entry.sizeBytes) throw new Error("material_body_incomplete");
       const blob = new Blob([body]);
-      if (cache && response.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt)) {
-        const key = materialFileKey(cache.owner, choirId, entry.id);
+      if (cache && key && response.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt)) {
         await cache.save(async () => {
           if (!await hasCachedRevision(cache.owner)) return;
           const other = (await readMaterialCatalog(cache.owner)).filter(file => file.key !== key);

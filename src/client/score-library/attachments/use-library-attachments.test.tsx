@@ -62,6 +62,22 @@ it.each([
   expect(result.current.items).toEqual([]);
 });
 
+it("keeps the confirmed row through an older read and a failed background check", async () => {
+  const old = pending(), fresh = pending();
+  fetchMock.mockResolvedValueOnce(Response.json({ attachments: [firstAttachment] }))
+    .mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+  const { result } = renderHook(useAttachments, { initialProps });
+  await waitFor(() => expect(result.current.items).toEqual([firstAttachment]));
+  act(() => result.current.retry());
+  const updated = { ...firstAttachment, name: "新版.md", revision: 2 };
+  act(() => result.current.confirm(first, first, updated));
+  await act(async () => old.resolve(Response.json({ attachments: [firstAttachment] })));
+  expect(result.current.items).toEqual([updated]);
+  await act(async () => fresh.resolve(new Response(null, { status: 503 })));
+  expect(result.current.error).toBe(true);
+  expect(result.current.items).toEqual([updated]);
+});
+
 it("isolates loading and errors to unread scores while preserving other open attachments", async () => {
   const request = pending(), retry = pending();
   fetchMock.mockResolvedValueOnce(Response.json({ attachments: [firstAttachment] }))

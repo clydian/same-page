@@ -6,7 +6,7 @@ import {
 } from "../platform/material-files";
 import { activateAuthenticatedLocalOwner } from "../platform/local-workspace";
 import { storeOfflineSession } from "../auth/offline-session";
-import { captureFolderExportAccess, captureMaterialPdf, readMaterialDirectory } from "./materials-cache";
+import { captureFolderExportAccess, captureMaterialPdf, readMaterialDirectory, readMaterialPreview } from "./materials-cache";
 
 beforeEach(async () => { await localDatabase.open(); });
 afterEach(() => vi.unstubAllGlobals());
@@ -61,7 +61,7 @@ it("refreshes a directory and removes all obsolete copies within its drive", asy
   }
 });
 
-it("keeps a captured PDF across ordinary refreshes but stops on session replacement or drive revocation", async () => {
+async function cachedPdf() {
   const owner = await activateAuthenticatedLocalOwner("reader");
   const drive = "drive", file = material("Cover.pdf", "file"), signal = new AbortController().signal;
   const session = { userId: "reader", sessionId: "current", expiresAt: Date.now() + 60000 };
@@ -72,6 +72,37 @@ it("keeps a captured PDF across ordinary refreshes but stops on session replacem
   const key = materialDirectoryKey(owner, drive);
   await localDatabase.system.put({ key, value: JSON.stringify({ ancestors: [], items: [file] }) });
   await materialFileRecords().put({ key: materialFileKey(owner, drive, file.id), materialBytes: new Uint8Array([42]).buffer, value: "[1,1]" });
+  return { directory, drive, file, session, signal };
+}
+
+it("verifies online access without downloading the cached body and clears it on denial", async () => {
+  const { drive, file, signal } = await cachedPdf();
+  const preview = (online = true) => readMaterialPreview("reader", drive, file, "/file", online, signal);
+  const send = vi.fn().mockResolvedValueOnce(new Response(null, {
+    headers: { "X-Same-Page-Material-Revision": "1", "Content-Length": "1" },
+  })).mockRejectedValueOnce(new DOMException("slow", "TimeoutError"))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  vi.stubGlobal("fetch", send);
+  expect((await preview())?.size).toBe(1);
+  expect(send).toHaveBeenCalledExactlyOnceWith("/file", expect.objectContaining({ method: "HEAD", headers: { "X-Same-Page-Owner-User-Id": "reader" } }));
+  await expect(preview()).rejects.toMatchObject({ name: "TimeoutError" });
+  expect((await preview(false))?.size).toBe(1);
+  await expect(preview()).rejects.toMatchObject({ status: 403 });
+  expect(await preview(false)).toBeNull();
+});
+
+it("does not fall back to an old PDF if a different revision is online but the download fails", async () => {
+  const { drive, file, signal } = await cachedPdf();
+  const send = vi.fn().mockResolvedValueOnce(new Response(null, {
+    headers: { "X-Same-Page-Material-Revision": "2", "Content-Length": "1" },
+  })).mockRejectedValueOnce(new TypeError("connection lost"));
+  vi.stubGlobal("fetch", send);
+  expect(await readMaterialPreview("reader", drive, file, "/file", true, signal)).toBeNull();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a captured PDF across ordinary refreshes but stops on session replacement or drive revocation", async () => {
+  const { directory, drive, file, session, signal } = await cachedPdf();
   const check = await captureFolderExportAccess("reader", drive, signal);
   const read = await captureMaterialPdf("reader", drive, file, true, signal);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ancestors: [], items: [] })));
