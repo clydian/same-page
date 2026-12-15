@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
@@ -27,8 +26,6 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await picker.getByRole("button", { name: "创建云盘", exact: true }).click();
   await page.getByLabel("云盘名称",{exact:true}).fill("周末排练");
   await page.getByLabel("你在云盘内的显示名").fill("指挥");
-  await mkdir("artifacts/verification/free-trial",{recursive:true});
-  await page.screenshot({path:"artifacts/verification/free-trial/create-mobile.png"});
   await page.getByRole("button",{name:"免费创建",exact:true}).click();
   await expect(page.getByRole("heading",{name:"周末排练",exact:true})).toBeVisible();
   const driveId=new URL(page.url()).pathname.split("/")[2];
@@ -70,7 +67,6 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await page.getByRole("button", { name: "排练乐谱 的更多操作", exact: true }).click();
   await page.getByRole("menuitem", { name: "彻底删除", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("所有成员的笔记");
-  await page.screenshot({path:"artifacts/verification/free-trial/purge-mobile.png"});
   await page.getByRole("button",{name:"确认彻底删除",exact:true}).click();
   await expect(page.getByText("回收站为空。",{exact:true})).toBeVisible();
   assert.equal((await context.request.get(`${fixture.origin}/api/choirs/${driveId}/scores/${scoreId}/pdf`)).status(),404);
@@ -80,7 +76,6 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await expect(usage.getByText("0 / 10", { exact: true })).toBeVisible();
   await expect(usage.getByText("1 / 5", { exact: true })).toBeVisible();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.screenshot({path:"artifacts/verification/free-trial/usage-mobile.png"});
   await page.getByRole("button",{name:"彻底删除云盘",exact:true}).click();
   await page.getByLabel("输入云盘名称“周末排练”确认").fill("周末排练");
   await page.getByRole("button",{name:"确认彻底删除",exact:true}).click();

@@ -1,12 +1,14 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MaterialDirectory, MaterialEntry } from "../../shared/drive-materials";
 import { localDatabase } from "../platform/local-database";
 import {
   materialDirectoryKey, materialFileKey, materialFileRecords, readMaterialCatalog, writeMaterialCatalog,
 } from "../platform/material-files";
 import { activateAuthenticatedLocalOwner } from "../platform/local-workspace";
-import { readMaterialDirectory } from "./materials-cache";
+import { storeOfflineSession } from "../auth/offline-session";
+import { captureFolderExportAccess, captureMaterialPdf, readMaterialDirectory } from "./materials-cache";
 
+beforeEach(async () => { await localDatabase.open(); });
 afterEach(() => vi.unstubAllGlobals());
 
 function material(name: string, kind: "file" | "folder", parentId: string | null = null): MaterialEntry {
@@ -57,4 +59,38 @@ it("refreshes a directory and removes all obsolete copies within its drive", asy
   for (const { key } of kept) {
     expect((await materialFileRecords().get(key))?.materialBytes.byteLength).toBe(1);
   }
+});
+
+it("keeps a captured PDF across ordinary refreshes but stops on session replacement or drive revocation", async () => {
+  const owner = await activateAuthenticatedLocalOwner("reader");
+  const drive = "drive", file = material("Cover.pdf", "file"), signal = new AbortController().signal;
+  const session = { userId: "reader", sessionId: "current", expiresAt: Date.now() + 60000 };
+  await storeOfflineSession(session);
+  const directory = { key: JSON.stringify([owner, drive]), ownerKey: owner, choirId: drive, membership: true,
+    choir: { id: drive, name: "Test", guestAdmissionMode: "invite" as const }, scores: [] };
+  await localDatabase.driveDirectories.put(directory);
+  const key = materialDirectoryKey(owner, drive);
+  await localDatabase.system.put({ key, value: JSON.stringify({ ancestors: [], items: [file] }) });
+  await materialFileRecords().put({ key: materialFileKey(owner, drive, file.id), materialBytes: new Uint8Array([42]).buffer, value: "[1,1]" });
+  const check = await captureFolderExportAccess("reader", drive, signal);
+  const read = await captureMaterialPdf("reader", drive, file, true, signal);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ancestors: [], items: [] })));
+  await readMaterialDirectory("reader", drive, undefined, true, signal);
+  await check();
+  expect(await read()).toEqual(new Uint8Array([42]).buffer);
+  expect(fetch).toHaveBeenCalledOnce();
+  await storeOfflineSession({ ...session, sessionId: "replacement" });
+  await expect(check()).rejects.toThrow("material_access_changed");
+  const next = await captureFolderExportAccess("reader", drive, signal);
+  await localDatabase.driveDirectories.put({ ...directory, accessRevoked: true });
+  await expect(next()).rejects.toThrow("material_access_changed");
+  await expect(captureFolderExportAccess("reader", drive, signal)).rejects.toThrow("material_access_unavailable");
+});
+
+it("never substitutes a same-sized material from a different revision", async () => {
+  const file = material("Cover.pdf", "file");
+  await activateAuthenticatedLocalOwner("reader");
+  const read = await captureMaterialPdf("reader", "drive", file, true, new AbortController().signal);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("B", { headers: { "X-Same-Page-Material-Revision": "2" } })));
+  await expect(read()).rejects.toThrow("material_revision_unavailable");
 });

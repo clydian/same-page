@@ -305,7 +305,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
         path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
       : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}><p className="material-text">{task.entry.text}</p></LibraryTaskDialog>)}
     {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
-      <FolderExportDialog choirId={choirId} folderId={currentFolder.id} name={currentFolder.name} entries={pdfs}
+      <FolderExportDialog choirId={choirId} online={writable} name={currentFolder.name} entries={pdfs}
         scores={scoresById} userId={userId} onClose={() => show(null)} />
     </Suspense>}
   </>;

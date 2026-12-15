@@ -22,6 +22,7 @@ import { offlinePreparationDescription } from "../offline/offline-score-status";
 import { ExportDialog } from "../reader/export-dialog";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { BackButton } from "../navigation/back-button";
+import { OrdinaryPage } from "../components/ordinary-page";
 import { AppHeader } from "../components/app-header";
 import { ReaderLoading } from "../navigation/reader-loading";
 import { useAppNavigation, useExitLayer } from "../navigation/navigation-context";
@@ -338,20 +339,20 @@ function ReaderPageContent() {
 
   if (!workspace) {
     if (opening.state.status !== "failed") return loadingScreen;
-    return <main className="page-shell compact-page">
+    return <OrdinaryPage><main className="page-shell compact-page">
       <h1>{t("cannotOpen")}</h1>
       <p role="alert">{opening.state.message}</p>
       <BackButton className="primary-link" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
       <Button className="secondary-button" onPress={opening.retry}>{t("retryWorkspace")}</Button>
       <details><summary>{t("moreHelp")}</summary>{diagnosticDialog}</details>
-    </main>;
+    </main></OrdinaryPage>;
   }
 
   const displayChoices = <Button className="secondary-button" onPress={() => navigation.afterEditing(reader.retry)}>{t("retryPdfReader")}</Button>;
   const loadError = reader.snapshot.error;
   if (loadError) {
     if (reader.snapshot.accessDenied && identity.onlineState === "signed-out") {
-      return <div className="app-page auth-page">
+      return <OrdinaryPage><div className="app-page auth-page">
         <AppHeader />
         <main className="auth-layout">
           <section className="auth-card" aria-labelledby="score-sign-in-title">
@@ -363,10 +364,10 @@ function ReaderPageContent() {
             </div>
           </section>
         </main>
-      </div>;
+      </div></OrdinaryPage>;
     }
     return (
-      <main className="page-shell compact-page">
+      <OrdinaryPage><main className="page-shell compact-page">
         <p className="eyebrow">{t("scoreReader")}</p>
         <h1>{t("cannotOpen")}</h1>
         <p className="hero__copy" role="alert">{loadError}</p>
@@ -374,7 +375,7 @@ function ReaderPageContent() {
         <BackButton className="primary-link" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
         <Button className="secondary-button" onPress={() => navigation.afterEditing(reader.retry)}>{t("retryLoading")}</Button>
         <details><summary>{t("moreHelp")}</summary>{diagnosticDialog}</details>
-      </main>
+      </main></OrdinaryPage>
     );
   }
 
@@ -671,7 +672,7 @@ function ReaderPageContent() {
           {t("newerOfflineVersionAvailable")}
         </aside>
       ) : null}
-      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} versionId={score.currentVersion.id} fileName={score.fileName} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
+      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
       {readerPanel === "layers" ? (
         <Suspense fallback={null}>
         {/* Suspend before mounting the focus scope, including on the first open. */}

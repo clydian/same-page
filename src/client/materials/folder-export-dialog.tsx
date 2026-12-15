@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { liveQuery } from "dexie";
 import { Button } from "react-aria-components";
 import { ChevronDown } from "lucide-react";
 import { useMessages } from "../../i18n";
@@ -10,15 +11,16 @@ import AttachmentPdfPreview from "../score-library/attachments/pdf-preview";
 import "../score-library/attachments/attachments.css";
 import "../reader/export-dialog.css";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
+import { ExportError } from "../reader/export-error";
 import { holdUpdate } from "../updates/update-safety";
 import { FolderPdfError, folderLayer, mergeFolderPdfs, readFolderLayers, type FolderLayer, type ScoreLayers } from "./folder-export";
 
 type Props = {
-  choirId: string; folderId: string; name: string; entries: MaterialEntry[];
+  choirId: string; online: boolean; name: string; entries: MaterialEntry[];
   scores: Map<string, ScoreSummary>; userId: string; onClose(): void;
 };
 
-export default function FolderExportDialog({ choirId, folderId, name, entries, scores, userId, onClose }: Props) {
+export default function FolderExportDialog({ choirId, online, name, entries, scores, userId, onClose }: Props) {
   const t = useMessages("library");
   const reader = useMessages("reader");
   // Capture the folder order and exact source versions for this export.
@@ -28,7 +30,7 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   }));
   const [includeNotes, setIncludeNotes] = useState(false);
   const [layers, setLayers] = useState<Map<string, ScoreLayers>>();
-  const [layersFailed, setLayersFailed] = useState(false);
+  const [layerError, setLayerError] = useState<string>();
   const [readAttempt, setReadAttempt] = useState(0);
   const [global, setGlobal] = useState<string[]>([]);
   const [overrides, setOverrides] = useState<Record<string, string[]>>({});
@@ -36,6 +38,7 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<string>();
   const [preview, setPreview] = useState(false);
+  const observation = useRef<{ unsubscribe(): void } | null>(null);
   const output = useRef<string | null>(null);
   const exporting = useRef<AbortController | null>(null);
   const busy = progress !== undefined;
@@ -52,17 +55,22 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
   useEffect(() => {
     if (!includeNotes || layers) return;
     const controller = new AbortController();
-    void readFolderLayers(choirId, userId, sources, controller.signal).then(result => {
+    void readFolderLayers(choirId, userId, sources, online, controller.signal).then(result => {
       if (!controller.signal.aborted) setLayers(result);
-    }).catch(() => { if (!controller.signal.aborted) setLayersFailed(true); });
+    }).catch(failure => {
+      if (controller.signal.aborted) return;
+      setLayerError(failure instanceof FolderPdfError ? t("materials.exportFileFailed", { name: failure.fileName }) : t("materials.layersFailed"));
+    });
     return () => controller.abort();
-  }, [choirId, userId, sources, includeNotes, layers, readAttempt]);
+  }, [choirId, userId, sources, includeNotes, layers, readAttempt, online, t]);
   useEffect(() => () => {
+    observation.current?.unsubscribe();
     exporting.current?.abort();
     if (output.current) URL.revokeObjectURL(output.current);
   }, []);
 
   function resetResult() {
+    observation.current?.unsubscribe();
     if (output.current) URL.revokeObjectURL(output.current);
     output.current = null;
     setResult(undefined);
@@ -83,14 +91,23 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
     try {
       const selections = new Map(sources.flatMap(({ entry, score }) => {
         const data = includeNotes && score ? layers?.get(score.id) : undefined;
-        return data ? [[entry.id, { workspace: data.workspace, layerIds: layerIds(entry.id, data) }] as const] : [];
+        return data ? [[entry.id, { ...data, layerIds: layerIds(entry.id, data) }] as const] : [];
       }));
-      const blob = await mergeFolderPdfs({ choirId, folderId, sources, selections, userId, signal: controller.signal, onProgress: setProgress });
+      const { blob, check } = await mergeFolderPdfs({ choirId, online, sources, selections, userId, signal: controller.signal, onProgress: setProgress });
       controller.signal.throwIfAborted();
       output.current = URL.createObjectURL(blob);
       setResult(output.current);
+      observation.current = liveQuery(check).subscribe({
+        error: () => {
+          resetResult();
+          setError(reader("exportPermissionsChanged"));
+        },
+      });
     } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof FolderPdfError ? t("materials.exportFileFailed", { name: failure.fileName }) : t("materials.exportFailed"));
+      if (controller.signal.aborted) return;
+      if (failure instanceof FolderPdfError) {
+        setError(t(failure.missing ? "materials.exportFileMissing" : "materials.exportFileFailed", { name: failure.fileName }));
+      } else setError(failure instanceof ExportError ? reader(failure.messageId) : t("materials.exportFailed"));
     } finally {
       exporting.current = null;
       release();
@@ -107,9 +124,9 @@ export default function FolderExportDialog({ choirId, folderId, name, entries, s
         </div>
         {hasScores && <fieldset className="export-mode" disabled={busy}><legend>{reader("shareContents")}</legend>
           <label><input type="radio" name="folder-notes" checked={!includeNotes} onChange={() => { resetResult(); setIncludeNotes(false); }} />{reader("originalScoreOnly")}</label>
-          <label><input type="radio" name="folder-notes" checked={includeNotes} onChange={() => { resetResult(); setLayersFailed(false); setIncludeNotes(true); }} />{reader("containsNotes")}</label>
+          <label><input type="radio" name="folder-notes" checked={includeNotes} onChange={() => { resetResult(); setLayerError(undefined); setIncludeNotes(true); }} />{reader("containsNotes")}</label>
         </fieldset>}
-        {includeNotes && !layers && (layersFailed ? <div role="alert">{t("materials.layersFailed")} <Button onPress={() => { setLayersFailed(false); setReadAttempt(value => value + 1); }}>{t("retry")}</Button></div>
+        {includeNotes && !layers && (layerError ? <div role="alert">{layerError} <Button onPress={() => { setLayerError(undefined); setReadAttempt(value => value + 1); }}>{t("retry")}</Button></div>
           : <LoadingStatus>{reader("preparingPdfAndNotes")}</LoadingStatus>)}
         {includeNotes && layers && <div className="export-layers">
           {(["shared", "personal"] as const).map(group => {

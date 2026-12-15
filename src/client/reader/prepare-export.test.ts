@@ -1,84 +1,85 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { prepareExport } from "./prepare-export";
-import { authenticatedLocalOwnerKey, createLocalWorkspace } from "../platform/local-workspace";
+import { localDatabase } from "../platform/local-database";
+import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace } from "../platform/local-workspace";
+import { beginLogout } from "../auth/logout-fence";
 
 const io = vi.hoisted(() => ({
-  sync: vi.fn(), verify: vi.fn(), restore: vi.fn(), read: vi.fn(), active: vi.fn(), load: vi.fn(), destroy: vi.fn(),
+  verify: vi.fn(), download: vi.fn(), release: vi.fn(), load: vi.fn(), destroy: vi.fn(),
 }));
-vi.mock("../annotations/sync", () => ({ syncAnnotations: io.sync }));
-vi.mock("../annotations/annotation-state", () => ({ readScoreAnnotationState: io.read, restoreOfflineAnnotationSnapshot: io.restore }));
-vi.mock("../offline/offline-score-verification", () => ({ findVerifiedOfflineScore: io.verify }));
-vi.mock("../platform/local-workspace", async importOriginal => ({ ...await importOriginal<typeof import("../platform/local-workspace")>(), assertLocalWorkspaceActive: io.active }));
+vi.mock("../offline/offline-score-verification", async importOriginal => ({
+  ...await importOriginal<typeof import("../offline/offline-score-verification")>(), findVerifiedOfflineScore: io.verify,
+}));
+vi.mock("../offline/score-pdf-download", () => ({ acquireScorePdf: io.download }));
 vi.mock("./pdf-document", () => ({ loadPdfDocument: io.load }));
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("reader"), "drive", "score");
+const score = { id: "score", choirId: "drive", fileName: "score.pdf", updatedAt: 1,
+  currentVersion: { id: "v2", versionNumber: 2, sizeBytes: 4, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 } };
+const copy = { ...workspace, versionId: "v2", blob: new Blob(["file"]), sha256: "hash", annotationSnapshot: { layers: [], annotations: [] } };
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.resetAllMocks();
+  await localDatabase.open();
+  await activateAuthenticatedLocalOwner("reader");
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
-  io.read.mockResolvedValue({ layersReady: true, layers: [] });
   io.load.mockReturnValue({ promise: Promise.resolve({ document: { numPages: 2 } }), destroy: io.destroy });
   io.destroy.mockResolvedValue(undefined);
 });
 
-it("prepares an unopened score at its exact PDF version without publishing drafts or saving an offline copy", async () => {
-  const task = prepareExport(workspace, "version-2");
+it("downloads only the captured version on a cache miss and releases the lease", async () => {
+  const bytes = new ArrayBuffer(4);
+  io.verify.mockResolvedValue({ ...copy, versionId: "old" });
+  io.download.mockReturnValue({ promise: Promise.resolve(bytes), release: io.release });
+  const task = prepareExport(workspace, score, "reader");
   await expect(task.promise).resolves.toMatchObject({ source: { numPages: 2 } });
-  expect(io.sync).toHaveBeenCalledWith(workspace, { pull: true, push: false, signal: expect.any(AbortSignal) });
-  expect(io.load).toHaveBeenCalledWith("/api/choirs/drive/scores/score/versions/version-2/pdf", "version-2");
-  expect(io.verify).not.toHaveBeenCalled();
+  expect(io.download).toHaveBeenCalledWith(workspace.ownerKey, score, undefined, expect.any(AbortSignal));
+  expect(io.release).toHaveBeenCalledOnce();
+  expect(io.load).toHaveBeenCalledWith(bytes, "v2");
   task.destroy(); expect(io.destroy).toHaveBeenCalledOnce();
 });
 
-it("does not start PDF loading after the user closes during preparation", async () => {
-  let release!: () => void;
-  io.sync.mockReturnValue(new Promise<void>(resolve => { release = resolve; }));
-  const task = prepareExport(workspace, "v");
-  task.destroy(); release();
+it("does not start a download after the user closes during verification", async () => {
+  const task = prepareExport(workspace, score, "reader");
+  task.destroy();
   await expect(task.promise).rejects.toMatchObject({ name: "AbortError" });
+  expect(io.download).not.toHaveBeenCalled();
   expect(io.load).not.toHaveBeenCalled();
 });
 
-it.each([null, { versionId: "old" }])("refuses missing or stale offline data", async copy => {
+it.each([null, { ...copy, versionId: "old" }, { ...copy, sha256: "other" }, { ...copy, scopeKey: "other" }])("refuses missing or stale offline data", async record => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-  io.verify.mockResolvedValue(copy);
-  await expect(prepareExport(workspace, "v").promise).rejects.toThrow("完整 PDF");
+  io.verify.mockResolvedValue(record);
+  await expect(prepareExport(workspace, score, "reader").promise).rejects.toThrow("完整 PDF");
   expect(io.load).not.toHaveBeenCalled();
-  expect(io.sync).not.toHaveBeenCalled();
+  expect(io.download).not.toHaveBeenCalled();
 });
 
-it("restores verified offline annotation data before offering layer choices", async () => {
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-  const bytes = new ArrayBuffer(4);
-  const copy = { versionId: "v", blob: { arrayBuffer: async () => bytes } };
+it.each([true, false])("uses verified local bytes with online=%s", async online => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
   io.verify.mockResolvedValue(copy);
-  const task = prepareExport(workspace, "v");
+  const task = prepareExport(workspace, score, "reader");
   await task.promise;
-  expect(io.restore).toHaveBeenCalledWith(workspace, copy);
-  expect(io.load).toHaveBeenCalledWith(bytes, "v");
-  expect(io.restore.mock.invocationCallOrder[0]).toBeLessThan(io.read.mock.invocationCallOrder[0]);
+  expect(io.download).not.toHaveBeenCalled();
+  expect(io.load).toHaveBeenCalledWith(await copy.blob.arrayBuffer(), "v2");
   task.destroy();
 });
 
-it("rejects revoked workspace authority before loading any PDF", async () => {
-  io.active.mockRejectedValue(new Error("owner changed"));
-  await expect(prepareExport(workspace, "v").promise).rejects.toThrow("owner changed");
-  expect(io.load).not.toHaveBeenCalled();
+it("rejects an old workspace even after switching back to the original owner", async () => {
+  const old = await captureLocalWorkspaceSession(workspace);
+  await activateAuthenticatedLocalOwner("other");
+  await activateAuthenticatedLocalOwner("reader");
+  await expect(prepareExport(old, score, "reader").promise).rejects.toThrow("local_workspace_owner_changed");
+  expect(io.verify).not.toHaveBeenCalled();
 });
 
-it("aborts synchronization when preparation is cancelled", async () => {
-  io.sync.mockReturnValue(new Promise(() => {}));
-  const task = prepareExport(workspace, "v");
-  const signal = io.sync.mock.calls[0][1].signal as AbortSignal;
-  expect(signal.aborted).toBe(false);
-  task.destroy();
-  expect(signal.aborted).toBe(true);
+it("rejects pending logout before inspecting any cached files", async () => {
+  await beginLogout("reader", "session");
+  await expect(prepareExport(workspace, score, "reader").promise).rejects.toThrow("local_workspace_owner_changed");
+  expect(io.verify).not.toHaveBeenCalled();
 });
 
-it("releases an owned PDF if layer readiness fails after document loading", async () => {
-  io.read.mockResolvedValue({ layersReady: false, layers: [] });
-  const task = prepareExport(workspace, "v");
-  await expect(task.promise).rejects.toThrow("笔记层尚未准备好");
-  expect(io.destroy).toHaveBeenCalledOnce();
-  task.destroy();
-  expect(io.destroy).toHaveBeenCalledOnce();
+it("does not consult the previous user's cache during an identity change", async () => {
+  await expect(prepareExport(workspace, score, "other").promise).rejects.toThrow("local_workspace_owner_changed");
+  expect(io.verify).not.toHaveBeenCalled();
+  expect(io.download).not.toHaveBeenCalled();
 });

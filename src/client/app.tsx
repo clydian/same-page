@@ -8,6 +8,7 @@ import { reloadAfterJoin } from "./connection/connection";
 import { InstallProvider } from "./install/install-provider";
 import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
+import { OrdinaryPage } from "./components/ordinary-page";
 import { RouteContent } from "./components/route-content";
 import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
@@ -73,7 +74,7 @@ export function AppRoutes() {
       <DriveVisitReporter />
 
         <Routes>
-          <Route element={<PageWithFooter />}>
+          <Route element={<OrdinaryPageLayout />}>
             <Route path="/admin" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/releases" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/reports" element={<RouteContent><AdminPage /></RouteContent>} />
@@ -92,6 +93,10 @@ export function AppRoutes() {
                 key={`${scope}/${page}`} path={`${scope}/${page}`}
                 element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
             </Route>
+            {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
+              <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />
+              <Route path="music-glossary" element={<RouteContent><MusicGlossaryPage /></RouteContent>} />
+            </Route>)}
             {["", "/choirs/:choirId"].map(scope => <Route
               key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<ProductIntroPage />} />)}
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
@@ -131,12 +136,9 @@ export function AppRoutes() {
             />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
+          {/* Only edge-to-edge views own their insets outside the ordinary layout. */}
           {["", "/choirs/:choirId"].map(scope => <Route key={scope} path={`${scope}/tools/pitch-monitor`}
             element={<RouteContent><PitchMonitorPage /></RouteContent>} />)}
-          {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/metronome`} path={`${scope}/tools/metronome`}
-            element={<RouteContent><MetronomePage /></RouteContent>} />)}
-          {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/music-glossary`} path={`${scope}/tools/music-glossary`}
-            element={<RouteContent><MusicGlossaryPage /></RouteContent>} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
             element={<RouteContent><ReaderPage /></RouteContent>}
@@ -158,15 +160,14 @@ function DriveFilesRoute() {
   return <RouteContent resetKey={choirId}><ChoirPage /></RouteContent>;
 }
 
-function PageWithFooter() {
+function OrdinaryPageLayout() {
   const { pathname } = useLocation();
   const identity = useApplicationIdentity();
   const showPolicies = pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId;
   const showsFooter = ["/", appLaunchPath, "/drives"].includes(pathname);
-  const practiceRoute = /^\/choirs\/[^/]+\/(sight-singing|rhythm)\/?$/i.test(pathname);
-  return <div className="page-with-footer" data-practice-route={practiceRoute || undefined}><Outlet />
+  return <OrdinaryPage><Outlet />
     {showsFooter && <AppFooter showPolicies={showPolicies} />}
-  </div>;
+  </OrdinaryPage>;
 }
 
 function RouteScrollReset() {

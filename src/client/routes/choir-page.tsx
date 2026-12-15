@@ -118,7 +118,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [uploadOpen, setUploadOpen] = useState(false);
   const [firstScoreUpload, setFirstScoreUpload] = useState(false);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
-  const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; trigger: HTMLButtonElement | null } | null>(null);
+  const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
   const [attachmentSelection, setAttachmentSelection] = useState<(AttachmentSelection & { sessionId: string | null }) | null>(null);
   const [playbackSelection, setPlaybackSelection] = useState<{ scoreId: string; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
   const fileDialogFocus = useRef<HTMLButtonElement | null>(null);
@@ -153,6 +153,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     } else setAttachmentSelection({ ...selection, sessionId: identity.authenticatedSessionId });
   };
   const definitiveSession = identity.onlineState === "authenticated" || identity.onlineState === "signed-out" ? identity.authenticatedSessionId : undefined;
+  if (exportSelection && definitiveSession !== undefined && definitiveSession !== exportSelection.sessionId) setExportSelection(null);
   const attachmentSessionCurrent = attachmentSelection && (definitiveSession === undefined || definitiveSession === attachmentSelection.sessionId);
   if (attachmentSelection && definitiveSession !== undefined && definitiveSession !== attachmentSelection.sessionId) setAttachmentSelection(null);
   const [attachmentGeneration, setAttachmentGeneration] = useState(0);
@@ -393,7 +394,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                   disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
                   onAction={(key, trigger) => {
                     if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
-                    else if (key === "export") setExportSelection({ score, trigger });
+                    else if (key === "export") setExportSelection({ score, trigger, sessionId: presentationSessionId });
                     else if (key === "attachment-add") selectAttachment({ score, action: "add" });
                     else openScoreAction(score, key as ScoreAction);
                   }} menu={<>
@@ -434,7 +435,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       </main>
       </PullToRefresh>
 
-      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} authenticatedUserId={userId ?? null} onClose={closeExportDialog} /></Suspense>}
+      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} experience={choir.isPreviewEntry === true} localUserId={userId ?? null} authenticatedUserId={identity.authenticatedUserId} onClose={closeExportDialog} /></Suspense>}
       {visible("uploadFiles") && <UploadFab disabled={!online || Boolean(access.local)} onPress={openUpload} />}
 
 

@@ -34,9 +34,14 @@ export async function createBrowserBuildWorkspace(root = process.cwd()) {
       const env = { ...process.env, SAME_PAGE_BUILD_ID: buildId, SAME_PAGE_RELEASE_CHANNELS: channels ? '1' : '0' };
       if (connections !== undefined) env.VITE_CONNECTIONS_ENABLED = String(connections);
       try {
-        await run('npm', ['run', prepared ? 'build:artifacts' : 'build'], {
-          cwd, env, timeout: 180_000, maxBuffer: 4 * 1024 * 1024,
-        });
+        // The required checks job already runs the no-emit project typecheck.
+        // Build the player and its source archive once per isolated workspace.
+        const options = { cwd, env, signal: AbortSignal.timeout(180_000), maxBuffer: 4 * 1024 * 1024 };
+        if (!prepared) {
+          await run('npm', ['run', 'build:player'], options);
+          await run('npm', ['run', 'copy:native-source'], options);
+        }
+        await run('npm', ['run', 'build:artifacts'], options);
       } catch (error) {
         throw new Error('Browser fixture build failed\n' + (error.stderr || error.stdout || error.message), { cause: error });
       }

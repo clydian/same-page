@@ -773,6 +773,7 @@
     "customLayers": "Choose layers for this score",
     "layersFailed": "Could not read the note layers. Try again.",
     "progress": "Merging PDFs, {done} of {count} processed…",
+    "exportFileMissing": "This version of “{name}” is missing on this device. Connect to the internet and try again.",
     "exportFileFailed": "Could not export “{name}”. Check that it can still be opened and try again.",
     "exportFailed": "Merge failed. Check the folder contents and note layers, then try again."
   }
