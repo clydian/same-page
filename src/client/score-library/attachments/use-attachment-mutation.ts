@@ -15,32 +15,41 @@ export type AttachmentWrite =
   | { kind: "markdown"; name: string; text: string; revision: number | null };
 export type AttachmentReceipt = { attachment: ScoreAttachment | null; text?: string };
 
+export type AttachmentChanged = (update?: { attachment: ScoreAttachment; created: boolean }) => Promise<void>;
+function creatingAttachment(intent: AttachmentWrite) {
+  return intent.kind === "upload" || intent.kind === "link" || (intent.kind === "markdown" && intent.revision === null);
+}
+
 // A mounted attachment owns one stable request identity. The view supplies
 // content intent; confirmation, recovery and refresh ordering stay here.
-export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged, onSaved, onComplete }: {
+export function useAttachmentMutation({ choirId, scoreId, id, enabled, original, onChanged, onSaved, onComplete }: {
   choirId: string; scoreId: string; id: string; enabled: boolean;
-  onChanged: () => Promise<void>;
+  original?: ScoreAttachment;
+  onChanged: AttachmentChanged;
   onSaved?: (receipt: AttachmentReceipt) => void;
   onComplete?: () => void;
 }) {
   const t = useMessages("library");
-  const attempt = useRef<{ intent: AttachmentWrite; confirmed: boolean } | null>(null);
+  const attempt = useRef<{ intent: AttachmentWrite; receipt?: AttachmentReceipt } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const [saved, setSaved] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [progress, setProgress] = useState<UploadProgress>();
   useEffect(() => () => abort.current?.abort(), []);
   const accept = (receipt: AttachmentReceipt) => {
-    if (attempt.current) attempt.current.confirmed = true;
+    if (receipt.attachment && (receipt.attachment.id !== id || receipt.attachment.scoreId !== scoreId || receipt.attachment.trashExpiresAt !== null)) {
+      throw new Error("invalid_attachment_receipt");
+    }
+    if (attempt.current) attempt.current.receipt = receipt;
     setSaved(true);
     onSaved?.(receipt);
   };
   async function recover(isCurrent: () => boolean) {
     const pending = attempt.current;
     if (!pending) return false;
-    if (!pending.confirmed) {
+    if (!pending.receipt) {
       const intent = pending.intent;
-      const creating = intent.kind === "upload" || intent.kind === "link" || (intent.kind === "markdown" && intent.revision === null);
+      const creating = creatingAttachment(intent);
       const signal = AbortSignal.timeout(9000);
       const recovery = await readAttachmentRecovery(choirId, scoreId, id, creating ? "create" : intent.kind === "trash" ? "trash" : "modify", signal);
       if (!isCurrent()) return false;
@@ -69,13 +78,14 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
         else conflict();
       } else throw new SettingsRequestError(404);
     }
-    return pending.confirmed;
+    return Boolean(pending.receipt);
   }
   const mutation = useSettingsMutation({ enabled, refresh: async isCurrent => {
     if (!attempt.current) return;
     const saved = await recover(isCurrent);
     if (!isCurrent()) return;
-    await onChanged();
+    const { intent, receipt } = attempt.current;
+    await onChanged(receipt?.attachment ? { attachment: receipt.attachment, created: creatingAttachment(intent) } : undefined);
     if (isCurrent() && saved) onComplete?.();
   } });
   function conflict(): never {
@@ -85,7 +95,7 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
   const save = (intent: AttachmentWrite) => mutation.submit(async () => {
     // SettingsMutation admits the submission synchronously before this runs;
     // a double click cannot replace the intent being recovered.
-    attempt.current = { intent, confirmed: false };
+    attempt.current = { intent };
     setSaved(false); setDetail(null); setProgress(undefined);
     abort.current = new AbortController();
     const signal = abort.current.signal;
@@ -105,7 +115,13 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, onChanged
     rejectionMessage: attachmentMessage,
     recoverUnconfirmed: recover,
     confirmed: async (response, isCurrent) => {
-      const attachment = response.status === 204 ? null : attachmentSchema.parse((await response.json()).attachment);
+      // PATCH confirms the expected revision and increments it once. It
+      // returns 204, so retain the existing timestamp until the list arrives.
+      const attachment = response.status !== 204 ? attachmentSchema.parse((await response.json()).attachment)
+        : intent.kind === "modify" && original?.revision === intent.revision
+          ? { ...original, name: intent.name, url: intent.url ?? original.url, revision: intent.revision + 1 }
+          : null;
+      if (!attachment && intent.kind !== "trash") throw new Error("missing_attachment_receipt");
       if (isCurrent()) accept({ attachment, ...(intent.kind === "markdown" ? { text: intent.text } : {}) });
     },
   });

@@ -74,6 +74,7 @@ const smokeCosts = {
   "outbox-browser": 5,
   "pdf-codecs-smoke": 45,
   "pdf-replacement-trash": 30,
+  "piano": 20,
   "pitch-monitor-spectrogram": 15,
   "playback-load-failure": 80,
   "playback-scrub": 35,

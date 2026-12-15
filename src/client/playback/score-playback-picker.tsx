@@ -6,6 +6,7 @@ import { useMessages } from '../../i18n';
 import { useApplicationIdentity } from '../auth/application-identity';
 import { LoadingStatus } from '../components/loading-status';
 import { attachmentWorkspace, readAttachmentDirectory } from '../score-library/attachments/attachment-directory';
+import type { AttachmentChanged } from '../score-library/attachments/use-attachment-mutation';
 import { AttachmentEntry } from '../score-library/attachments/attachment-entry';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { LibraryTaskDialog } from '../score-library/library-task-dialog';
@@ -17,7 +18,7 @@ export type ScorePlaybackPickerProps = {
   availability: 'online' | 'checking' | 'offline' | 'unavailable';
   canUpload: boolean;
   onClose: () => void;
-  onChanged: () => Promise<void>;
+  onChanged: AttachmentChanged;
   onPlay?: (selection: PlaybackSource) => void;
 };
 

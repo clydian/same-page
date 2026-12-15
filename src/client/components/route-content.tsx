@@ -36,8 +36,10 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   if (!failed && readerDrive) return <ReaderLoading choirId={readerDrive} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
   const musicGlossary = /\/tools\/music-glossary\/?$/.test(pathname);
+  const piano = /\/tools\/piano\/?$/.test(pathname);
   const title = metronome ? practice("metronome")
     : musicGlossary ? glossary("title")
+    : piano ? practice("piano.title")
     : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
@@ -57,7 +59,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
-  const backTo = metronome || musicGlossary ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
+  const backTo = metronome || musicGlossary || piano ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   const feedback = <div className="app-page">
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
@@ -71,7 +73,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     </main>
     {tab && <BottomNavigation choirId={drive} active={tab} />}
   </div>;
-  return readerDrive ? <OrdinaryPage>{feedback}</OrdinaryPage> : feedback;
+  return readerDrive || piano ? <OrdinaryPage>{feedback}</OrdinaryPage> : feedback;
 }
 
 class RouteErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
