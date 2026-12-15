@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { BookOpen, createLucideIcon, Drum, Mic } from "lucide-react";
+import { BookOpen, createLucideIcon, Drum, Mic, Piano } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -65,6 +65,10 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
         <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
           <BookOpen size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{glossary("title")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
+          <Piano size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("piano.title")}</strong>
         </Link></li>
       </ul>
     </main>
