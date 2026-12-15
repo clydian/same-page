@@ -63,7 +63,16 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 提前发现 Dexie/Zod 或共享持久格式边界变更。预检不使用生产凭据；部署仍核对实际 stable。
 基线来源和更新约束见[发布说明](production-release.md#日常发布与恢复)。
 
-`npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
+`npm ci` 的 `prepare` 已生成播放器。CI 的主构建和 PR 扩展构建随后复制原生源码，再运行
+`build:artifacts`。不生成文件的 `tsc -b` 仍在必需的 checks 中执行，检查失败会阻止 verify 和部署。
+本地 `npm run build` 仍可独立构建和检查类型。
+
+`npm run test:migrations` 为乐谱和身份分别建立私有本地 D1，按文件顺序执行 SQL 并核对迁移前后的数据。
+只有文件名回填、所有权准备和身份预检继续调用原有命令行助手，交接前先关闭绑定，不共享可写实例。
+
+`npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径两份产物移出 dist 后，
+交接和生命周期测试可以与通道构建及验证同时运行。两个任务都结束后才清理，任一失败都阻止通过。
+根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
 
 日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
 `RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
@@ -79,7 +88,10 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 
 PR 使用现有比较基准，由 `scripts/browser-test-plan.mjs` 生成两份清单：
 
-- 必跑：范围内核心测试，加新增／修改的核心测试，即使后者原本不在 library 范围内。
+- 只新增或修改同一套核心浏览器测试的 PR，逐个执行改动文件，分片数不超过文件数。
+  smoke 仍构建和验封。只要有删除、重命名、扩展用例、其他文件或比较历史缺失，就回到原有选择逻辑。
+  main push 保持原范围。
+- 其他情况下，必跑范围内核心测试和新增／修改的核心测试，即使后者原本不在 library 范围内。
 - 相关扩展：新增／修改且归于 extended 的测试；在独立 `Extended browser verification`
   工作流显示真实结果，不纳入 required `verify`，不通过 `continue-on-error` 隐藏失败。
 - 套件内非测试文件（含二进制 fixture）、共享测试脚本、runner、依赖和相关 workflow
@@ -265,6 +277,12 @@ node scripts/run-browser-tests.mjs visual related 1/1 "$TEST_BASE"
 - 首调格式、密度和声部的详细组合只在 Chromium 窄屏验证。双引擎继续验证播放提示、偏好恢复和
   重新加载谱行。节拍器异常拍速由 `metronome.node.test.ts` 判断，浏览器保留离线播放、
   测速应用和点击目标稳定性。清除旧验收用的固定成功截图，保留失败取证。
+- 价格与政策仍在两个引擎、两种语言检查购买条件和入口。中文页面各加载一次，原页切换四种宽度检查溢出。
+  工作区在 iPad 视口内实际旋转，检查工具可见且可点击。保留最窄手机和触控手势检查。
+- 两种引擎使用实际跨域附件会话核对主机 Cookie 和连接面板。都保留拒绝访问、隐藏响应头、版本冲突和
+  媒体分段读取。额外的真实挂起超时只跑 Chromium，离线资格和超时消息由 `musicxml-source.test.ts` 补齐。
+- 两种引擎仍播放多曲谱并跨曲循环。24 曲的远距离跳转使用 Chromium。注入的 iPhone 音频会话能力
+  分配给 WebKit，无此能力时的兼容提示使用 Chromium。删除旧验收截图，保留失败证据和首声测量。
 
 ## 本地浏览器检查
 

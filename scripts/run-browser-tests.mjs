@@ -11,7 +11,10 @@ const entries = readdirSync(directory);
 let selected;
 if (group === "related" || (base !== undefined && ["gate", "library"].includes(group))) {
   selectBrowserTests({ suite, group: "all", shard, entries });
-  const plan = planBrowserTests({ suite, entries, group: group === "library" ? "library" : "gate", changedFiles: changedBrowserPaths({ base }) });
+  const plan = planBrowserTests({
+    suite, entries, group: group === "library" ? "library" : "gate",
+    changedFiles: changedBrowserPaths({ base }), eventName: process.env.GITHUB_EVENT_NAME,
+  });
   console.log(plan.reason);
   selected = group === "related" ? plan.related : plan.required;
   if (selected.length === 0) {
