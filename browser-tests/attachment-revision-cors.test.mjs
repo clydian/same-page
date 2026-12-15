@@ -8,12 +8,12 @@ import { withBrowserEvidence } from './browser-evidence.mjs';
 import { musicXmlFixture } from './musicxml-fixture.mjs';
 
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
-  test(`${name}: attachment revisions survive real credentialed CORS and fail closed when unverifiable`, { timeout: 180_000 }, async t => {
+  test(`${name}: host-only sessions and attachment revisions survive real credentialed CORS`, { timeout: 180_000 }, async t => {
     const fixture = await startConnectionFixture();
     let browser;
     t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
     browser = await engine.launch(name === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
-    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1280, height: 900 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
+    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
     const page = await context.newPage();
     const { origins, network } = fixture;
     await page.goto(origins.direct + '/login');
@@ -27,6 +27,17 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       const { connections } = await import('/src/client/connection/connection.ts');
       return connections.routes.every(route => connections.getSnapshot().identity[route] === 'ready');
     })).toBe(true);
+    // Check the host-only session used for the actual credentialed reads.
+    const cookies = await context.cookies();
+    assert.ok(cookies.some(cookie => cookie.name === '__Host-same_page_entry' &&
+      cookie.domain === new URL(origins.backup).hostname && cookie.httpOnly && cookie.secure));
+    assert.ok(cookies.filter(cookie => cookie.name.includes('session_token') ||
+      cookie.name === '__Host-same_page_entry').every(cookie => !cookie.domain.startsWith('.')));
+    await expect(page.locator('.connection-fab')).toHaveCount(0);
+    await page.getByRole('link', { name: '我的', exact: true }).click();
+    await page.getByRole('button', { name: /^连接线路/ }).click();
+    await expect(page.getByText('当前线路：直连')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
     const mp3 = await readFile(new URL('./fixtures/practice-tone.mp3', import.meta.url));
     const source = await page.evaluate(async ({ choirId, scoreId, xml, audio }) => {
       const { attachmentFetch } = await import('/src/client/score-library/attachments/request.ts');
@@ -141,6 +152,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
       await closePractice(page);
 
+      // The missing header and revision race above are CORS-specific. The
+      // timeout message and offline eligibility are covered by musicxml-source.
+      if (name !== 'chromium') return;
       // Leave the deliberately stalled socket for fixture teardown.
       network.attachmentFault = 'timeout';
       await page.goto(library);

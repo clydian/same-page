@@ -1,7 +1,6 @@
 import { closePractice } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdir } from 'node:fs/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 import { musicXmlFixture } from './musicxml-fixture.mjs';
@@ -49,18 +48,13 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
       for (const score of body.scores ?? []) { delete score.hasGeneratedXml; delete score.musicXmlCount; }
       await route.fulfill({ response, json: body });
     });
-    const output = 'artifacts/verification/practice-score-entry';
-    await mkdir(output, { recursive: true });
     await page.goto(library);
     await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toBeVisible();
     await expect(page.getByText('自动练习版', { exact: true })).toHaveCount(0);
     const preparation = page.getByRole('button', { name: '暂时不用，关闭排练准备', exact: true });
     if (await preparation.isVisible()) await preparation.click();
     await expect(page.locator('.attachment-count')).toHaveCount(0);
-    await page.screenshot({ path: `${output}/${engine}-library-generated-only.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${output}/${engine}-library-mobile.png` });
-    await page.locator('.library-workspace').screenshot({ path: `${output}/${engine}-library-detail.png` });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'library fits mobile');
     const user = await upload('女高声部练习.musicxml', musicXmlFixture());
     await upload('排练录音.wav', practiceWave());
@@ -71,7 +65,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.getByRole('button', { name: '女高声部练习.musicxml', exact: true })).toBeVisible();
     await expect(page.locator('.attachment-list')).not.toContainText('后台文件名');
     await expect(page.locator('.attachment-list')).toContainText('排练录音.wav');
-    await page.screenshot({ path: `${output}/${engine}-library-attachments.png` });
     const sources = ['自动生成练习版', '女高声部练习.musicxml'];
     const popup = page.getByRole('dialog', { name: '练习谱', exact: true });
     const rowMenu = page.getByRole('button', { name: '本地链路测试 更多操作' });
@@ -89,7 +82,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     };
     await libraryPicker();
     await expectSources();
-    await page.screenshot({ path: `${output}/${engine}-library-playback.png` });
     await page.keyboard.press('Escape');
     await expect(rowMenu).toBeFocused();
 
@@ -144,21 +136,16 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.keyboard.press('Tab');
     await expect(keyboardTools).toBeFocused();
     await expect.poll(() => keyboardTools.evaluate(button => button.getBoundingClientRect().width)).toBeGreaterThan(40);
-    await page.screenshot({ path: `${output}/${engine}-reader-keyboard-tools.png` });
     await page.keyboard.press('Enter');
     await expect(page.getByLabel('阅读器控制', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toBeFocused();
-    await page.screenshot({ path: `${output}/${engine}-reader-keyboard-open.png` });
     await reveal();
     await page.getByRole('button', { name: '练习谱', exact: true }).click();
     await expectSources();
-    await page.screenshot({ path: `${output}/${engine}-reader-practice.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.screenshot({ path: `${output}/${engine}-reader-mobile.png` });
     await popup.getByRole('button', { name: '自动生成练习版', exact: true }).click();
     const bar = page.getByRole('region', { name: '乐谱练习' });
     await expect(bar.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
-    await page.screenshot({ path: `${output}/${engine}-generated-player.png` });
     await page.goBack();
     await expect(bar).toHaveCount(0);
     await expect(page).toHaveURL(reader);
@@ -180,7 +167,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.getByRole('button', { name: '练习谱', exact: true }).click();
     await expect(popup.getByText(emptyMessage)).toBeVisible();
     await expect(popup.getByRole('button', { name: '上传 MusicXML 附件' })).toBeVisible();
-    await page.screenshot({ path: `${output}/${engine}-reader-empty-owner.png` });
     await page.goBack();
     await expect(popup).toHaveCount(0);
     await expect(page).toHaveURL(reader);
@@ -228,6 +214,5 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(viewerPicker.getByText(emptyMessage)).toBeVisible();
     await expect(viewerPicker.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
     await expect(viewerPicker.getByRole('button', { name: '上传 MusicXML 附件' })).toHaveCount(0);
-    await readerView.screenshot({ path: `${output}/${engine}-reader-empty-viewer.png` });
   });
 }
