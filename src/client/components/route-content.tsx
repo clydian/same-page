@@ -5,10 +5,11 @@ import { driveSettingsParent } from "../navigation/drive-history";
 import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell";
 import { appLaunchPath } from "../pwa-navigation";
 import { Component, Suspense, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useMatch } from "react-router-dom";
 import { DrivePage } from "../score-library/drive-page";
 import { AppHeader } from "./app-header";
 import { BottomNavigation } from "./bottom-navigation";
+import { OrdinaryPage } from "./ordinary-page";
 import { TaskHeader } from "./task-header";
 import { LoadingStatus } from "./loading-status";
 import { driveSettingsTitleKey } from "./route-titles";
@@ -25,13 +26,14 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
   const { pathname, search, state } = useLocation();
+  const readerDrive = useMatch("/choirs/:choirId/scores/:scoreId")?.params.choirId;
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
   if (!failed && drive && (pathname === `/choirs/${drive}` || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
     return <DrivePage choirId={drive} insideFiles={pathname !== `/choirs/${drive}`} />;
   }
-  if (!failed && pathname.includes("/scores/") && drive) return <ReaderLoading choirId={drive} />;
+  if (!failed && readerDrive) return <ReaderLoading choirId={readerDrive} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
   const musicGlossary = /\/tools\/music-glossary\/?$/.test(pathname);
   const title = metronome ? practice("metronome")
@@ -57,7 +59,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
   const backTo = metronome || musicGlossary ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
-  return <div className="app-page">
+  const feedback = <div className="app-page">
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
     <main className={`page-shell${home ? "" : " settings-page settings-ux"}`}>
     {home && <><AppHeader /><h1>{title}</h1></>}
@@ -69,6 +71,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     </main>
     {tab && <BottomNavigation choirId={drive} active={tab} />}
   </div>;
+  return readerDrive ? <OrdinaryPage>{feedback}</OrdinaryPage> : feedback;
 }
 
 class RouteErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
