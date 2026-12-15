@@ -5,6 +5,7 @@ import path from "node:path";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { getPlatformProxy } from "wrangler";
 import { createSampleScorePdf } from "../visual-report/fixtures.mjs";
+import { preparePreviewRelease } from "../scripts/preview-release-fixture.mjs";
 import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
@@ -18,7 +19,7 @@ export async function startStorageFixture({ authenticated = false, invite = fals
   const fileName = "本地链路测试.pdf";
   const hash = createHash("sha256").update(pdf).digest("hex");
   const server = await startViteServer({
-    script, cwd, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
+    script, cwd, timeoutMs: 30_000, seedPreviewRelease: false,
     env: { ...process.env, ...(script === "preview" ? { SAME_PAGE_BUILD_ID: buildId } : {}),
       ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
     prepare: async ({ statePath, configPath, signal }) => {
@@ -81,7 +82,8 @@ export async function startStorageFixture({ authenticated = false, invite = fals
             DB.prepare("INSERT INTO release_channels VALUES(1,?,?,1)").bind(id, id),
           ]);
         }
-        await seedFrontendReleases?.(platform.env, signal, { configPath, statePath });
+        if (seedFrontendReleases) await seedFrontendReleases(platform.env, signal, { configPath, statePath });
+        else if (script === "preview") await preparePreviewRelease({ cwd, bindings: platform.env });
         if (joinCode) {
           const inviteHash = createHmac("sha256", platform.env.INVITE_SECRET).update(`join-code:${joinCode}`).digest("base64url");
           await DB.prepare("UPDATE choirs SET guest_admission_mode = 'invite', is_preview_entry = 0, join_code_hash = ? WHERE id = ?").bind(inviteHash, choirId).run();

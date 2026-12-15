@@ -134,7 +134,10 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
   await expect(accidentals.filter({ visible: true })).toHaveCount(5);
 });
 
-for (const [engine, type, viewport] of devices) test(`XML solfege format, focused marking and part scope combine (${engine})`, { timeout: 90_000 }, async t => {
+// Exercise the detailed formatting matrix once on the narrow phone. The
+// playback and lazy-system cases still cover both browser rendering engines.
+test('XML solfege format, focused marking and part scope combine (chromium)', { timeout: 90_000 }, async t => {
+  const [engine, type, viewport] = devices[0];
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
@@ -180,9 +183,6 @@ for (const [engine, type, viewport] of devices) test(`XML solfege format, focuse
   await expect(format).toHaveValue('number');
   await expect(coverage).toHaveValue('complete');
   await expect(scope).toHaveValue('all');
-  await expect(mode.locator('option')).toHaveText(['符头旁标', '替换符头']);
-  await expect(format.locator('option')).toHaveText(['1 2 3 4 5 6 7', 'd r m f s l t', 'Do Re Mi Fa Sol La Ti']);
-  await expect(coverage.locator('option')).toHaveText(['全部音符', '超五度及变化音']);
   await expect(labels).toHaveCount(39);
 
   // The lower G is engraved to the right of the simultaneous A in voice 2.

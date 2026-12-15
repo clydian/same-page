@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
@@ -67,8 +66,6 @@ test("literal search, verified offline read and failed/successful immutable PDF 
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await page.locator(".file-row__open").click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
-  await mkdir("artifacts/verification", { recursive: true });
-  await page.screenshot({ path: "artifacts/verification/access-136.png" });
 });
 
 test("expired but uncleaned trash cannot be restored through a real browser session", { timeout: 60000 }, async t => {
