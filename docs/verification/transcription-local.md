@@ -33,15 +33,28 @@ uv pip install --python /tmp/samepage-score-025/bin/python \
 
 已下载 XML、系统渲染图和校验记录，清理远端制品与会话，撤销临时密钥。四小节的 9 个音符、1 个休止符、各自时值和速度 92 均与参考匹配。回看没有发现需要更正的音符，纠错能力尚未验证。本地 Score CLI 校验通过，将真实结果注入浏览器夹具后，试听和下载回归通过。合谱 Worker 仍只支持本地夹具，当前 20 秒运行时限不足以完成这次真实任务。
 
+### 同一份四小节 PDF 的低成本对照
+
+两次使用相同 PDF（SHA-256 为 `9b26d44cdc606a03453e4e2da8479b44aace82bb3004a7cf19cd5234b9cce056`）、Score CLI 0.2.25 和小型沙箱。均从创建会话前计时到读取用量，包含准备环境，未计下载、清理及本地验收。参考 XML 只在本地使用。
+
+| 方案 | 输入（其中缓存） | 输出 | 总 token | 耗时 | 会话记录 |
+|---|---:|---:|---:|---:|---:|
+| GPT-6 Astra，Agent 自行安装 | 143714（117452） | 2632 | 146346 | 78.4 秒 | $0.57 |
+| GPT-6.3 Astra，low，启动前安装及转图 | 61318（46672） | 694 | 62012 | 49.5 秒 | $0.19 |
+
+第二次使用 `setup_commands`，未启用独立预热。会话支出按美分向下取整，不能代表最终账单。每个方案仅跑一次，同时改变了模型、推理设置、图像尺寸和工具流程，不能据此推断预装的单独贡献。
+
+第二次取回的 MusicXML 在本地通过 Score CLI 结构校验、四小节播放事件比较和合谱浏览器试听下载测试。副标题被误标为作曲者。只下载到 XML，缺少远端 check.json 和 render.png。原会话已删除，无法确认是否执行了托管回看，不能按等质量全流程比较。后续在本地用原始 XML 补跑了 review。脚本随后补充了制品保留提示、有限次数查询、制品清单与分别判定内容和回看记录的逻辑，这些补充仅在本地验证过。
+
 ## 托管验证范围
 
-在服务支持的地区、获准使用的独立 API 项目里，只把公开的 `transcription.pdf` 和固定版 Score CLI 源码交给一个 OpenAI 托管沙箱。先验证 Python 3.14、Verovio 6.3.0 和 resvg-py 0.5.0 能在沙箱内安装并实际渲染。再让 Agent 仅依据 PDF 生成 XML，渲染后对照原谱并修正，把最终 XML 写到 `/workspace/outputs/`。取回后与测试目录里的参考 XML 核对四小节音高、时值、休止和速度，再在合谱内实际播放。这个实验使用真实输入图像进行识谱，本地夹具只验证文件传递和播放。清理沙箱、发布制品和用 Files API 上传的副本。额度与容器费用以获准项目为准，地区覆盖以官方清单为准。 [托管沙箱](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) · [文件与制品](https://developers.openai.com/api/docs/guides/agents-api/environments/files) · [支持地区](https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories)
+在服务支持的地区、获准使用的独立 API 项目里，只把公开的 `transcription.pdf`、固定版 Score CLI 源码和沙箱辅助脚本交给一个 OpenAI 托管沙箱。先验证 Python 3.14、Verovio 6.3.0 和 resvg-py 0.5.0 能在沙箱内安装并实际渲染。再让 Agent 仅依据 PDF 生成 XML，渲染后对照原谱并修正，把最终 XML 写到 `/workspace/outputs/`。取回后与测试目录里的参考 XML 核对四小节音高、时值、休止和速度，再在合谱内实际播放。这个实验使用真实输入图像进行识谱，本地夹具只验证文件传递和播放。清理沙箱、发布制品和用 Files API 上传的副本。额度与容器费用以获准项目为准，地区覆盖以官方清单为准。 [托管沙箱](https://developers.openai.com/api/docs/guides/agents-api/environments/openai-hosted) · [文件与制品](https://developers.openai.com/api/docs/guides/agents-api/environments/files) · [支持地区](https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories)
 
 下一步接入真实任务执行器。合谱服务端每次以发起用户和云盘范围复核读取，只向 Agent 提供指定 PDF。合谱凭证保留在服务端。生效的工具权限由服务端配置决定。失权或过期时阻断制品交付并请求终止仍在运行的托管任务。未来助理的只读工具按用户明确授权的范围逐项增加。
 
 ## 单次托管盲测
 
-脚本只接受上述公开样谱和固定摘要的源码归档。上传内容为 PDF 和过滤后的 CLI 安装包，参考 XML 留在本机。先在仓库根目录运行离线预检。
+脚本只接受上述公开样谱和固定摘要的源码归档。上传内容为 PDF、过滤后的 CLI 安装包和 sandbox.py，参考 XML 留在本机。先在仓库根目录运行离线预检。
 
 ```bash
 trial=$(mktemp -d)
@@ -57,9 +70,9 @@ curl -fsSL https://codeload.github.com/clydian/score-cli/tar.gz/ba2eac636b334b86
 "$trial/venv/bin/python" scripts/transcription-hosted.py "$trial/score.tgz" --live "$trial/output"
 ```
 
-新增的预装流程只做过本地验证。默认用 setup_commands 在 Agent 启动前安装工具并用 PDFium 渲染单页原谱。可选的 `--prewarm` 需要项目有预热权限，先等待单独的环境 ready 再创建会话。两种方式均为本次任务准备独立环境，不能跨用户复用工作区。默认使用原模型，`--model gpt-6.3-astra` 可用于另行获准的对照实验。预热接口和新版提示尚未在托管环境实测。
+默认用 setup_commands 在 Agent 启动前安装工具并用 PDFium 渲染单页原谱。可选的 `--prewarm` 需要项目有预热权限，先等待单独的环境 ready 再创建会话。两种方式均为本次任务准备独立环境，不能跨用户复用工作区。默认使用 GPT-6.3 Astra 和 low，`--model gpt-6-astra` 只切换模型，不会还原历史脚本。独立预热接口尚未在托管环境实测。
 
-Agent 查看 source.png 并写出 outputs/result.musicxml，随后调用 `venv/bin/python sandbox.py review` 做校验和首行渲染，修改后必须重新运行。脚本检查校验记录的 XML 摘要。人工核对输出目录中的 check.json、render.png 和原谱。脚本仅比较这个单声部样本的小节、音高、休止、相对时值和播放速度。通过后用下载的 XML 替换本地测试输入，验证播放器和下载。这个浏览器测试仍使用本地 Worker 夹具，不会再次计费，也不能证明 Worker 已接入真实执行器。
+Agent 查看 source.png 并写出 outputs/result.musicxml，随后调用 `venv/bin/python sandbox.py review` 做校验和从首小节到末小节的单页范围渲染，修改后必须重新运行。脚本保存 metrics.json 和 artifacts.json，检查校验记录中的 XML 和图片摘要。人工核对输出目录中的 check.json、render.png 和原谱。脚本仅比较这个单声部样本的小节、音高、休止、相对时值和播放速度。通过后用下载的 XML 替换本地测试输入，验证播放器和下载。这个浏览器测试仍使用本地 Worker 夹具，不会再次计费，也不能证明 Worker 已接入真实执行器。
 
 ```bash
 TRANSCRIPTION_RESULT_XML="$trial/output/result.musicxml" node --test browser-tests/transcription.test.mjs
