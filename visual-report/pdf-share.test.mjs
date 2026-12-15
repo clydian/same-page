@@ -52,12 +52,19 @@ test("PDF generation separates sharing activation, preserves cancelled files, an
   await original.check();
   await expect(ready).toHaveCount(0);
   await expect(ready).toContainText("PDF 已准备好");
+  await page.evaluate(() => { window.shareFailure = "AbortError"; });
+  const share = dialog.getByRole("button", { name: "分享 PDF", exact: true });
+  await share.click();
+  await expect(ready).toContainText("PDF 已准备好");
   await page.evaluate(async () => {
     const { localDatabase } = await import("/src/client/platform/local-database.ts");
     await localDatabase.annotationLayers.toCollection().modify({ displayColor: "#123456" });
   });
-  await expect(ready).toHaveCount(0);
   await expect(ready).toContainText("PDF 已准备好");
+  await share.click();
+  await expect(ready).toContainText("PDF 已准备好");
+  assert.equal(await page.evaluate(() => window.sharedFiles.length === 4 &&
+    window.sharedFiles[2].file === window.sharedFiles[3].file), true, "a note color change preserves the prepared original");
   await page.evaluate(async () => {
     const { localDatabase } = await import("/src/client/platform/local-database.ts");
     await localDatabase.system.put({ key: "local-workspace:active-owner", value: "user:other" });

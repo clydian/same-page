@@ -59,6 +59,7 @@ export async function captureExportNotes(workspace: LocalWorkspace, score: Score
     await assertExportAccess(workspace, userId);
     if (online && refresh) {
       const confirmed = await refreshLayerCapabilities(workspace, AbortSignal.any([signal, AbortSignal.timeout(30000)]));
+      if (selected.some(id => !confirmed.some(layer => layer.id === id))) throw new ExportError("exportLayersUnavailable");
       if (!stillReadable(confirmed, layers)) throw new ExportError("exportPermissionsChanged");
     }
     const current = availableAnnotationLayers(workspace, await readAnnotationLayers(workspace));

@@ -44,7 +44,7 @@ it("freezes just the selected local draft and its color, with no pull or push fo
 it("honors both server and cross-tab revocation of a published personal layer", async () => {
   const snapshot = await capture(published.id);
   vi.mocked(refreshLayerCapabilities).mockResolvedValue([own, shared]);
-  await expect(snapshot.verify()).rejects.toMatchObject({ messageId: "exportPermissionsChanged" });
+  await expect(snapshot.verify()).rejects.toMatchObject({ messageId: "exportLayersUnavailable" });
   await cacheAnnotationLayers(workspace, [own, shared]);
   await expect(snapshot.verify(false)).rejects.toMatchObject({ messageId: "exportPermissionsChanged" });
   await expect(capture(published.id)).rejects.toMatchObject({ messageId: "exportLayersUnavailable" });
