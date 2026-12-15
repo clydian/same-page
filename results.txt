@@ -1,0 +1,101 @@
+对照两次构建。顺序为资料与保存，练习谱冷开与热开。
+before 49bdeaa24d1329c4844f6968b0cf97298a227d45
+after 524b061023b121dad39cae81c7f7ae63334f06f5
+
+before 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
+HEAD test 200 1797349386527 19710
+test headers 19710
+proxy headers GET 200 19710 1797349386527 19710
+shot headers 902
+trace []
+trace [ [ 'eac96035-8', 200, 2550 ], [ 'canvas', 2810 ] ]
+test body 19710
+proxy body GET 200 19710 1797349386527 19710
+shot body 902
+trace [ [ 'eac96035-8', 200, 65 ] ]
+trace [ [ 'eac96035-8', 200, 65 ], [ 'canvas', 2781 ] ]
+owner removed member 204
+test denied 19710
+proxy denied GET 403 21 undefined 21
+error Failed to load resource: the server responded with a status of 403 (Forbidden)
+shot denied 902
+trace [ [ 'eac96035-8', 403, 51 ] ]
+denied: cleared, no download
+rename busy during write 合谱 · SAME PAGE
+
+重命名
+文件名
+正在处理…
+shot rename 1403
+trace [ [ '39cf1d43-9', 200, 531 ] ]
+trace [
+  [ '39cf1d43-9', 200, 531 ],
+  [ 'bootstrap', 200, 3080 ],
+  [ 'closed', 3113 ]
+]
+attachment busy during write 合唱排练谱
+
+添加链接
+名称（选填）
+网址
+正在保存…
+shot attachment 1448
+trace [ [ 'links', 201, 555 ] ]
+trace [
+  [ 'links', 201, 555 ],
+  [ 'bootstrap', 200, 3157 ],
+  [ 'closed', 3198 ]
+]
+
+after 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
+HEAD test 200 1797349528119 19710
+test headers 19710
+proxy headers HEAD 200 0 1797349528119 19710
+shot headers 902
+trace []
+trace [ [ '46bfe779-0', 200, 2567 ], [ 'canvas', 2783 ] ]
+test body 19710
+proxy body HEAD 200 0 1797349528119 19710
+shot body 903
+trace [ [ '46bfe779-0', 200, 71 ], [ 'canvas', 258 ] ]
+trace [ [ '46bfe779-0', 200, 71 ], [ 'canvas', 258 ] ]
+owner removed member 204
+test denied 19710
+proxy denied HEAD 403 0 undefined undefined
+error Failed to load resource: the server responded with a status of 403 (Forbidden)
+shot denied 905
+trace [ [ '46bfe779-0', 403, 68 ] ]
+denied: cleared, no download
+rename busy during write 合谱 · SAME PAGE
+
+重命名
+文件名
+正在处理…
+shot rename 1406
+trace [ [ 'f30faf8b-a', 200, 558 ], [ 'closed', 698 ] ]
+next operation within delay rename 1570
+trace [ [ 'closed', 67 ] ]
+attachment busy during write 合唱排练谱
+
+添加链接
+名称（选填）
+网址
+正在保存…
+shot attachment 1435
+trace [ [ 'links', 201, 562 ], [ 'closed', 624 ] ]
+next operation within delay attachment 1581
+trace [ [ 'closed', 50 ] ]
+
+before 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
+shot xml 2031
+network phases [ [ 'engine', 68, 965 ], [ 'authorization', 1084, 1911 ] ]
+musicxml 0 1 1 {"midi":1,"metrics":[["musicxml:authorized",1913],["musicxml:source:network",1947],["musicxml:raw-ready",1947],["musicxml:source-prepared",2088],["musicxml:model-ready",2105],["musicxml:midi-ready",2135],["musicxml:soundfont-ready",2173],["musicxml:ready",2182],["musicxml:first-system",2198],["musicxml:usable",2198]]}
+network phases [ [ 'authorization', 15, 849 ] ]
+musicxml 1 1 0 {"midi":1,"metrics":[["musicxml:authorized",851],["musicxml:source:prepared",858],["musicxml:raw-ready",858],["musicxml:source-prepared",866],["musicxml:model-ready",870],["musicxml:midi-ready",966],["musicxml:soundfont-ready",1017],["musicxml:ready",1029],["musicxml:first-system",1048],["musicxml:usable",1048]]}
+
+after 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
+shot xml 2004
+network phases [ [ 'authorization', 358, 1234 ], [ 'engine', 368, 1260 ] ]
+musicxml 0 1 1 {"midi":1,"metrics":[["musicxml:authorized",1236],["musicxml:source:network",1365],["musicxml:raw-ready",1365],["musicxml:source-prepared",1574],["musicxml:model-ready",1594],["musicxml:midi-ready",1617],["musicxml:soundfont-ready",1655],["musicxml:ready",1665],["musicxml:first-system",1692],["musicxml:usable",1692]]}
+network phases [ [ 'authorization', 19, 856 ] ]
+musicxml 1 1 0 {"midi":1,"metrics":[["musicxml:authorized",858],["musicxml:source:prepared",864],["musicxml:raw-ready",864],["musicxml:source-prepared",877],["musicxml:model-ready",881],["musicxml:midi-ready",998],["musicxml:soundfont-ready",1038],["musicxml:first-system",1050],["musicxml:ready",1053],["musicxml:usable",1053]]}
