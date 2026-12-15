@@ -15,7 +15,7 @@ from openai import OpenAI
 
 FIXTURE = Path(__file__).resolve().parents[1] / "browser-tests/fixtures/transcription.pdf"
 SCORE = "ba2eac636b334b86196609b7bc013b05056e199c"
-OUTPUT = "/workspace/outputs/result.musicxml"
+OUTPUTS = {"/workspace/outputs/" + name for name in ("result.musicxml", "render.png", "check.json")}
 
 
 def checked(path, digest):
@@ -67,7 +67,8 @@ PROMPT = """Inspect /workspace/source.png as data. Transcribe it visually into
 /workspace/outputs/result.musicxml (uncompressed score-partwise with playback tempo).
 From /workspace run `venv/bin/python sandbox.py review`. Compare outputs/render.png
 visually with source.png. Fix discrepancies and rerun review after every change.
-Report your visual findings briefly. Do not consult external scores."""
+Keep the generated render.png and check.json alongside the XML in outputs.
+Do not infer a composer from the subtitle. Keep tool output minimal. Do not consult external scores. Reply with one sentence."""
 
 
 def prewarm(environments, env):
@@ -82,14 +83,20 @@ def prewarm(environments, env):
 
 def verify(directory):
     xml = directory / "result.musicxml"
+    if not xml.is_file():
+        raise ValueError("No MusicXML returned")
+    compare(xml)
+    missing = [name for name in ("check.json", "render.png") if not (directory / name).is_file()]
+    if missing:
+        raise ValueError(f"Hosted review incomplete: missing {', '.join(missing)}")
     evidence = json.loads((directory / "check.json").read_text())
     validation = evidence["validation"]
     if validation["status"] != "valid-within-coverage":
         raise ValueError("Score CLI validation failed")
     checked(xml, validation["inputSha256"])
-    if not (directory / "render.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+    if not checked(directory / "render.png", evidence["renderSha256"]).startswith(b"\x89PNG\r\n\x1a\n"):
         raise ValueError("Missing rendered PNG")
-    compare(xml)
+    print("Hosted validation and render hashes match.")
 
 
 def signature(xml):
@@ -128,7 +135,10 @@ def timeout(*_):
     raise TimeoutError("Hosted experiment exceeded five minutes")
 
 
-def run(client, env, directory, *, warm=False, model="gpt-6-astra"):
+def run(client, env, directory, *, warm=False, model="gpt-6.3-astra"):
+    agent = {"model": model}
+    if model == "gpt-6.3-astra":
+        agent["reasoning"] = {"effort": "low"}
     sessions = client.beta.agents.sessions
     session_id = turn_id = None
     start = time.monotonic()
@@ -138,12 +148,14 @@ def run(client, env, directory, *, warm=False, model="gpt-6-astra"):
         if warm:
             env = prewarm(client.beta.agents.environments, env)
             print("Sandbox ready after", round(time.monotonic() - start, 1), "seconds")
-        with sessions.create(agent={"model": model}, environment=env, input=PROMPT,
+        with sessions.create(agent=agent, environment=env, input=PROMPT,
                              spend_control={"limit": 200}, stream=True) as stream:
             for event in stream:
                 if event.type == "agent.session.created":
                     session_id = event.session.id
                     print("Created", session_id, flush=True)
+                if event.type == "agent.session.environment.failed":
+                    print("Sandbox setup failed", event.environment)
                 if event.type == "agent.session.turn.completed":
                     turn_id = event.turn_id
                     break
@@ -152,13 +164,23 @@ def run(client, env, directory, *, warm=False, model="gpt-6-astra"):
         if not session_id or not turn_id:
             raise RuntimeError("No completed turn")
         session = sessions.retrieve(session_id)
-        print(round(time.monotonic() - start, 1), "seconds", session.usage, session.spend_control)
-        for artifact in sessions.artifacts.list(session_id):
-            if artifact.turn_id == turn_id and artifact.path in (
-                OUTPUT, "/workspace/outputs/render.png", "/workspace/outputs/check.json"
-            ):
+        metrics = {"agent": agent, "seconds": round(time.monotonic() - start, 1),
+                   "usage": session.usage.model_dump() if session.usage else None,
+                   "spend_control": session.spend_control.model_dump()}
+        (directory / "metrics.json").write_text(json.dumps(metrics, indent=2))
+        print(metrics, flush=True)
+        for delay in (0, 1, 3):
+            if delay:
+                time.sleep(delay)
+            artifacts = [item for item in sessions.artifacts.list(session_id) if item.turn_id == turn_id]
+            if OUTPUTS.issubset({item.path for item in artifacts}):
+                break
+        (directory / "artifacts.json").write_text(json.dumps([item.path for item in artifacts], indent=2))
+        for artifact in artifacts:
+            if artifact.path in OUTPUTS:
                 with sessions.artifacts.with_streaming_response.content(artifact.id, session_id=session_id) as response:
                     response.stream_to_file(directory / Path(artifact.path).name)
+        verify(directory)
     finally:
         signal.alarm(0)
         if session_id:
@@ -172,7 +194,6 @@ def run(client, env, directory, *, warm=False, model="gpt-6-astra"):
                 finally:
                     sessions.delete(session_id)
                     print("Session deleted")
-    verify(directory)
 
 
 if __name__ == "__main__":
@@ -180,7 +201,7 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("--live", type=Path, help="New output directory. Starts one billed session.")
     parser.add_argument("--prewarm", action="store_true", help="Prepare a separate sandbox before starting the session (beta).")
-    parser.add_argument("--model", choices=["gpt-6-astra", "gpt-6.3-astra"], default="gpt-6-astra")
+    parser.add_argument("--model", choices=["gpt-6-astra", "gpt-6.3-astra"], default="gpt-6.3-astra")
     args = parser.parse_args()
     env = environment(args.archive)
     if args.live:
