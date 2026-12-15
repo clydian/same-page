@@ -37,19 +37,10 @@ async function serve(route, request, response) {
  if (pathname === optionalPath && fault?.startsWith('optional') && route === 'direct') { response.destroy(); return; }
  if (pathname.startsWith(prefix(ids.B))) {
   if (fault === 'both' && pathname.endsWith('two.js') || route === 'direct' && fault && fault !== 'both') {
-   if (fault === 'gateway502') { response.writeHead(502); response.end('gateway'); return; }
    if (fault === 'idle-body') {
     response.on('close', () => { if (!response.writableFinished) cancelledBodies.push(pathname); });
     response.writeHead(200, {'Content-Type': files.get(pathname).type}); response.write('partial'); return;
    }
-   if (fault === 'slow-body') {
-    const value = files.get(pathname), size = Math.ceil(value.bytes.length / 4);
-    response.writeHead(200, {'Content-Type':value.type});
-    let offset = 0;
-    const write = () => { response.write(value.bytes.slice(offset, offset + size)); offset += size; if (offset >= value.bytes.length) { clearInterval(timer); response.end(); } };
-    const timer = setInterval(write, 4000); response.on('close', () => clearInterval(timer)); write(); return;
-   }
-   if (fault === 'stall') return; // Caller must abandon the connection itself.
    if (fault === 'body') { response.writeHead(200, { 'Content-Type': 'text/javascript', 'Content-Length': '99999' }); response.write('partial'); setTimeout(() => response.destroy(), 30); return; }
    response.destroy(); return;
   }
@@ -125,7 +116,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   });
  }
 
- for (const failure of ['network', 'body', 'stall', 'idle-body', 'slow-body', 'gateway502', 'both', 'corrupt', 'cors']) {
+ // read-transport.test.ts checks header timeouts, slow progress and HTTP
+ // fallback with a controlled clock. Keep real stream failures, credential
+ // isolation, integrity and failed-candidate recovery in both engines.
+ for (const failure of ['body', 'idle-body', 'both', 'corrupt', 'cors']) {
   test(`${name}: immutable update survives ${failure} without replacing a usable shell`, { timeout: 60000 }, async t => {
    current = 'A'; fault = undefined; requests.length = 0; cancelledBodies.length = 0;
    const browser = await engine.launch(); t.after(() => browser.close());
@@ -170,8 +164,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     } else return;
    } else {
     await waitFor(page, async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting), 'B completes using backup');
-    if (failure === 'slow-body') assert.ok(!requests.some(item => item.route === 'backup' && item.pathname.startsWith(prefix(ids.B))), 'steady slow progress stays on direct');
-    else assert.ok(requests.some(item => item.route === 'backup' && item.pathname.startsWith(prefix(ids.B))), JSON.stringify({requests, states: await page.evaluate(async () => { const r=await navigator.serviceWorker.getRegistration(); return {states:window.installStates,waiting:r.waiting?.state,installing:r.installing?.state}; })}));
+    assert.ok(requests.some(item => item.route === 'backup' && item.pathname.startsWith(prefix(ids.B))), JSON.stringify({requests, states: await page.evaluate(async () => { const r=await navigator.serviceWorker.getRegistration(); return {states:window.installStates,waiting:r.waiting?.state,installing:r.installing?.state}; })}));
     if (failure === 'idle-body') assert.ok(cancelledBodies.length > 0, 'abandoned direct bodies are cancelled');
     assert.ok(requests.filter(item => item.route === 'backup').every(item => item.cookie === ''), 'public fallback never sends cookies');
    }
