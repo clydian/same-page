@@ -1,6 +1,6 @@
 对照两次构建。顺序为资料与保存，练习谱冷开与热开。
 before 49bdeaa24d1329c4844f6968b0cf97298a227d45
-after 524b061023b121dad39cae81c7f7ae63334f06f5
+after 527a812d917e8403f1340e6c9f54a15ad1c4d286
 
 before 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
 HEAD test 200 1797349386527 19710
@@ -48,43 +48,43 @@ trace [
 ]
 
 after 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
-HEAD test 200 1797349528119 19710
+HEAD test 200 1797350258312 19710
 test headers 19710
-proxy headers HEAD 200 0 1797349528119 19710
-shot headers 902
+proxy headers HEAD 200 0 1797350258312 19710
+shot headers 903
 trace []
-trace [ [ '46bfe779-0', 200, 2567 ], [ 'canvas', 2783 ] ]
+trace [ [ 'c8821cb3-8', 200, 2564 ], [ 'canvas', 2732 ] ]
 test body 19710
-proxy body HEAD 200 0 1797349528119 19710
+proxy body HEAD 200 0 1797350258312 19710
 shot body 903
-trace [ [ '46bfe779-0', 200, 71 ], [ 'canvas', 258 ] ]
-trace [ [ '46bfe779-0', 200, 71 ], [ 'canvas', 258 ] ]
+trace [ [ 'c8821cb3-8', 200, 43 ], [ 'canvas', 202 ] ]
+trace [ [ 'c8821cb3-8', 200, 43 ], [ 'canvas', 202 ] ]
 owner removed member 204
 test denied 19710
 proxy denied HEAD 403 0 undefined undefined
 error Failed to load resource: the server responded with a status of 403 (Forbidden)
-shot denied 905
-trace [ [ '46bfe779-0', 403, 68 ] ]
+shot denied 904
+trace [ [ 'c8821cb3-8', 403, 47 ] ]
 denied: cleared, no download
 rename busy during write 合谱 · SAME PAGE
 
 重命名
 文件名
 正在处理…
-shot rename 1406
-trace [ [ 'f30faf8b-a', 200, 558 ], [ 'closed', 698 ] ]
-next operation within delay rename 1570
-trace [ [ 'closed', 67 ] ]
+shot rename 1402
+trace [ [ 'd26ed1e4-1', 200, 533 ], [ 'closed', 584 ] ]
+next operation within delay rename 1485
+trace [ [ 'closed', 18 ] ]
 attachment busy during write 合唱排练谱
 
 添加链接
 名称（选填）
 网址
 正在保存…
-shot attachment 1435
-trace [ [ 'links', 201, 562 ], [ 'closed', 624 ] ]
-next operation within delay attachment 1581
-trace [ [ 'closed', 50 ] ]
+shot attachment 1401
+trace [ [ 'links', 201, 532 ], [ 'closed', 573 ] ]
+next operation within delay attachment 1487
+trace [ [ 'closed', 33 ] ]
 
 before 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
 shot xml 2031
@@ -95,7 +95,7 @@ musicxml 1 1 0 {"midi":1,"metrics":[["musicxml:authorized",851],["musicxml:sourc
 
 after 159.0.8154.6 19710 4f2f345aeb861615e1dd879bc20b7d120ed48a7e8e04e005499bf9a2f57d5233
 shot xml 2004
-network phases [ [ 'authorization', 358, 1234 ], [ 'engine', 368, 1260 ] ]
-musicxml 0 1 1 {"midi":1,"metrics":[["musicxml:authorized",1236],["musicxml:source:network",1365],["musicxml:raw-ready",1365],["musicxml:source-prepared",1574],["musicxml:model-ready",1594],["musicxml:midi-ready",1617],["musicxml:soundfont-ready",1655],["musicxml:ready",1665],["musicxml:first-system",1692],["musicxml:usable",1692]]}
-network phases [ [ 'authorization', 19, 856 ] ]
-musicxml 1 1 0 {"midi":1,"metrics":[["musicxml:authorized",858],["musicxml:source:prepared",864],["musicxml:raw-ready",864],["musicxml:source-prepared",877],["musicxml:model-ready",881],["musicxml:midi-ready",998],["musicxml:soundfont-ready",1038],["musicxml:first-system",1050],["musicxml:ready",1053],["musicxml:usable",1053]]}
+network phases [ [ 'engine', 249, 1169 ], [ 'authorization', 331, 1176 ] ]
+musicxml 0 1 1 {"midi":1,"metrics":[["musicxml:authorized",1179],["musicxml:source:network",1269],["musicxml:raw-ready",1269],["musicxml:source-prepared",1529],["musicxml:model-ready",1563],["musicxml:midi-ready",1600],["musicxml:soundfont-ready",1660],["musicxml:ready",1677],["musicxml:first-system",1722],["musicxml:usable",1722]]}
+network phases [ [ 'authorization', 18, 873 ] ]
+musicxml 1 1 0 {"midi":1,"metrics":[["musicxml:authorized",875],["musicxml:source:prepared",881],["musicxml:raw-ready",881],["musicxml:source-prepared",895],["musicxml:model-ready",899],["musicxml:midi-ready",987],["musicxml:soundfont-ready",1066],["musicxml:ready",1082],["musicxml:first-system",1108],["musicxml:usable",1108]]}
