@@ -29,7 +29,7 @@ uv pip install --python /tmp/samepage-score-025/bin/python \
 
 ## 托管验证结果
 
-2026-12-15 使用 Agents API 和 gpt-6-astra 在小型托管沙箱完成一次公开合成 PDF 盲测。沙箱安装了 Python 3.14.8、Score CLI 0.2.25、Verovio 6.3.0 和 resvg-py 0.5.0。仅提供 PDF 和精简后的 CLI 安装包，未提供参考 XML。会话创建至完成并读取用量耗时 78.4 秒，平台当时记录约 0.57 美元，包含 143714 个输入 token（117452 个缓存）和 2632 个输出 token。这是单次会话估值，不能用于推算其他谱面的准确率、延迟或最终账单。
+2026-12-15 使用 Agents API 和 gpt-6-astra 在小型托管沙箱完成一次公开合成 PDF 盲测。沙箱安装了 Python 3.14.8、Score CLI 0.2.25、Verovio 6.3.0 和 resvg-py 0.5.0。仅提供 PDF 和精简后的 CLI 安装包，未提供参考 XML。会话创建至完成并读取用量耗时 78.4 秒，平台当时记录约 0.57 美元，包含 143714 个输入 token（117452 个缓存）和 2632 个输出 token。其后项目账单显示 8 次请求共 146346 token，模型费用约 0.58 美元。这是单次会话估值，不能用于推算其他谱面的准确率、延迟或最终账单。
 
 已下载 XML、系统渲染图和校验记录，清理远端制品与会话，撤销临时密钥。四小节的 9 个音符、1 个休止符、各自时值和速度 92 均与参考匹配。回看没有发现需要更正的音符，纠错能力尚未验证。本地 Score CLI 校验通过，将真实结果注入浏览器夹具后，试听和下载回归通过。合谱 Worker 仍只支持本地夹具，当前 20 秒运行时限不足以完成这次真实任务。
 
@@ -57,7 +57,9 @@ curl -fsSL https://codeload.github.com/clydian/score-cli/tar.gz/ba2eac636b334b86
 "$trial/venv/bin/python" scripts/transcription-hosted.py "$trial/score.tgz" --live "$trial/output"
 ```
 
-人工核对输出目录中的 check.txt、render.png 和原谱。脚本仅比较这个单声部样本的小节、音高、休止、相对时值和播放速度。通过后用下载的 XML 替换本地测试输入，验证播放器和下载。这个浏览器测试仍使用本地 Worker 夹具，不会再次计费，也不能证明 Worker 已接入真实执行器。
+新增的预装流程只做过本地验证。默认用 setup_commands 在 Agent 启动前安装工具并用 PDFium 渲染单页原谱。可选的 `--prewarm` 需要项目有预热权限，先等待单独的环境 ready 再创建会话。两种方式均为本次任务准备独立环境，不能跨用户复用工作区。默认使用原模型，`--model gpt-6.3-astra` 可用于另行获准的对照实验。预热接口和新版提示尚未在托管环境实测。
+
+Agent 查看 source.png 并写出 outputs/result.musicxml，随后调用 `venv/bin/python sandbox.py review` 做校验和首行渲染，修改后必须重新运行。脚本检查校验记录的 XML 摘要。人工核对输出目录中的 check.json、render.png 和原谱。脚本仅比较这个单声部样本的小节、音高、休止、相对时值和播放速度。通过后用下载的 XML 替换本地测试输入，验证播放器和下载。这个浏览器测试仍使用本地 Worker 夹具，不会再次计费，也不能证明 Worker 已接入真实执行器。
 
 ```bash
 TRANSCRIPTION_RESULT_XML="$trial/output/result.musicxml" node --test browser-tests/transcription.test.mjs

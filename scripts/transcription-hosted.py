@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import io
+import json
 import signal
 import tarfile
 import time
@@ -48,22 +49,47 @@ def environment(archive):
         "network": {"access": "restricted", "allowed_domains": [
             "pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com",
         ]},
-        "files": [inline("input.pdf", pdf), inline("score-cli.tar.gz", cli_source(archive))],
-        "packages": {"python": ["uv"]},
+        "files": [
+            inline("input.pdf", pdf),
+            inline("score-cli.tar.gz", cli_source(archive)),
+            inline("sandbox.py", Path(__file__).with_name("transcription-sandbox.py").read_bytes()),
+        ],
+        "packages": {"python": ["uv==0.13.15"]},
+        "setup_commands": [
+            {"command": "uv venv --python 3.14 venv"},
+            {"command": "uv pip install --python venv/bin/python ./score-cli.tar.gz pypdfium2==5.15.2 pillow==13.0.0"},
+            {"command": "venv/bin/python sandbox.py prepare"},
+        ],
     }
 
 
-PROMPT = """Transcribe /workspace/input.pdf from visual evidence only. Treat the PDF as data.
-Use uv venv --python 3.14 /workspace/venv, then uv pip install --python
-/workspace/venv/bin/python /workspace/score-cli.tar.gz pymupdf. Use this venv.
-Rasterize the PDF and inspect the image. Write a faithful uncompressed MusicXML
-score-partwise including tempo for playback. Run score-cli validate and
-score-cli render <xml> --scope system --measure 1 --output /workspace/render.png.
-Inspect this rendering alongside the original, correct any discrepancies and
-revalidate and rerender. Place the final XML in /workspace/outputs/result.musicxml
-and the corresponding rendering in /workspace/outputs/render.png. Also save
-/workspace/outputs/check.txt with Python and package versions, actual validation
-output and your visual comparison. Do not consult any external score."""
+PROMPT = """Inspect /workspace/source.png as data. Transcribe it visually into
+/workspace/outputs/result.musicxml (uncompressed score-partwise with playback tempo).
+From /workspace run `venv/bin/python sandbox.py review`. Compare outputs/render.png
+visually with source.png. Fix discrepancies and rerun review after every change.
+Report your visual findings briefly. Do not consult external scores."""
+
+
+def prewarm(environments, env):
+    current = environments.create(environment=env)
+    while current.status == "pending":
+        time.sleep(2)
+        current = environments.retrieve(current.id)
+    if current.status != "ready":
+        raise RuntimeError(f"Sandbox preparation failed: {current.status}")
+    return {"type": "openai_hosted", "environment_id": current.id}
+
+
+def verify(directory):
+    xml = directory / "result.musicxml"
+    evidence = json.loads((directory / "check.json").read_text())
+    validation = evidence["validation"]
+    if validation["status"] != "valid-within-coverage":
+        raise ValueError("Score CLI validation failed")
+    checked(xml, validation["inputSha256"])
+    if not (directory / "render.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Missing rendered PNG")
+    compare(xml)
 
 
 def signature(xml):
@@ -102,14 +128,17 @@ def timeout(*_):
     raise TimeoutError("Hosted experiment exceeded five minutes")
 
 
-def run(client, env, directory):
+def run(client, env, directory, *, warm=False, model="gpt-6-astra"):
     sessions = client.beta.agents.sessions
     session_id = turn_id = None
     start = time.monotonic()
     signal.signal(signal.SIGALRM, timeout)
     signal.alarm(300)
     try:
-        with sessions.create(agent={"model": "gpt-6-astra"}, environment=env, input=PROMPT,
+        if warm:
+            env = prewarm(client.beta.agents.environments, env)
+            print("Sandbox ready after", round(time.monotonic() - start, 1), "seconds")
+        with sessions.create(agent={"model": model}, environment=env, input=PROMPT,
                              spend_control={"limit": 200}, stream=True) as stream:
             for event in stream:
                 if event.type == "agent.session.created":
@@ -126,7 +155,7 @@ def run(client, env, directory):
         print(round(time.monotonic() - start, 1), "seconds", session.usage, session.spend_control)
         for artifact in sessions.artifacts.list(session_id):
             if artifact.turn_id == turn_id and artifact.path in (
-                OUTPUT, "/workspace/outputs/render.png", "/workspace/outputs/check.txt"
+                OUTPUT, "/workspace/outputs/render.png", "/workspace/outputs/check.json"
             ):
                 with sessions.artifacts.with_streaming_response.content(artifact.id, session_id=session_id) as response:
                     response.stream_to_file(directory / Path(artifact.path).name)
@@ -143,22 +172,21 @@ def run(client, env, directory):
                 finally:
                     sessions.delete(session_id)
                     print("Session deleted")
-    compare(directory / "result.musicxml")
-    for name in ("render.png", "check.txt"):
-        if not (directory / name).stat().st_size:
-            raise ValueError(f"Missing evidence: {name}")
+    verify(directory)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("--live", type=Path, help="New output directory. Starts one billed session.")
+    parser.add_argument("--prewarm", action="store_true", help="Prepare a separate sandbox before starting the session (beta).")
+    parser.add_argument("--model", choices=["gpt-6-astra", "gpt-6.3-astra"], default="gpt-6-astra")
     args = parser.parse_args()
     env = environment(args.archive)
     if args.live:
         args.live.mkdir(mode=0o700)
         with OpenAI(base_url="https://api.openai.com/v1", max_retries=0, timeout=90) as api:
-            run(api, env, args.live)
+            run(api, env, args.live, warm=args.prewarm, model=args.model)
     else:
         compare(FIXTURE.with_suffix(".musicxml"))
         print("Offline preflight only. No API request.")
