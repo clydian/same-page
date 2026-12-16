@@ -61,7 +61,8 @@ export interface PlayerSession {
   focus(id: number | null): void; focusOther(volume: number): void; follow(): void; suspendFollow(): void;
   /** Preview a notation range, scrolling to index without seeking audio. Null cancels. */
   previewMeasure(index: number | null, range?: { start: number; end: number }): void;
-  loop(start: number | null, end?: number): void;
+  /** Enable the last applied range (initially the whole score), set a range, or pass null to disable. */
+  loop(start?: number | null, end?: number): void;
   getSnapshot(): PlayerState; subscribe(listener: () => void): () => void; dispose(): void;
 }
 export interface PlayerOptions {
@@ -86,6 +87,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     try { options.onLoadingStage?.(stage); } catch { /* A timing sink cannot affect practice playback. */ }
   };
   let state: PlayerState = { status: 'preparing', message: '正在处理乐谱…', messageCode: 'preparingScore', playing: false, parts: [], measures: [], measure: 0, speed: 1, notationScale: .6, solfegePart: null, focus: null, otherVolume: .25, following: true, loop: null };
+  let inactiveLoop: PlayerState['loop'] = null;
   const listeners = new Set<() => void>();
   const update = (next: Partial<PlayerState>) => {
     if (disposed) return;
@@ -781,10 +783,18 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     },
     loop(start, end) {
       if (disposed || state.timbreLoading || state.status !== 'ready') return;
+      if (start === undefined) {
+        const previous = state.loop ?? inactiveLoop;
+        start = previous?.start ?? 0;
+        end = previous?.end ?? state.measures.length - 1;
+      }
       if (start !== null && (end === undefined || end < start || !state.measures[start] || !state.measures[end])) return;
       const resume = preview?.playing ?? false; preview = null; clearPreviewMarkers(); update({ previewing: false });
-      if (start === null) { api.isLooping = false; api.playbackRange = null; update({ loop: null }); }
-      else {
+      if (start === null) {
+        inactiveLoop = state.loop ?? inactiveLoop;
+        api.isLooping = false; api.playbackRange = null; update({ loop: null });
+      } else {
+        inactiveLoop = null;
         api.playbackRange = { startTick: state.measures[start].startTick, endTick: state.measures[end!].endTick };
         api.isLooping = true; update({ loop: { start, end: end! } }); seekTick(state.measures[start].startTick, false);
       }

@@ -107,7 +107,6 @@ export function MusicXmlPractice({
   const view = embedded ? "xml" : readerView;
   const visual = useNotationPinch(viewport, session, view !== "pdf" && !error);
   useNotationToolbarClearance(viewport, session, !embedded && view !== "pdf", view);
-  const [savedLoop, setSavedLoop] = useState<{ session: PlayerSession | null; range: number[] } | null>(null);
   const [lastFocus, setLastFocus] = useState<{ session: PlayerSession | null; id: number } | null>(null);
   const scrubFromPdf = useRef(false);
   const [loopPreviewing, setLoopPreviewing] = useState(false);
@@ -324,7 +323,7 @@ export function MusicXmlPractice({
           ))}
           <PartTimbreEditor session={session} state={state} ready={ready} />
         </PracticeDisclosure>
-        <LoopRangeEditor rememberedRange={savedLoop?.session === session ? savedLoop?.range : null} onRememberRange={range => setSavedLoop({ session, range })} session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
+        <LoopRangeEditor session={session} state={state} ready={ready} onPreviewingChange={setLoopPreviewing} onPreview={() => { visual.reset(); if (view === "pdf") setPlaybackView("xml"); }} />
         <div className="practice-flat-settings">
           <PracticeSetting title={t("xmlSolfege")} help={t("scaleDegreesHelp")} selected={Boolean(state.solfege)} disabled={solfegeDisabled} onChange={toggleSolfege} />
           {state.solfege && <div className="practice-solfege-settings">

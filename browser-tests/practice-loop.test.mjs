@@ -101,4 +101,10 @@ for (const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`loo
  await expect(progress).toHaveValue('3');await expect(progress).toHaveAttribute('max','47');
  await open();await page.screenshot({path:`artifacts/verification/practice-loop/${engine}-mobile-settings.png`});
  await settings.getByRole('switch',{name:'片段循环',exact:true}).locator('xpath=ancestor::label').click();await close();await expect(progress).toHaveAttribute('min','0');await expect(progress).toHaveAttribute('max','47');
+ await open();
+ await settings.getByRole('switch', { name: '片段循环', exact: true }).locator('xpath=ancestor::label').click();
+ await expect(settings.getByRole('slider', { name: /循环起点/ })).toHaveValue('3');
+ await expect(settings.getByRole('slider', { name: /循环终点/ })).toHaveValue('47');
+ await close();
+ await expect(progress).toHaveAttribute('min', '3');
 });

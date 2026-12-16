@@ -197,6 +197,37 @@ test('all seek entry points retain the loop and resolve to the same nearest boun
  }finally{h.dispose();}
 });
 
+test('enabling the loop restores the last applied range only within the same session', async () => {
+ const prepared = { bytes: new Uint8Array([1]) };
+ const visits = Array.from({ length: 8 }, (_, index) => ({ masterBar: { index }, start: index * 100, end: (index + 1) * 100 }));
+ const first = harness({ prepared });
+ try {
+  first.api.tickCache.masterBars = visits;
+  await Promise.resolve();
+  first.session.loop();
+  assert.deepEqual(first.session.getSnapshot().loop, { start: 0, end: 7 });
+  first.session.loop(2, 4);
+  first.session.previewMeasure(6, { start: 2, end: 6 });
+  first.session.previewMeasure(null);
+  first.session.loop(null);
+  assert.equal(first.session.getSnapshot().loop, null);
+  assert.equal(first.api.playbackRange, null);
+  first.session.loop(2, 8);
+  first.session.loop();
+  assert.deepEqual(first.session.getSnapshot().loop, { start: 2, end: 4 });
+  assert.deepEqual(first.api.playbackRange, { startTick: 200, endTick: 500 });
+ } finally { first.dispose(); }
+
+ const reopened = harness({ prepared });
+ try {
+  reopened.api.tickCache.masterBars = visits;
+  await Promise.resolve();
+  assert.equal(reopened.session.getSnapshot().loop, null);
+  reopened.session.loop();
+  assert.deepEqual(reopened.session.getSnapshot().loop, { start: 0, end: 7 });
+ } finally { reopened.dispose(); }
+});
+
 test('range preview can leave the loop without seeking and cancel restores browsing and playback',async()=>{
  const viewport={scrollTop:40,getBoundingClientRect:()=>({top:0}),addEventListener(){},removeEventListener(){}};
  const h=harness({scrollElement:viewport,prepared:{bytes:new Uint8Array([1])}});
