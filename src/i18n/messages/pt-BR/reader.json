@@ -420,6 +420,7 @@
   "fingerWritingHelpLabel": "Sobre desenhar com o dedo",
   "fingerWritingHelp": "Vale apenas para o pincel e a caneta marca-texto. Ao desativar, o dedo não deixa traços. A caneta digital continua funcionando.",
   "toolSettings": "Configurações de ferramenta",
+  "moveTool": "Mover a ferramenta",
   "moveToolVertically": "Mover a ferramenta para cima ou para baixo",
   "tools": "Ferramentas",
   "trashedOfflineCopyRetained": "A partitura foi movida para a lixeira. A cópia offline local e as notas não sincronizadas ainda são retidas e podem ser sincronizadas após a recuperação.",

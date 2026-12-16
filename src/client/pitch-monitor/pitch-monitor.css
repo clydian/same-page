@@ -1,5 +1,5 @@
 body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
-.pitch-monitor-page {
+.pitch-monitor-page, .reader-pitch {
   --pitch-monitor-background: var(--pitch-plot-background, var(--surface));
   --pitch-monitor-ink: var(--pitch-plot-ink, var(--ink));
   --pitch-monitor-beat-ink: color-mix(in srgb, var(--pitch-monitor-ink) 14%, var(--pitch-monitor-background));
@@ -7,6 +7,8 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
   --pitch-monitor-chromatic-opacity: var(--pitch-plot-chromatic-opacity, .20);
   --pitch-monitor-scale-opacity: var(--pitch-plot-scale-opacity, .5);
   --pitch-monitor-axis-width: 2.25rem;
+}
+.pitch-monitor-page {
   --pitch-monitor-target: 2.75rem;
   --pitch-monitor-top: calc(var(--safe-top) + .375rem);
   --pitch-monitor-bottom: calc(var(--safe-bottom) + .375rem);

@@ -420,6 +420,7 @@
   "fingerWritingHelpLabel": "About finger drawing",
   "fingerWritingHelp": "Applies only to the brush and highlighter. Turn this off to prevent finger strokes. A stylus will still work.",
   "toolSettings": "Tool settings",
+  "moveTool": "Move tool",
   "moveToolVertically": "Move tool up or down",
   "tools": "Tools",
   "trashedOfflineCopyRetained": "The score was moved to the trash. Your offline copy and unsynced notes are saved on this device. Sync can continue after restoring the score.",

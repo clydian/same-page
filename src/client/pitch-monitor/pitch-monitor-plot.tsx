@@ -1,11 +1,21 @@
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { pitchName, type PitchFrame } from '../sight-singing/pitch-feedback';
+import { formatCents, pitchName, type PitchFrame } from '../sight-singing/pitch-feedback';
 import { pitchFramesConnect } from '../sight-singing/pitch-trace';
 import { keyPitchClasses, pitchClass } from '../sight-singing/staff-pitch';
 import { createPitchPlotViewport } from './pitch-plot-viewport';
 import type { PitchSpectrum } from './pitch-spectrum';
 
 const maxFramePixels = 2_000_000;
+
+export function PitchMonitorNote({ midi }: { midi: number | null }) {
+  if (midi === null) return null;
+  const note = Math.round(midi);
+  const cents = (midi - note) * 100;
+  return <div className="pitch-monitor-note">
+    <strong>{pitchName(note)}</strong><span>{formatCents(cents)} ¢</span>
+    <div className="pitch-monitor-tuner" aria-hidden="true"><i style={{ left: `${50 + cents}%` }} /></div>
+  </div>;
+}
 
 export function PitchMonitorPlot({ frames, right, seconds, center, semitones, label, signature, tonic,
   beatBpm, showPitchLine, spectrum, dark }: {

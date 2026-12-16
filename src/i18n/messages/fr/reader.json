@@ -420,6 +420,7 @@
   "fingerWritingHelpLabel": "À propos du dessin au doigt",
   "fingerWritingHelp": "Ce réglage concerne uniquement le pinceau et le surligneur. Désactivez-le pour éviter les traits au doigt. Le stylet reste utilisable.",
   "toolSettings": "Paramètres de l'outil",
+  "moveTool": "Déplacer l’outil",
   "moveToolVertically": "Déplacer l’outil vers le haut ou le bas",
   "tools": "Outils",
   "trashedOfflineCopyRetained": "La partition a été déplacée vers la corbeille. La copie locale hors ligne et les notes non synchronisées sont toujours conservées et peuvent être synchronisées après la récupération.",

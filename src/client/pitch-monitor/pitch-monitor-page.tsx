@@ -1,4 +1,3 @@
-import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { ChevronDown, Circle, Play, Square } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
@@ -7,27 +6,21 @@ import { LoadingStatus } from '../components/loading-status';
 import { pcm16, waveFile } from '../playback/pcm-audio';
 import { holdUpdate } from '../updates/update-safety';
 import type { PitchMode } from '../sight-singing/live-pitch';
-import { formatCents, pitchName, type PitchFrame } from '../sight-singing/pitch-feedback';
-import { createPitchViewport } from '../sight-singing/pitch-viewport';
+import type { PitchFrame } from '../sight-singing/pitch-feedback';
 import { firstFrameAt } from '../sight-singing/pitch-trace';
 import { pitchClass } from '../sight-singing/staff-pitch';
-import { openPitchInput } from './pitch-input';
+import { monitorSeconds as seconds, usePitchMonitor } from './use-pitch-monitor';
 import { customMonitorColors, useMonitorAppearance, type MonitorAppearance } from './pitch-monitor-appearance';
 import { BeatGridSettings, MonitorAppearanceSettings } from './pitch-monitor-settings';
 import { PitchMonitorShell } from './pitch-monitor-shell';
-import { PitchMonitorPlot } from './pitch-monitor-plot';
+import { PitchMonitorNote, PitchMonitorPlot } from './pitch-monitor-plot';
 import { createPitchSpectrum, type PitchSpectrum, type SpectrumRecording } from './pitch-spectrum';
 
-const seconds = 6, semitones = 24, recordLimit = 180;
+const semitones = 24, recordLimit = 180;
 const majorKeys = ['C♭', 'G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯'];
 const minorKeys = ['A♭', 'E♭', 'B♭', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F♯', 'C♯', 'G♯', 'D♯', 'A♯'];
-const empty: PitchFrame = { time: 0, midi: null };
 type Take = SpectrumRecording & { url: string; frames: PitchFrame[]; mode: PitchMode };
 type Recording = { mode: PitchMode; frames: PitchFrame[]; pcm: ArrayBuffer[]; length: number; rate: number; startTime: number; source?: PitchFrame[]; release: () => void };
-
-function visibleFrames(frames: PitchFrame[], time: number) {
-  return frames.slice(firstFrameAt(frames, time - seconds), firstFrameAt(frames, time + 1e-7));
-}
 
 function appendRecordedFrames(take: Recording, frames: PitchFrame[], through: number) {
   const previous = take.frames.at(-1);
@@ -45,30 +38,15 @@ export default function PitchMonitorPage() {
   const theme = appearance.mode === 'dark' || appearance.mode === 'light' ? appearance.mode : undefined;
   const customColors = customMonitorColors(appearance);
   const dark = theme ? theme === 'dark' : customColors?.dark ?? appDark;
-  const [session] = useState(() => playbackAudioSession());
-  const [status, setStatus] = useState<'idle' | 'starting' | 'live'>('idle');
-  const [resumeListening, setResumeListening] = useState<() => void>();
   const [key, setKey] = useState(7);
-  const [mode, setMode] = useState<PitchMode>('clear');
-  const liveMode = useRef<PitchMode>('clear');
   const [bpm, setBpm] = useState(120);
   const [showBeats, setShowBeats] = useState(false);
-  const [held, setHeld] = useState(false);
   const [recording, setRecording] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [take, setTake] = useState<Take>();
-  const [error, setError] = useState<'microphoneDenied' | 'microphoneUnavailable' | 'audioFailure'>();
-  const [view, setView] = useState({ frames: [] as PitchFrame[], current: empty, center: 60 });
-  const capture = useRef<AbortController | null>(null);
-  const live = useRef({ frames: [] as PitchFrame[], current: empty });
-  const center = useRef(60);
-  const [follow] = useState(createPitchViewport);
-  const [motion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)'));
-  const hold = useRef(false);
   const activeTake = useRef<Recording | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const takeUrl = useRef<string | null>(null);
-  const pendingPaint = useRef(0);
   const audition = useRef(false);
   const spectrumOn = useRef(appearance.showSpectrum);
   const spectrum = useRef<PitchSpectrum | null>(null);
@@ -83,24 +61,14 @@ export default function PitchMonitorPage() {
     setAppearance(next);
   };
 
-  const showLive = (now = performance.now()) => {
-    const { frames, current } = live.current;
-    center.current = follow.step({ center: center.current, span: semitones, frames,
-      through: current.time, now, reducedMotion: motion.matches });
-    setView({ frames: visibleFrames(frames, current.time), current, center: center.current });
-  };
-
   useEffect(() => () => {
     const pending = activeTake.current;
     activeTake.current = null;
     pending?.release();
     audition.current = false;
-    cancelAnimationFrame(pendingPaint.current);
-    capture.current?.abort();
     spectrum.current?.dispose();
     if (takeUrl.current) URL.revokeObjectURL(takeUrl.current);
-    session.release();
-  }, [session]);
+  }, []);
 
   const stopRecording = () => {
     const pending = activeTake.current;
@@ -116,77 +84,36 @@ export default function PitchMonitorPage() {
     takeUrl.current = url;
     setTake({ url, blob, length: pending.length, rate: pending.rate, frames: pending.frames, mode: pending.mode });
   };
-  const stopListening = () => {
-    stopRecording();
-    capture.current?.abort();
-    resetSpectrum();
-    capture.current = null;
-    cancelAnimationFrame(pendingPaint.current);
-    pendingPaint.current = 0;
-    session.release();
-    setResumeListening(undefined);
-    setStatus('idle');
-  };
+  const { session, status, resumeListening, error, setError, mode, changeMode, view, held, toggleHold,
+    start, stopListening, resetHold, showPlayback } = usePitchMonitor(semitones, {
+    onStop() { stopRecording(); resetSpectrum(); },
+    onChunk({ pitch, samples, rate, startTime }, frozen) {
+      const pending = activeTake.current;
+      if (pending) {
+        const { frames: source, finalTime } = pitch[pending.mode];
+        if (!pending.length) {
+          pending.startTime = startTime;
+          pending.source = source;
+        }
+        pending.pcm.push(pcm16(samples));
+        pending.length += samples.length;
+        pending.rate = rate;
+        appendRecordedFrames(pending, source, finalTime);
+        if (pending.length >= recordLimit * rate) stopRecording();
+      }
+      if (spectrumOn.current && !frozen) {
+        spectrum.current ??= createPitchSpectrum(rate, seconds);
+        spectrum.current.append(samples, Math.round(startTime * rate));
+      }
+    },
+  });
   const record = () => {
     if (activeTake.current) return;
     setError(undefined);
-    activeTake.current = { mode: liveMode.current, frames: [], pcm: [], length: 0, rate: 0, startTime: 0, release: holdUpdate() };
+    activeTake.current = { mode, frames: [], pcm: [], length: 0, rate: 0, startTime: 0, release: holdUpdate() };
     setRecording(true);
   };
-  const start = async (withRecording: boolean) => {
-    const controller = new AbortController();
-    capture.current = controller;
-    hold.current = false;
-    resetSpectrum();
-    setHeld(false);
-    follow.reset();
-    live.current = { frames: [], current: empty };
-    setView({ ...live.current, center: center.current });
-    setError(undefined);
-    setStatus('starting');
-    session.request('play-and-record');
-    try {
-      await openPitchInput(controller.signal, ({ pitch, samples, rate, startTime }) => {
-        const { current, frames } = pitch[liveMode.current];
-        live.current = { frames, current };
-        const pending = activeTake.current;
-        if (pending) {
-          const { frames: source, finalTime } = pitch[pending.mode];
-          if (!pending.length) {
-            pending.startTime = startTime;
-            pending.source = source;
-          }
-          pending.pcm.push(pcm16(samples));
-          pending.length += samples.length;
-          pending.rate = rate;
-          appendRecordedFrames(pending, source, finalTime);
-          if (pending.length >= recordLimit * rate) stopRecording();
-        }
-        if (!hold.current && !pendingPaint.current) pendingPaint.current = requestAnimationFrame(now => {
-          pendingPaint.current = 0;
-          if (!hold.current) showLive(now);
-        });
-        if (spectrumOn.current && !hold.current) {
-          spectrum.current ??= createPitchSpectrum(rate, seconds);
-          spectrum.current.append(samples, Math.round(startTime * rate));
-        }
-      }, () => {
-        stopListening();
-        setError('audioFailure');
-      }, resume => setResumeListening(() => resume));
-      if (controller.signal.aborted) return;
-      setResumeListening(undefined);
-      setStatus('live');
-      if (withRecording) record();
-    } catch (reason) {
-      if (controller.signal.aborted) return;
-      stopListening();
-      const name = reason instanceof DOMException ? reason.name : '';
-      setError(name === 'NotAllowedError' || name === 'SecurityError' ? 'microphoneDenied'
-        : name === 'NotFoundError' || name === 'NotSupportedError' ? 'microphoneUnavailable' : 'audioFailure');
-    }
-  };
-  const startListeningOnEntry = useEffectEvent(() => { void start(false); });
+  const startListeningOnEntry = useEffectEvent(() => { resetSpectrum(); void start(); });
   useEffect(() => {
     // Avoid requesting the microphone during a discarded StrictMode effect.
     let mounted = true;
@@ -199,36 +126,30 @@ export default function PitchMonitorPage() {
     const draw = (now: number) => {
       const player = audio.current;
       if (!player || player.paused) return;
-      const frames = visibleFrames(take.frames, player.currentTime);
-      const current = { time: player.currentTime, midi: frames.at(-1)?.midi ?? null };
-      center.current = follow.step({ center: center.current, span: semitones,
-        frames, through: current.time, now, reducedMotion: motion.matches });
-      setView({ frames, current, center: center.current });
+      showPlayback(take.frames, player.currentTime, now);
       if (spectrumOn.current) {
         spectrum.current ??= createPitchSpectrum(take.rate, seconds);
-        spectrum.current.atPlayback(take, current.time);
+        spectrum.current.atPlayback(take, player.currentTime);
       }
       id = requestAnimationFrame(draw);
     };
     id = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(id);
-  }, [follow, motion, playing, take]);
+  }, [showPlayback, playing, take]);
 
   const finishPlayback = () => {
     if (!audition.current) return;
     audition.current = false;
     setPlaying(false);
     session.release();
-    void start(false);
+    resetSpectrum(); void start();
   };
   const togglePlay = () => {
     const player = audio.current;
     if (!player) return;
     if (audition.current) { player.pause(); finishPlayback(); return; }
     if (status === 'live') stopListening();
-    hold.current = false;
-    follow.reset();
-    setHeld(false);
+    resetHold();
     session.request();
     player.currentTime = 0;
     audition.current = true;
@@ -243,8 +164,6 @@ export default function PitchMonitorPage() {
   const minor = key >= 15;
   const tonic = pitchClass(signature * 7 + (minor ? 9 : 0));
   const keyName = t(minor ? 'pitchMonitor.minorKey' : 'pitchMonitor.majorKey', { note: (minor ? minorKeys : majorKeys)[key % 15] });
-  const note = appearance.showPitchLine && view.current.midi !== null && (status === 'live' || held || playing) ? Math.round(view.current.midi) : null;
-  const cents = note === null ? 0 : ((view.current.midi ?? note) - note) * 100;
   const plotLabel = t(appearance.showSpectrum
     ? appearance.showPitchLine ? 'pitchMonitor.combinedGraph' : 'pitchMonitor.spectrumGraph' : 'pitchMonitor.graph');
   return <PitchMonitorShell theme={theme ?? (appDark ? 'dark' : 'light')} colors={customColors?.style}>
@@ -263,23 +182,15 @@ export default function PitchMonitorPage() {
           </optgroup>)}
         </select>
       </label>
-      {note !== null && <div className="pitch-monitor-note">
-        <strong>{pitchName(note)}</strong><span>{formatCents(cents)} ¢</span>
-        <div className="pitch-monitor-tuner" aria-hidden="true"><i style={{ left: `${50 + cents}%` }} /></div>
-      </div>}
+      {appearance.showPitchLine && (status === 'live' || held || playing) && <PitchMonitorNote midi={view.current.midi} />}
       <button type="button" className="pitch-monitor-action pitch-monitor-hold" aria-pressed={held}
-        disabled={status !== 'live'} onClick={() => {
-          hold.current = !hold.current;
-          follow.reset();
-          setHeld(hold.current);
-          if (!hold.current) showLive();
-        }}>{t('pitchMonitor.hold')}</button>
+        disabled={status !== 'live'} onClick={toggleHold}>{t('pitchMonitor.hold')}</button>
     </div>
     {(status === 'starting' || error) && <div className="pitch-monitor-message">
       {error && <p className="pitch-monitor-error" role="alert">{t(`sight.${error}`)}</p>}
       {resumeListening || (error && status === 'idle')
         ? <button className="secondary-button" type="button"
-            onClick={resumeListening ?? (() => { void start(false); })}>{t('pitchMonitor.listen')}</button>
+            onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t('pitchMonitor.listen')}</button>
         : status === 'starting' && <LoadingStatus>{t('sight.waitingMicrophone')}</LoadingStatus>}
     </div>}
     <div className="pitch-monitor-controls">
@@ -290,7 +201,7 @@ export default function PitchMonitorPage() {
           disabled={status === 'starting' || playing} onClick={() => {
             if (recording) stopRecording();
             else if (status === 'live') record();
-            else void start(true);
+            else { resetSpectrum(); void start(record); }
           }}>
           {recording ? <Square size={15} aria-hidden="true" /> : <Circle size={17} aria-hidden="true" />}
         </button>
@@ -301,7 +212,7 @@ export default function PitchMonitorPage() {
       </div>
       <MonitorAppearanceSettings value={appearance} onChange={changeAppearance} theme={theme}
         pitchMode={playing && take ? take.mode : mode} pitchModeDisabled={recording || playing || held}
-        onPitchModeChange={next => { follow.reset(); liveMode.current = next; setMode(next); }} />
+        onPitchModeChange={changeMode} />
     </div>
     {take && <audio ref={audio} src={take.url} onPause={finishPlayback} onEnded={finishPlayback} />}
   </PitchMonitorShell>;

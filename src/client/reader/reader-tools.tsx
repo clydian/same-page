@@ -11,9 +11,9 @@ const tools = {
   piano: { Icon: PianoKeys, Panel: lazy(() => import("./reader-piano")) },
   pitch: { Icon: PitchTrace, Panel: lazy(() => import("./reader-pitch")) },
   glossary: { Icon: MusicLookup, Panel: lazy(() => import("./reader-glossary")) },
-  metronome: { Icon: MechanicalMetronome, Panel: lazy(() => import("./reader-metronome")) },
+  metronome: { Icon: MechanicalMetronome, Panel: lazy(() => import("../metronome/metronome")) },
 };
-export type ReaderTool = keyof typeof tools;
+type ReaderTool = keyof typeof tools;
 
 function useToolLabels() {
   const practice = useMessages("practice");
@@ -26,16 +26,32 @@ function useToolLabels() {
   };
 }
 
-export function ReaderToolLauncher({ compact, onSelect }: { compact: boolean; onSelect: (tool: ReaderTool) => void }) {
+// Selection belongs to this PDF reading session. Chrome only changes visibility.
+export function ReaderTools({ compact, chromeVisible, obscured, onRead }: {
+  compact: boolean; chromeVisible: boolean; obscured: boolean; onRead: () => void;
+}) {
+  const [selected, select] = useState<ReaderTool | null>(null);
+  return <>
+    {chromeVisible && !obscured && <ReaderToolLauncher compact={compact} selected={selected}
+      onSelect={tool => { select(tool); onRead(); }} />}
+    {selected && <ReaderToolPanel key={selected} tool={selected} hidden={chromeVisible || obscured}
+      onClose={() => select(null)} />}
+  </>;
+}
+
+function ReaderToolLauncher({ compact, selected, onSelect }: {
+  compact: boolean; selected: ReaderTool | null; onSelect: (tool: ReaderTool) => void;
+}) {
   const t = useMessages("reader");
   const labels = useToolLabels();
   const [expanded, setExpanded] = useState(false);
   useExitLayer(compact && expanded, "overlay", () => { setExpanded(false); return true; });
   return <div className="reader-tool-rail" role="group" aria-label={t("tools")} data-no-native-selection
     onKeyDown={event => { if (event.key === "Escape") setExpanded(false); }}>
-    {(!compact || expanded) && (Object.keys(tools) as ReaderTool[]).map(tool => {
+    {(Object.keys(tools) as ReaderTool[]).map(tool => {
+      if (compact && !expanded && tool !== selected) return null;
       const { Icon } = tools[tool];
-      return <Button key={tool} aria-label={labels[tool]} onPress={() => onSelect(tool)}>
+      return <Button key={tool} aria-label={labels[tool]} aria-pressed={selected === tool} onPress={() => onSelect(tool)}>
         <Icon size={21} aria-hidden="true" />
       </Button>;
     })}
@@ -45,47 +61,55 @@ export function ReaderToolLauncher({ compact, onSelect }: { compact: boolean; on
   </div>;
 }
 
-export function ReaderToolPanel({ tool, onClose }: { tool: ReaderTool; onClose: () => void }) {
+const clamp = (fraction: number) => Math.max(0, Math.min(1, fraction));
+
+function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: boolean; onClose: () => void }) {
   const t = useMessages("reader");
   const label = useToolLabels()[tool];
   const { Panel } = tools[tool];
   const bounds = useInputVisibility("overlay");
   const panel = useRef<HTMLElement>(null);
-  const grab = useRef<{ pointer: number; offset: number } | null>(null);
+  const grab = useRef<{ pointer: number; x: number; y: number } | null>(null);
   // The same fraction of the available travel survives rotation and keyboard resize.
-  const [position, setPosition] = useState(1);
-  const move = (fraction: number) => setPosition(Math.max(0, Math.min(1, fraction)));
-  useExitLayer(true, "overlay", () => { onClose(); return true; });
+  const [{ x, y }, move] = useState({ x: .5, y: 1 });
+  const vertical = tool === "piano";
+  useExitLayer(!hidden, "overlay", () => { onClose(); return true; });
 
-  return <div ref={bounds} className="reader-tool-bounds">
+  return <div ref={bounds} className="reader-tool-bounds" hidden={hidden}>
     <section ref={panel} className="reader-tool-panel" role="dialog" aria-label={label} data-tool={tool}
-      style={{ top: `${position * 100}%`, transform: `translateY(${-position * 100}%)` }}
-      onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
+      style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)` }}
+      onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) onClose(); }}>
       <header data-no-native-selection>
         <strong>{label}</strong>
-        <div className="reader-tool-grip" role="slider" tabIndex={0} aria-label={t("moveToolVertically")}
-          aria-orientation="vertical" aria-valuenow={Math.round((1 - position) * 100)}
+        <div className="reader-tool-grip" role="slider" tabIndex={0} aria-label={t(vertical ? "moveToolVertically" : "moveTool")}
+          aria-orientation="vertical" aria-valuenow={Math.round((1 - y) * 100)}
+          aria-valuetext={vertical ? undefined : `↔ ${Math.round(x * 100)}%, ↕ ${Math.round((1 - y) * 100)}%`}
           onKeyDown={event => {
-            const next = { ArrowUp: position - .1, ArrowDown: position + .1, Home: 1, End: 0 }[event.key];
-            if (next === undefined) return;
+            const nextY = { ArrowUp: y - .1, ArrowDown: y + .1, Home: 1, End: 0 }[event.key];
+            const nextX = vertical ? undefined : { ArrowLeft: x - .1, ArrowRight: x + .1 }[event.key];
+            if (nextX === undefined && nextY === undefined) return;
             event.preventDefault();
-            move(next);
+            move({ x: clamp(nextX ?? x), y: clamp(nextY ?? y) });
           }}
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0 || !panel.current) return;
-            grab.current = { pointer: event.pointerId, offset: event.clientY - panel.current.getBoundingClientRect().top };
+            const rect = panel.current.getBoundingClientRect();
+            grab.current = { pointer: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onLostPointerCapture={event => { if (grab.current?.pointer === event.pointerId) grab.current = null; }}
           onPointerMove={event => {
             if (grab.current?.pointer !== event.pointerId || !panel.current?.parentElement) return;
             const rect = panel.current.parentElement.getBoundingClientRect();
-            const travel = rect.height - panel.current.getBoundingClientRect().height;
-            if (travel > 0) move((event.clientY - rect.top - grab.current.offset) / travel);
+            const size = panel.current.getBoundingClientRect();
+            move({
+              x: vertical || rect.width <= size.width ? x : clamp((event.clientX - rect.left - grab.current.x) / (rect.width - size.width)),
+              y: rect.height <= size.height ? y : clamp((event.clientY - rect.top - grab.current.y) / (rect.height - size.height)),
+            });
           }} />
         <Button autoFocus aria-label={t("close")} onPress={onClose}><X size={21} /></Button>
       </header>
-      <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel /></Suspense>
+      <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} /></Suspense>
     </section>
   </div>;
 }
