@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { lifecycleError } from "../auth/lifecycle-error";
 import { SettingsRequestError } from "./settings-request";
 import { settingsError } from "./settings-error";
-import { captureSettingsLifetime, useSettingsLifetime } from "./use-settings-lifetime";
+import { captureSettingsLifetime, invalidateSettingsLifetime, useSettingsLifetime } from "./use-settings-lifetime";
 
 type MutationResult =
   | { kind: "saved" }
@@ -47,7 +47,8 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
 }) {
   const t = useMessages("library");
   const lifetime = useSettingsLifetime(paused);
-  const gate = useRef({ pending: false, needsRefresh: Boolean(initialRecovery) });
+  const gate = useRef({ pending: false, needsRefresh: Boolean(initialRecovery), confirmed: initialRecovery === "saved" });
+  const transport = useRef<AbortController | null>(null);
   const [pending, setPending] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(Boolean(initialRecovery));
   const [message, setMessage] = useState<string | null>(() => initialRecovery
@@ -57,13 +58,24 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
     gate.current.needsRefresh = value;
     setNeedsRefresh(value);
   };
+  const finish = () => { transport.current = null; gate.current.pending = false; setPending(false); };
+
+  // Stopping a client wait cannot roll back a submitted write. Only offer this
+  // where a revision or a stable request id protects the next explicit attempt.
+  const stopWaiting = () => {
+    if (!gate.current.pending) return;
+    invalidateSettingsLifetime(lifetime);
+    transport.current?.abort();
+    requireRefresh(true);
+    finish();
+    setMessage(gate.current.confirmed ? t("useUnsavedChangesSaveHasBeenConfirmed") : t("settingsMutationOperationResultNotConfirmed"));
+  };
   useEffect(() => {
     if (paused && gate.current.pending) {
       gate.current.pending = false; setPending(false); requireRefresh(true);
       setMessage(t("settingsMutationOperationResultNotConfirmed"));
     }
   }, [paused, t]);
-  const finish = () => { gate.current.pending = false; setPending(false); };
 
   // Only a successful read acknowledges uncertainty; a failed read keeps the
   // original write diagnosis so a confirmed save never looks like a failed save.
@@ -87,13 +99,15 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
 
   // true: write and follow-up confirmed; false: current failure; null: no
   // submission or an obsolete completion. Callers never classify HTTP outcomes.
-  const submit = async (request: () => Promise<Response>, submission: Submission = {}): Promise<boolean | null> => {
+  const submit = async (request: (signal: AbortSignal) => Promise<Response>, submission: Submission = {}): Promise<boolean | null> => {
     if (!enabled || paused || gate.current.pending || gate.current.needsRefresh) return null;
     const isCurrent = captureSettingsLifetime(lifetime);
+    const controller = transport.current = new AbortController();
+    gate.current.confirmed = false;
     gate.current.pending = true; setPending(true); setMessage(null);
     try {
       let response: Response;
-      try { response = await request(); }
+      try { response = await request(controller.signal); }
       catch (error) { return await recover(error); }
       if (!isCurrent()) return null;
       if (!response.ok) {
@@ -116,6 +130,7 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
     async function complete() {
       if (!isCurrent()) return null;
       try {
+        gate.current.confirmed = true;
         if (submission.refresh !== false) await read(isCurrent);
         return publish({ kind: "saved" });
       } catch (error) {
@@ -144,5 +159,5 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
     }
   };
 
-  return { pending, needsRefresh, message, blocked: !enabled || paused || pending || needsRefresh, submit, refresh };
+  return { pending, needsRefresh, message, blocked: !enabled || paused || pending || needsRefresh, submit, refresh, stopWaiting };
 }

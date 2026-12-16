@@ -39,6 +39,26 @@ it("opens all five choices and the base PDF upload form without optional module 
   fireEvent.click(screen.getByRole("button", { name: "返回附件类型" }));
   expect(await screen.findByRole("dialog", { name: "添加附件" })).toBeInTheDocument();
 });
+it("can leave both the save prompt and the underlying link form while the server response is pending", async () => {
+  let finish!: (response: Response) => void;
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  setup();
+  const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+  await click("链接");
+  fireEvent.change(screen.getByLabelText("网址"), { target: { value: "https://example.org/" } });
+  await click("关闭");
+  await click("保存并返回");
+  await click("停止等待");
+  expect(screen.getByLabelText("网址")).toHaveValue("https://example.org/");
+  expect(screen.getByRole("button", { name: "添加" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "核对保存结果" })).toBeEnabled();
+  await click("关闭");
+  await act(async () => { finish(new Response(null, { status: 204 })); });
+  await click("放弃本地草稿并离开");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(request).toHaveBeenCalledOnce();
+});
+
 it("contains an optional preview module failure and system Back closes only the attachment", async () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   clearDiagnostics();

@@ -38,6 +38,30 @@ it("serializes writes and recovery reads before React renders pending", async ()
   expect(result.current).toMatchObject({ pending: false, blocked: false, message: null });
 });
 
+it("does not let a stopped write clear the next gate or publish after a recovery read", async () => {
+  const response = deferred<Response>(), read = deferred<void>();
+  const refresh = vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(read.promise);
+  const confirmed = vi.fn();
+  const { result } = renderHook(() => useSettingsMutation({ refresh }));
+  let first!: Promise<boolean | null>, second!: Promise<boolean | null>;
+  await act(async () => {
+    first = result.current.submit(() => response.promise, { confirmed });
+    result.current.stopWaiting();
+    expect(await result.current.submit(vi.fn())).toBeNull();
+    await result.current.refresh();
+    second = result.current.submit(async () => new Response(null, { status: 204 }));
+    response.resolve(new Response(null, { status: 204 }));
+    expect(await first).toBeNull();
+  });
+  expect(confirmed).not.toHaveBeenCalled();
+  expect(result.current.pending).toBe(true);
+  act(() => result.current.stopWaiting());
+  expect(result.current.message).toContain("保存已确认");
+  await act(async () => { read.resolve(); expect(await second).toBeNull(); });
+  expect(result.current).toMatchObject({ needsRefresh: true, blocked: true, pending: false });
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
 it("ignores a write from a departed identity without invoking its domain completion", async () => {
   const response = deferred<Response>();
   const confirmed = vi.fn();

@@ -81,7 +81,7 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
         notifyReaderIdentityChange();
         navigate("/drives", { replace: true });
       }} />}
-      {dialog === "name" && can("editDriveInfo") && <NameSettings userId={userId} choirId={choirId} onClose={() => setDialog(null)} onSaved={refresh} />}
+      {dialog === "name" && can("editDriveInfo") && <NameSettings userId={userId} choirId={choirId} onClose={() => setDialog(null)} onSaved={() => void resource.refresh().catch(() => undefined)} />}
     </>}
   </DriveSettingsContent>;
 }

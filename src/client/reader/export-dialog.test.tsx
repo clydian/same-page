@@ -26,6 +26,19 @@ beforeEach(() => {
   io.generate.mockResolvedValue({ blob: new Blob(["pdf"], { type: "application/pdf" }), layers: [] });
 });
 
+it("allows closing while native share is pending without submitting it again", async () => {
+  const onClose = vi.fn();
+  const share = vi.fn(() => new Promise<void>(() => {}));
+  vi.stubGlobal("navigator", { ...navigator, canShare: () => true, share });
+  try {
+    render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "分享 PDF" }));
+    fireEvent.click(await screen.findByRole("button", { name: "停止等待" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(share).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it("shows a failed local read and retries it without reopening or generating twice", async () => {
   io.access.mockRejectedValueOnce(new Error("IndexedDB read failed")).mockResolvedValue(state);
   render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
