@@ -110,8 +110,27 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await expect(canvas).toHaveCSS('filter', 'brightness(0.86) sepia(0.08)');
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await page.locator('.page-reader__viewport').click();
-  await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toHaveCSS('background-color', 'rgb(24, 24, 24)');
-  await expect(page.locator('.reader-playback-entry')).toHaveCSS('background-color', 'rgba(24, 24, 24, 0.96)');
+  const back = page.getByRole('button', { name: '返回云盘', exact: true });
+  await expect(back).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(back.locator('svg')).toHaveCSS('stroke', 'rgb(232, 232, 232)');
+  await expect(page.locator('.reader-chrome')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  // Linux WebKit can leave the transparency preference unknown, selecting the solid fallback.
+  const frosted = await page.evaluate(() => matchMedia('not (prefers-reduced-transparency: reduce)').matches);
+  for (const surface of [
+    page.locator('.reader-chrome__leading').filter({ has: back }),
+    page.locator('.reader-chrome__actions'),
+    page.locator('.reader-playback-entry'),
+  ]) {
+    await expect(surface).toHaveCSS('backdrop-filter', frosted ? 'blur(3.5px)' : 'none');
+    // Compare RGBA bytes because engines serialize color-mix() with different precision.
+    const rgba = await surface.evaluate(element => {
+      const context = document.createElement('canvas').getContext('2d');
+      context.fillStyle = getComputedStyle(element).backgroundColor;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    });
+    assert.deepEqual(rgba, [24, 24, 24, frosted ? Math.round(255 * .70) : 255]);
+  }
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/appearance');
   await expect(page.getByRole('dialog', { name: '更多阅读选项' })).toHaveCSS('background-color', 'rgb(24, 24, 24)');

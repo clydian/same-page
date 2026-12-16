@@ -1,10 +1,16 @@
 /* Reader overlays never participate in the score's layout or zoom geometry. */
-.reader-shell .annotation-controls { gap: 0.25rem; padding: 0.35rem; overflow: visible; touch-action: auto; }
-.reader-shell .annotation-control-group { padding: 0; }
-.reader-shell .annotation-control-group + .annotation-control-group { margin-left: 0; }
-.reader-shell .annotation-history-controls { gap: 0; }
 .reader-shell .annotation-controls .segmented-control { gap: 0; }
-.reader-edit-layer-trigger { display: flex; align-items: center; justify-content: center; gap: 0.25rem; min-height: 44px; padding: 0.25rem 0.45rem; font-weight: 600; }
+.reader-shell .annotation-controls .reader-edit-layer-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.reader-edit-layer-trigger svg { flex-shrink: 0; }
 .reader-edit-layer-popover { z-index: 70; width: min(340px, calc(100vw - 24px)); padding: 1rem; border: 1px solid var(--ui-line, #ddd); border-radius: 1rem; color: var(--ui-ink, #111); background: var(--ui-surface, #fff); box-shadow: 0 8px 32px #0003; }
 .reader-edit-layer-popover h2 { margin: 0 0 0.5rem; font-size: 1rem; }
 .reader-edit-layer-popover p { color: var(--ui-muted, #555); font-size: 0.8rem; line-height: 1.5; }
@@ -33,10 +39,6 @@
   .reader-panel.reader-layers-dialog { width: 100%; height: min(70dvh, 100%); padding-top: 0; padding-bottom: env(safe-area-inset-bottom); border-radius: 1rem 1rem 0 0; }
   .reader-layers-dialog .reader-layer-panel { padding-bottom: 1rem; }
 }
-@media (max-width: 360px) {
-  .reader-edit-layer-trigger { gap: 0.1rem; padding-inline: 0.2rem; }
-}
-
 .reader-layers-content { display: contents; }
 
 .layer-permission-popover { z-index: 80; }
@@ -79,48 +81,53 @@
 .reader-layer-panel .layer-card__identity strong { flex-wrap: wrap; }
 
 
-/* One light surface for the top reading controls. */
-.reader-shell .reader-chrome__actions-stack { background: rgb(var(--ui-surface-rgb, 253 253 250) / 96%); border-radius: 0.65rem; }
-.reader-shell .reader-chrome__back,
-.reader-shell .reader-chrome__actions { border: 0; box-shadow: none; backdrop-filter: none; border-radius: 0.65rem; }
-.reader-shell .reader-chrome__actions-stack,
-.reader-shell .reader-chrome__back,
-.reader-shell .reader-chrome__export,
-.reader-shell .annotation-controls {
-  border: 1px solid rgb(0 0 0 / 10%);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
-  backdrop-filter: none;
+/* The score stays visible between groups. Only their own bounds sample the paper. */
+.reader-shell :is(.reader-chrome__leading, .reader-chrome__actions, .reader-playback-entry,
+  .reader-edit-layer-trigger, .annotation-controls > .annotation-control-group),
+.reader-shell:not([data-practicing]) .reader-page-indicator {
+  color: var(--reader-ink);
+  background: var(--reader-surface);
+  border: 1px solid color-mix(in srgb, var(--reader-ink) 15%, transparent);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 #ffffff38, 0 2px 5px #1020170d, 0 5px 18px #10201712;
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media not (prefers-reduced-transparency: reduce) {
+      background: color-mix(in srgb, var(--reader-surface) 70%, transparent);
+      -webkit-backdrop-filter: blur(3.5px);
+      backdrop-filter: blur(3.5px);
+    }
+  }
 }
 
-/* Quiet floating controls with enough backing to read over white or dark ink. */
-.reader-shell .reader-chrome[data-editing] .reader-chrome__actions-stack {
-  border-radius: 999px;
-  border-color: rgb(56 68 62 / 13%);
-  background: rgb(var(--ui-surface-rgb, 253 253 250) / 92%);
-  box-shadow: 0 2px 10px rgb(16 30 23 / 9%), inset 0 1px 0 rgb(255 255 255 / 80%);
-  backdrop-filter: blur(16px);
+.reader-shell .reader-chrome__leading,
+.reader-shell .reader-chrome__actions {
+  gap: 2px;
+  padding: 2px;
 }
-.reader-shell .reader-chrome[data-editing] .reader-chrome__actions {
-  padding: 0;
-  border-radius: inherit;
-  background: transparent;
-}
-.reader-shell .reader-chrome .reader-done-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+.reader-shell .reader-chrome button {
   min-height: 44px;
-  padding: 0 15px;
+  min-width: 44px;
+  padding: 0 16px;
   border: 0;
   border-radius: 999px;
-  color: var(--ui-ink, #34483e);
+  color: inherit;
   background: transparent;
-  font-size: 13px;
-  font-weight: 550;
+  cursor: pointer;
 }
-.reader-shell .reader-done-button[data-hovered] { background: rgb(51 78 63 / 6%); }
-.reader-shell .reader-done-button[data-pressed] { background: rgb(51 78 63 / 12%); }
+.reader-shell .reader-chrome button[data-disabled] { opacity: .5; cursor: default; }
+.reader-shell .reader-chrome button:is([data-hovered], [aria-expanded="true"]),
+.reader-shell .reader-playback-entry:is([data-hovered], [aria-expanded="true"]),
+.reader-shell:not([data-practicing]) .reader-page-indicator[data-hovered] { background: var(--reader-selected); }
+.reader-shell .reader-chrome button[data-pressed] { background: color-mix(in srgb, currentColor 14%, transparent); }
+.reader-settings-slot { display: contents; }
+.reader-shell .reader-done-button { width: 60px; }
+
+.reader-shell .annotation-controls > .annotation-control-group {
+  padding: 4px;
+  border-radius: 24px;
+}
+.reader-shell .annotation-controls .reader-edit-layer-trigger { min-height: 54px; border-radius: 24px; }
 .reader-edit-gesture-hint {
   position: absolute;
   z-index: 20;
@@ -237,21 +244,23 @@
 
 .reader-layer-help a { color: inherit; text-decoration-color: var(--ui-muted, #aaa); text-underline-offset: 3px; }
 .personal-layer-audience { margin: 0; color: var(--ui-muted, #737373); font-size: .75rem; }
-.reader-shell .annotation-tool-button { border-radius: 0.65rem; }
-.reader-shell .annotation-tool-divider { margin-left: 0.25rem; }
+.reader-shell .annotation-tool-divider { margin-left: 4px; }
 @media (max-width: 640px) {
-  .reader-shell .annotation-controls { display: grid; grid-template-columns: minmax(0, 1fr) 44px auto; width: 288px; max-width: calc(100vw - 24px); }
-  .reader-edit-layer-trigger { grid-column: 1; grid-row: 1; min-width: 0; justify-content: flex-start; }
-  .reader-edit-layer-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .reader-shell .annotation-controls > .annotation-toolbar-color { grid-column: 2; grid-row: 1; width: 44px; height: 44px; }
-  .reader-shell .annotation-history-controls { grid-column: 3; grid-row: 1; }
-  .reader-shell .annotation-drawing-tools { grid-column: 1 / -1; grid-row: 2; container: annotation-tools / inline-size; --tool-label-overhang: 8px; }
-  .reader-shell .annotation-drawing-tools .segmented-control { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); }
+  .reader-shell .annotation-controls { width: 352px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .reader-shell .annotation-controls .reader-edit-layer-trigger { justify-self: end; max-width: 100%; padding-inline: 5px; gap: 2px; }
+  .reader-shell .annotation-history-controls { justify-self: start; }
+  .reader-shell .annotation-drawing-tools { grid-column: 1 / -1; grid-row: 2; container: annotation-tools / inline-size; --tool-label-overhang: 4px; }
+  .reader-shell .annotation-drawing-tools .segmented-control { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); }
   .reader-shell .annotation-drawing-tools .annotation-tool-button { width: 100%; min-width: 44px; height: 44px; padding: 0; margin-left: 0; }
   .annotation-tool-button:first-child .annotation-tool-name { left: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
   .annotation-tool-button:last-child .annotation-tool-name { left: auto; right: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
 }
-@container annotation-tools (width < 264px) {
+/* Leave room for six tools and the colour input at 44px each on a 320px screen. */
+@media (max-width: 341px) {
+  .reader-shell .annotation-controls { --toolbar-gutter: 4px; }
+  .reader-shell .annotation-controls > .annotation-drawing-tools { padding-inline: 1px; --tool-label-overhang: 1px; }
+}
+@container annotation-tools (width < 308px) {
   .reader-shell .annotation-drawing-tools .segmented-control { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
   .annotation-tool-button:nth-child(3) .annotation-tool-name { left: auto; right: calc(-1 * var(--tool-label-overhang, 0px)); transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
   .annotation-tool-button:nth-child(4) .annotation-tool-name { left: calc(-1 * var(--tool-label-overhang, 0px)); right: auto; transform: none; min-width: calc(100% + 2 * var(--tool-label-overhang, 0px)); }
@@ -285,7 +294,12 @@
 .annotation-shape-option[data-focus-visible] { outline: 2px solid currentColor; outline-offset: -2px; }
 .annotation-style-popover h2 { margin: 0; font-size: 16px; }
 .annotation-style-popover p { margin: 8px 0 18px; color: var(--ui-muted, #62716c); font-size: 12px; line-height: 1.6; }
-.annotation-settings-popover { box-sizing: border-box; }
+.annotation-settings-popover {
+  box-sizing: border-box;
+  max-width: calc(100vw - max(12px, var(--safe-left)) - max(12px, var(--safe-right)));
+  max-height: calc(var(--safe-height) - 76px);
+  overflow-y: auto;
+}
 .annotation-settings-popover p { margin: 4px 0 0; font-size: 13px; }
 .annotation-settings-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px min(6.5rem, 45%); align-items: center; margin-block-start: 4px; font-size: 14px; }
 .annotation-settings-popover h2 + .annotation-settings-row { margin-block-start: 8px; }
@@ -319,14 +333,6 @@
 .annotation-overlay [data-selected] { outline: 2px dashed #17665f; outline-offset: 4px; }
 .annotation-overlay .annotation-text[data-selected], .annotation-text:focus-visible { outline-offset: 1px; border-radius: 2px; }
 .annotation-overlay path { pointer-events: none; }
-@media (max-width: 640px) {
-  .reader-shell .annotation-controls { width: 328px; grid-template-columns: minmax(0, 1fr) 44px 44px auto; }
-  .reader-shell .annotation-settings-trigger { grid-column: 3; grid-row: 1; }
-
-}
-
-@media (max-width: 640px) { .reader-shell .annotation-history-controls { grid-column: 4; } }
-
 /* Every layer reserves the same final columns, including member-shared notes. */
 .reader-layer-panel .layer-card__main.reader-layer-row {
   display: grid; grid-template-columns: minmax(0, 1fr) 86px 44px;
@@ -458,11 +464,9 @@
 .annotation-note-color, .annotation-toolbar-color { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; }
 .annotation-note-color span, .annotation-toolbar-color span, .annotation-composer-color span { width: 22px; height: 22px; border: 1px solid #0002; border-radius: 50%; box-shadow: 0 0 0 3px #fafcf9, 0 0 0 4px #dce3dc; }
 .annotation-note-color input, .annotation-controls .annotation-toolbar-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.reader-shell .annotation-controls { background: rgb(var(--ui-surface-rgb, 253 253 250) / 96%); border-color: rgb(56 68 62 / 13%); border-radius: 18px; backdrop-filter: blur(16px); box-shadow: 0 4px 20px #1020171a; }
-.reader-shell .annotation-controls button { border-color: transparent; background: transparent; color: var(--ui-muted, #52675d); }
+.reader-shell .annotation-controls .annotation-tool-button { border-radius: 16px; border-color: transparent; background: transparent; color: var(--reader-ink); }
 .reader-shell .annotation-controls button[aria-pressed="true"] { background: var(--ui-soft, #dce8df); color: var(--ui-accent, #244b3d); }
-.reader-shell .annotation-controls button:hover:not(:disabled) { background: var(--ui-soft, #e8eee8); }
-.reader-shell .annotation-controls .reader-edit-layer-trigger { font-size: 12px; font-weight: 500; }
+.reader-shell .annotation-controls button[data-hovered] { background: var(--ui-soft, #e8eee8); }
 .annotation-composer-heading { position: absolute; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); display: flex; justify-content: center; pointer-events: none; }
 .annotation-composer-heading .annotation-composer-hint { position: static; transform: none; max-width: 100%; gap: 4px; flex-wrap: wrap; justify-content: center; border-radius: 999px; font-size: 12px; padding: 7px 12px; }
 .annotation-composer-instruction { margin-left: 8px; color: var(--ui-muted, #64736a); }
@@ -479,7 +483,6 @@
   .annotation-object-style, .annotation-object-style .annotation-style-fields { display: contents; }
   .annotation-object-style .annotation-style-slider { flex: 1 1 calc(50% - 8px); min-width: 110px; }
   .annotation-object-style .annotation-pressure-options { flex-shrink: 0; }
-  .reader-shell .annotation-controls > .annotation-toolbar-color { grid-column: 2; grid-row: 1; }
 }
 
 .annotation-style-popover .annotation-font-scale__value { width: 36px; flex: 0 0 36px; }
@@ -487,8 +490,7 @@
 .annotation-overlay:focus { outline: none; }
 
 /* Page navigation remains quiet until the reader asks for an overview. */
-.reader-shell .reader-page-indicator { pointer-events: auto; display: flex; align-items: center; gap: 6px; min-width: 64px; min-height: 44px; border: 1px solid rgb(var(--ui-line-rgb, 255 255 255) / 31.37%); border-radius: 12px; padding: 6px 10px; color: var(--ui-accent, #203b32); background: rgb(var(--ui-surface-rgb, 253 253 250) / 92%); font-size: 13px; cursor: pointer; }
-.reader-page-indicator:hover { background: var(--ui-surface, white); }
+.reader-shell .reader-page-indicator { pointer-events: auto; display: flex; align-items: center; gap: 6px; min-width: 64px; min-height: 44px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
 .reader-panel.reader-page-grid-dialog { height: auto; align-self: center; margin: auto; width: min(38rem, calc(100vw - 24px)); padding: 0; overflow: hidden; border-radius: 18px; }
 .reader-page-grid-dialog .reader-panel__header { padding: 12px 16px; margin: 0; }
 .reader-page-grid { height: min(65dvh, 540px); overflow: auto; overscroll-behavior: contain; padding: 8px; }
@@ -513,10 +515,10 @@
 .reader-sync-explanation { margin: 0; color: var(--ui-muted, #4d5f54); font-size: 13px; line-height: 1.6; }
 .reader-edit-layer-identity { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 12rem; }
 .reader-edit-layer-identity > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reader-edit-layer-identity small { font-size: 11px; font-weight: 400; line-height: 1.3; color: var(--ui-muted, #4d5f54); white-space: normal; text-align: left; }
+.reader-edit-layer-identity small { font-size: 11px; font-weight: 400; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 /* Icons and hit targets do not move when the current tool name appears. */
 .reader-shell .annotation-tool-button { position: relative; display: inline-grid; place-items: center; }
-.reader-shell .annotation-tool-button > svg { transform: translateY(-3px); }
+.reader-shell .annotation-drawing-tools .annotation-tool-button > svg { transform: translateY(-3px); }
 .reader-shell .annotation-tool-button[aria-pressed="true"], .annotation-shape-option[data-selected] { color: var(--ui-accent, #174d38); background: var(--ui-soft, #dce9df); box-shadow: inset 0 0 0 1px #799584; }
 .annotation-tool-name { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); width: max-content; max-width: calc(100% + 40px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; text-align: center; font-size: 10px; line-height: 1.1; }
 
@@ -531,20 +533,13 @@
   --reader-selected: #e1ece3;
   --reader-shadow: 0 4px 20px #1020171a;
 }
-.reader-shell .reader-chrome__back,
-.reader-shell .reader-chrome__export,
-.reader-shell .reader-chrome__actions-stack,
-.reader-shell .reader-page-indicator,
 .reader-edit-layer-popover,
 .annotation-style-popover,
 .reader-panel.reader-layers-dialog {
   color: var(--reader-ink); background: var(--reader-surface);
   border: 1px solid var(--reader-line); border-radius: 18px; box-shadow: var(--reader-shadow);
 }
-.reader-shell .reader-chrome__actions { background: transparent; }
-.reader-shell .reader-chrome button { color: var(--reader-ink); }
-.reader-shell .reader-chrome__back, .reader-shell .reader-chrome__export { border-radius: 14px; }
-.reader-shell .reader-done-button, .annotation-text-composer button.reader-composer-done {
+.annotation-text-composer button.reader-composer-done {
   min-width: 72px; height: 44px; padding: 0 18px; border-radius: 999px;
   font-size: 13px; font-weight: 600; color: var(--reader-ink); background: var(--reader-surface);
 }
@@ -602,9 +597,7 @@
   .annotation-object-properties .annotation-style-label { display: none; }
   .annotation-composer-heading .annotation-composer-instruction { display: block; flex-basis: 100%; margin: 0; font-size: 11px; }
   .reader-panel.reader-layers-dialog { border-radius: 22px 22px 0 0; }
-  .reader-shell .reader-edit-gesture-hint { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); transform: none; margin: 0; min-height: 44px; box-sizing: border-box; max-width: calc(100vw - 108px); }
-  .reader-shell .annotation-controls, .annotation-object-properties, .annotation-composer-styles { width: 352px; max-width: calc(100vw - 24px); min-height: 112px; border-radius: 18px; padding: 8px; box-sizing: border-box; }
-  .reader-shell .annotation-controls { row-gap: 8px; }
+  .annotation-object-properties, .annotation-composer-styles { width: 352px; max-width: calc(100vw - 24px); min-height: 112px; border-radius: 18px; padding: 8px; box-sizing: border-box; }
   .annotation-object-properties header { margin: 0 0 8px; border-bottom: 0; height: 44px; }
   .annotation-object-properties .annotation-property-back { font-size: 11px; padding: 0 4px; gap: 3px; }
   .annotation-object-caption { font-size: 11px; }
@@ -659,17 +652,13 @@
 /* Status and completion share available space; translated hints can wrap. */
 .reader-chrome[data-editing] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; }
 .reader-shell .reader-chrome[data-editing] .reader-edit-gesture-hint {
-  position: static; transform: none; justify-self: center; box-sizing: border-box;
-  min-width: 0; max-width: 100%; width: fit-content; margin: 7px 0 0;
-  display: block; border: 0; box-shadow: none;
-  background: rgb(var(--ui-surface-rgb, 253 253 250) / 72%);
+  position: static; transform: none; place-self: center; box-sizing: border-box;
+  min-width: 0; max-width: 100%; width: fit-content; margin: 0;
+  display: block; border: 0; box-shadow: none; color: var(--reader-ink);
+  background: rgb(var(--ui-surface-rgb, 253 253 250) / 78%);
 }
 .reader-edit-gesture-hint__detail { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .reader-chrome[data-editing] .reader-chrome__actions-stack { justify-self: end; }
-.reader-shell .reader-done-button { min-width: 44px; }
-@media (max-width: 640px) {
-  .reader-shell .reader-chrome[data-editing] .reader-edit-gesture-hint { margin-top: 0; }
-}
 /* The gesture map remains spatial; its explanations follow normal document flow. */
 .reader-guide { background: rgb(var(--ui-surface-rgb, 234 243 236) / 97%); overflow-y: auto; touch-action: pan-y; }
 .reader-guide__surface { height: auto; min-height: 100%; }

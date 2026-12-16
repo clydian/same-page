@@ -32,13 +32,20 @@ test(`${engineName}: reader controls remain reachable without overlap across vie
   context.after(() => browser.close());
   const page = await openMemberReader(browser, { width: 320, height: 800 });
   await showReaderChrome(page);
+  const share = page.getByRole("button", { name: "分享 PDF", exact: true });
+  await expect(share).toHaveCount(0);
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  await share.click();
+  const dialog = page.getByRole("dialog", { name: "分享 PDF", exact: true });
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(dialog).toBeHidden();
   // Resize one real reader; do not replay the same edit/navigation flow at every width.
   for (const width of engineName === "chromium" ? [320, 360, 390] : [320, 768, 834, 1194]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForFunction(() => {
-      const controls = [...document.querySelectorAll(".reader-chrome__actions button, .reader-chrome__back")];
+      const controls = [...document.querySelectorAll(".reader-chrome button")];
       const boxes = controls.map(element => element.getBoundingClientRect());
-      return boxes.length >= 4 && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
+      return boxes.length === (innerWidth <= 680 ? 4 : 5) && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
         && boxes.every((box, i) => boxes.slice(i + 1).every(other => box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top));
     });
   }
@@ -490,8 +497,18 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     };
     assert.ok(await page.locator('.reader-edit-gesture-hint').evaluate(contained), 'the full hint wraps inside its surface');
     const hint = await page.locator('.reader-edit-gesture-hint').boundingBox();
-    const done = await page.getByRole('button', { name: 'Finish editing', exact: true }).boundingBox();
-    assert.ok(hint.x + hint.width <= done.x && done.width >= 44 && done.height >= 44);
+    const actions = page.locator('.reader-chrome__actions');
+    const settings = actions.getByRole('button', { name: 'Annotation settings', exact: true });
+    const finish = actions.getByRole('button', { name: 'Finish editing', exact: true });
+    await expect(finish).toHaveText('');
+    await expect(finish.locator('svg')).toBeVisible();
+    const gear = await settings.boundingBox(), done = await finish.boundingBox();
+    assert.ok(hint.x + hint.width <= gear.x && gear.x + gear.width <= done.x);
+    assert.ok(gear.width >= 44 && gear.height >= 44 && done.width >= 60 && done.height >= 44);
+    await settings.click();
+    const panel = await page.getByRole('dialog', { name: 'Annotation settings', exact: true }).boundingBox();
+    assert.ok(panel.y >= gear.y + gear.height && panel.x >= 0 && panel.x + panel.width <= 320);
+    await settings.click();
     const tools = page.locator('.annotation-drawing-tools button');
     const geometry = () => tools.evaluateAll(buttons => buttons.map(button => ({
       button: button.getBoundingClientRect().toJSON(),
@@ -522,9 +539,9 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       }), 'the one current label stays inside the toolbar and clear of every icon');
     }
     assert.ok(await page.locator('.annotation-drawing-tools').evaluate(group => {
-      const boxes = [...group.querySelectorAll('button')].map(button => button.getBoundingClientRect());
-      return boxes.every((box, index) => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && boxes.slice(index + 1).every(other => box.right <= other.left + 1 || other.right <= box.left + 1 || box.bottom <= other.top + 1 || other.bottom <= box.top + 1));
-    }), 'tools retain nonoverlapping touch targets');
+      const boxes = [...group.querySelectorAll('button, input[type=color]')].map(control => control.getBoundingClientRect());
+      return boxes.length === 7 && boxes.every((box, index) => box.top === boxes[0].top && box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && boxes.slice(index + 1).every(other => box.right <= other.left + 1 || other.right <= box.left + 1 || box.bottom <= other.top + 1 || other.bottom <= box.top + 1));
+    }), 'six tools and colour fit in one row with nonoverlapping touch targets');
     await page.getByRole('button', { name: 'Finish editing', exact: true }).click();
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('button', { name: 'View reader guide', exact: true }).click();

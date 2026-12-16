@@ -22,7 +22,7 @@ export function useSelectionKeyboard(options: {
       const command = event.metaKey || event.ctrlKey;
       const propertyButton = element?.closest(".annotation-object-properties button");
       if (element && element !== document.body && !root.current?.contains(element)
-        && !propertyButton && !(command && element.closest(".annotation-controls"))) return;
+        && !propertyButton && !(command && element.closest(".annotation-controls, .annotation-settings-trigger"))) return;
       // Enter/Space on a property button must activate that button natively.
       if (propertyButton && (event.key === "Enter" || event.key === " ")) return;
       if (command && !event.altKey && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
