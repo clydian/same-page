@@ -39,7 +39,6 @@ test("join code preserves native IME replacement and only submits committed text
   await expect(input).toHaveValue("as");
   await cdp.send("Input.insertText", { text: "as" });
   await expect(input).toHaveValue("as");
-  await expect(input).toHaveValue("as");
 
   await input.fill("abcdefgh");
   await expect(submit).toBeEnabled();

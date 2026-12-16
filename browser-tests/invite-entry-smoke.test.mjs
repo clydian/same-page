@@ -5,7 +5,7 @@ import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 import { createInviteLink } from "../src/client/components/invite-link.ts";
 
-test("valid invitations automatically admit guests, existing members and named new members", { timeout: 90000 }, async t => {
+test("invitations admit guests and members and retain the chosen language offline", { timeout: 90000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, invite: true, nonMember: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch(); t.after(() => browser.close());
@@ -17,11 +17,19 @@ test("valid invitations automatically admit guests, existing members and named n
     const requests = new Map();
     const record = event => timeline.push({ ms: Math.round(performance.now() - started), ...event });
     try {
+      page = await context.newPage();
+      if (mode === "member") {
+        // Follow the invitation in a chosen language, then exercise the same
+        // membership offline without a second database or sign-in.
+        await page.goto(fixture.origin);
+        await page.getByRole("combobox", { name: "语言" }).selectOption("en");
+        await expect(page.locator("html")).toHaveAttribute("lang", "en");
+        await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      }
       if (mode === "member" || mode === "new-member") {
         const account = fixture.accounts[mode === "new-member" ? 1 : 0];
         assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
       }
-      page = await context.newPage();
       page.on("request", request => {
         const pathname = new URL(request.url()).pathname;
         if (!pathname.startsWith("/api/")) return;
@@ -81,7 +89,7 @@ test("valid invitations automatically admit guests, existing members and named n
       await expect(page.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible({ timeout: 12_000 });
       assert.equal(new URL(page.url()).pathname, `/choirs/${fixture.choirId}`);
       assert.equal(new URL(page.url()).hash === "", true, "invitation fragment must be cleared");
-      await expect(page.getByLabel("显示名", { exact: true })).toHaveCount(0);
+      await expect(page.getByLabel(mode === "member" ? "Display name" : "显示名", { exact: true })).toHaveCount(0);
       await expect(page.locator(".file-row__open")).toHaveCount(1);
       assert.equal(admissions, 1);
       if (mode === "fresh") {
@@ -137,13 +145,27 @@ test("valid invitations automatically admit guests, existing members and named n
       }
       if (mode === "member") {
         assert.ok(clears > 0, "joining an existing membership clears guest credentials");
-        const preparation = page.getByRole("complementary", { name: "排练准备" });
-        await expect(preparation.getByRole("button", { name: "添加到桌面", exact: true })).toBeVisible();
+        const preparation = page.getByRole("complementary", { name: "Rehearsal preparation" });
+        await expect(preparation.getByRole("button", { name: "Add to desktop", exact: true })).toBeVisible();
         await expect(preparation.getByRole("link")).toHaveCount(0);
         if (process.env.LAYOUT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.LAYOUT_CAPTURE_DIR}/install-remaining-phone.png`, fullPage: true });
         await page.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
         await expect(preparation).toHaveCount(0);
         if (process.env.LAYOUT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.LAYOUT_CAPTURE_DIR}/ready-phone.png`, fullPage: true });
+        await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+        await page.getByRole("button", { name: /^Offline copy:/ }).click();
+        await page.getByRole("button", { name: "Save for offline use", exact: true }).click();
+        await expect(page.getByRole("status").filter({ hasText: /^Available offline$/ })).toBeVisible();
+        await page.locator(".offline-score-details").getByRole("button", { name: "Close", exact: true }).click();
+        await page.locator(".file-row__open").click();
+        await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
+        const scoreUrl = page.url();
+
+        await context.setOffline(true);
+        await page.reload();
+        await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
+        await expect(page).toHaveURL(scoreUrl);
+        await expect(page.locator("html")).toHaveAttribute("lang", "en");
       }
     } catch (error) {
       const directory = "artifacts/verification/invite-entry";
@@ -181,40 +203,4 @@ test("valid invitations automatically admit guests, existing members and named n
       throw error;
     } finally { await context.close(); }
   }
-});
-
-test("a member can follow an invitation and reopen the score offline in the chosen language", { timeout: 90000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, invite: true });
-  t.after(() => fixture.stop());
-  const browser = await chromium.launch();
-  t.after(() => browser.close());
-  const context = await browser.newContext({ locale: "zh-CN", serviceWorkers: "allow", viewport: { width: 390, height: 844 } });
-  const page = await context.newPage();
-  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-  await page.goto(fixture.origin);
-  await page.getByRole("combobox", { name: "语言" }).selectOption("en");
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-
-  const { email, password } = fixture.accounts[0];
-  const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
-    headers: { origin: fixture.origin }, data: { email, password },
-  });
-  assert.equal(login.status(), 200);
-  await page.goto(`${fixture.origin}/?join=1#${new URLSearchParams({ invite: fixture.joinCode })}`);
-  await expect(page.getByRole("heading", { name: "本地链路云盘" })).toBeVisible({ timeout: 12_000 });
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.locator(".offline-score-control").getByRole("button").first().click();
-  await page.getByRole("button", { name: "Save for offline use", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Available offline$/ })).toBeVisible();
-  await page.locator(".offline-score-details").getByRole("button", { name: "Close", exact: true }).click();
-  await page.locator(".file-row__open").click();
-  await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
-  const scoreUrl = page.url();
-
-  await context.setOffline(true);
-  await page.reload();
-  await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
-  await expect(page).toHaveURL(scoreUrl);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
