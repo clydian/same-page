@@ -13,7 +13,7 @@ import { scoreDisplayName } from "../../../shared/score-display-name";
 import { UploadProgressView } from "../upload-progress-view";
 import type { AttachmentSelection } from "./attachment-list";
 import { attachmentFileUrl, attachmentMessage } from "./api";
-import { useAttachmentMutation } from "./use-attachment-mutation";
+import { type AttachmentChanged, useAttachmentMutation } from "./use-attachment-mutation";
 import { attachmentActionTitle } from "./attachment-presentation";
 import { validateMusicXmlFile } from "../../playback/validate-musicxml";
 
@@ -21,7 +21,7 @@ const loadPdf = () => import("./pdf-preview");
 
 
 export type FileKind = "audio" | "pdf" | "markdown" | "musicxml";
-export type AttachmentDialogProps = { selection: AttachmentSelection; choirId: string; ownerKey: string; canModify: boolean; writable: boolean; onClose: () => void; onChanged: () => Promise<void>; uploadKind?: FileKind; onBack?: () => void; onCompose?: () => void };
+export type AttachmentDialogProps = { selection: AttachmentSelection; choirId: string; ownerKey: string; canModify: boolean; writable: boolean; onClose: () => void; onChanged: AttachmentChanged; uploadKind?: FileKind; onBack?: () => void; onCompose?: () => void };
 type Props = AttachmentDialogProps;
 export default function AttachmentDialog(props: Props) {
   const t = useMessages("library");
@@ -52,7 +52,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
   const [requestId] = useState(() => attachment?.id ?? crypto.randomUUID());
   const validationAbort = useRef<AbortController | null>(null);
   useEffect(() => () => validationAbort.current?.abort(), []);
-  const mutation = useAttachmentMutation({ choirId, scoreId: score.id, id: requestId, enabled: writable, onChanged, onComplete: onClose });
+  const mutation = useAttachmentMutation({ choirId, scoreId: score.id, id: requestId, original: attachment, enabled: writable, onChanged, onComplete: onClose });
   const { progress } = mutation;
   const isLink = action === "link" || attachment?.kind === "link";
   const dirty = action === "upload" ? Boolean(file) : action === "trash" ? false : name !== (attachment?.name ?? "") || url !== (attachment?.url ?? "");

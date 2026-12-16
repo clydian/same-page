@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { selectBrowserTests } from "./browser-test-selection.mjs";
+import { changedCoreSpecs, selectBrowserTests } from "./browser-test-selection.mjs";
 
 const sharedInfrastructure = new Set([
   "package.json", "package-lock.json", "vite.config.ts", "wrangler.jsonc",
@@ -21,11 +21,16 @@ export function changedBrowserPaths({ cwd = process.cwd(), base }) {
   } catch { return null; }
 }
 
-export function planBrowserTests({ suite, entries, changedFiles, group = "gate" }) {
+export function planBrowserTests({ suite, entries, changedFiles, group = "gate", eventName }) {
   assert.ok(["gate", "library"].includes(group), "Expected a core test scope");
   const directory = suite === "visual" ? "visual-report" : "browser-tests";
   const allCore = selectBrowserTests({ suite, group: "gate", entries });
   const extended = selectBrowserTests({ suite, group: "extended", entries });
+  const focused = group === "gate" && changedCoreSpecs({ suite, entries, changedFiles, eventName });
+  if (focused) return {
+    required: focused, related: [],
+    reason: "Only runnable core browser tests changed in this PR. Run every changed file.",
+  };
   const changed = new Set(changedFiles ?? []);
   const broad = changedFiles === null || [...changed].some(file => sharedInfrastructure.has(file) ||
     (file.startsWith("scripts/") && !/\.test\.[cm]?[jt]sx?$/.test(file)) ||
@@ -47,7 +52,7 @@ export function planBrowserTests({ suite, entries, changedFiles, group = "gate" 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const changedFiles = changedBrowserPaths({ base: process.argv[2] });
   const plans = Object.fromEntries([["visual", "visual-report"], ["smoke", "browser-tests"]].map(([suite, directory]) =>
-    [suite, planBrowserTests({ suite, entries: readdirSync(directory), changedFiles })]));
+    [suite, planBrowserTests({ suite, entries: readdirSync(directory), changedFiles, eventName: process.env.GITHUB_EVENT_NAME })]));
   for (const [suite, plan] of Object.entries(plans)) {
     console.log(`${suite}: ${JSON.stringify(plan)}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT,
@@ -55,5 +60,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
     `## PR browser test selection\n\n${Object.entries(plans).map(([suite, plan]) =>
-      `### ${suite}\n\n${plan.reason}\n\nRequired: ${plan.required.join(", ")}\n\nRelated (advisory): ${plan.related.join(", ") || "none"}\n`).join("\n")}`);
+      `### ${suite}\n\n${plan.reason}\n\nRequired when selected: ${plan.required.join(", ")}\n\nRelated (advisory): ${plan.related.join(", ") || "none"}\n`).join("\n")}`);
 }

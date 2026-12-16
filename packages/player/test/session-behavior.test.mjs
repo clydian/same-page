@@ -3,8 +3,10 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { AlphaTabApiBase, model, NotationElement } from '@coderline/alphatab';
 import { playbackAudioSession } from '../dist/playback-audio-session.js';
+import { isMusicXmlInstrument } from '../dist/timbre-profile.js';
 import { playbackTempo } from '../dist/practice-tempo.js';
-import { playbackMeasureLabel, playbackMeasureVisits } from '../dist/playback-measures.js';
+import { playbackMeasureVisits } from '../dist/playback-measures.js';
+import { createPlaybackMeasureIndex } from '../dist/playback-measure-index.js';
 import { CollectionPlaybackError } from '../dist/document-playback.js';
 import { PlaybackChannelError } from '../dist/engine.js';
 import { MusicXmlError } from '../dist/format.js';
@@ -12,7 +14,7 @@ import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPoi
 import { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from '../dist/musicxml-direction-timing.js';
 // Exercise the shipped session against deterministic engine/Worker adapters.
 const compiled = (await readFile(new URL('../dist/session.js', import.meta.url),'utf8')).replace(/^(?:import|export \{).*$/mg,'').replace('export function createPlayerSession','function createPlayerSession').replace(/new URL\([^\n]+import.meta.url\)/,'"prepare.worker.js"');
-const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadPreparedMusicXml','alphaTab','applyMusicXmlTimbres','musicXmlPartTimbres','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','playbackMeasureLabel','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackTempo','readMusicXmlTempoMeasures','playbackAudioSession',compiled+'\nreturn createPlayerSession;');
+const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadMusicXmlPlaybackScore','alphaTab','applyMusicXmlTimbres','isMusicXmlInstrument','musicXmlPartTimbres','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','createPlaybackMeasureIndex','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackAudioSession',compiled+'\nreturn createPlayerSession;');
 
 function harness(options = {}) {
  let worker, workerCount = 0, parses = 0, ready, observer;
@@ -23,8 +25,16 @@ function harness(options = {}) {
  globalThis.MutationObserver = class { constructor(fn) {observer=this;this.notify=fn;} observe() {} disconnect() {this.disconnected=true;} };
  const event = () => {const listeners=[];return {on(fn){listeners.push(fn);},emit(value){listeners.forEach(fn=>fn(value));}};};
  const api = {settings:{player:{},display:{resources:{elementFonts:new Map([[NotationElement.EffectLyrics,new model.Font('Georgia, serif',16,1)]]),mainGlyphColor:"black",secondaryGlyphColor:"black",staffLineColor:"gray",barSeparatorColor:"black",scoreInfoColor:"black",barNumberColor:"gray"}}},renderer:{partialRenderFinished:event()},isReadyForPlayback:options.playbackReady !== false,score:{tracks:[{},{}]},boundsLookup:{findMasterBar:()=>({staffSystemBounds:{realBounds:{y:100}}})},tickCache:{masterBars:[{masterBar:{index:0},start:0,end:100}]},error:event(),renderStarted:event(),postRenderFinished:event(),playerReady:event(),midiLoaded:event(),soundFontLoaded:event(),soundFontLoad:event(),playerStateChanged:event(),playerPositionChanged:event(),changeTrackVolume(){},changeTrackMute(){},changeTrackSolo(){},renderScore(){ready();},playPause(){},play(){},pause(){},destroy(){},render(){},updateSettings(){},};
- api.partTimbre=()=> 'score';api.partDefaultTimbre=()=>null;api.scoreLoaded=event();api.renderScores=()=>api.renderScore();
- const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},()=>({tracks:[{name:'Voice',index:0},{name:'Voice',index:1}]}),{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:{Hide:1}}},()=>{},()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,playbackMeasureLabel,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,playbackTempo,()=>[],()=>playbackAudioSession(options.audioNavigator));
+ api.partTimbre=()=> 'score';api.partDefaultTimbre=()=>null;api.scoreLoaded=event();
+ let playbackScores = [];
+ api.renderScores = scores => { playbackScores = scores; api.renderScore(); };
+ api.tempoAt = tick => playbackTempo(api.tickCache.masterBars, tick, playbackScores[0]?.tempoMeasures);
+ const importScore = prepared => ({
+  score: {tracks:[{name:'Voice',index:0},{name:'Voice',index:1}]},
+  tempoMeasures: prepared.tempoMeasures ?? [],
+  measureLabels: prepared.measureLabels,
+ });
+ const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},importScore,{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:{Hide:1}}},()=>{},isMusicXmlInstrument,()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,createPlaybackMeasureIndex,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,()=>playbackAudioSession(options.audioNavigator));
 
 
  const element={getBoundingClientRect(){return {top:-(options.scrollElement?.scrollTop ?? 0)};},addEventListener(_,fn){ready=fn;},removeEventListener(){},querySelector(){return null;}};
@@ -219,6 +229,28 @@ test('score taps resolve the repeated occurrence inside the active loop, startin
   h.api.tickCache.getRelativeBeatPlaybackRange=()=>({startTick:20,endTick:80});
   h.session.seekAt(12,34);assert.equal(h.api.tickPosition,600);assert.equal(h.session.getSnapshot().measure,6);
   h.session.loop(null);h.session.seekAt(12,34);assert.equal(h.api.tickPosition,600,'unrestricted taps retain the closest repeat visit');
+  h.session.seek(4);h.session.seekAt(12,34);assert.equal(h.api.tickPosition,200,'equal distances prefer the earlier repeat visit');
+  h.session.loop(3,5);h.session.seek(5);h.session.seekAt(12,34);
+  assert.equal(h.api.tickPosition,500,'a repeat outside the loop still clamps to the nearest loop boundary');
+ }finally{h.dispose();}
+});
+
+test('position and seek agree at a tick shared by successive playback visits',async()=>{
+ const h=harness({prepared:{bytes:new Uint8Array([1])}});
+ try {
+  h.api.tickCache.masterBars=[
+   {masterBar:{index:0},start:0,end:100},
+   {masterBar:{index:1},start:100,end:100},
+   {masterBar:{index:2},start:100,end:200},
+  ];
+  await Promise.resolve();
+  h.api.playerPositionChanged.emit({currentTick:100});
+  assert.equal(h.session.getSnapshot().measure,2);
+  h.api.playerPositionChanged.emit({currentTick:99});
+  assert.equal(h.session.getSnapshot().measure,0);
+  h.session.seek(1);
+  assert.equal(h.api.tickPosition,100);
+  assert.equal(h.session.getSnapshot().measure,2);
  }finally{h.dispose();}
 });
 

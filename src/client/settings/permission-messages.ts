@@ -1,6 +1,7 @@
-import type { Operation } from "../../shared/drive-permissions";
+import type { Operation } from "../../shared/member-permissions";
 
 export const permissionMessageKeys = {
+  spendCredits: "permissionSpendCredits",
   uploadFiles: "permissionUploadScores",
   modifyFiles: "permissionModifyScores",
   trashFiles: "permissionTrashScores",

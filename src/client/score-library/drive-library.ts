@@ -4,10 +4,11 @@ import { revokeDriveReadResources, type ReadState } from "../settings/read-resou
 import { localDatabase } from "../platform/local-database";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
-import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
+import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, experienceOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
 import { clearLocalDriveMaterials, readLocalDriveDirectories, rememberLocalDriveDirectory, rememberDriveAccessRevoked, renameLocalDriveDirectory, recordLocalDriveScoreChange } from "./local-drive-directory";
 import { noCapabilities, hasManagement } from "../../shared/drive-permissions";
-import type { ScoreSummary } from "../../shared/scores";
+import type { ScoreAttachment } from "../../shared/attachments";
+import { scoreFileNameSchema, type ScoreSummary } from "../../shared/scores";
 import {
   captureDriveLibraryOwner, invalidateDriveLibrary, prepareDriveLibraryReturn,
   readDriveLibrary, readDriveSummary, rememberDriveLibrary,
@@ -191,9 +192,15 @@ export class DriveLibrary {
     const request = Promise.resolve().then(() => {
       signal.throwIfAborted();
       return this.transport.change(change, signal);
-    }).then(response => {
+    }).then(async response => {
       signal.throwIfAborted();
       if (response.ok) {
+        if (change.kind === "rename") {
+          const { score } = await response.json();
+          signal.throwIfAborted();
+          if (score?.id !== change.scoreId || score.trashed !== false) throw new Error("score_rename_unconfirmed");
+          change = { ...change, fileName: scoreFileNameSchema.parse(score.fileName) };
+        }
         pending.change = change;
         this.projectScoreChange(change);
         // Persistence belongs to the library even if the dialog has closed.
@@ -227,6 +234,15 @@ export class DriveLibrary {
       await (persistence ?? this.persistScoreChange(change, signal));
     }
     signal.throwIfAborted();
+    if (change?.kind === "rename") {
+      // The receipt already identifies the saved name. Release this score
+      // before reconciling, so another write can supersede the read.
+      if (this.scoreChanges.get(scoreId) !== pending) return change;
+      this.scoreChanges.delete(scoreId);
+      this.confirmedAt = -Infinity;
+      void this.load(false, true);
+      return change;
+    }
     await this.reload({ requirePersistence: true });
     signal.throwIfAborted();
     // Ordinary navigation keeps a usable list on failure; recovery must positively
@@ -253,6 +269,23 @@ export class DriveLibrary {
     signal.throwIfAborted();
     if (!workspace) throw new Error("local_directory_unavailable");
     await recordLocalDriveScoreChange(workspace, change, signal);
+  }
+
+  confirmAttachment(attachment: ScoreAttachment, created: boolean) {
+    const access = this.snapshot.access;
+    if (!this.isActive() || access.kind !== "opened" || access.local) return;
+    const previous = access.result.scores.find(item => item.id === attachment.scoreId);
+    if (!previous) return;
+    // The attachment triggers touch the parent score with the same timestamp.
+    // A directory that already includes this write must not count it twice.
+    const added = created && attachment.updatedAt > previous.updatedAt;
+    const score = { ...previous, updatedAt: Math.max(previous.updatedAt, attachment.updatedAt),
+      ...(added && { attachmentCount: (previous.attachmentCount ?? 0) + 1 }),
+      ...(added && attachment.kind === "musicxml" && { musicXmlCount: (previous.musicXmlCount ?? 0) + 1 }),
+    };
+    const scores = access.result.scores.map(item => item === previous ? score : item);
+    this.publish({ access: { ...access, result: { ...access.result, scores } } });
+    return { previous, score };
   }
 
   confirmName = async (name: string) => {
@@ -417,7 +450,26 @@ export class DriveLibrary {
       : captured ? await localDatabase.driveDirectories.get(JSON.stringify([captured.ownerKey, this.choirId])) : null;
     signal.throwIfAborted();
     if (directory?.accessRevoked && captured) return this.retainedAccess(await readRetainedScores(captured));
-    if (!this.ownerKey.startsWith("user:")) return null;
+    if (this.ownerKey.startsWith("guest:")) {
+      if (!captured) return null;
+      // A first PDF open can create the guest workspace after bootstrap, so
+      // there may be saved files without a persisted directory. Preview files
+      // use a separate owner. Never merge the two sets or grant membership.
+      const preview = { ...createLocalWorkspace(experienceOwnerKey(captured.ownerKey), this.choirId, ""), sessionEpoch: captured.sessionEpoch };
+      let isPreview = directory?.choir.isPreviewEntry === true;
+      let scores = await readRetainedScores(isPreview ? preview : captured);
+      if (!directory && !scores.length) {
+        scores = await readRetainedScores(preview);
+        isPreview = true;
+      }
+      signal.throwIfAborted();
+      if (!scores.length) return null;
+      return { kind: "opened", local: true, isMember: false,
+        choir: directory?.choir ?? { id: this.choirId, name: t("driveLibraryMusicScoresRetainedDevice"),
+          guestAdmissionMode: "invite", ...(isPreview && { isPreviewEntry: true as const }) },
+        result: { scores, permissions: { capabilities: noCapabilities() }, storage: { usedBytes: 0, limitBytes: 1 } },
+      };
+    }
     return { kind: "opened", local: true, isMember: false,
       rememberedMembership: directory?.membership ?? false,
       managementVisible: hasManagement(directory?.capabilities ?? noCapabilities()), rememberedCapabilities: directory?.capabilities,

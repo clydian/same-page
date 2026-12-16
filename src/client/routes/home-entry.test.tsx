@@ -25,6 +25,15 @@ function NavigationProbe() {
 function tree(entries = ["/app"]) { return <MemoryRouter initialEntries={entries}><AppRoutes /><NavigationProbe /></MemoryRouter>; }
 function expectPath(path: string) { expect(screen.getByLabelText("当前位置").textContent).toBe(path); }
 
+function simulateDisplayMode(mode: string) {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.stubGlobal("matchMedia", (query: string) => {
+    const result = matchMedia(query);
+    if (query === `(display-mode: ${mode})`) Object.defineProperty(result, "matches", { value: true });
+    return result;
+  });
+}
+
 beforeEach(() => {
   clearDriveLibraryCache();
   sessionStorage.clear();
@@ -42,7 +51,7 @@ beforeEach(() => {
     return new Response(null, { status: 404 });
   }));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("replaces the default entry with the only membership, even with a remembered preview", async () => {
   rememberDriveSummary(driveCacheOwnerKey("user-a", "preview"), { id: "preview", name: "公开体验", guestAdmissionMode: "open" });
@@ -227,12 +236,24 @@ it("cancels a delayed invitation without late navigation and clears its guest se
 });
 
 
-it("keeps a signed-in browser at the public homepage", async () => {
+it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
+  simulateDisplayMode(mode);
   render(tree(["/"]));
-  expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeInTheDocument();
+  const title = await screen.findByRole("heading", { name: "同一份谱，一起排练" });
+  expect(title.closest(".marketing-page")).toHaveAttribute("data-public-home");
   expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/drives");
   expectPath("/");
   expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
+});
+
+it.each([
+  ["standalone PWA", "standalone", "Macintosh"],
+  ["fullscreen Android TWA", "fullscreen", "Android"],
+])("restores the only membership from a legacy %s launch", async (_client, mode, userAgent) => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+  simulateDisplayMode(mode);
+  render(tree(["/"]));
+  await waitFor(() => expectPath("/choirs/one"));
 });
 
 

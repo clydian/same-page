@@ -9,6 +9,7 @@ import { ReaderGuide } from "../reader/reader-guide";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
 import { MAX_READER_ZOOM } from "../reader/reader-zoom";
+import { useCompactLayout } from "../platform/use-compact-layout";
 import { useReaderFullscreen } from "../reader/use-reader-fullscreen";
 import { clearGuestNotes, GUEST_NOTE_LAYER_ID } from "../annotations/guest-notes";
 import { useReadingPreferenceProjection } from "../reader/reading-preference-intents";
@@ -22,6 +23,7 @@ import { offlinePreparationDescription } from "../offline/offline-score-status";
 import { ExportDialog } from "../reader/export-dialog";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { BackButton } from "../navigation/back-button";
+import { OrdinaryPage } from "../components/ordinary-page";
 import { AppHeader } from "../components/app-header";
 import { ReaderLoading } from "../navigation/reader-loading";
 import { useAppNavigation, useExitLayer } from "../navigation/navigation-context";
@@ -30,8 +32,8 @@ import "../reader/reader-ux.css";
 import "../playback/practice-player.css";
 import { useReaderSession } from "../reader/use-reader-session";
 import {
-  ArrowLeft, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
-  RefreshCw, Rows3, X, Maximize, ChevronDown,
+  ArrowLeft, Check, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
+  RefreshCw, Rows3, X, Maximize,
 } from "lucide-react";
 import {
   useEffect,
@@ -110,6 +112,7 @@ function ReaderPageContent() {
   const tEntry = useMessages("entry");
   const { locale } = useAppLocale();
   const fullscreen = useReaderFullscreen();
+  const compact = useCompactLayout();
   const location = useLocation();
   const navigate = useNavigate();
   const experience = new URLSearchParams(location.search).get("experience") === "1";
@@ -158,6 +161,7 @@ function ReaderPageContent() {
     }
   }, [chromeVisible]);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const [settingsSlot, setSettingsSlot] = useState<HTMLDivElement | null>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
   const previousPanel = useRef(readerPanel);
   useEffect(() => {
@@ -338,20 +342,20 @@ function ReaderPageContent() {
 
   if (!workspace) {
     if (opening.state.status !== "failed") return loadingScreen;
-    return <main className="page-shell compact-page">
+    return <OrdinaryPage><main className="page-shell compact-page">
       <h1>{t("cannotOpen")}</h1>
       <p role="alert">{opening.state.message}</p>
       <BackButton className="primary-link" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
       <Button className="secondary-button" onPress={opening.retry}>{t("retryWorkspace")}</Button>
       <details><summary>{t("moreHelp")}</summary>{diagnosticDialog}</details>
-    </main>;
+    </main></OrdinaryPage>;
   }
 
   const displayChoices = <Button className="secondary-button" onPress={() => navigation.afterEditing(reader.retry)}>{t("retryPdfReader")}</Button>;
   const loadError = reader.snapshot.error;
   if (loadError) {
     if (reader.snapshot.accessDenied && identity.onlineState === "signed-out") {
-      return <div className="app-page auth-page">
+      return <OrdinaryPage><div className="app-page auth-page">
         <AppHeader />
         <main className="auth-layout">
           <section className="auth-card" aria-labelledby="score-sign-in-title">
@@ -363,10 +367,10 @@ function ReaderPageContent() {
             </div>
           </section>
         </main>
-      </div>;
+      </div></OrdinaryPage>;
     }
     return (
-      <main className="page-shell compact-page">
+      <OrdinaryPage><main className="page-shell compact-page">
         <p className="eyebrow">{t("scoreReader")}</p>
         <h1>{t("cannotOpen")}</h1>
         <p className="hero__copy" role="alert">{loadError}</p>
@@ -374,7 +378,7 @@ function ReaderPageContent() {
         <BackButton className="primary-link" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
         <Button className="secondary-button" onPress={() => navigation.afterEditing(reader.retry)}>{t("retryLoading")}</Button>
         <details><summary>{t("moreHelp")}</summary>{diagnosticDialog}</details>
-      </main>
+      </main></OrdinaryPage>
     );
   }
 
@@ -463,17 +467,25 @@ function ReaderPageContent() {
               <span aria-hidden="true">·</span>{layout === "page" ? t("twoFingerPageSwipe") : t("twoFingerScroll")}
             </span>
           </p>}
-          {!editing && <div className="reader-chrome__leading"><Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
-            <ArrowLeft aria-hidden="true" size={21} />
-          </Button>
-          <TooltipTrigger><Button aria-label={t("sharePdf")} className="reader-icon-button reader-chrome__export" onPress={() => setExportOpen(true)}><Share aria-hidden="true" size={21} /></Button><Tooltip className="offline-score-tooltip">{t("sharePdf")}</Tooltip></TooltipTrigger></div>}
+          {!editing && <div className="reader-chrome__leading">
+            <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
+              <ArrowLeft aria-hidden="true" size={21} />
+            </Button>
+            {!compact && <TooltipTrigger>
+              <Button aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
+                <Share aria-hidden="true" size={21} />
+              </Button>
+              <Tooltip className="offline-score-tooltip">{t("sharePdf")}</Tooltip>
+            </TooltipTrigger>}
+          </div>}
           <div className="reader-chrome__actions-stack">
             <div className="reader-chrome__actions">
+              {editing && <div className="reader-settings-slot" ref={setSettingsSlot} />}
               <Button
                 aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
                 aria-label={editing ? t("finishEditing") : t("edit")}
                 aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
-                className={editing ? "reader-done-button" : "reader-icon-button"}
+                className={editing ? "reader-icon-button reader-done-button" : "reader-icon-button"}
                 data-state={editAvailability}
                 isDisabled={
                   editAvailability === "preparing" ||
@@ -482,9 +494,9 @@ function ReaderPageContent() {
                 }
                 onPress={() => editing ? navigation.afterEditing(() => { /* Completion is performed by the editing exit layer. */ }) : requestEditing()}
               >
-                {editing ? t("done") : <Pencil aria-hidden="true" size={21} />}
+                {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
               </Button>
-              {!editing && <><Button
+              {!editing && <Button
                 ref={layersTrigger}
                 aria-label={t("noteLayers")}
                 aria-expanded={readerPanel === "layers"}
@@ -492,8 +504,8 @@ function ReaderPageContent() {
                 onPress={() => { if (editing) navigation.afterEditing(() => openReaderPanel("layers")); else openReaderPanel("layers"); }}
               >
                 <Layers aria-hidden="true" size={21} />
-              </Button>
-              <Button
+              </Button>}
+              {!editing && <Button
                 ref={moreTrigger}
                 aria-label={t("more")}
                 aria-expanded={moreOpen}
@@ -501,7 +513,7 @@ function ReaderPageContent() {
                 onPress={() => setMoreOpen((open) => !open)}
               >
                 <Ellipsis aria-hidden="true" size={21} />
-              </Button></>}
+              </Button>}
             </div>
             {editAvailability !== "ready" && !(editAvailability === "preparing" && readerPanel !== null) ? (
               <p
@@ -521,10 +533,14 @@ function ReaderPageContent() {
             ) : null}
           </div>
           {!editing && moreOpen ? (
-            <Popover triggerRef={moreTrigger} isOpen={moreOpen} onOpenChange={setMoreOpen} isNonModal placement="bottom end" className="reader-more-popover">
+            <Popover triggerRef={moreTrigger} isOpen={moreOpen} onOpenChange={setMoreOpen} isNonModal placement="bottom end" className="reader-more-popover"
+              shouldCloseOnInteractOutside={element => !moreTrigger.current?.contains(element)}>
             <Dialog className="reader-more-menu" aria-label={t("moreReaderOptions")} data-no-native-selection>
               <header className="reader-menu-heading"><strong>{t("readerOptions")}</strong><Button className="icon-button" aria-label={t("closeReaderOptions")} onPress={() => setMoreOpen(false)}><X size={20} aria-hidden="true" /></Button></header>
               <IdentityNotice identity={identity} />
+              {compact && <Button onPress={() => { setMoreOpen(false); setExportOpen(true); }}>
+                <Share aria-hidden="true" size={18} />{t("sharePdf")}
+              </Button>}
               {guestExperience && <section aria-label={t("previewNotes")}><h2>{t("previewNotes")}</h2><p>{t("previewNotesRetention")}</p>
                 <Button onPress={() => { if (workspace) void clearGuestNotes(workspace).then(() => reportOutcome("local-saved")).catch(() => reportOutcome("failed")); }}>{t("clearPreviewNotes")}</Button>
               </section>}
@@ -608,10 +624,7 @@ function ReaderPageContent() {
               </>}
               <Link to={experience ? "/appearance?experience=1" : "/appearance"}>{t("appearanceSettings")}</Link>
               <Button className="secondary-button" onPress={() => { setMoreOpen(false); setFeedbackOpen(true); }}>{t("problemFeedback")}</Button>
-              <details className="reader-help"><summary>{t("readerHelp")}<ChevronDown size={15} aria-hidden="true" /></summary>
-                <Button onPress={() => { setMoreOpen(false); setChromeVisible(false); guide.show(); }}>{t("viewReaderGuide")}</Button>
-                {editAvailability === "ready" && <Button onPress={() => { requestEditing(); }}>{t("editGuide")}</Button>}
-              </details>
+              <Button className="secondary-button" onPress={() => { setMoreOpen(false); setChromeVisible(false); guide.show(); }}>{t("viewReaderGuide")}</Button>
             </Dialog>
             </Popover>
           ) : null}
@@ -625,7 +638,13 @@ function ReaderPageContent() {
             cloudState === "active" ? "online" : loadedOffline ? "offline" : "unavailable"}
           canUpload={reader.snapshot.canUploadAttachments === true && !guestExperience}
           open={playbackEntryOpen} onOpenChange={setPlaybackEntryOpen}
-          onChanged={async () => { await syncReader(workspace, { push: false, fresh: true }); }} />
+          onChanged={async update => {
+            const refresh = syncReader(workspace, { push: false, fresh: true });
+            // A confirmed upload can close the picker. Reader sync reports
+            // failures and access changes through its existing subscription.
+            if (update) void refresh.catch(() => undefined);
+            else await refresh;
+          }} />
       </Suspense>}
 
       {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (
@@ -645,6 +664,7 @@ function ReaderPageContent() {
           {/* Normal checkpoints and history are serialized by the editor;
               toggling disabled here makes the toolbar flash on every save. */}
           <ReaderEditingControls
+            settingsSlot={settingsSlot}
             localOnly={guestExperience}
             isDisabled={persistence === "failed"}
             editor={editor}
@@ -673,7 +693,7 @@ function ReaderPageContent() {
           {t("newerOfflineVersionAvailable")}
         </aside>
       ) : null}
-      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} versionId={score.currentVersion.id} fileName={score.fileName} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
+      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
       {readerPanel === "layers" ? (
         <Suspense fallback={null}>
         {/* Suspend before mounting the focus scope, including on the first open. */}

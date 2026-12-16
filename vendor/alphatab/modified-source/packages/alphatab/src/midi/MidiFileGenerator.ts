@@ -1075,8 +1075,35 @@ export class MidiFileGenerator {
         // for tied notes, and target notes of legato slides we do not pick the note
         // the previous one is extended
         if (!isSoundingTieDestination && (!note.slideOrigin || note.slideOrigin.slideOutType !== SlideOutType.Legato)) {
-            this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel);
+            this._handler.addNote(
+                track.index, noteStart, noteSoundDuration, noteKey, velocity, channel,
+                this._getSourceNoteSlide(note, noteDuration, tempoOnBeatStart)
+            );
         }
+    }
+
+    private _getSourceNoteSlide(note: Note, duration: MidiNoteDuration, tempo: number) {
+        let end = note;
+        if (duration.untilTieOrSlideEnd > duration.noteOnly) {
+            // A tied continuation has no new attack. Only its last sounding
+            // note can mark the tail of this single attack.
+            while (end.isTieOrigin && this._isNoteEligibleForPlayback(end.tieDestination!)) {
+                end = end.tieDestination!;
+            }
+        }
+        if ((!note.isSourceScoop && !end.isSourceFalloff) || note.isPercussion || note.isDead ||
+            note.hasBend || note.beat.hasWhammyBar || note.slideInType !== SlideInType.None ||
+            note.slideOutType !== SlideOutType.None || note.vibrato !== VibratoType.None) {
+            return undefined;
+        }
+
+        // MusicXML leaves the range and length indeterminate. Use up to a
+        // third of the performed note segment, capped at 160 ms at score tempo.
+        const maxTicks = MidiUtils.millisToTicks(160, tempo);
+        const scoopTicks = note.isSourceScoop ? Math.floor(Math.min(maxTicks, duration.noteOnly / 3)) : 0;
+        const tailDuration = end === note ? duration.noteOnly : end.beat.playbackDuration;
+        const falloffTicks = end.isSourceFalloff ? Math.floor(Math.min(maxTicks, tailDuration / 3)) : 0;
+        return scoopTicks > 0 || falloffTicks > 0 ? { scoopTicks, falloffTicks } : undefined;
     }
 
     /**

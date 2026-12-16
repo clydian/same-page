@@ -1,12 +1,12 @@
-import { materialDirectorySchema, type MaterialEntry } from "../../shared/drive-materials";
+import { materialDirectorySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import { networkFailure } from "../../shared/read-transport";
 import { readAvailableOfflineSession } from "../auth/offline-session";
 import { offlineFileFenceKeys } from "../offline/offline-file-fence";
 import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
-import { clearDriveMaterialCache, deleteMaterialFiles, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
+import { clearDriveMaterialCache, deleteMaterialFilesById, materialDirectories, materialDirectoryKey, materialFenceKey, materialFileKey, materialFileRecords, materialStorageId, readMaterialCatalog, writeMaterialCatalog } from "../platform/material-files";
 import { captureNavigationIdentity } from "../settings/navigation-events";
-import { loadMaterials, MaterialRequestError, readMaterialContent } from "./materials-api";
+import { loadMaterials, materialFilePath, MaterialRequestError, materialOwnerHeader, readMaterialContent, requestMaterial } from "./materials-api";
 
 const maxCachedBytes = 100 * 1024 * 1024;
 const revision = (entry: MaterialEntry) => JSON.stringify([entry.updatedAt, entry.sizeBytes]);
@@ -35,11 +35,12 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
       await apply();
       await verify();
     }).catch(() => {}),
-    read: <T>(read: () => Promise<T>) => withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
+    read: <T>(read: (sessionId: string) => Promise<T>) => withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
       await verify(false);
       const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, choirId]));
-      if (!directory?.membership || directory.accessRevoked || !await readAvailableOfflineSession(userId)) return null;
-      const result = await read();
+      const session = await readAvailableOfflineSession(userId);
+      if (!directory?.membership || directory.accessRevoked || !session) return null;
+      const result = await read(session.sessionId);
       await verify(false);
       return result;
     }),
@@ -47,29 +48,79 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
       signal.throwIfAborted();
       if ((await localDatabase.system.get(fence))?.value !== started[0]) return;
       if (!item) return clearDriveMaterialCache(owner, choirId);
-      await forgetItem(owner, choirId, item.id, item.parentId);
+      const parentKey = materialDirectoryKey(owner, choirId, item.parentId);
+      const parent = parseDirectory((await localDatabase.system.get(parentKey))?.value);
+      if (parent) {
+        const items = parent.items.filter(entry => entry.id !== item.id);
+        await localDatabase.system.put({ key: parentKey, value: JSON.stringify({ ...parent, items }) });
+      }
+      await forgetMaterialEntries(owner, choirId, new Set([item.id]));
       await localDatabase.system.put({ key: fence, value: crypto.randomUUID() });
     }),
   };
 }
 
-async function forgetItem(owner: string, choirId: string, entryId: string, parentId?: string | null) {
-  await deleteMaterialFiles(owner, choirId, materialStorageId(entryId));
-  const parentKey = materialDirectoryKey(owner, choirId, parentId);
-  const parent = parseDirectory((await localDatabase.system.get(parentKey))?.value);
-  if (parent) await localDatabase.system.put({ key: parentKey, value: JSON.stringify({ ...parent, items: parent.items.filter(item => item.id !== entryId) }) });
-  for (const row of await materialDirectories(owner, choirId).toArray()) {
-    if (row.key !== materialDirectoryKey(owner, choirId, entryId) && !parseDirectory(row.value)?.ancestors.some(folder => folder.id === entryId)) continue;
-    for (const item of parseDirectory(row.value)?.items ?? []) {
-      if (item.kind === "file") await deleteMaterialFiles(owner, choirId, materialStorageId(item.id));
+async function forgetMaterialEntries(
+  owner: string, choirId: string, removedIds: ReadonlySet<string>, revisedIds: readonly string[] = [],
+) {
+  const fileIds = new Set([...removedIds, ...revisedIds]);
+  if (removedIds.size > 0) {
+    const removedDirectoryKeys = new Set(Array.from(removedIds, id => materialDirectoryKey(owner, choirId, id)));
+    const directoryKeys: string[] = [];
+    for (const { key, value } of await materialDirectories(owner, choirId).toArray()) {
+      const directory = parseDirectory(value);
+      if (!removedDirectoryKeys.has(key) && !directory?.ancestors.some(folder => removedIds.has(folder.id))) continue;
+      directoryKeys.push(key);
+      for (const item of directory?.items ?? []) {
+        if (item.kind === "file") fileIds.add(item.id);
+      }
     }
-    await localDatabase.system.delete(row.key);
+    await localDatabase.system.bulkDelete(directoryKeys);
   }
+  await deleteMaterialFilesById(owner, choirId, fileIds);
 }
 
 export async function forgetRemovedMaterial(userId: string, choirId: string, entry: MaterialEntry, signal: AbortSignal) {
   const cache = await captureAccess(userId, choirId, signal);
   await cache.invalidate(entry);
+}
+
+// A receipt can update a complete directory, never manufacture a partial one.
+export function applyMaterialReceipt(directory: MaterialDirectory, entry: MaterialEntry, created: boolean) {
+  if ((directory.ancestors.at(-1)?.id ?? null) !== entry.parentId) return directory;
+  const previous = directory.items.find(item => item.id === entry.id);
+  if (!previous) return created ? { ...directory, items: [...directory.items, entry] } : directory;
+  if (previous.kind !== entry.kind || previous.updatedAt >= entry.updatedAt) return directory;
+  return { ...directory, items: directory.items.map(item => item.id === entry.id ? entry : item) };
+}
+
+export function renameMaterialAncestor(directory: MaterialDirectory, folder: MaterialEntry) {
+  if (!directory.ancestors.some(item => item.id === folder.id && item.name !== folder.name)) return directory;
+  const ancestors = directory.ancestors.map(item => item.id === folder.id ? { ...item, name: folder.name } : item);
+  return { ...directory, ancestors };
+}
+
+// Capture cleanup and ownership before issuing a write. Only patch the matching
+// cached row, so neither a late receipt nor a partial list replaces newer data.
+export async function captureMaterialReceipt(userId: string, choirId: string, signal: AbortSignal) {
+  const cache = await captureAccess(userId, choirId, signal);
+  return (entry: MaterialEntry, created: boolean) => cache.save(async () => {
+    const key = materialDirectoryKey(cache.owner, choirId, entry.parentId);
+    const directory = parseDirectory((await localDatabase.system.get(key))?.value);
+    if (!directory) return;
+    const next = applyMaterialReceipt(directory, entry, created);
+    if (next === directory) return;
+    if (!created && entry.kind === "file") await deleteMaterialFilesById(cache.owner, choirId, new Set([entry.id]));
+    await localDatabase.system.put({ key, value: JSON.stringify(next) });
+    if (!created && entry.kind === "folder") {
+      for (const row of await materialDirectories(cache.owner, choirId).toArray()) {
+        const saved = parseDirectory(row.value);
+        if (!saved) continue;
+        const renamed = renameMaterialAncestor(saved, entry);
+        if (renamed !== saved) await localDatabase.system.put({ key: row.key, value: JSON.stringify(renamed) });
+      }
+    }
+  });
 }
 
 type MaterialCacheAccess = Awaited<ReturnType<typeof captureAccess>>;
@@ -98,28 +149,59 @@ async function readWithMaterialCache<T>(
       }
     }
     signal.throwIfAborted();
+    // A slow online file check is not an offline access decision.
+    if (target.kind === "file" && navigator.onLine && error instanceof DOMException && error.name === "TimeoutError") throw error;
     if (networkFailure(error)) return restore();
     throw error;
   }
 }
 
-export function readMaterialDirectory(userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal) {
+export function readMaterialDirectory(
+  userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
+  { requireFresh = false, preview, onFresh, current }: {
+    requireFresh?: boolean;
+    preview?: { sessionId: string; show(items: MaterialEntry[]): void };
+    onFresh?(directory: MaterialDirectory): void;
+    current?: MaterialDirectory;
+  } = {},
+) {
+  const restore = async (owner: string) => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value);
   return readWithMaterialCache(userId, choirId, { kind: "folder", id: folderId }, online, signal, {
-    restore: async owner => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value),
+    restore: async owner => requireFresh ? null : current ?? await restore(owner),
     load: async cache => {
-      const fresh = await loadMaterials(choirId, folderId, signal, userId);
+      const request = loadMaterials(choirId, folderId, signal, userId);
+      let waiting = true;
+      let showing = false;
+      if (!requireFresh && !current && cache && preview && folderId) {
+        const active = captureNavigationIdentity();
+        void cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
+          if (!waiting || !active() || signal.aborted || saved?.ancestors.at(-1)?.id !== folderId) return;
+          showing = true;
+          preview.show(saved.items.map(item => ({ ...item, text: null, url: null })));
+        }).catch(() => {});
+      }
+      const fresh = await request.finally(() => {
+        waiting = false;
+        // Withdraw the preview even if clearing a denied cache is slow.
+        if (showing && !signal.aborted) preview?.show([]);
+      });
+      signal.throwIfAborted();
+      onFresh?.(fresh);
       if (!cache) return fresh;
       const key = materialDirectoryKey(cache.owner, choirId, folderId);
       await cache.save(async () => {
         const entries = new Map(fresh.items.map(entry => [entry.id, entry]));
         const old = parseDirectory((await localDatabase.system.get(key))?.value);
+        const removedIds = new Set<string>();
+        const revisedIds: string[] = [];
         for (const previous of old?.items ?? []) {
           const entry = entries.get(previous.id);
-          if (!entry) await forgetItem(cache.owner, choirId, previous.id, previous.parentId);
+          if (!entry) removedIds.add(previous.id);
           else if (previous.kind === "file" && revision(previous) !== revision(entry)) {
-            await deleteMaterialFiles(cache.owner, choirId, materialStorageId(previous.id));
+            revisedIds.push(previous.id);
           }
         }
+        await forgetMaterialEntries(cache.owner, choirId, removedIds, revisedIds);
         await localDatabase.system.put({ key, value: JSON.stringify(fresh) });
       });
       return fresh;
@@ -133,19 +215,33 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
     const directory = parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, entry.parentId)))?.value);
     return directory?.items.some(item => item.id === entry.id && revision(item) === expectedRevision);
   };
+  let checkedOnline = false;
+  const restore = async (owner: string) => {
+    if (!await hasCachedRevision(owner)) return null;
+    const saved = await materialFileRecords().get(materialFileKey(owner, choirId, entry.id));
+    return saved?.materialBytes?.byteLength === entry.sizeBytes && saved.value === expectedRevision
+      ? new Blob([saved.materialBytes]) : null;
+  };
   return readWithMaterialCache(userId, choirId, { kind: "file", id: entry.id, parentId: entry.parentId }, online, signal, {
-    restore: async owner => {
-      if (!await hasCachedRevision(owner)) return null;
-      const saved = await materialFileRecords().get(materialFileKey(owner, choirId, entry.id));
-      return saved?.materialBytes?.byteLength === entry.sizeBytes && saved.value === expectedRevision
-        ? new Blob([saved.materialBytes]) : null;
-    },
+    // If HEAD already ruled out reuse, a failed GET must not revive those bytes.
+    restore: owner => checkedOnline ? Promise.resolve(null) : restore(owner),
     load: async cache => {
+      // Probe only the key before authorization. Read the bytes and recheck the
+      // directory, workspace and cleanup fences after the same file endpoint answers.
+      const key = cache && materialFileKey(cache.owner, choirId, entry.id);
+      if (cache && key && await materialFileRecords().where("key").equals(key).count().catch(() => 0)) {
+        const head = await requestMaterial(path, { method: "HEAD", signal, headers: materialOwnerHeader(userId) });
+        checkedOnline = true;
+        if (head.status === 200 && head.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt) &&
+            head.headers.get("Content-Length") === String(entry.sizeBytes)) {
+          const saved = await cache.read(() => restore(cache.owner)).catch(() => null);
+          if (saved) return saved;
+        }
+      }
       const { response, body } = await readMaterialContent(path, signal, userId);
       if (response.status !== 200 || body.byteLength !== entry.sizeBytes) throw new Error("material_body_incomplete");
       const blob = new Blob([body]);
-      if (cache && response.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt)) {
-        const key = materialFileKey(cache.owner, choirId, entry.id);
+      if (cache && key && response.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt)) {
         await cache.save(async () => {
           if (!await hasCachedRevision(cache.owner)) return;
           const other = (await readMaterialCatalog(cache.owner)).filter(file => file.key !== key);
@@ -167,14 +263,32 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
   });
 }
 
-export async function listLocalMaterials(userId: string, choirId: string) {
-  const owner = authenticatedLocalOwnerKey(userId);
-  const workspace = createLocalWorkspace(owner, choirId, "materials");
-  return withLocalWorkspaceTransaction(workspace, "r", [localDatabase.driveDirectories], async () => {
-    const drive = await localDatabase.driveDirectories.get(JSON.stringify([owner, choirId]));
-    if (!drive?.membership || drive.accessRevoked || !await readAvailableOfflineSession(userId)) return [];
-    return (await readMaterialCatalog(owner)).filter(file => file.choirId === choirId).map(({ key, entry }) => ({
-      key, entry, size: entry.sizeBytes, scope: { ownerKey: owner, choirId, scoreId: materialStorageId(entry.id) },
-    }));
-  });
+// A directory refresh may change the order, but cannot replace the exporting member or session.
+export async function captureFolderExportAccess(userId: string, choirId: string, signal: AbortSignal) {
+  const access = await captureAccess(userId, choirId, signal);
+  const session = await access.read(async id => id);
+  if (!session) throw new Error("material_access_unavailable");
+  return async () => {
+    if (await access.read(async id => id) !== session) throw new Error("material_access_changed");
+  };
+}
+
+export async function captureMaterialPdf(userId: string, choirId: string, entry: MaterialEntry, online: boolean, signal: AbortSignal) {
+  const path = materialFilePath(choirId, entry.id);
+  const local = await readMaterialPreview(userId, choirId, entry, path, false, signal);
+  return async () => {
+    signal.throwIfAborted();
+    if (local) return local.arrayBuffer();
+    if (!online || !navigator.onLine) return null;
+    // Keep denial handling, but never cache export downloads or substitute a newer revision.
+    return readWithMaterialCache(userId, choirId, { kind: "file", id: entry.id, parentId: entry.parentId }, true, signal, {
+      restore: async () => null,
+      load: async () => {
+        const { response, body } = await readMaterialContent(path, signal, userId);
+        if (response.status !== 200 || response.headers.get("X-Same-Page-Material-Revision") !== String(entry.updatedAt) ||
+            body.byteLength !== entry.sizeBytes) throw new Error("material_revision_unavailable");
+        return body.buffer;
+      },
+    });
+  };
 }

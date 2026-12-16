@@ -49,11 +49,13 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
           </p>}
           {billing?.scheduledPlusAt ? <p className="drive-usage-note" role="status">{t("billingLive.plusScheduled", {
             date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(billing.scheduledPlusAt),
-          })}</p> : billing?.status === "processing" && <p className="drive-usage-note" role="status">{t("billingLive.processing")}</p>}
+          })}</p> : billing?.status === "processing" && <p className="drive-usage-note" role="status">
+            {t(billing.checkoutPending ? "billingLive.checkoutPending" : "billingLive.processing")}
+          </p>}
         </div>
         <div className="drive-usage-actions">
           <Button className="secondary-button" onPress={() => void resource.refresh().catch(() => undefined)}>{t("usage.refresh")}</Button>
-          {billing && (billing.offers.length > 0 || billing.canManage || billing.scheduledPlusAt) && <Link className="secondary-button" to={`/choirs/${encodeURIComponent(choirId)}/settings/subscription`} state={state}>
+          {billing && (billing.offers.length > 0 || billing.canManage || billing.scheduledPlusAt || billing.checkoutPending) && <Link className="secondary-button" to={`/choirs/${encodeURIComponent(choirId)}/settings/subscription`} state={state}>
             {t(billingAction(billing))}
           </Link>}
         </div>

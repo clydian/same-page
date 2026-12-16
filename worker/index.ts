@@ -49,6 +49,7 @@ import { serverTimingMiddleware } from "./performance/server-timing";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { scoreRoutes } from "./scores/routes";
 import { cleanupRateLimits } from "./security/rate-limit";
+import { cleanupTranscriptionJobs, sweepTranscriptions, transcriptionRoutes } from "./transcription/routes";
 
 const app = new Hono<AppEnvironment>();
 
@@ -64,8 +65,9 @@ for (const path of ['/assets/*', '/pdfjs/*', '/font/*', '/soundfont/*', '/playba
     const url = new URL(c.req.url);
     const match = /^\/_releases\/([a-f0-9]{40})\/(.*)$/.exec(url.pathname);
     if (match) {
-      url.pathname = match[2] === 'index.html' ? '/' : '/' + match[2];
-      if (match[2] === 'index.html') return serveStaticAppShell(new Request(url, c.req.raw), c.env.ASSETS);
+      // The fixed precache URL must not inherit a join query on the alias.
+      if (match[2] === 'index.html') return serveStaticAppShell(new Request(new URL('/', url), c.req.raw), c.env.ASSETS);
+      url.pathname = '/' + match[2];
     }
     const response = await serveStaticAsset(new Request(url, c.req.raw), c.env.ASSETS);
     return response.status === 404 ? await legacyAsset(c.req.raw, c.env) ?? response : response;
@@ -127,6 +129,7 @@ app.route("/api", lifecycleRoutes);
 app.route("/api", choirRoutes);
 app.route("/api", driveSettingsRoutes);
 app.route("/api", scoreRoutes);
+app.route("/api", transcriptionRoutes);
 app.route("/api", materialsRoutes);
 app.route("/api", attachmentRoutes);
 app.route("/api", annotationRoutes);
@@ -157,6 +160,8 @@ export default {
     return connectionBoundary(request, env, context, async (routed, bindings) => app.fetch(routed, bindings, context));
   },
   scheduled(_controller, env, context) {
+    if (_controller.cron === "* * * * *") { context.waitUntil(sweepTranscriptions(env)); return; }
+    context.waitUntil(cleanupTranscriptionJobs(env.DB));
     context.waitUntil(cleanupDriveVisits(env.DB));
     context.waitUntil(env.DB.batch(reconcileLiveEntitlements(env.DB, null)));
     context.waitUntil(cleanupPendingMaterials(env.DB));

@@ -25,6 +25,8 @@
     "inverted": "反色"
   },
   "reloadPrompt": {
+    "cancelDownload": "取消下載",
+    "retryDownload": "重新下載",
     "beta": "測試版",
     "stable": "穩定版",
     "previousVersion": "原版本",
@@ -306,6 +308,7 @@
     "verified": "本機資源完整，正在重新載入頁面…"
   },
   "updateController": {
+    "cancelled": "已取消下載，繼續使用目前版本。",
     "prepared": "更新已準備好",
     "otherWindows": "請先在其他合譜窗口完成操作並返回文件庫，或關閉那些窗口，再重試",
     "unsupported": "目前瀏覽器不支援應用程式內更新，請關閉頁面後重新開啟",

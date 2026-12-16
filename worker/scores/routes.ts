@@ -3,7 +3,7 @@ import { serveStoredFile } from "./serve-file";
 import { deleteCookie, getCookie } from "hono/cookie";
 import { GUEST_SESSION_COOKIE } from "../security/guest-session";
 import { limitDriveMutation } from "../security/drive-rate-limit";
-import { readScoreLayers, readScoreAnnotations, resolveScoreExperience } from "../annotations/routes";
+import { readScoreNotes, resolveScoreExperience } from "../annotations/routes";
 import { readerSyncQuerySchema } from "../../src/shared/reader-sync";
 import { type Context, Hono } from "hono";
 
@@ -13,6 +13,7 @@ import {
   scoreFileNameKey,
   scoreFileNameSchema,
   scoreRenameRequestSchema,
+  type ScoreSummary,
 } from "../../src/shared/scores";
 import { pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities, operationPredicate } from "../permissions/access";
@@ -42,16 +43,17 @@ const scoreSummaryColumns = `scores.id AS id, scores.choir_id, scores.file_name,
   versions.id AS version_id, versions.version_number, versions.size_bytes, versions.sha256,
   versions.etag, versions.page_count, versions.created_at AS version_created_at`;
 
-// Live score reads expose the same protocol-aware directory and practice facts.
+// Aggregate the directory count and practice metadata in one lookup per score.
 function scoreAttachmentProjection(context: Context<AppEnvironment>) {
   const musicXml = supportsMusicXml(context);
-  const available = "a.score_id = scores.id AND a.trashed_at IS NULL AND a.purged_at IS NULL AND (a.kind = 'link' OR a.current_file_id IS NOT NULL)";
-  return `(SELECT count(*) FROM score_attachments a WHERE ${available}
-    AND (${musicXml ? "1" : "a.kind <> 'musicxml'"})) AS attachment_count,
-    (SELECT count(*) FROM score_attachments a WHERE ${available}
-      AND a.kind = 'musicxml' AND (${musicXml ? "1" : "0"})) AS music_xml_count,
-    EXISTS(SELECT 1 FROM score_attachments a WHERE ${available}
-      AND a.source = 'generated' AND (${musicXml ? "1" : "0"})) AS has_generated_xml`;
+  return `(SELECT json_object(
+      'attachmentCount', count(*),
+      'musicXmlCount', ${musicXml ? "count(*) FILTER (WHERE a.kind = 'musicxml')" : "0"},
+      'hasGeneratedXml', json(${musicXml ? "CASE WHEN max(a.source = 'generated') THEN 'true' ELSE 'false' END" : "'false'"})
+    ) FROM score_attachments a
+    WHERE a.score_id = scores.id AND a.trashed_at IS NULL AND a.purged_at IS NULL
+      AND (a.kind = 'link' OR a.current_file_id IS NOT NULL)
+      ${musicXml ? "" : "AND a.kind <> 'musicxml'"}) AS attachment_summary`;
 }
 
 const TRASH_RETENTION_MS = SCORE_TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -243,10 +245,7 @@ scoreRoutes.get("/choirs/:choirId/scores/:scoreId/sync", async (context) => {
   }
   const scope = { choirId, scoreId, principal, membership: access.kind === "membership" ? access.membership : null,
     experience: await resolveScoreExperience(context, choirId, access.kind === "membership") };
-  const layers = await readScoreLayers(context, scope);
-  const ids = layers.layers.map(layer => layer.id).sort();
-  const cursor = JSON.stringify(ids) === JSON.stringify(parsed.data.layerIds) ? parsed.data.cursor : 0;
-  const annotations = await readScoreAnnotations(context, scope, cursor);
+  const { layers, annotations } = await readScoreNotes(context, scope, parsed.data);
   return context.json({
     layers, annotations, experience: scope.experience,
     state: "active" as const,
@@ -420,7 +419,12 @@ export async function resolveScorePdfVersion(context: Context<AppEnvironment>, r
   const choirId = context.req.param("choirId") ?? "";
   const scoreId = context.req.param("scoreId") ?? "";
   const access = await resolveChoirAccess(context, choirId);
-  const row = await measureServerTiming(context, "d1", () => context.env.DB.prepare(
+  return measureServerTiming(context, "d1", () => readScorePdfVersion(context.env.DB, choirId, scoreId, requestedVersionId,
+    access.capabilities.operations.operations.includes("modifyFiles")));
+}
+
+export function readScorePdfVersion(db: D1Database, choirId: string, scoreId: string, requestedVersionId?: string, canReadCandidate = false) {
+  return db.prepare(
     `SELECT scores.current_version_id, versions.id AS version_id,
             versions.object_key, versions.size_bytes, versions.etag,
             versions.sha256, versions.page_count
@@ -434,9 +438,8 @@ export async function resolveScorePdfVersion(context: Context<AppEnvironment>, r
        AND (versions.retention_expires_at IS NULL OR versions.retention_expires_at > ?)
      LIMIT 1`,
   )
-    .bind(scoreId, choirId, requestedVersionId ?? null, access.capabilities.operations.operations.includes("modifyFiles") ? 1 : 0, Date.now(), Date.now())
-    .first<PdfRow>());
-  return row;
+    .bind(scoreId, choirId, requestedVersionId ?? null, Number(canReadCandidate), Date.now(), Date.now())
+    .first<PdfRow>();
 }
 
 async function resolveChoirAccess(
@@ -559,9 +562,7 @@ interface ScoreRow {
   choir_id: string;
   file_name: string;
   updated_at: number;
-  attachment_count?: number;
-  music_xml_count?: number;
-  has_generated_xml?: number;
+  attachment_summary?: string;
   version_id: string;
   version_number: number;
   size_bytes: number;
@@ -576,15 +577,16 @@ interface TrashedScoreRow extends ScoreRow {
   trash_expires_at: number;
 }
 
-function serializeScoreRow(row: ScoreRow) {
+function serializeScoreRow(row: ScoreRow): ScoreSummary {
+  const attachments = row.attachment_summary === undefined
+    ? {}
+    : JSON.parse(row.attachment_summary) as Pick<ScoreSummary, "attachmentCount" | "musicXmlCount" | "hasGeneratedXml">;
   return {
     id: row.id,
     choirId: row.choir_id,
     fileName: row.file_name,
     updatedAt: row.updated_at,
-    ...(row.attachment_count !== undefined ? { attachmentCount: row.attachment_count } : {}),
-    ...(row.music_xml_count !== undefined ? { musicXmlCount: row.music_xml_count } : {}),
-    ...(row.has_generated_xml !== undefined ? { hasGeneratedXml: Boolean(row.has_generated_xml) } : {}),
+    ...attachments,
     currentVersion: {
       id: row.version_id,
       versionNumber: row.version_number,

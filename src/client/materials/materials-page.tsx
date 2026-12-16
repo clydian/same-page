@@ -5,7 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
-import { isMaterialPdf, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
+import { isMaterialPdf, materialEntrySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import type { ScoreSummary } from "../../shared/scores";
@@ -18,12 +18,13 @@ import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-
 import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { FileOpenButton, FileOpenLink } from "../score-library/file-open-link";
 import { FileRowMenu } from "../score-library/file-row-menu";
+import { captureNavigationIdentity } from "../settings/navigation-events";
 import { holdUpdate } from "../updates/update-safety";
 import { MaterialEditor, type MaterialKind } from "./material-editor";
 import { MaterialFileDialog } from "./material-file-dialog";
 import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
-import { forgetRemovedMaterial, readMaterialDirectory } from "./materials-cache";
+import { applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
 import "./materials.css";
 
@@ -38,15 +39,17 @@ const kindOptions = [
 type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKind } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
-export function MaterialsView({ choirId, folderId, userId, directories, search, sort, reordering,
+export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, scores }: {
-  choirId: string; folderId?: string; userId: string; directories: Map<string | undefined, MaterialDirectory>; search: string;
+  choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
 }) {
   const t = useMessages("library");
   const reader = useMessages("reader");
   const [directory, setDirectory] = useState(() => directories.get(folderId));
+  const [preview, setPreview] = useState<MaterialEntry[]>([]);
+  const reading = useRef<AbortController | null>(null);
   const [loadIssue, setLoadIssue] = useState<number | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [issue, setIssue] = useState<MaterialRequestError | Error | null>(null);
@@ -61,29 +64,44 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
   const base = `/api${materialsPath(choirId)}`;
   const scoresById = new Map(scores.map(score => [score.id, score]));
   const query = search.trim().toLocaleLowerCase();
-  const items = directory?.items ?? [];
+  const items = directory?.items ?? preview;
   const pdfs = items.filter(isMaterialPdf);
   const canReorder = !query && canEdit && items.length > 1;
   const errors = issue instanceof MaterialRequestError ? issue : null;
-  const message = issue && t(errors?.code === "material_conflict" ? "materials.conflict" :
+  const editConflict = task?.action === "edit" && errors?.code === "material_conflict";
+  const message = issue && t(editConflict ? "materials.editConflict" : errors?.code === "material_conflict" ? "materials.conflict" :
     errors?.code === "choir_storage_quota_exceeded" || errors?.code === "platform_storage_limit_reached" ? "materials.quota" : "materials.saveFailed");
 
   useEffect(() => {
     const controller = new AbortController();
-    void readMaterialDirectory(userId, choirId, folderId, writable, controller.signal).then(result => {
-      if (controller.signal.aborted) return;
-      if (result) {
-        directories.set(folderId, result);
-        setDirectory(result);
-        setLoadIssue(null);
-        if (writable) setTask(current => current?.action === "view" && !result.items.some(item => item.id === current.entry.id && item.updatedAt === current.entry.updatedAt) ? null : current);
-      } else {
+    reading.current = controller;
+    const active = captureNavigationIdentity();
+    let published = false;
+    const showDirectory = (result: MaterialDirectory) => {
+      if (controller.signal.aborted || (writable && !active())) return;
+      published = true;
+      directories.set(folderId, result);
+      setDirectory(result);
+      setPreview([]);
+      setLoadIssue(null);
+      if (writable) setTask(current => current?.action === "view" && !result.items.some(item => item.id === current.entry.id && item.updatedAt === current.entry.updatedAt) ? null : current);
+    };
+    void readMaterialDirectory(userId, choirId, folderId, writable, controller.signal, {
+      current: writable ? directories.get(folderId) : undefined,
+      preview: sessionId ? { sessionId, show: setPreview } : undefined,
+      onFresh: showDirectory,
+    }).then(result => {
+      if (published || controller.signal.aborted || (writable && !active())) return;
+      if (result) showDirectory(result);
+      else {
+        setPreview([]);
         directories.delete(folderId);
         setDirectory(undefined);
         setLoadIssue(0);
       }
     }).catch(error => {
       if (controller.signal.aborted) return;
+      setPreview([]);
       setLoadIssue(error instanceof MaterialRequestError ? error.status : 0);
       if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
         if (error.status === 404) directories.delete(folderId);
@@ -93,7 +111,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
       }
     });
     return () => controller.abort();
-  }, [choirId, folderId, attempt, directories, userId, writable]);
+  }, [choirId, folderId, attempt, directories, userId, sessionId, writable]);
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
     if (!restoreFolderFocus.current) return;
@@ -110,18 +128,87 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     setTask(next);
   }
 
-  async function mutate(suffix: string, method: string, body?: BodyInit, onSaved?: () => void) {
+  async function reloadEdit() {
+    if (task?.action !== "edit" || !canEdit || operation.current) return;
+    const controller = operation.current = new AbortController();
+    setBusy(true);
+    try {
+      const fresh = await readMaterialDirectory(userId, choirId, folderId, true, controller.signal, { requireFresh: true });
+      if (!fresh || controller.signal.aborted) return;
+      directories.set(folderId, fresh);
+      setDirectory(fresh);
+      setLoadIssue(null);
+      const latest = fresh.items.find(item => item.id === task.entry.id && item.kind === task.entry.kind);
+      if (!latest || latest.updatedAt <= task.entry.updatedAt) return;
+      show({ action: "edit", entry: latest });
+      return latest;
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof MaterialRequestError && [401, 403].includes(error.status)) {
+        directories.clear();
+        setDirectory(undefined);
+        setLoadIssue(error.status);
+        show(null);
+      }
+    } finally {
+      operation.current = null;
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+
+  function confirmEntry(id: string, value: unknown) {
+    if (task?.action !== "edit" && task?.action !== "add") return;
+    const parsed = materialEntrySchema.safeParse(value);
+    if (!parsed.success) return;
+    const entry = parsed.data;
+    if (entry.id !== id || entry.parentId !== (folderId ?? null)) return;
+    const created = task.action === "add";
+    if (created ? task.kind !== entry.kind : task.entry.kind !== entry.kind || task.entry.updatedAt >= entry.updatedAt) return;
+    const current = directories.get(folderId);
+    if (!current) return;
+    const next = applyMaterialReceipt(current, entry, created);
+    if (next === current) return;
+    directories.set(folderId, next);
+    setDirectory(next);
+    if (!created && entry.kind === "folder") {
+      for (const [key, saved] of directories) {
+        const renamed = renameMaterialAncestor(saved, entry);
+        if (renamed !== saved) directories.set(key, renamed);
+      }
+    }
+    return { entry, created };
+  }
+
+  async function mutate(suffix: string, method: string, body?: BodyInit,
+    { entryId, onSaved }: { entryId?: string; onSaved?: () => void } = {}) {
     if (operation.current || !writable) return;
     const controller = operation.current = new AbortController();
     const release = holdUpdate();
     setBusy(true);
     setIssue(null);
     try {
-      await requestMaterial(base + suffix, {
+      const active = captureNavigationIdentity();
+      const persist = entryId && captureMaterialReceipt(userId, choirId, controller.signal).catch(() => null);
+      const path = entryId ? suffix + (suffix.includes("?") ? "&" : "?") + "receipt=entry" : suffix;
+      const response = await requestMaterial(base + path, {
         method, body, signal: controller.signal,
         headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
       });
+      // Legacy Workers return 204 or just an id. A missing receipt never
+      // turns an accepted write into a retry or invents a local revision.
+      const receipt = entryId && response.status !== 204 ? await response.json().catch(() => null) : null;
       if (controller.signal.aborted) return;
+      if (!active()) {
+        setTask(null);
+        setAttempt(value => value + 1);
+        return;
+      }
+      // A read issued before this write can no longer replace the directory.
+      reading.current?.abort();
+      if (entryId && receipt?.entry) {
+        const confirmed = confirmEntry(entryId, receipt.entry);
+        if (confirmed && persist) void persist.then(save => save?.(confirmed.entry, confirmed.created));
+      }
       if (method === "DELETE" && task?.action === "remove") {
         const entry = task.entry;
         if (entry.kind === "folder") for (const [id, saved] of directories) {
@@ -141,7 +228,10 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     } catch (error) {
       if (controller.signal.aborted) return;
       setIssue(error instanceof Error ? error : new Error());
-      if (error instanceof MaterialRequestError && [403, 409].includes(error.status)) setAttempt(value => value + 1);
+      // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
+      if (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && method !== "PATCH")) {
+        setAttempt(value => value + 1);
+      }
     } finally {
       operation.current = null;
       release();
@@ -161,10 +251,14 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
     void mutate("/order", "PUT", JSON.stringify({
       parentId: folderId ?? null, previous: items.map(item => item.id), order: ordered.map(item => item.id),
-    }), () => {
-      setDirectory(current => current && { ...current, items: ordered });
+    }), { onSaved: () => {
+      if (directory) {
+        const next = { ...directory, items: ordered };
+        directories.set(folderId, next);
+        setDirectory(next);
+      }
       onManualOrderSaved();
-    });
+    } });
   }
 
   const currentFolder = directory?.ancestors.at(-1);
@@ -205,9 +299,14 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
         {writable && available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
       </div>}
       {!task && message && <p role="alert">{message}</p>}
-      {directory && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
+      {(directory || preview.length > 0) && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
         {shownItems.map(item => {
           const name = displayName(item, scoresById);
+          // A retained folder can show names while online access is verified.
+          // Links, bodies and actions require the normal directory result.
+          if (!directory) return <li className="file-row material-row" key={item.id} aria-busy="true">
+            <div className="file-row__open"><MaterialIcon entry={item} /><span className="file-row__name">{name}</span></div>
+          </li>;
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
           const index = items.indexOf(item);
           const linkUrl = item.kind === "link" ? item.url : null;
@@ -255,7 +354,11 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
     {task?.action === "add" && <MaterialEditor kind={task.kind} folderId={folderId} scores={scores} busy={busy}
       writable={writable} error={message} onSave={mutate} onClose={() => show(null)} />}
     {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId} scores={scores}
-      busy={busy} writable={writable} error={message} onSave={mutate} onClose={() => show(null)} />}
+      busy={busy} writable={canEdit} error={message} onSave={mutate} onReload={editConflict ? reloadEdit : undefined}
+      onClose={() => {
+        if (editConflict) setAttempt(value => value + 1);
+        show(null);
+      }} />}
     {task?.action === "remove" && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
       <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}
@@ -269,7 +372,7 @@ export function MaterialsView({ choirId, folderId, userId, directories, search, 
         path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
       : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}><p className="material-text">{task.entry.text}</p></LibraryTaskDialog>)}
     {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
-      <FolderExportDialog choirId={choirId} folderId={currentFolder.id} name={currentFolder.name} entries={pdfs}
+      <FolderExportDialog choirId={choirId} online={writable} name={currentFolder.name} entries={pdfs}
         scores={scoresById} userId={userId} onClose={() => show(null)} />
     </Suspense>}
   </>;

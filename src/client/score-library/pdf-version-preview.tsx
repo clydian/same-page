@@ -47,7 +47,8 @@ export function PdfVersionPreview({ scorePath, choirId, scoreId, versionId, onRe
       for (;;) {
         const batch = await parseDiagnosticResponse(await fetchJson(`${scorePath}/annotations?cursor=${cursor}`), annotationPullResponseSchema);
         for (const object of batch.objects) objects.set(object.id, object);
-        if (batch.cursor === cursor) break;
+        // Older Workers omit hasMore. Follow their cursor until it stops.
+        if (batch.hasMore === false || batch.cursor === cursor) break;
         cursor = batch.cursor;
       }
       const { document } = await loading.promise;

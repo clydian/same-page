@@ -18,9 +18,7 @@ visitRoutes.post("/choirs/:choirId/visits", async c => {
     SELECT m.id, m.choir_id, ? FROM membership_capabilities m JOIN choirs c ON c.id=m.choir_id
     WHERE m.user_id=? AND m.choir_id=? AND c.is_preview_entry=0 AND c.purged_at IS NULL
       AND EXISTS(SELECT 1 FROM session WHERE id=? AND user_id=m.user_id AND expires_at>?)
-      AND NOT EXISTS(SELECT 1 FROM product_operators WHERE user_id=m.user_id)
-      AND NOT EXISTS(SELECT 1 FROM diagnostic_operators WHERE user_id=m.user_id)
-      AND NOT EXISTS(SELECT 1 FROM release_operators WHERE user_id=m.user_id)
+      AND NOT EXISTS(SELECT 1 FROM product_administrators WHERE user_id=m.user_id)
     ON CONFLICT(membership_id) DO UPDATE SET last_seen_at=excluded.last_seen_at
     WHERE drive_member_visits.last_seen_at <= excluded.last_seen_at - ?`)
     .bind(now, auth.user.id, choirId, auth.session.id, now, VISIT_INTERVAL_MS).run();

@@ -5,12 +5,12 @@ import { beforeEach, expect, it } from "vitest";
 import worker from "../index";
 import type { Env } from "../env";
 import { releaseContract } from "../../src/shared/release-channels";
-import { extendedVerification, releaseVersion } from "./catalog";
+import { extendedVerification, readAdminReleaseCatalog } from "./catalog";
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);
 const digest = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), b => b.toString(16).padStart(2, "0")).join("");
-const call = async (path: string, init?: RequestInit, DB: Env["DB"] = env.DB) => {
+const call = async (path: string, init?: RequestInit, bindings: Partial<Pick<Env, "DB" | "FRONTEND_RELEASES">> = {}) => {
   const context = createExecutionContext();
-  const response = await worker.fetch(new Request(`https://same-page.test${path}`, init), { ...env, DB, RELEASE_CHANNELS_ENABLED: "true" }, context);
+  const response = await worker.fetch(new Request(`https://same-page.test${path}`, init), { ...env, ...bindings, RELEASE_CHANNELS_ENABLED: "true" }, context);
   await waitOnExecutionContext(context); return response;
 };
 async function release(id: string, ready = 1, identity: { buildId: string; version?: string } | null = { buildId: id, version: id === A ? "v26.10.22.1200" : "v26.10.22.1530" }) {
@@ -78,14 +78,15 @@ it("uses one primary D1 lookup per current channel request", async () => {
     ["/api/release-storage-baseline", 200, beta],
   ] as const) {
     queryConstraints.length = 0;
-    const response = await call(path, init, DB);
+    const response = await call(path, init, { DB });
     expect(response.status, path).toBe(status);
     expect.soft(queryConstraints, `${init && "method" in init ? init.method : "GET"} ${path}`).toEqual(["first-primary"]);
     await response.text();
   }
 });
-it("permits a same-origin microphone prompt on the release shell and its PWA precache copy", async () => {
-  for (const path of ["/", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
+it("allows a same-origin camera prompt only on the public join page, not the shared PWA shell", async () => {
+  expect((await call("/?join=1")).headers.get("permissions-policy")).toBe("camera=(self), geolocation=(), microphone=(self)");
+  for (const path of ["/", "/?join=0", "/?join=1&join=1", "/login?join=1", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
     expect((await call(path)).headers.get("permissions-policy")).toBe("camera=(), geolocation=(), microphone=(self)");
   }
   for (const path of ["/sw.js", `/_releases/${A}/app.js`, "/missing.js"]) {
@@ -119,6 +120,7 @@ it("retains archived third-party resources while bridge routing is disabled", as
   };
   const shell = await bridgeCall('choirs/deep');
   expect(shell.headers.get('permissions-policy')).toBe('camera=(), geolocation=(), microphone=(self)');
+  expect((await bridgeCall('?join=1')).headers.get('permissions-policy')).toBe('camera=(self), geolocation=(), microphone=(self)');
   const response = await bridgeCall(file);
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('text/javascript');
@@ -177,17 +179,21 @@ it("rejects different bytes for every immutable key including the claim and seal
 });
 
 it("reads only the sealed build version and tolerates legacy or invalid metadata", async () => {
-  expect(await releaseVersion(env, A)).toBe("v26.10.22.1200");
   await release(C, 1, null);
-  expect(await releaseVersion(env, C)).toBeNull();
   const mismatched = "d".repeat(40);
   await release(mismatched, 1, { buildId: A, version: "v26.10.22.1200" });
-  expect(await releaseVersion(env, mismatched)).toBeNull();
   const invalid = "e".repeat(40);
   await release(invalid, 1, { buildId: invalid, version: "invented-version" });
-  expect(await releaseVersion(env, invalid)).toBeNull();
+  const readVersions = async (stable: string, beta: string) => {
+    await env.DB.prepare("UPDATE release_channels SET stable = ?, beta = ? WHERE id = 1").bind(stable, beta).run();
+    return Object.fromEntries((await readAdminReleaseCatalog(env)).releases.map(({ buildId, version }) => [buildId, version]));
+  };
+  expect(await readVersions(A, B)).toEqual({ [A]: "v26.10.22.1200", [B]: "v26.10.22.1530" });
+  expect(await readVersions(A, C)).toEqual({ [A]: "v26.10.22.1200", [C]: null });
+  expect(await readVersions(mismatched, invalid)).toEqual({ [mismatched]: null, [invalid]: null });
   await env.FRONTEND_RELEASES!.put(`releases/${A}/build.json`, JSON.stringify({ buildId: A, version: "v26.10.22.1201" }));
-  expect(await releaseVersion(env, A)).toBeNull();
+  await env.FRONTEND_RELEASES!.put(`releases/${B}/sealed.json`, "{}");
+  expect(await readVersions(A, B)).toEqual({ [A]: null, [B]: null });
 });
 
 it("reads advisory verification only for the matching release and immutable manifest", async () => {
@@ -222,13 +228,35 @@ it("uses product admin authority and retries exactly one audited promotion",asyn
       expect.objectContaining({ buildId: B, version: 'v26.10.22.1530' }),
     ]) });
     const input={id:crypto.randomUUID(),expectedBeta:B,expectedRevision:1};
-    const promote=()=>call('/api/admin/releases/promote',{method:'POST',headers,body:JSON.stringify(input)});
+    const promote = (frontEndReleases = env.FRONTEND_RELEASES) =>
+      call('/api/admin/releases/promote', { method: 'POST', headers, body: JSON.stringify(input) }, { FRONTEND_RELEASES: frontEndReleases });
     expect((await promote()).status).toBe(503); // A ready artifact alone is not a compatibility proof.
     const report=JSON.stringify({version:1,passed:true,stable:A,candidate:B,stableProbe:'0'.repeat(64),candidateProbe:'0'.repeat(64),engines:['chromium','webkit']});
     await env.FRONTEND_RELEASES!.put(`compatibility/${B}/${A}.json`,report);
     await env.DB.prepare('INSERT INTO release_compatibility VALUES(?,?,?,?,?)').bind(B,A,'0'.repeat(64),'0'.repeat(64),await digest(report)).run();
-    expect(await (await call('/api/admin/releases', { headers })).json()).toMatchObject({storageCompatible:true});
-    expect((await promote()).status).toBe(204);expect((await promote()).status).toBe(204);
+    const sealedReads: string[] = [];
+    const bucket = env.FRONTEND_RELEASES!;
+    const FRONTEND_RELEASES = new Proxy(bucket, {
+      get(target, property) {
+        if (property === 'get') return (key: string) => {
+          if (key.endsWith('/sealed.json')) sealedReads.push(key);
+          return target.get(key);
+        };
+        return Reflect.get(target, property);
+      },
+    });
+    const compatible = await call('/api/admin/releases', { headers }, { FRONTEND_RELEASES });
+    expect(await compatible.json()).toMatchObject({ storageCompatible: true, releases: expect.arrayContaining([
+      expect.objectContaining({ buildId: A, version: 'v26.10.22.1200' }),
+      expect.objectContaining({ buildId: B, version: 'v26.10.22.1530' }),
+    ]) });
+    expect(sealedReads.sort()).toEqual([`releases/${A}/sealed.json`, `releases/${B}/sealed.json`]);
+    sealedReads.length = 0;
+    expect((await promote(FRONTEND_RELEASES)).status).toBe(204);
+    expect(sealedReads.sort()).toEqual([`releases/${A}/sealed.json`, `releases/${B}/sealed.json`]);
+    sealedReads.length = 0;
+    expect((await promote(FRONTEND_RELEASES)).status).toBe(204);
+    expect(sealedReads).toEqual([]);
     expect((await env.DB.prepare('SELECT * FROM release_promotions').all()).results).toHaveLength(1);
     const promoted = await (await call('/api/admin/releases', { headers })).json();
     expect(promoted).toMatchObject({ stable: B, beta: B, releases: expect.arrayContaining([

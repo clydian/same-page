@@ -1,4 +1,4 @@
-import { driveCapabilitiesSchema, permissionSetSchema } from "./drive-permissions";
+import { driveCapabilitiesSchema, permissionSetSchema } from "./member-permissions";
 import { z } from "zod";
 export const lifecycleMembershipSchema = z.object({
   id: z.string(), choirId: z.string(), name: z.string(), displayName: z.string(),

@@ -63,20 +63,10 @@ versionRoutes.post(`${path}/:versionId/publish`, async (context) => {
   const now = Date.now();
   const { uploadId, expectedRevision } = parsed.data;
   const keep = parsed.data.keepGeneratedXml !== false;
-  const publication = JSON.stringify([expectedRevision, keep]);
   const db = context.env.DB;
-  const receipt = () => db.prepare(`SELECT publication FROM pdf_upload_operations
-    WHERE id = ? AND choir_id = ? AND membership_id = ? AND target_score_id = ?
-      AND version_id = ? AND response IS NOT NULL AND created_at > ?`)
-    .bind(uploadId!, choirId, membership.id, scoreId, versionId, now - PDF_UPLOAD_RECOVERY_MS)
-    .first<{ publication: string | null }>();
-  if (uploadId) {
-    const existing = await receipt();
-    if (!existing || (existing.publication && existing.publication !== publication)) {
-      return context.json({ error: "version_conflict" }, 409);
-    }
-    if (existing.publication) return context.body(null, 204);
-  }
+  const receiptScope = `id = ? AND choir_id = ? AND membership_id = ? AND target_score_id = ?
+    AND version_id = ? AND response IS NOT NULL AND created_at > ?`;
+  const receiptKey = [uploadId ?? null, choirId, membership.id, scoreId, versionId, now - PDF_UPLOAD_RECOVERY_MS];
 
   const update = db.prepare(
     `UPDATE scores SET current_version_id = ?, updated_at = ?,
@@ -88,17 +78,19 @@ versionRoutes.post(`${path}/:versionId/publish`, async (context) => {
          AND purged_at IS NULL AND state = 'ready' AND etag IS NOT NULL
          AND (retention_expires_at IS NULL OR retention_expires_at > ?)
          AND (candidate_expires_at IS NULL OR (candidate_expires_at > ? AND base_revision = ?)))
-       AND (? IS NULL OR EXISTS (SELECT 1 FROM pdf_upload_operations WHERE id = ?
-         AND version_id = ? AND membership_id = ? AND publication IS NULL
-         AND response IS NOT NULL AND created_at > ?))`,
+       AND (? IS NULL OR EXISTS (SELECT 1 FROM pdf_upload_operations WHERE ${receiptScope} AND publication IS NULL))`,
   ).bind(versionId, now, Number(keep), scoreId, choirId, expectedRevision, versionId,
-    membership.id, Number(keep), versionId, now, now, expectedRevision, uploadId ?? null, uploadId ?? null,
-    versionId, membership.id, now - PDF_UPLOAD_RECOVERY_MS);
+    membership.id, Number(keep), versionId, now, now, expectedRevision, uploadId ?? null, ...receiptKey);
   if (uploadId) {
-    // changes() is the immediately preceding score UPDATE in this transaction.
-    await db.batch([update, db.prepare(`UPDATE pdf_upload_operations SET publication = ?
-      WHERE id = ? AND publication IS NULL AND changes() = 1`).bind(publication, uploadId)]);
-    return (await receipt())?.publication === publication
+    const publication = JSON.stringify([expectedRevision, keep]);
+    const [, , receipt] = await db.batch<{ publication: string | null }>([
+      update,
+      // changes() reads the preceding score UPDATE in the same transaction.
+      db.prepare(`UPDATE pdf_upload_operations SET publication = ?
+        WHERE id = ? AND publication IS NULL AND changes() = 1`).bind(publication, uploadId),
+      db.prepare(`SELECT publication FROM pdf_upload_operations WHERE ${receiptScope}`).bind(...receiptKey),
+    ]);
+    return receipt.results[0]?.publication === publication
       ? context.body(null, 204) : context.json({ error: "version_conflict" }, 409);
   }
   const result = await update.run();

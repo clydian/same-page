@@ -182,14 +182,12 @@ export class Note {
     public tenutoPlacement: TenutoPlacement = TenutoPlacement.Automatic;
 
     /**
-     * Whether to engrave the MusicXML falloff articulation on this note.
-     * This is notation metadata and does not specify a pitch bend.
+     * Whether the source declares a MusicXML falloff articulation on this note.
      */
     public isSourceFalloff: boolean = false;
 
     /**
-     * Whether to engrave the MusicXML scoop articulation before this note.
-     * This is notation metadata and does not specify a pitch bend.
+     * Whether the source declares a MusicXML scoop articulation on this note.
      */
     public isSourceScoop: boolean = false;
 

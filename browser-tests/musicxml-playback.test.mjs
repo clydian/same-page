@@ -168,8 +168,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   )).toBe(true);
   const cursorX = await beatCursor.evaluate(element => element.getBoundingClientRect().x);
   await expect.poll(() => beatCursor.evaluate(element => element.getBoundingClientRect().x)).not.toBe(cursorX);
-  await mkdir('artifacts/verification/playback-413',{recursive:true});
-  await page.screenshot({path:`artifacts/verification/playback-413/${engine}-playing.png`});
   let furthest = 0;
   await expect.poll(async () => { const index = Number(await player.getByLabel('播放进度',{exact:true}).inputValue()); furthest = Math.max(furthest,index); return furthest >= 2 && index === 0; }, {timeout:20000}).toBe(true);
   await selectPracticeView(page, '原始 PDF');
@@ -178,11 +176,8 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   const geometry=await player.evaluate(bar=>({height:bar.getBoundingClientRect().height,headingHeight:bar.querySelector('.practice-session-actions').getBoundingClientRect().height,width:bar.getBoundingClientRect().width,viewport:innerWidth,readerBottom:document.querySelector('.reader-shell').getBoundingClientRect().bottom,barTop:bar.getBoundingClientRect().top}));
   assert.ok(geometry.height<=geometry.headingHeight+72 && geometry.width===geometry.viewport && geometry.readerBottom<=geometry.barTop,'full-width bar reserves score space');
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});
-  await mkdir('artifacts/verification/musicxml-350',{recursive:true});
-  await page.screenshot({path:`artifacts/verification/musicxml-350/${engine}-pdf.png`});
   await selectPracticeView(page, '重排谱面');
   await expect(notation).toBeVisible({timeout:20000});
-  await page.screenshot({path:`artifacts/verification/musicxml-350/${engine}-player.png`});
   await player.getByRole('button',{name:'暂停',exact:true}).click();
   await player.getByRole('button',{name:'练习设置',exact:true}).click();
   await settings.getByRole('switch',{name:'片段循环',exact:true}).locator('xpath=ancestor::label').click();
@@ -192,7 +187,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   await closePractice(page);
   await expect(player).toHaveCount(0);
   await expect(notation).toHaveCount(0);
-  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
+  await expect(page).toHaveURL(`${fixture.origin}/choirs/${fixture.choirId}`);
   await page.getByRole('button',{name:'本地链路测试：1 个附件',exact:true}).click();
   await page.getByRole('button',{name:'分声部练习.mxl',exact:true}).click();
   await expect(player.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
@@ -207,7 +202,6 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   await selectPracticeView(page, '重排谱面');
   await expect(notation).toBeVisible({timeout:20000});
   await expect.poll(() => notation.evaluate(svg => svg.getBoundingClientRect().width), {timeout:20000}).toBeLessThan(370);
-  await page.screenshot({path:`artifacts/verification/musicxml-350/${engine}-mobile.png`});
   assert.ok(await player.evaluate(bar=>bar.getBoundingClientRect().height-bar.querySelector('.practice-session-actions').getBoundingClientRect().height<=72),'mobile transport remains thin below the dock actions');
   await selectPracticeView(page, '原始 PDF');
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});

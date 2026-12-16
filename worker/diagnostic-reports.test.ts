@@ -43,6 +43,23 @@ it("retries and concurrent retries create one immutable report without extending
   expect(await env.DB.prepare("SELECT * FROM diagnostic_reports").all().then(result => result.results)).toEqual([original]);
 });
 
+it("rejects a report deleted after its initial receipt lookup", async () => {
+  const value = report();
+  // Interleave a deletion marker between the receipt lookup and insert.
+  await env.DB.prepare(`CREATE TRIGGER diagnostic_test_delete_before_insert AFTER INSERT ON rate_limits
+    WHEN NEW.key = 'diagnostic-report:global'
+    BEGIN INSERT INTO diagnostic_report_tombstones (id) VALUES ('${value.id}'); END`).run();
+  try {
+    const response = await submit(value);
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ error: "report_deleted" });
+    expect(await env.DB.prepare("SELECT id FROM diagnostic_reports WHERE id = ?").bind(value.id).first()).toBeNull();
+  } finally {
+    await env.DB.exec("DROP TRIGGER diagnostic_test_delete_before_insert");
+    await env.DB.prepare("DELETE FROM diagnostic_report_tombstones WHERE id = ?").bind(value.id).run();
+  }
+});
+
 it("does not return a success receipt when storage fails and never logs user description", async () => {
   const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
   const prepare = env.DB.prepare.bind(env.DB);

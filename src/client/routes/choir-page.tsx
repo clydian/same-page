@@ -6,9 +6,10 @@ import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
 import type { AttachmentRevealRequest } from "../score-library/attachments/use-attachment-reveal";
 import { readerHref } from "../reader/reader-entry";
-import { startPlayback } from "../playback/playback-store";
+import { startPlayback, type PlaybackSource } from "../playback/playback-store";
 import { DrivePreparation } from "../score-library/drive-preparation";
 import { useLibraryAttachmentPresentation } from "../score-library/attachments/use-library-attachment-presentation";
+import type { AttachmentChanged } from "../score-library/attachments/use-attachment-mutation";
 import { AttachmentEntry } from "../score-library/attachments/attachment-entry";
 import { LibraryTaskLoading } from "../score-library/library-task-dialog";
 import { AttachmentCount, AttachmentPending, AttachmentRows, type AttachmentSelection } from "../score-library/attachments/attachment-list";
@@ -21,7 +22,9 @@ import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
+import { readAvailableOfflineSession } from "../auth/offline-session";
 import { IdentityNotice } from "../auth/local-entry";
+import { useLiveQuery } from "dexie-react-hooks";
 import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
@@ -89,10 +92,15 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const { session } = identity;
   // A remembered session scopes the mounted view; only authenticatedUserId grants authority.
   const [dialogSession, setDialogSession] = useState(session.data?.session?.id ?? null);
-  const presentationSessionId = resolvePresentationSessionId(identity, dialogSession);
   const userId = identity.localUserId ?? undefined;
+  const rememberedSession = useLiveQuery(() => userId ? readAvailableOfflineSession(userId).catch(() => null) : null, [userId]);
+  const presentationSessionId = resolvePresentationSessionId(identity, dialogSession ?? rememberedSession?.sessionId ?? null);
+  // Scope cached rows before exposing their controls on a cold visit.
+  const restoringPresentation = Boolean(userId && !presentationSessionId && rememberedSession === undefined &&
+    identity.onlineState !== "authenticated" && identity.onlineState !== "signed-out");
   const online = useNetworkStatus();
-  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId), !identity.restoring && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
+  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId),
+    !identity.restoring && !restoringPresentation && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
   const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
   const [materialSort, setMaterialSort] = useState(() => readMaterialsSort(cacheOwner, choirId));
@@ -111,7 +119,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [uploadOpen, setUploadOpen] = useState(false);
   const [firstScoreUpload, setFirstScoreUpload] = useState(false);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
-  const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; trigger: HTMLButtonElement | null } | null>(null);
+  const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
   const [attachmentSelection, setAttachmentSelection] = useState<(AttachmentSelection & { sessionId: string | null }) | null>(null);
   const [playbackSelection, setPlaybackSelection] = useState<{ scoreId: string; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
   const fileDialogFocus = useRef<HTMLButtonElement | null>(null);
@@ -126,14 +134,27 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     });
     return () => cancelAnimationFrame(frame);
   }, [playbackSelection, exportSelection]);
+  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
+    setOpenedScoreId(score.id);
+    startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
+    library.prepareScoreOpen(scrollY);
+    rememberReaderScore(userId ?? "guest", score);
+  };
+  const playFromLibrary = (source: PlaybackSource) => {
+    if (source.attachment.kind === "musicxml") {
+      beforeScoreOpen(source.score);
+      startPlayback({ ...source, fromLibrary: true });
+      void navigate(readerHref({ choirId, scoreId: source.score.id, experience: source.experience === true }, location.search));
+    } else startPlayback(source);
+  };
   const selectAttachment = (selection: AttachmentSelection) => {
     if (selection.action === "open" && (selection.attachment?.kind === "musicxml" || selection.attachment?.kind === "audio")) {
       setAttachmentSelection(null);
-      startPlayback({ attachment: selection.attachment, score: selection.score, choirId, ownerKey: cacheOwner, sessionId: identity.authenticatedSessionId, experience: "choir" in access && access.choir?.isPreviewEntry === true });
-      if (selection.attachment.kind === "musicxml") void navigate(readerHref({ choirId, scoreId: selection.score.id, experience: "choir" in access && access.choir?.isPreviewEntry === true }, location.search));
+      playFromLibrary({ attachment: selection.attachment, score: selection.score, choirId, ownerKey: cacheOwner, sessionId: identity.authenticatedSessionId, experience: "choir" in access && access.choir?.isPreviewEntry === true });
     } else setAttachmentSelection({ ...selection, sessionId: identity.authenticatedSessionId });
   };
   const definitiveSession = identity.onlineState === "authenticated" || identity.onlineState === "signed-out" ? identity.authenticatedSessionId : undefined;
+  if (exportSelection && definitiveSession !== undefined && definitiveSession !== exportSelection.sessionId) setExportSelection(null);
   const attachmentSessionCurrent = attachmentSelection && (definitiveSession === undefined || definitiveSession === attachmentSelection.sessionId);
   if (attachmentSelection && definitiveSession !== undefined && definitiveSession !== attachmentSelection.sessionId) setAttachmentSelection(null);
   const [attachmentGeneration, setAttachmentGeneration] = useState(0);
@@ -163,6 +184,16 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     return library.refresh();
   };
   const refreshAfterMutation = library.changed;
+  const attachmentChanged: AttachmentChanged = async update => {
+    if (!update) {
+      setAttachmentGeneration(value => value + 1);
+      await refreshAfterMutation();
+      return;
+    }
+    const change = library.confirmAttachment(update.attachment, update.created);
+    if (change) attachments.confirm(change.previous, change.score, update.attachment);
+    void refreshAfterMutation();
+  };
   const updateSearch = (value: string) => {
     setAttachmentReveal(undefined);
     library.setSearch(value);
@@ -189,7 +220,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const attachmentDialog = attachmentSelection && attachmentSessionCurrent && (access.kind === "loading" || (access.kind === "opened" && !access.retained)) && <AttachmentEntry
         key={`${attachmentSelection.sessionId ?? "guest"}:${attachmentSelection.score.id}:${attachmentSelection.attachment?.id ?? attachmentSelection.action}`}
         selection={attachmentSelection} choirId={choirId} ownerKey={cacheOwner} canModify={access.kind === "opened" && access.result.permissions.capabilities.operations.operations.includes("modifyFiles")} writable={attachmentsEnabled}
-        onClose={() => setAttachmentSelection(null)} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }} />;
+        onClose={() => setAttachmentSelection(null)} onChanged={attachmentChanged} />;
 
   // Reset private task selections only at a definitive boundary; temporary
   // connection checks keep the same mounted form and its unsaved input.
@@ -294,7 +325,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
   </div>;
   if (materials || access.kind !== "opened") {
-    const contents = materials && (member && userId && opened ? <MaterialsView key={materialViewKey}
+    const contents = materials && (member && userId && opened ? <MaterialsView key={materialViewKey} sessionId={presentationSessionId}
       choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
       sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
       onManualOrderSaved={() => updateMaterialsSort("manual")}
@@ -312,12 +343,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const can = (operation: Operation) => capabilities.operations.operations.includes(operation);
   const managementVisible = hasManagement(capabilities) || access.managementVisible;
   const localFilesOnly = Boolean(access.local);
-  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
-    setOpenedScoreId(score.id);
-    startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
-    library.prepareScoreOpen(scrollY);
-    rememberReaderScore(userId ?? "guest", score);
-  };
   const openUpload = () => {
     setFirstScoreUpload(result.scores.length === 0);
     setUploadOpen(true);
@@ -325,6 +350,9 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
   const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
+  const playbackAvailability = access.retained ? "unavailable" : !online ? "offline"
+    : identity.onlineState === "checking" || (access.local && identity.onlineState === "authenticated" && !searchMessage) ? "checking"
+    : access.local ? "offline" : "online";
   const exportScore = exportSelection?.score;
   const closePlaybackPicker = () => {
     fileDialogFocus.current = playbackSelection?.trigger ?? null;
@@ -376,8 +404,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                   onOpen={scrollY => beforeScoreOpen(score, scrollY)}
                   disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
                   onAction={(key, trigger) => {
-                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: identity.authenticatedSessionId, trigger });
-                    else if (key === "export") setExportSelection({ score, trigger });
+                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
+                    else if (key === "export") setExportSelection({ score, trigger, sessionId: presentationSessionId });
                     else if (key === "attachment-add") selectAttachment({ score, action: "add" });
                     else openScoreAction(score, key as ScoreAction);
                   }} menu={<>
@@ -418,7 +446,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       </main>
       </PullToRefresh>
 
-      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} authenticatedUserId={userId ?? null} onClose={closeExportDialog} /></Suspense>}
+      {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} experience={choir.isPreviewEntry === true} localUserId={userId ?? null} authenticatedUserId={identity.authenticatedUserId} onClose={closeExportDialog} /></Suspense>}
       {visible("uploadFiles") && <UploadFab disabled={!online || Boolean(access.local)} onPress={openUpload} />}
 
 
@@ -452,12 +480,9 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     {playbackScore && playbackSelection && <ScorePlaybackPicker
       key={`${playbackSelection.sessionId}:${playbackScore.id}`}
       source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
-      availability={access.retained ? "unavailable" : online && !access.local ? "online" : "offline"} canUpload={can("uploadFiles") && !access.retained}
-      onClose={closePlaybackPicker} onChanged={async () => { setAttachmentGeneration(value => value + 1); await refreshAfterMutation(); }}
-      onPlay={() => {
-        beforeScoreOpen(playbackScore);
-        void navigate(readerHref({ choirId, scoreId: playbackScore.id, experience: choir.isPreviewEntry === true }, location.search));
-      }} />}</>
+      availability={playbackAvailability} canUpload={can("uploadFiles") && !access.retained}
+      onClose={closePlaybackPicker} onChanged={attachmentChanged}
+      onPlay={playFromLibrary} />}</>
   );
 }
 

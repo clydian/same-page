@@ -32,7 +32,7 @@ describe("background updates", () => {
     setRegistrationWaiting(false);
     render(<MemoryRouter><ReloadPrompt /><UpdateDetails /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "重试检查更新" }));
-    expect(screen.getByText("当前离线，联网后可重试；当前版本仍可使用")).toBeInTheDocument();
+    expect(screen.getByText("联网后可检查更新")).toBeInTheDocument();
     expect(updateServiceWorkerMock).not.toHaveBeenCalled();
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
     registrationUpdateMock.mockRejectedValueOnce(new Error("network"));

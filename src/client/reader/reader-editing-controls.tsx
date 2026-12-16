@@ -1,6 +1,7 @@
 import { useMessages } from "../../i18n";
 import { useInteractOutside } from "react-aria";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { MousePointer2, Settings, ChevronDown, Eraser, Highlighter, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
 import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover, Switch } from "react-aria-components";
 import { Dialog, Menu } from "../navigation/overlays";
@@ -19,6 +20,7 @@ import { defaultToolStyle, type ToolStyle } from "../annotations/tool-style";
 import { entryToolModes, type EntryToolMode } from "./use-editing-tool";
 
 export function ReaderEditingControls({
+  settingsSlot,
   isDisabled,
   localOnly = false,
   editor,
@@ -37,6 +39,7 @@ export function ReaderEditingControls({
   onLayerChange,
   onOpenLayers,
 }: {
+  settingsSlot?: HTMLDivElement | null;
   isDisabled: boolean;
   localOnly?: boolean;
   editor: AnnotationEditor;
@@ -179,40 +182,8 @@ export function ReaderEditingControls({
             </Popover>
           </MenuTrigger>
         </div>
+        {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
       </div>
-      {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
-      <Button
-        className="annotation-tool-button annotation-settings-trigger"
-        aria-label={t("annotationSettings")}
-        aria-haspopup="dialog"
-        aria-expanded={showingSettings}
-        aria-controls={showingSettings ? panelId : undefined}
-        isDisabled={controlsDisabled}
-        onPress={event => togglePanel("settings", event.target)}
-      ><Settings size={20} aria-hidden="true" /></Button>
-      <Popover
-        className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
-        ref={panelPopover}
-        isNonModal
-        triggerRef={panelAnchor}
-        isOpen={!controlsDisabled && (showingSettings || (toolHasStyle && panelSource === tool))}
-        shouldCloseOnInteractOutside={element => !panelAnchor.current?.contains(element)}
-        onOpenChange={open => { if (!open) setPanelSource(null); }}
-        placement="top"
-        offset={12}
-      >
-        <Dialog id={panelId} aria-label={t(showingSettings ? "annotationSettings" : "toolSettings")} data-no-native-selection>
-          {showingSettings ? <AnnotationSettings
-            entryToolMode={entryToolMode} onEntryToolChange={onEntryToolChange}
-            allowFingerWriting={allowFingerWriting} onFingerWritingChange={onFingerWritingChange}
-          /> : <>
-            <header className="reader-style-heading"><strong>{t("namedToolSettings", { tool: toolNames[tool] })}</strong><span>{t("newNoteStyles")}</span></header>
-            <div style={{ color: selectedLayer?.kind === "shared" ? selectedLayer.displayColor : toolColor }}>
-              <StyleFields tool={tool} value={toolStyle} onChange={onStyleChange} />
-            </div>
-          </>}
-        </Dialog>
-      </Popover>
       <div className="annotation-control-group annotation-history-controls" aria-label={t("history")}>
         <Button
           isDisabled={isDisabled || !selectedLayer?.canEdit || !canUndo}
@@ -231,6 +202,41 @@ export function ReaderEditingControls({
           <Redo2 aria-hidden="true" size={20} />
         </Button>
       </div>
+      {settingsSlot && createPortal(
+        <Button
+          className="reader-icon-button annotation-settings-trigger"
+          aria-label={t("annotationSettings")}
+          aria-haspopup="dialog"
+          aria-expanded={showingSettings}
+          aria-controls={showingSettings ? panelId : undefined}
+          isDisabled={controlsDisabled}
+          onPress={event => togglePanel("settings", event.target)}
+        ><Settings size={21} aria-hidden="true" /></Button>,
+        settingsSlot,
+      )}
+      <Popover
+        className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
+        ref={panelPopover}
+        isNonModal
+        triggerRef={panelAnchor}
+        isOpen={!controlsDisabled && (showingSettings || (toolHasStyle && panelSource === tool))}
+        shouldCloseOnInteractOutside={element => !panelAnchor.current?.contains(element)}
+        onOpenChange={open => { if (!open) setPanelSource(null); }}
+        placement={showingSettings ? "bottom end" : "top"}
+        offset={12}
+      >
+        <Dialog id={panelId} aria-label={t(showingSettings ? "annotationSettings" : "toolSettings")} data-no-native-selection>
+          {showingSettings ? <AnnotationSettings
+            entryToolMode={entryToolMode} onEntryToolChange={onEntryToolChange}
+            allowFingerWriting={allowFingerWriting} onFingerWritingChange={onFingerWritingChange}
+          /> : <>
+            <header className="reader-style-heading"><strong>{t("namedToolSettings", { tool: toolNames[tool] })}</strong><span>{t("newNoteStyles")}</span></header>
+            <div style={{ color: selectedLayer?.kind === "shared" ? selectedLayer.displayColor : toolColor }}>
+              <StyleFields tool={tool} value={toolStyle} onChange={onStyleChange} />
+            </div>
+          </>}
+        </Dialog>
+      </Popover>
     </section>
   );
 }

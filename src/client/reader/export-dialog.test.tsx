@@ -7,22 +7,28 @@ import { guestNoteLayer } from "../annotations/guest-notes";
 import { ExportDialog } from "./export-dialog";
 import { authenticatedLocalOwnerKey, createLocalWorkspace, LocalWorkspaceOwnerChangedError } from "../platform/local-workspace";
 
-const io = vi.hoisted(() => ({ read: vi.fn(), prepare: vi.fn(), generate: vi.fn() }));
-vi.mock("../annotations/annotation-state", () => ({ readScoreAnnotationState: io.read }));
-vi.mock("./prepare-export", () => ({ prepareExport: io.prepare }));
-vi.mock("./export-score", () => ({ exportScore: io.generate }));
+const io = vi.hoisted(() => ({ access: vi.fn(), read: vi.fn(), prepare: vi.fn(), generate: vi.fn() }));
+vi.mock("../annotations/annotation-state", () => ({ readAnnotationLayers: async () => (await io.read()).layers }));
+vi.mock("./prepare-export", () => ({ prepareExport: io.prepare, assertExportAccess: io.access }));
+vi.mock("./export-score", async importOriginal => ({
+  ...await importOriginal<typeof import("./export-score")>(),
+  exportScore: io.generate,
+  prepareExportLayers: async () => ({ layers: (await io.read()).layers, ready: new Set() }),
+}));
+const score = { id: "score", choirId: "drive", fileName: "score.pdf", updatedAt: 1,
+  currentVersion: { id: "v1", versionNumber: 1, sizeBytes: 3, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 } };
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("reader"), "drive", "score");
 const state = { layers: [], annotations: [] };
 
 beforeEach(() => {
   vi.resetAllMocks();
   io.prepare.mockReturnValue({ promise: Promise.resolve({ source: {}, layers: [] }), destroy: vi.fn() });
-  io.generate.mockResolvedValue({ blob: new Blob(["pdf"], { type: "application/pdf" }), snapshot: JSON.stringify(state) });
+  io.generate.mockResolvedValue({ blob: new Blob(["pdf"], { type: "application/pdf" }), layers: [] });
 });
 
 it("shows a failed local read and retries it without reopening or generating twice", async () => {
-  io.read.mockRejectedValueOnce(new Error("IndexedDB read failed")).mockResolvedValue(state);
-  render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  io.access.mockRejectedValueOnce(new Error("IndexedDB read failed")).mockResolvedValue(state);
+  render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("无法读取本机笔记");
   expect(io.generate).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "重试读取" }));
@@ -35,7 +41,7 @@ it("shows a failed local read and retries it without reopening or generating twi
 it("uses the primary action to retry a failed PDF preparation", async () => {
   io.read.mockResolvedValue(state);
   io.prepare.mockReturnValueOnce({ promise: Promise.reject(new Error("PDF read failed")), destroy: vi.fn() });
-  render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("无法准备 PDF");
   const retry = screen.getByRole("button", { name: "重试" });
   expect(retry).toHaveClass("primary-button");
@@ -47,8 +53,8 @@ it("uses the primary action to retry a failed PDF preparation", async () => {
 });
 
 it("explains an invalidated owner instead of showing indefinite preparation", async () => {
-  io.read.mockRejectedValue(new LocalWorkspaceOwnerChangedError());
-  render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  io.access.mockRejectedValue(new LocalWorkspaceOwnerChangedError());
+  render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
   expect(await screen.findByRole("alert")).toHaveTextContent("登录状态已变化");
   expect(screen.queryByRole("button", { name: "分享 PDF" })).not.toBeInTheDocument();
   expect(io.generate).not.toHaveBeenCalled();
@@ -56,10 +62,10 @@ it("explains an invalidated owner instead of showing indefinite preparation", as
 
 it("retires the old target immediately when the PDF version changes", async () => {
   io.read.mockResolvedValue(state);
-  const { rerender } = render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  const { rerender } = render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
   await waitFor(() => expect(screen.getByRole("button", { name: "下载 PDF" })).toBeEnabled());
   io.prepare.mockReturnValueOnce({ promise: new Promise(() => {}), destroy: vi.fn() });
-  rerender(<ExportDialog workspace={workspace} versionId="v2" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  rerender(<ExportDialog workspace={workspace} score={{ ...score, currentVersion: { ...score.currentVersion, id: "v2" } }} authenticatedUserId="reader" onClose={() => {}} />);
   expect(screen.queryByRole("button", { name: "下载 PDF" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "正在准备…" })).toBeDisabled();
 });
@@ -69,7 +75,7 @@ it("localizes the preview layer label and preserves user-entered layer names", a
   const previewLayer = guestNoteLayer();
   io.read.mockResolvedValue({ ...state, layers: [previewLayer, { ...previewLayer, id: "custom-layer" }] });
   render(<AppLocaleContext.Provider value={{ locale: "en", setLocale: () => undefined, requestedLocale: null, loadFailed: false }}>
-    <ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />
+    <ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />
   </AppLocaleContext.Provider>);
   fireEvent.click(await screen.findByRole("radio", { name: "Include notes" }));
   expect(await screen.findByRole("checkbox", { name: "Local preview notes" })).not.toBeChecked();
@@ -81,7 +87,7 @@ it("keeps read-only shared layers and member shares in their respective export g
   const memberShare = { ...personal, id: "member-share", name: "声部长的笔记", canEdit: false, sharing: true };
   const shared: AnnotationLayerSummary = { ...personal, id: "shared", kind: "shared", sharedSlot: "E", name: "Ensemble", canEdit: false };
   io.read.mockResolvedValue({ ...state, layers: [memberShare, personal, shared] });
-  render(<ExportDialog workspace={workspace} versionId="v1" fileName="score.pdf" authenticatedUserId="reader" onClose={() => {}} />);
+  render(<ExportDialog workspace={workspace} score={score} authenticatedUserId="reader" onClose={() => {}} />);
 
   fireEvent.click(await screen.findByRole("radio", { name: "包含笔记" }));
   expect(within(await screen.findByRole("group", { name: "共享层" })).getByRole("checkbox", { name: "Ensemble" })).toBeEnabled();

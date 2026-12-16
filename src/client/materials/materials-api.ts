@@ -27,10 +27,6 @@ export async function requestMaterial(path: string, options?: RequestInit) {
   return requireMaterialResponse(await diagnosticFetch(path, { credentials: "include", ...options }));
 }
 
-export async function readMaterialFile(path: string, signal: AbortSignal) {
-  return (await readMaterialContent(path, signal)).body;
-}
-
 export async function readMaterialContent(path: string, signal: AbortSignal, owner?: string) {
   const { response, body } = await diagnosticRead(path, { credentials: "include", signal, headers: materialOwnerHeader(owner) }, readBody);
   await requireMaterialResponse(response);

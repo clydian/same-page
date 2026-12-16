@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { diagnosticReportMaxBytes, diagnosticReportRetentionMs, diagnosticReportSchema } from "../src/shared/diagnostic-report";
 import type { AppEnvironment } from "./env";
 import { consumeRateLimit, hashRateLimitIdentity } from "./security/rate-limit";
@@ -53,32 +53,38 @@ diagnosticReportRoutes.post("/diagnostic-reports", async (context) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
   const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
   const now = Date.now();
-  if (await context.env.DB.prepare("SELECT id FROM diagnostic_report_tombstones WHERE id=?").bind(report.id).first()) {
-    return context.json({ error: "report_deleted" }, 410);
-  }
-  const existing = await context.env.DB.prepare("SELECT payload_hash FROM diagnostic_reports WHERE id = ?").bind(report.id).first<{ payload_hash: string }>();
-  if (existing) return existing.payload_hash === hash
-    ? context.json({ id: report.id })
-    : context.json({ error: "report_changed" }, 409);
+  const existing = await readDiagnosticReceipt(context, report.id, hash, 200);
+  if (existing) return existing;
   // Bound anonymous submissions across addresses as well as per address.
   const globalLimit = await consumeRateLimit(context.env.DB, "diagnostic-report:global", { maxAttempts: 2000, windowMs: 24 * 60 * 60_000 });
   if (!globalLimit.allowed) {
     context.header("Retry-After", String(globalLimit.retryAfterSeconds));
     return context.json({ error: "rate_limited" }, 429);
   }
-  await context.env.DB.prepare(`INSERT INTO diagnostic_reports
+  // The database trigger blocks an insert when deletion races the initial lookup.
+  const saved = await context.env.DB.prepare(`INSERT INTO diagnostic_reports
     (id, client_build, payload, payload_hash, created_at, expires_at)
-    SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM diagnostic_report_tombstones WHERE id=?) ON CONFLICT(id) DO NOTHING`)
-    .bind(report.id, report.clientBuild, payload, hash, now, now + (report.retentionDays ? diagnosticReportRetentionMs : 30 * 24 * 60 * 60_000), report.id).run();
-  // Concurrent duplicate submissions must not overwrite content or return a false receipt.
-  const saved = await context.env.DB.prepare("SELECT payload_hash FROM diagnostic_reports WHERE id = ?").bind(report.id).first<{ payload_hash: string }>();
-  if (!saved) {
-    if (await context.env.DB.prepare("SELECT id FROM diagnostic_report_tombstones WHERE id=?").bind(report.id).first()) return context.json({ error: "report_deleted" }, 410);
-    throw new Error("diagnostic_report_not_saved");
-  }
-  if (saved.payload_hash !== hash) return context.json({ error: "report_changed" }, 409);
-  return context.json({ id: report.id }, 201);
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING RETURNING id`)
+    .bind(report.id, report.clientBuild, payload, hash, now, now + (report.retentionDays ? diagnosticReportRetentionMs : 30 * 24 * 60 * 60_000))
+    .first<{ id: string }>();
+  if (saved) return context.json(saved, 201);
+
+  const concurrent = await readDiagnosticReceipt(context, report.id, hash, 201);
+  if (concurrent) return concurrent;
+  throw new Error("diagnostic_report_not_saved");
 });
+
+async function readDiagnosticReceipt(context: Context<AppEnvironment>, id: string, hash: string, status: 200 | 201) {
+  const existing = await context.env.DB.prepare(`SELECT
+    EXISTS (SELECT 1 FROM diagnostic_report_tombstones WHERE id = ?1) AS deleted,
+    (SELECT payload_hash FROM diagnostic_reports WHERE id = ?1) AS payloadHash`)
+    .bind(id).first<{ deleted: number; payloadHash: string | null }>();
+  if (existing?.deleted) return context.json({ error: "report_deleted" }, 410);
+  if (existing?.payloadHash == null) return null;
+  return existing.payloadHash === hash
+    ? context.json({ id }, status)
+    : context.json({ error: "report_changed" }, 409);
+}
 
 export async function cleanupDiagnosticReports(db: D1Database, now = Date.now()) {
   // The ingress cap bounds the daily volume; delete every expired report each hour.

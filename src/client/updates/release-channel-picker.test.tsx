@@ -69,7 +69,7 @@ it('keeps normal update wording when a newer build belongs to the running channe
   setUpdateStatus({ phase: 'ready', message: '更新已准备好' });
   render(<UpdateDetails />);
   await waitFor(() => expect(screen.getByRole('button', { name: /稳定版.*日常推荐/ })).toHaveAttribute('aria-pressed', 'true'));
-  expect(screen.getByRole('heading', { name: '新版本已准备好' })).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('更新已准备好');
   expect(screen.getByRole('button', { name: '重新加载并更新' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: '切换到稳定版' })).toBeNull();
   act(() => setUpdateStatus({ phase: 'current', message: '检查完成，当前版本继续运行' }));

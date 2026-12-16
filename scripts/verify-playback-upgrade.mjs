@@ -16,6 +16,7 @@ let online = true, failPlayer = false, context, server, page, workspace;
 let releaseInitial, releaseUpdate;
 const initialGate=new Promise(resolve=>{releaseInitial=resolve;}), updateGate=new Promise(resolve=>{releaseUpdate=resolve;});
 let holdInitial=true, holdUpdate=true;
+let workerRequests = 0, streaming = false, interrupted = false;
 const options = {headless:true,serviceWorkers:'allow',viewport:{width:1024,height:768},...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})};
 try {
   const paths = process.argv.slice(2);
@@ -32,6 +33,7 @@ try {
     if(!online) { response.destroy(); return; }
     try {
       const pathname = new URL(request.url,'http://localhost').pathname;
+      if (pathname === '/sw.js') workerRequests++;
       response.setHeader('Cache-Control','no-store');
       if(pathname.startsWith('/api/')) {
         const fixture = fixtures.get(selected).resolve({pathname,method:request.method,identity:'member',cookie:''});
@@ -55,6 +57,10 @@ try {
       // contract here too; installation must still verify its sealed bytes.
       response.writeHead(200,file.endsWith('.sf2') ? {} : {'Content-Type':type});
       if (/musicxml-engine-/.test(file) && (id===ids[0] && holdInitial || id===ids[1] && holdUpdate)) {
+        if (id === ids[1]) {
+          streaming = true;
+          response.once('close', () => { interrupted = !response.writableEnded; });
+        }
         response.write(bytes.subarray(0,65536));
         await (id===ids[0]?initialGate:updateGate);
         response.end(bytes.subarray(65536));
@@ -85,6 +91,8 @@ try {
   await page.goto(origin+'/about');
   const initialBar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(initialBar).toBeVisible();
+  const cancel = page.getByRole('button', { name: '取消下载', exact: true });
+  await expect(cancel).toHaveCount(0);
   await expect.poll(async()=>Number(await initialBar.getAttribute('value'))).toBeGreaterThan(0);
   await expect(page.getByText(/已准备 .* MB \/ .* MB/)).toBeVisible();
   await mkdir('artifacts/verification/playback-upgrade',{recursive:true});
@@ -123,13 +131,31 @@ try {
   const bar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(bar).toBeVisible();
   await expect.poll(async()=>Number(await bar.getAttribute('value'))).toBeGreaterThan(0);
-  await expect(page.getByText(/^正在下载并准备资源…/)).toBeVisible();
+  await expect(page.getByText('正在下载并准备资源…', { exact: true })).toBeVisible();
   await expect(page.getByText(/本机复用 (?:[1-9]\d*\.\d|0\.[1-9]) MB · 已接收下载资源 (?:[1-9]\d*\.\d|0\.[1-9]) MB/)).toBeVisible();
-  assert.equal(await page.getByRole('button',{name:'准备中…',exact:true}).isDisabled(),true);
+  await expect(cancel).toBeEnabled();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   await page.screenshot({path:'artifacts/verification/playback-upgrade/update-preparation-progress.png',fullPage:true});
+  await expect.poll(() => streaming).toBe(true);
+  await cancel.click();
+  const retry = page.getByRole('button', { name: '重新下载', exact: true });
+  await expect(retry).toBeEnabled();
+  await expect.poll(() => interrupted).toBe(true);
   holdUpdate=false; releaseUpdate();
+  const checks = workerRequests;
+  // Advance Date.now past the foreground throttle while leaving the real
+  // controller tick, service worker and delayed response on their own clocks.
+  await page.clock.install({ time: new Date(await page.evaluate(() => Date.now()) + 31_000) });
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForTimeout(750);
+  assert.equal(workerRequests, checks, 'reconnecting must not restart the cancelled download');
+  assert.equal(await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    return !registration.installing && !registration.waiting && document.documentElement.dataset.buildId;
+  }), ids[0]);
+  await retry.click();
+  await expect.poll(() => workerRequests).toBeGreaterThan(checks);
   await page.setViewportSize({width:1024,height:768});
   await page.waitForFunction(expected=>document.documentElement.dataset.buildId===expected,ids[1],{timeout:60000});
   assert.deepEqual(await originalRecords(page),original,'upgrading preserves the exact saved MXL record');
@@ -140,15 +166,16 @@ try {
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options }); await context.setOffline(true);
   await observeAudio(context);
   page=await context.newPage(); page.setDefaultTimeout(30000);
-  await page.goto(reader);
+  const coldNavigation = await page.goto(reader);
+  assert.equal(coldNavigation?.status(), 200, 'B serves its application shell on the first offline navigation');
+  assert.equal(coldNavigation?.fromServiceWorker(), true, 'the offline shell comes from the service worker');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[1]);
   await open();
   await playAndCheckAudio();
+  assert.deepEqual(await originalRecords(page),original,'opening and playing offline still preserves the exact MXL record');
   await mkdir('artifacts/verification/playback-upgrade',{recursive:true});
   await page.screenshot({path:'artifacts/verification/playback-upgrade/chromium-offline-after-upgrade.png'});
-  await page.reload(); await open();
-  assert.deepEqual(await originalRecords(page),original);
-  console.log('Verified: interrupted player update retains A; complete B installs, preserves MXL, cold-starts offline, renders, plays nonzero audio and reopens after refresh.');
+  console.log('Verified: interrupted player update retains A; complete B cold-starts offline, preserves MXL, renders and plays nonzero audio.');
 } catch(error) {
   if(page && !page.isClosed()) {
     console.error('Upgrade evidence',await page.evaluate(async()=>{

@@ -22,6 +22,51 @@ before(async () => {
 });
 after(async () => server?.stop());
 
+test("full-width papers meet during a touch turn and share the inverted paper background", async t => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 },
+    hasTouch: true, isMobile: true, serviceWorkers: "block", reducedMotion: "no-preference" });
+  await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
+    pathname: new URL(route.request().url()).pathname, method: route.request().method(),
+    identity: "member", scenarioId: "reader-controls-narrow", cookie: "",
+  })));
+  await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
+  const page = await context.newPage();
+  const drive = `${server.origin}/choirs/visual-choir`;
+  await page.goto(drive);
+  await page.getByRole("link", { name: "我的", exact: true }).tap();
+  await page.getByRole("link", { name: "外观", exact: true }).tap();
+  await page.getByRole("radio", { name: "深色", exact: true }).check();
+  await page.getByRole("radio", { name: "深色界面下的谱面：反色" }).check();
+  await page.goto(drive);
+  await page.getByRole("link", { name: "排练示例 · 秋日合唱", exact: true }).tap();
+
+  const track = page.locator(".page-reader__pager-track");
+  const current = track.locator("[data-page-turn-current]");
+  await current.locator("[data-pdf-canvas-active]").waitFor();
+  await page.touchscreen.tap(350, 400);
+  await expect(current).toHaveAttribute("data-page-number", "2");
+
+  const touch = await context.newCDPSession(page);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 66, y: 400 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 90, y: 400 }] });
+  await expect(track).toHaveAttribute("data-page-turn-phase", "dragging");
+  const seam = await track.evaluate(node => {
+    const previous = node.querySelector("[data-page-turn-target] .pdf-page-canvas");
+    const current = node.querySelector("[data-page-turn-current] .pdf-page-canvas");
+    return {
+      gap: current.getBoundingClientRect().left - previous.getBoundingClientRect().right,
+      background: getComputedStyle(current).backgroundColor,
+      shadow: getComputedStyle(current).boxShadow,
+    };
+  });
+  assert.deepEqual(seam, { gap: 0, background: "rgb(26, 26, 26)", shadow: "none" });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y: 400 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(current).toHaveAttribute("data-page-number", "1");
+});
+
 test("a painted destination stays selected when resizing delays its redraw during a swipe", async t => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());

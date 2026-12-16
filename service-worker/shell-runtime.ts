@@ -164,6 +164,8 @@ export class ShellRuntime {
       const manifestPath = `/_releases/${buildId}/playback/${buildId}/manifest.json`;
       const sealedManifest = /^[a-f0-9]{40}$/.test(buildId) && new URL(source, this.scope.location.origin).pathname === manifestPath;
       const policy = sealedManifest ? 'manifest' : 'asset';
+      // A stalled response can be cancelled even before its first byte arrives.
+      progress?.receive(entry, 0);
       response = await this.readAsset(source, response => valid(response, entry), signal, policy,
         progress ? bytes => progress.receive(entry, bytes) : undefined);
     }
@@ -196,6 +198,7 @@ export class ShellRuntime {
     const cache = await caches.open(record.cacheName);
     const progress = repair?.progress;
     const checkEntry = async (entry: ManifestEntry) => {
+      repair?.signal?.throwIfAborted();
       const response = await cache.match(entry.url);
       const correctVersion = async (value: Response) => entry.url !== this.scope.registration.scope ||
         /text\/html/i.test(value.headers.get('Content-Type') ?? '') && (await value.clone().text()).includes(`<meta name="same-page-build-id" content="${record.buildId}">`);
@@ -206,6 +209,7 @@ export class ShellRuntime {
       // After a failed WebKit install, put alone may resolve without a usable
       // entry. Delete the invalid record before repair; the full audit still
       // verifies that the replacement was actually stored.
+      repair.signal?.throwIfAborted();
       await cache.delete(entry.url);
       await cache.put(entry.url, replacement);
       progress?.prepared(entry, reused);
@@ -226,7 +230,7 @@ export class ShellRuntime {
     const locks = this.scope.navigator?.locks;
     return locks ? locks.request(this.prefix + 'lifecycle', action) : action();
   }
-  async install() {
+  async install(download?: AbortSignal) {
     this.reuseIndex = undefined;
     await this.permission?.confirm();
     const record = await this.current;
@@ -249,7 +253,11 @@ export class ShellRuntime {
       for (let attempt = 0; ; attempt++) {
         try {
           const progress = new InstallProgressTracker(record.buildId, record.entries.reduce((n,e)=>n+e.bytes,0), this.publishProgress);
-          await this.auditRelease(record, { signal: AbortSignal.timeout(shellDownloadTimeoutMs), progress });
+          const timeout = AbortSignal.timeout(shellDownloadTimeoutMs);
+          const signal = download ? AbortSignal.any([download, timeout]) : timeout;
+          await this.auditRelease(record, { signal, progress });
+          // Fence late reads before entering the non-cancellable commit.
+          download?.throwIfAborted();
           progress.finish('verifying');
           await this.locked(async () => {
             await this.auditRelease(record);
@@ -259,6 +267,7 @@ export class ShellRuntime {
           progress.finish('ready');
           break;
         } catch (error) {
+          download?.throwIfAborted();
           if (attempt || !error || typeof error !== 'object' || !('name' in error) || error.name !== 'QuotaExceededError' || !await this.requestCollection()) throw error;
         }
       }

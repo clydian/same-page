@@ -62,7 +62,7 @@ export default defineConfig(({ isPreview, command }) => {
       // Native imports keep the optional player graph recoverable; Vite still
       // loads its CSS. Keep normal preloading for the application shell/routes.
       resolveDependencies: (filename, dependencies, context) => context.hostType === 'js'
-        && /(?:^|\/)(?:musicxml-player|audio-player)-[^/]+\.js$/.test(filename) ? [] : dependencies,
+        && /(?:^|\/)(?:musicxml-player|musicxml-engine|audio-player)-[^/]+\.js$/.test(filename) ? [] : dependencies,
     },
     // The lazy reader contains the PDF.js display API (about 170 KiB gzip).
     // Keep the warning threshold explicit while the home/auth chunks remain
@@ -85,7 +85,7 @@ export default defineConfig(({ isPreview, command }) => {
   // these output options instead of inheriting Vite's client minifier.
   worker: { rolldownOptions: { output: { minify: true } } },
   plugins: [
-    playbackAssets(buildId, assetBase),
+    command === "build" && playbackAssets(buildId, assetBase),
     pdfJsAssets(),
     alphaTab(),
     {

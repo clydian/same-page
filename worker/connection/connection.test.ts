@@ -12,8 +12,9 @@ const bindings: Env = { ...env, BETTER_AUTH_URL: origins.direct, CONNECTIONS_ENA
 const jars = { direct: new Map<string, string>(), backup: new Map<string, string>() };
 const ctx = () => createExecutionContext();
 beforeEach(() => { jars.direct.clear(); jars.backup.clear(); });
-async function call(route: keyof typeof origins, path: string, body?: unknown, options: { origin?: string; cookies?: string; method?: string } = {}) {
+async function call(route: keyof typeof origins, path: string, body?: unknown, options: { origin?: string; cookies?: string; method?: string; expectedSession?: string } = {}) {
   const headers = new Headers({ origin: options.origin ?? origins.direct });
+  if (options.expectedSession) headers.set('x-same-page-session', options.expectedSession);
   if (path === '/auth/sign-out') { const session = await (await call(route, '/connection/status')).json<{sessionId: string}>(); headers.set('x-same-page-session', session.sessionId); }
   headers.set('cookie', options.cookies ?? [...jars[route]].map(([name, value]) => `${name}=${value}`).join('; '));
   if (body !== undefined) headers.set('content-type', 'application/json');
@@ -78,6 +79,19 @@ it('prepares a host-only alternate credential, preserves the exact session and r
   expect((await call('backup', '/auth/sign-out', {})).status).toBe(200);
   expect(await (await call('direct', '/auth/get-session')).json()).toBeNull();
   expect(await (await call('backup', '/auth/get-session', undefined, { cookies: staleBridge })).json()).toBeNull();
+});
+
+it('reads the drive list with the expected bridged session and renews only its entry credential', async () => {
+  const { sessionId } = await login();
+  await exchange('direct', sessionId);
+
+  const response = await call('backup', '/choirs', undefined, { expectedSession: sessionId });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ memberships: [] });
+  const cookies = response.headers.getSetCookie();
+  expect(cookies.some(cookie => cookie.startsWith(`${ENTRY_COOKIE}=`))).toBe(true);
+  expect(cookies.some(cookie => cookie.startsWith('__Secure-better-auth.session_token='))).toBe(false);
 });
 
 it('supports first password login through backup and reverse preparation without direct authentication', async () => {
@@ -150,6 +164,7 @@ it('has credentialed exact-origin CORS, rejects missing/untrusted mutation origi
   expect(streamed.status).toBe(206);
   expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Score-Version');
   expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Attachment-Revision');
+  expect(streamed.headers.get('access-control-expose-headers')).toContain('X-Same-Page-Material-Revision');
   expect(streamed.headers.get('x-attachment-revision')).toBe('1');
   expect((await streamed.arrayBuffer()).byteLength).toBe(128);
   expect((await worker.fetch(request, { ...bindings, CONNECTIONS_ENABLED: 'false' }, ctx())).status).toBe(404);

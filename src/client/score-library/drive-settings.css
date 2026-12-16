@@ -22,3 +22,7 @@
   .drive-setting-link.current { background: var(--brand-soft); }
   .drive-setting-link .drive-setting-chevron { display: none; }
 }
+
+@media (min-width: 681px) {
+  .drive-settings-wide .drive-settings-layout { grid-template-columns: minmax(0, 1fr); max-width: 62rem; }
+}

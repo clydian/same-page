@@ -63,7 +63,16 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 提前发现 Dexie/Zod 或共享持久格式边界变更。预检不使用生产凭据；部署仍核对实际 stable。
 基线来源和更新约束见[发布说明](production-release.md#日常发布与恢复)。
 
-`npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
+`npm ci` 的 `prepare` 已生成播放器。CI 的主构建和 PR 扩展构建随后复制原生源码，再运行
+`build:artifacts`。不生成文件的 `tsc -b` 仍在必需的 checks 中执行，检查失败会阻止 verify 和部署。
+本地 `npm run build` 仍可独立构建和检查类型。
+
+`npm run test:migrations` 为乐谱和身份分别建立私有本地 D1，按文件顺序执行 SQL 并核对迁移前后的数据。
+只有文件名回填、所有权准备和身份预检继续调用原有命令行助手，交接前先关闭绑定，不共享可写实例。
+
+`npm run test:pwa-update` 在一个临时工作区准备两对真实构建。根路径两份产物移出 dist 后，
+交接和生命周期测试可以与通道构建及验证同时运行。两个任务都结束后才清理，任一失败都阻止通过。
+根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
 
 日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
 `RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
@@ -79,7 +88,10 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 
 PR 使用现有比较基准，由 `scripts/browser-test-plan.mjs` 生成两份清单：
 
-- 必跑：范围内核心测试，加新增／修改的核心测试，即使后者原本不在 library 范围内。
+- 只新增或修改同一套核心浏览器测试的 PR，逐个执行改动文件，分片数不超过文件数。
+  smoke 仍构建和验封。只要有删除、重命名、扩展用例、其他文件或比较历史缺失，就回到原有选择逻辑。
+  main push 保持原范围。
+- 其他情况下，必跑范围内核心测试和新增／修改的核心测试，即使后者原本不在 library 范围内。
 - 相关扩展：新增／修改且归于 extended 的测试；在独立 `Extended browser verification`
   工作流显示真实结果，不纳入 required `verify`，不通过 `continue-on-error` 隐藏失败。
 - 套件内非测试文件（含二进制 fixture）、共享测试脚本、runner、依赖和相关 workflow
@@ -144,7 +156,7 @@ build_id 和已准入 manifest digest。独立工作流先验证原 CI 的指定
 
 ## 测试的职责
 
-本轮重复矩阵精简及 CI 瓶颈判断见 [2026-10-10 审查](test-value-audit-2026-10-10.md)。此前测试价值边界与逐文件判断见 [2026-09-09 审查](test-value-audit-2026-09-09.md)。常规 CI 保护应用自己的行为和平台集成：原生触摸能滚动、笔记不漂移、离线与权限正确；不验证浏览器惯性曲线、营销布局左右顺序或固定装饰间距。精确时间只用于应用自己的截止期限、过期/重试规则或可控的逻辑时钟。加载脚本保留各阶段测量、身份校验和粗粒度预算，移除单次缓存返回 200ms 与重开必须快于冷开的判断；缓存复用与返回不等网络由受控挂起响应的功能测试保护。
+历史矩阵精简及 CI 瓶颈判断见 [2026-10-10 审查](test-value-audit-2026-10-10.md)。此前测试价值边界与逐文件判断见 [2026-09-09 审查](test-value-audit-2026-09-09.md)。常规 CI 保护应用自己的行为和平台集成：原生触摸能滚动、笔记不漂移、离线与权限正确；不验证浏览器惯性曲线、营销布局左右顺序或固定装饰间距。精确时间只用于应用自己的截止期限、过期/重试规则或可控的逻辑时钟。加载脚本保留各阶段测量、身份校验和粗粒度预算，移除单次缓存返回 200ms 与重开必须快于冷开的判断；缓存复用与返回不等网络由受控挂起响应的功能测试保护。
 
 新增测试应说明它阻止的用户损失、现有覆盖的缺口以及最低成本的可靠验证层。诊断期间的对照实验不自动转为永久门禁；删除或合并时记录保留的风险覆盖。布局断言优先检查可达、遮挡、溢出和触控区域，不把当前排版实现固化成产品规则。
 
@@ -189,7 +201,7 @@ node --test --test-name-pattern='^chromium: preview notes stay local signed-in-d
 - `npm test`：Node 规则和 jsdom 组件。客户端纯逻辑文件用 `*.node.test.ts` 命名，由 `vitest.node.config.ts` 收集，不启动 DOM、React cleanup 或 IndexedDB setup。jsdom 使用单个 setup hook，先卸载 React 再清理 IndexedDB，保持逐用例数据库隔离。
 - `npm run test:worker`：纯认证配置/安全逻辑在 Node，真实路由、D1、R2、权限与生命周期在 workerd。保留实际迁移初始化和隔离，不为省时间改成共享可变数据库。MSW 3、Vitest 5 与 Cloudflare 测试插件保持兼容的 peer 组合；Worker 集成测试关闭 `fsModuleCache`，避免 Workerd 读取宿主机的模块缓存路径。
 - `npm run test:browser-ui`：Node 原生 global setup 只启动一个隔离 Vite dev 服务，每台最多两个文件并行。各测试仍独立拥有浏览器 context、IndexedDB、API route 和 fixture session；没有重试。直接 `node --test visual-report/<file>.test.mjs` 仍可独立启动服务。
-- `npm run test:smoke`：必须先 build。通过与 CI 相同的 runner 在每个分片内串行运行有状态文件，避免多个 Vite/workerd 优化器争用；每次 fixture 调用有独立真实 D1/R2，验证生产 API、PDF 字节、下载、浏览器关闭重开后的离线副本、笔记并发和诊断提交；不改成 API mock。
+- `npm run test:smoke`：必须先 build。与 CI 一样，每个分片最多并行两个文件，文件内按原顺序执行。每次 fixture 调用都独占监听端口、Vite 缓存目录和本地 workerd 的 D1/R2，验证生产 API、PDF 字节、下载、浏览器关闭重开后的离线副本、笔记并发和诊断提交；不改成 API mock。
 
 视觉回归保留两种浏览器引擎、最窄视口、关键断点两侧、横竖屏、200% 文本、44px 点击目标和真实内容溢出断言。相同完整流程不重复遍历每个设备商品名；这些都是模拟视口，不代表实机验收。
 
@@ -248,7 +260,29 @@ node scripts/run-browser-tests.mjs visual gate 1/2 "$TEST_BASE"
 node scripts/run-browser-tests.mjs visual related 1/1 "$TEST_BASE"
 ```
 
-拆分保留全部测试、引擎、断言和原有同机并发，不代表减少总计算时间。独立 runner 拉取固定浏览器镜像并安装 npm 依赖；产物下载与 smoke 等待构建也会进入关键路径。修改后按 Actions 实际耗时和失败率评估，不承诺线性加速。
+### 缩短核心检查的等待时间
+
+从 Actions 运行创建到 `verify` 完成计时。单列起跑与上下游 job 之间的排队和调度间隔。
+构建后并行的 smoke 取最后完成的一片，与 visual、checks、backend、platform 的完成时间比较。
+扩展工作流、main 上的部署和发布后验证另计。
+
+- 带发布通道的 storage fixture 完成真实迁移后，直接用同一套本地绑定写入预览目录和封存清单，
+  不再另起两个 Wrangler CLI。退出绑定后 Vite 才打开这份存储。独立视觉与性能预览各自建库，
+  双版本验证仍由专用种子选择版本。
+- 临时工作区首次构建播放器并复制源码，每个版本照常执行 `build:artifacts`。
+  仅去掉临时副本内不生成文件的项目类型检查。必需的 `checks` 和正式 `npm run build` 仍会执行它。
+- `read-transport.test.ts` 用受控时钟和独立响应覆盖断网、响应头超时、慢速持续下载和 502 切线。
+  `resilient-update` 不再为这四项在两种引擎重复安装测试壳。Chromium 和 WebKit 仍验证流中断、
+  停滞取消、无凭据切线、CORS、完整性、保留可用旧壳和恢复更新。
+- 首调格式、密度和声部的详细组合只在 Chromium 窄屏验证。双引擎继续验证播放提示、偏好恢复和
+  重新加载谱行。节拍器异常拍速由 `metronome.node.test.ts` 判断，浏览器保留离线播放、
+  测速应用和点击目标稳定性。清除旧验收用的固定成功截图，保留失败取证。
+- 价格与政策仍在两个引擎、两种语言检查购买条件和入口。中文页面各加载一次，原页切换四种宽度检查溢出。
+  工作区在 iPad 视口内实际旋转，检查工具可见且可点击。保留最窄手机和触控手势检查。
+- 两种引擎使用实际跨域附件会话核对主机 Cookie 和连接面板。都保留拒绝访问、隐藏响应头、版本冲突和
+  媒体分段读取。额外的真实挂起超时只跑 Chromium，离线资格和超时消息由 `musicxml-source.test.ts` 补齐。
+- 两种引擎仍播放多曲谱并跨曲循环。24 曲的远距离跳转使用 Chromium。注入的 iPhone 音频会话能力
+  分配给 WebKit，无此能力时的兼容提示使用 Chromium。删除旧验收截图，保留失败证据和首声测量。
 
 ## 本地浏览器检查
 

@@ -17,6 +17,7 @@ export default function MusicXmlPlayer({ source }: { source: PlaybackSource }) {
     opening.current = current;
     return () => { current.dispose(); opening.current = null; };
   }, [source]);
+  if (state.moduleError) throw state.moduleError;
   return <MusicXmlPractice source={source} container={container} viewport={viewport}
     session={state.session} error={state.errorCode ? t(state.errorCode) : state.error} offlineStatus={state.offlineStatus}
     preparation={{ message: state.progress.phase === 'access' ? t("checkingScore") : state.progress.phase === 'local' ? t("readingLocalScore") : t("downloadingScore"), loaded: state.progress.loaded, total: state.progress.total }}

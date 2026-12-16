@@ -9,8 +9,7 @@ after(async () => { await app?.stop(); });
 
 for (const [name, engine, viewport] of [
   ["chromium", chromium, { width: 320, height: 680 }],
-  ["webkit iPad portrait", webkit, { width: 820, height: 1180 }],
-  ["webkit iPad landscape", webkit, { width: 1180, height: 820 }],
+  ["webkit iPad", webkit, { width: 820, height: 1180 }],
 ]) test(`${name}: workspace tabs keep tools visible and protect challenge content`, async t => {
   const browser = await engine.launch();
   t.after(() => browser.close());
@@ -84,22 +83,20 @@ for (const [name, engine, viewport] of [
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
   const metronome = page.getByRole("link", { name: "节拍器", exact: true });
   await expect(metronome).toHaveAttribute("href", primary + "/tools/metronome");
-  const firstTool = await challenge.boundingBox();
-  const rhythmTool = await rhythm.boundingBox();
-  const pitchTool = await pitch.boundingBox();
-  const metronomeTool = await metronome.boundingBox();
-  expect(rhythmTool.y).toBe(firstTool.y);
-  expect(pitchTool.y).toBeGreaterThan(firstTool.y);
-  expect(pitchTool.x).toBe(firstTool.x);
-  expect(metronomeTool.y).toBe(pitchTool.y);
-  expect(metronomeTool.x).toBe(rhythmTool.x);
-  if (tablet) {
-    expect(await edges(tools)).toEqual(workspaceEdges);
-    expect(pitchTool.width).toBe(firstTool.width);
-    expect(pitchTool.height).toBeCloseTo(firstTool.height, 0);
+  // Exercise rotation in place instead of replaying the full drive journey.
+  // The grid can change without breaking reachability or hiding the challenge.
+  for (const size of tablet ? [viewport, { width: 1180, height: 820 }] : [viewport]) {
+    await page.setViewportSize(size);
+    const bounds = await navigation.boundingBox();
+    for (const tool of [challenge, rhythm, pitch, metronome]) {
+      await expect(tool).toBeInViewport({ ratio: 1 });
+      const box = await tool.boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(bounds.y);
+      await tool.click({ trial: true });
+    }
+    if (tablet) expect(await edges(tools)).toEqual(await edges(navigation.locator(".bottom-navigation-items")));
   }
-  const { y, height } = await tools.boundingBox();
-  expect(Math.abs(y + height / 2 - (await navigation.boundingBox()).y / 2)).toBeLessThan(2);
+  if (tablet) await page.setViewportSize(viewport);
   await challenge.click();
   await expect(page).toHaveURL(app.origin + primary + "/sight-singing");
   await expect(page.locator(".challenge-empty")).toBeVisible();

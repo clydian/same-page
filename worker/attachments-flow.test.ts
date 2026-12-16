@@ -255,6 +255,12 @@ it("distinguishes absent, pending, saved and trashed results without hiding auth
   const recovery = (operation = "create", headers = {}) => call(`${base()}/${id}/recovery?operation=${operation}`, { headers });
   expect(await (await recovery()).json()).toEqual({ state: "absent" });
   expect((await recovery("create", { cookie: "" })).status).toBe(403);
+  const linkId = crypto.randomUUID();
+  const link = await call(`${base()}/links`, { method: "POST", ...json({ id: linkId, url: "https://example.org/reference" }) });
+  expect(link.status).toBe(201);
+  expect(await (await call(`${base()}/${linkId}/recovery?operation=create`)).json()).toMatchObject({
+    state: "available", attachment: { id: linkId, kind: "link" },
+  });
   const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
   vi.spyOn(env.SCORES_BUCKET, "put").mockImplementationOnce(async (...args) => {
     expect(await (await recovery()).json()).toEqual({ state: "pending" });
@@ -266,7 +272,9 @@ it("distinguishes absent, pending, saved and trashed results without hiding auth
   expect((await recovery()).status).toBe(404);
   expect(await (await recovery("trash")).json()).toEqual({ state: "trashed" });
   await call(`/api/choirs/${choirId}/scores/${scoreId}`, { method: "DELETE" });
-  expect((await recovery("trash")).status).toBe(404);
+  const trashedScore = await recovery("trash");
+  expect(trashedScore.status).toBe(404);
+  expect(await trashedScore.json()).toEqual({ error: "resource_deleted" });
 });
 
 it("does not acknowledge a newer cleanup request after a late upload finishes", async () => {
@@ -531,9 +539,9 @@ async function uploadGenerated(id = crypto.randomUUID(), revision?: number) {
 it("projects practice availability independently of the legacy attachment directory count", async () => {
   const headers = { "X-Same-Page-Attachments": "2" };
   const paths = [`/api/choirs/${choirId}/bootstrap`, `/api/choirs/${choirId}/scores`, `/api/choirs/${choirId}/scores/${scoreId}/sync?cursor=0&layerIds=%5B%5D`];
-  const assertSummary = async (expected: object) => {
+  const assertSummary = async (expected: object, requestHeaders: Record<string, string> = headers) => {
     for (const path of paths) {
-      const response = await call(path, { headers });
+      const response = await call(path, { headers: requestHeaders });
       expect(response.status).toBe(200);
       const body = await response.json() as { score?: object; scores?: object[] };
       expect(body.score ?? body.scores?.[0]).toMatchObject(expected);
@@ -543,11 +551,15 @@ it("projects practice availability independently of the legacy attachment direct
   const generated = await uploadGenerated();
   expect(generated.response.status).toBe(201);
   await assertSummary({ attachmentCount: 1, musicXmlCount: 1, hasGeneratedXml: true });
-  expect(await (await call(paths[0])).json()).toMatchObject({ scores: [{ attachmentCount: 0, musicXmlCount: 0, hasGeneratedXml: false }] });
   const userXml = await upload("校订.musicxml", musicXml);
   expect(userXml.response.status).toBe(201);
-  expect((await upload("排练.wav", wav)).response.status).toBe(201);
+  expect((await call(base() + "/links", { method: "POST", ...json({ id: crypto.randomUUID(), name: "参考演唱", url: "https://example.org/reference" }) })).status).toBe(201);
+  // A pending upload has reserved an attachment ID but has no current file.
+  const now = Date.now();
+  await env.DB.prepare(`INSERT INTO score_attachments (id, choir_id, score_id, kind, name, created_at, updated_at)
+    VALUES (?, ?, ?, 'audio', '待上传.wav', ?, ?)`).bind(crypto.randomUUID(), choirId, scoreId, now, now).run();
   await assertSummary({ attachmentCount: 3, musicXmlCount: 2, hasGeneratedXml: true });
+  await assertSummary({ attachmentCount: 1, musicXmlCount: 0, hasGeneratedXml: false }, {});
   expect((await call(`${base()}/${generated.id}?expectedRevision=1`, { method: "DELETE" })).status).toBe(204);
   await assertSummary({ attachmentCount: 2, musicXmlCount: 1, hasGeneratedXml: false });
   expect((await call(`${base()}/${userXml.id}?expectedRevision=1`, { method: "DELETE" })).status).toBe(204);

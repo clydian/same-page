@@ -17,7 +17,27 @@ function readMode(value: string | null): ManualConnection | null {
   } catch { /* An invalid preference uses automatic routing. */ }
   return null;
 }
+// Carry only the working route across the join document boundary. Consume
+// it once, without changing manual preferences or carrying any credentials.
+function takeJoinRoute() {
+  if (!connectionsEnabled || typeof window === "undefined") return;
+  try {
+    if (!history.state?.joinRoute) return;
+    const { joinRoute, ...state } = history.state;
+    history.replaceState(state, "");
+    return isConnectionRoute(joinRoute) ? joinRoute : undefined;
+  } catch { return undefined; }
+}
+export function reloadAfterJoin() {
+  const { active, mode } = connections.getSnapshot();
+  if (connectionsEnabled && mode === "auto" && active !== "direct") {
+    try { history.replaceState({ ...history.state, joinRoute: active }, ""); }
+    catch { /* A route hint must never prevent the document change. */ }
+  }
+  location.reload();
+}
 export const connections = new ConnectionController({
+  initialRoute: takeJoinRoute(),
   origins: connectionOrigins, pageOrigin: typeof location !== "undefined" ? location.origin : primary,
   send: (...args) => globalThis.fetch(...args), sessionId: connectionsEnabled ? read(sessionKey) : null,
   changedIdentity: id => write(sessionKey, id),

@@ -61,7 +61,8 @@ it("keeps ordinary personal settings available when lifecycle service fails", ()
   render(<MemoryRouter><PersonalSettingsPage /></MemoryRouter>);
   expect(screen.getByRole("button", { name: "退出登录" })).toBeVisible();
   expect(screen.getByRole("link", { name: "删除用户" })).toHaveAttribute("href", "/user/lifecycle");
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledWith("/api/user/credits", expect.objectContaining({ cache: "no-store" }));
 });
 it("explains expired deletion verification without losing the user's confirmation", async () => {
   const fetch = api();

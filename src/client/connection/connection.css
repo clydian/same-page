@@ -1,9 +1,56 @@
-.connection-fab { position: fixed; z-index: 20; left: max(1.25rem, var(--safe-left)); bottom: calc(1.25rem + var(--safe-bottom) + var(--bottom-navigation-height, 0px) + 8px); display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--muted); box-shadow: 0 1px 5px rgb(23 53 58 / 6%); font-size: .85rem; font-weight: 600; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: opacity 160ms, transform 160ms, visibility 160ms; }
+/* Keep the floating target above the tabs. Allow the last item to scroll
+   clear of it without resizing the tabs or reflowing the page on reconnect. */
+:root:has(.bottom-navigation):has(.connection-fab) {
+  --connection-size: 44px;
+  --connection-bottom: calc(1.25rem + var(--safe-bottom) + var(--bottom-navigation-height) + 8px);
+  --connection-clearance: calc(var(--connection-bottom) + var(--connection-size) + 8px);
+  scroll-padding-block-end: var(--connection-clearance);
+}
+.page-with-footer:has(.bottom-navigation):has(> .connection-fab) {
+  padding-block-end: var(--connection-clearance);
+}
+/* Keep scrolling rows and their hit targets out of the floating control's
+   space. The document remains the scroll owner for focus and back navigation. */
+.page-with-footer:has(.bottom-navigation):has(> .connection-fab)::after {
+  content: "";
+  position: fixed;
+  z-index: 19;
+  inset: auto 0 calc(var(--safe-bottom) + var(--bottom-navigation-height));
+  height: calc(var(--connection-clearance) - var(--safe-bottom) - var(--bottom-navigation-height));
+  background: linear-gradient(transparent, var(--canvas) 8px);
+}
+.page-with-footer:has(.bottom-navigation) > .connection-fab {
+  position: fixed;
+  z-index: 20;
+  left: max(1.25rem, var(--safe-left));
+  bottom: var(--connection-bottom);
+  margin: 0;
+}
+/* The in-flow control supplies the bottom spacing on management screens. */
+.page-with-footer:has(> .connection-fab) > .app-page > .task-header + main {
+  padding-block-end: 0;
+}
+.connection-fab {
+  order: 1;
+  align-self: flex-start;
+  flex: none;
+  margin: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--connection-size, 44px);
+  height: var(--connection-size, 44px);
+  padding: 0;
+  border: 1px solid var(--ui-line, #d5af98);
+  border-radius: 50%;
+  background: var(--ui-surface, #fff7ef);
+  color: var(--ui-danger, #8d402a);
+  cursor: pointer;
+  touch-action: manipulation;
+}
 .connection-fab svg { flex: none; }
-.connection-fab[data-hovered] { background: var(--canvas); color: var(--ink); }
 .connection-fab[data-pressed] { transform: translateY(1px); }
 .connection-fab[data-focus-visible] { outline: 2px solid var(--muted); outline-offset: 4px; }
-.connection-fab { color: var(--ui-danger, #8d402a); background: var(--ui-surface, #fff7ef); border-color: var(--ui-line, #d5af98); }
 .connection-fab[data-hovered] { background: var(--ui-soft, #fcebdc); }
 .connection-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .connection-heading h2 { margin: 0; }

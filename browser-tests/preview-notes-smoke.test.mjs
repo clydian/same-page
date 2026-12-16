@@ -112,7 +112,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
           markPdf?.("initial-canvas-visible");
           // Attachment returns may restore visible chrome. A tap toggles it, and
-          // the viewport's outer thirds turn pages instead of revealing controls.
+          // the viewport's side zones turn pages instead of revealing controls.
           const chromeVisible = await page.locator(".reader-shell").getAttribute("data-chrome-visible");
           const viewport = page.locator(".page-reader__viewport");
           const bounds = await viewport.boundingBox();
@@ -216,6 +216,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
               await page.getByRole("button", { name: entry === "audio" ? "试听.wav" : "试唱.musicxml", exact: true }).click();
               if (entry === "audio") await page.getByRole("button", { name: "边听边看谱", exact: true }).click();
               if (entry === "musicxml") {
+                await expect(page).toHaveURL(`${reader}?experience=1`);
                 await page.getByRole("button", { name: "展开练习控制", exact: true }).click();
                 await expandPracticeTools(page);
                 const view = page.getByRole("button", { name: "显示谱面", exact: true });
@@ -230,6 +231,10 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
             if (entry === "musicxml" || entry === "audio") {
               await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
               await closePractice(page);
+            }
+            if (entry === "musicxml") {
+              await expect(page).toHaveURL(library);
+              await page.locator(".file-row__open").click();
             }
             await checkExperience(`已登录体验 ${entry}`, fixture.accounts[1].id);
           }

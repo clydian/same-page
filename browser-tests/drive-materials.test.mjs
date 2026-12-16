@@ -127,14 +127,24 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await chooseAdd("新建文件夹");
   await page.getByLabel("名称", { exact: true }).fill("周末演出");
   await save();
-  await page.getByRole("link", { name: /^周末演出/ }).click();
+  const createdFolderLink = page.getByRole("link", { name: /^周末演出/ });
+  await createdFolderLink.click();
   await expect(page.getByRole("navigation", { name: "文件夹路径" })).toContainText("周末演出");
+  await expect(page.getByText("这个文件夹还是空的。")).toBeVisible();
   await expect(folderActions).toHaveCount(0);
   const folderUrl = page.url();
+  const folder = new URL(folderUrl).pathname.split("/").at(-1);
+  await page.goBack();
 
-  await chooseAdd("添加乐谱引用");
-  await page.getByLabel("选择乐谱").selectOption(fixture.scoreId);
-  await save();
+  // Prepare the reference for the reader and export checks.
+  const createdReference = await context.request.post(api + "/materials", {
+    headers: { "x-same-page-owner-user-id": owner.id },
+    data: { id: crypto.randomUUID(), parentId: folder, kind: "score", scoreId: fixture.scoreId },
+  });
+  assert.equal(createdReference.status(), 201);
+  await createdFolderLink.click();
+  await expect(page).toHaveURL(folderUrl);
+
   const reference = page.getByRole("link", { name: /^本地链路测试/ });
   await expect(reference).toHaveAttribute("href", `/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await reference.click();
@@ -169,10 +179,34 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await chooseAdd("新建文字");
   await page.getByLabel("名称", { exact: true }).fill("排练通知");
   await page.getByLabel("正文", { exact: true }).fill("请带谱架。");
-  await save();
-  await button("排练通知 文字").click();
-  await expect(dialog()).toContainText("请带谱架。");
-  await button("关闭").click();
+  // A successful write supplies the next edit's OCC revision even when
+  // none of the directory revalidations has returned.
+  const folderRead = url => url.href === api + "/materials?folder=" + folder;
+  const gate = Promise.withResolvers();
+  await page.route(folderRead, async route => {
+    await gate.promise;
+    await route.continue().catch(() => {}); // superseded reads are cancelled
+  });
+  try {
+    const refreshing = page.waitForRequest(request => folderRead(new URL(request.url())));
+    await save();
+    await refreshing;
+    await button("排练通知 文字").click();
+    await expect(dialog()).toContainText("请带谱架。");
+    await button("关闭").click();
+    for (const text of ["请提前集合。", "请带谱架并提前集合。"]) {
+      await button("排练通知 的操作").click();
+      await page.getByRole("menuitem", { name: "编辑", exact: true }).click();
+      await dialog().getByRole("textbox", { name: "正文" }).fill(text);
+      await save();
+      await button("排练通知 文字").click();
+      await expect(dialog()).toContainText(text);
+      await button("关闭").click();
+    }
+  } finally {
+    gate.resolve();
+    await page.unroute(folderRead);
+  }
   await chooseAdd("添加链接");
   await page.getByLabel("名称", { exact: true }).fill("会场地图");
   await page.getByLabel("网址", { exact: true }).fill("https://example.org/venue");
@@ -186,11 +220,11 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await tab("资料").click();
   await expect(page).toHaveURL(folderUrl);
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试", "排练通知", "会场地图", "演出数据.json"]);
-  const folder = new URL(folderUrl).pathname.split("/").at(-1);
   const folderResponse = await viewer.request.get(api + "/materials?folder=" + folder);
   assert.equal(folderResponse.status(), 200);
   const { items: persisted } = await folderResponse.json();
   assert.equal(persisted.find(item => item.kind === "score").scoreId, fixture.scoreId);
+  assert.equal(persisted.find(item => item.name === "排练通知").text, "请带谱架并提前集合。");
   const file = persisted.find(item => item.name === "演出数据.json");
   const downloaded = await viewer.request.get(api + "/materials/file/" + file.id);
   assert.equal(downloaded.headers()["content-type"], "application/octet-stream");
@@ -234,7 +268,26 @@ test("drive materials persist, share references, and merge the ordered folder wi
 
   await folderActions.click();
   await folderAction("合并导出 PDF").click();
+  // Save a new order in a second client while the original selection is open.
+  // Only the missing score bytes should be fetched. The cover was already opened.
+  const initialOrder = persisted.map(item => item.id);
+  const reorder = async previous => {
+    const response = await context.request.put(api + "/materials/order", {
+      headers: { "x-same-page-owner-user-id": owner.id },
+      data: { parentId: folder, previous, order: [...previous].reverse() },
+    });
+    assert.ok(response.ok());
+  };
+  await reorder(initialOrder);
+  const reads = [];
+  const recordRead = request => {
+    if (request.url().startsWith(api) && request.method() === "GET") reads.push(request.url().slice(api.length));
+  };
+  page.on("request", recordRead);
   const original = await getMergedPdf();
+  page.off("request", recordRead);
+  assert.deepEqual(reads, [`/scores/${fixture.scoreId}/versions/${fixture.versionId}/pdf`]);
+  await reorder([...initialOrder].reverse());
   assert.deepEqual(original.getPages().map(page => page.getWidth()), [400, 612, 612]);
   assert.deepEqual(overlayCount(original), [0, 0, 0]);
   await button("打开 PDF").click();
@@ -254,6 +307,15 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await scoreSettings.getByRole("checkbox", { name: personal.name, exact: true }).check();
   const withPersonal = await getMergedPdf();
   assert.deepEqual(overlayCount(withPersonal), [0, 0, 1]);
+  await button("关闭").click();
+
+  await folderActions.click();
+  await folderAction("合并导出 PDF").click();
+  await context.setOffline(true);
+  await button("生成 PDF").click();
+  await expect(dialog().getByRole("alert")).toContainText("本机缺少「本地链路测试」");
+  await expect(dialog().getByRole("link", { name: "下载 PDF" })).toHaveCount(0);
+  await context.setOffline(false);
   await button("关闭").click();
 
   await openFile("演出数据.json");

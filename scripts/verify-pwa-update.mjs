@@ -84,16 +84,16 @@ try {
   // Recover discovery via the actual reconnect subscription, including its
   // shared minimum gap after startup. No explicit update button is required.
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await page.getByText("正在准备更新…，可以继续使用", { exact: true }).waitFor({ timeout: 45000 });
-  assert.equal(await page.getByRole("button", { name: "准备中…", exact: true }).isDisabled(), true);
+  await page.getByRole("button", { name: "取消下载", exact: true }).waitFor({ timeout: 45000 });
+  assert.equal(await page.getByRole("button", { name: "取消下载", exact: true }).isEnabled(), true);
   assert.equal(await page.getByText("检查完成，当前版本继续运行", { exact: true }).count(), 0);
   await page.evaluate(() => {
     window.dispatchEvent(new Event("same-page-check-update"));
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await page.getByText("正在准备更新…，可以继续使用", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "取消下载", exact: true }).waitFor();
   releasePreparation(); preparationGate = undefined;
-  await page.getByText("更新已准备好", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "重新加载并更新", exact: true }).waitFor();
   await waitForPage(page, async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
   // A second window with an unfinished login form vetoes every candidate page.
   await page.waitForTimeout(5000);
@@ -152,7 +152,7 @@ try {
   activeBuild = builds.second;
   // The product's foreground check discovers the new build automatically.
   await running.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await running.getByText("更新已准备好", { exact: true }).waitFor();
+  await running.getByRole("button", { name: "重新加载并更新", exact: true }).waitFor({ timeout: 45000 });
   await running.close();
   const stillRunning = await automatic.newPage();
   await stillRunning.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
@@ -293,7 +293,7 @@ async function verifyAnimationCaching(browser, origin) {
     await status.filter({ hasText: "检查完成，当前版本继续运行" }).waitFor();
     assert.equal(await status.getAttribute("aria-live"), "polite");
     assert.equal(await status.getAttribute("aria-atomic"), "true");
-    const updateSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "更新检查已完成", exact: true }) });
+    const updateSection = page.locator("section").filter({ has: page.getByRole("heading", { name: "应用版本", exact: true }) });
     assert.equal(await updateSection.getByRole("button").count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
       "update details must fit a 320px mobile viewport");

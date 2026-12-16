@@ -3,6 +3,7 @@ import { env } from "cloudflare:workers";
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { userLifecycleSchema } from "../src/shared/lifecycle";
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { cleanupLifecycles, RECOVERY_PERIOD_MS } from "./lifecycle/cleanup";
@@ -37,11 +38,12 @@ async function reauthenticate(user: Awaited<ReturnType<typeof person>>) {
   expect(login.status).toBe(200);
   return cookieFrom(login);
 }
-const state = async (cookie: string) => (await callWorker("/api/user/lifecycle", { headers: { cookie } })).json() as Promise<{
-  deletion: { deletionId: string; expiresAt: number; authMethod: string } | null;
-  memberships: { id: string; revision: number; status: string; isOwner: number; isPreviewEntry: number }[];
-  reauthenticated: boolean;
-}>;
+const state = async (cookie: string) => {
+  const response = await callWorker("/api/user/lifecycle", { headers: { cookie } });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  return userLifecycleSchema.parse(await response.json());
+};
 async function drive(admin: Awaited<ReturnType<typeof person>>, member?: Awaited<ReturnType<typeof person>>) {
   const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: admin.id, ownerDisplayName: "管理员甲", inviteSecret: env.INVITE_SECRET });
   if (member) await env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name) VALUES (?, ?, ?, '成员乙')").bind(crypto.randomUUID(), choirId, member.id).run();
@@ -83,7 +85,13 @@ describe("user and membership lifecycle", () => {
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: member.cookie } })).status).toBe(403);
     const login = await signInWithPassword({ callWorker, email: member.email });
     const deleted = await state(cookieFrom(login));
-    expect(deleted.deletion?.authMethod).toBe("credential");
+    expect(deleted).toMatchObject({
+      userId: member.id,
+      deletion: { authMethod: "credential" },
+      reauthenticated: false,
+      methods: ["credential"],
+      memberships: [{ choirId, status: "removed", isOwner: 0 }],
+    });
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: cookieFrom(login) } })).status).toBe(403);
     expect(await (await callWorker("/api/auth/get-session", { headers: { cookie: cookieFrom(login) } })).json()).toBeNull();
     expect((await post("/api/user/lifecycle/restore", admin.cookie, { confirm: true, deletionId: deleted.deletion!.deletionId })).status).toBe(409);
@@ -91,7 +99,12 @@ describe("user and membership lifecycle", () => {
     expect((await post(`/api/choirs/${choirId}/memberships/${memberRow.id}`, admin.cookie, { action: "restore", expectedRevision: memberRow.revision })).status).toBe(409);
     expect((await post("/api/user/lifecycle/restore", cookieFrom(login), { confirm: true, deletionId: deleted.deletion!.deletionId })).status).toBe(204);
     const restoredLogin = await signInWithPassword({ callWorker, email: member.email });
-    expect((await state(cookieFrom(restoredLogin))).memberships[0]).toMatchObject({ id: memberRow.id, status: "active", isOwner: 0 });
+    expect(await state(cookieFrom(restoredLogin))).toMatchObject({
+      deletion: null,
+      reauthenticated: false,
+      methods: ["credential"],
+      memberships: [{ id: memberRow.id, status: "active", isOwner: 0 }],
+    });
     await env.DB.prepare("DELETE FROM rate_limits").run();
     const again = await reauthenticate({ ...member, cookie: cookieFrom(restoredLogin) });
     expect((await post("/api/user/lifecycle/delete", again, { confirm: true, expectedUserId: member.id })).status).toBe(204);
@@ -121,6 +134,87 @@ describe("user and membership lifecycle", () => {
       await waitOnExecutionContext(context);
     }
     expect((await post(path, admin.cookie, { action: "restore", expectedRevision: 3 })).status).toBe(404);
+  });
+
+  it("cleans one batch of expired memberships and only their own layers and preferences per schedule", async () => {
+    const owner = await person("cleanup-owner@example.test");
+    const firstDrive = await drive(owner);
+    const secondDrive = await drive(owner);
+    const { choirId: previewDrive } = await provisionChoir({
+      binding: env.DB, ownerUserId: owner.id, ownerDisplayName: "管理员甲",
+      inviteSecret: env.INVITE_SECRET, guestAdmissionMode: "open", isPreviewEntry: true,
+    });
+    const now = Date.now();
+    const expiredAt = now - RECOVERY_PERIOD_MS - 60_000;
+    const recentAt = now - RECOVERY_PERIOD_MS + 60_000;
+    const sequence = "WITH RECURSIVE members(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM members WHERE n < 102)";
+    await env.DB.batch([
+      env.DB.prepare(`${sequence} INSERT INTO user (id, name, email)
+        SELECT 'cleanup-user-' || n, '成员', 'cleanup-' || n || '@example.test' FROM members`),
+      env.DB.prepare(`${sequence} INSERT INTO memberships (id, choir_id, user_id, display_name, status, removed_at)
+        SELECT 'expired-' || n, CASE n WHEN 2 THEN ? ELSE ? END, 'cleanup-user-' || n, '已移除成员', 'removed', ? + n
+        FROM members WHERE n <= 101`).bind(secondDrive, firstDrive, expiredAt),
+      env.DB.prepare(`INSERT INTO memberships (id, choir_id, user_id, display_name, status, removed_at) VALUES
+        ('recent', ?, 'cleanup-user-1', '保留成员', 'removed', ?),
+        ('restored', ?, 'cleanup-user-2', '待恢复成员', 'removed', ?),
+        ('preview', ?, 'cleanup-user-1', '体验成员', 'removed', ?),
+        ('pending-user-deletion', ?, 'cleanup-user-102', '待删除用户', 'removed', ?)`)
+        .bind(secondDrive, recentAt, firstDrive, recentAt, previewDrive, expiredAt, firstDrive, expiredAt),
+      env.DB.prepare(`INSERT INTO user_lifecycle (user_id, deletion_id, auth_method, deleted_at, expires_at)
+        VALUES ('cleanup-user-102', 'pending-deletion', 'credential', ?, ?)`).bind(now, now + RECOVERY_PERIOD_MS),
+      ...[firstDrive, secondDrive, previewDrive].map((choirId) => env.DB.prepare(
+        "INSERT INTO scores (id, choir_id, file_name, file_name_key, current_version_id) VALUES (?, ?, 'test.pdf', 'test.pdf', ?)",
+      ).bind(`score-${choirId}`, choirId, `pdf-${choirId}`)),
+      env.DB.prepare(`INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, page_count, state)
+        SELECT current_version_id, choir_id, id, 1, current_version_id, 1, ?, 1, 'ready' FROM scores`).bind("a".repeat(64)),
+    ]);
+
+    const cases = [
+      { id: "expired-1", choirId: firstDrive, userId: "cleanup-user-1" },
+      { id: "expired-2", choirId: secondDrive, userId: "cleanup-user-2" },
+      { id: "expired-101", choirId: firstDrive, userId: "cleanup-user-101" },
+      { id: "recent", choirId: secondDrive, userId: "cleanup-user-1" },
+      { id: "restored", choirId: firstDrive, userId: "cleanup-user-2" },
+      { id: "preview", choirId: previewDrive, userId: "cleanup-user-1" },
+      { id: "pending-user-deletion", choirId: firstDrive, userId: "cleanup-user-102" },
+    ];
+    await env.DB.batch(cases.flatMap(({ id, choirId, userId }) => [
+      env.DB.prepare(`INSERT INTO annotation_layers (id, choir_id, score_id, kind, owner_user_id, name, default_color)
+        VALUES (?, ?, ?, 'personal', ?, '个人层', '#000000')`).bind(id, choirId, `score-${choirId}`, userId),
+      env.DB.prepare(`INSERT INTO user_drive_layer_preferences (user_id, choir_id, slot, subscribed)
+        VALUES (?, ?, 'A', 0)`).bind(userId, choirId),
+      env.DB.prepare(`INSERT INTO user_score_layer_preferences (user_id, choir_id, score_id, slot, subscribed_override)
+        VALUES (?, ?, ?, 'A', 0)`).bind(userId, choirId, `score-${choirId}`),
+    ]));
+    expect((await post(`/api/choirs/${firstDrive}/memberships/restored`, owner.cookie, {
+      action: "restore", expectedRevision: 0,
+    })).status).toBe(204);
+
+    const runCleanup = () => {
+      const context = createExecutionContext();
+      worker.scheduled(createScheduledController(), env, context);
+      return waitOnExecutionContext(context);
+    };
+    const checkRetained = async (retainedIds: string[]) => {
+      for (const { id, choirId, userId } of cases) {
+        const retained = Number(retainedIds.includes(id));
+        expect(await env.DB.prepare(`SELECT
+          EXISTS (SELECT 1 FROM memberships WHERE id = ?1) AS membership,
+          EXISTS (SELECT 1 FROM annotation_layers WHERE id = ?1) AS layer,
+          EXISTS (SELECT 1 FROM user_drive_layer_preferences WHERE user_id = ?2 AND choir_id = ?3) AS drivePreference,
+          EXISTS (SELECT 1 FROM user_score_layer_preferences WHERE user_id = ?2 AND choir_id = ?3) AS scorePreference`)
+          .bind(id, userId, choirId).first(), id).toEqual({
+          membership: retained, layer: retained, drivePreference: retained, scorePreference: retained,
+        });
+      }
+    };
+    const protectedIds = ["recent", "restored", "preview", "pending-user-deletion"];
+    await runCleanup();
+    expect((await env.DB.prepare("SELECT id FROM memberships WHERE id GLOB 'expired-*'").all()).results)
+      .toEqual([{ id: "expired-101" }]);
+    await checkRetained(["expired-101", ...protectedIds]);
+    await runCleanup();
+    await checkRetained(protectedIds);
   });
 
   it("serializes simultaneous member exits so the owner cannot leave", async () => {
@@ -252,6 +346,9 @@ it("delegates only a bounded grant scope, protects trustees and keeps issued gra
   const update = (cookie: string, id: string, expectedRevision: number, operations: object, management: object = empty) => callWorker(`/api/choirs/${choirId}/memberships/${id}/permissions`, {
     method: "PUT", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ expectedRevision, operations, management }),
   });
+  const invalidLayer = await update(owner.cookie, targetId, 0, { operations: [], sharedLayers: ["missing"] });
+  expect(invalidLayer.status).toBe(400);
+  expect(await invalidLayer.json()).toEqual({ error: "invalid_layer" });
   expect((await update(owner.cookie, trusteeId, 0, empty, { operations: ["manageInvites"], sharedLayers: ["S"] })).status).toBe(204);
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: trustee.cookie } })).status).toBe(403);
   expect((await update(trustee.cookie, trusteeId, 1, { operations: ["manageInvites"], sharedLayers: [] })).status).toBe(403);
@@ -277,19 +374,16 @@ it("rejects future revisions before authorizing a permission update", async () =
   expect(response.status).toBe(409);
 });
 
-it("rejects an owner's permission write when ownership changed between authorization reads", async () => {
+it("rejects an owner's permission write when ownership changes before the write", async () => {
   const owner = await person("race-owner@example.test"); const successor = await person("race-successor@example.test");
   const choirId = await drive(owner, successor);
   const own = (await state(owner.cookie)).memberships[0]; const target = (await state(successor.cookie)).memberships[0];
   let transferred = false;
   const DB = new Proxy(env.DB, { get(db, key) {
-    if (key === "prepare") return (sql: string) => {
-      if (sql === "SELECT owner_membership_id FROM choirs WHERE id = ?") return { bind: (...args: unknown[]) => ({ first: async () => {
-        transferred = true;
-        expect((await post(`/api/choirs/${choirId}/ownership`, owner.cookie, { membershipId: target.id, confirm: true })).status).toBe(204);
-        return db.prepare(sql).bind(...args).first();
-      } }) };
-      return db.prepare(sql);
+    if (key === "batch") return async (statements: D1PreparedStatement[]) => {
+      expect((await post(`/api/choirs/${choirId}/ownership`, owner.cookie, { membershipId: target.id, confirm: true })).status).toBe(204);
+      transferred = true;
+      return db.batch(statements);
     };
     const value = Reflect.get(db, key); return typeof value === "function" ? value.bind(db) : value;
   }});
@@ -298,6 +392,9 @@ it("rejects an owner's permission write when ownership changed between authoriza
   await waitOnExecutionContext(execution);
   expect(transferred).toBe(true); expect(response.status).toBe(409);
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: owner.cookie } })).status).toBe(403);
+  const audit = await callWorker(`/api/choirs/${choirId}/permission-changes`, { headers: { cookie: successor.cookie } });
+  const { changes } = await audit.json<{ changes: { after: string }[] }>();
+  expect(changes.map(change => JSON.parse(change.after))).toEqual([{ ownerMembershipId: target.id }]);
 });
 
 it("lets active members read minimal permission facts and management configuration without acquiring write authority", async () => {
@@ -340,4 +437,39 @@ it("lets active members read minimal permission facts and management configurati
   await post(`/api/choirs/${choirId}/memberships/${memberState.id}`, owner.cookie, { action: "remove", expectedRevision: memberState.revision });
   expect(await (await get("management")).json()).toMatchObject({ isMember: false });
   for (const path of ["memberships", "permission-layers"]) expect((await get(path)).status).toBe(403);
+});
+
+it("filters removed members by the current operation grant and preserves the opt-in credit permissions", async () => {
+  const owner = await person("directory-owner@example.test");
+  const manager = await person("directory-manager@example.test");
+  const removed = await person("directory-removed@example.test");
+  const choirId = await drive(owner, manager);
+  const managerId = (await state(manager.cookie)).memberships[0].id;
+  const removedId = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name) VALUES (?, ?, ?, '待移除成员')")
+      .bind(removedId, choirId, removed.id),
+    env.DB.prepare("UPDATE memberships SET permissions = ?, spend_credits = 1 WHERE id = ?")
+      .bind(JSON.stringify({ operations: ["removeMembers"], sharedLayers: [] }), managerId),
+  ]);
+  const path = `/api/choirs/${choirId}/memberships`;
+  expect((await post(`${path}/${removedId}`, owner.cookie, { action: "remove", expectedRevision: 0 })).status).toBe(204);
+  const read = async (cookie: string, query = "") => {
+    const response = await callWorker(path + query, { headers: { cookie } });
+    expect(response.status).toBe(200);
+    return response.json<{ actorId: string; capabilities: { operations: { operations: string[] } };
+      memberships: Array<{ id: string; removedAt?: number; recoverable?: number }> }>();
+  };
+  const legacy = await read(manager.cookie);
+  expect(legacy.actorId).toBe(managerId);
+  expect(legacy.capabilities.operations.operations).toEqual(["removeMembers"]);
+  expect(legacy.memberships.find(row => row.id === removedId)).toMatchObject({ recoverable: 1 });
+  expect((await read(manager.cookie, "?credits=1")).capabilities.operations.operations).toEqual(["removeMembers", "spendCredits"]);
+
+  await env.DB.prepare("UPDATE memberships SET permissions = ? WHERE id = ?")
+    .bind(JSON.stringify({ operations: [], sharedLayers: [] }), managerId).run();
+  const restricted = await read(manager.cookie);
+  expect(restricted.memberships.some(row => row.id === removedId)).toBe(false);
+  expect(restricted.memberships.every(row => !Object.hasOwn(row, "removedAt"))).toBe(true);
+  expect((await read(owner.cookie)).memberships.find(row => row.id === removedId)).toMatchObject({ recoverable: 1 });
 });

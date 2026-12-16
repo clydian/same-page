@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { useReaderDismiss } from "./use-reader-dismiss";
+import { PAGE_TAP_EDGE_FRACTION } from "./reader-tap-zones";
 import { FIT_ZOOM_TOLERANCE } from "./reader-zoom";
 import { useReaderTaps } from "./use-reader-taps";
 import { useReaderZoom, type ReaderZoomGeometry, type ReaderZoomGesture } from "./use-reader-zoom";
@@ -101,8 +102,8 @@ export function useReaderGestures({
       const bounds = containerRef.current?.getBoundingClientRect();
       if (bounds && bounds.width > 0 && onEdgeTap) {
         const x = point.x - bounds.left;
-        if (x < bounds.width / 3) { onEdgeTap("previous"); return; }
-        if (x >= bounds.width * 2 / 3) { onEdgeTap("next"); return; }
+        if (x < bounds.width * PAGE_TAP_EDGE_FRACTION) { onEdgeTap("previous"); return; }
+        if (x >= bounds.width * (1 - PAGE_TAP_EDGE_FRACTION)) { onEdgeTap("next"); return; }
       }
       onTap();
     },

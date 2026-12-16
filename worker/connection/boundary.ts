@@ -27,7 +27,7 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
   if (origin) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Credentials", "true");
-    headers.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, X-Score-Version, X-Attachment-Revision, X-Same-Page-Request-Id, X-Same-Page-Build, X-Same-Page-Entry-Conflict");
+    headers.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, X-Score-Version, X-Attachment-Revision, X-Same-Page-Material-Revision, X-Same-Page-Request-Id, X-Same-Page-Build, X-Same-Page-Entry-Conflict");
   }
   if (request.method === "OPTIONS") {
     const wanted = request.headers.get("Access-Control-Request-Headers")?.toLowerCase().split(",").map(value => value.trim()).filter(Boolean) ?? [];
@@ -50,15 +50,16 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
     const routed = new Request(effective, request);
     const adapted = await entryRequest(routed, audience, routedEnv, ctx);
     const usedBridge = adapted !== routed;
+    const requiresExpectedSession = !isPublicConnectionPath(effective.pathname);
+    if (requiresExpectedSession && (!expectedSession || expectedSession.length > 256)) {
+      return Response.json({ error: "entry_session_required" }, { status: 428, headers });
+    }
     const auth = createAuth(routedEnv, ctx);
-    const bridgeSession = usedBridge ? await auth.api.getSession({ headers: adapted.headers, query: { disableRefresh: true } }) : null;
-    if (!isPublicConnectionPath(effective.pathname)) {
-      if (!expectedSession || expectedSession.length > 256) return Response.json({ error: "entry_session_required" }, { status: 428, headers });
-      const session = await createAuth(routedEnv, ctx).api.getSession({ headers: adapted.headers, query: { disableRefresh: true } });
-      if ((session?.session.id ?? "none") !== expectedSession) {
-        headers.set("X-Same-Page-Entry-Conflict", "1");
-        return Response.json({ error: "entry_identity_conflict" }, { status: 409, headers });
-      }
+    const session = usedBridge || requiresExpectedSession
+      ? await auth.api.getSession({ headers: adapted.headers, query: { disableRefresh: true } }) : null;
+    if (requiresExpectedSession && (session?.session.id ?? "none") !== expectedSession) {
+      headers.set("X-Same-Page-Entry-Conflict", "1");
+      return Response.json({ error: "entry_identity_conflict" }, { status: 409, headers });
     }
     let response = await dispatch(adapted, routedEnv);
     // Better Auth's public JSON includes its raw session token. New entry
@@ -90,8 +91,8 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
         if (native && (!token || token === adaptedToken)) { renewed ||= Boolean(token); continue; }
         result.headers.append("Set-Cookie", cookie);
       }
-      if (renewed && bridgeSession) {
-        const credential = await createEntryCredential(bridgeSession.session.id, audience, getSessionCookie(routed.headers), routedEnv);
+      if (renewed && session) {
+        const credential = await createEntryCredential(session.session.id, audience, getSessionCookie(routed.headers), routedEnv);
         result.headers.append("Set-Cookie", `${ENTRY_COOKIE}=${credential}; Max-Age=${credentialSeconds}; ${cookieAttributes}`);
       }
     }

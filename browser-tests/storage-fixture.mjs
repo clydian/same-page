@@ -5,11 +5,12 @@ import path from "node:path";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { getPlatformProxy } from "wrangler";
 import { createSampleScorePdf } from "../visual-report/fixtures.mjs";
+import { preparePreviewRelease } from "../scripts/preview-release-fixture.mjs";
 import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
 // opens them, so the seed and server never contend for the same SQLite files.
-export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, cwd = process.cwd() } = {}) {
+export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", expired = false, pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
   const { buildId } = JSON.parse(await readFile(path.join(cwd, "dist/client/build.json"), "utf8"));
   const accounts = authenticated ? [0, 1].map(() => ({ id: randomUUID(), email: `${randomUUID()}@example.test`, password: randomBytes(24).toString("hex") })) : [];
   const joinCode = invite ? Array.from(randomBytes(8), value => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[value & 31]).join("") : null;
@@ -18,16 +19,18 @@ export async function startStorageFixture({ authenticated = false, invite = fals
   const fileName = "本地链路测试.pdf";
   const hash = createHash("sha256").update(pdf).digest("hex");
   const server = await startViteServer({
-    script, cwd, timeoutMs: 30_000, seedPreviewRelease: !seedFrontendReleases,
+    script, cwd, timeoutMs: 30_000, seedPreviewRelease: false,
     env: { ...process.env, ...(script === "preview" ? { SAME_PAGE_BUILD_ID: buildId } : {}),
-      ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}) },
+      ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}),
+    },
     prepare: async ({ statePath, configPath, signal }) => {
-      if (connectionOrigins || authOrigin || seedFrontendReleases) {
+      if (connectionOrigins || authOrigin || seedFrontendReleases || transcriptionMusicXml) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
         if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });
         else if (authOrigin) config.vars.CONNECTIONS_ENABLED = "false";
         if (seedFrontendReleases) config.vars.RELEASE_CHANNELS_ENABLED = "true";
+        if (transcriptionMusicXml) config.vars.TRANSCRIPTION_LOCAL_FIXTURE = { pdfSha256: hash, musicXml: transcriptionMusicXml };
         await writeFile(configPath, JSON.stringify(config));
       }
       const platform = await getPlatformProxy({ configPath, persist: { path: path.join(statePath, "v3") } });
@@ -58,6 +61,12 @@ export async function startStorageFixture({ authenticated = false, invite = fals
           DB.prepare("INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'ready')").bind(versionId, choirId, scoreId, objectKey, pdf.length, hash, object.etag, pageCount),
           ...accountStatements,
         ]);
+        if (transcriptionMusicXml) {
+          await DB.batch([
+            DB.prepare("INSERT INTO credit_entries VALUES('personal', ?, 'test', 'grant', 1, 0)").bind(accounts[1].id),
+            DB.prepare("INSERT INTO credit_entries VALUES('drive', ?, 'test', 'grant', 1, 0)").bind(choirId),
+          ]);
+        }
         if (productAdmin) {
           if (accounts.length < 2) throw new Error("Product admin fixture requires authenticated accounts");
           const secondKey = `${adminDriveId}/${adminScoreId}/${adminVersionId}.pdf`;
@@ -81,7 +90,8 @@ export async function startStorageFixture({ authenticated = false, invite = fals
             DB.prepare("INSERT INTO release_channels VALUES(1,?,?,1)").bind(id, id),
           ]);
         }
-        await seedFrontendReleases?.(platform.env, signal, { configPath, statePath });
+        if (seedFrontendReleases) await seedFrontendReleases(platform.env, signal, { configPath, statePath });
+        else if (script === "preview") await preparePreviewRelease({ cwd, bindings: platform.env });
         if (joinCode) {
           const inviteHash = createHmac("sha256", platform.env.INVITE_SECRET).update(`join-code:${joinCode}`).digest("base64url");
           await DB.prepare("UPDATE choirs SET guest_admission_mode = 'invite', is_preview_entry = 0, join_code_hash = ? WHERE id = ?").bind(inviteHash, choirId).run();

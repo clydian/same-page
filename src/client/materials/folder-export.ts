@@ -1,111 +1,129 @@
 import { PDFDocument } from "pdf-lib";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
 import type { MaterialEntry } from "../../shared/drive-materials";
-import { isMaterialPdf } from "../../shared/drive-materials";
-import { scoreListResponseSchema, type ScoreSummary } from "../../shared/scores";
-import { readScoreAnnotationState } from "../annotations/annotation-state";
-import { refreshLayerCapabilities, syncAnnotations } from "../annotations/sync";
-import { assertLocalWorkspaceActive, resolveLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
-import { exportScore } from "../reader/export-score";
-import { prepareExport } from "../reader/prepare-export";
-import { loadMaterials, materialFilePath, readMaterialFile, requestMaterial } from "./materials-api";
+import type { ScoreSummary } from "../../shared/scores";
+import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
+import { captureExportNotes, prepareExportLayers, stillReadable } from "../reader/export-score";
+import { ExportError } from "../reader/export-error";
+import { exportAnnotatedPdf } from "../reader/export-pdf";
+import { loadPdfDocument } from "../reader/pdf-document";
+import { captureScorePdf } from "../reader/prepare-export";
+import { captureFolderExportAccess, captureMaterialPdf } from "./materials-cache";
 
 export type FolderPdf = { entry: MaterialEntry; score?: ScoreSummary; name: string };
 export type FolderLayer = { key: string; name: string; group: "shared" | "personal" };
-export type ScoreLayers = { workspace: LocalWorkspace; layers: AnnotationLayerSummary[] };
+export type ScoreLayers = { workspace: LocalWorkspace; layers: AnnotationLayerSummary[]; ready: ReadonlySet<string> };
 
 export function folderLayer(layer: AnnotationLayerSummary): FolderLayer | undefined {
   if (layer.kind === "shared" && layer.sharedSlot) return { key: `shared:${layer.sharedSlot}`, name: layer.name, group: "shared" };
   if (layer.kind === "personal" && layer.canEdit) return { key: `personal:${layer.name}`, name: layer.name, group: "personal" };
 }
 
-export async function readFolderLayers(choirId: string, userId: string, sources: FolderPdf[], signal: AbortSignal) {
+export class FolderPdfError extends Error {
+  constructor(readonly fileName: string, readonly missing = false) { super("folder_pdf_failed"); }
+}
+
+function scoreWorkspace(userId: string, choirId: string, scoreId: string) {
+  return captureLocalWorkspaceSession(createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, scoreId));
+}
+
+export async function readFolderLayers(choirId: string, userId: string, sources: FolderPdf[], online: boolean, signal: AbortSignal) {
+  const checkAccess = await captureFolderExportAccess(userId, choirId, signal);
   const result = new Map<string, ScoreLayers>();
-  for (const { score } of sources) {
+  for (const { score, name } of sources) {
     signal.throwIfAborted();
     if (!score || result.has(score.id)) continue;
-    const workspace = await resolveLocalWorkspace({ authenticatedUserId: userId, choirId, scoreId: score.id, signal });
-    await syncAnnotations(workspace, { pull: true, push: false, signal });
-    const state = await readScoreAnnotationState(workspace);
-    if (!state.layersReady) throw new Error("folder_export_layers_unavailable");
-    result.set(score.id, { workspace, layers: state.layers.filter(layer => folderLayer(layer)) });
-  }
-  return result;
-}
-
-async function currentScores(choirId: string, signal: AbortSignal) {
-  const response = await requestMaterial(`/api/choirs/${encodeURIComponent(choirId)}/scores`, { signal });
-  const { scores } = scoreListResponseSchema.parse(await response.json());
-  return new Map(scores.map(score => [score.id, score]));
-}
-
-export class FolderPdfError extends Error {
-  constructor(readonly fileName: string) { super("folder_pdf_failed"); }
-}
-
-export async function mergeFolderPdfs({
-  choirId, folderId, sources, selections, userId, signal, onProgress,
-}: {
-  choirId: string; folderId: string; sources: FolderPdf[]; userId: string; signal: AbortSignal;
-  selections: Map<string, { workspace: LocalWorkspace; layerIds: string[] }>;
-  onProgress: (completed: number) => void;
-}) {
-  const merged = await PDFDocument.create();
-  const captured = new Map<string, { workspace: LocalWorkspace; snapshot: string }>();
-  const scoreIds = [...new Set(sources.flatMap(({ entry }) => entry.scoreId ? [entry.scoreId] : []))];
-  const liveScores = scoreIds.length ? await currentScores(choirId, signal) : undefined;
-  for (const [index, { entry, name }] of sources.entries()) {
-    const score = entry.scoreId ? liveScores?.get(entry.scoreId) : undefined;
-    signal.throwIfAborted();
-    const selected = selections.get(entry.id);
     try {
-      let bytes: ArrayBuffer;
-      if (entry.kind === "score" && !score) throw new Error("score_missing");
-      if (score && selected?.layerIds.length) {
-        const preparation = prepareExport(selected.workspace, score.currentVersion.id);
-        signal.addEventListener("abort", preparation.destroy, { once: true });
-        try {
-          const { source } = await preparation.promise;
-          const { blob, snapshot } = await exportScore(selected.workspace, source, score.currentVersion.id, selected.layerIds, userId, signal);
-          const previous = captured.get(score.id);
-          if (previous && previous.snapshot !== snapshot) throw new Error("folder_export_notes_changed");
-          captured.set(score.id, { workspace: selected.workspace, snapshot });
-          bytes = await blob.arrayBuffer();
-        } finally {
-          signal.removeEventListener("abort", preparation.destroy);
-          preparation.destroy();
-        }
-      } else {
-        const path = score ? `/api/choirs/${encodeURIComponent(choirId)}/scores/${encodeURIComponent(score.id)}/versions/${encodeURIComponent(score.currentVersion.id)}/pdf`
-          : materialFilePath(choirId, entry.id);
-        bytes = (await readMaterialFile(path, signal)).buffer;
-      }
-      signal.throwIfAborted();
-      const pdf = await PDFDocument.load(bytes);
-      if (!pdf.getPageCount()) throw new Error("folder_export_empty");
-      for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
+      const workspace = await scoreWorkspace(userId, choirId, score.id);
+      const { layers, ready } = await prepareExportLayers(workspace, score, online ? userId : null, signal);
+      result.set(score.id, { workspace, ready, layers: layers.filter(layer => folderLayer(layer)) });
     } catch {
       signal.throwIfAborted();
       throw new FolderPdfError(name);
     }
-    onProgress(index + 1);
   }
-  const { items } = await loadMaterials(choirId, folderId, signal);
-  if (JSON.stringify(items.filter(isMaterialPdf).map(item => [item.id, item.updatedAt])) !==
-      JSON.stringify(sources.map(({ entry }) => [entry.id, entry.updatedAt]))) throw new Error("folder_export_order_changed");
-  for (const { workspace, snapshot } of captured.values()) {
-    await assertLocalWorkspaceActive(workspace);
-    await refreshLayerCapabilities(workspace, AbortSignal.any([signal, AbortSignal.timeout(30000)]));
-    if (JSON.stringify(await readScoreAnnotationState(workspace)) !== snapshot) throw new Error("folder_export_notes_changed");
+  await checkAccess();
+  return result;
+}
+
+type CapturedNotes = Awaited<ReturnType<typeof captureExportNotes>>;
+
+async function annotate(bytes: ArrayBuffer, versionId: string, notes: CapturedNotes, signal: AbortSignal) {
+  const pdf = loadPdfDocument(bytes, versionId);
+  const destroy = () => { void pdf.destroy().catch(() => undefined); };
+  signal.addEventListener("abort", destroy, { once: true });
+  try {
+    const { document } = await pdf.promise;
+    return await (await exportAnnotatedPdf(document, notes.annotations, notes.layers, signal)).arrayBuffer();
+  } finally {
+    signal.removeEventListener("abort", destroy);
+    destroy();
   }
-  if (liveScores) {
-    const latest = await currentScores(choirId, signal);
-    if (scoreIds.some(id => latest.get(id)?.currentVersion.id !== liveScores.get(id)?.currentVersion.id)) {
-      throw new Error("folder_export_score_changed");
+}
+
+export async function mergeFolderPdfs({
+  choirId, sources, selections, userId, online, signal, onProgress,
+}: {
+  choirId: string; sources: FolderPdf[]; userId: string; online: boolean; signal: AbortSignal;
+  selections: Map<string, ScoreLayers & { layerIds: string[] }>;
+  onProgress: (completed: number) => void;
+}) {
+  const checkAccess = await captureFolderExportAccess(userId, choirId, signal);
+  const captured = new Map<string, CapturedNotes>();
+  const authenticated = online ? userId : null;
+  // Hold the local Blobs, not every decoded PDF. A later directory refresh or
+  // replacement cannot evict a source while another file downloads.
+  const files = [];
+  for (const { entry, score, name } of sources) {
+    signal.throwIfAborted();
+    try {
+      if (entry.kind !== "score") {
+        files.push(await captureMaterialPdf(userId, choirId, entry, online, signal));
+        continue;
+      }
+      if (!score || score.id !== entry.scoreId) throw new FolderPdfError(name);
+      const workspace = await scoreWorkspace(userId, choirId, score.id);
+      files.push(await captureScorePdf(workspace, score, authenticated, signal));
+      const selected = selections.get(entry.id);
+      if (!selected?.layerIds.length) continue;
+      const { layerIds, ready } = selected;
+      const chosen = selected.layers.filter(layer => layerIds.includes(layer.id) && folderLayer(layer));
+      if (selected.workspace.scopeKey !== workspace.scopeKey || selected.workspace.sessionEpoch !== workspace.sessionEpoch ||
+          chosen.length !== layerIds.length) throw new FolderPdfError(name);
+      const notes = await captureExportNotes(workspace, score, layerIds, authenticated, signal, ready);
+      if (!stillReadable(notes.layers, chosen)) throw new FolderPdfError(name);
+      captured.set(entry.id, notes);
+    } catch {
+      signal.throwIfAborted();
+      throw new FolderPdfError(name);
     }
   }
-  signal.throwIfAborted();
+  const merged = await PDFDocument.create();
+  for (const [index, { entry, score, name }] of sources.entries()) {
+    signal.throwIfAborted();
+    try {
+      await checkAccess();
+      let bytes = await files[index]();
+      if (!bytes) throw new FolderPdfError(name, true);
+      const notes = captured.get(entry.id);
+      if (notes && score) bytes = await annotate(bytes, score.currentVersion.id, notes, signal);
+      signal.throwIfAborted();
+      const pdf = await PDFDocument.load(bytes);
+      if (!pdf.getPageCount()) throw new Error("folder_export_empty");
+      for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof FolderPdfError) throw error;
+      throw new FolderPdfError(name, error instanceof ExportError && error.messageId === "exportOfflinePdfMissing");
+    }
+    onProgress(index + 1);
+  }
   const bytes = await merged.save();
-  signal.throwIfAborted();
-  return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+  async function verify(refresh: boolean) {
+    for (const notes of captured.values()) await notes.verify(refresh);
+    await checkAccess();
+    signal.throwIfAborted();
+  }
+  await verify(true);
+  return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), check: async () => verify(false) };
 }

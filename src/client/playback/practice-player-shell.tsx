@@ -3,13 +3,14 @@ import { PlaybackPreparationNotice } from './playback-preparation-notice';
 import { createPortal } from 'react-dom';
 import { FeedbackMessage } from '../components/feedback-message';
 import { readerHref } from "../reader/reader-entry";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, MenuItem, MenuTrigger, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { Pause, Play, RotateCcw, RotateCw, ChevronDown, Check, SlidersHorizontal, X, LoaderCircle, ChevronUp, Maximize, Minimize } from 'lucide-react';
 import { Dialog, Menu } from '../navigation/overlays';
 import { useAppNavigation, useExitLayer } from '../navigation/navigation-context';
-import { playbackStore, playbackViewStore, setPlaybackView, stopPlayback, type PlaybackSource, type PlaybackView } from './playback-store';
+import { playbackStore, playbackViewStore, setPlaybackView, type PlaybackSource, type PlaybackView } from './playback-store';
+import { useClosePlayback } from './use-close-playback';
 import './practice-player.css';
 import { NotationZoom, type NotationZoomProps } from './notation-zoom';
 import type { PracticeFocus } from './use-practice-focus';
@@ -19,7 +20,7 @@ import { usePracticePopoverHeight } from './use-practice-popover-height';
 import { PracticeSpeed } from './practice-speed';
 
 type Props = {
-  source?: PlaybackSource; embedded?: boolean; focus: PracticeFocus; notationZoom?: NotationZoomProps; ready: boolean; playing: boolean; message?: string; failed?: boolean;
+  source?: PlaybackSource; embedded?: boolean; embeddedTitle?: string; focus: PracticeFocus; notationZoom?: NotationZoomProps; ready: boolean; playing: boolean; message?: string; failed?: boolean;
   preparation?: { loaded: number; total: number };
   hint?: ReactNode;
   loopPreviewing?: boolean; position: string; loopStatus?: string; timeline: Timeline; tempo?: { bpm: number; unit: number }; speed?: number; setSpeed?(value: number): void; previousDisabled: boolean; nextDisabled: boolean;
@@ -78,9 +79,19 @@ export function PracticePlayerShell(props: Props) {
     const path = `/choirs/${source.choirId}/scores/${source.score.id}`;
     if (location.pathname !== path) void navigate(readerHref({ choirId: source.choirId, scoreId: source.score.id, experience: source.experience === true || source.ownerKey.startsWith("experience:") }, location.search));
   });
-  const closePlayer = () => {
-    stopPlayback();
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('.reader-shell')?.focus({ preventScroll: true }));
+  const closePlayer = useClosePlayback(source);
+  const closeAfterFocus = useRef(false);
+  useEffect(() => {
+    if (!closeAfterFocus.current || focus.focused) return;
+    // The focus layer must unregister before the library history entry can pop.
+    closeAfterFocus.current = false;
+    closePlayer();
+  }, [focus.focused, closePlayer]);
+  const exitPlayer = () => {
+    if (source?.fromLibrary && focus.focused) {
+      closeAfterFocus.current = true;
+      void focus.exit();
+    } else closePlayer();
   };
 
   const icon = (label: string, children: ReactNode, action: () => void, disabled = false) => <TooltipTrigger>
@@ -91,7 +102,7 @@ export function PracticePlayerShell(props: Props) {
     {!props.embedded && isXml && source && <PracticeSplit active={view === 'compare'} ownerKey={source.ownerKey} />}
     {isXml && <header className="practice-header" aria-label={t("practiceReading")} data-no-native-selection data-floating={!props.embedded || undefined} ref={header}>
       <div id="practice-view-controls" className="practice-header-tools" hidden={toolsCollapsed}>
-      {props.embedded ? <strong>{t("candidatePreview")}</strong> : <MenuTrigger>
+      {props.embedded ? <strong>{props.embeddedTitle ?? t("candidatePreview")}</strong> : <MenuTrigger>
         <Button className="practice-view-trigger" aria-label={t("showScore")} aria-description={t("currentView", { view: viewLabels[view] })} data-short-label={view === 'pdf' ? 'PDF' : view === 'compare' ? t("compare") : t("reflow")}><span className="practice-view-label">{viewLabels[view]}</span><ChevronDown size={14} aria-hidden="true" /></Button>
         <Popover className="practice-view-popover" placement="bottom start" offset={6}>
           <Menu aria-label={t("showScore")} selectionMode="single" selectedKeys={[view]} onAction={key => { if (key === 'pdf' || key === 'xml' || key === 'compare') selectView(key); }}>
@@ -110,7 +121,7 @@ export function PracticePlayerShell(props: Props) {
         : props.message && <div className="practice-notice" role="status"><span>{props.message}</span>{props.failed && <Button onPress={props.retry}>{t("retry")}</Button>}</div>}
       {props.hint}
       <section className="practice-bar" aria-label={isXml ? t("scorePractice") : t("audioPlayback")} data-no-native-selection data-testid="musicxml-player">
-        <div id="practice-expanded-controls" className="practice-expanded-controls" hidden={controlsCollapsed}><PlaybackTimeline timeline={props.timeline} /></div>
+        <div id="practice-expanded-controls" className="practice-expanded-controls" hidden={controlsCollapsed}><PlaybackTimeline timeline={props.timeline} isXml={isXml} /></div>
 
         <div id="practice-bar-meta" className="practice-bar-meta" hidden={controlsCollapsed}>
           <Button ref={positionTrigger} className="practice-position" aria-label={isXml ? t("findMeasure") : t("findTime")} aria-expanded={panel === 'position'} isDisabled={props.timeline.disabled} onPress={() => setPanel(panel === 'position' ? null : 'position')} aria-description={props.timeline.label(props.timeline.value)}>{props.position}</Button>
@@ -130,7 +141,7 @@ export function PracticePlayerShell(props: Props) {
           <Tooltip className="practice-tooltip" placement="top">{props.loopStatus ? t("loopSummary", { range: props.loopStatus }) : t("settings")}</Tooltip>
         </TooltipTrigger>}
         {!props.embedded && <div className="practice-session-actions">
-          <TooltipTrigger><Button className="practice-chrome-toggle practice-close" aria-label={isXml ? t("exitPractice") : t("closeAudio")} onPress={closePlayer}><X size={18} aria-hidden="true" />{!controlsCollapsed && <span aria-hidden="true">{isXml ? t("exit") : t("close")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{isXml ? t("exitPractice") : t("closeAudio")}</Tooltip></TooltipTrigger>
+          <TooltipTrigger><Button className="practice-chrome-toggle practice-close" aria-label={isXml ? t("exitPractice") : t("closeAudio")} isDisabled={source?.fromLibrary && focus.pending} onPress={exitPlayer}><X size={18} aria-hidden="true" />{!controlsCollapsed && <span aria-hidden="true">{isXml ? t("exit") : t("close")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{isXml ? t("exitPractice") : t("closeAudio")}</Tooltip></TooltipTrigger>
           <TooltipTrigger><Button ref={controlsTrigger} className="practice-chrome-toggle practice-controls-toggle" aria-label={controlsCollapsed ? t("practiceControlsExpand") : t("practiceControlsCollapse")} aria-expanded={!controlsCollapsed} aria-controls="practice-expanded-controls practice-bar-meta" onPress={() => { setPanel(null); controlsTrigger.current?.focus({ preventScroll: true }); focus.setControlsCollapsed(!controlsCollapsed); }}>{controlsCollapsed ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}{!controlsCollapsed && <span aria-hidden="true">{t("collapse")}</span>}</Button><Tooltip className="practice-tooltip" placement="top">{controlsCollapsed ? t("practiceControlsExpand") : t("practiceControlsCollapse")}</Tooltip></TooltipTrigger>
         </div>}
         </div>

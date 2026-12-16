@@ -31,6 +31,57 @@ it("prepares only metadata and restores the attachment list after remounting off
   } finally { fetcher.mockRestore(); }
 });
 
+it("publishes validated rows before persistence but keeps the refresh pending until it settles", async () => {
+  const workspace = await resolveLocalWorkspace({ authenticatedUserId: "user", choirId: "drive", scoreId: "score" });
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ attachments: [audio] }));
+  const received = vi.fn();
+  const order: string[] = [];
+  const put = localDatabase.system.put.bind(localDatabase.system);
+  const writes = vi.spyOn(localDatabase.system, "put").mockImplementation((value, key) => {
+    if (String(value.key).startsWith('["attachment-directory",')) order.push("write");
+    return put(value, key);
+  });
+  try {
+    await refreshLibraryAttachmentDirectories("drive", [score], workspace.ownerKey, signal(), rows => {
+      received(rows.get(score.id));
+      order.push("visible");
+    });
+    expect(received).toHaveBeenCalledWith([audio]);
+    expect(order).toEqual(["visible", "write"]);
+    expect(await readAttachmentDirectory(workspace, score)).toEqual([audio]);
+  } finally { writes.mockRestore(); fetcher.mockRestore(); }
+});
+
+it("keeps each score's attachment order and empty lists when a library batch reopens offline", async () => {
+  const second = { ...score, id: "second" };
+  // A summary can still show an attachment count while its directory is empty.
+  const empty = { ...score, id: "empty" };
+  const nextAudio = { ...audio, id: "next-audio" };
+  const secondAudio = { ...audio, id: "second-audio", scoreId: second.id };
+  const otherAudio = { ...audio, id: "other-audio", scoreId: "unrequested" };
+  const scores = [score, second, empty];
+  await activateAuthenticatedLocalOwner("user");
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({
+    attachments: [audio, secondAudio, otherAudio, nextAudio],
+  }));
+  try {
+    const { result, unmount } = renderHook(() => useLibraryAttachments("drive", scores, true, "online", "user:user"));
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(result.current.itemsFor(score.id)).toEqual([audio, nextAudio]);
+    expect(result.current.itemsFor(second.id)).toEqual([secondAudio]);
+    expect(result.current.statusFor(empty.id)).toBe("ready");
+    expect(result.current.items).toEqual([audio, nextAudio, secondAudio]);
+    unmount();
+
+    const offline = renderHook(() => useLibraryAttachments("drive", scores, false, "offline", "user:user"));
+    await waitFor(() => expect(offline.result.current.statusFor(empty.id)).toBe("ready"));
+    expect(offline.result.current.itemsFor(empty.id)).toEqual([]);
+    expect(offline.result.current.itemsFor(score.id)).toEqual([audio, nextAudio]);
+    expect(offline.result.current.itemsFor(second.id)).toEqual([secondAudio]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally { fetcher.mockRestore(); }
+});
+
 it.each(["offline preparation", "library refresh"])("%s preserves metadata on transient failure and replaces it on success", async entry => {
   const workspace = await resolveLocalWorkspace({ authenticatedUserId: "user", choirId: "drive", scoreId: "score" });
   const save = await captureAttachmentDirectoryWrite(workspace);

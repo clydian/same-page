@@ -6,6 +6,7 @@ import { useMessages } from '../../i18n';
 import { useApplicationIdentity } from '../auth/application-identity';
 import { LoadingStatus } from '../components/loading-status';
 import { attachmentWorkspace, readAttachmentDirectory } from '../score-library/attachments/attachment-directory';
+import type { AttachmentChanged } from '../score-library/attachments/use-attachment-mutation';
 import { AttachmentEntry } from '../score-library/attachments/attachment-entry';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { LibraryTaskDialog } from '../score-library/library-task-dialog';
@@ -17,11 +18,11 @@ export type ScorePlaybackPickerProps = {
   availability: 'online' | 'checking' | 'offline' | 'unavailable';
   canUpload: boolean;
   onClose: () => void;
-  onChanged: () => Promise<void>;
-  onPlay?: () => void;
+  onChanged: AttachmentChanged;
+  onPlay?: (selection: PlaybackSource) => void;
 };
 
-export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay }: ScorePlaybackPickerProps) {
+export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay = startPlayback }: ScorePlaybackPickerProps) {
   const t = useMessages('practice');
   const identity = useApplicationIdentity();
   const settled = identity.onlineState === 'authenticated' || identity.onlineState === 'signed-out';
@@ -68,9 +69,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
         const generated = attachment.source === 'generated';
         const name = generated ? t('generatedVersion') : attachment.name;
         return <Button className="reader-practice-source" key={attachment.id} aria-label={name} onPress={() => {
-          startPlayback({ ...source, attachment });
           onClose();
-          onPlay?.();
+          onPlay({ ...source, attachment });
         }}>
           <FileMusic size={20} aria-hidden="true" /><span>{name}<small>{generated ? t('generatedBadge') : t('uploadedByUser')}</small></span><Play size={16} aria-hidden="true" />
         </Button>;

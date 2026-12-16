@@ -20,7 +20,7 @@ export function ResourcePreparation({ install = false }: { install?: boolean }) 
   const percent = progress ? Math.floor(progress.preparedBytes / progress.totalBytes * 100) : null;
   const determinate = progress && !verifying && progress.preparedBytes < progress.totalBytes;
   return <section className="resource-preparation" aria-label={install ? t("resourcePreparation.offline") : t("resourcePreparation.update")}>
-    <p>{title}{determinate && <span className="resource-preparation-percent">{percent}%</span>}</p>
+    <p><span aria-live="polite">{title}</span>{determinate && <span className="resource-preparation-percent">{percent}%</span>}</p>
     <progress aria-label={install ? t("resourcePreparation.offlineProgress") : t("resourcePreparation.updateProgress")} aria-describedby={description}
       max={progress?.totalBytes ?? 1} value={determinate ? progress.preparedBytes : undefined} />
     <p id={description} className="support-muted">{progress ? t("resourcePreparation.prepared", { prepared: mb(progress.preparedBytes), total: mb(progress.totalBytes) }) : t("resourcePreparation.estimating")}</p>

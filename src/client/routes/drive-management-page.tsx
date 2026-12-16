@@ -1,3 +1,4 @@
+import { CreditBalance } from "../transcription/credit-balance";
 import { useAppLocale, useMessages } from "../../i18n";
 import { useSettingsIdentity } from "../auth/application-identity";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
@@ -65,6 +66,7 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
       {!data.isMember && <p className="permission-lock-explanation">{t("driveManagementBrowsingCloudDiskRead")}</p>}
       <div className="management-list">
         {section === "info" && row(t("driveManagementCloudDiskName"), data.name, t("driveManagementModifyCloudDiskName"), "editDriveInfo", () => setDialog("name"))}
+        {section === "info" && data.isMember && <CreditBalance userId={userId} choirId={choirId} />}
         {section === "admission" && (data.guestAdmissionMode === "invite" ? (can("manageInvites") ? <InviteSharing writable={resource.canMutate} choirId={choirId} choirName={data.name} /> : row(t("driveManagementVisitorEntryMethod"), t("driveManagementInvitationCodeRequired"), t("driveManagementViewPermissionDescription"), "manageInvites", () => {})) : <section className="management-row"><h2>{t("driveManagementVisitorEntryMethod")}</h2><p>{t("driveManagementOpenEntry")}</p></section>)}
         {section === "trash" && (can("trashFiles") ? <TrashContents writable={resource.canMutate} userId={userId} canPurge={data.capabilities.isOwner} choirId={choirId} onRestored={() => { invalidateDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId); }} /> : row(t("trash"), t("driveManagementDeletedScoresRemainHere"), t("driveManagementViewPermissionDescription"), "trashFiles", () => {}))}
         {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} isOwner={data.capabilities.isOwner} />}

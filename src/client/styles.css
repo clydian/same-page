@@ -1217,8 +1217,7 @@ h1 {
 .library-heading,
 .library-actions,
 .file-row,
-.file-row__open,
-.trash-list li {
+.file-row__open {
   display: flex;
   align-items: center;
 }
@@ -1293,15 +1292,6 @@ h1 {
   background: var(--ui-surface, #f8fbfa);
 }
 
-.trash-list button {
-  min-height: 2.8rem;
-  border: 1px solid var(--ui-line, #b9c8c4);
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  color: var(--ink);
-  background: var(--surface);
-  cursor: pointer;
-}
 
 .storage-warning,
 .library-message {
@@ -1486,13 +1476,11 @@ h1 {
 .upload-dropzone label:has(input:disabled) { opacity: 0.45; cursor: default; }
 .upload-format-hint { margin-block: 0.75rem; }
 
-.upload-dropzone small,
-.trash-list small {
+.upload-dropzone small {
   color: var(--muted);
 }
 
-.upload-list,
-.trash-list {
+.upload-list {
   display: grid;
   gap: 0.5rem;
   margin: 1rem 0 0;
@@ -1548,25 +1536,6 @@ h1 {
 
 .upload-list li[data-status="error"] strong {
   color: var(--ui-danger, #9b3e26);
-}
-
-.trash-list li {
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid var(--line);
-  padding: 0.75rem 0;
-}
-
-.trash-list li > span {
-  display: grid;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.trash-list strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .restore-conflict {
@@ -1701,22 +1670,11 @@ h1 {
   backdrop-filter: none;
 }
 
-.reader-chrome__back,
+.reader-chrome__leading,
 .reader-chrome__actions-stack {
   pointer-events: auto;
 }
 
-.reader-chrome__back,
-.reader-chrome__actions {
-  border: 1px solid rgb(0 0 0 / 8%);
-  color: var(--ui-ink, #000);
-  background: rgb(var(--ui-surface-rgb, 253 253 250) / 96%);
-  box-shadow: 0 0.65rem 2rem rgb(0 0 0 / 18%);
-  backdrop-filter: blur(18px) saturate(115%);
-}
-
-.reader-chrome__back,
-.reader-chrome button,
 .reader-more-menu button,
 .reader-panel button,
 .annotation-controls button,
@@ -1731,17 +1689,8 @@ h1 {
   cursor: pointer;
 }
 
-.reader-chrome__back {
-  display: inline-flex;
-  align-items: center;
+.reader-chrome__leading {
   justify-self: start;
-  text-decoration: none;
-  border-radius: 999px;
-}
-
-.reader-chrome__back[aria-disabled="true"],
-.reader-chrome button[data-disabled] {
-  cursor: default;
 }
 
 .reader-icon-button {
@@ -1752,18 +1701,13 @@ h1 {
   padding: 0 !important;
 }
 
+.reader-chrome__leading,
 .reader-chrome__actions,
 .segmented-control,
 .reader-more-menu__zoom {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-}
-
-.reader-chrome__actions {
-  justify-self: end;
-  border-radius: 999px;
-  padding: 0.2rem;
 }
 
 .reader-chrome__actions-stack {
@@ -1775,11 +1719,6 @@ h1 {
   justify-self: end;
 }
 
-.reader-chrome__actions button {
-  border-color: transparent;
-  background: transparent;
-}
-
 .reader-page-indicator {
   height: fit-content;
   line-height: 1.4;
@@ -1787,12 +1726,6 @@ h1 {
   z-index: 20;
   right: max(0.75rem, env(safe-area-inset-right));
   top: calc(max(0.75rem, env(safe-area-inset-top)) + 4rem);
-  border-radius: 0.4rem;
-  padding: 0.25rem 0.65rem;
-  color: rgb(0 0 0 / 72%);
-  background: rgb(var(--ui-surface-rgb, 253 253 250) / 72%);
-  backdrop-filter: blur(18px) saturate(115%);
-  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -1801,18 +1734,18 @@ h1 {
   pointer-events: auto;
   position: absolute;
   top: calc(100% + 0.25rem);
-  right: 50%;
+  right: 5rem;
+  width: max-content;
+  max-width: calc(100vw - 6.5rem - var(--safe-left) - var(--safe-right));
   margin: 0;
-  border-radius: 999px;
+  border-radius: 1rem;
   padding: 0.35rem 0.65rem;
   color: var(--ui-on-accent, #fff);
   background: rgb(31 28 30 / 82%);
   font-size: 0.72rem;
-  white-space: nowrap;
-  transform: translateX(50%);
+  overflow-wrap: anywhere;
 }
 
-.reader-chrome button[aria-pressed="true"],
 .reader-more-menu button[aria-pressed="true"],
 .reader-panel button[aria-pressed="true"],
 .annotation-tool-button[aria-pressed="true"] {
@@ -1863,60 +1796,25 @@ h1 {
 }
 
 .annotation-controls {
+  --toolbar-gutter: 0.75rem;
   position: absolute;
   z-index: 20;
-  right: auto;
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: start;
-  flex-wrap: nowrap;
-  gap: 0.65rem;
+  bottom: max(0.75rem, var(--safe-bottom));
+  left: max(var(--toolbar-gutter), var(--safe-left));
+  right: max(var(--toolbar-gutter), var(--safe-right));
+  margin-inline: auto;
   width: max-content;
-  max-width: calc(
-    100% - max(0.75rem, env(safe-area-inset-left)) -
-      max(0.75rem, env(safe-area-inset-right))
-  );
-  overflow-x: auto;
-  border: 1px solid rgb(0 0 0 / 8%);
-  border-radius: 0.9rem;
-  padding: 0.5rem;
-  color: var(--ui-ink, #000);
-  background: var(--ui-surface, #fff);
-  box-shadow: 0 0.75rem 2.25rem rgb(0 0 0 / 18%);
-  backdrop-filter: blur(18px);
+  max-width: calc(100% - max(var(--toolbar-gutter), var(--safe-left)) - max(var(--toolbar-gutter), var(--safe-right)));
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto auto;
+  align-items: center;
+  gap: 10px;
   font-size: 0.86rem;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  transform: translateX(-50%);
-}
-
-.annotation-controls::-webkit-scrollbar {
-  display: none;
 }
 
 .annotation-control-group {
   display: flex;
   align-items: center;
-  min-height: 2.75rem;
-  border-radius: 0.7rem;
-  padding: 0.18rem;
-  background: var(--ui-surface, #f3f3f1);
-}
-
-.annotation-control-group + .annotation-control-group {
-  margin-left: 0.05rem;
-}
-
-.annotation-history-controls {
-  gap: 0.2rem;
-}
-
-.annotation-controls > label {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
 }
 
 .annotation-layer-switcher {
@@ -2484,8 +2382,12 @@ h1 {
   position: relative;
   flex: none;
   overflow: hidden;
-  background: #fff;
+  background: var(--paper-background, #fff);
   box-shadow: 0 0.8rem 2rem rgb(0 0 0 / 35%);
+}
+
+.page-reader__paper .pdf-page-canvas {
+  box-shadow: none;
 }
 
 .annotated-pdf-page {
@@ -2818,17 +2720,6 @@ h1 {
     overflow-y: auto;
   }
 
-  .annotation-controls {
-    justify-content: start;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-  }
-
-  .annotation-controls > * {
-    flex: none;
-  }
-
-
   .reader-alert {
     width: calc(100% - 2rem);
     text-align: center;
@@ -2932,8 +2823,6 @@ h1 {
 .permission-fields input { width: 20px; height: 20px; flex: 0 0 auto; }
 .permission-fields > div + div { margin-top: .75rem; }
 .lifecycle-member { overflow-wrap: anywhere; }
-.lifecycle-member > summary { cursor: pointer; min-height: 44px; padding: .5rem 0; }
-.lifecycle-member > summary h2 { display: inline; margin: 0; font-size: 1.15rem; }
 .permission-fields .text-button { margin-left: .5rem; min-height: 44px; }
 
 .app-footer a { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }

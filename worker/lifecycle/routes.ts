@@ -1,5 +1,5 @@
 import { permissionSetSchema } from "../../src/shared/drive-permissions";
-import { memberCapabilities, readPermissionMember, requireOperation } from "../permissions/access";
+import { withCreditPermission, memberCapabilities, requireOperation } from "../permissions/access";
 import { Hono } from "hono";
 import { z } from "zod";
 import { readContextSession } from "../auth/context-session";
@@ -13,19 +13,33 @@ const FRESH_AUTH_MS = 10 * 60 * 1000;
 const mutationSchema = z.object({ expectedRevision: z.number().int().nonnegative(), action: z.enum(["remove", "restore"]) });
 
 lifecycleRoutes.get("/user/lifecycle", async (context) => {
-  const session = await readContextSession(context);
-  if (!session) return context.json({ error: "unauthorized" }, 401);
-  const deletion = await context.env.DB.prepare("SELECT deletion_id AS deletionId, expires_at AS expiresAt, auth_method AS authMethod FROM user_lifecycle WHERE user_id = ?").bind(session.user.id).first();
-  const challenge = await context.env.DB.prepare(`SELECT created_at FROM lifecycle_reauthentication
-    WHERE user_id = ? AND previous_session_id <> ? AND expires_at > ? AND created_at <= ?`).bind(session.user.id, session.session.id, Date.now(), session.session.createdAt.getTime()).first();
-  const methods = await context.env.DB.prepare("SELECT provider_id AS method FROM account WHERE user_id = ?").bind(session.user.id).all<{ method: string }>();
-  const drives = await context.env.DB.prepare(`SELECT memberships.id, memberships.choir_id AS choirId,
-    choirs.name, choirs.is_preview_entry AS isPreviewEntry, memberships.display_name AS displayName, memberships.status,
-    memberships.lifecycle_revision AS revision, memberships.removed_at AS removedAt,
-    choirs.owner_membership_id = memberships.id AS isOwner
-    FROM memberships JOIN choirs ON choirs.id = memberships.choir_id WHERE choirs.purged_at IS NULL AND memberships.user_id = ?`).bind(session.user.id).all();
+  const identity = await readContextSession(context);
+  if (!identity) return context.json({ error: "unauthorized" }, 401);
+  const { user: { id: userId }, session } = identity;
+  const { DB: db } = context.env;
+  // Deletion and recovery change several of these records in one transaction.
+  const [deletion, challenge, accounts, memberships] = await db.batch([
+    db.prepare(`SELECT deletion_id AS deletionId, expires_at AS expiresAt, auth_method AS authMethod
+      FROM user_lifecycle WHERE user_id = ?`).bind(userId),
+    db.prepare(`SELECT created_at FROM lifecycle_reauthentication
+      WHERE user_id = ? AND previous_session_id <> ? AND expires_at > ? AND created_at <= ?`)
+      .bind(userId, session.id, Date.now(), session.createdAt.getTime()),
+    db.prepare("SELECT provider_id AS method FROM account WHERE user_id = ?").bind(userId),
+    db.prepare(`SELECT memberships.id, memberships.choir_id AS choirId,
+      choirs.name, choirs.is_preview_entry AS isPreviewEntry, memberships.display_name AS displayName, memberships.status,
+      memberships.lifecycle_revision AS revision, memberships.removed_at AS removedAt,
+      choirs.owner_membership_id = memberships.id AS isOwner
+      FROM memberships JOIN choirs ON choirs.id = memberships.choir_id
+      WHERE choirs.purged_at IS NULL AND memberships.user_id = ?`).bind(userId),
+  ]);
   context.header("Cache-Control", "no-store");
-  return context.json({ userId: session.user.id, deletion, reauthenticated: Boolean(challenge), methods: methods.results.map((row) => row.method), memberships: drives.results });
+  return context.json({
+    userId,
+    deletion: deletion.results[0] ?? null,
+    reauthenticated: challenge.results.length > 0,
+    methods: (accounts.results as { method: string }[]).map(row => row.method),
+    memberships: memberships.results,
+  });
 });
 
 lifecycleRoutes.post("/user/lifecycle/reauthenticate", async (context) => {
@@ -82,21 +96,48 @@ lifecycleRoutes.post("/user/lifecycle/restore", async (context) => {
 
 lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
   const choirId = context.req.param("choirId");
-  const actor = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
-  const capabilities = memberCapabilities(actor);
-  const canManageLifecycle = actor.isOwner || capabilities.operations.operations.includes("removeMembers");
-  const result = await context.env.DB.prepare(`SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS management,
+  const principal = await resolveContextPrincipal(context);
+  if (principal?.kind !== "user") throw new AuthorizationError();
+  const credits = context.req.query("credits") === "1";
+  // Evaluate the requester's permissions once in the same snapshot as the directory.
+  const result = await context.env.DB.prepare(`WITH actor AS MATERIALIZED (
+      SELECT id, choir_id, removeMembers AS canManageLifecycle FROM membership_capabilities
+      WHERE choir_id = ? AND user_id = ?
+    )
+    SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS managementScope, m.spend_credits, m.grant_credits,
     m.removed_at AS removedAt, m.lifecycle_revision AS revision, m.removed_for_deletion_id IS NOT NULL AS userDeleted,
-    c.owner_membership_id = m.id AS isOwner,
+    c.owner_membership_id = m.id AS isOwner, m.id = actor.id AS isActor, actor.canManageLifecycle,
     CASE WHEN m.status = 'removed' AND m.removed_at > ? AND m.removed_for_deletion_id IS NULL THEN 1 ELSE 0 END AS recoverable
-    FROM memberships m JOIN choirs c ON c.id = m.choir_id WHERE m.choir_id = ? AND (m.status = 'active' OR ? = 1) ORDER BY m.status, m.display_name`).bind(Date.now() - RECOVERY_PERIOD_MS, choirId, Number(canManageLifecycle)).all<{ id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number; recoverable: number; permissions: string; management: string; isOwner: number }>();
+    FROM actor JOIN memberships m ON m.choir_id = actor.choir_id
+    JOIN choirs c ON c.id = m.choir_id
+    WHERE m.status = 'active' OR actor.canManageLifecycle = 1
+    ORDER BY m.status, m.display_name`)
+    .bind(choirId, principal.userId, Date.now() - RECOVERY_PERIOD_MS)
+    .all<{
+      id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number;
+      recoverable: number; permissions: string; managementScope: string; spend_credits: number; grant_credits: number;
+      isOwner: number; isActor: number; canManageLifecycle: number;
+    }>();
+  const actor = result.results.find(row => row.isActor === 1);
+  if (!actor) throw new AuthorizationError();
+  const capabilities = memberCapabilities({ ...actor, isOwner: actor.isOwner === 1 });
+  const canManageLifecycle = actor.canManageLifecycle === 1;
   const members = result.results.map(row => ({
     id: row.id, displayName: row.displayName, status: row.status, revision: row.revision, isOwner: row.isOwner,
-    operations: permissionSetSchema.parse(JSON.parse(row.permissions)), management: permissionSetSchema.parse(JSON.parse(row.management)),
+    operations: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.permissions)), credits && row.spend_credits),
+    management: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.managementScope)), credits && row.grant_credits),
     ...(canManageLifecycle ? { removedAt: row.removedAt, userDeleted: row.userDeleted, recoverable: row.recoverable } : {}),
   }));
 
-  return context.json({ memberships: members, capabilities, actorId: actor.id });
+  return context.json({
+    memberships: members,
+    capabilities: credits ? {
+      ...capabilities,
+      management: withCreditPermission(capabilities.management, capabilities.isOwner || actor.grant_credits),
+      operations: withCreditPermission(capabilities.operations, capabilities.isOwner || actor.spend_credits),
+    } : capabilities,
+    actorId: actor.id,
+  });
 });
 
 lifecycleRoutes.post("/choirs/:choirId/memberships/:membershipId", async (context) => {
@@ -119,7 +160,7 @@ lifecycleRoutes.post("/choirs/:choirId/memberships/:membershipId", async (contex
       AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = memberships.user_id)
       AND (? = 1 OR EXISTS (SELECT 1 FROM memberships AS actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM membership_capabilities WHERE id = actor.id AND removeMembers = 1))))
       AND NOT EXISTS (SELECT 1 FROM choirs WHERE owner_membership_id = memberships.id)
-      AND (? = 1 OR EXISTS (SELECT 1 FROM choirs WHERE id = memberships.choir_id AND owner_membership_id = ?) OR NOT (json_array_length(management_scope, '$.operations') > 0 OR json_extract(management_scope, '$.sharedLayers') = 'all' OR json_array_length(management_scope, '$.sharedLayers') > 0))
+      AND (? = 1 OR EXISTS (SELECT 1 FROM choirs WHERE id = memberships.choir_id AND owner_membership_id = ?) OR NOT (grant_credits OR json_array_length(management_scope, '$.operations') > 0 OR json_extract(management_scope, '$.sharedLayers') = 'all' OR json_array_length(management_scope, '$.sharedLayers') > 0))
       AND ${action === "restore" ? "status = 'removed' AND removed_at > ?" : "status = 'active'"}`)
     .bind(...(action === "remove" ? [now] : []), action, membershipId, choirId, expectedRevision,
       selfLeaving ? 1 : 0, actor?.id ?? "", selfLeaving ? 1 : 0, actor?.id ?? "", ...(action === "restore" ? [now - RECOVERY_PERIOD_MS] : [])).run();

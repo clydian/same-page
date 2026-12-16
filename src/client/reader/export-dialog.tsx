@@ -11,15 +11,15 @@ import "./export-dialog.css";
 type Props = ExportTarget & { onClose(): void };
 
 export function ExportDialog(props: Props) {
-  const { workspace, versionId, fileName, authenticatedUserId } = props;
-  const key = JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, workspace.syncLockToken, versionId, fileName, authenticatedUserId]);
+  const { workspace, score, authenticatedUserId } = props;
+  const key = JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, workspace.syncLockToken, score.currentVersion.id, score.fileName, authenticatedUserId]);
   return <ExportDialogContent key={key} {...props} />;
 }
 
 function ExportDialogContent(props: Props) {
   const t = useMessages("reader");
   const current = useExportSession(props);
-  const { fileName, onClose } = props;
+  const { score: { fileName }, onClose } = props;
   if (!current) return <LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={onClose} />;
   const { session, snapshot: { prepared, layers, selected, includeNotes, file, message, readError, sharing, shareFailed } } = current;
   const canShare = file ? canSharePdf(file) : false;

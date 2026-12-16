@@ -183,14 +183,10 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
               await expect.poll(() => hasStoredOriginal(page, attachmentId), { timeout: 20000 }).toBe(true);
             }
           };
-          const endPractice = async () => {
+          const returnToLibrary = async () => {
             await closePractice(page);
-            if (!await page.getByRole('button', { name: '练习谱', exact: true }).isVisible()) {
-              // The reader owns the tap gesture; its double-buffered PDF canvases
-              // can change while a background render completes after practice.
-              await page.locator('.reader-shell .page-reader__viewport').click();
-            }
-            await expect(page.getByRole('button', { name: '练习谱', exact: true })).toBeVisible();
+            await expect(page).toHaveURL(library);
+            await expect(page.getByTestId('musicxml-player')).toHaveCount(0);
           };
           if (scenario === 'audio-only') {
             await page.goto(library);
@@ -232,21 +228,21 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             }
             if (scenario === 'prepared-reopen' || scenario === 'local-storage-timeout') {
               let reopenTier = 'prepared';
-              await endPractice();
-              await page.getByRole('button', { name: '练习谱', exact: true }).click();
+              await returnToLibrary();
+              await expandDirectory(page, 2);
               if (initial.retryRequired) {
                 // The abandoned opening cannot retain a prepared-cache identity.
                 // A later local open establishes its own authorized preparation.
                 const local = await open('local');
                 reopenTier = local.retryRequired ? 'local' : 'prepared';
-                await endPractice();
-                await page.getByRole('button', { name: '练习谱', exact: true }).click();
+                await returnToLibrary();
+                await expandDirectory(page, 2);
               }
               await open(reopenTier);
             } else if (scenario === 'local-directory-boundary') {
-              await endPractice();
+              await returnToLibrary();
               // A new document has no in-memory preparation, but retains the raw record.
-              await page.goto(library);
+              await page.reload();
               holdDirectory = true;
               let directoryReady = false;
               const expanding = expandDirectory(page, 2).then(() => { directoryReady = true; });
