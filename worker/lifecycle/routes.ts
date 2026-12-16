@@ -1,6 +1,5 @@
-import type { MemberCapabilities } from "../../src/shared/member-permissions";
 import { permissionSetSchema } from "../../src/shared/drive-permissions";
-import { withCreditPermission, memberCapabilities, readPermissionMember, requireOperation } from "../permissions/access";
+import { withCreditPermission, memberCapabilities, requireOperation } from "../permissions/access";
 import { Hono } from "hono";
 import { z } from "zod";
 import { readContextSession } from "../auth/context-session";
@@ -97,28 +96,44 @@ lifecycleRoutes.post("/user/lifecycle/restore", async (context) => {
 
 lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
   const choirId = context.req.param("choirId");
-  const actor = await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
-  const capabilities: MemberCapabilities = memberCapabilities(actor);
+  const principal = await resolveContextPrincipal(context);
+  if (principal?.kind !== "user") throw new AuthorizationError();
   const credits = context.req.query("credits") === "1";
-  const canManageLifecycle = actor.isOwner || capabilities.operations.operations.includes("removeMembers");
-  const result = await context.env.DB.prepare(`SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS management, m.spend_credits, m.grant_credits,
+  // Read the requester and the visible directory from the same snapshot.
+  const result = await context.env.DB.prepare(`SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS managementScope, m.spend_credits, m.grant_credits,
     m.removed_at AS removedAt, m.lifecycle_revision AS revision, m.removed_for_deletion_id IS NOT NULL AS userDeleted,
-    c.owner_membership_id = m.id AS isOwner,
+    c.owner_membership_id = m.id AS isOwner, m.id = actor.id AS isActor, actor.removeMembers AS canManageLifecycle,
     CASE WHEN m.status = 'removed' AND m.removed_at > ? AND m.removed_for_deletion_id IS NULL THEN 1 ELSE 0 END AS recoverable
-    FROM memberships m JOIN choirs c ON c.id = m.choir_id WHERE m.choir_id = ? AND (m.status = 'active' OR ? = 1) ORDER BY m.status, m.display_name`).bind(Date.now() - RECOVERY_PERIOD_MS, choirId, Number(canManageLifecycle)).all<{ id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number; recoverable: number; permissions: string; management: string; spend_credits: number; grant_credits: number; isOwner: number }>();
+    FROM membership_capabilities actor JOIN memberships m ON m.choir_id = actor.choir_id
+    JOIN choirs c ON c.id = m.choir_id
+    WHERE actor.choir_id = ? AND actor.user_id = ? AND (m.status = 'active' OR actor.removeMembers = 1)
+    ORDER BY m.status, m.display_name`)
+    .bind(Date.now() - RECOVERY_PERIOD_MS, choirId, principal.userId)
+    .all<{
+      id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number;
+      recoverable: number; permissions: string; managementScope: string; spend_credits: number; grant_credits: number;
+      isOwner: number; isActor: number; canManageLifecycle: number;
+    }>();
+  const actor = result.results.find(row => row.isActor === 1);
+  if (!actor) throw new AuthorizationError();
+  const capabilities = memberCapabilities({ ...actor, isOwner: actor.isOwner === 1 });
+  const canManageLifecycle = actor.canManageLifecycle === 1;
   const members = result.results.map(row => ({
     id: row.id, displayName: row.displayName, status: row.status, revision: row.revision, isOwner: row.isOwner,
     operations: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.permissions)), credits && row.spend_credits),
-    management: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.management)), credits && row.grant_credits),
+    management: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.managementScope)), credits && row.grant_credits),
     ...(canManageLifecycle ? { removedAt: row.removedAt, userDeleted: row.userDeleted, recoverable: row.recoverable } : {}),
   }));
 
-  if (credits) {
-    const self = result.results.find(member => member.id === actor.id);
-    capabilities.management = withCreditPermission(capabilities.management, actor.isOwner || Boolean(self?.grant_credits));
-    capabilities.operations = withCreditPermission(capabilities.operations, actor.isOwner || Boolean(self?.spend_credits));
-  }
-  return context.json({ memberships: members, capabilities, actorId: actor.id });
+  return context.json({
+    memberships: members,
+    capabilities: credits ? {
+      ...capabilities,
+      management: withCreditPermission(capabilities.management, capabilities.isOwner || actor.grant_credits),
+      operations: withCreditPermission(capabilities.operations, capabilities.isOwner || actor.spend_credits),
+    } : capabilities,
+    actorId: actor.id,
+  });
 });
 
 lifecycleRoutes.post("/choirs/:choirId/memberships/:membershipId", async (context) => {

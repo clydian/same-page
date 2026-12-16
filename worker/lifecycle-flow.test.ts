@@ -438,3 +438,38 @@ it("lets active members read minimal permission facts and management configurati
   expect(await (await get("management")).json()).toMatchObject({ isMember: false });
   for (const path of ["memberships", "permission-layers"]) expect((await get(path)).status).toBe(403);
 });
+
+it("filters removed members by the current operation grant and preserves the opt-in credit permissions", async () => {
+  const owner = await person("directory-owner@example.test");
+  const manager = await person("directory-manager@example.test");
+  const removed = await person("directory-removed@example.test");
+  const choirId = await drive(owner, manager);
+  const managerId = (await state(manager.cookie)).memberships[0].id;
+  const removedId = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name) VALUES (?, ?, ?, '待移除成员')")
+      .bind(removedId, choirId, removed.id),
+    env.DB.prepare("UPDATE memberships SET permissions = ?, spend_credits = 1 WHERE id = ?")
+      .bind(JSON.stringify({ operations: ["removeMembers"], sharedLayers: [] }), managerId),
+  ]);
+  const path = `/api/choirs/${choirId}/memberships`;
+  expect((await post(`${path}/${removedId}`, owner.cookie, { action: "remove", expectedRevision: 0 })).status).toBe(204);
+  const read = async (cookie: string, query = "") => {
+    const response = await callWorker(path + query, { headers: { cookie } });
+    expect(response.status).toBe(200);
+    return response.json<{ actorId: string; capabilities: { operations: { operations: string[] } };
+      memberships: Array<{ id: string; removedAt?: number; recoverable?: number }> }>();
+  };
+  const legacy = await read(manager.cookie);
+  expect(legacy.actorId).toBe(managerId);
+  expect(legacy.capabilities.operations.operations).toEqual(["removeMembers"]);
+  expect(legacy.memberships.find(row => row.id === removedId)).toMatchObject({ recoverable: 1 });
+  expect((await read(manager.cookie, "?credits=1")).capabilities.operations.operations).toEqual(["removeMembers", "spendCredits"]);
+
+  await env.DB.prepare("UPDATE memberships SET permissions = ? WHERE id = ?")
+    .bind(JSON.stringify({ operations: [], sharedLayers: [] }), managerId).run();
+  const restricted = await read(manager.cookie);
+  expect(restricted.memberships.some(row => row.id === removedId)).toBe(false);
+  expect(restricted.memberships.every(row => !Object.hasOwn(row, "removedAt"))).toBe(true);
+  expect((await read(owner.cookie)).memberships.find(row => row.id === removedId)).toMatchObject({ recoverable: 1 });
+});
