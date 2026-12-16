@@ -38,12 +38,22 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
     await ready(page);
     mark('library-truncated');
     network.traffic.length = 0;
+    await page.addInitScript(() => {
+      window.connectionWarningShown = false;
+      new MutationObserver(records => {
+        if (records.some(record => [...record.addedNodes].some(node => node instanceof Element &&
+          (node.matches('.connection-fab') || node.querySelector('.connection-fab'))))) window.connectionWarningShown = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     network.readFault = (entry, path) => entry === 'direct' && path.endsWith('/bootstrap') && 'truncate';
     const direct = page.waitForResponse(response => new URL(response.url()).origin === origins.direct && new URL(response.url()).pathname.endsWith('/bootstrap'));
     await page.reload();
     assert.equal((await direct).status(), 200);
     await expect.poll(() => used('backup', '/bootstrap')).toBe(true);
     await expect(score).toBeVisible();
+    await expect.poll(() => page.evaluate(async () =>
+      (await import('/src/client/connection/connection.ts')).connections.getSnapshot().active)).toBe('backup');
+    assert.equal(await page.evaluate(() => window.connectionWarningShown), false, 'no warning even transiently during failover');
     network.readFault = null;
 
     mark('pdf-gateway');
@@ -132,13 +142,15 @@ test('chromium: identity and practice share entry recovery through to the saved 
   await page.goto(drive);
   const nav = page.getByRole('navigation', { name: '主导航' });
   await nav.getByRole('link', { name: '我的', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () =>
+    (await import('/src/client/connection/connection.ts')).connections.getSnapshot().identity.backup), { timeout: 15_000 }).toBe('ready');
   truncate('/user/lifecycle');
   await page.getByRole('link', { name: '云盘内身份', exact: true }).click();
   await expect(page.getByText('本地测试成员', { exact: true })).toBeVisible({ timeout: 15_000 });
   assert.deepEqual(entries('/user/lifecycle'), ['direct', 'backup']);
   await page.getByRole('button', { name: '返回', exact: true }).click();
-  await nav.getByRole('link', { name: '文件', exact: true }).click();
-  await page.getByRole('button', { name: /连接线路，连接异常/ }).click();
+  await expect(page.locator('.connection-fab')).toHaveCount(0);
+  await page.getByRole('button', { name: '连接线路', exact: true }).click();
   await expect(page.getByText('当前线路：备用')).toBeVisible();
 
   truncate('/sight-singing/questions');

@@ -15,6 +15,7 @@ export interface ConnectionSnapshot {
   active: ConnectionRoute;
   checking: boolean;
   preparing: boolean;
+  routesExhausted: boolean;
   health: Record<ConnectionRoute, RouteHealth>;
   identity: Record<ConnectionRoute, EntryReadiness>;
 }
@@ -50,9 +51,10 @@ export class EntryIdentityConflictError extends Error {
 // and idempotency; only reads and the explicitly stateless guest admission
 // endpoint can fail over. Submitted business writes are never replayed.
 export class ConnectionController {
-  private snapshot: ConnectionSnapshot = { samples: { direct: [], backup: [], backup2: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false,
+  private snapshot: ConnectionSnapshot = { samples: { direct: [], backup: [], backup2: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false, routesExhausted: false,
     health: { direct: emptyHealth(), backup: emptyHealth(), backup2: emptyHealth() }, identity: { direct: "unknown", backup: "unknown", backup2: "unknown" } };
   private routeRevision = 0;
+  private recoveryRevision = 0;
   private attemptToken: object | null = null;
   private sampling: Promise<void> | null = null;
   private samplingSignal: AbortSignal | null = null;
@@ -126,7 +128,7 @@ export class ConnectionController {
     this.preparationAbort = new AbortController();
     this.preparation = null;
     this.recovery = null;
-    this.update({ mode, active, attempting: null, preparing: false });
+    this.update({ mode, active, attempting: null, preparing: false, routesExhausted: false });
   }
   private scheduleModeExpiry(delay: number) {
     this.modeTimer = setTimeout(() => {
@@ -250,6 +252,17 @@ export class ConnectionController {
   reportIdentityConflict(route: ConnectionRoute) {
     this.update({ identity: { ...this.snapshot.identity, [route]: "conflict" } });
   }
+  // Only count failures from one completed round. A skipped route, old sample
+  // or failed write cannot establish that every route is down.
+  private exhausted(failed: Set<ConnectionRoute>) {
+    const { mode } = this.snapshot;
+    return mode === "auto" ? this.routes.every(route => failed.has(route)) : failed.has(mode);
+  }
+  private recordConnectivity(routesExhausted: boolean) {
+    // A concurrent success supersedes an older round still waiting on a timeout.
+    if (!routesExhausted) this.recoveryRevision++;
+    if (routesExhausted !== this.snapshot.routesExhausted) this.update({ routesExhausted });
+  }
   private reachable(route: ConnectionRoute, elapsed: number) {
     this.failures[route] = 0;
     this.cooldown[route] = 0;
@@ -258,7 +271,7 @@ export class ConnectionController {
   invalidateIdentity(sessionId: string | null = null) {
     this.generation++;
     this.attemptToken = null;
-    this.update({ attempting: null });
+    this.update({ attempting: null, routesExhausted: false });
     this.sessionId = sessionId;
     this.preparationAbort.abort();
     this.preparationAbort = new AbortController();
@@ -385,13 +398,16 @@ export class ConnectionController {
     }
     this.update({ checking: true });
     const generation = this.generation;
+    const revision = this.recoveryRevision;
+    const failed = new Set<ConnectionRoute>();
     this.probeGeneration = generation;
     this.probe = this.probeRoutes(async route => {
       const start = this.now();
       let healthConfirmed = false;
       try {
         const response = await this.raw(route, "/api/health", { signal: AbortSignal.timeout(3000) });
-        const body: unknown = response.ok ? await response.json() : null;
+        if (!response.ok) throw new EntryStatusError(response.status);
+        const body: unknown = await response.json();
         if (!body || typeof body !== "object" || !("status" in body) || body.status !== "ok") throw new Error("unhealthy");
         if (generation !== this.generation) return;
         this.reachable(route, this.now() - start);
@@ -399,11 +415,13 @@ export class ConnectionController {
         if (generation === this.generation) await this.authorize(route, AbortSignal.timeout(2000), true);
       } catch (error) {
         if (generation !== this.generation || error instanceof EntryIdentityConflictError) return;
+        if (routeFailure(error)) failed.add(route);
         if (healthConfirmed) this.update({ identity: { ...this.snapshot.identity, [route]: "unprepared" } });
         else this.reportFailure(route);
       }
     }).then(async () => {
       if (generation !== this.generation) return;
+      if (revision === this.recoveryRevision) this.recordConnectivity(this.exhausted(failed));
       if (this.snapshot.mode === "auto") {
         const { health, identity } = this.snapshot;
         const usable = (route: ConnectionRoute) => health[route].state === "reachable" && identity[route] === "ready";
@@ -470,6 +488,7 @@ export class ConnectionController {
     const admission = method === "POST" && url.pathname === "/api/guest/session";
     const bounded = read || admission;
     const business = isBusinessPath(url.pathname);
+    const businessEvidence = business && !isPublicConnectionPath(url.pathname);
     const routedRead = read && business;
     const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : null);
     callerSignal?.throwIfAborted();
@@ -495,6 +514,8 @@ export class ConnectionController {
       ? this.routes.find(route => this.options.origins[route] === this.options.pageOrigin) ?? "direct"
       : this.preferredRoute();
     const choices = writeRoute ? [writeRoute] : this.readRoutes(route, bounded);
+    const revision = this.recoveryRevision;
+    const failed = new Set<ConnectionRoute>();
     const budget = new AbortController();
     const budgetTimer = bounded ? setTimeout(() => budget.abort(new DOMException("Connection deadline", "TimeoutError")), guestEntryBudgetMs) : undefined;
     // File consumers may report progress, and lifecycle recovery can adopt the
@@ -567,12 +588,14 @@ export class ConnectionController {
         // A failed business write can inform the route used to check its
         // receipt. Only reads may switch entries and repeat the request.
         if (business && gatewayFailure(response.status)) {
+          failed.add(chosen);
           this.reportFailure(chosen);
           return response;
         }
         // Any HTTP response is proof of a route, including permission errors.
         // Other shared-backend errors do not justify replaying an operation.
         this.reachable(chosen, this.now() - start);
+        if (generation === this.generation && businessEvidence) this.recordConnectivity(false);
         if (response.headers.get("X-Same-Page-Entry-Conflict") === "1") this.reportIdentityConflict(chosen);
         if (sessionRead && response.ok) {
           const body: unknown = await response.clone().json();
@@ -584,6 +607,7 @@ export class ConnectionController {
             const credential = await this.status(chosen, signal ?? AbortSignal.timeout(2000));
             if (generation !== this.generation) throw abortError();
             if (credential === this.sessionId) {
+              this.recordConnectivity(false);
               this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
               if (this.snapshot.mode === "auto" && this.snapshot.active === activeAtStart) this.update({ active: chosen });
               return response;
@@ -598,7 +622,10 @@ export class ConnectionController {
             return Response.json({ error: "entry_session_unprepared" }, { status: 503 });
           }
           if (!id && this.sessionId && missingSessions === this.routes.length) { this.invalidateIdentity(); this.options.changedIdentity?.(null); }
-          if (id === this.sessionId && id) this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
+          if (id === this.sessionId && id) {
+            this.recordConnectivity(false);
+            this.update({ identity: { ...this.snapshot.identity, [chosen]: "ready" } });
+          }
           // Checking the page's own cookie does not undo guest admission
           // through another route on the previous document.
           if (!id && index === 0 && this.snapshot.active === this.options.initialRoute) return response;
@@ -656,6 +683,7 @@ export class ConnectionController {
         if (callerSignal?.aborted || raceSignal?.aborted || generation !== this.generation || error instanceof EntryIdentityConflictError || error instanceof DOMException && error.name === "AbortError" && !signal?.aborted) throw error;
         const ownTimeout = attempt.signal.aborted || budget.signal.aborted;
         if (!ownTimeout && !routeFailure(error)) throw error;
+        failed.add(chosen);
         this.reportFailure(chosen);
         // Some browsers reject fetch with AbortError even when our deadline supplies a reason.
         throw ownTimeout && signal ? signal.reason : error;
@@ -695,6 +723,10 @@ export class ConnectionController {
         }
       }
       throw new Error("connection_unavailable");
-    } finally { clearTimeout(budgetTimer); }
+    } finally {
+      clearTimeout(budgetTimer);
+      if (read && (businessEvidence || sessionRead) && !callerSignal?.aborted && generation === this.generation &&
+        revision === this.recoveryRevision && this.exhausted(failed)) this.recordConnectivity(true);
+    }
   }
 }

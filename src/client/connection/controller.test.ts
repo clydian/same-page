@@ -471,13 +471,47 @@ it('distinguishes a fallback attempt from a confirmed route and clears attempts 
   const controller = make(send);
   const request = controller.fetch('/api/choirs');
   await vi.waitFor(() => expect(controller.getSnapshot().attempting).toBe('backup'));
-  expect(controller.getSnapshot().active).toBe('direct');
+  expect(controller.getSnapshot()).toMatchObject({ active: 'direct', routesExhausted: false });
   await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
   finish(Response.json({ ok: true })); await request;
-  expect(controller.getSnapshot()).toMatchObject({ active: 'backup', attempting: null });
+  expect(controller.getSnapshot()).toMatchObject({ active: 'backup', attempting: null, routesExhausted: false });
   send.mockRejectedValue(new TypeError('offline'));
   await expect(controller.fetch('/api/choirs')).rejects.toThrow();
-  expect(controller.getSnapshot()).toMatchObject({ attempting: null, health: { backup: { state: 'unreachable' } } });
+  // Direct was skipped during cooldown. Its earlier failure is not a second vote.
+  expect(controller.getSnapshot()).toMatchObject({ attempting: null, routesExhausted: false, health: { backup: { state: 'unreachable' } } });
+});
+
+it('separates a confirmed outage from samples, identity conflicts and recovery on a third entry', async () => {
+  const send = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'));
+  const controller = make(send, { origins: { ...origins, backup2: 'https://other.test' }, sessionId: 'me' });
+  await controller.sample(new AbortController().signal);
+  expect(controller.getSnapshot().routesExhausted).toBe(false);
+  await expect(controller.fetch('/api/choirs')).rejects.toThrow();
+  expect(controller.getSnapshot().routesExhausted).toBe(true);
+  let session = 'other';
+  send.mockImplementation(async input => {
+    const path = requestPath(input).pathname;
+    if (!path.includes('/backup2/')) throw new TypeError('offline');
+    return Response.json(path.endsWith('/health') ? { status: 'ok' } : { sessionId: session });
+  });
+  await controller.sample(new AbortController().signal);
+  expect(controller.getSnapshot().routesExhausted).toBe(true);
+  await controller.check();
+  expect(controller.getSnapshot()).toMatchObject({ routesExhausted: false, identity: { backup2: 'conflict' } });
+  session = 'me';
+  await controller.check();
+  expect(controller.getSnapshot()).toMatchObject({ routesExhausted: false, active: 'backup2', identity: { backup2: 'ready' } });
+});
+
+it('ignores a late failed check after a business response has already confirmed connectivity', async () => {
+  let reject!: (error: Error) => void;
+  const held = new Promise<Response>((_, fail) => { reject = fail; });
+  const controller = make(async input => requestPath(input).pathname.endsWith('/health') ? held : Response.json({ ok: true }));
+  const check = controller.check();
+  await controller.fetch('/api/choirs');
+  reject(new TypeError('late failure'));
+  await check;
+  expect(controller.getSnapshot().routesExhausted).toBe(false);
 });
 
 it('does not let superseded check failures overwrite a new identity', async () => {
