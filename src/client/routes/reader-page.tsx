@@ -9,6 +9,7 @@ import { ReaderGuide } from "../reader/reader-guide";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
 import { MAX_READER_ZOOM } from "../reader/reader-zoom";
+import { useCompactLayout } from "../platform/use-compact-layout";
 import { useReaderFullscreen } from "../reader/use-reader-fullscreen";
 import { clearGuestNotes, GUEST_NOTE_LAYER_ID } from "../annotations/guest-notes";
 import { useReadingPreferenceProjection } from "../reader/reading-preference-intents";
@@ -111,6 +112,7 @@ function ReaderPageContent() {
   const tEntry = useMessages("entry");
   const { locale } = useAppLocale();
   const fullscreen = useReaderFullscreen();
+  const compact = useCompactLayout();
   const location = useLocation();
   const navigate = useNavigate();
   const experience = new URLSearchParams(location.search).get("experience") === "1";
@@ -464,12 +466,28 @@ function ReaderPageContent() {
               <span aria-hidden="true">·</span>{layout === "page" ? t("twoFingerPageSwipe") : t("twoFingerScroll")}
             </span>
           </p>}
-          {!editing && <div className="reader-chrome__leading"><Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
-            <ArrowLeft aria-hidden="true" size={21} />
-          </Button>
-          <TooltipTrigger><Button aria-label={t("sharePdf")} className="reader-icon-button reader-chrome__export" onPress={() => setExportOpen(true)}><Share aria-hidden="true" size={21} /></Button><Tooltip className="offline-score-tooltip">{t("sharePdf")}</Tooltip></TooltipTrigger></div>}
+          {!editing && <div className="reader-chrome__leading">
+            <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
+              <ArrowLeft aria-hidden="true" size={21} />
+            </Button>
+            {!compact && <TooltipTrigger>
+              <Button aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
+                <Share aria-hidden="true" size={21} />
+              </Button>
+              <Tooltip className="offline-score-tooltip">{t("sharePdf")}</Tooltip>
+            </TooltipTrigger>}
+          </div>}
           <div className="reader-chrome__actions-stack">
             <div className="reader-chrome__actions">
+              {!editing && <Button
+                ref={layersTrigger}
+                aria-label={t("noteLayers")}
+                aria-expanded={readerPanel === "layers"}
+                className="reader-icon-button"
+                onPress={() => { if (editing) navigation.afterEditing(() => openReaderPanel("layers")); else openReaderPanel("layers"); }}
+              >
+                <Layers aria-hidden="true" size={21} />
+              </Button>}
               <Button
                 aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
                 aria-label={editing ? t("finishEditing") : t("edit")}
@@ -485,16 +503,7 @@ function ReaderPageContent() {
               >
                 {editing ? t("done") : <Pencil aria-hidden="true" size={21} />}
               </Button>
-              {!editing && <><Button
-                ref={layersTrigger}
-                aria-label={t("noteLayers")}
-                aria-expanded={readerPanel === "layers"}
-                className="reader-icon-button"
-                onPress={() => { if (editing) navigation.afterEditing(() => openReaderPanel("layers")); else openReaderPanel("layers"); }}
-              >
-                <Layers aria-hidden="true" size={21} />
-              </Button>
-              <Button
+              {!editing && <Button
                 ref={moreTrigger}
                 aria-label={t("more")}
                 aria-expanded={moreOpen}
@@ -502,7 +511,7 @@ function ReaderPageContent() {
                 onPress={() => setMoreOpen((open) => !open)}
               >
                 <Ellipsis aria-hidden="true" size={21} />
-              </Button></>}
+              </Button>}
             </div>
             {editAvailability !== "ready" && !(editAvailability === "preparing" && readerPanel !== null) ? (
               <p
@@ -527,6 +536,9 @@ function ReaderPageContent() {
             <Dialog className="reader-more-menu" aria-label={t("moreReaderOptions")} data-no-native-selection>
               <header className="reader-menu-heading"><strong>{t("readerOptions")}</strong><Button className="icon-button" aria-label={t("closeReaderOptions")} onPress={() => setMoreOpen(false)}><X size={20} aria-hidden="true" /></Button></header>
               <IdentityNotice identity={identity} />
+              {compact && <Button onPress={() => { setMoreOpen(false); setExportOpen(true); }}>
+                <Share aria-hidden="true" size={18} />{t("sharePdf")}
+              </Button>}
               {guestExperience && <section aria-label={t("previewNotes")}><h2>{t("previewNotes")}</h2><p>{t("previewNotesRetention")}</p>
                 <Button onPress={() => { if (workspace) void clearGuestNotes(workspace).then(() => reportOutcome("local-saved")).catch(() => reportOutcome("failed")); }}>{t("clearPreviewNotes")}</Button>
               </section>}

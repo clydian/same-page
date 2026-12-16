@@ -180,16 +180,36 @@ export function ReaderEditingControls({
           </MenuTrigger>
         </div>
       </div>
-      {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
-      <Button
-        className="annotation-tool-button annotation-settings-trigger"
-        aria-label={t("annotationSettings")}
-        aria-haspopup="dialog"
-        aria-expanded={showingSettings}
-        aria-controls={showingSettings ? panelId : undefined}
-        isDisabled={controlsDisabled}
-        onPress={event => togglePanel("settings", event.target)}
-      ><Settings size={20} aria-hidden="true" /></Button>
+      <div className="annotation-control-group">
+        {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
+        <Button
+          className="annotation-tool-button annotation-settings-trigger"
+          aria-label={t("annotationSettings")}
+          aria-haspopup="dialog"
+          aria-expanded={showingSettings}
+          aria-controls={showingSettings ? panelId : undefined}
+          isDisabled={controlsDisabled}
+          onPress={event => togglePanel("settings", event.target)}
+        ><Settings size={20} aria-hidden="true" /></Button>
+        <div className="annotation-control-group annotation-history-controls" aria-label={t("history")}>
+          <Button
+            isDisabled={isDisabled || !selectedLayer?.canEdit || !canUndo}
+            aria-label={t("undo")}
+            className="annotation-tool-button"
+            onPress={() => activeLayerId ? void editor.undo(activeLayerId) : undefined}
+          >
+            <Undo2 aria-hidden="true" size={20} />
+          </Button>
+          <Button
+            isDisabled={isDisabled || !selectedLayer?.canEdit || !canRedo}
+            aria-label={t("redo")}
+            className="annotation-tool-button"
+            onPress={() => activeLayerId ? void editor.redo(activeLayerId) : undefined}
+          >
+            <Redo2 aria-hidden="true" size={20} />
+          </Button>
+        </div>
+      </div>
       <Popover
         className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
         ref={panelPopover}
@@ -213,24 +233,6 @@ export function ReaderEditingControls({
           </>}
         </Dialog>
       </Popover>
-      <div className="annotation-control-group annotation-history-controls" aria-label={t("history")}>
-        <Button
-          isDisabled={isDisabled || !selectedLayer?.canEdit || !canUndo}
-          aria-label={t("undo")}
-          className="annotation-tool-button"
-          onPress={() => activeLayerId ? void editor.undo(activeLayerId) : undefined}
-        >
-          <Undo2 aria-hidden="true" size={20} />
-        </Button>
-        <Button
-          isDisabled={isDisabled || !selectedLayer?.canEdit || !canRedo}
-          aria-label={t("redo")}
-          className="annotation-tool-button"
-          onPress={() => activeLayerId ? void editor.redo(activeLayerId) : undefined}
-        >
-          <Redo2 aria-hidden="true" size={20} />
-        </Button>
-      </div>
     </section>
   );
 }

@@ -14,5 +14,3 @@
 .export-layer span:last-child { overflow-wrap: anywhere; }
 .export-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
 .export-dialog input { accent-color: var(--brand); }
-.reader-chrome__leading { display: flex; gap: 8px; pointer-events: auto; justify-self: start; }
-.reader-chrome__export { background: rgb(var(--ui-surface-rgb, 253 253 250) / 96%); border-radius: .65rem; }

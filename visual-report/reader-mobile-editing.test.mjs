@@ -32,13 +32,20 @@ test(`${engineName}: reader controls remain reachable without overlap across vie
   context.after(() => browser.close());
   const page = await openMemberReader(browser, { width: 320, height: 800 });
   await showReaderChrome(page);
+  const share = page.getByRole("button", { name: "分享 PDF", exact: true });
+  await expect(share).toHaveCount(0);
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  await share.click();
+  const dialog = page.getByRole("dialog", { name: "分享 PDF", exact: true });
+  await dialog.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(dialog).toBeHidden();
   // Resize one real reader; do not replay the same edit/navigation flow at every width.
   for (const width of engineName === "chromium" ? [320, 360, 390] : [320, 768, 834, 1194]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForFunction(() => {
-      const controls = [...document.querySelectorAll(".reader-chrome__actions button, .reader-chrome__back")];
+      const controls = [...document.querySelectorAll(".reader-chrome button")];
       const boxes = controls.map(element => element.getBoundingClientRect());
-      return boxes.length >= 4 && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
+      return boxes.length === (innerWidth <= 680 ? 4 : 5) && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
         && boxes.every((box, i) => boxes.slice(i + 1).every(other => box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top));
     });
   }
