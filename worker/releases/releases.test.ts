@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vitest";
 import worker from "../index";
 import type { Env } from "../env";
-import { releaseContract } from "../../src/shared/release-channels";
+import { releaseContract, type ReleaseManifest } from "../../src/shared/release-channels";
 import { extendedVerification, readAdminReleaseCatalog } from "./catalog";
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);
 const digest = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), b => b.toString(16).padStart(2, "0")).join("");
@@ -191,6 +191,19 @@ it("reads only the sealed build version and tolerates legacy or invalid metadata
   expect(await readVersions(A, B)).toEqual({ [A]: "v26.10.22.1200", [B]: "v26.10.22.1530" });
   expect(await readVersions(A, C)).toEqual({ [A]: "v26.10.22.1200", [C]: null });
   expect(await readVersions(mismatched, invalid)).toEqual({ [mismatched]: null, [invalid]: null });
+
+  const sealKey = `releases/${A}/sealed.json`;
+  const originalSeal = await (await env.FRONTEND_RELEASES!.get(sealKey))!.text();
+  const wrongLength: ReleaseManifest = JSON.parse(originalSeal);
+  wrongLength.files["build.json"].bytes += 1;
+  const writeSeal = async (seal: string) => {
+    await env.FRONTEND_RELEASES!.put(sealKey, seal);
+    await env.DB.prepare("UPDATE frontend_releases SET manifest_digest = ? WHERE build_id = ?").bind(await digest(seal), A).run();
+  };
+  await writeSeal(JSON.stringify(wrongLength));
+  expect(await readVersions(A, B)).toEqual({ [A]: null, [B]: "v26.10.22.1530" });
+  await writeSeal(originalSeal);
+
   await env.FRONTEND_RELEASES!.put(`releases/${A}/build.json`, JSON.stringify({ buildId: A, version: "v26.10.22.1201" }));
   await env.FRONTEND_RELEASES!.put(`releases/${B}/sealed.json`, "{}");
   expect(await readVersions(A, B)).toEqual({ [A]: null, [B]: null });
@@ -232,8 +245,13 @@ it("uses product admin authority and retries exactly one audited promotion",asyn
       call('/api/admin/releases/promote', { method: 'POST', headers, body: JSON.stringify(input) }, { FRONTEND_RELEASES: frontEndReleases });
     expect((await promote()).status).toBe(503); // A ready artifact alone is not a compatibility proof.
     const report=JSON.stringify({version:1,passed:true,stable:A,candidate:B,stableProbe:'0'.repeat(64),candidateProbe:'0'.repeat(64),engines:['chromium','webkit']});
-    await env.FRONTEND_RELEASES!.put(`compatibility/${B}/${A}.json`,report);
+    const reportKey = `compatibility/${B}/${A}.json`;
     await env.DB.prepare('INSERT INTO release_compatibility VALUES(?,?,?,?,?)').bind(B,A,'0'.repeat(64),'0'.repeat(64),await digest(report)).run();
+    // Even a semantically identical report must match the recorded bytes.
+    await env.FRONTEND_RELEASES!.put(reportKey, `${report}\n`);
+    expect(await (await call('/api/admin/releases', { headers })).json()).toMatchObject({ storageCompatible: false });
+    expect((await promote()).status).toBe(503);
+    await env.FRONTEND_RELEASES!.put(reportKey, report);
     const sealedReads: string[] = [];
     const bucket = env.FRONTEND_RELEASES!;
     const FRONTEND_RELEASES = new Proxy(bucket, {
