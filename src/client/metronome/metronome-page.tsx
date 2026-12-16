@@ -1,13 +1,12 @@
 import { Play, Square } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { TaskHeader } from '../components/task-header';
 import { useExitLayer } from '../navigation/navigation-context';
-import { RhythmAudioRun } from '../rhythm-practice/audio-run';
 import { MeterControls } from './meter-controls';
-import { playMetronome } from './metronome-audio';
-import { commonMeters, maxBpm, metronomePattern, minBpm, type Meter, type Pulse, type Subdivision } from './pattern';
+import { commonMeters, maxBpm, metronomePattern, minBpm, type Meter, type Subdivision } from './pattern';
+import { useMetronomeAudio } from './use-metronome-audio';
 import { TapTempoPanel } from './tap-tempo-panel';
 import './metronome.css';
 
@@ -28,28 +27,11 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
   const [entry, setEntry] = useState<string | null>(null);
   const [meter, setMeter] = useState<Meter>(commonMeters[2]);
   const [subdivision, setSubdivision] = useState<Subdivision>('off');
-  const [running, setRunning] = useState(false);
   const [tapping, setTapping] = useState(false);
   const tapControl = useRef<HTMLButtonElement>(null);
   const restoreTapFocus = useRef(false);
-  const [pulse, setPulse] = useState<Pulse | null>(null);
-  const [audioError, setAudioError] = useState(false);
   const pattern = useMemo(() => metronomePattern(meter, subdivision), [meter, subdivision]);
-  const latest = useRef({ bpm, pulses: pattern.pulses });
-  const audio = useRef<RhythmAudioRun | null>(null);
-  const configure = useRef<ReturnType<typeof playMetronome> | null>(null);
-
-  const dispose = useCallback(() => {
-    audio.current?.close();
-    audio.current = null;
-    configure.current = null;
-  }, []);
-
-  const stop = useCallback(() => {
-    dispose();
-    setRunning(false);
-    setPulse(null);
-  }, [dispose]);
+  const { running, pulse, audioError, toggle, stop } = useMetronomeAudio(bpm, pattern.pulses);
 
   function leaveTapTempo() {
     setTapping(false);
@@ -69,40 +51,6 @@ export function Metronome({ renderHeader }: { renderHeader: (title: string, onBa
       tapControl.current?.focus();
     }
   }, [tapping]);
-
-  useEffect(() => {
-    const hide = () => { if (document.visibilityState === 'hidden') stop(); };
-    document.addEventListener('visibilitychange', hide);
-    window.addEventListener('pagehide', stop);
-    return () => {
-      document.removeEventListener('visibilitychange', hide);
-      window.removeEventListener('pagehide', stop);
-      dispose();
-    };
-  }, [dispose, stop]);
-
-  useEffect(() => {
-    latest.current = { bpm, pulses: pattern.pulses };
-    configure.current?.(latest.current);
-  }, [bpm, pattern]);
-
-  async function toggle() {
-    if (audio.current) { stop(); return; }
-    setAudioError(false);
-    const interrupted = () => { stop(); setAudioError(true); };
-    let run: RhythmAudioRun | undefined;
-    try {
-      run = new RhythmAudioRun(interrupted);
-      audio.current = run;
-      setRunning(true);
-      const current = run;
-      await current.prepare(async () => undefined, () => {
-        configure.current = playMetronome(current, latest.current, setPulse);
-      });
-    } catch {
-      if (!run || audio.current === run) interrupted();
-    }
-  }
 
   function commitBpm() {
     if (entry !== null && /^\d+$/.test(entry.trim())) setBpm(boundBpm(Number(entry)));

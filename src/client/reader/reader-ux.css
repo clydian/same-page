@@ -81,8 +81,12 @@
 .reader-layer-panel .layer-card__identity strong { flex-wrap: wrap; }
 
 
+.reader-shell {
+  --reader-entry-bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--reader-preview-height, calc(2.1rem + 2px)) + 12px);
+}
+
 /* The score stays visible between groups. Only their own bounds sample the paper. */
-.reader-shell :is(.reader-chrome__leading, .reader-chrome__actions, .reader-playback-entry,
+.reader-shell :is(.reader-chrome__leading, .reader-chrome__actions, .reader-playback-entry, .reader-tool-rail,
   .reader-edit-layer-trigger, .annotation-controls > .annotation-control-group),
 .reader-shell:not([data-practicing]) .reader-page-indicator {
   color: var(--reader-ink);
