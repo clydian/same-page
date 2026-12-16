@@ -23,7 +23,6 @@ export function ReleaseChannelPicker() {
         <span>{t("releaseChannelPicker.beta")}</span><small>{t("releaseChannelPicker.earlyAccess")}</small>
       </button>
     </div>
-    <p className="release-channel-note">{t("releaseChannelPicker.switchHelp")}</p>
     {(state.target?.channel === "beta" || state.runningChannel === "beta") && <p className="release-channel-caution">{t("releaseChannelPicker.betaCaution")}</p>}
     {state.error && <div className="release-channel-error"><p role="alert">{state.error}</p>
       <button type="button" className="support-text-button" disabled={state.busy} onClick={() => void refreshReleaseChannel().catch(() => undefined)}>{t("releaseChannelPicker.retry")}</button>

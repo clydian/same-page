@@ -89,7 +89,7 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   const materials = page.getByRole('navigation', { name: '云盘栏目' }).getByRole('link', { name: '资料', exact: true });
   const scoreReference = page.getByRole('list', { name: '资料' }).getByRole('link', { name: /^本地链路测试/ });
   const fab = page.locator('.connection-fab');
-  const banner = page.locator('main > .identity-notice').filter({ hasText: '暂时无法连接' });
+  const banner = page.locator('main > .identity-notice').filter({ hasText: /正在连接|暂时无法连接/ });
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async credentials => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(credentials),
@@ -111,6 +111,7 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
     await expect(tab(name)).toHaveAttribute('aria-current', 'page');
     await expect(fab).toHaveCount(0);
   }
+  const home = await tab('首页').boundingBox();
   await context.setOffline(true);
   await page.evaluate(async () => {
     const { authClient } = await import('/src/client/auth/auth-client.ts');
@@ -127,6 +128,22 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await context.setOffline(false);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+
+  // The floating button must leave all four tab targets in place.
+  const box = await fab.boundingBox();
+  assert.deepEqual(await tab('首页').boundingBox(), home);
+  assert.ok(box && home && box.x === 20 && box.y + box.height === home.y - 28);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const logout = await page.getByRole('button', { name: '退出登录', exact: true }).boundingBox();
+  assert.ok(logout && logout.y + logout.height <= box.y);
+  assert.deepEqual(await fab.boundingBox(), box);
+  for (const path of ['/user', '/about']) {
+    await page.locator(`.workspace-settings a[href="${path}"]`).click();
+    await expect(page).toHaveURL(origins.direct + path);
+    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+    await page.goBack();
+    await expect(tab('我的')).toHaveAttribute('aria-current', 'page');
+  }
 
   // Follow the app links while the same document still knows both routes are down.
   await tab('文件').click();
@@ -145,6 +162,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   for (const [entry, path, content] of [
     [link('节拍器'), 'tools/metronome', page.getByRole('textbox', { name: 'BPM', exact: true })],
     [link('视唱练习'), 'sight-singing', page.locator('main.challenge-page')],
+    [link('节奏练习'), 'rhythm', page.locator('main.challenge-page')],
+    [link('钢琴'), 'tools/piano', page.locator('main.piano-main')],
+    [link('音高仪'), 'tools/pitch-monitor', page.locator('main.pitch-monitor-page')],
   ]) {
     await expect(fab).toHaveAttribute('aria-label', /连接异常/);
     await entry.click();

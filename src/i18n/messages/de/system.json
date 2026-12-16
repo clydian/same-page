@@ -25,6 +25,8 @@
     "inverted": "umgekehrte Farbe"
   },
   "reloadPrompt": {
+    "cancelDownload": "Download abbrechen",
+    "retryDownload": "Erneut herunterladen",
     "beta": "Beta-Version",
     "stable": "Stabile Version",
     "previousVersion": "der vorherigen Version",
@@ -306,6 +308,7 @@
     "verified": "Die lokalen Ressourcen sind vollständig und die Seite wird neu geladen..."
   },
   "updateController": {
+    "cancelled": "Download abgebrochen. Die aktuelle Version bleibt aktiv.",
     "prepared": "Update ist fertig",
     "otherWindows": "Bitte schließen Sie den Vorgang in anderen Partiturfenstern ab und kehren Sie zur Dateibibliothek zurück oder schließen Sie diese Fenster und versuchen Sie es erneut",
     "unsupported": "Der aktuelle Browser unterstützt keine In-App-Updates. Bitte schließen Sie die Seite und öffnen Sie sie erneut",

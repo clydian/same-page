@@ -418,6 +418,23 @@ async function fullPlayerRelease(id, onProgress) {
   });
   return {runtime:new ShellRuntime(scope,entries,id,undefined,send,onProgress),entries,files,send};
 }
+it('rejects a late successful read after cancellation without committing the candidate', async () => {
+  const old = await release('old'); await presented(old);
+  const progress = [];
+  const next = await fullPlayerRelease('next', value => progress.push(value.stage));
+  const download = new AbortController();
+  const read = next.send.getMockImplementation();
+  next.send.mockImplementationOnce(async (...args) => {
+    const response = await read(...args);
+    download.abort();
+    return response; // A transport that cannot retract its completed response.
+  });
+  await expect(next.runtime.install(download.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(progress).not.toContain('ready');
+  expect((await old.records()).some(record => record.buildId === 'next' && record.complete)).toBe(false);
+  expect(await complete(old)).toBe(true);
+});
+
 it('migrates verified legacy player bytes into the required shell across release prefixes',async()=>{
   const old=await release('previous'); await presented(old);
   const previous=await fullPlayerRelease('previous');

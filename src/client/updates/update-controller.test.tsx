@@ -57,10 +57,12 @@ describe("update lifecycle feedback", () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('value','8000000');
     expect(screen.getByText('50%')).toBeInTheDocument();
     expect(screen.getByText('本机复用 6.0 MB · 已接收下载资源 3.0 MB')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '取消下载' })).toBeNull(); // Older installer.
     send(first,{...progress,sequence:0});
     expect(screen.getByText('50%')).toBeInTheDocument();
     act(()=>vi.advanceTimersByTime(300_001));
-    send(first,{...progress,sequence:2,stage:'verifying',preparedBytes:16_000_000});
+    send(first,{...progress,sequence:2,cancellable:true,stage:'verifying',preparedBytes:16_000_000});
+    expect(screen.queryByRole('button', { name: '取消下载' })).toBeNull();
     expect(screen.getByText('更新准备较慢，仍在后台进行，可以继续使用')).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).not.toHaveAttribute('value');
     expect(screen.getByText('正在校验并保存资源…')).toBeInTheDocument();
@@ -434,7 +436,7 @@ describe("update lifecycle feedback", () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     controller = new UpdateController(undefined, false, retry, requested);
     start();
-    expect(screen.getByText("当前离线，联网后可重试；当前版本仍可使用")).toBeInTheDocument();
+    expect(screen.getByText("联网后可检查更新")).toBeInTheDocument();
     Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
     act(() => { void controller.check(); });
     expect(retry).toHaveBeenCalledOnce();

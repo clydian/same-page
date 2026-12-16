@@ -25,6 +25,8 @@
     "inverted": "couleur inversée"
   },
   "reloadPrompt": {
+    "cancelDownload": "Annuler le téléchargement",
+    "retryDownload": "Télécharger à nouveau",
     "beta": "Version bêta",
     "stable": "Version stable",
     "previousVersion": "la version précédente",
@@ -306,6 +308,7 @@
     "verified": "Les ressources locales sont complètes et la page est en cours de rechargement..."
   },
   "updateController": {
+    "cancelled": "Téléchargement annulé. La version actuelle reste active.",
     "prepared": "La mise à jour est prête",
     "otherWindows": "Veuillez terminer l'opération dans d'autres fenêtres de partition et revenir à la bibliothèque de fichiers, ou fermer ces fenêtres et réessayer",
     "unsupported": "Le navigateur actuel ne prend pas en charge les mises à jour intégrées à l'application, veuillez fermer la page et la rouvrir",

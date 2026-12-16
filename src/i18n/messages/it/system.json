@@ -25,6 +25,8 @@
     "inverted": "colore inverso"
   },
   "reloadPrompt": {
+    "cancelDownload": "Annulla download",
+    "retryDownload": "Scarica di nuovo",
     "beta": "Versione beta",
     "stable": "Versione stabile",
     "previousVersion": "la versione precedente",
@@ -306,6 +308,7 @@
     "verified": "Le risorse locali sono complete e la pagina è in fase di ricaricamento..."
   },
   "updateController": {
+    "cancelled": "Download annullato. La versione attuale resta in uso.",
     "prepared": "L'aggiornamento è pronto",
     "otherWindows": "Completa l'operazione in altre finestre della partitura e torna alla libreria dei file, oppure chiudi quelle finestre e riprova",
     "unsupported": "Il browser corrente non supporta gli aggiornamenti in-app, chiudi la pagina e riaprila",

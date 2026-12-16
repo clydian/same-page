@@ -41,7 +41,7 @@ export async function refreshReleaseChannel() {
   try {
     return await (navigator.locks ? navigator.locks.request(releaseSelectionLock, reconcileSelection) : reconcileSelection());
   } catch (error) {
-    update({ error: navigator.onLine === false ? systemText("releaseChannel.offline") : systemText("releaseChannel.readFailed") });
+    update({ error: navigator.onLine === false ? "" : systemText("releaseChannel.readFailed") });
     throw error;
   }
 }

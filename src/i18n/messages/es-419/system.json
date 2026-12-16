@@ -25,6 +25,8 @@
     "inverted": "color inverso"
   },
   "reloadPrompt": {
+    "cancelDownload": "Cancelar descarga",
+    "retryDownload": "Volver a descargar",
     "beta": "Versión beta",
     "stable": "Versión estable",
     "previousVersion": "la versión anterior",
@@ -306,6 +308,7 @@
     "verified": "Los recursos locales están completos y la página se está recargando..."
   },
   "updateController": {
+    "cancelled": "Descarga cancelada. Se sigue usando la versión actual.",
     "prepared": "La actualización está lista",
     "otherWindows": "Complete la operación en otras ventanas de partitura y regrese a la biblioteca de archivos, o cierre esas ventanas e intente nuevamente",
     "unsupported": "El navegador actual no admite actualizaciones dentro de la aplicación; cierre la página y vuelva a abrirla",

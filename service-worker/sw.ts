@@ -11,11 +11,16 @@ const scope = self as unknown as ServiceWorkerGlobalScope & { __WB_MANIFEST: Man
 const manifest = (self as unknown as { __WB_MANIFEST: ManifestEntry[] }).__WB_MANIFEST;
 declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 const permission = new ReleasePermission(scope.location.origin, __SAME_PAGE_BUILD_ID__, typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__);
+const download = new AbortController();
+function installationProgress(progress: ShellRuntime['installProgress']) {
+  return progress?.stage === 'downloading' && scope.registration.active && !download.signal.aborted
+    ? { ...progress, cancellable: true } : progress;
+}
 let progressNotifications = Promise.resolve();
 const runtime = new ShellRuntime(scope, manifest, __SAME_PAGE_BUILD_ID__, permission, undefined, progress => {
   progressNotifications = progressNotifications.then(async () => {
     const clients = await scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const client of clients) try { client.postMessage({ type: 'SAME_PAGE_INSTALL_PROGRESS', progress }); } catch { /* Closing window. */ }
+    for (const client of clients) try { client.postMessage({ type: 'SAME_PAGE_INSTALL_PROGRESS', progress: installationProgress(progress) }); } catch { /* Closing window. */ }
   }).catch(() => undefined);
 });
 
@@ -28,12 +33,15 @@ async function finishNotification(notification: Promise<unknown>) {
   } finally { clearTimeout(timer); }
 }
 
-scope.addEventListener('install', event => event.waitUntil(runtime.install().catch(async error => {
+scope.addEventListener('install', event => event.waitUntil(runtime.install(download.signal).catch(async error => {
   // A standalone support page can observe a failed candidate even while an old
   // application shell remains active. Never export raw exceptions or asset URLs.
+  const message = download.signal.aborted
+    ? { type: 'SAME_PAGE_INSTALL_CANCELLED', buildId: __SAME_PAGE_BUILD_ID__ }
+    : { type: 'SAME_PAGE_UPDATE_FAILURE', buildId: __SAME_PAGE_BUILD_ID__, reason: updateFailureReason(error) };
   const notification = scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
     for (const client of clients) {
-      try { client.postMessage({ type: 'SAME_PAGE_UPDATE_FAILURE', buildId: __SAME_PAGE_BUILD_ID__, reason: updateFailureReason(error) }); }
+      try { client.postMessage(message); }
       catch { /* A closing window must not prevent another page's diagnosis. */ }
     }
   }).catch(() => undefined);
@@ -43,7 +51,13 @@ scope.addEventListener('install', event => event.waitUntil(runtime.install().cat
 scope.addEventListener('activate', event => event.waitUntil(runtime.activate()));
 scope.addEventListener('message', event => {
   const type = event.data?.type;
-  if (type === 'SAME_PAGE_INSTALL_PROGRESS') { event.ports[0]?.postMessage(runtime.installProgress); return; }
+  if (type === 'SAME_PAGE_INSTALL_PROGRESS') { event.ports[0]?.postMessage(installationProgress(runtime.installProgress)); return; }
+  if (type === 'SAME_PAGE_CANCEL_INSTALL') {
+    const accepted = event.data.buildId === __SAME_PAGE_BUILD_ID__ && installationProgress(runtime.installProgress)?.cancellable === true;
+    if (accepted) download.abort();
+    event.ports[0]?.postMessage(accepted);
+    return;
+  }
   if (type === 'SAME_PAGE_PLAYBACK_READY') { event.waitUntil(runtime.readyBuild(event.data.buildId, AbortSignal.timeout(15_000)).then(() => event.ports[0]?.postMessage({ buildId: event.data.buildId })).catch(() => event.ports[0]?.postMessage(null))); return; }
   if (type === 'SAME_PAGE_CHECK_SHELL') {
     if (typeof event.data.buildId !== 'string' || !/^(?:[a-f0-9]{7,40}|development)$/.test(event.data.buildId)) return;

@@ -86,6 +86,8 @@ export function AppRoutes() {
             <Route path="/" element={<RouteContent><HomePage legacyLaunch={legacyLaunch} /></RouteContent>} />
             <Route path={appLaunchPath} element={<RouteContent><HomePage startup /></RouteContent>} />
             <Route element={<WorkspaceConnectionLayout />}>
+              <Route path="/user" element={<RouteContent><PersonalSettingsPage /></RouteContent>} />
+              <Route path="/about" element={<RouteContent><AboutPage /></RouteContent>} />
               <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
               <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
               <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
@@ -112,9 +114,7 @@ export function AppRoutes() {
             <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
             <Route path="/choirs/:choirId/settings" element={<RouteContent><DriveManagementPage section="info" index /></RouteContent>} />
             {(["info", "admission", "trash", "subscription"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
-            <Route path="/about" element={<RouteContent><AboutPage /></RouteContent>} />
             <Route path="/appearance" element={<RouteContent><AppearancePage /></RouteContent>} />
-            <Route path="/user" element={<RouteContent><PersonalSettingsPage /></RouteContent>} />
             <Route path="/user/lifecycle" element={<RouteContent><UserLifecyclePage /></RouteContent>} />
             <Route path="/choirs/:choirId/memberships" element={<RouteContent><MembershipManagementPage /></RouteContent>} />
             <Route path="/login" element={<RouteContent><AuthPage /></RouteContent>} />
