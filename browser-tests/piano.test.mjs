@@ -52,11 +52,14 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
       await context.setOffline(true);
       await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).tap();
+      await page.evaluate(() => {
+        document.documentElement.requestFullscreen = async () => { throw new TypeError('Denied'); };
+        screen.orientation.lock = undefined;
+      });
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
-      await expect(page.getByText('请横屏弹奏。')).toBeVisible();
-      await expect(page.locator('.piano-key')).toHaveCount(0);
-      await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
       const key = name => page.getByRole('button', { name, exact: true });
+      await expect(key('C4')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('alert')).toHaveCount(0);
       const range = page.getByRole('slider', { name: '可演奏音域' });
       const layout = key('键盘布局');
       const down = key('降低一个八度');
@@ -82,6 +85,17 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
         selection: window.getSelection()?.toString(),
         focusRing: button.matches(':focus-visible'),
       })), { highlight: 'rgba(0, 0, 0, 0)', selection: '', focusRing: false });
+
+      const initial = Number(await range.inputValue());
+      const rail = await range.boundingBox();
+      assert.ok(rail.height > rail.width, 'the keyboard follows the long edge without an orientation lock');
+      await page.touchscreen.tap(rail.x + rail.width / 2, rail.y + rail.height - 1);
+      await expect(key('C8')).toBeInViewport({ ratio: 1 });
+      await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
+      await expect.poll(async () => (await range.boundingBox()).width).toBeGreaterThan(rail.width);
+      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
+      await expect(key('C8')).toBeInViewport({ ratio: 1 });
+      await range.fill(String(initial));
       const blackKey = key('F♯4');
       const target = await blackKey.boundingBox();
       const surface = () => blackKey.locator('.piano-black-face').evaluate(element => {
@@ -108,7 +122,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(blackKey).not.toHaveAttribute('data-active');
       await expect.poll(surface).toEqual(raised);
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeLessThan(-85);
-      const initial = Number(await range.inputValue());
       await key('向右移动一个白键').tap();
       await expect(range).toHaveValue(String(initial + 1));
       await key('向左移动一个白键').tap();
@@ -190,7 +203,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(settingsPanel).toHaveCount(0);
       await expect(settings).toBeFocused();
       await key('返回').tap();
-      await expect(page.getByRole('link', { name: '钢琴', exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: '钢琴', exact: true })).toBeFocused();
       await expect.poll(() => page.evaluate(() => window.pianoOutput.context.state)).toBe('closed');
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
       await expect(whiteNotes).toHaveCount(21);
@@ -202,6 +215,32 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
     } finally { await context.close(); }
   });
 
+  await t.test('leaving fullscreen keeps the piano playable until history goes back', async () => {
+    const page = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 360, height: 450 }, locale: 'zh-CN' });
+    try {
+      await page.addInitScript(measurePiano);
+      const tools = `${fixture.origin}/choirs/${fixture.choirId}/tools`;
+      await page.goto(tools);
+      const link = page.getByRole('link', { name: '钢琴', exact: true });
+      await link.scrollIntoViewIfNeeded();
+      const top = await page.evaluate(() => scrollY);
+      assert.ok(top > 0);
+      await link.tap();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+      const c = page.getByRole('button', { name: 'C4', exact: true });
+      await expect(c).toBeVisible();
+      await page.evaluate(() => document.exitFullscreen());
+      await c.tap({ timeout: 5000 });
+      await expect.poll(async () => (await frequencies(page, 261.63))[0],
+        { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
+      await expect(page).toHaveURL(tools + '/piano');
+      await page.goBack();
+      await expect(page).toHaveURL(tools);
+      await expect(link).toBeFocused();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+    } finally { await page.close(); }
+  });
+
   await t.test('tablet complementary rows, opposing players, multitouch and release', async () => {
     const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'], locale: 'zh-CN' });
     try {
@@ -210,6 +249,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/tools?experience=1`);
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
       await expect(page).toHaveURL(/\/tools\/piano\?experience=1$/);
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
       const layout = page.getByRole('button', { name: '键盘布局', exact: true });
       await expect(layout).toHaveAccessibleDescription('双排');
       const lower = page.getByRole('group', { name: /^下排琴键/ });
@@ -264,13 +304,18 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
 
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [cPoint] });
       await expect(c).toHaveAttribute('data-active', 'true');
-      await page.setViewportSize(devices['iPad Pro 11'].viewport);
-      await expect(page.getByText('请横屏弹奏。')).toBeVisible();
-      await expect(c).toHaveCount(0);
+      // Chromium disallows resizing the host window in fullscreen. Rotate the emulated device.
+      const tablet = devices['iPad Pro 11'];
+      await touch.send('Emulation.setDeviceMetricsOverride', {
+        ...tablet.viewport, deviceScaleFactor: tablet.deviceScaleFactor, mobile: true,
+      });
+      await expect(c).toBeInViewport({ ratio: 1 });
+      await expect(c).not.toHaveAttribute('data-active');
       await expect.poll(() => page.evaluate(() => window.pianoOutput.context.state)).toBe('closed');
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await page.getByRole('button', { name: '返回' }).tap();
       await expect(page).toHaveURL(/\/tools\?experience=1$/);
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
     } finally { await context.close(); }
   });
 });
