@@ -1,0 +1,143 @@
+.reader-tool-rail {
+  position: absolute;
+  z-index: 45;
+  left: max(16px, var(--safe-left));
+  bottom: var(--reader-entry-bottom);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--reader-entry-bottom) - max(12px, var(--safe-top)) - 64px);
+  overflow-y: auto;
+  gap: 2px;
+  padding: 2px;
+}
+
+.reader-tool-rail button,
+.reader-tool-panel :is(header, .reader-piano-shift, .reader-tool-row) > button:not(.primary-button) {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.reader-tool-rail button:is([data-hovered], [data-pressed], [aria-expanded="true"]),
+.reader-tool-panel :is(header, .reader-piano-shift, .reader-tool-row) > button:not(.primary-button):is(:hover, :active) { background: var(--reader-selected); }
+.reader-tool-panel button:disabled { opacity: .4; }
+
+.reader-tool-bounds {
+  position: absolute;
+  z-index: 45;
+  top: calc(var(--input-viewport-top, 0px) + max(8px, var(--safe-top)));
+  left: max(4px, var(--safe-left));
+  right: max(4px, var(--safe-right));
+  height: calc(min(100%, var(--input-viewport-height, 100%)) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom)));
+  pointer-events: none;
+}
+
+.reader-tool-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 380px);
+  max-height: 100%;
+  margin: 0 auto;
+  padding: 0 6px 8px;
+  border: 1px solid var(--reader-line);
+  border-radius: 18px;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
+  box-shadow: var(--reader-shadow), 0 6px 24px #1020171a;
+  pointer-events: auto;
+}
+
+.reader-tool-panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 10px;
+  font-size: 14px;
+}
+
+.reader-tool-panel > header strong {
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-tool-grip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.reader-tool-grip:active { cursor: grabbing; }
+.reader-tool-grip::before {
+  content: "";
+  width: 40px;
+  height: 5px;
+  border-radius: 8px;
+  background: var(--reader-muted);
+  opacity: .6;
+}
+
+.reader-tool-panel[data-tool="piano"] { width: min(100%, 1160px); }
+.reader-piano-shift { position: absolute; top: 0; right: 56px; display: flex; }
+.reader-tool-loading { display: grid; place-items: center; height: 74px; font-size: 14px; }
+.reader-tool-panel[data-tool="piano"] .reader-tool-loading,
+.reader-piano .piano-keyboard { height: clamp(94px, 20dvh, 190px); border-radius: 5px 5px 11px 11px; }
+@media (max-width: 334px) {
+  .reader-tool-panel[data-tool="piano"] { padding-inline: 1px; padding-bottom: 2px; }
+}
+@media (max-width: 382px) {
+  .reader-tool-panel[data-tool="piano"] .reader-tool-grip { left: 37%; width: 60px; }
+  .reader-tool-panel[data-tool="piano"] > header strong { max-width: 23%; }
+}
+
+.reader-tool-row, .reader-beats {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.reader-tool-row .primary-button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px 12px; }
+.reader-tool-panel p { margin: 4px 10px; font-size: 14px; }
+.reader-beats { justify-content: center; gap: 10px; }
+.reader-beats span { height: 6px; width: 24px; border-radius: 4px; background: var(--reader-line); }
+.reader-beats span[data-active] { background: var(--reader-ink); }
+
+.reader-tool-row select,
+.reader-glossary input {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--reader-line);
+  border-radius: 10px;
+  color: inherit;
+  background: var(--reader-surface);
+  font-size: 16px;
+}
+.reader-glossary { display: flex; flex-direction: column; min-height: 0; padding: 0 6px; }
+.reader-glossary dl {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  height: min(27dvh, 220px);
+  margin: 0;
+}
+.reader-glossary dl > div { border-bottom: 1px solid var(--reader-line); padding: 10px 4px; }
+.reader-glossary dt { font-weight: 600; }
+.reader-glossary dd { font-size: 14px; margin: 3px 0 0; }

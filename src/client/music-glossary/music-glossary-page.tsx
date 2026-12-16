@@ -1,9 +1,10 @@
 import { Search, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { TaskHeader } from "../components/task-header";
-import { glossaryCategories, glossaryEntries, normalizeGlossaryText, searchGlossary } from "./glossary-entries";
+import { glossaryCategories, type glossaryEntries } from "./glossary-entries";
+import { useGlossarySearch } from "./use-glossary-search";
 import "./music-glossary.css";
 
 const sortOptions = ["alphabetical", "byCategory"] as const;
@@ -31,11 +32,7 @@ export default function MusicGlossaryPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("alphabetical");
   const searchInput = useRef<HTMLInputElement>(null);
-  const entries = useMemo(() => glossaryEntries.map(entry => {
-    const description = t(`terms.${entry.id}`);
-    return { ...entry, description, searchableDescription: normalizeGlossaryText(description) };
-  }), [t]);
-  const results = useMemo(() => searchGlossary(entries, query), [entries, query]);
+  const results = useGlossarySearch(query);
   const backTo = `${choirId ? `/choirs/${choirId}` : ""}/tools${search}`;
 
   return <div className="app-page music-glossary">

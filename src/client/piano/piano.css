@@ -1,4 +1,5 @@
-.piano-page {
+.piano-page,
+.piano-keyboard {
   --piano-cabinet: #263331;
   --piano-rail: #354341;
   --piano-divider: #4a5855;
@@ -9,6 +10,9 @@
   --piano-white-label: #26403b;
   --piano-key-seam: #9caaa4;
   --piano-range: #9bd4c0;
+}
+
+.piano-page {
   --piano-control-height: 2.75rem;
   --piano-control-width: 2.75rem;
   position: fixed;
