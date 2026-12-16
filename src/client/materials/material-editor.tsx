@@ -18,7 +18,7 @@ type Props = {
   error: string | null;
   onReload?(): Promise<MaterialEntry | undefined>;
   onClose(): void;
-  onSave(suffix: string, method: string, body: BodyInit): Promise<void>;
+  onSave(suffix: string, method: string, body: BodyInit, options: { entryId: string }): Promise<void>;
 };
 
 export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, error, onSave, onClose, onReload }: Props) {
@@ -57,15 +57,15 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, e
         name, text: kind === "text" ? text : undefined, url: kind === "link" ? url : undefined, expectedUpdatedAt: baseline,
       });
       if (!data.success) { setInvalid(true); return; }
-      await onSave(`/${edit.id}`, "PATCH", JSON.stringify(data.data));
+      await onSave(`/${edit.id}`, "PATCH", JSON.stringify(data.data), { entryId: edit.id });
     } else if (kind === "file") {
       if (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES || !materialNameSchema.safeParse(file.name).success) { setInvalid(true); return; }
       const query = new URLSearchParams({ name: file.name, ...(folderId ? { folder: folderId } : {}) });
-      await onSave(`/file/${id}?${query}`, "PUT", file);
+      await onSave(`/file/${id}?${query}`, "PUT", file, { entryId: id });
     } else {
       const data = materialCreateSchema.safeParse(values);
       if (!data.success) { setInvalid(true); return; }
-      await onSave("", "POST", JSON.stringify(data.data));
+      await onSave("", "POST", JSON.stringify(data.data), { entryId: id });
     }
   }
 

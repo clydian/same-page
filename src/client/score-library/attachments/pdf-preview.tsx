@@ -21,21 +21,26 @@ export default function AttachmentPdfPreview({ url, onError }: { url: string; on
       // The legacy viewer captures globalThis.pdfjsLib at import time. Load
       // its matching engine first, even though the document loader owns it.
       await import("pdfjs-dist/legacy/build/pdf.mjs");
-      const components = await import("pdfjs-dist/legacy/web/pdf_viewer.mjs");
+      if (disposed) return;
+      // Once the engine is installed the viewer and document are independent.
+      const task = loadPdfDocument(url, "attachment");
+      cleanup = () => { void task.destroy(); };
+      const [components, { document }] = await Promise.all([
+        import("pdfjs-dist/legacy/web/pdf_viewer.mjs"), task.promise,
+      ]);
       if (disposed || !container.current) return;
       const eventBus = new components.EventBus();
       const linkService = new components.PDFLinkService({ eventBus, externalLinkTarget: 2 });
       const instance = new components.PDFViewer({ container: container.current, eventBus, linkService, annotationEditorMode: -1 });
       linkService.setViewer(instance); viewer.current = instance;
-      const task = loadPdfDocument(url, "attachment");
       eventBus.on("pagesinit", () => { instance.currentScaleValue = "page-width"; });
       eventBus.on("pagechanging", ({ pageNumber }: { pageNumber: number }) => { if (!disposed) setPage(pageNumber); });
       cleanup = () => { viewer.current = null; linkService.setDocument(null); void task.destroy(); };
-      const { document } = await task.promise;
-      if (disposed) return;
       setPages(document.numPages); instance.setDocument(document); linkService.setDocument(document);
     })().catch(() => {
       if (!disposed) {
+        cleanup();
+        cleanup = () => {};
         if (onError) onError();
         else setError(true);
       }

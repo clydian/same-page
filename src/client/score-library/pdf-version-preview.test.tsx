@@ -17,6 +17,19 @@ vi.mock("../reader/pdf-page", () => ({ PdfPageCanvas: ({ pageNumber }: { pageNum
 vi.mock("../annotations/annotation-overlay", () => ({ AnnotationOverlay: () => null }));
 afterEach(() => { identity.user = "owner"; identity.error = null; vi.unstubAllGlobals(); });
 
+it.each([false, undefined])("honors a final page with hasMore=%s and supports cursor-only Workers", async hasMore => {
+  const cursors: number[] = [];
+  vi.stubGlobal("fetch", vi.fn(async input => {
+    if (String(input).endsWith("/layers")) return Response.json({ layers: [], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
+    const cursor = Number(new URL(String(input), location.origin).searchParams.get("cursor"));
+    cursors.push(cursor);
+    return Response.json(cursor === 0 ? { objects: [], cursor: 1, hasMore: true } : { objects: [], cursor: 2, hasMore });
+  }));
+  render(<PdfVersionPreview scorePath="/api/choirs/drive/scores/score" choirId="drive" scoreId="score" versionId="candidate" onReady={vi.fn()} />);
+  await screen.findByLabelText("预览页 1");
+  expect(cursors).toEqual(hasMore === false ? [0, 1] : [0, 1, 2]);
+});
+
 it("keeps the rendered PDF page through missing temporary session data and clears it on confirmed absence", async () => {
   vi.stubGlobal("fetch", vi.fn(async input => String(input).endsWith("/layers")
     ? Response.json({ layers: [], sharedLayerRevision: 0, permissions: { canManageLayers: false } })

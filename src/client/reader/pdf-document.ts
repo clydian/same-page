@@ -49,16 +49,21 @@ export function loadPdfDocument(
   let documentReady = false;
   const report = (progress: PdfLoadProgress) => { if (!destroyed && !documentReady) onProgress?.(progress); };
   const promise = (async () => {
-    // Resolve shared, verified bytes before starting PDF decoding. A cache hit
-    // never invokes this provider or starts another download.
+    // Loading the engine needs no file data. Only the shared download's
+    // verified bytes may start a worker or reach getDocument.
+    const importEngine = () => import("pdfjs-dist/legacy/build/pdf.mjs");
+    const supported = "withResolvers" in Promise && typeof Promise.withResolvers === "function";
+    const preparing = typeof source === "function" && supported ? importEngine() : undefined;
+    // A cancelled or failed download may never await this import.
+    void preparing?.catch(() => undefined);
     const input = typeof source === "function" ? await source(abortController.signal, report) : source;
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
     report({ phase: "engine", loadedBytes: null, totalBytes: null });
     // The current legacy build still requires this native API. Its absence is
     // an engine compatibility failure, not a corrupt PDF or a network problem.
-    if (!("withResolvers" in Promise) || typeof Promise.withResolvers !== "function") throw new PdfEngineUnavailableError();
+    if (!supported) throw new PdfEngineUnavailableError();
     let engine: typeof import("pdfjs-dist");
-    try { engine = await import("pdfjs-dist/legacy/build/pdf.mjs"); }
+    try { engine = await (preparing ?? importEngine()); }
     catch (error) {
       // Dynamic-import transport failures must stay retryable network errors.
       if (error instanceof Error && /fetch|network|loading chunk|module script|load failed|timeout/i.test(error.message)) throw Object.assign(error, { status: 0 });

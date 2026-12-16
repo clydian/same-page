@@ -159,19 +159,24 @@ describe("PDF file library and delivery", () => {
     const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
     const path = `/api/choirs/${choirId}/materials`;
     const id = crypto.randomUUID();
-    const edit = (text: string, expectedUpdatedAt?: number | null) => callWorker(`${path}/${id}`, {
+    const edit = (text: string, expectedUpdatedAt?: number | null, query = "") => callWorker(`${path}/${id}${query}`, {
       method: "PATCH", headers, body: JSON.stringify({ name: "排练", text, expectedUpdatedAt }),
     });
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);
     try {
-      expect((await callWorker(path, { method: "POST", headers,
+      const create = () => callWorker(path + "?receipt=entry", { method: "POST", headers,
         body: JSON.stringify({ id, parentId: null, kind: "text", name: "排练", text: "待定" }),
-      })).status).toBe(201);
+      });
+      const created = await create();
+      expect(created.status).toBe(201);
+      expect(await created.json()).toMatchObject({ id, entry: { id, kind: "text", parentId: null, text: "待定", updatedAt: now } });
+      expect(await (await create()).json()).toEqual({ id });
       expect((await edit("无效版本", null)).status).toBe(400);
       expect((await edit("14 点")).status).toBe(204);
       expect((await edit("过期", now)).status).toBe(409);
-      expect((await edit("16 点", now + 1)).status).toBe(204);
+      const saved = await edit(" 16 点 ", now + 1, "?receipt=entry");
+      expect(await saved.json()).toMatchObject({ entry: { id, text: "16 点", updatedAt: now + 2 } });
       expect((await edit("14 点带谱架", now + 1)).status).toBe(409);
       expect((await edit("旧客户端重试")).status).toBe(409);
       expect(await (await callWorker(path, { headers })).json()).toMatchObject({
@@ -190,12 +195,13 @@ describe("PDF file library and delivery", () => {
     const file = `${directory}/file/${id}`;
     const contents = new TextEncoder().encode("Synthetic rehearsal material");
     const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner };
-    const uploaded = await callWorker(`${file}?name=rehearsal.txt`, {
+    const uploaded = await callWorker(`${file}?name=rehearsal.txt&receipt=entry`, {
       method: "PUT",
       headers: { ...headers, "content-length": String(contents.byteLength), "content-type": "application/octet-stream" },
       body: contents,
     });
     expect(uploaded.status).toBe(201);
+    expect(await uploaded.json()).toMatchObject({ id, entry: { id, kind: "file", name: "rehearsal.txt", sizeBytes: contents.byteLength } });
     const key = await env.DB.prepare("SELECT object_key FROM drive_materials WHERE choir_id = ? AND id = ?")
       .bind(choirId, id).first<string>("object_key");
     if (!key) throw new Error("Missing test material object key");

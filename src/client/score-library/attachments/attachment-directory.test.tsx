@@ -31,6 +31,27 @@ it("prepares only metadata and restores the attachment list after remounting off
   } finally { fetcher.mockRestore(); }
 });
 
+it("publishes validated rows before persistence but keeps the refresh pending until it settles", async () => {
+  const workspace = await resolveLocalWorkspace({ authenticatedUserId: "user", choirId: "drive", scoreId: "score" });
+  const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ attachments: [audio] }));
+  const received = vi.fn();
+  const order: string[] = [];
+  const put = localDatabase.system.put.bind(localDatabase.system);
+  const writes = vi.spyOn(localDatabase.system, "put").mockImplementation((value, key) => {
+    if (String(value.key).startsWith('["attachment-directory",')) order.push("write");
+    return put(value, key);
+  });
+  try {
+    await refreshLibraryAttachmentDirectories("drive", [score], workspace.ownerKey, signal(), rows => {
+      received(rows.get(score.id));
+      order.push("visible");
+    });
+    expect(received).toHaveBeenCalledWith([audio]);
+    expect(order).toEqual(["visible", "write"]);
+    expect(await readAttachmentDirectory(workspace, score)).toEqual([audio]);
+  } finally { writes.mockRestore(); fetcher.mockRestore(); }
+});
+
 it("keeps each score's attachment order and empty lists when a library batch reopens offline", async () => {
   const second = { ...score, id: "second" };
   // A summary can still show an attachment count while its directory is empty.
