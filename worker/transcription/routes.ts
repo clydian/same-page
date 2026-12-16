@@ -19,6 +19,7 @@ type Job = {
 };
 type RouteContext = Context<AppEnvironment>;
 type Source = { scoreId: string; versionId: string };
+type CreditBalancesRow = { personal: number; drive: number; allowed: number };
 const base = "/choirs/:choirId/transcription";
 const jobPath = `${base}/:jobId`;
 const deadlineMs = 5 * 60_000;
@@ -34,14 +35,21 @@ transcriptionRoutes.use(`${base}/*`, async (context, next) => {
   await next();
 });
 
-async function balances(db: D1Database, userId: string, choirId: string, membershipId: string) {
-  const row = await db.prepare(`SELECT
+function creditBalancesQuery(db: D1Database, userId: string, choirId: string, membershipId: string) {
+  return db.prepare(`SELECT
     (SELECT coalesce(sum(delta),0) FROM credit_entries WHERE scope='personal' AND account_id=?) AS personal,
     (SELECT coalesce(sum(delta),0) FROM credit_entries WHERE scope='drive' AND account_id=?) AS drive,
     (is_owner OR spend_credits) AS allowed FROM membership_capabilities WHERE id=? AND user_id=? AND choir_id=? AND status='active'`)
-    .bind(userId, choirId, membershipId, userId, choirId).first<{ personal: number; drive: number; allowed: number }>();
+    .bind(userId, choirId, membershipId, userId, choirId);
+}
+
+function readCreditBalances(row: CreditBalancesRow | null | undefined) {
   if (!row) throw new AuthorizationError();
   return { personal: row.personal, drive: row.drive, allowed: Boolean(row.allowed) };
+}
+
+async function balances(db: D1Database, userId: string, choirId: string, membershipId: string) {
+  return readCreditBalances(await creditBalancesQuery(db, userId, choirId, membershipId).first<CreditBalancesRow>());
 }
 
 transcriptionRoutes.get("/user/credits", async context => {
@@ -63,16 +71,21 @@ transcriptionRoutes.get(`${base}/credits`, async context => {
 transcriptionRoutes.get(base, async (context) => {
   const choirId = context.req.param("choirId");
   const member = await requireMember(context, choirId);
-  const { results } = await context.env.DB.prepare(`SELECT s.id, s.file_name AS name, v.id AS versionId, v.page_count AS pages
-    FROM scores s JOIN score_versions v ON v.id = s.current_version_id AND v.score_id = s.id AND v.choir_id = s.choir_id
-    WHERE s.choir_id = ? AND s.trashed_at IS NULL AND s.purged_at IS NULL
-      AND v.state = 'ready' AND v.etag IS NOT NULL AND v.purged_at IS NULL AND v.size_bytes <= ? AND v.page_count <= ?
-    ORDER BY s.file_name_key`).bind(choirId, transcriptionPdfLimit, transcriptionPageLimit).all();
-  const credits = await balances(context.env.DB, member.userId, choirId, member.id);
-  const job = await context.env.DB.prepare(`SELECT id,state FROM transcription_jobs
-    WHERE user_id=? AND choir_id=? AND membership_id=? AND state IN ('running','ready') AND expires_at>?
-    ORDER BY started_at DESC LIMIT 1`).bind(member.userId, choirId, member.id, Date.now()).first();
-  return context.json({ scores: results, credits, job, local: Boolean(localFixture(context.env)) });
+  const { DB: db } = context.env;
+  // Read the choices and the resumable job in the same snapshot as the current membership and credits.
+  const [scores, creditRows, jobs] = await db.batch([
+    db.prepare(`SELECT s.id, s.file_name AS name, v.id AS versionId, v.page_count AS pages
+      FROM scores s JOIN score_versions v ON v.id = s.current_version_id AND v.score_id = s.id AND v.choir_id = s.choir_id
+      WHERE s.choir_id = ? AND s.trashed_at IS NULL AND s.purged_at IS NULL
+        AND v.state = 'ready' AND v.etag IS NOT NULL AND v.purged_at IS NULL AND v.size_bytes <= ? AND v.page_count <= ?
+      ORDER BY s.file_name_key`).bind(choirId, transcriptionPdfLimit, transcriptionPageLimit),
+    creditBalancesQuery(db, member.userId, choirId, member.id),
+    db.prepare(`SELECT id,state FROM transcription_jobs
+      WHERE user_id=? AND choir_id=? AND membership_id=? AND state IN ('running','ready') AND expires_at>?
+      ORDER BY started_at DESC LIMIT 1`).bind(member.userId, choirId, member.id, Date.now()),
+  ]);
+  const credits = readCreditBalances(creditRows.results[0] as CreditBalancesRow | undefined);
+  return context.json({ scores: scores.results, credits, job: jobs.results[0] ?? null, local: Boolean(localFixture(context.env)) });
 });
 
 transcriptionRoutes.post(base, bodyLimit({ maxSize: transcriptionPdfLimit, onError: c => c.json({ error: "invalid_pdf" }, 413) }), async (context) => {
