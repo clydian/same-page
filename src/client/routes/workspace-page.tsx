@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { BookOpen, createLucideIcon, Drum, FileMusic, Mic, Piano } from "lucide-react";
+import { createLucideIcon, Drum, FileMusic, Mic } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -25,6 +25,17 @@ const PitchTrace = createLucideIcon("pitch-trace", [
 const MechanicalMetronome = createLucideIcon("mechanical-metronome", [
   ["path", { d: "M8.5 3h7l4.3 18H4.2ZM3 21h18", key: "case" }],
   ["path", { d: "m11 17 3.6-9.7m-2.8 2.9 3.7 1.4", key: "pendulum" }],
+]);
+const MusicLookup = createLucideIcon("music-lookup", [
+  ["circle", { cx: 10.5, cy: 10.5, r: 8, key: "lens" }],
+  ["path", { d: "M16 16l5.5 5.5", key: "handle" }],
+  ["circle", { cx: 9, cy: 12.5, r: 2, key: "notehead" }],
+  ["path", { d: "M11 12.5v-6l3 2", key: "stem" }],
+]);
+const PianoKeys = createLucideIcon("piano-keys", [
+  ["rect", { x: 3, y: 3, width: 18, height: 18, rx: 2, key: "keys" }],
+  ["path", { d: "M9 13v8M15 13v8", key: "dividers" }],
+  ["path", { d: "M8 3v10h2V3M14 3v10h2V3", fill: "currentColor", key: "black-keys" }],
 ]);
 
 export default function WorkspacePage({ page, pianoLink }: { page: Page; pianoLink: PianoLink }) {
@@ -70,11 +81,11 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
           <strong>{practice("metronome")}</strong>
         </Link></li>
         <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
-          <BookOpen size={40} strokeWidth={1.6} aria-hidden="true" />
+          <MusicLookup size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{glossary("title")}</strong>
         </Link></li>
         <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
-          <Piano size={40} strokeWidth={1.6} aria-hidden="true" />
+          <PianoKeys size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("piano.title")}</strong>
         </Link></li>
       </ul>
