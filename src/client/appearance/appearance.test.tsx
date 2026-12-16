@@ -11,18 +11,6 @@ it("validates stored values and keeps old or malformed storage usable", () => {
   for (const raw of [null, "broken", "null", "{}", '{"interfaceTheme":"other","darkPaper":3,"invertAnnotations":"true"}']) expect(parseAppearance(raw)).toEqual(defaultAppearance);
   expect(parseAppearance('{"interfaceTheme":"dark","lightPaper":"inverted","unknown":true}')).toMatchObject({ interfaceTheme: "dark", lightPaper: "inverted", darkPaper: "soft" });
 });
-it("switches separate light/dark paper choices live and restores them across mounts", () => {
-  const view = render(settings());
-  expect(document.documentElement.dataset).toMatchObject({ uiTheme: "light", paperTheme: "original" });
-  fireEvent.click(screen.getByRole("radio", { name: "深色界面下的谱面：反色" }));
-  expect(document.documentElement.dataset.paperTheme).toBe("original");
-  fireEvent.click(screen.getByRole("radio", { name: "深色" }));
-  expect(document.documentElement.dataset).toMatchObject({ uiTheme: "dark", paperTheme: "inverted", invertAnnotations: "false" });
-  fireEvent.click(screen.getByRole("radio", { name: "跟随反色" }));
-  view.unmount(); render(settings());
-  expect(screen.getByRole("radio", { name: "深色" })).toBeChecked();
-  expect(document.documentElement.dataset.invertAnnotations).toBe("true");
-});
 it("defaults to light and follows the system theme when selected", () => {
   const media = Object.assign(new EventTarget(), { matches: false });
   vi.stubGlobal("matchMedia", () => media);

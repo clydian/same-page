@@ -73,7 +73,7 @@ build.json 中的脚本仍返回 JavaScript/immutable，再从成员附件入口
 重试按钮掩盖这个限制，更不能在阅读器中强制刷新或清理数据。
 
 回归覆盖 61 秒后仍可完成、180 秒截止、晚到事件、真实下载/音色进度和重试取消。
-`visual-report/playback-preparation.test.mjs` 在 Chromium/WebKit 手机尺寸下，
+`browser-tests/playback-preparation.test.mjs` 在 Chromium/WebKit 手机尺寸下，
 从成员附件入口打开真实播放器，暂停原件下载检查阶段及截图，再放行直到可播放。
 这不等同于真实 iPhone 弱网及后台恢复验收。
 

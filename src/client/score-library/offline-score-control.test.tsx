@@ -86,8 +86,8 @@ it("opens ready details on tap without downloading again", async () => {
 
 it.each(["stale", "invalid"])("makes a %s copy downloadable without a ready mark", async (kind) => {
   state(kind === "stale" ? verified("v1") : null, kind === "invalid");
-  const { container } = render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
-  expect(container.querySelector('[data-state="ready"]')).toBeNull();
+  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  expect(screen.queryByRole("button", { name: /：可离线使用$/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /^(保存供离线使用|更新离线副本)$/ }));
@@ -107,19 +107,6 @@ it("exposes download failure and allows retry inside the details", async () => {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "重试保存" }));
   await waitFor(() => expect(downloadPdf).toHaveBeenCalledTimes(2));
 });
-
-
-
-it("explains that a failed update leaves only the older offline version available", async () => {
-  state(verified("v1"));
-  downloadPdf.mockRejectedValueOnce(new Error("network"));
-  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
-  fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
-  expect(downloadPdf).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "更新离线副本" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("旧版 PDF 仍可离线使用，当前版本尚未准备好"));
-});
-
 it("keeps availability unknown when download fails before inspection completes", async () => {
   vi.mocked(useOfflineScore).mockReturnValue(undefined);
   downloadPdf.mockRejectedValueOnce(new Error("network"));

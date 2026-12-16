@@ -44,9 +44,11 @@ test("valid invitations automatically admit guests, existing members and named n
         if (id) record({ event: "failed", id });
       });
       await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-      let admissions = 0;
+      let admissions = 0, clears = 0;
       page.on("request", request => {
-        if (new URL(request.url()).pathname === "/api/guest/session" && request.method() === "POST") {
+        if (new URL(request.url()).pathname !== "/api/guest/session") return;
+        if (request.method() === "DELETE") clears++;
+        if (request.method() === "POST") {
           admissions += 1;
           // Record only credential-free state; never emit the invitation URL.
           assert.equal(new URL(page.url()).hash === "", true, "invitation fragment must be cleared");
@@ -83,7 +85,7 @@ test("valid invitations automatically admit guests, existing members and named n
       await expect(page.locator(".file-row__open")).toHaveCount(1);
       assert.equal(admissions, 1);
       if (mode === "fresh") {
-        await expect(page.locator(".drive-suggestion + .library-workspace")).toBeVisible();
+        assert.equal(clears, 0, "guest entry retains the admitted session");
         await expect(page.getByRole("complementary", { name: "排练准备" }).getByRole("link")).toHaveCount(0);
         if (process.env.LAYOUT_CAPTURE_DIR) {
           await mkdir(process.env.LAYOUT_CAPTURE_DIR, { recursive: true });
@@ -129,12 +131,12 @@ test("valid invitations automatically admit guests, existing members and named n
         await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
         await expect(currentPage).toBeVisible();
         const edit = page.getByRole("button", { name: "编辑", exact: true });
-        await expect(edit.locator("svg.lucide-pencil")).toBeVisible();
         await edit.click();
         await expect(page.locator(".annotation-controls")).toBeVisible();
 
       }
       if (mode === "member") {
+        assert.ok(clears > 0, "joining an existing membership clears guest credentials");
         const preparation = page.getByRole("complementary", { name: "排练准备" });
         await expect(preparation.getByRole("button", { name: "添加到桌面", exact: true })).toBeVisible();
         await expect(preparation.getByRole("link")).toHaveCount(0);

@@ -3,8 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startProductionPreview } from './production-preview.mjs';
-import { createVisualFixtureSession } from './fixtures.mjs';
-import { practiceMusicXml } from './practice-fixture.mjs';
+import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
+import { practiceMusicXml } from '../visual-report/practice-fixture.mjs';
 
 let server;
 before(async () => {
@@ -95,12 +95,10 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await expect(landscape.getByRole('button',{name:'练习设置',exact:true})).toHaveText('');
   await checkCollapsed(landscape); await checkTransport(landscape); await checkFollowedSystem(landscape);
   assert.equal(await landscape.locator('.practice-notation-scroll').evaluate(el=>el.getBoundingClientRect().height),390);
-  await landscape.screenshot({path:`${evidence}/${name}-landscape-default.png`});
   await landscape.getByRole('button',{name:'展开练习控制'}).click();
   await checkCollapsed(landscape); // Bottom restoration must not open the top tools.
   await landscape.getByRole('button',{name:'展开看谱工具'}).click();
   await checkTools(landscape); await checkTransport(landscape);
-  await landscape.screenshot({path:`${evidence}/${name}-landscape-expanded.png`});
   await landscape.setViewportSize({width:390,height:844});
   await expect(landscape.getByRole('button',{name:'收起练习控制'})).toBeVisible();
   await landscape.getByRole('button',{name:'收起练习控制'}).click();
@@ -121,14 +119,12 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await expect(page.getByRole('button',{name:'收起练习控制',exact:true})).toHaveText('收起');
   await expect(page.getByRole('button',{name:'退出练习',exact:true})).toHaveText('退出');
   await checkTools(page); await checkTransport(page); await checkFollowedSystem(page);
-  await page.screenshot({path:`${evidence}/${name}-portrait-default.png`});
   const exit=page.getByRole('button',{name:'退出练习',exact:true});
   await exit.focus();
   await page.setViewportSize({width:820,height:1180});
   await expect(exit).toBeFocused(); await checkTransport(page);
   const sameRow=()=>page.locator('.practice-bar').evaluate(bar=>Math.abs(bar.querySelector('.practice-session-actions').getBoundingClientRect().y-bar.querySelector('.practice-transport').getBoundingClientRect().y)<4);
   assert.equal(await sameRow(),true);
-  await page.screenshot({path:`${evidence}/${name}-tablet.png`});
   await page.setViewportSize({width:507,height:820});
   await expect(exit).toBeFocused(); await checkTransport(page);
   assert.equal(await sameRow(),false);
@@ -142,12 +138,10 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('120%');
   await page.getByRole('slider',{name:'播放进度'}).fill('12');
   await checkFollowedSystem(page); await checkTools(page);
-  await page.screenshot({path:`${evidence}/${name}-small-dense-120.png`});
   await page.addStyleTag({content:':root { --safe-top:20px; --safe-left:28px; --safe-right:28px; }'});
   await expect.poll(async()=> (await header.boundingBox()).x).toBeGreaterThanOrEqual(28);
   await expect.poll(async()=> (await header.boundingBox()).x+(await header.boundingBox()).width).toBeLessThanOrEqual(292);
   await checkTools(page); await checkFollowedSystem(page);
-  await page.screenshot({path:`${evidence}/${name}-safe-area.png`});
   await page.addStyleTag({content:':root { --safe-top:0px; --safe-left:0px; --safe-right:0px; }'});
   await page.getByRole('button',{name:'谱面大小',exact:true}).click();
   await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('60%');

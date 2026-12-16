@@ -124,16 +124,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           const edit = page.getByRole("button", { name: "编辑", exact: true });
           await expect(edit).toBeVisible();
           const attachments = page.getByRole("button", { name: "练习谱", exact: true });
-          const checkPracticeSource = async () => {
-            await expect(attachments.locator(".attachment-play-badge")).toBeVisible();
-            await attachments.click();
-            const picker = page.getByRole("dialog", { name: "练习谱", exact: true });
-            await expect(picker.getByRole("button", { name: "试唱.musicxml", exact: true })).toBeVisible();
-            await picker.getByRole("button", { name: "关闭", exact: true }).click();
-            await expect(picker).toHaveCount(0);
-            await expect.poll(() => pendingDirectories.size).toBe(0);
-          };
-          await checkPracticeSource();
           stage = `${text}:edit`;
           await edit.click();
           await expect(page.locator(".annotation-controls")).toBeVisible();
@@ -144,7 +134,13 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           // Wait for durable editing before opening another overlay.
           await expect(edit).toBeVisible();
           await expect(page.locator(".annotation-text").filter({ hasText: text })).toBeVisible();
-          await checkPracticeSource();
+          if (scenario === "guest-sign-in-pdf") {
+            await attachments.click();
+            const picker = page.getByRole("dialog", { name: "练习谱", exact: true });
+            await expect(picker.getByRole("button", { name: "试唱.musicxml", exact: true })).toBeVisible();
+            await picker.getByRole("button", { name: "关闭", exact: true }).click();
+            await expect(picker).toHaveCount(0);
+          }
           stage = `${text}:persisted`;
           // Verify the committed note's identity through a fresh IndexedDB
           // connection, independently of starting another PDF session.

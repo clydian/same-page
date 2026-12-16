@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, it } from "vitest";
-import { changedBrowserPaths, planBrowserTests } from "./browser-test-plan.mjs";
+import { browserChanges, planBrowserTests } from "./browser-test-plan.mjs";
 import { selectBrowserTests } from "./browser-test-selection.mjs";
 
 const entries = readdirSync("visual-report");
@@ -70,11 +70,11 @@ it("uses the complete Git range and handles renames, deletions and unrelated mai
   repo.put("visual-report/new.test.mjs"); repo.commit();
   repo.git("checkout", "-qb", "base", base); repo.put("unrelated-main"); const newBase = repo.commit();
   repo.git("merge", "--no-ff", "-qm", "merge fixture", "topic");
-  expect(changedBrowserPaths({ cwd: repo.cwd, base: newBase })).toEqual([
+  expect(browserChanges({ cwd: repo.cwd, base: newBase })).toEqual({ modifiedOnly: false, changedFiles: [
     "visual-report/deleted.test.mjs", "visual-report/new.test.mjs", "visual-report/old.test.mjs", "visual-report/renamed.test.mjs",
-  ]);
-  expect(changedBrowserPaths({ cwd: repo.cwd, base: "bad" })).toBeNull();
-  expect(changedBrowserPaths({ cwd: repo.cwd, base: "f".repeat(40) })).toBeNull();
+  ] });
+  expect(browserChanges({ cwd: repo.cwd, base: "bad" }).changedFiles).toBeNull();
+  expect(browserChanges({ cwd: repo.cwd, base: "f".repeat(40) }).changedFiles).toBeNull();
 });
 
 it("compares a push against its exact before commit even across divergent history", () => {
@@ -83,7 +83,7 @@ it("compares a push against its exact before commit even across divergent histor
   repo.put("visual-report/old.test.mjs", "previous deployment\n"); const before = repo.commit();
   repo.git("checkout", "-qb", "replacement", base);
   repo.put("unrelated"); repo.commit();
-  expect(changedBrowserPaths({ cwd: repo.cwd, base: before })).toEqual(["unrelated", "visual-report/old.test.mjs"]);
+  expect(browserChanges({ cwd: repo.cwd, base: before }).changedFiles).toEqual(["unrelated", "visual-report/old.test.mjs"]);
 });
 
 it("the real runner executes only related files across shards and propagates failure", () => {
@@ -165,4 +165,21 @@ it("the PR workflow runs exactly the edited core spec and propagates its failure
   expect(result.status).toBe(1);
   expect(result.stdout).toContain("expected failure");
   expect(result.stdout).not.toContain("unexpected spec");
+});
+
+it("narrows only audited PR edits and unions changed specs with required safety flows", () => {
+  const entries = [...readdirSync("browser-tests"), "new.test.mjs"];
+  const select = (changedFiles, options) => planBrowserTests({
+    suite: "smoke", entries, changedFiles, eventName: "pull_request", modifiedOnly: true, ...options,
+  }).required;
+  const tool = "src/client/piano/use-piano-voices.ts";
+  const local = select([tool, "browser-tests/reader-lasso.test.mjs"]);
+  expect(local).toEqual(expect.arrayContaining(["new", "reader-lasso", "piano", "annotations-smoke", "offline-entry-smoke",
+    "outbox-browser", "storage-smoke", "invite-entry-smoke", "preview-notes-smoke"].map(name => name + ".test.mjs")));
+  expect(local).not.toContain("reader-shapes.test.mjs");
+  const full = selectBrowserTests({ suite: "smoke", group: "gate", entries });
+  expect(select([tool], { eventName: "push" })).toEqual(full);
+  expect(select([tool], { modifiedOnly: false })).toEqual(full);
+  for (const path of ["src/client/new/feature.ts", "src/client/platform/local-database.ts", "src/client/annotations/push-request.ts", "src/shared/annotations.ts",
+    "src/client/styles.css", "worker/releases/routes.ts", "package-lock.json"]) expect(select([tool, path])).toEqual(full);
 });

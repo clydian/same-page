@@ -7,8 +7,8 @@ const library = {
 // Extended matrices are advisory for beta; changed ones also run on PRs.
 // New files default to the blocking gate until deliberately classified here.
 const extended = {
-  visual: ["continuous-reader-layout", "diagnostics", "drive-context-attachments", "drive-navigation-settings", "drive-navigation", "drive-settings", "experience-continuity", "highlighter-nib", "invite-feedback", "join-keyboard-extended", "layer-panel-layout", "layer-preferences", "navigation-freshness", "pdf-share", "pencil-writing", "playback-preparation", "practice-focus", "reader-canvas-layering", "reader-experience", "reader-navigation", "reader-presentation", "reader-render-recovery", "reader-scrubber", "reader-settlement", "reader-status", "reader-text-layout", "reader-ux", "reader-zoom", "reading-state", "safe-area", "ui-simplification", "uiux-return", "upload-queue"],
-  smoke: ["admin-workbench", "connection-sampling", "diagnostic-reports", "file-touch-links", "invite-connection-failover", "loading-stability", "musicxml-audio-startup", "musicxml-cursor-overflow", "musicxml-native-selection", "musicxml-playback", "musicxml-startup", "pdf-codecs-smoke", "playback-load-failure", "playback-scrub", "playback-ux", "practice-compare", "practice-loop", "practice-reader-layout", "practice-rhythm", "practice-score-entry", "practice-unified-controls"],
+  visual: ["continuous-reader-layout", "diagnostics", "drive-context-attachments", "drive-navigation-settings", "drive-navigation", "drive-settings", "experience-continuity", "highlighter-nib", "invite-feedback", "join-keyboard-extended", "layer-panel-layout", "layer-preferences", "navigation-freshness", "pdf-share", "pencil-writing", "reader-canvas-layering", "reader-experience", "reader-navigation", "reader-presentation", "reader-render-recovery", "reader-scrubber", "reader-settlement", "reader-status", "reader-text-layout", "reader-ux", "reader-zoom", "reading-state", "safe-area", "ui-simplification", "uiux-return", "upload-queue"],
+  smoke: ["admin-workbench", "connection-sampling", "diagnostic-reports", "file-touch-links", "invite-connection-failover", "loading-stability", "musicxml-audio-startup", "musicxml-cursor-overflow", "musicxml-native-selection", "musicxml-playback", "musicxml-startup", "pdf-codecs-smoke", "playback-load-failure", "playback-preparation", "playback-scrub", "playback-ux", "practice-compare", "practice-focus", "practice-loop", "practice-reader-layout", "practice-rhythm", "practice-score-entry", "practice-unified-controls"],
 };
 
 // Only direct, runnable core specs from a single suite can opt into a
@@ -48,6 +48,7 @@ const smokeCosts = {
   "admin-workbench": 35,
   "annotations-smoke": 20,
   "app-settings": 10,
+  "appearance": 35,
   "attachment-revision-cors": 75,
   "attachments-smoke": 40,
   "connections": 100,
@@ -65,7 +66,6 @@ const smokeCosts = {
   "musicxml-audio-session": 25,
   "musicxml-cursor-overflow": 25,
   "musicxml-native-selection": 30,
-  "musicxml-offline": 25,
   "musicxml-playback": 75,
   "musicxml-solfege": 75,
   "musicxml-startup": 65,
@@ -79,7 +79,9 @@ const smokeCosts = {
   "playback-load-failure": 80,
   "playback-scrub": 35,
   "playback-ux": 35,
+  "playback-preparation": 45,
   "practice-compare": 60,
+  "practice-focus": 60,
   "practice-loop": 35,
   "practice-panel-safe-area": 25,
   "practice-reader-layout": 35,
@@ -88,6 +90,7 @@ const smokeCosts = {
   "practice-unified-controls": 30,
   "preview-notes-smoke": 50,
   "reader-first-page": 10,
+  "reader-practice-exit": 25,
   "resilient-update": 100,
   "rhythm-practice-controls": 10,
   "rhythm-practice-review": 45,

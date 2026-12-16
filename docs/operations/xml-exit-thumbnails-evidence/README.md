@@ -13,7 +13,7 @@ Chromium 390×844、触控模拟、reduced motion；桌面浏览器仿真不是 
 3. 点击“退出”。PDF 仍显示第 4/8 页，缩略条宽度 180px，缩略图却只剩 1 个。
 4. 两次独立 main 生产构建运行均在 `Expected: 8 / Received: 1` 失败，未增加等待或重试。
 
-复现命令：`PRACTICE_TEST_ENGINES=chromium node --test visual-report/reader-practice-exit.test.mjs`。
+复现命令：`PRACTICE_TEST_ENGINES=chromium node --test browser-tests/reader-practice-exit.test.mjs`。
 保留的 [main 失败输出](main-repro.txt)、[测量记录](main-states.json) 来自修复前生产构建。
 最终测试增加了视图切换和生命周期断言；第一轮直接退出仍首先捕获原故障。
 

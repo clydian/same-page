@@ -23,7 +23,7 @@ PR #457 使用仓库原创合成谱例，不含用户原截图、用户谱面或
 ## 回归验证
 
 ```sh
-PRACTICE_TEST_ENGINES=chromium PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node --test visual-report/practice-focus.test.mjs
+PRACTICE_TEST_ENGINES=chromium PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node --test browser-tests/practice-focus.test.mjs
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node --test --test-name-pattern=chromium browser-tests/practice-reader-layout.test.mjs browser-tests/practice-unified-controls.test.mjs browser-tests/playback-ux.test.mjs browser-tests/musicxml-playback.test.mjs browser-tests/practice-compare.test.mjs
 npx vitest run --config vitest.client.config.ts src/client/playback
 npm run lint

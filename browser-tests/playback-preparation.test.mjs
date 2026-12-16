@@ -3,10 +3,10 @@ import { mkdir } from 'node:fs/promises';
 import { before, after, test } from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startProductionPreview } from './production-preview.mjs';
-import { createVisualFixtureSession } from './fixtures.mjs';
+import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
 let app;
 before(async () => {
- app = await startProductionPreview();
+ app = await startProductionPreview({ requireChannels: true });
  await mkdir('artifacts/verification/playback-preparation', { recursive: true });
 }, { timeout: 240000 });
 after(async () => app?.stop());
@@ -35,14 +35,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
    await expect(page.getByText('正在下载乐谱…', { exact: true })).toBeVisible();
    await expect(page.getByRole('progressbar', { name: '正在下载乐谱…' })).toHaveAttribute('value', '0');
    assert.equal(await reader.evaluate(element => element.isConnected), true);
-   await page.screenshot({ path: `artifacts/verification/playback-preparation/${name}-download.png` });
   } finally { resumeDownload?.(); }
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 30000 }).catch(async error => {
    await page.screenshot({ path: `artifacts/verification/playback-preparation/${name}-failure.png` });
    console.error(await page.locator('.practice-notice').allTextContents());
    throw error;
   });
-  await page.screenshot({ path: `artifacts/verification/playback-preparation/${name}-ready.png` });
 
   assert.equal(await reader.evaluate(element => element.isConnected), true);
  });
@@ -96,14 +94,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
    await failure.getByRole('button', { name: '恢复播放器', exact: true }).click();
    await expect(page.getByRole('heading', { name: '恢复播放器', exact: true })).toBeVisible();
    assert.equal(readerNavigations.length, 0, 'guarded SPA navigation must precede any document reload');
-   if (target === 'musicxml-player' && failureKind === '404') await page.locator('section[aria-labelledby="playback-recovery-heading"]').screenshot({ path: `artifacts/verification/playback-preparation/${name}-recovery-action.png` });
    await page.getByRole('button', { name: '重新加载页面', exact: true }).click();
    await expect.poll(() => readerNavigations.length).toBe(1);
    await page.goto(url); await open();
    await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 30000 });
    assert.ok(requests > firstRequests, 'restored module must actually be requested again');
    assert.ok(await page.getByRole('button', { name: '播放', exact: true }).evaluate(element => parseFloat(getComputedStyle(element).width) >= 44), 'player CSS is still loaded');
-   if (target === 'musicxml-player' && failureKind === '404') await page.screenshot({ path: `artifacts/verification/playback-preparation/${name}-recovered.png` });
   });
  }
 }

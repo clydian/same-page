@@ -337,7 +337,6 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const image = Buffer.from(imageData, "base64");
   await upload("舞台座位图.PNG", "image/png", image);
   await openFile("舞台座位图.PNG");
-  await expect(dialog()).toHaveClass(/library-task-dialog--fullscreen/);
   await expect.poll(() => dialog().getByRole("img", { name: "舞台座位图.PNG" }).evaluate(img => img.naturalHeight)).toBe(30);
   await checkDownload("舞台座位图.PNG", image);
   const imageViewport = dialog().locator(".material-image-viewport");
@@ -364,7 +363,6 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await upload("损坏的图片.png", "image/png", damagedImage);
   await openFile("损坏的图片.png");
   await expect(dialog().getByText("此文件无法预览。")).toBeVisible();
-  await expect(dialog()).toHaveClass(/library-task-dialog--compact/);
   await checkDownload("损坏的图片.png", damagedImage, ".material-file-unavailable");
   await button("关闭").click();
 

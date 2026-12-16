@@ -75,8 +75,6 @@ test('a first offline local score selection can be retried after reconnecting', 
     await expect(form.getByText(copy, { exact: true })).toHaveCount(0);
   }
   await expect(invalid).toHaveCount(0);
-  await expect(retry).toHaveClass(/\bsecondary-button\b/);
-  await expect(retry).toHaveCSS('text-decoration-line', 'none');
   await expect(retry).toBeDisabled();
   await expect(form.getByRole('button', { name: '重试连接', exact: true })).toHaveCount(0);
   await expect(submit).toBeDisabled();

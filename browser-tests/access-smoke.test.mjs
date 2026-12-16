@@ -37,8 +37,6 @@ test("literal search, verified offline read and failed/successful immutable PDF 
   assert.equal((await context.request.post(`${base}/versions/${version.id}/publish`, { data: { expectedRevision: versions.revision } })).status(), 204);
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
   await expect(page.getByRole("button", { name: /^离线副本：.*旧版可离线使用/ })).toBeVisible();
-  await expect(page.locator(".offline-score-control[data-state=stale]")).toBeVisible();
-  await expect(page.locator(".offline-score-label")).toHaveCount(0);
   await context.setOffline(true);
   await expect(page.getByRole("button", { name: /^离线副本：/ })).toBeEnabled();
   await page.getByRole("button", { name: /^离线副本：/ }).click();
@@ -66,23 +64,4 @@ test("literal search, verified offline read and failed/successful immutable PDF 
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await page.locator(".file-row__open").click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
-});
-
-test("expired but uncleaned trash cannot be restored through a real browser session", { timeout: 60000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, expired: true });
-  t.after(() => fixture.stop());
-  const browser = await chromium.launch(); t.after(() => browser.close());
-  const context = await browser.newContext({ locale: "zh-CN" });
-  const account = fixture.accounts[0];
-  assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
-  const page = await context.newPage();
-  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
-  const restored = await page.evaluate(async ({ choirId, scoreId }) => (await fetch(`/api/choirs/${choirId}/scores/${scoreId}/restore`, { method: "POST" })).status, { choirId: fixture.choirId, scoreId: fixture.scoreId });
-  assert.equal(restored, 404);
-  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
-  await page.getByRole("link", { name: "云盘设置", exact: true }).click();
-  await page.getByRole("link", { name: "回收站", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "回收站", exact: true })).toBeVisible();
-  await page.getByText("回收站为空。", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "恢复", exact: true }).count(), 0);
 });

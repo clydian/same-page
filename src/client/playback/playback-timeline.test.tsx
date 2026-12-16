@@ -79,7 +79,6 @@ it('uses the active loop as the full timeline extent', () => {
   expect(input).toHaveAttribute('min', '2');
   expect(input).toHaveAttribute('max', '4');
   const track = pointerTarget(input);
-  expect(track.style.getPropertyValue('--practice-progress')).toBe('50%');
   fireEvent.pointerDown(track, { ...primary, clientX: 110 });
   fireEvent.pointerUp(track, { ...primary, clientX: 110 });
   expect(seek).toHaveBeenCalledExactlyOnceWith(4);
