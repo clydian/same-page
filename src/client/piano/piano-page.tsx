@@ -1,4 +1,4 @@
-import { Check, Music2, RotateCw, Settings } from 'lucide-react';
+import { Check, Music2, Settings } from 'lucide-react';
 import { useId, useState, useSyncExternalStore } from 'react';
 import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { useLocation, useParams } from 'react-router-dom';
@@ -42,7 +42,7 @@ function LayoutIcon({ layout }: { layout: Layout }) {
     {layout !== 'single' && <KeyboardIconRow transform="translate(0 14)" />}
   </svg>;
 }
-const queries = ['(orientation: landscape)', '(min-width: 650px)', '(min-width: 820px)'];
+const queries = ['(min-width: 650px)', '(min-width: 820px)'];
 const matchSize = () => queries.map(query => matchMedia(query));
 
 function watchWidth(update: () => void) {
@@ -52,8 +52,7 @@ function watchWidth(update: () => void) {
 }
 
 function visibleWhiteKeys() {
-  const [landscape, medium, wide] = matchSize();
-  if (!landscape.matches) return 0;
+  const [medium, wide] = matchSize();
   return wide.matches ? 15 : medium.matches ? 12 : 8;
 }
 
@@ -71,8 +70,8 @@ export default function PianoPage() {
   const [layout, setLayout] = useState(defaultLayout);
   const [centers, setCenters] = useState<Partial<Record<PianoRow, number>>>({});
   const [keyCount, setKeyCount] = useState(readKeyCount);
-  const autoWidth = useSyncExternalStore(watchWidth, visibleWhiteKeys, () => 0);
-  const width = autoWidth === 0 ? 0 : keyCount ?? autoWidth;
+  const autoWidth = useSyncExternalStore(watchWidth, visibleWhiteKeys);
+  const width = keyCount ?? autoWidth;
   const voices = usePianoVoices();
   const single = layout === 'single';
   const rows: readonly PianoRow[] = single ? ['lower'] : ['upper', 'lower'];
@@ -91,7 +90,7 @@ export default function PianoPage() {
   return <div className="app-page piano-page" data-no-native-selection>
     <TaskHeader title={<span className="visually-hidden">{t('piano.title')}</span>}
       backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`}
-      actions={width > 0 && <div className="piano-actions">
+      actions={<div className="piano-actions">
         <MenuTrigger>
           <Button className="piano-panel-trigger" aria-label={t('piano.layout')} aria-describedby={layoutDescription}>
             <LayoutIcon layout={layout} />
@@ -143,10 +142,7 @@ export default function PianoPage() {
         </DialogTrigger>
       </div>} />
     <main className="piano-main">
-      {width === 0 ? <div className="piano-rotate">
-        <RotateCw size={28} aria-hidden="true" />
-        <p>{t('piano.rotate')}</p>
-      </div> : <div className="piano-keyboards">
+      <div className="piano-keyboards">
         {voices.audioError && <p className="piano-audio-status" role="alert">{t('piano.audioError')}</p>}
         {voices.loading && <p className="piano-audio-status" role="status">{t('piano.loading')}</p>}
         {rows.map(row => {
@@ -162,7 +158,7 @@ export default function PianoPage() {
             <PianoKeyboard start={start} width={width} row={row} single={single} voices={voices} />
           </div>;
         })}
-      </div>}
+      </div>
     </main>
   </div>;
 }

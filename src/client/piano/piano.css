@@ -158,19 +158,6 @@
   padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
-.piano-rotate {
-  display: grid;
-  flex: 1;
-  align-content: center;
-  justify-items: center;
-  gap: .75rem;
-  padding: 1.25rem;
-  color: var(--piano-controls);
-  text-align: center;
-}
-
-.piano-rotate p { margin: 0; }
-
 .piano-navigation {
   display: grid;
   grid-template-columns: repeat(2, var(--piano-control-width)) minmax(0, 64rem) repeat(2, var(--piano-control-width));

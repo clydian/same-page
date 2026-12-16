@@ -49,7 +49,8 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const ready = (event: Event) => { event.preventDefault(); if (!deviceGuide.endsWith("external")) { promptRef.current = event as InstallPromptEvent; setPrompt(promptRef.current); } };
     const complete = () => { promptRef.current = null; setInstalled(true); setRequested(true); setPrompt(null); };
-    const modeChanged = () => { if (inAppMode()) { complete(); setRunningInApp(true); setOpen(false); } };
+    // A temporary Fullscreen API session is not an installation.
+    const modeChanged = () => { if (!document.fullscreenElement && inAppMode()) { complete(); setRunningInApp(true); setOpen(false); } };
     const queries = appModes.map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
     window.addEventListener("beforeinstallprompt", ready);
     window.addEventListener("appinstalled", complete);
