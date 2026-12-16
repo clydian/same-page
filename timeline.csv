@@ -1,0 +1,147 @@
+build,scenario,event,ms
+before,main,click,0
+before,main,pdf start,4
+before,main,pdf end,2698
+before,main,engine start,2707
+before,main,shot main,4433
+before,main,engine end,5405
+before,main,worker start,5781
+before,main,worker end,5805
+before,main,visible,6577
+before,attachment,click,0
+before,attachment,list start,59
+before,attachment,list end,103
+before,attachment,att put,127
+before,attachment,shot attachment,601
+before,attachment,att committed,2058
+before,attachment,visible,2066
+before,folder-first,click,0
+before,folder-first,folder start,35
+before,folder-first,folder end,2347
+before,folder-first,dir put,2377
+before,folder-first,shot folder-first,2871
+before,folder-first,dir committed,4305
+before,folder-first,visible,4372
+before,folder-hot,click,0
+before,folder-hot,visible,27
+before,folder-hot,folder start,36
+before,folder-hot,shot folder-hot,264
+before,folder-hot,folder end,2312
+before,folder-hot,dir put,2345
+before,folder-hot,dir committed,2350
+before,folder-cold,click,0
+before,folder-cold,folder start,28
+before,folder-cold,shot folder-cold,728
+before,folder-cold,folder end,2337
+before,folder-cold,dir put,2351
+before,folder-cold,dir committed,2353
+before,folder-cold,visible,2362
+before,edit,click,0
+before,edit,material start,7
+before,edit,material end,87
+before,edit,closed,111
+before,edit,folder start,116
+before,edit,shot edit,580
+before,edit,folder end,2353
+before,edit,dir put,2359
+before,edit,dir committed,2360
+before,edit,visible,2373
+before,add,click,0
+before,add,closed,85
+before,add,folder start,93
+before,add,shot add,553
+before,add,folder end,2323
+before,add,dir put,2347
+before,add,dir committed,2360
+before,add,visible,2385
+before,preview,versions start,0
+before,preview,versions end,107
+before,preview,engine start,186
+before,preview,layers start,191
+before,preview,engine end,267
+before,preview,worker start,396
+before,preview,worker end,415
+before,preview,layers end,640
+before,preview,notes start,655
+before,preview,pdf start,665
+before,preview,pdf end,741
+before,preview,notes end,1115
+before,preview,notes start,1121
+before,preview,shot candidate,2667
+before,preview,notes end,4354
+before,preview,visible,4458
+after,main,click,0
+after,main,pdf start,9
+after,main,engine start,18
+after,main,pdf end,2711
+after,main,engine end,2727
+after,main,worker start,2892
+after,main,worker end,2932
+after,main,visible,3355
+after,main,shot main,4457
+after,attachment,click,0
+after,attachment,list start,34
+after,attachment,list end,56
+after,attachment,visible,73
+after,attachment,att put,81
+after,attachment,shot attachment,560
+after,attachment,att committed,2025
+after,folder-first,click,0
+after,folder-first,folder start,33
+after,folder-first,folder end,2268
+after,folder-first,visible,2365
+after,folder-first,dir put,2382
+after,folder-first,shot folder-first,2875
+after,folder-first,dir committed,4294
+after,folder-hot,click,0
+after,folder-hot,visible,72
+after,folder-hot,folder start,105
+after,folder-hot,shot folder-hot,326
+after,folder-hot,folder end,2352
+after,folder-hot,dir put,2404
+after,folder-hot,dir committed,2433
+after,folder-cold,click,0
+after,folder-cold,folder start,25
+after,folder-cold,visible,60
+after,folder-cold,shot folder-cold,663
+after,folder-cold,folder end,2272
+after,folder-cold,dir put,2307
+after,folder-cold,dir committed,2321
+after,edit,click,0
+after,edit,material start,8
+after,edit,material end,69
+after,edit,closed,95
+after,edit,visible,95
+after,edit,dir put,100
+after,edit,dir committed,103
+after,edit,folder start,106
+after,edit,shot edit,560
+after,edit,folder end,2365
+after,edit,dir put,2379
+after,edit,dir committed,2380
+after,add,click,0
+after,add,root/create start,4
+after,add,root/create end,157
+after,add,closed,179
+after,add,visible,179
+after,add,dir put,183
+after,add,dir committed,185
+after,add,folder start,188
+after,add,shot add,679
+after,add,folder end,2422
+after,add,dir put,2441
+after,add,dir committed,2444
+after,preview,versions start,0
+after,preview,versions end,194
+after,preview,engine start,226
+after,preview,layers start,227
+after,preview,engine end,285
+after,preview,worker start,507
+after,preview,worker end,591
+after,preview,layers end,680
+after,preview,notes start,705
+after,preview,pdf start,993
+after,preview,pdf end,1053
+after,preview,notes end,1209
+after,preview,visible,1368
+after,preview,shot candidate,2669
