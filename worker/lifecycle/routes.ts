@@ -99,16 +99,20 @@ lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
   const principal = await resolveContextPrincipal(context);
   if (principal?.kind !== "user") throw new AuthorizationError();
   const credits = context.req.query("credits") === "1";
-  // Read the requester and the visible directory from the same snapshot.
-  const result = await context.env.DB.prepare(`SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS managementScope, m.spend_credits, m.grant_credits,
+  // Evaluate the requester's permissions once in the same snapshot as the directory.
+  const result = await context.env.DB.prepare(`WITH actor AS MATERIALIZED (
+      SELECT id, choir_id, removeMembers AS canManageLifecycle FROM membership_capabilities
+      WHERE choir_id = ? AND user_id = ?
+    )
+    SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS managementScope, m.spend_credits, m.grant_credits,
     m.removed_at AS removedAt, m.lifecycle_revision AS revision, m.removed_for_deletion_id IS NOT NULL AS userDeleted,
-    c.owner_membership_id = m.id AS isOwner, m.id = actor.id AS isActor, actor.removeMembers AS canManageLifecycle,
+    c.owner_membership_id = m.id AS isOwner, m.id = actor.id AS isActor, actor.canManageLifecycle,
     CASE WHEN m.status = 'removed' AND m.removed_at > ? AND m.removed_for_deletion_id IS NULL THEN 1 ELSE 0 END AS recoverable
-    FROM membership_capabilities actor JOIN memberships m ON m.choir_id = actor.choir_id
+    FROM actor JOIN memberships m ON m.choir_id = actor.choir_id
     JOIN choirs c ON c.id = m.choir_id
-    WHERE actor.choir_id = ? AND actor.user_id = ? AND (m.status = 'active' OR actor.removeMembers = 1)
+    WHERE m.status = 'active' OR actor.canManageLifecycle = 1
     ORDER BY m.status, m.display_name`)
-    .bind(Date.now() - RECOVERY_PERIOD_MS, choirId, principal.userId)
+    .bind(choirId, principal.userId, Date.now() - RECOVERY_PERIOD_MS)
     .all<{
       id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number;
       recoverable: number; permissions: string; managementScope: string; spend_credits: number; grant_credits: number;
