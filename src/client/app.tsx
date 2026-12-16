@@ -2,6 +2,7 @@ import { useApplicationIdentity } from "./auth/application-identity";
 import { FeedbackToastProvider } from "./components/feedback-toast";
 import { DriveVisitReporter } from "./drives/drive-visit-reporter";
 import { AppearanceProvider } from "./appearance/appearance";
+import { usePianoDisplay } from "./piano/use-piano-display";
 import { PlaybackGate } from "./playback/playback-gate";
 import { ConnectionControl, ConnectionHelpProvider } from "./connection/connection-control";
 import { reloadAfterJoin } from "./connection/connection";
@@ -62,6 +63,7 @@ const PrivacyPage = lazy(() => import("./routes/privacy-page"));
 const DiagnosticsPage = lazy(() => import("./diagnostics/diagnostics-page"));
 
 export function AppRoutes() {
+  const pianoLink = usePianoDisplay();
   const t = useMessages("language");
   const location = useLocation();
   // Existing home-screen icons can still open /. Only a fresh installed launch runs startup there.
@@ -94,7 +96,7 @@ export function AppRoutes() {
               </Route>
               {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
                 key={`${scope}/${page}`} path={`${scope}/${page}`}
-                element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
+                element={<RouteContent><WorkspacePage page={page} pianoLink={pianoLink} /></RouteContent>} />))}
             </Route>
             {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
               <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />

@@ -3,7 +3,6 @@ import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { openPiano } from './piano-audio';
 
 type Input = number | 'keyboard';
-type Voice = { inputs: Set<Input>; release: (cancelled: boolean) => void };
 export type PianoRow = 'lower' | 'upper';
 type HeldNote = { midi: number; row: PianoRow };
 
@@ -12,22 +11,22 @@ function emptyRows() { return { lower: new Set<number>(), upper: new Set<number>
 export function usePianoVoices() {
   const audio = useRef<ReturnType<typeof openPiano> | null>(null);
   const held = useRef(new Map<Input, HeldNote>());
-  const voices = useRef(new Map<number, Voice>());
+  const releaseByMidi = useRef(new Map<number, (cancelled: boolean) => void>());
   const [pressed, setPressed] = useState(emptyRows);
   const [program, setProgram] = useState(0);
   const [audioError, setAudioError] = useState(false);
   const [loading, setLoading] = useState(false);
-  const updatePressed = () => {
+  function pressedRows() {
     const rows = emptyRows();
     for (const { row, midi } of held.current.values()) rows[row].add(midi);
-    setPressed(rows);
-  };
+    return rows;
+  }
 
   const dispose = useCallback(() => {
     audio.current?.close();
     audio.current = null;
     held.current.clear();
-    voices.current.clear();
+    releaseByMidi.current.clear();
   }, []);
   const silence = useCallback(() => {
     dispose();
@@ -52,15 +51,12 @@ export function usePianoVoices() {
     if (!note) return;
     const { midi } = note;
     held.current.delete(input);
-    const voice = voices.current.get(midi);
-    if (voice) {
-      voice.inputs.delete(input);
-      if (!voice.inputs.size) {
-        voice.release(cancelled);
-        voices.current.delete(midi);
-      }
+    const rows = pressedRows();
+    if (!rows.lower.has(midi) && !rows.upper.has(midi)) {
+      releaseByMidi.current.get(midi)?.(cancelled);
+      releaseByMidi.current.delete(midi);
     }
-    updatePressed();
+    setPressed(rows);
   }
 
   function press(input: Input, midi: number, row: PianoRow) {
@@ -68,7 +64,7 @@ export function usePianoVoices() {
     if (note?.midi === midi && note.row === row) return;
     end(input, true);
     held.current.set(input, { midi, row });
-    updatePressed();
+    setPressed(pressedRows());
     setAudioError(false);
     let current = audio.current;
     const fail = () => {
@@ -83,12 +79,9 @@ export function usePianoVoices() {
         setLoading(true);
         void current.ready.then(() => { if (audio.current === current) setLoading(false); }, fail);
       }
-      let voice = voices.current.get(midi);
-      if (!voice) {
-        voice = { inputs: new Set(), release: current.play(midi) };
-        voices.current.set(midi, voice);
+      if (!releaseByMidi.current.has(midi)) {
+        releaseByMidi.current.set(midi, current.play(midi));
       }
-      voice.inputs.add(input);
     } catch {
       fail();
     }
@@ -106,8 +99,8 @@ export function usePianoVoices() {
     }
     audio.current?.silence();
     held.current.clear();
-    voices.current.clear();
-    updatePressed();
+    releaseByMidi.current.clear();
+    setPressed(emptyRows());
   }
 
   function selectProgram(next: number) {

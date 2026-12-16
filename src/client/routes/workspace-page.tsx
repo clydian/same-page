@@ -7,6 +7,7 @@ import { IdentityNotice } from "../auth/local-entry";
 import { AppHeader } from "../components/app-header";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { PersonalSettingsLinks } from "../components/personal-settings-links";
+import type { PianoLink } from "../piano/use-piano-display";
 import type { DriveLibrarySnapshot } from "../score-library/drive-library";
 import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { useDriveLibraryResource } from "../score-library/use-drive-library";
@@ -26,12 +27,12 @@ const MechanicalMetronome = createLucideIcon("mechanical-metronome", [
   ["path", { d: "m11 17 3.6-9.7m-2.8 2.9 3.7 1.4", key: "pendulum" }],
 ]);
 
-export default function WorkspacePage({ page }: { page: Page }) {
+export default function WorkspacePage({ page, pianoLink }: { page: Page; pianoLink: PianoLink }) {
   const { choirId } = useParams();
-  return page === "tools" ? <ToolsWorkspace choirId={choirId} /> : <PersonalWorkspaceRoute choirId={choirId} />;
+  return page === "tools" ? <ToolsWorkspace choirId={choirId} pianoLink={pianoLink} /> : <PersonalWorkspaceRoute choirId={choirId} />;
 }
 
-function ToolsWorkspace({ choirId }: { choirId?: string }) {
+function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: PianoLink }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
@@ -72,7 +73,7 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
           <BookOpen size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{glossary("title")}</strong>
         </Link></li>
-        <li><Link className="workspace-tool" to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
+        <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
           <Piano size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("piano.title")}</strong>
         </Link></li>
