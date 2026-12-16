@@ -1,4 +1,4 @@
-import { ListMusic, X } from "lucide-react";
+import { Grid2X2, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
@@ -40,7 +40,7 @@ export function ReaderToolLauncher({ compact, onSelect }: { compact: boolean; on
       </Button>;
     })}
     {compact && <Button aria-label={t("tools")} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
-      {expanded ? <X size={21} /> : <ListMusic size={21} />}
+      {expanded ? <X size={21} /> : <Grid2X2 size={20} aria-hidden="true" />}
     </Button>}
   </div>;
 }
