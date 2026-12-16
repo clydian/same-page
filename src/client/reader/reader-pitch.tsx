@@ -1,4 +1,4 @@
-import { Mic, Square } from "lucide-react";
+import { Mic, MicOff } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { useMessages } from "../../i18n";
 import { useAppearance } from "../appearance/appearance-context";
@@ -8,8 +8,9 @@ import "../pitch-monitor/pitch-monitor.css";
 
 const semitones = 10;
 
-export default function ReaderPitch() {
+export default function ReaderPitch({ minimized }: { minimized: boolean }) {
   const t = useMessages("practice");
+  const reader = useMessages("reader");
   const { dark } = useAppearance();
   const { status, start, stopListening, resumeListening, view, error } = usePitchMonitor(semitones);
   const stop = useEffectEvent(() => stopListening());
@@ -24,19 +25,21 @@ export default function ReaderPitch() {
     };
   }, []);
 
-  const active = status !== "idle" && !resumeListening;
-  const Icon = active ? Square : Mic;
+  const needsGesture = status === "idle" || Boolean(resumeListening);
+  const midi = status === "live" ? view.current.midi : null;
   return <div className="reader-pitch">
-    <PitchMonitorPlot frames={active ? view.frames : []} right={view.current.time} center={view.center}
+    {!minimized && <PitchMonitorPlot frames={status === "live" ? view.frames : []} right={view.current.time} center={view.center}
       seconds={monitorSeconds} semitones={semitones} signature={0} tonic={0}
-      label={t("pitchMonitor.graph")} showPitchLine dark={dark} />
+      label={t("pitchMonitor.graph")} showPitchLine dark={dark} />}
     <div className="reader-tool-row">
-      {active && view.current.midi !== null ? <PitchMonitorNote midi={view.current.midi} /> : <strong>—</strong>}
-      <button type="button" className="primary-button" onClick={resumeListening ?? (active ? stopListening : () => void start())}>
-        <Icon size={18} />{t(active ? "sight.stop" : "pitchMonitor.listen")}
-      </button>
+      {needsGesture && minimized && <MicOff size={18} role="img" aria-label={reader("expandToListen")} />}
+      {needsGesture && !minimized && <button type="button" className="primary-button" onClick={resumeListening ?? (() => void start())}>
+        <Mic size={18} />{t("pitchMonitor.listen")}
+      </button>}
+      {!needsGesture && (midi === null ? <strong>—</strong> : <PitchMonitorNote midi={midi} />)}
     </div>
-    {status === "starting" && !resumeListening && <p role="status">{t("sight.waitingMicrophone")}</p>}
-    {error && <p role="alert">{t(`sight.${error}`)}</p>}
+    {status === "starting" && !resumeListening && <p className={minimized ? "visually-hidden" : undefined}
+      role="status">{t("sight.waitingMicrophone")}</p>}
+    {error && <p className={minimized ? "visually-hidden" : undefined} role="alert">{t(`sight.${error}`)}</p>}
   </div>;
 }

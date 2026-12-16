@@ -128,6 +128,7 @@ test('the floating piano and navigation never overlap or move the score', async 
   await expect(chrome).toHaveCount(0);
   const key = panel.getByRole('button', { name: 'C4', exact: true });
   await expect(key).toBeVisible();
+  await expect(panel.getByRole('button', { name: /最小化/ })).toHaveCount(0);
   const grip = await panel.getByRole('slider').boundingBox();
   await page.mouse.move(grip.x + 10, grip.y + 10);
   await page.mouse.down();
@@ -156,7 +157,7 @@ test('the floating piano and navigation never overlap or move the score', async 
   await expect(chrome).toHaveCount(0);
 });
 
-test('the same metronome survives chrome and rotation, switching tools releases it and isolates typing', async t => {
+test('the same metronome survives minimizing, chrome and rotation, switching tools releases it and isolates typing', async t => {
   const page = await open(t);
   const button = name => page.getByRole('button', { name, exact: true });
   const panel = page.locator('.reader-tool-panel');
@@ -187,11 +188,29 @@ test('the same metronome survives chrome and rotation, switching tools releases 
   await page.mouse.up();
   const moved = await panel.boundingBox();
   expect(moved.x).toBeGreaterThan(450);
+  await button('最小化节拍器').click();
+  const summary = panel.locator('.metronome-summary');
+  await expect(summary).toContainText('7/8');
+  await expect(summary).toContainText('96 BPM');
+  await expect(button('停止')).toBeHidden();
+  await expect(panel.getByRole('textbox')).toHaveCount(0);
+  const compact = await panel.boundingBox();
+  expect(compact.height).toBeLessThan(moved.height / 2);
+  expect(compact.width).toBeLessThan(moved.width);
+  const beats = summary.locator('.metronome-pulse');
+  await expect(beats).toHaveCount(3);
+  const activeBeat = () => beats.evaluateAll(items => items.findIndex(item => item.hasAttribute('data-active')));
+  await expect.poll(activeBeat).toBeGreaterThanOrEqual(0);
+  const firstBeat = await activeBeat();
+  await expect.poll(async () => [firstBeat, -1].includes(await activeBeat())).toBe(false);
   await center();
   await expect(preview).toHaveValue('1');
   await expect(panel).toBeHidden();
   await expect(button('节拍器')).toHaveAttribute('aria-pressed', 'true');
   await center();
+  await expect(summary).toBeVisible();
+  expect(await panel.boundingBox()).toEqual(compact);
+  await button('展开节拍器').click();
   await expect(button('停止')).toBeVisible();
   expect(await panel.boundingBox()).toEqual(moved);
   await expect(page.getByLabel('BPM', { exact: true })).toHaveValue('96');
@@ -209,6 +228,7 @@ test('the same metronome survives chrome and rotation, switching tools releases 
   await expect.poll(audioStates).toEqual(['closed']);
   const input = page.getByRole('searchbox');
   await input.fill('dolce');
+  await expect(panel.getByRole('button', { name: /最小化/ })).toHaveCount(0);
   await input.press('ArrowRight');
   await input.press('PageDown');
   await center();
@@ -224,7 +244,7 @@ test('the same metronome survives chrome and rotation, switching tools releases 
   await expect(panel).toHaveCount(0);
 });
 
-test('pitch requires a gesture, keeps the live trace on reveal and releases input on close or edit', async t => {
+test('pitch requires a gesture, updates while minimized and releases input on close or edit', async t => {
   const page = await open(t);
   const button = name => page.getByRole('button', { name, exact: true });
   const tracks = () => page.evaluate(() => window.tracks.map(track => track.readyState));
@@ -234,6 +254,7 @@ test('pitch requires a gesture, keeps the live trace on reveal and releases inpu
       const context = new AudioContext();
       const destination = context.createMediaStreamDestination();
       const tone = context.createOscillator();
+      window.tone = tone;
       tone.frequency.value = 440;
       tone.connect(destination);
       tone.start();
@@ -246,6 +267,9 @@ test('pitch requires a gesture, keeps the live trace on reveal and releases inpu
   });
   await button('音高仪').click();
   await expect(button('开始监听')).toBeVisible();
+  await button('最小化音高仪').click();
+  await expect(button('开始监听')).toBeHidden();
+  await button('展开音高仪').click();
   expect(await tracks()).toEqual([]);
   await button('开始监听').click();
   const note = page.locator('.pitch-monitor-note');
@@ -254,13 +278,23 @@ test('pitch requires a gesture, keeps the live trace on reveal and releases inpu
   const snapshot = () => plot.evaluate(canvas => canvas.toDataURL());
   const first = await snapshot();
   await expect.poll(snapshot).not.toBe(first);
+  await expect(button('停止')).toHaveCount(0);
+  await button('最小化音高仪').click();
+  await expect(plot).toHaveCount(0);
+  await expect(note.locator('.pitch-monitor-tuner')).toBeVisible();
+  await page.evaluate(() => { window.tone.frequency.value = 493.883; });
+  await expect(note).toContainText('B4');
+  await expect(note).toContainText('¢');
   await page.mouse.click(415, 130);
   await expect(page.getByRole('slider', { name: '跳转页码' })).toBeVisible();
-  await expect(plot).toBeHidden();
+  await expect(note).toBeHidden();
   expect(await tracks()).toEqual(['live']);
   await page.mouse.click(415, 130);
-  await expect(note).toContainText('A4');
+  await expect(note).toContainText('B4');
+  await button('展开音高仪').click();
+  await expect(plot).toBeVisible();
   expect(await tracks()).toEqual(['live']);
+  await button('最小化音高仪').click();
   await button('关闭').click();
   await expect.poll(tracks).toEqual(['ended']);
   await page.mouse.click(415, 130);

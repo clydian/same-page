@@ -7,6 +7,8 @@ export type Meter = { numerator: number; denominator: Denominator; grouping?: re
 export type Subdivision = 'off' | 'binary' | 'triplet' | 'written';
 export type TempoUnit = 'half' | 'quarter' | 'eighth' | 'sixteenth' | 'dottedQuarter' | 'dottedEighth';
 
+export const meterName = ({ numerator, denominator }: Meter) => `${numerator}/${denominator}`;
+
 export const commonMeters: readonly Meter[] = [
   { numerator: 2, denominator: 4 }, { numerator: 3, denominator: 4 },
   { numerator: 4, denominator: 4 }, { numerator: 6, denominator: 8 },

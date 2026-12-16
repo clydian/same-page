@@ -1,4 +1,4 @@
-import { Grid2X2, X } from "lucide-react";
+import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
@@ -73,10 +73,12 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
   // The same fraction of the available travel survives rotation and keyboard resize.
   const [{ x, y }, move] = useState({ x: .5, y: 1 });
   const vertical = tool === "piano";
+  const canMinimize = tool === "pitch" || tool === "metronome";
+  const [minimized, setMinimized] = useState(false);
   useExitLayer(!hidden, "overlay", () => { onClose(); return true; });
 
   return <div ref={bounds} className="reader-tool-bounds" hidden={hidden}>
-    <section ref={panel} className="reader-tool-panel" role="dialog" aria-label={label} data-tool={tool}
+    <section ref={panel} className="reader-tool-panel" role="dialog" aria-label={label} data-tool={tool} data-minimized={minimized || undefined}
       style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)` }}
       onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) onClose(); }}>
       <header data-no-native-selection>
@@ -107,9 +109,13 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
               y: rect.height <= size.height ? y : clamp((event.clientY - rect.top - grab.current.y) / (rect.height - size.height)),
             });
           }} />
+        {canMinimize && <Button aria-label={t(minimized ? "expandTool" : "minimizeTool", { tool: label })}
+          aria-expanded={!minimized} onPress={() => setMinimized(value => !value)}>
+          {minimized ? <Maximize2 size={17} /> : <Minus size={20} />}
+        </Button>}
         <Button autoFocus aria-label={t("close")} onPress={onClose}><X size={21} /></Button>
       </header>
-      <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} /></Suspense>
+      <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} minimized={minimized} /></Suspense>
     </section>
   </div>;
 }

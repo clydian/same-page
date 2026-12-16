@@ -3,7 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { useMessages } from '../../i18n';
 import { useExitLayer } from '../navigation/navigation-context';
 import { MeterControls } from './meter-controls';
-import { commonMeters, maxBpm, metronomePattern, minBpm, type Meter, type Subdivision } from './pattern';
+import { commonMeters, maxBpm, meterName, metronomePattern, minBpm, type Meter, type Subdivision } from './pattern';
 import { useMetronomeAudio } from './use-metronome-audio';
 import { TapTempoPanel } from './tap-tempo-panel';
 import './metronome.css';
@@ -11,9 +11,10 @@ import './metronome.css';
 const tempoSteps = [-10, -1, 1, 10];
 const boundBpm = (value: number) => Math.max(minBpm, Math.min(maxBpm, value));
 
-export default function Metronome({ renderHeader, hidden = false }: {
+export default function Metronome({ renderHeader, hidden = false, minimized = false }: {
   renderHeader?: (title: string, onBack?: () => void) => ReactNode;
   hidden?: boolean;
+  minimized?: boolean;
 }) {
   const standalone = Boolean(renderHeader);
   const t = useMessages('practice');
@@ -31,7 +32,7 @@ export default function Metronome({ renderHeader, hidden = false }: {
     setTapping(false);
   }
 
-  useExitLayer(tapping && !hidden, 'overlay', () => {
+  useExitLayer(tapping && !hidden && !minimized, 'overlay', () => {
     leaveTapTempo();
     return true;
   });
@@ -62,6 +63,18 @@ export default function Metronome({ renderHeader, hidden = false }: {
   const unit = t(`standaloneMetronome.units.${pattern.unit}`);
   const activePulse = pulse && pattern.pulses.includes(pulse) ? pulse : null;
   const TransportIcon = running ? Square : Play;
+  const pulses = <div className="metronome-pulses" aria-hidden="true" data-grouped={pattern.unequal || undefined}
+    style={{ gridTemplateColumns: pattern.unequal ? pattern.groups.map(group => `minmax(0, ${group}fr)`).join(' ')
+      : `repeat(${Math.min(8, pattern.groups.length)}, auto)` }}>
+    {pattern.counts.map((count, beat) => <div key={beat} className="metronome-pulse"
+      data-downbeat={beat === 0 || undefined} data-active={activePulse?.beat === beat || undefined}>
+      <span className="metronome-pulse-mark" />
+      {count > 1 && <div className="metronome-pulse-parts">
+        {Array.from({ length: count }, (_, part) => <i key={part}
+          data-active={activePulse?.beat === beat && activePulse.part === part || undefined} />)}
+      </div>}
+    </div>)}
+  </div>;
   const content = tapping
     ? <TapTempoPanel onExit={leaveTapTempo} onApply={next => { setBpm(next); leaveTapTempo(); }} />
     : <>
@@ -87,18 +100,7 @@ export default function Metronome({ renderHeader, hidden = false }: {
             </button>)}
           </div>
         </div>
-        <div className="metronome-pulses" aria-hidden="true" data-grouped={pattern.unequal || undefined}
-          style={{ gridTemplateColumns: pattern.unequal ? pattern.groups.map(group => `minmax(0, ${group}fr)`).join(' ')
-            : `repeat(${Math.min(8, pattern.groups.length)}, auto)` }}>
-          {pattern.counts.map((count, beat) => <div key={beat} className="metronome-pulse"
-            data-downbeat={beat === 0 || undefined} data-active={activePulse?.beat === beat || undefined}>
-            <span className="metronome-pulse-mark" />
-            {count > 1 && <div className="metronome-pulse-parts">
-              {Array.from({ length: count }, (_, part) => <i key={part}
-                data-active={activePulse?.beat === beat && activePulse.part === part || undefined} />)}
-            </div>}
-          </div>)}
-        </div>
+        {!minimized && pulses}
         <button type="button" className="primary-button metronome-transport" onClick={() => { void toggle(); }}>
           <TransportIcon size={19} fill="currentColor" aria-hidden="true" />{t(running ? 'standaloneMetronome.stop' : 'standaloneMetronome.start')}
         </button>
@@ -112,7 +114,13 @@ export default function Metronome({ renderHeader, hidden = false }: {
   if (!renderHeader) return <div className="metronome-layout reader-metronome" data-no-native-selection
     onKeyDown={event => {
       if (tapping && event.key === 'Escape') { event.preventDefault(); leaveTapTempo(); }
-    }}>{content}</div>;
+    }}>
+    {minimized && <div className="metronome-summary">
+      <div><strong>{meterName(meter)}</strong><span>{t('standaloneMetronome.tapBpm', { bpm })}</span></div>
+      {pulses}
+    </div>}
+    <div hidden={minimized}>{content}</div>
+  </div>;
 
   return <div className={`app-page metronome-page${tapping ? ' metronome-tap-page' : ''}`} data-no-native-selection
     onKeyDown={event => { if (tapping && event.key === 'Escape') leaveTapTempo(); }}>
