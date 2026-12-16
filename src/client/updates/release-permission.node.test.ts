@@ -93,15 +93,17 @@ it('does not grant a first display permission or relabel another running build d
  }
 });
 
-it('exposes an offline refresh error and clears it after a successful readback',async()=>{
+it('leaves offline guidance to the update panel and clears an online read error after recovery',async()=>{
  vi.stubGlobal('navigator',{onLine:false});
  vi.stubGlobal('fetch',vi.fn(async()=>{throw new TypeError('Failed to fetch');}));
  await expect(refreshReleaseChannel()).rejects.toThrow('Failed to fetch');
- expect(useReleaseChannel().error).toBe('当前离线，请联网后重试。');
- vi.stubGlobal('navigator',{onLine:true});
- vi.stubGlobal('fetch',vi.fn(async()=>Response.json(stable)));
- await refreshReleaseChannel();
  expect(useReleaseChannel().error).toBe('');
+ vi.stubGlobal('navigator',{onLine:true});
+ await expect(refreshReleaseChannel()).rejects.toThrow('Failed to fetch');
+ expect(useReleaseChannel().error).toBe('版本信息暂不可用，请稍后重试。');
+ vi.stubGlobal('fetch',vi.fn(async()=>Response.json(stable)));
+ await expect(refreshReleaseChannel()).resolves.toEqual(stable);
+ expect(useReleaseChannel()).toMatchObject({target:stable,error:''});
 });
 
 it('starts online readback independently of receipt storage and persists the confirmed target',async()=>{
@@ -133,7 +135,7 @@ it('retains offline running-channel attribution when readback fails before stora
  await new Promise(resolve=>setTimeout(resolve,0));
  finishRead(cache);
  await expect(refresh).rejects.toThrow('Failed to fetch');
- expect(useReleaseChannel()).toMatchObject({runningChannel:'beta',error:'当前离线，请联网后重试。'});
+ expect(useReleaseChannel()).toMatchObject({runningChannel:'beta',error:''});
  expect(await readReleaseReceipt(origin)).toEqual({confirmed:beta,permitted:beta});
 });
 
