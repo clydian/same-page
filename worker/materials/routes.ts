@@ -37,7 +37,8 @@ const insert = `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name
     AND (?6 IS NULL OR EXISTS (SELECT 1 FROM scores s JOIN score_versions v ON v.id = s.current_version_id
       WHERE s.choir_id = ?1 AND s.id = ?6 AND s.trashed_at IS NULL AND s.purged_at IS NULL AND v.state = 'ready'))
     AND ${operationPredicate("uploadFiles")}
-  ON CONFLICT(choir_id, id) DO NOTHING RETURNING id,
+  ON CONFLICT(choir_id, id) DO NOTHING`;
+const reserveFile = `${insert} RETURNING id,
   CASE WHEN EXISTS (SELECT 1 FROM choirs WHERE id = ?1 AND plan = 'free') THEN size_bytes ELSE 0 END AS platformBytes`;
 
 for (const path of [root, `${root}/*`]) {
@@ -80,10 +81,10 @@ materialsRoutes.post(root, async context => {
     "SELECT file_name FROM scores WHERE choir_id = ? AND id = ?",
   ).bind(choirId, value.scoreId).first<string>("file_name")) : value.name;
   if (!name) return context.json({ error: "not_found" }, 404);
-  const inserted = await context.env.DB.prepare(insert).bind(choirId, value.id, value.parentId, value.kind, name,
+  const inserted = await context.env.DB.prepare(`${insert} RETURNING ${entryColumns}`).bind(choirId, value.id, value.parentId, value.kind, name,
     scoreId, value.kind === "text" ? value.text : null, value.kind === "link" ? value.url : null, null, 0, 1, Date.now(),
-    writer.id).first();
-  if (inserted) return context.json({ id: value.id }, 201);
+    writer.id).first<MaterialEntry>();
+  if (inserted) return context.json({ id: value.id, entry: context.req.query("receipt") === "entry" ? inserted : undefined }, 201);
   const existing = await context.env.DB.prepare(`SELECT id FROM drive_materials WHERE choir_id = ? AND id = ? AND parent_id IS ? AND kind = ? AND ${activeMember}`)
     .bind(choirId, value.id, value.parentId, value.kind, writer.id).first();
   return existing ? context.json({ id: value.id }) : context.json({ error: "material_conflict" }, 409);
@@ -103,7 +104,7 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
   const { id, parentId, name, size } = value.data;
   const { DB: db, SCORES_BUCKET: bucket } = context.env;
   const key = `choirs/${choirId}/materials/${id}/${crypto.randomUUID()}`;
-  const reserved = await db.prepare(insert).bind(choirId, id, parentId, "file", name, null, null, null, key, size, 0, Date.now(),
+  const reserved = await db.prepare(reserveFile).bind(choirId, id, parentId, "file", name, null, null, null, key, size, 0, Date.now(),
     writer.id).first<{ id: string; platformBytes: number }>();
   if (!reserved) {
     const existing = await db.prepare(`SELECT ready FROM drive_materials WHERE choir_id = ? AND id = ? AND parent_id IS ?
@@ -117,10 +118,10 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
       position = COALESCE((SELECT MAX(sibling.position) + 1 FROM drive_materials sibling
         WHERE sibling.choir_id = drive_materials.choir_id AND sibling.parent_id IS drive_materials.parent_id AND sibling.ready = 1), 0)
       WHERE choir_id = ? AND id = ?
-      AND object_key = ? AND ready = 0 AND ${operationPredicate("uploadFiles")} RETURNING id`)
-      .bind(Date.now(), choirId, id, key, writer.id).first();
+      AND object_key = ? AND ready = 0 AND ${operationPredicate("uploadFiles")} RETURNING ${entryColumns}`)
+      .bind(Date.now(), choirId, id, key, writer.id).first<MaterialEntry>();
     if (!published) throw new AuthorizationError();
-    return context.json({ id }, 201);
+    return context.json({ id, entry: context.req.query("receipt") === "entry" ? published : undefined }, 201);
   } catch (error) {
     await discardUnpublishedObject(db, key, reserved.platformBytes,
       db.prepare("DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND object_key = ? AND ready = 0").bind(choirId, id, key),
@@ -178,9 +179,10 @@ materialsRoutes.patch(`${root}/:id`, async context => {
     url = COALESCE(?3, url), updated_at = MAX(?4, updated_at + 1), edit_version_required = (?5 IS NOT NULL)
     WHERE choir_id = ?6 AND id = ?7 AND ready = 1 AND kind <> 'score'
       AND (updated_at = ?5 OR (?5 IS NULL AND edit_version_required = 0))
-      AND (?2 IS NULL OR kind = 'text') AND (?3 IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} RETURNING id`)
-    .bind(name, text ?? null, url ?? null, Date.now(), expectedUpdatedAt ?? null, choirId, context.req.param("id"), writer.id).first();
-  return changed ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
+      AND (?2 IS NULL OR kind = 'text') AND (?3 IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} RETURNING ${entryColumns}`)
+    .bind(name, text ?? null, url ?? null, Date.now(), expectedUpdatedAt ?? null, choirId, context.req.param("id"), writer.id).first<MaterialEntry>();
+  if (!changed) return context.json({ error: "material_conflict" }, 409);
+  return context.req.query("receipt") === "entry" ? context.json({ entry: changed }) : context.body(null, 204);
 });
 
 materialsRoutes.delete(`${root}/:id`, async context => {

@@ -1,12 +1,30 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPdfDocument } from "./pdf-document";
 
-const engine = vi.hoisted(() => ({ getDocument: vi.fn(), workerReady: Promise.resolve(), destroyWorker: vi.fn(), GlobalWorkerOptions: { workerSrc: "" } }));
-vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({ ...engine, PDFWorker: class {
-  promise = engine.workerReady;
-  destroy = engine.destroyWorker;
-} }));
+const engine = vi.hoisted(() => ({ loaded: vi.fn(), getDocument: vi.fn(), workerReady: Promise.resolve(), destroyWorker: vi.fn(), GlobalWorkerOptions: { workerSrc: "" } }));
+vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => {
+  engine.loaded();
+  return { ...engine, PDFWorker: class {
+    promise = engine.workerReady;
+    destroy = engine.destroyWorker;
+  } };
+});
 afterEach(() => { vi.restoreAllMocks(); engine.workerReady = Promise.resolve(); engine.getDocument.mockClear(); engine.destroyWorker.mockClear(); });
+
+it("loads the engine while a shared download is pending without decoding failed bytes", async () => {
+  let fail!: (error: Error) => void;
+  const pending = new Promise<ArrayBuffer>((_, reject) => { fail = reject; });
+  const task = loadPdfDocument(() => pending, "v1");
+  try {
+    await vi.waitFor(() => expect(engine.loaded).toHaveBeenCalled());
+    expect(engine.getDocument).not.toHaveBeenCalled();
+  } finally {
+    fail(new Error("checksum"));
+    await expect(task.promise).rejects.toThrow("checksum");
+    await task.destroy();
+  }
+  expect(engine.getDocument).not.toHaveBeenCalled();
+});
 
 it("forwards actual PDF.js progress, leaves unknown totals indeterminate and stops after document readiness", async () => {
   let finish!: (document: { numPages: number }) => void;

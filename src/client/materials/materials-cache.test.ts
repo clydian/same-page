@@ -6,7 +6,7 @@ import {
 } from "../platform/material-files";
 import { activateAuthenticatedLocalOwner } from "../platform/local-workspace";
 import { storeOfflineSession } from "../auth/offline-session";
-import { captureFolderExportAccess, captureMaterialPdf, readMaterialDirectory, readMaterialPreview } from "./materials-cache";
+import { applyMaterialReceipt, captureFolderExportAccess, captureMaterialPdf, captureMaterialReceipt, readMaterialDirectory, readMaterialPreview } from "./materials-cache";
 
 beforeEach(async () => { await localDatabase.open(); });
 afterEach(() => vi.unstubAllGlobals());
@@ -74,6 +74,65 @@ async function cachedPdf() {
   await materialFileRecords().put({ key: materialFileKey(owner, drive, file.id), materialBytes: new Uint8Array([42]).buffer, value: "[1,1]" });
   return { directory, drive, file, session, signal };
 }
+
+it("patches only matching complete directories and fences delayed receipts after denial", async () => {
+  const { directory, file, drive, signal } = await cachedPdf();
+  const update = await captureMaterialReceipt("reader", drive, signal);
+  const renamed = { ...file, name: "Final.pdf", updatedAt: 2 };
+  await update(renamed, false);
+  await update(file, false);
+  const offline = () => readMaterialDirectory("reader", drive, undefined, false, signal);
+  expect((await offline())?.items).toEqual([renamed]);
+  expect(await readMaterialPreview("reader", drive, file, "/file", false, signal)).toBeNull();
+  const folder = material("New", "folder");
+  await update(folder, true);
+  await update(folder, true);
+  const saved = (await offline())!;
+  expect(saved.items).toEqual([renamed, folder]);
+  const key = materialDirectoryKey(directory.ownerKey, drive, folder.id);
+  await localDatabase.system.put({ key, value: JSON.stringify({ ancestors: [folder], items: [] }) });
+  await update({ ...folder, name: "Renamed", updatedAt: 2 }, false);
+  const child = await readMaterialDirectory("reader", drive, folder.id, false, signal);
+  expect(child?.ancestors).toEqual([{ id: folder.id, name: "Renamed" }]);
+  expect(applyMaterialReceipt(saved, material("Other", "folder", folder.id), true)).toBe(saved);
+  expect(applyMaterialReceipt(saved, material("Deleted", "folder"), false)).toBe(saved);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
+  await expect(readMaterialDirectory("reader", drive, undefined, true, signal)).rejects.toMatchObject({ status: 403 });
+  await update(folder, true);
+  expect(await offline()).toBeUndefined();
+});
+
+it.each(["current", "other", "conflict", "denied", "revoked"])("limits a cold directory preview to the current session (%s)", async mode => {
+  const { directory, drive, signal } = await cachedPdf();
+  if (mode === "revoked") await localDatabase.driveDirectories.put({ ...directory, accessRevoked: true });
+  const folder = material("Folder", "folder");
+  const child = { ...material("Cached", "file", folder.id), kind: "text" as const, text: "Private body" };
+  const saved = { ancestors: [{ id: folder.id, name: folder.name }], items: [child] };
+  await localDatabase.system.put({ key: materialDirectoryKey(directory.ownerKey, drive, folder.id), value: JSON.stringify(saved) });
+  let release!: (response: Response) => void;
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { release = resolve; })));
+  const show = vi.fn(), onFresh = vi.fn();
+  const read = readMaterialDirectory("reader", drive, folder.id, true, signal, {
+    preview: { sessionId: mode === "other" ? "other" : "current", show }, requireFresh: mode === "conflict", onFresh,
+  });
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  if (mode === "current" || mode === "denied") {
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith([{ ...child, text: null }]));
+  }
+  if (mode === "denied") {
+    release(new Response(null, { status: 403 }));
+    await expect(read).rejects.toMatchObject({ status: 403 });
+    expect(show).toHaveBeenLastCalledWith([]);
+    expect(onFresh).not.toHaveBeenCalled();
+    return;
+  }
+  expect(onFresh).not.toHaveBeenCalled();
+  const fresh = { ...saved, items: [] };
+  release(Response.json(fresh));
+  expect(await read).toEqual(fresh);
+  expect(onFresh).toHaveBeenCalledWith(fresh);
+  if (mode !== "current") expect(show).not.toHaveBeenCalled();
+});
 
 it("verifies online access without downloading the cached body and clears it on denial", async () => {
   const { drive, file, signal } = await cachedPdf();

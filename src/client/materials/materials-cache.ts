@@ -1,4 +1,4 @@
-import { materialDirectorySchema, type MaterialEntry } from "../../shared/drive-materials";
+import { materialDirectorySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import { networkFailure } from "../../shared/read-transport";
 import { readAvailableOfflineSession } from "../auth/offline-session";
 import { offlineFileFenceKeys } from "../offline/offline-file-fence";
@@ -85,6 +85,44 @@ export async function forgetRemovedMaterial(userId: string, choirId: string, ent
   await cache.invalidate(entry);
 }
 
+// A receipt can update a complete directory, never manufacture a partial one.
+export function applyMaterialReceipt(directory: MaterialDirectory, entry: MaterialEntry, created: boolean) {
+  if ((directory.ancestors.at(-1)?.id ?? null) !== entry.parentId) return directory;
+  const previous = directory.items.find(item => item.id === entry.id);
+  if (!previous) return created ? { ...directory, items: [...directory.items, entry] } : directory;
+  if (previous.kind !== entry.kind || previous.updatedAt >= entry.updatedAt) return directory;
+  return { ...directory, items: directory.items.map(item => item.id === entry.id ? entry : item) };
+}
+
+export function renameMaterialAncestor(directory: MaterialDirectory, folder: MaterialEntry) {
+  if (!directory.ancestors.some(item => item.id === folder.id && item.name !== folder.name)) return directory;
+  const ancestors = directory.ancestors.map(item => item.id === folder.id ? { ...item, name: folder.name } : item);
+  return { ...directory, ancestors };
+}
+
+// Capture cleanup and ownership before issuing a write. Only patch the matching
+// cached row, so neither a late receipt nor a partial list replaces newer data.
+export async function captureMaterialReceipt(userId: string, choirId: string, signal: AbortSignal) {
+  const cache = await captureAccess(userId, choirId, signal);
+  return (entry: MaterialEntry, created: boolean) => cache.save(async () => {
+    const key = materialDirectoryKey(cache.owner, choirId, entry.parentId);
+    const directory = parseDirectory((await localDatabase.system.get(key))?.value);
+    if (!directory) return;
+    const next = applyMaterialReceipt(directory, entry, created);
+    if (next === directory) return;
+    if (!created && entry.kind === "file") await deleteMaterialFilesById(cache.owner, choirId, new Set([entry.id]));
+    await localDatabase.system.put({ key, value: JSON.stringify(next) });
+    if (!created && entry.kind === "folder") {
+      for (const row of await materialDirectories(cache.owner, choirId).toArray()) {
+        const saved = parseDirectory(row.value);
+        if (!saved) continue;
+        const renamed = renameMaterialAncestor(saved, entry);
+        if (renamed !== saved) await localDatabase.system.put({ key: row.key, value: JSON.stringify(renamed) });
+      }
+    }
+  });
+}
+
 type MaterialCacheAccess = Awaited<ReturnType<typeof captureAccess>>;
 type MaterialReadTarget = { kind: "folder"; id?: string } | { kind: "file"; id: string; parentId: string | null };
 
@@ -120,12 +158,35 @@ async function readWithMaterialCache<T>(
 
 export function readMaterialDirectory(
   userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
-  { requireFresh = false } = {},
+  { requireFresh = false, preview, onFresh, current }: {
+    requireFresh?: boolean;
+    preview?: { sessionId: string; show(items: MaterialEntry[]): void };
+    onFresh?(directory: MaterialDirectory): void;
+    current?: MaterialDirectory;
+  } = {},
 ) {
+  const restore = async (owner: string) => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value);
   return readWithMaterialCache(userId, choirId, { kind: "folder", id: folderId }, online, signal, {
-    restore: async owner => requireFresh ? null : parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value),
+    restore: async owner => requireFresh ? null : current ?? await restore(owner),
     load: async cache => {
-      const fresh = await loadMaterials(choirId, folderId, signal, userId);
+      const request = loadMaterials(choirId, folderId, signal, userId);
+      let waiting = true;
+      let showing = false;
+      if (!requireFresh && !current && cache && preview && folderId) {
+        const active = captureNavigationIdentity();
+        void cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
+          if (!waiting || !active() || signal.aborted || saved?.ancestors.at(-1)?.id !== folderId) return;
+          showing = true;
+          preview.show(saved.items.map(item => ({ ...item, text: null, url: null })));
+        }).catch(() => {});
+      }
+      const fresh = await request.finally(() => {
+        waiting = false;
+        // Withdraw the preview even if clearing a denied cache is slow.
+        if (showing && !signal.aborted) preview?.show([]);
+      });
+      signal.throwIfAborted();
+      onFresh?.(fresh);
       if (!cache) return fresh;
       const key = materialDirectoryKey(cache.owner, choirId, folderId);
       await cache.save(async () => {

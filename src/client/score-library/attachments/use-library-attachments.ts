@@ -63,16 +63,19 @@ class AttachmentMetadata {
     void (async () => {
       for (let start = 0; start < requested.length; start += 100) {
         const batch = requested.slice(start, start + 100);
-        const byScore = await refreshLibraryAttachmentDirectories(this.choirId,
-          batch.map(([id, updatedAt, attachmentCount]) => ({ id, updatedAt, attachmentCount: attachmentCount ?? undefined })), this.owner, abort.signal);
+        const scores = batch.map(([id, updatedAt, count]) => ({ id, updatedAt, attachmentCount: count ?? undefined }));
+        await refreshLibraryAttachmentDirectories(this.choirId, scores, this.owner, abort.signal, byScore => {
+          if (abort.signal.aborted) return;
+          for (const row of batch) {
+            this.entries.delete(row[0]);
+            this.entries.set(row[0], { revision: JSON.stringify(row), items: byScore.get(row[0]) ?? [], readAt: Date.now(), attempt });
+          }
+          this.trim(visible);
+          this.publish(key, false, true);
+        });
         if (abort.signal.aborted) return;
-        for (const row of batch) {
-          this.entries.delete(row[0]);
-          this.entries.set(row[0], { revision: JSON.stringify(row), items: byScore.get(row[0]) ?? [], readAt: Date.now(), attempt });
-        }
-        this.trim(visible);
-        this.publish(key, false, start + 100 < requested.length);
       }
+      if (requested.length) this.publish(key, false, false);
     })().catch((error: unknown) => {
       if (abort.signal.aborted) return;
       if (isSettingsReadDenied(error)) this.entries.clear();

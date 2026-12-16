@@ -53,6 +53,7 @@ export async function captureAttachmentDirectoryWrite(input: LocalWorkspace) {
     });
   };
 }
+type Received = (byScore: ReadonlyMap<string, ScoreAttachment[]>) => void;
 type DirectoryTarget = {
   score: DirectoryScore;
   workspace: LocalWorkspace | null;
@@ -62,7 +63,7 @@ type DirectoryTarget = {
 // Both callers capture their local write fences before the cloud request.
 // Only a definitive denial clears the retained directory for that drive.
 async function refreshDirectories(
-  choirId: string, targets: DirectoryTarget[], signal: AbortSignal, persistence: "required" | "best-effort",
+  choirId: string, targets: DirectoryTarget[], signal: AbortSignal, persistence: "required" | "best-effort", received?: Received,
 ): Promise<ReadonlyMap<string, ScoreAttachment[]>> {
   const persist = (operation: Promise<void>) => persistence === "required" ? operation : operation.catch(() => undefined);
   const query = new URLSearchParams({ scoreIds: targets.map(({ score }) => score.id).join(",") });
@@ -78,19 +79,22 @@ async function refreshDirectories(
   signal.throwIfAborted();
   const byScore = new Map<string, ScoreAttachment[]>(targets.map(({ score }) => [score.id, []]));
   for (const attachment of attachments) byScore.get(attachment.scoreId)?.push(attachment);
+  // Rows can be shown immediately, but completing a refresh still includes
+  // persistence (including known empty lists on offline remount).
+  received?.(byScore);
   await Promise.all(targets.map(({ score, save }) => save ? persist(save(score, byScore.get(score.id) ?? [], signal)) : undefined));
   signal.throwIfAborted();
   return byScore;
 }
 
 // A live library batch still displays fresh results if local storage fails.
-export async function refreshLibraryAttachmentDirectories(choirId: string, scores: DirectoryScore[], owner: string | undefined, signal: AbortSignal) {
+export async function refreshLibraryAttachmentDirectories(choirId: string, scores: DirectoryScore[], owner: string | undefined, signal: AbortSignal, received?: Received) {
   const targets = owner ? await Promise.all(scores.map(async score => {
     const workspace = await attachmentWorkspace(owner, choirId, score.id).catch(() => null);
     const save = workspace ? await captureAttachmentDirectoryWrite(workspace).catch(() => null) : null;
     return { score, workspace, save };
   })) : scores.map(score => ({ score, workspace: null, save: null }));
-  return refreshDirectories(choirId, targets, signal, "best-effort");
+  return refreshDirectories(choirId, targets, signal, "best-effort", received);
 }
 
 // Only metadata is requested. Failure cannot change the score's offline readiness.

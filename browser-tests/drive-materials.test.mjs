@@ -179,10 +179,34 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await chooseAdd("新建文字");
   await page.getByLabel("名称", { exact: true }).fill("排练通知");
   await page.getByLabel("正文", { exact: true }).fill("请带谱架。");
-  await save();
-  await button("排练通知 文字").click();
-  await expect(dialog()).toContainText("请带谱架。");
-  await button("关闭").click();
+  // A successful write supplies the next edit's OCC revision even when
+  // none of the directory revalidations has returned.
+  const folderRead = url => url.href === api + "/materials?folder=" + folder;
+  const gate = Promise.withResolvers();
+  await page.route(folderRead, async route => {
+    await gate.promise;
+    await route.continue().catch(() => {}); // superseded reads are cancelled
+  });
+  try {
+    const refreshing = page.waitForRequest(request => folderRead(new URL(request.url())));
+    await save();
+    await refreshing;
+    await button("排练通知 文字").click();
+    await expect(dialog()).toContainText("请带谱架。");
+    await button("关闭").click();
+    for (const text of ["请提前集合。", "请带谱架并提前集合。"]) {
+      await button("排练通知 的操作").click();
+      await page.getByRole("menuitem", { name: "编辑", exact: true }).click();
+      await dialog().getByRole("textbox", { name: "正文" }).fill(text);
+      await save();
+      await button("排练通知 文字").click();
+      await expect(dialog()).toContainText(text);
+      await button("关闭").click();
+    }
+  } finally {
+    gate.resolve();
+    await page.unroute(folderRead);
+  }
   await chooseAdd("添加链接");
   await page.getByLabel("名称", { exact: true }).fill("会场地图");
   await page.getByLabel("网址", { exact: true }).fill("https://example.org/venue");
@@ -200,6 +224,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   assert.equal(folderResponse.status(), 200);
   const { items: persisted } = await folderResponse.json();
   assert.equal(persisted.find(item => item.kind === "score").scoreId, fixture.scoreId);
+  assert.equal(persisted.find(item => item.name === "排练通知").text, "请带谱架并提前集合。");
   const file = persisted.find(item => item.name === "演出数据.json");
   const downloaded = await viewer.request.get(api + "/materials/file/" + file.id);
   assert.equal(downloaded.headers()["content-type"], "application/octet-stream");

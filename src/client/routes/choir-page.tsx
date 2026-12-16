@@ -325,7 +325,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
   </div>;
   if (materials || access.kind !== "opened") {
-    const contents = materials && (member && userId && opened ? <MaterialsView key={materialViewKey}
+    const contents = materials && (member && userId && opened ? <MaterialsView key={materialViewKey} sessionId={presentationSessionId}
       choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
       sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
       onManualOrderSaved={() => updateMaterialsSort("manual")}
