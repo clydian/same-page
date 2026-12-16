@@ -6,16 +6,14 @@ import { useMeasureLabel } from "./measure-label";
 import { PracticeSetting } from './practice-setting';
 import type { PlayerSession, PlayerState } from '@same-page/player';
 
-type Props = { rememberedRange?: number[] | null; onRememberRange?(values: number[]): void; session: PlayerSession | null; state: PlayerState; ready: boolean; onPreview(): void; onPreviewingChange(value: boolean): void };
+type Props = { session: PlayerSession | null; state: PlayerState; ready: boolean; onPreview(): void; onPreviewingChange(value: boolean): void };
 
-export function LoopRangeEditor({ rememberedRange, onRememberRange, session, state, ready, onPreview, onPreviewingChange }: Props) {
+export function LoopRangeEditor({ session, state, ready, onPreview, onPreviewingChange }: Props) {
   const t = useMessages("practice");
   const [draft, setDraft] = useState<number[] | null>(null);
   const pending = useRef<number[] | null>(null);
   const cancelled = useRef(false);
   const pointerActive = useRef(false);
-  const localRange = useRef<number[] | null>(null);
-  const remember = (values: number[]) => { localRange.current = [...values]; onRememberRange?.([...values]); };
   const [endpoint, setEndpoint] = useState(0);
   const range = draft ?? (state.loop ? [state.loop.start, state.loop.end] : [0, 0]);
   const formatMeasure = useMeasureLabel();
@@ -23,7 +21,7 @@ export function LoopRangeEditor({ rememberedRange, onRememberRange, session, sta
   const endpointLabel = endpoint === 0 ? t("startA") : t("endB");
   const cancel = useCallback(() => { cancelled.current = true; pending.current = null; setDraft(null); session?.previewMeasure(null); onPreviewingChange(false); }, [session, onPreviewingChange]);
   const apply = (values: number[]) => {
-    pending.current = null; remember(values);
+    pending.current = null;
     session?.loop(values[0], values[1]); setDraft(null); onPreviewingChange(false);
   };
   const commit = () => { if (cancelled.current) return; if (pending.current) apply(pending.current); else { session?.previewMeasure(null); onPreviewingChange(false); } };
@@ -41,8 +39,8 @@ export function LoopRangeEditor({ rememberedRange, onRememberRange, session, sta
   };
   return <section className="practice-loop" aria-label={t("loop")}>
     <PracticeSetting title={t("loop")} help={t("loopHelp")} selected={Boolean(state.loop)} disabled={!ready || !state.measures.length} onChange={enabled => {
-      if (!enabled) { if (state.loop) remember([state.loop.start, state.loop.end]); cancel(); session?.loop(null); }
-      else apply(rememberedRange ?? localRange.current ?? [0, state.measures.length - 1]);
+      if (enabled) session?.loop();
+      else { cancel(); session?.loop(null); }
     }} />
     {state.loop && <div className="practice-loop-content practice-setting-content">
       <div className="practice-loop-range"
