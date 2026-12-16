@@ -1,22 +1,34 @@
-/* Dock in the navigation bar. Outside tab routes the same control follows
-   the content, so it cannot cover the last action on short screens. */
-.page-with-footer:has(> .connection-fab) {
+/* Keep the floating target above the tabs. Allow the last item to scroll
+   clear of it without resizing the tabs or reflowing the page on reconnect. */
+:root:has(.bottom-navigation):has(.connection-fab) {
   --connection-size: 44px;
-  --connection-gap: .5rem;
+  --connection-bottom: calc(1.25rem + var(--safe-bottom) + var(--bottom-navigation-height) + 8px);
+  --connection-clearance: calc(var(--connection-bottom) + var(--connection-size) + 8px);
+  scroll-padding-block-end: var(--connection-clearance);
+}
+.page-with-footer:has(.bottom-navigation):has(> .connection-fab) {
+  padding-block-end: var(--connection-clearance);
+}
+/* Keep scrolling rows and their hit targets out of the floating control's
+   space. The document remains the scroll owner for focus and back navigation. */
+.page-with-footer:has(.bottom-navigation):has(> .connection-fab)::after {
+  content: "";
+  position: fixed;
+  z-index: 19;
+  inset: auto 0 calc(var(--safe-bottom) + var(--bottom-navigation-height));
+  height: calc(var(--connection-clearance) - var(--safe-bottom) - var(--bottom-navigation-height));
+  background: linear-gradient(transparent, var(--canvas) 8px);
+}
+.page-with-footer:has(.bottom-navigation) > .connection-fab {
+  position: fixed;
+  z-index: 20;
+  left: max(1.25rem, var(--safe-left));
+  bottom: var(--connection-bottom);
+  margin: 0;
 }
 /* The in-flow control supplies the bottom spacing on management screens. */
 .page-with-footer:has(> .connection-fab) > .app-page > .task-header + main {
   padding-block-end: 0;
-}
-.page-with-footer:has(> .connection-fab) .bottom-navigation {
-  padding-left: calc(var(--safe-left) + var(--connection-size) + 2 * var(--connection-gap));
-}
-.page-with-footer:has(.bottom-navigation) > .connection-fab {
-  position: fixed;
-  z-index: 21;
-  left: calc(var(--safe-left) + var(--connection-gap));
-  bottom: calc(var(--safe-bottom) + (var(--bottom-navigation-height) - var(--connection-size)) / 2);
-  margin: 0;
 }
 .connection-fab {
   order: 1;
