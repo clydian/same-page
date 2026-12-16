@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NavigationProvider } from "../navigation/navigation";
+import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { effectiveCapabilities, emptyPermissions } from "../../shared/drive-permissions";
 import MembershipManagementPage from "./membership-management-page";
@@ -9,6 +10,44 @@ const member = { id: "member", displayName: "小花", isOwner: 0, operations: em
 const state = { capabilities: effectiveCapabilities(true, emptyPermissions(), emptyPermissions()), actorId: "owner", memberships: [member] };
 const overview = { isMember: true, name: "排练云盘", guestAdmissionMode: "open", capabilities: state.capabilities, layers: [] };
 const page = () => <MemoryRouter initialEntries={["/choirs/drive/memberships"]}><Routes><Route path="/choirs/:choirId/memberships" element={<MembershipManagementPage />} /></Routes></MemoryRouter>;
+
+it("stops a pending permission save, retains the draft and never leaves on a late receipt", async () => {
+  let finish!: (response: Response) => void;
+  const write = vi.fn<(signal: AbortSignal) => Promise<Response>>(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") return write(init.signal!);
+    if (url.endsWith("/management")) return Response.json(overview);
+    if (url.endsWith("/permission-layers")) return Response.json({ layers: [] });
+    if (url.endsWith("/permission-changes")) return Response.json({ changes: [] });
+    return Response.json(state);
+  }));
+  const path = "/choirs/drive/memberships";
+  const router = createMemoryRouter([{ path: "/choirs/:choirId/memberships", element: <NavigationProvider><MembershipManagementPage /></NavigationProvider> }],
+    { initialEntries: [path, path + "?member=member"] });
+  render(<RouterProvider router={router} />);
+  const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+  await click("编辑权限");
+  const upload = screen.getByRole("checkbox", { name: "上传文件：可以操作" });
+  fireEvent.click(upload);
+  await click("返回成员名单");
+  await click("保存并返回");
+  await click("停止等待");
+  expect(write.mock.calls[0][0].aborted).toBe(true);
+  expect(upload).toBeChecked();
+  expect(screen.getByText(/操作结果未确认/)).toBeVisible();
+  await click("返回成员名单");
+  expect(await screen.findByRole("button", { name: "保存并返回" })).toBeDisabled();
+  expect(within(screen.getByRole("dialog")).getByText(/操作结果未确认/)).toBeVisible();
+  await act(async () => { finish(new Response(null, { status: 204 })); });
+  await click("继续编辑");
+  await click("重新读取成员列表");
+  await waitFor(() => expect(upload).toBeEnabled());
+  expect(upload).toBeChecked();
+  await click("返回成员名单");
+  await click("放弃修改");
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(write).toHaveBeenCalledOnce();
+});
 
 it("keeps confirmed saves and the member list when refreshing fails, and only retries reading", async () => {
   let saved = false, unavailable = true, writes = 0;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { NavigationProvider } from "../navigation/navigation";
@@ -54,6 +54,38 @@ it("keeps rejected edits through a conflict read and uses fresh data for a prist
   expect(screen.getByLabelText("名称")).toHaveValue("我的修改");
   fireEvent.click(screen.getByRole("button", { name: "取消修改" }));
   expect(screen.getByLabelText("名称")).toHaveValue("云端名称");
+});
+
+it.each([true, false])("keeps the write single when leaving the wait and returning again (settle=%s)", async settle => {
+  let finish!: (response: Response) => void;
+  const write = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  let name = "Ensemble";
+  vi.stubGlobal("fetch", vi.fn(async (_url, init?: RequestInit) => init?.method === "PUT" ? write() : Response.json(management(name))));
+  const router = createMemoryRouter([{ element: <NavigationProvider><Outlet /></NavigationProvider>, children: [
+    { path: "/choirs/drive/shared-layers", element: <h1>共享层列表</h1> },
+    { path: "/choirs/:choirId/shared-layers/:slot", element: <SharedLayerDetailsPage /> },
+  ] }], { initialEntries: ["/choirs/drive/shared-layers", "/choirs/drive/shared-layers/E"] });
+  render(<RouterProvider router={router} />);
+  await waitFor(() => expect(screen.getByLabelText("名称")).toBeEnabled());
+  fireEvent.change(screen.getByLabelText("名称"), { target: { value: "合唱" } });
+  const click = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+  await click("返回");
+  await click("保存并返回");
+  await click("停止等待");
+  expect(screen.getByLabelText("名称")).toHaveValue("合唱");
+  await click("返回");
+  await screen.findByRole("button", { name: "放弃本地草稿并离开" });
+  expect(screen.queryByRole("button", { name: "保存并返回" })).toBeNull();
+  if (settle) {
+    name = "合唱";
+    await act(async () => { finish(new Response(null, { status: 204 })); });
+    expect(await screen.findByRole("heading", { name: "修改已保存" })).toBeVisible();
+    await click("继续编辑");
+    expect(screen.getByLabelText("名称")).toBeEnabled();
+    await click("返回");
+  } else await click("放弃本地草稿并离开");
+  await screen.findByRole("heading", { name: "共享层列表" });
+  expect(write).toHaveBeenCalledOnce();
 });
 
 it("preserves save confirmation inside the exit dialog when the following read fails", async () => {

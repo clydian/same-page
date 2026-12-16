@@ -396,6 +396,23 @@ it("creates from the drive page with the current identity and navigates after cl
   }));
 });
 
+it("retains the creation form without redirecting or resubmitting after stopping the wait", async () => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let finish!: (response: Response) => void;
+  const create = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.mocked(fetch).mockImplementation((input, init) => input === "/api/choirs" && init?.method === "POST" ? create() : original(input, init));
+  await openDriveCreation();
+  fireEvent.click(await screen.findByRole("button", { name: "停止等待" }));
+  await act(async () => { finish(Response.json({ choirId: "new-drive" }, { status: 201 })); });
+  expect(screen.getByRole("alert")).toHaveTextContent("未能确认创建结果");
+  expect(screen.getByLabelText("云盘名称")).toHaveValue("新云盘");
+  expect(screen.getByRole("button", { name: "免费创建" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  await screen.findByRole("dialog", { name: "切换云盘" });
+  expectPath("/choirs/one/drives");
+  expect(create).toHaveBeenCalledOnce();
+});
+
 it("keeps joining available when the trial allocation is full", async () => {
   const fetchDrive = vi.mocked(fetch);
   const original = fetchDrive.getMockImplementation()!;

@@ -70,7 +70,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
   };
   const uploadLabel = { audio: t("audio"), musicxml: t("attachmentPlayableSheetMusic"), pdf: "PDF", markdown: t("attachmentDocumentationMd") }[uploadKind];
   const title = attachmentActionTitle(action, attachment, uploadKind, locale);
-  return <AttachmentShell title={title} subtitle={scoreDisplayName(score.fileName)} dirty={dirty && !mutation.saved} busy={mutation.pending} blocked={mutation.blocked} save={save} onClose={onClose} onBack={onBack} message={validation ?? mutation.message}>
+  return <AttachmentShell title={title} subtitle={scoreDisplayName(score.fileName)} dirty={dirty && !mutation.saved} busy={mutation.pending} stopWaiting={action === "upload" ? undefined : mutation.stopWaiting} blocked={mutation.blocked} save={save} onClose={onClose} onBack={onBack} message={validation ?? mutation.message}>
     <AttachmentConnectionFeedback writable={writable} />
     <Form className="entry-form attachment-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       {action === "upload" && <>
@@ -101,6 +101,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
       </>}
       {mutation.pending && action === "upload" && <><UploadProgressView name={name} progress={progress} /><p role="status">{progress?.processing ? t("attachmentSavingAttachment") : t("attachmentUploading")}</p></>}
       {(action !== "upload" || file || mutation.needsRefresh) && <div className="attachment-form-actions"><Button className="primary-button" type="submit" isDisabled={mutation.blocked || (action === "upload" && !file)}>{mutation.pending ? t("saving") : action === "trash" ? t("moveToTrash") : action === "upload" ? t("attachmentUpload") : action === "link" ? t("attachmentAdd") : t("save")}</Button>
+        {mutation.pending && action !== "upload" && <Button className="secondary-button" onPress={mutation.stopWaiting}>{t("stopWaiting")}</Button>}
         {mutation.pending && action === "upload" && <Button className="secondary-button" onPress={mutation.cancel}>{t("attachmentCancelUpload")}</Button>}
         {mutation.needsRefresh && <Button className="secondary-button" isDisabled={!writable} onPress={() => void mutation.refresh().catch(() => {})}>{t(mutation.saved ? "markdownAttachmentRefreshAttachmentList" : "attachmentCheckSavedResults")}</Button>}
       </div>}

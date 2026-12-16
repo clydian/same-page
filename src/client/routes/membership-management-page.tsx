@@ -66,7 +66,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
   const { pending: busy, needsRefresh, message, refresh: reload } = mutation;
   const mutate = async (path: string, body: unknown, method = "POST", draftId?: string) =>
     await mutation.submit(
-      () => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+      signal => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { signal, method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
       { confirmed: () => {
         if (draftId) setDrafts(current => {
           const next = { ...current }; delete next[draftId]; return next;
@@ -75,6 +75,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     ) === true;
   const dirtyMembers = state?.memberships.filter(member => drafts[member.id] && !sameMemberPermissions(drafts[member.id], member)) ?? [];
   const exitDialog = useUnsavedChanges({ subject: t("membershipManagementMemberPermissions"), dirty: dirtyMembers.length > 0, saveState: mutation,
+    stopWaiting: confirmation ? undefined : mutation.stopWaiting,
     discard: () => setDrafts({}),
     save: async () => {
       for (const member of dirtyMembers) {

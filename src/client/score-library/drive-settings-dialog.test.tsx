@@ -78,7 +78,7 @@ it("retries only refreshing after a confirmed name save", async () => {
 });
 
 
-it.each(["headers", "body"])("cancels an in-flight save while waiting for %s, retains the draft and requires a fresh read", async phase => {
+it.each(["headers", "body", "stop"])("interrupts a save (%s), retains the draft and requires a fresh read", async phase => {
   observeNavigationSession("reader:session", "reader");
   let finish!: (response: Response) => void;
   let finishBody!: (payload: unknown) => void;
@@ -103,7 +103,8 @@ it.each(["headers", "body"])("cancels an in-flight save while waiting for %s, re
   fireEvent.change(input, { target: { value: "我的修改" } });
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(phase === "body" ? finishBody : finish).toBeDefined());
-  act(() => observeNavigationSession(null, "reader", true));
+  if (phase === "stop") fireEvent.click(screen.getByRole("button", { name: "停止等待" }));
+  else act(() => observeNavigationSession(null, "reader", true));
   expect(signal.aborted).toBe(true);
   expect(screen.getByRole("button", { name: "取消" })).toBeEnabled();
   expect(screen.getByRole("textbox", { name: "我在此云盘的显示名" })).toBe(input);

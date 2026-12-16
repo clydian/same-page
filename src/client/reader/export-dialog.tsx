@@ -18,6 +18,7 @@ export function ExportDialog(props: Props) {
 
 function ExportDialogContent(props: Props) {
   const t = useMessages("reader");
+  const library = useMessages("library");
   const current = useExportSession(props);
   const { score: { fileName }, onClose } = props;
   if (!current) return <LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={onClose} />;
@@ -32,7 +33,7 @@ function ExportDialogContent(props: Props) {
     { id: "personal", title: t("myPersonalLayers"), layers: personal },
     { id: "member-shares", title: t("memberShares"), layers: memberShares },
   ];
-  return <LibraryTaskDialog title={t("sharePdf")} size="tall" onClose={onClose} busy={sharing}><div className="export-dialog">
+  return <LibraryTaskDialog title={t("sharePdf")} size="tall" onClose={onClose}><div className="export-dialog">
     <p className="export-file-name">{fileName}</p>
     {!prepared && !message && <LoadingStatus>{t("preparingPdfAndNotes")}</LoadingStatus>}
     {prepared && <>
@@ -59,7 +60,7 @@ function ExportDialogContent(props: Props) {
     {message && <p role="alert">{message}</p>}
     {file && !sharing && <p className="export-help" role="status">{canShare ? t("preparedPdfShare") : t("preparedPdfDownload")}</p>}
     <div className="export-actions">
-      <Button className="secondary-button" isDisabled={sharing} onPress={onClose}>{t("cancel")}</Button>
+      <Button className="secondary-button" onPress={onClose}>{sharing ? library("stopWaiting") : t("cancel")}</Button>
       {file && canShare && shareFailed && <Button className="secondary-button" isDisabled={sharing} onPress={() => downloadPdf(file)}>{t("downloadPdf")}</Button>}
       <Button className="primary-button" isDisabled={sharing || (!file && !needsRetry)} onPress={() => {
         if (needsRetry) session.retry();

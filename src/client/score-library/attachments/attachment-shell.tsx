@@ -8,12 +8,12 @@ import { FeedbackMessage } from "../../components/feedback-message";
 import { useFeedbackMessage } from "../../components/use-feedback-message";
 import "./attachments.css";
 
-export function AttachmentShell({ title, subtitle, wide = false, document = false, picker = false, dirty = false, busy = false, save = async () => false, discard = () => {}, blocked = false, message = null, onClose, onBack, children }: {
-  title: string; subtitle: string; wide?: boolean; document?: boolean; picker?: boolean; dirty?: boolean; busy?: boolean; save?: () => Promise<boolean>; discard?: () => void;
+export function AttachmentShell({ title, subtitle, wide = false, document = false, picker = false, dirty = false, busy = false, stopWaiting, save = async () => false, discard = () => {}, blocked = false, message = null, onClose, onBack, children }: {
+  title: string; subtitle: string; wide?: boolean; document?: boolean; picker?: boolean; dirty?: boolean; busy?: boolean; stopWaiting?: () => void; save?: () => Promise<boolean>; discard?: () => void;
   blocked?: boolean; message?: string | null; onClose: () => void; onBack?: () => void; children: ReactNode;
 }) {
   const t = useMessages("library");
-  const guard = useUnsavedChangesGuard({ dirty, save, discard, saveState: { blocked: blocked || busy, message }, subject: t("attachmentShellAttachmentModification") });
+  const guard = useUnsavedChangesGuard({ dirty, save, discard, stopWaiting, saveState: { pending: busy, blocked: blocked || busy, message }, subject: t("attachmentShellAttachmentModification") });
   const close = async () => { if (!busy && await guard.confirm() === true) onClose(); };
   useExitLayer(true, "overlay", async destination => {
     if (busy) return "cancelled";

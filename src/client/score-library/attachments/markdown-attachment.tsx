@@ -83,7 +83,7 @@ function MarkdownSession({ snapshot, selection: { score }, choirId, ownerKey, ca
   };
   const discard = () => { removeMarkdownDraft(scope, base.attachment?.id ?? null, draftEpoch); setText(base.text); setName(base.attachment?.name ?? t("markdownAttachmentRehearsalNotesMd")); };
   return <AttachmentShell title={base.attachment?.name ?? t("attachmentPresentationCreateNewDocumentMd")} subtitle={scoreDisplayName(score.fileName)} wide document onClose={onClose} onBack={!base.attachment ? onBack : undefined}
-    dirty={dirty} busy={mutation.pending} save={save} discard={discard} blocked={mutation.blocked || parseFailed} message={validation ?? mutation.message}>
+    dirty={dirty} busy={mutation.pending} stopWaiting={mutation.stopWaiting} save={save} discard={discard} blocked={mutation.blocked || parseFailed} message={validation ?? mutation.message}>
     <AttachmentConnectionFeedback writable={writable} />
     {editing ? <>
       <TextField className="attachment-name-field" value={name} onChange={setName} isDisabled={mutation.blocked} maxLength={255}><Label>{t("markdownAttachmentFileName")}</Label><Input /></TextField>
@@ -97,11 +97,13 @@ function MarkdownSession({ snapshot, selection: { score }, choirId, ownerKey, ca
             <MenuItem id="download-draft">{t("markdownAttachmentDownloadDraftMd")}</MenuItem>
           </Menu></Popover>
         </MenuTrigger>
+        {mutation.pending && <Button className="secondary-button" onPress={mutation.stopWaiting}>{t("stopWaiting")}</Button>}
         {mutation.needsRefresh && <Button className="secondary-button" isDisabled={!writable} onPress={() => void mutation.refresh().catch(() => {})}>{t("attachmentCheckSavedResults")}</Button>}
       </div>
     </> : <>
       {canModify && <div className="attachment-actions attachment-read-actions"><Button className="secondary-button" onPress={() => { setInitial(text); setEditing(true); }}><Pencil size={15} />{t("membershipManagementEdit")}</Button></div>}
       <MarkdownPreview text={text} />
+      {mutation.pending && <Button className="secondary-button" onPress={mutation.stopWaiting}>{t("stopWaiting")}</Button>}
       {mutation.needsRefresh && <Button className="secondary-button" onPress={() => void mutation.refresh().catch(() => {})}>{t("markdownAttachmentRefreshAttachmentList")}</Button>}
     </>}
   </AttachmentShell>;

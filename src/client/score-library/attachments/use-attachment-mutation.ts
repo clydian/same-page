@@ -92,13 +92,13 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, original,
     setDetail(t("useAttachmentMutationAttachmentHasChangedCurrent"));
     throw new SettingsRequestError(409);
   }
-  const save = (intent: AttachmentWrite) => mutation.submit(async () => {
+  const save = (intent: AttachmentWrite) => mutation.submit(async wait => {
     // SettingsMutation admits the submission synchronously before this runs;
     // a double click cannot replace the intent being recovered.
     attempt.current = { intent };
     setSaved(false); setDetail(null); setProgress(undefined);
     abort.current = new AbortController();
-    const signal = abort.current.signal;
+    const signal = AbortSignal.any([wait, abort.current.signal]);
     const path = attachmentPath(choirId, scoreId, id);
     if (intent.kind === "upload" || intent.kind === "markdown") {
       const body = intent.kind === "upload" ? intent.file : new Blob([intent.text], { type: "text/markdown; charset=utf-8" });
@@ -125,5 +125,5 @@ export function useAttachmentMutation({ choirId, scoreId, id, enabled, original,
       if (isCurrent()) accept({ attachment, ...(intent.kind === "markdown" ? { text: intent.text } : {}) });
     },
   });
-  return { pending: mutation.pending, blocked: mutation.blocked, needsRefresh: mutation.needsRefresh, refresh: mutation.refresh, message: detail ?? mutation.message, saved, progress, save, cancel: () => abort.current?.abort() };
+  return { stopWaiting: mutation.stopWaiting, pending: mutation.pending, blocked: mutation.blocked, needsRefresh: mutation.needsRefresh, refresh: mutation.refresh, message: detail ?? mutation.message, saved, progress, save, cancel: () => abort.current?.abort() };
 }
