@@ -1,0 +1,81 @@
+Chromium 159.0.8154.6 • Pixel 7 (Playwright) • 412 × 839
+
+33d8fb66d49d73894f0a8e8dac8cd88fc081b1bf
+fullscreen {
+  url: '/tools/piano',
+  focus: 'BODY',
+  size: [ 412, 839 ],
+  fs: true,
+  count: 14,
+  events: [
+    [ 'lock', 'landscape' ],
+    [ 'fullscreenchange', true, '/tools/piano' ]
+  ]
+}
+passive {
+  url: '/tools',
+  focus: 'A',
+  size: [ 412, 839 ],
+  fs: false,
+  count: 0,
+  events: [
+    [ 'lock', 'landscape' ],
+    [ 'fullscreenchange', true, '/tools/piano' ],
+    [ 'fullscreenchange', false, '/tools/piano' ],
+    [ 'unlock' ],
+    [ 'popstate', '/tools' ]
+  ]
+}
+
+8f35dcb295e92a42bacff5c9407fee7cdcc95e68
+fullscreen {
+  url: '/tools/piano',
+  focus: 'BODY',
+  size: [ 412, 839 ],
+  fs: true,
+  count: 26,
+  events: [
+    [ 'fullscreenchange', true, '/tools/piano' ],
+    [ 'lock', 'landscape' ]
+  ]
+}
+passive {
+  url: '/tools/piano',
+  focus: 'BODY',
+  size: [ 412, 839 ],
+  fs: false,
+  count: 26,
+  events: [
+    [ 'fullscreenchange', true, '/tools/piano' ],
+    [ 'lock', 'landscape' ],
+    [ 'fullscreenchange', false, '/tools/piano' ],
+    [ 'unlock' ]
+  ]
+}
+playing {
+  url: '/tools/piano',
+  focus: 'BUTTON',
+  size: [ 412, 839 ],
+  fs: false,
+  count: 26,
+  events: [
+    [ 'fullscreenchange', true, '/tools/piano' ],
+    [ 'lock', 'landscape' ],
+    [ 'fullscreenchange', false, '/tools/piano' ],
+    [ 'unlock' ]
+  ]
+}
+explicit {
+  url: '/tools',
+  focus: 'A',
+  size: [ 412, 839 ],
+  fs: false,
+  count: 0,
+  events: [
+    [ 'fullscreenchange', true, '/tools/piano' ],
+    [ 'lock', 'landscape' ],
+    [ 'fullscreenchange', false, '/tools/piano' ],
+    [ 'unlock' ],
+    [ 'popstate', '/tools' ]
+  ]
+}
