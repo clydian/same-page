@@ -50,11 +50,20 @@ test("transcription through Tools isolates jobs, checks source permission and pl
   await screenshot(phonePage, "phone.png");
   const [started] = await Promise.all([phonePage.waitForResponse(response => response.url().startsWith(base + "?") && response.request().method() === "POST"), startButton(phonePage).click()]);
   assert.equal(started.status(), 202, await started.text());
-  const job = `${base}/${(await started.json()).id}`;
+  const { id: jobId } = await started.json();
+  const job = `${base}/${jobId}`;
   await expect(downloadButton(phonePage)).toBeEnabled();
-  const replay = await post(phone, member, "personal", (await started.json()).id);
+  const replay = await post(phone, member, "personal", jobId);
   assert.equal(replay.status(), 202);
-  assert.equal((await (await phone.request.get(base)).json()).credits.personal, 0);
+  const restored = await phone.request.get(base);
+  assert.equal(restored.status(), 200);
+  assert.deepEqual(await restored.json(), {
+    scores: [{ id: scoreId, name: fixture.fileName, versionId, pages: 1 }],
+    credits: { personal: 0, drive: 1, allowed: false },
+    job: { id: jobId, state: "ready" },
+    local: true,
+  });
+  assert.equal((await (await tablet.request.get(base)).json()).job, null);
   assert.equal((await tablet.request.get(`${job}/musicxml`)).status(), 404);
   assert.equal((await phone.request.post(base, { data: { scoreId, versionId: crypto.randomUUID() }, headers: { "x-same-page-owner-user-id": member.id } })).status(), 409);
   const membership = (await (await phone.request.get(`${origin}/api/user/lifecycle`)).json()).memberships[0];
