@@ -32,7 +32,7 @@ import "../reader/reader-ux.css";
 import "../playback/practice-player.css";
 import { useReaderSession } from "../reader/use-reader-session";
 import {
-  ArrowLeft, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
+  ArrowLeft, Check, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
   RefreshCw, Rows3, X, Maximize,
 } from "lucide-react";
 import {
@@ -161,6 +161,7 @@ function ReaderPageContent() {
     }
   }, [chromeVisible]);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const [settingsSlot, setSettingsSlot] = useState<HTMLDivElement | null>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
   const previousPanel = useRef(readerPanel);
   useEffect(() => {
@@ -479,6 +480,22 @@ function ReaderPageContent() {
           </div>}
           <div className="reader-chrome__actions-stack">
             <div className="reader-chrome__actions">
+              {editing && <div className="reader-settings-slot" ref={setSettingsSlot} />}
+              <Button
+                aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
+                aria-label={editing ? t("finishEditing") : t("edit")}
+                aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
+                className={editing ? "reader-icon-button reader-done-button" : "reader-icon-button"}
+                data-state={editAvailability}
+                isDisabled={
+                  editAvailability === "preparing" ||
+                  (editAvailability === "read-only" && !guestReadOnly) ||
+                  editAvailability === "trashed"
+                }
+                onPress={() => editing ? navigation.afterEditing(() => { /* Completion is performed by the editing exit layer. */ }) : requestEditing()}
+              >
+                {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
+              </Button>
               {!editing && <Button
                 ref={layersTrigger}
                 aria-label={t("noteLayers")}
@@ -488,21 +505,6 @@ function ReaderPageContent() {
               >
                 <Layers aria-hidden="true" size={21} />
               </Button>}
-              <Button
-                aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
-                aria-label={editing ? t("finishEditing") : t("edit")}
-                aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
-                className={editing ? "reader-done-button" : "reader-icon-button"}
-                data-state={editAvailability}
-                isDisabled={
-                  editAvailability === "preparing" ||
-                  (editAvailability === "read-only" && !guestReadOnly) ||
-                  editAvailability === "trashed"
-                }
-                onPress={() => editing ? navigation.afterEditing(() => { /* Completion is performed by the editing exit layer. */ }) : requestEditing()}
-              >
-                {editing ? t("done") : <Pencil aria-hidden="true" size={21} />}
-              </Button>
               {!editing && <Button
                 ref={moreTrigger}
                 aria-label={t("more")}
@@ -662,6 +664,7 @@ function ReaderPageContent() {
           {/* Normal checkpoints and history are serialized by the editor;
               toggling disabled here makes the toolbar flash on every save. */}
           <ReaderEditingControls
+            settingsSlot={settingsSlot}
             localOnly={guestExperience}
             isDisabled={persistence === "failed"}
             editor={editor}

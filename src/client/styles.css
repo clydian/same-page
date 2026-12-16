@@ -1796,14 +1796,15 @@ h1 {
 }
 
 .annotation-controls {
+  --toolbar-gutter: 0.75rem;
   position: absolute;
   z-index: 20;
   bottom: max(0.75rem, var(--safe-bottom));
-  left: max(0.75rem, var(--safe-left));
-  right: max(0.75rem, var(--safe-right));
+  left: max(var(--toolbar-gutter), var(--safe-left));
+  right: max(var(--toolbar-gutter), var(--safe-right));
   margin-inline: auto;
   width: max-content;
-  max-width: calc(100% - max(0.75rem, var(--safe-left)) - max(0.75rem, var(--safe-right)));
+  max-width: calc(100% - max(var(--toolbar-gutter), var(--safe-left)) - max(var(--toolbar-gutter), var(--safe-right)));
   display: grid;
   grid-template-columns: minmax(0, auto) auto auto;
   align-items: center;

@@ -121,7 +121,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
     page.locator('.reader-chrome__actions'),
     page.locator('.reader-playback-entry'),
   ]) {
-    await expect(surface).toHaveCSS('backdrop-filter', frosted ? 'blur(5px)' : 'none');
+    await expect(surface).toHaveCSS('backdrop-filter', frosted ? 'blur(3.5px)' : 'none');
     // Compare RGBA bytes because engines serialize color-mix() with different precision.
     const rgba = await surface.evaluate(element => {
       const context = document.createElement('canvas').getContext('2d');
@@ -129,7 +129,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
       context.fillRect(0, 0, 1, 1);
       return [...context.getImageData(0, 0, 1, 1).data];
     });
-    assert.deepEqual(rgba, [24, 24, 24, frosted ? Math.round(255 * .74) : 255]);
+    assert.deepEqual(rgba, [24, 24, 24, frosted ? Math.round(255 * .70) : 255]);
   }
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/appearance');
