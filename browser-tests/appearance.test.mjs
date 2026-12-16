@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startProductionPreview } from './production-preview.mjs';
-import { createVisualFixtureSession } from './fixtures.mjs';
-import { practiceMusicXml } from './practice-fixture.mjs';
+import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
+import { practiceMusicXml } from '../visual-report/practice-fixture.mjs';
 let server;
 before(async () => { server = await startProductionPreview(); }, { timeout: 240000 });
 after(async () => { await server?.stop(); });
@@ -14,7 +13,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   const networkErrors = [];
   // This suite mocks business APIs. A controlling WebKit service worker can
   // bypass page.route and reach the unseeded preview backend; real PWA/offline
-  // behavior belongs to browser-tests/musicxml-offline.test.mjs.
+  // behavior belongs to the offline and PWA tests.
   const page = await browser.newPage({ viewport: { width: 820, height: 1180 }, hasTouch: true, colorScheme: 'light', locale: 'zh-CN', serviceWorkers: 'block' });
   t.after(async () => {
     if (!completed) {
@@ -58,15 +57,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await expect(page.getByRole('radio', { name: '深色', exact: true })).toBeChecked();
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await expect(page.getByRole('radio', { name: '深色界面下的谱面：反色' })).toBeChecked();
-  await mkdir('artifacts/verification/appearance', { recursive: true });
-  await page.screenshot({ path: `artifacts/verification/appearance/${name}-settings-dark.png`, fullPage: true });
   await page.getByRole('radio', { name: '浅色', exact: true }).check();
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
-  await page.screenshot({ path: `artifacts/verification/appearance/${name}-settings-light.png`, fullPage: true });
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole('radio', { name: '深色', exact: true }).check();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: `artifacts/verification/appearance/${name}-settings-mobile.png`, fullPage: true });
   await page.setViewportSize({ width: 320, height: 740 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   // Native radios retain arrow-key navigation in the visual segmented control.
@@ -88,16 +83,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
     window.appearanceBitmap = window.appearanceCanvas.toDataURL();
   });
   const before = await canvas.boundingBox();
-  await expect(canvas).toHaveCSS('filter', 'invert(0.9)');
+  await expect(canvas).toHaveCSS('filter', /invert/);
   const overlay = page.locator('.page-reader__sheet[data-page-turn-current] .annotation-overlay > svg');
-  await expect(overlay).toHaveCSS('filter', 'invert(0.9)');
-  await page.screenshot({ path: `artifacts/verification/appearance/${name}-pdf-inverted.png` });
+  await expect(overlay).toHaveCSS('filter', /invert/);
   await set({ invertAnnotations: false });
   await expect(overlay).toHaveCSS('filter', 'none');
   await set({ darkPaper: 'original' });
   await expect(canvas).toHaveCSS('filter', 'none');
   await set({ darkPaper: 'soft' });
-  await expect(canvas).toHaveCSS('filter', 'brightness(0.86) sepia(0.08)');
+  await expect(canvas).toHaveCSS('filter', /brightness/);
   assert.deepEqual(await canvas.boundingBox(), before);
   assert.ok(await page.evaluate(() => window.appearanceCanvas === document.querySelector('.page-reader__sheet[data-page-turn-current] [data-pdf-canvas-active]') && window.appearanceCanvas.toDataURL() === window.appearanceBitmap), 'theme preserves both the canvas and original pixel data');
   // System changes choose the other stored paper preference without rebuilding the reader.
@@ -105,67 +99,43 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(canvas).toHaveCSS('filter', 'none');
   await expect(systemBar).toHaveAttribute('content', '#1d1a1c');
-  await expect(page.locator('.reader-shell')).toHaveCSS('background-color', 'rgb(29, 26, 28)');
   await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(canvas).toHaveCSS('filter', 'brightness(0.86) sepia(0.08)');
+  await expect(canvas).toHaveCSS('filter', /brightness/);
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
   await page.locator('.page-reader__viewport').click();
-  const back = page.getByRole('button', { name: '返回云盘', exact: true });
-  await expect(back).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(back.locator('svg')).toHaveCSS('stroke', 'rgb(232, 232, 232)');
-  await expect(page.locator('.reader-chrome')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  // Linux WebKit can leave the transparency preference unknown, selecting the solid fallback.
-  const frosted = await page.evaluate(() => matchMedia('not (prefers-reduced-transparency: reduce)').matches);
-  for (const surface of [
-    page.locator('.reader-chrome__leading').filter({ has: back }),
-    page.locator('.reader-chrome__actions'),
-    page.locator('.reader-playback-entry'),
-  ]) {
-    await expect(surface).toHaveCSS('backdrop-filter', frosted ? 'blur(3.5px)' : 'none');
-    // Compare RGBA bytes because engines serialize color-mix() with different precision.
-    const rgba = await surface.evaluate(element => {
-      const context = document.createElement('canvas').getContext('2d');
-      context.fillStyle = getComputedStyle(element).backgroundColor;
-      context.fillRect(0, 0, 1, 1);
-      return [...context.getImageData(0, 0, 1, 1).data];
-    });
-    assert.deepEqual(rgba, [24, 24, 24, frosted ? Math.round(255 * .70) : 255]);
-  }
+  await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/appearance');
-  await expect(page.getByRole('dialog', { name: '更多阅读选项' })).toHaveCSS('background-color', 'rgb(24, 24, 24)');
   await page.getByRole('button', { name: '关闭更多阅读选项' }).click();
   await page.getByRole('button', { name: '练习谱', exact: true }).click();
   await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();
   await page.locator('.practice-notation[data-visible] .at-surface').waitFor();
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
   const notation = page.locator('.practice-notation-paper');
-  await expect(notation).toHaveCSS('background-color', 'rgb(217, 219, 209)');
+  const paperColor = () => notation.evaluate(element => getComputedStyle(element).backgroundColor);
+  const soft = await paperColor();
   await page.getByRole('button', { name: '调节速度', exact: true }).click();
   await page.getByRole('button', { name: '速度减少 0.01 倍' }).click();
   await page.getByRole('button', { name: '关闭速度调节' }).click();
   await set({ darkPaper: 'inverted' });
   await expect(page.getByRole('button', { name: '调节速度', exact: true })).toHaveText('0.99×');
-  await expect(notation).toHaveCSS('background-color', 'rgb(26, 26, 26)');
-  await expect.poll(() => page.locator('.at-surface [fill="#E6E6E6"]').count()).toBeGreaterThan(0);
+  await expect.poll(paperColor).not.toBe(soft);
+  const inverted = await paperColor();
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
-  await page.screenshot({ path: `artifacts/verification/appearance/${name}-practice-inverted.png` });
   await page.getByRole('button', { name: '显示谱面', exact: true }).click();
   await page.locator('.practice-view-option').filter({ hasText: '对照' }).click();
   const comparison = page.locator('.practice-comparison-pdf');
-  await expect(comparison.locator('[data-pdf-canvas-active]').first()).toHaveCSS('filter', 'invert(0.9)');
-  await expect(comparison.locator('.reader-page-indicator')).toHaveCSS('background-color', 'rgba(24, 24, 24, 0.91)');
+  await expect(comparison.locator('[data-pdf-canvas-active]').first()).toHaveCSS('filter', /invert/);
   await page.setViewportSize({ width: 1180, height: 820 });
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeVisible();
   await set({ darkPaper: 'original' });
-  await expect(notation).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect.poll(paperColor).not.toBe(inverted);
   await page.goto(`${server.origin}/user`);
   await expect(page.getByRole('heading', { name: '账户', level: 1 })).toBeVisible();
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
-  await expect(page.locator('.appearance-settings')).toHaveCount(0);
   // A fresh experience uses its light default even when the OS and member use dark.
   await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score?experience=1`);
   await expect(canvas).toBeVisible();

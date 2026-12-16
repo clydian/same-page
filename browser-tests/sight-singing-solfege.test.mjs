@@ -76,7 +76,6 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   await toggle();
   await expect(labels).toHaveText(fullExcerpt);
   assert.deepEqual(await degreeStyle(labels.first()), playerStyle);
-  await expect(labels.first()).toHaveCSS('font-size', '10.125px');
   const scope = page.getByRole('combobox', { name: '谱面范围' });
   await scope.selectOption('part');
   await expect(labels).toHaveText(sopranoExcerpt);

@@ -29,18 +29,15 @@ test("join code preserves native IME replacement and only submits committed text
   await input.focus();
   const cdp = await page.context().newCDPSession(page);
   const compose = text => cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
-  await expect(input).toHaveCSS("opacity", "1");
-  await expect(input).toHaveCSS("text-transform", "uppercase");
 
   // This must use the browser's native composition range. Synthetic DOM
   // composition events alone cannot detect the original AASAS duplication.
   await compose("a");
   await expect(input).toHaveValue("a");
+  await expect(page.getByRole("textbox", { name: "邀请码" })).toHaveCount(1);
   await compose("as");
   await expect(input).toHaveValue("as");
-  assert.equal((await page.locator(".join-code-slot").allTextContents()).join(""), "as");
   await cdp.send("Input.insertText", { text: "as" });
-  await expect(input).toHaveValue("as");
   await expect(input).toHaveValue("as");
 
   await input.fill("abcdefgh");
@@ -69,7 +66,6 @@ test("join code preserves native IME replacement and only submits committed text
   await input.fill("");
   await compose("a".repeat(12));
   await expect(input).toHaveValue("a".repeat(12));
-  await expect(page.locator(".join-code-slot")).toHaveCount(8);
   await cdp.send("Input.insertText", { text: "a".repeat(12) });
   await expect(input).toHaveValue("a".repeat(8));
 

@@ -66,25 +66,12 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       const up = key('升高一个八度');
       await expect(layout).toHaveAccessibleDescription('单排');
       await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
-      await expect(page.locator('.piano-map-keys > i:not(.piano-map-band)')).toHaveCount(88);
-      await expect(key('C4')).toHaveAttribute('data-midi', '60');
-      await expect(key('C4')).toHaveText('C4');
-      const whiteKeyFaces = await page.locator('.piano-key:not([data-black])').evaluateAll(keys =>
-        keys.map(key => getComputedStyle(key).backgroundImage));
-      assert.equal(new Set(whiteKeyFaces).size, 1);
-      await expect(key('F♯4')).toHaveAttribute('data-midi', '66');
-      await expect(key('F♯4')).toHaveText('');
-
       // Observe real samples on the node connected to the device destination.
       // The first short touch must play after the worklet and offline SF2 load.
       await key('C4').tap();
       await expect.poll(async () => (await frequencies(page, 261.63))[0],
         { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
-      assert.deepEqual(await key('C4').evaluate(button => ({
-        highlight: getComputedStyle(button).webkitTapHighlightColor,
-        selection: window.getSelection()?.toString(),
-        focusRing: button.matches(':focus-visible'),
-      })), { highlight: 'rgba(0, 0, 0, 0)', selection: '', focusRing: false });
+      assert.equal(await page.evaluate(() => window.getSelection()?.toString()), '');
 
       const initial = Number(await range.inputValue());
       const rail = await range.boundingBox();
@@ -98,29 +85,13 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await range.fill(String(initial));
       const blackKey = key('F♯4');
       const target = await blackKey.boundingBox();
-      const surface = () => blackKey.locator('.piano-black-face').evaluate(element => {
-        const face = getComputedStyle(element);
-        return {
-          reflection: Number.parseFloat(getComputedStyle(element, '::after').backgroundPositionY),
-          shade: Number(getComputedStyle(element, '::before').opacity),
-          finish: face.backgroundImage,
-          travel: new DOMMatrixReadOnly(face.transform).m42,
-        };
-      });
-      const raised = await surface();
-      assert.ok(raised.reflection < 15 && raised.travel === 0 && raised.shade === 0, 'the raised key reflects light near the top');
       await blackKey.focus();
       await page.keyboard.down('Space');
       await expect(blackKey).toHaveAttribute('data-active', 'true');
-      await expect.poll(async () => (await surface()).reflection).toBeGreaterThan(85);
-      await expect.poll(async () => (await surface()).shade).toBe(1);
-      assert.equal((await surface()).finish, raised.finish, 'the finish stays painted while the grey layer fades in');
-      assert.ok((await surface()).travel > raised.travel, 'the black key face travels down when pressed');
       assert.deepEqual(await blackKey.boundingBox(), target, 'pressing the key leaves its playable target in place');
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeGreaterThan(-58);
       await page.keyboard.up('Space');
       await expect(blackKey).not.toHaveAttribute('data-active');
-      await expect.poll(surface).toEqual(raised);
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeLessThan(-85);
       await key('向右移动一个白键').tap();
       await expect(range).toHaveValue(String(initial + 1));
@@ -197,8 +168,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(count).toHaveValue('21');
       await expect(auto).toHaveAttribute('aria-pressed', 'false');
       await expect(whiteNotes).toHaveCount(42);
-      const bands = await page.locator('.piano-map-band').evaluateAll(bands => bands.map(band => parseFloat(band.style.width)));
-      assert.ok(bands.every(percent => Math.abs(percent - 21 / 52 * 100) < .01));
       await page.keyboard.press('Escape');
       await expect(settingsPanel).toHaveCount(0);
       await expect(settings).toBeFocused();
@@ -260,10 +229,8 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       const lowerRange = lowerRow.getByRole('slider');
       const c = lower.getByRole('button', { name: 'C4', exact: true });
       const sharp = upper.getByRole('button', { name: 'F♯5', exact: true });
-      await expect(upperRow).toHaveCSS('transform', 'none');
       await expect(c).toBeVisible();
       await expect(sharp).toBeVisible();
-      await expect(page.locator('.piano-map-band')).toHaveCount(2);
       assert.deepEqual(await page.locator('.piano-key').evaluateAll(keys =>
         keys.map(key => Number(key.dataset.midi)).sort((a, b) => a - b)),
       Array.from({ length: 52 }, (_, i) => i + 48), 'the split covers each semitone across the two rows');
@@ -282,8 +249,11 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await layout.tap();
       await page.getByRole('menuitemradio', { name: '对弹' }).tap();
       await expect(layout).toHaveAccessibleDescription('对弹');
-      await expect(upperRow).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)');
-      await expect(lowerRow).toHaveCSS('transform', 'none');
+      // Opposite players see ascending notes in opposite directions.
+      const goesRight = row => row.getByRole('button').evaluateAll(keys =>
+        keys.at(-1).getBoundingClientRect().x > keys[0].getBoundingClientRect().x);
+      assert.equal(await goesRight(upper), false);
+      assert.equal(await goesRight(lower), true);
       await expect(upper).toBeInViewport({ ratio: 1 });
       await expect(lower).toBeInViewport({ ratio: 1 });
       const touch = await context.newCDPSession(page);

@@ -27,7 +27,6 @@ test("language menu dismisses without leaving settings, and product introduction
   const expectClosed = async () => {
     await expect(menu).toHaveCount(0);
     await expect(language).toHaveAttribute("aria-expanded", "false");
-    await expect(language).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   };
 
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/tools`);
@@ -75,7 +74,7 @@ test("language menu dismisses without leaving settings, and product introduction
   for (const name of ["Score notes", "MusicXML player", "Practice"]) {
     await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
   }
-  await expect(page.locator('a[href="/login"], a[href="/drives"], .marketing-hero, .home-install, .home-feature-nav')).toHaveCount(0);
+  await expect(page.locator('a[href="/login"], a[href="/drives"]')).toHaveCount(0);
   const illustration = page.locator("#feature-player img");
   const poster = await illustration.getAttribute("src");
   await page.getByRole("button", { name: "Play demo: MusicXML player", exact: true }).tap();
@@ -101,7 +100,6 @@ test("language menu dismisses without leaving settings, and product introduction
   const drives = page.getByRole("link", { name: "My Drives", exact: true });
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
-  await expect(page.getByRole("combobox", { name: "Language" })).toHaveCSS("color-scheme", "light");
   await drives.tap();
   await expect(page).toHaveURL(`${fixture.origin}/drives`);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");

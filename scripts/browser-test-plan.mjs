@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { storageContractFiles } from "./release-contract.mjs";
 import { changedCoreSpecs, selectBrowserTests } from "./browser-test-selection.mjs";
 
 const sharedInfrastructure = new Set([
@@ -10,18 +11,110 @@ const sharedInfrastructure = new Set([
   ".github/workflows/ci.yml", ".github/workflows/browser-extended.yml",
 ]);
 
-// Unknown history must broaden verification rather than look like an empty PR.
-export function changedBrowserPaths({ cwd = process.cwd(), base }) {
-  try {
-    if (!/^[a-f0-9]{40}$/.test(base ?? "")) return null;
-    // Container checkout ownership can differ from the job user. Scope trust
-    // to this read, so valid history does not silently become a full-suite run.
-    return execFileSync("git", ["-c", `safe.directory=${cwd}`, "diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--"],
-      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).split("\0").filter(Boolean);
-  } catch { return null; }
+// Only narrow existing, local implementations. Every unlisted test (including
+// new files) remains blocking. Shared code, CSS, auth, storage, releases,
+// dependencies and unfamiliar areas fall back to the whole gate.
+// These depend on the auth form, fixtures or service worker itself, none
+// of which are eligible local paths. Editing the spec still selects it.
+const boundaryOnly = {
+  visual: ["auth-methods", "fixtures", "join-code-ime"],
+  smoke: ["resilient-update"],
+};
+const specialties = [
+  {
+    paths: /^(src\/client\/(reader|annotations)\/|src\/client\/routes\/reader-page\.tsx$)/,
+    visual: [
+      "continuous-page-editing", "highlighter-regression", "pdf-export", "reader-annotation-stability",
+      "reader-drive-ux", "reader-immersive", "reader-mobile-editing", "reader-native-selection",
+    ],
+    smoke: [
+      "appearance", "attachment-revision-cors", "attachments-smoke", "reader-lasso", "reader-shapes",
+      "reader-practice-exit", "pdf-replacement-trash",
+    ],
+  },
+  {
+    paths: /^(src\/client\/(score-library|materials)\/|src\/client\/routes\/choir-page\.tsx$|worker\/(materials|scores|attachments)\/)/,
+    visual: [
+      "drive-entry", "drive-library-lifecycle", "drive-native-selection", "offline-library",
+      "responsive-navigation", "reader-drive-ux", "pdf-export",
+    ],
+    smoke: [
+      "attachments-smoke", "attachment-revision-cors", "drive-materials", "materials-offline",
+      "pdf-replacement-trash", "reader-practice-exit", "transcription",
+    ],
+  },
+  {
+    paths: /^(src\/client\/(playback|sight-singing|rhythm-practice|metronome)\/|worker\/sight-singing\/)/,
+    visual: ["workspace-tabs"],
+    smoke: [
+      "appearance", "attachment-revision-cors", "attachments-smoke", "reader-practice-exit",
+      "musicxml-audio-clock", "musicxml-audio-session", "musicxml-audio-suspension", "musicxml-solfege",
+      "opus-playback", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
+      "sight-singing-audio", "sight-singing-continuity", "sight-singing-layout", "sight-singing-part-lines",
+      "sight-singing-question-range", "sight-singing-result-marks", "sight-singing-solfege",
+      "sight-singing-upload-validation", "standalone-metronome", "piano", "transcription", "connections",
+    ],
+  },
+  {
+    paths: /^src\/client\/(routes\/workspace-page\.tsx$|piano\/|music-glossary\/|pitch-monitor\/)/,
+    visual: ["workspace-tabs", "responsive-navigation"],
+    smoke: [
+      "piano", "music-glossary", "pitch-monitor-spectrogram", "standalone-metronome", "sight-singing-continuity",
+      "rhythm-practice-controls", "app-settings", "transcription",
+    ],
+  },
+  {
+    paths: /^(src\/client|worker)\/transcription\//,
+    visual: ["workspace-tabs"],
+    smoke: ["transcription"],
+  },
+  {
+    paths: /^worker\/lifecycle\/routes\.ts$/,
+    visual: ["drive-entry"],
+    smoke: [
+      "attachments-smoke", "attachment-revision-cors", "connections", "drive-materials", "materials-offline",
+      "install-onboarding-smoke", "sight-singing-continuity", "transcription",
+    ],
+  },
+];
+
+// Ignore specs only when judging the product area. The runner adds every
+// changed spec below, independently of whether its area was selected.
+function localGate(suite, files, changedFiles) {
+  const sources = changedFiles.filter(file => !/^(browser-tests|visual-report)\/[^/]+\.test\.mjs$/.test(file)
+    && !/^(src\/client|worker)\/.+\.test\.tsx?$/.test(file) && !/^docs\/.+\.md$/.test(file));
+  if (!sources.length || !sources.every(file => /\.tsx?$/.test(file) && !storageContractFiles.includes(file)
+      && specialties.some(area => area.paths.test(file)))) return files;
+  const relevant = specialties.filter(area => sources.some(file => area.paths.test(file)));
+  const specialized = new Set([...boundaryOnly[suite], ...specialties.flatMap(area => area[suite])]);
+  const keep = new Set(relevant.flatMap(area => area[suite]));
+  return files.filter(file => {
+    const name = file.slice(0, -".test.mjs".length);
+    return !specialized.has(name) || keep.has(name);
+  });
 }
 
-export function planBrowserTests({ suite, entries, changedFiles, group = "gate", eventName }) {
+// Keep both sides of renames, including unusual filenames. Only edits to
+// existing paths can take the local product shortcut.
+export function browserChanges({ cwd = process.cwd(), base }) {
+  try {
+    assert.match(base, /^[a-f0-9]{40}$/);
+    // Scope trust to this read for container checkouts owned by the runner.
+    const fields = execFileSync("git", ["-c", `safe.directory=${cwd}`, "diff", "--name-status", "--no-renames", "-z", base, "HEAD", "--"],
+      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).split("\0");
+    assert.equal(fields.pop(), "");
+    assert.equal(fields.length % 2, 0);
+    const changedFiles = [];
+    let modifiedOnly = true;
+    for (let i = 0; i < fields.length; i += 2) {
+      if (fields[i] !== "M") modifiedOnly = false;
+      changedFiles.push(fields[i + 1]);
+    }
+    return { changedFiles, modifiedOnly };
+  } catch { return { changedFiles: null, modifiedOnly: false }; }
+}
+
+export function planBrowserTests({ suite, entries, changedFiles, modifiedOnly, group = "gate", eventName }) {
   assert.ok(["gate", "library"].includes(group), "Expected a core test scope");
   const directory = suite === "visual" ? "visual-report" : "browser-tests";
   const allCore = selectBrowserTests({ suite, group: "gate", entries });
@@ -38,21 +131,23 @@ export function planBrowserTests({ suite, entries, changedFiles, group = "gate",
     // maintaining a source-to-consumer map that can silently drift.
     ((file.startsWith("visual-report/") || file.startsWith("browser-tests/")) && !file.endsWith(".test.mjs")));
   const changedTests = entries.filter(file => file.endsWith(".test.mjs") && changed.has(`${directory}/${file}`));
-  const scopeCore = selectBrowserTests({ suite, group, entries });
+  const scopeCore = group === "library" ? selectBrowserTests({ suite, group, entries })
+    : eventName === "pull_request" && changedFiles && modifiedOnly ? localGate(suite, allCore, changedFiles) : allCore;
   const required = [...new Set([...(broad ? allCore : scopeCore), ...changedTests.filter(file => allCore.includes(file))])].sort();
   const related = broad ? extended : extended.filter(file => changedTests.includes(file));
   return {
     required, related,
     reason: changedFiles === null ? "Comparison unavailable: run the complete suite, retaining core/advisory policy."
       : broad ? "Shared test infrastructure changed: broaden this suite."
+        : scopeCore.length < allCore.length ? "Local scope plus changed tests; all selected core tests block."
         : "Core scope plus changed tests; changed extended tests remain advisory.",
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const changedFiles = changedBrowserPaths({ base: process.argv[2] });
+  const changes = browserChanges({ base: process.argv[2] });
   const plans = Object.fromEntries([["visual", "visual-report"], ["smoke", "browser-tests"]].map(([suite, directory]) =>
-    [suite, planBrowserTests({ suite, entries: readdirSync(directory), changedFiles, eventName: process.env.GITHUB_EVENT_NAME })]));
+    [suite, planBrowserTests({ suite, entries: readdirSync(directory), ...changes, eventName: process.env.GITHUB_EVENT_NAME })]));
   for (const [suite, plan] of Object.entries(plans)) {
     console.log(`${suite}: ${JSON.stringify(plan)}`);
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT,

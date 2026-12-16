@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 
 import { partitionSmokeTests, selectBrowserTests } from "./browser-test-selection.mjs";
-import { changedBrowserPaths, planBrowserTests } from "./browser-test-plan.mjs";
+import { browserChanges, planBrowserTests } from "./browser-test-plan.mjs";
 
 const [suite, group = "all", shard = "1/1", base, ...extra] = process.argv.slice(2);
 if (extra.length) throw new Error("Expected visual|smoke [all|library|gate|extended|related] [index/count] [base SHA]");
@@ -13,7 +13,7 @@ if (group === "related" || (base !== undefined && ["gate", "library"].includes(g
   selectBrowserTests({ suite, group: "all", shard, entries });
   const plan = planBrowserTests({
     suite, entries, group: group === "library" ? "library" : "gate",
-    changedFiles: changedBrowserPaths({ base }), eventName: process.env.GITHUB_EVENT_NAME,
+    ...browserChanges({ base }), eventName: process.env.GITHUB_EVENT_NAME,
   });
   console.log(plan.reason);
   selected = group === "related" ? plan.related : plan.required;

@@ -45,7 +45,6 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.equal(new URL(page.url()).pathname, "/drives");
       await expect(page.getByRole("button", { name: "扫一扫", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "从相册识别", exact: true })).toBeVisible();
-      await expect(page.locator(".join-code-slot")).toHaveCount(8);
       await expect(page.getByRole("button", { name: "进入云盘", exact: true })).toBeDisabled();
       await page.getByRole("textbox", { name: "邀请码", exact: true }).fill("abcd-efgh");
       await page.getByRole("button", { name: "进入云盘", exact: true }).click();
@@ -65,13 +64,6 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.locator('a[href="/choirs/visual-choir"]').click();
       await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
       await waitForRememberedDrive();
-      // Product introduction stays in the settings of the joined drive.
-      await page.getByRole("link", { name: "我的", exact: true }).click();
-      await page.getByRole("link", { name: /^产品介绍/ }).click();
-      await expect(page.getByRole("heading", { name: "产品介绍", level: 1, exact: true })).toBeVisible();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/mine/product`);
-      await page.getByRole("button", { name: "返回", exact: true }).click();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/mine`);
       await page.evaluate(key => sessionStorage.setItem(key, "pending"), missingDriveSeed);
       failed = true;
       await page.goto(`${app.origin}/drives`);

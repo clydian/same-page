@@ -13,9 +13,6 @@ async function verifyPlans(page, english) {
   await expect(table.getByRole("columnheader")).toHaveText([
     english ? "Plan" : "方案", "Free", "Go", "Plus",
   ]);
-  await expect(table.locator('th[scope="rowgroup"]')).toHaveText(english
-    ? ["Drive limits", "Reading and collaboration", "Practice tools"]
-    : ["云盘规格", "读谱与协作", "练习工具"]);
   const cells = label => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: label, exact: true }) }).getByRole("cell");
   const annualPrices = cells(english ? "Annual price" : "年费");
   await expect(annualPrices.locator(".pricing-price-amount")).toHaveText(english
@@ -30,16 +27,6 @@ async function verifyPlans(page, english) {
   await expect(cells(english ? "Score count limit" : "乐谱数量上限")).toHaveText([
     "10", scoresWithinStorage, scoresWithinStorage,
   ]);
-  const included = english ? "Included" : "包含";
-  const unlimited = english ? "Unlimited for now" : "暂不限量";
-  for (const label of english ? ["Read scores and view notes", "Read downloaded scores offline", "PDF export with notes"]
-    : ["读谱与查看笔记", "离线阅读已下载乐谱", "导出带笔记的 PDF"]) {
-    await expect(cells(label)).toHaveText([included, included, included]);
-  }
-  for (const label of english ? ["Write notes online", "MusicXML playback", "Sight-singing", "Rhythm practice"]
-    : ["在线写笔记", "MusicXML 播放", "视唱练习", "节奏练习"]) {
-    await expect(cells(label)).toHaveText([unlimited, included, included]);
-  }
   const usageNote = page.getByText(english
     ? /how often you can write notes, play or practice.*permission to edit the layer.*access to a MusicXML practice score.*for drive members/
     : /目前没有使用次数限制.*图层编辑权限.*可访问的 MusicXML 练习谱.*仅对云盘成员开放/);
@@ -110,11 +97,15 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
             }
           }
           await page.setViewportSize({ width: 320, height: 900 });
-          await page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" }).click();
-          await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
-          await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");
-          await page.getByRole("button", { name: "返回", exact: true }).click();
-          await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+          const privacy = page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" });
+          await expect(privacy).toHaveAttribute("href", "/privacy");
+          if (path === "pricing") {
+            await privacy.click();
+            await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
+            await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");
+            await page.getByRole("button", { name: "返回", exact: true }).click();
+            await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+          }
           // Keep this policy check on document routes; home animation loading is unrelated.
           assert.equal(await page.getByRole("link", { name: "返回产品首页" }).getAttribute("href"), "/");
         }

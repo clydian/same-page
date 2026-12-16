@@ -91,7 +91,10 @@ PR 使用现有比较基准，由 `scripts/browser-test-plan.mjs` 生成两份�
 - 只新增或修改同一套核心浏览器测试的 PR，逐个执行改动文件，分片数不超过文件数。
   smoke 仍构建和验封。只要有删除、重命名、扩展用例、其他文件或比较历史缺失，就回到原有选择逻辑。
   main push 保持原范围。
-- 其他情况下，必跑范围内核心测试和新增／修改的核心测试，即使后者原本不在 library 范围内。
+- 仅修改已有局部实现的 PR，按阅读与批注、云盘与材料、播放与练习、工具、转录及账号生命周期
+  取专项并集，同时必跑未归入专项的权限、身份隔离、同步与离线等核心用例。分类见
+  `scripts/browser-test-plan.mjs`。新增、删除、改名、未知路径、共享边界和 main 不走这个优化。
+  原有 library 展示叶子范围独立保留。修改的核心浏览器用例始终加入对应套件。
 - 相关扩展：新增／修改且归于 extended 的测试；在独立 `Extended browser verification`
   工作流显示真实结果，不纳入 required `verify`，不通过 `continue-on-error` 隐藏失败。
 - 套件内非测试文件（含二进制 fixture）、共享测试脚本、runner、依赖和相关 workflow
@@ -248,7 +251,10 @@ build 固定 `SAME_PAGE_RELEASE_CHANNELS=1`，产物使用 `/_releases/<SHA>/` �
 
 `scripts/run-browser-tests.mjs` 自动扫描文件，通过分类器及变更计划选择 all/library/gate/extended/related 范围。visual 使用 Node 原生 `--test-shard=index/count` 按文件分片。smoke 按历史文件耗时均衡负载，每个核心分片的测试步骤限时六分钟。新文件自动加入核心范围，library 使用按消费者审计的名单。非法参数、缺失 library 文件或文件数少于分片数都会失败。
 
-各 runner 使用相同源码和候选文件列表。回归通过真实 runner 验证 smoke 分片并集完整且互不重复，包括新增文件。
+各 runner 使用相同源码和候选文件列表。分片检查使用仓库实际清单，验证分片并集完整、互不重复且覆盖新增文件。
+依赖生产资源的外观、退出练习、播放准备与练习焦点检查随 smoke 读取该工作流验封后的构建，
+保留各自的预览进程与会话。播放加载失败恢复还要求资源带版本前缀，本地可用
+`SAME_PAGE_RELEASE_CHANNELS=1 npm run build` 一次准备好全部用例。
 
 本地不传分片时仍运行完整范围。可单独运行：
 

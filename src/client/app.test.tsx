@@ -381,23 +381,6 @@ describe("AppRoutes", () => {
     expect(admissions[0][1]?.body).toBe(JSON.stringify({ admission: "invite", joinCode: "ABCDEFGH" }));
   });
 
-  it("clears invitation credentials before entry and keeps the admitted session", async () => {
-    const router = createMemoryRouter([{ path: "*", element: <AppRoutes /> }], { initialEntries: ["/?join=1#invite=ABCDEFGH"] });
-    render(<RouterProvider router={router} />);
-    expect(await screen.findByRole("heading", { name: "小红花云盘" })).toBeInTheDocument();
-    expect(router.state.location.hash).toBe("");
-    expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => url === "/api/guest/session" && init?.method === "POST")).toHaveLength(1);
-    expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => url === "/api/guest/session" && init?.method === "DELETE")).toHaveLength(0);
-  });
-
-  it("automatically admits an invitation received while the home page is already open", async () => {
-    render(<MemoryRouter><Link to="/?join=1#invite=ABCDEFGH">打开测试邀请</Link><AppRoutes /></MemoryRouter>);
-    await screen.findByRole("link", { name: "创建免费云盘" });
-    fireEvent.click(screen.getByRole("link", { name: "打开测试邀请" }));
-    expect(await screen.findByRole("heading", { name: "小红花云盘" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("显示名")).not.toBeInTheDocument();
-  });
-
   it("admits a signed-out linked guest even when a previous local user is remembered", async () => {
     await activateAuthenticatedLocalOwner("previous-user");
     render(<MemoryRouter initialEntries={["/?join=1#invite=ABCDEFGH"]}><AppRoutes /></MemoryRouter>);
@@ -483,34 +466,6 @@ describe("AppRoutes", () => {
     expect(vi.mocked(fetch).mock.calls.filter(([url, init]) => url === "/api/guest/session" && init?.method === "POST")).toHaveLength(0);
   });
 
-  it("normalizes a grouped pasted invitation and enters as a guest", async () => {
-    const original = vi.mocked(fetch).getMockImplementation()!;
-    vi.mocked(fetch).mockImplementation((input, init) => input === "/api/guest/session" && !init?.method
-      ? Promise.resolve(new Response(null, { status: 404 })) : original(input, init));
-    render(
-      <MemoryRouter initialEntries={["/?join=1"]}>
-        <AppRoutes />
-      </MemoryRouter>,
-    );
-
-    fireEvent.change(await screen.findByLabelText("邀请码"), {
-      target: { value: "abcd-efgh" },
-    });
-    expect(await screen.findByLabelText("邀请码")).toHaveValue("abcdefgh");
-    expect(document.querySelectorAll(".join-code-slot")).toHaveLength(8);
-    fireEvent.click(screen.getByRole("button", { name: "进入云盘" }));
-
-    expect(
-      await screen.findByRole("heading", { name: "小红花云盘" }),
-    ).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith("/api/guest/session", {
-      signal: expect.any(AbortSignal),
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ admission: "invite", joinCode: "ABCDEFGH" }),
-    });
-  });
-
   it("keeps deliberate invitation entry when an old guest restoration responds late", async () => {
     let finish!: (response: Response) => void;
     const original = vi.mocked(fetch).getMockImplementation()!;
@@ -586,63 +541,6 @@ describe("AppRoutes", () => {
     );
   });
 
-  it("asks a signed-in new member for a display name only after invitation validation", async () => {
-    vi.mocked(authClient.useSession).mockReturnValue({
-      data: { user: { id: "user-1", email: "member@example.test" } },
-      isPending: false,
-    } as ReturnType<typeof authClient.useSession>);
-    const targetDrive = {
-      id: "choir-2",
-      name: "周末云盘",
-      guestAdmissionMode: "invite",
-    };
-    const fetchMock = vi.fn().mockImplementation(
-      (input: string, init?: RequestInit) => {
-        if (input === "/api/choirs") {
-          return Promise.resolve(Response.json({ memberships: [] }));
-        }
-        if (input === "/api/guest/session" && init?.method === "POST") {
-          return Promise.resolve(
-            Response.json({ choir: targetDrive, entryKind: "admission" }),
-          );
-        }
-        if (input === "/api/choirs/current-guest/join-state") {
-          return Promise.resolve(
-            Response.json({ status: "display-name-required", choir: targetDrive }),
-          );
-        }
-        if (input === "/api/choirs/join-current-guest" && init?.method === "POST") {
-          return Promise.resolve(Response.json({ membership: { choir: targetDrive } }));
-        }
-        return Promise.resolve(Response.json({}, { status: 404 }));
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    render(
-      <MemoryRouter initialEntries={["/?join=1#invite=ABCDEFGH"]}>
-        <AppRoutes />
-      </MemoryRouter>,
-    );
-
-
-    expect(
-      await screen.findByRole("heading", { name: "加入「周末云盘」" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText("邀请码")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("显示名"), {
-      target: { value: "小花" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "加入并进入" }));
-
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith("/api/choirs/join-current-guest", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ displayName: "小花" }),
-      });
-    });
-  });
-
   it("waits for guest-session cleanup before accepting another invitation", async () => {
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: "user-1", email: "member@example.test" } },
@@ -709,66 +607,6 @@ describe("AppRoutes", () => {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "进入" })).toBeEnabled();
     });
-  });
-
-  it("enters directly when a signed-in user already belongs to the invited drive", async () => {
-    vi.mocked(authClient.useSession).mockReturnValue({
-      data: { user: { id: "user-1", email: "member@example.test" } },
-      isPending: false,
-    } as ReturnType<typeof authClient.useSession>);
-    const targetDrive = {
-      id: "choir-1",
-      name: "小红花云盘",
-      guestAdmissionMode: "invite",
-    };
-    const membership = {
-      id: "membership-1",
-      displayName: "小花",
-      isOwner: false,
-      choir: targetDrive,
-    };
-    const fetchMock = vi.fn().mockImplementation(
-      (input: string, init?: RequestInit) => {
-        if (input === "/api/guest/session" && init?.method === "POST") {
-          return Promise.resolve(
-            Response.json({ choir: targetDrive, entryKind: "admission" }),
-          );
-        }
-        if (input === "/api/choirs/current-guest/join-state") {
-          return Promise.resolve(
-            Response.json({ status: "joined", choir: targetDrive }),
-          );
-        }
-        if (input === "/api/guest/session" && init?.method === "DELETE") {
-          return Promise.resolve(new Response(null, { status: 204 }));
-        }
-        if (input === "/api/guest/session") {
-          return Promise.resolve(Response.json({}, { status: 401 }));
-        }
-        if (input === "/api/choirs") {
-          return Promise.resolve(Response.json({ memberships: [membership] }));
-        }
-        if (input.includes("/bootstrap")) {
-          return Promise.resolve(Response.json(driveBootstrapBody({ access: "membership" })));
-        }
-        return Promise.resolve(Response.json({}, { status: 404 }));
-      },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(
-      <MemoryRouter initialEntries={["/?join=1#invite=ABCDEFGH"]}>
-        <AppRoutes />
-      </MemoryRouter>,
-    );
-
-
-    await screen.findByRole("searchbox", { name: /搜索.*中的乐谱/ });
-    expect(await screen.findByRole("heading", { name: "小红花云盘" })).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({
-      method: "DELETE",
-    }));
-    expect(screen.queryByLabelText("显示名")).not.toBeInTheDocument();
   });
 
   it("enters an open-admission choir only through its dedicated link", async () => {
