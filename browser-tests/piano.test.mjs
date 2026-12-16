@@ -65,7 +65,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       const down = key('降低一个八度');
       const up = key('升高一个八度');
       await expect(layout).toHaveAccessibleDescription('单排');
-      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(8);
+      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
       await expect(page.locator('.piano-map-keys > i:not(.piano-map-band)')).toHaveCount(88);
       await expect(key('C4')).toHaveAttribute('data-midi', '60');
       await expect(key('C4')).toHaveText('C4');
@@ -85,8 +85,17 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
         selection: window.getSelection()?.toString(),
         focusRing: button.matches(':focus-visible'),
       })), { highlight: 'rgba(0, 0, 0, 0)', selection: '', focusRing: false });
+
+      const initial = Number(await range.inputValue());
+      const rail = await range.boundingBox();
+      assert.ok(rail.height > rail.width, 'the keyboard follows the long edge without an orientation lock');
+      await page.touchscreen.tap(rail.x + rail.width / 2, rail.y + rail.height - 1);
+      await expect(key('C8')).toBeInViewport({ ratio: 1 });
       await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
+      await expect.poll(async () => (await range.boundingBox()).width).toBeGreaterThan(rail.width);
       await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
+      await expect(key('C8')).toBeInViewport({ ratio: 1 });
+      await range.fill(String(initial));
       const blackKey = key('F♯4');
       const target = await blackKey.boundingBox();
       const surface = () => blackKey.locator('.piano-black-face').evaluate(element => {
@@ -113,7 +122,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(blackKey).not.toHaveAttribute('data-active');
       await expect.poll(surface).toEqual(raised);
       await expect.poll(async () => (await frequencies(page, 369.99))[0]).toBeLessThan(-85);
-      const initial = Number(await range.inputValue());
       await key('向右移动一个白键').tap();
       await expect(range).toHaveValue(String(initial + 1));
       await key('向左移动一个白键').tap();

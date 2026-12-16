@@ -1,5 +1,5 @@
 import { Check, Music2, Settings } from 'lucide-react';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
@@ -42,18 +42,31 @@ function LayoutIcon({ layout }: { layout: Layout }) {
     {layout !== 'single' && <KeyboardIconRow transform="translate(0 14)" />}
   </svg>;
 }
-const queries = ['(min-width: 650px)', '(min-width: 820px)'];
-const matchSize = () => queries.map(query => matchMedia(query));
 
-function watchWidth(update: () => void) {
-  const media = matchSize();
-  media.forEach(query => query.addEventListener('change', update));
-  return () => media.forEach(query => query.removeEventListener('change', update));
+function pianoFrame(width: number, height: number) {
+  const length = Math.max(width, height);
+  const turned = height > width;
+  return {
+    autoWidth: length >= 820 ? 15 : length >= 650 ? 12 : 8,
+    // React Aria renders these panels outside the transformed surface.
+    panel: { placement: turned ? 'left bottom' : 'bottom end', 'data-turned': turned || undefined, offset: 6 },
+  } as const;
 }
 
-function visibleWhiteKeys() {
-  const [medium, wide] = matchSize();
-  return wide.matches ? 15 : medium.matches ? 12 : 8;
+export default function PianoPage() {
+  const viewport = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState(() => pianoFrame(window.innerWidth, window.innerHeight));
+  useLayoutEffect(() => {
+    // Measure the usable area inside the physical safe insets.
+    const observer = new ResizeObserver(([{ contentRect }]) => {
+      setFrame(pianoFrame(contentRect.width, contentRect.height));
+    });
+    observer.observe(viewport.current!);
+    return () => observer.disconnect();
+  }, []);
+  return <div className="app-page piano-page" ref={viewport} data-no-native-selection>
+    <PianoSurface {...frame} />
+  </div>;
 }
 
 function defaultLayout(): Layout {
@@ -61,7 +74,7 @@ function defaultLayout(): Layout {
   return ipad ? 'double' : 'single';
 }
 
-export default function PianoPage() {
+function PianoSurface({ autoWidth, panel }: ReturnType<typeof pianoFrame>) {
   const t = useMessages('practice');
   const { choirId } = useParams();
   const { search } = useLocation();
@@ -70,7 +83,6 @@ export default function PianoPage() {
   const [layout, setLayout] = useState(defaultLayout);
   const [centers, setCenters] = useState<Partial<Record<PianoRow, number>>>({});
   const [keyCount, setKeyCount] = useState(readKeyCount);
-  const autoWidth = useSyncExternalStore(watchWidth, visibleWhiteKeys);
   const width = keyCount ?? autoWidth;
   const voices = usePianoVoices();
   const single = layout === 'single';
@@ -87,7 +99,7 @@ export default function PianoPage() {
     } catch { /* Keep the choice for this session. */ }
   }
 
-  return <div className="app-page piano-page" data-no-native-selection>
+  return <div className="piano-surface">
     <TaskHeader title={<span className="visually-hidden">{t('piano.title')}</span>}
       backTo={`${choirId ? `/choirs/${choirId}` : ''}/tools${search}`}
       actions={<div className="piano-actions">
@@ -96,7 +108,7 @@ export default function PianoPage() {
             <LayoutIcon layout={layout} />
             <span className="visually-hidden" id={layoutDescription}>{t(`piano.${layout}`)}</span>
           </Button>
-          <Popover className="piano-popover piano-layout-menu" placement="bottom end" offset={6}>
+          <Popover className="piano-popover piano-layout-menu" {...panel}>
             <Menu aria-label={t('piano.layout')} selectionMode="single" disallowEmptySelection selectedKeys={[layout]}
               onAction={option => {
                 if ((option === 'single' || option === 'double' || option === 'duet') && option !== layout) {
@@ -124,7 +136,7 @@ export default function PianoPage() {
           <Button className="piano-panel-trigger" aria-label={t('piano.settings')}>
             <Settings size={20} aria-hidden="true" />
           </Button>
-          <Popover className="piano-popover" placement="bottom end" offset={6}>
+          <Popover className="piano-popover" {...panel}>
             <Dialog aria-label={t('piano.settings')} className="piano-key-count">
               <div className="piano-key-count-label">
                 <label htmlFor={keyCountLabel}>{t('piano.visibleWhiteKeys')}</label>
@@ -150,7 +162,7 @@ export default function PianoPage() {
           const start = Math.max(0, Math.min(whiteKeys.length - width, center - halfWidth));
           const flipped = layout === 'duet' && row === 'upper';
           return <div className="piano-player-row" key={row} data-flipped={flipped || undefined}>
-            <PianoOverview start={start} width={width} row={row} single={single} flipped={flipped} onChange={next => {
+            <PianoOverview start={start} width={width} row={row} single={single} onChange={next => {
               if (next === start) return;
               voices.reset(row);
               setCenters(previous => ({ ...previous, [row]: next + halfWidth }));

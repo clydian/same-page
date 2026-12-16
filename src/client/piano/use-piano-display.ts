@@ -65,7 +65,7 @@ function enterDisplay() {
     }
     if (closed) return release();
     if (!screen.orientation?.lock || !screen.orientation.unlock ||
-      !matchMedia('(pointer: coarse) and (orientation: portrait)').matches) return;
+      !matchMedia('(pointer: coarse)').matches) return;
     try {
       await screen.orientation.lock('landscape');
       locked = true;
