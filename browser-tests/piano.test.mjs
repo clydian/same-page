@@ -207,6 +207,32 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
     } finally { await context.close(); }
   });
 
+  await t.test('leaving fullscreen keeps the piano playable until history goes back', async () => {
+    const page = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 360, height: 450 }, locale: 'zh-CN' });
+    try {
+      await page.addInitScript(measurePiano);
+      const tools = `${fixture.origin}/choirs/${fixture.choirId}/tools`;
+      await page.goto(tools);
+      const link = page.getByRole('link', { name: '钢琴', exact: true });
+      await link.scrollIntoViewIfNeeded();
+      const top = await page.evaluate(() => scrollY);
+      assert.ok(top > 0);
+      await link.tap();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+      const c = page.getByRole('button', { name: 'C4', exact: true });
+      await expect(c).toBeVisible();
+      await page.evaluate(() => document.exitFullscreen());
+      await c.tap({ timeout: 5000 });
+      await expect.poll(async () => (await frequencies(page, 261.63))[0],
+        { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
+      await expect(page).toHaveURL(tools + '/piano');
+      await page.goBack();
+      await expect(page).toHaveURL(tools);
+      await expect(link).toBeFocused();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(top);
+    } finally { await page.close(); }
+  });
+
   await t.test('tablet complementary rows, opposing players, multitouch and release', async () => {
     const context = await browser.newContext({ ...devices['iPad Pro 11 landscape'], locale: 'zh-CN' });
     try {

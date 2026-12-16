@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 // Request from the link's activation. The route owns cleanup even while the
 // lazy piano bundle is loading, or if the user immediately goes back.
 export function usePianoDisplay() {
   const { key, pathname } = useLocation();
-  const navigate = useNavigate();
   const link = useRef<HTMLAnchorElement>(null);
   const session = useRef<{ target: string; from: string; top: number; release: () => void } | null>(null);
 
@@ -24,13 +23,7 @@ export function usePianoDisplay() {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (session.current) return;
-    const target = event.currentTarget.pathname;
-    const top = window.scrollY;
-    const release = enterDisplay(() => {
-      // Escape or a system gesture may exit fullscreen without popping history.
-      if (window.location.pathname === target) void navigate(-1);
-    });
-    session.current = { target, from: key, top, release };
+    session.current = { target: event.currentTarget.pathname, from: key, top: window.scrollY, release: enterDisplay() };
   }
 
   return { ref: link, onClick: open };
@@ -38,7 +31,7 @@ export function usePianoDisplay() {
 
 export type PianoLink = ReturnType<typeof usePianoDisplay>;
 
-function enterDisplay(back: () => void) {
+function enterDisplay() {
   if (document.fullscreenElement) return () => {};
   const root = document.documentElement;
   let closed = false;
@@ -58,9 +51,8 @@ function enterDisplay(back: () => void) {
   }
 
   function changed() {
-    if (!fullscreen || document.fullscreenElement === root) return;
-    release();
-    if (!document.fullscreenElement) back();
+    // The browser can leave fullscreen independently of history navigation.
+    if (fullscreen && document.fullscreenElement !== root) release();
   }
 
   async function enter() {
