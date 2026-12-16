@@ -25,6 +25,8 @@
     "inverted": "反色"
   },
   "reloadPrompt": {
+    "cancelDownload": "取消下载",
+    "retryDownload": "重新下载",
     "beta": "测试版",
     "stable": "稳定版",
     "previousVersion": "原版本",
@@ -306,6 +308,7 @@
     "verified": "本机资源完整，正在重新加载页面…"
   },
   "updateController": {
+    "cancelled": "已取消下载，继续使用当前版本。",
     "prepared": "更新已准备好",
     "otherWindows": "请先在其他合谱窗口完成操作并返回文件库，或关闭那些窗口，再重试",
     "unsupported": "当前浏览器不支持应用内更新，请关闭页面后重新打开",

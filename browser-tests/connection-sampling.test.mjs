@@ -89,7 +89,7 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   const materials = page.getByRole('navigation', { name: '云盘栏目' }).getByRole('link', { name: '资料', exact: true });
   const scoreReference = page.getByRole('list', { name: '资料' }).getByRole('link', { name: /^本地链路测试/ });
   const fab = page.locator('.connection-fab');
-  const banner = page.locator('main > .identity-notice').filter({ hasText: '暂时无法连接' });
+  const banner = page.locator('main > .identity-notice').filter({ hasText: /正在连接|暂时无法连接/ });
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async credentials => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(credentials),
@@ -128,6 +128,19 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
 
+  // The connection target has its own space alongside the tabs, even while
+  // scrolling the settings list. Follow real links while both routes are down.
+  const box = await fab.boundingBox();
+  const home = await tab('首页').boundingBox();
+  assert.ok(box && home && box.x + box.width <= home.x && box.y >= home.y);
+  for (const path of ['/user', '/about']) {
+    await page.locator(`.workspace-settings a[href="${path}"]`).click();
+    await expect(page).toHaveURL(origins.direct + path);
+    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+    await page.goBack();
+    await expect(tab('我的')).toHaveAttribute('aria-current', 'page');
+  }
+
   // Follow the app links while the same document still knows both routes are down.
   await tab('文件').click();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
@@ -145,6 +158,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   for (const [entry, path, content] of [
     [link('节拍器'), 'tools/metronome', page.getByRole('textbox', { name: 'BPM', exact: true })],
     [link('视唱练习'), 'sight-singing', page.locator('main.challenge-page')],
+    [link('节奏练习'), 'rhythm', page.locator('main.challenge-page')],
+    [link('钢琴'), 'tools/piano', page.locator('main.piano-main')],
+    [link('音高仪'), 'tools/pitch-monitor', page.locator('main.pitch-monitor-page')],
   ]) {
     await expect(fab).toHaveAttribute('aria-label', /连接异常/);
     await entry.click();

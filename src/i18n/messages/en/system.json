@@ -25,6 +25,8 @@
     "inverted": "reverse color"
   },
   "reloadPrompt": {
+    "cancelDownload": "Cancel download",
+    "retryDownload": "Download again",
     "beta": "Beta version",
     "stable": "Stable version",
     "previousVersion": "previous version",
@@ -306,6 +308,7 @@
     "verified": "The local resources are complete and the page is being reloaded..."
   },
   "updateController": {
+    "cancelled": "Download canceled. The current version is still in use.",
     "prepared": "Update is ready",
     "otherWindows": "Please complete the operation in other score windows and return to the file library, or close those windows and try again",
     "unsupported": "The current browser does not support in-app updates, please close the page and reopen it",

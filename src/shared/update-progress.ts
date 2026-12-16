@@ -4,6 +4,7 @@ export interface InstallProgress {
   buildId: string;
   sequence: number;
   stage: 'checking' | 'downloading' | 'verifying' | 'ready';
+  cancellable?: boolean;
   totalBytes: number;
   preparedBytes: number;
   reusedBytes: number;
@@ -20,5 +21,9 @@ export function parseInstallProgress(value: unknown): InstallProgress | null {
     p.totalBytes === 0 || p.totalBytes > applicationShellReleaseLimitBytes ||
     p.preparedBytes > p.totalBytes || p.reusedBytes > p.preparedBytes || p.downloadedBytes + p.reusedBytes > p.totalBytes ||
     (p.stage === 'ready' && p.preparedBytes !== p.totalBytes)) return null;
-  return {buildId:p.buildId,sequence:p.sequence,stage:p.stage,totalBytes:p.totalBytes,preparedBytes:p.preparedBytes,reusedBytes:p.reusedBytes,downloadedBytes:p.downloadedBytes};
+  return {
+    buildId: p.buildId, sequence: p.sequence, stage: p.stage,
+    ...(p.cancellable === true && p.stage === 'downloading' ? { cancellable: true } : {}),
+    totalBytes: p.totalBytes, preparedBytes: p.preparedBytes, reusedBytes: p.reusedBytes, downloadedBytes: p.downloadedBytes,
+  };
 }

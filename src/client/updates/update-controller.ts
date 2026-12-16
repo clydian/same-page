@@ -24,6 +24,7 @@ export class UpdateController {
   private deferred: UpdateStatus["deferred"];
   private progress?: InstallProgress;
   private initialInstall = false;
+  private cancellation?: Promise<boolean>;
   private slowPreparation = false;
 
   constructor(
@@ -62,7 +63,21 @@ export class UpdateController {
     if (this.disposed) return;
     if ((phase !== "ready" && phase !== "applying") || this.deferred?.worker !== this.registration?.waiting) this.deferred = undefined;
     this.phase = phase;
-    setUpdateStatus({ phase, message: "", messageKey, ...(this.initialInstall ? {initialInstall:true} : {}), ...((phase === "preparing" || phase === "current" && this.initialInstall) && this.progress ? {progress:this.progress} : {}), ...(this.deferred ? { deferred: this.deferred } : {}) });
+    const worker = this.worker;
+    const progress = phase === "preparing" || (phase === "current" && this.initialInstall) ? this.progress : undefined;
+    const cancelDownload = phase === "preparing" && !this.initialInstall && worker && progress?.cancellable
+      ? () => {
+        if (this.disposed || worker !== this.registration?.installing || !this.progress?.cancellable) return;
+        if (this.cancellation) return;
+        const reply = requestWorker(worker, { type: "SAME_PAGE_CANCEL_INSTALL", buildId: progress.buildId });
+        const acknowledgement = reply.then(accepted => accepted === true);
+        this.cancellation = acknowledgement;
+        void acknowledgement.then(accepted => {
+          if (!accepted && this.cancellation === acknowledgement) this.cancellation = undefined;
+        });
+      } : undefined;
+    setUpdateStatus({ phase, message: "", messageKey, progress, cancelDownload,
+      ...(this.initialInstall ? { initialInstall: true } : {}), ...(this.deferred ? { deferred: this.deferred } : {}) });
   }
 
   private failedCheck(messageKey: string) {
@@ -88,15 +103,26 @@ export class UpdateController {
     this.stopWorker?.();
     clearTimeout(this.installTimer);
     this.worker = worker;
+    this.cancellation = undefined;
     this.progress = undefined; this.slowPreparation = false;
     this.initialInstall = navigator.serviceWorker?.controller === null && !this.registration?.active;
     const changed = () => {
       if (this.disposed || this.worker !== worker || this.phase === "applying") return;
       if (worker.state === "redundant") {
         this.endCheck();
-        this.stopWorker?.(); this.worker = undefined;
+        this.stopWorker?.();
         clearTimeout(this.installTimer);
-        this.failedCheck("updateController.preparationFailed");
+        // Chromium can report redundancy before the cancellation message.
+        // Only the installing worker can acknowledge that it accepted the abort.
+        if (!this.cancellation) {
+          this.failedCheck("updateController.preparationFailed");
+          return;
+        }
+        void this.cancellation.then(accepted => {
+          if (this.worker !== worker || this.disposed || this.phase !== "preparing") return;
+          if (accepted) this.downloadCancelled();
+          else this.failedCheck("updateController.preparationFailed");
+        });
       } else if (worker.state === "installed" || worker.state === "activated") {
         this.endCheck();
         clearTimeout(this.installTimer);
@@ -120,8 +146,19 @@ export class UpdateController {
     void requestWorker(worker, {type:'SAME_PAGE_INSTALL_PROGRESS'}).then(value => this.acceptProgress(worker, value));
   }
 
+  private downloadCancelled() {
+    this.schedule.succeeded();
+    this.show("cancelled", "updateController.cancelled");
+  }
+
   private progressMessage = (event: MessageEvent) => {
-    if (event.data?.type === 'SAME_PAGE_INSTALL_PROGRESS' && event.source === this.worker) this.acceptProgress(this.worker, event.data.progress);
+    if (!this.worker || event.source !== this.worker || this.disposed) return;
+    if (event.data?.type === 'SAME_PAGE_INSTALL_CANCELLED') {
+      // Another window may have initiated cancellation.
+      this.cancellation = Promise.resolve(true);
+      if (this.worker.state === "redundant" && this.phase === "error") this.downloadCancelled();
+    }
+    if (event.data?.type === 'SAME_PAGE_INSTALL_PROGRESS') this.acceptProgress(this.worker, event.data.progress);
   };
   private acceptProgress(worker: ServiceWorker | undefined, value: unknown) {
     const initialCompleted = this.initialInstall && this.phase === 'current';
@@ -147,6 +184,7 @@ export class UpdateController {
     }
     this.schedule.started();
     this.initialInstall = false; this.progress = undefined;
+    if (this.worker?.state === "redundant") this.worker = undefined;
     this.checking = true;
     const id = ++this.checkId;
     this.show("checking", "updateController.checking");
@@ -178,7 +216,9 @@ export class UpdateController {
     // Check/download authority is independent of reload safety. Readers may
     // prepare a release; the existing handover gate still protects their work.
     if (this.disposed || document.visibilityState !== "visible" || !navigator.onLine || this.phase === "ready") return;
-    if (foreground) this.schedule.request();
+    // A user cancellation keeps the normal periodic check, but reconnecting
+    // or refocusing must not bring it forward. Manual checks still bypass due().
+    if (foreground && this.phase !== "cancelled") this.schedule.request();
     if (this.schedule.due()) void this.check();
   }
 

@@ -1,5 +1,6 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { ReleaseChannelMonitor, ReleaseChannelPicker } from "../updates/release-channel-picker";
+import { useNetworkStatus } from "../platform/use-network-status";
 import { useReleaseChannel } from "../updates/release-channel";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -118,6 +119,7 @@ export function UpdateDetails() {
   const supportUrl = `/api/support/update?lang=${locale}`;
   const status = useUpdateStatus();
   const channel = useReleaseChannel();
+  const online = useNetworkStatus();
   const channelsEnabled = typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__;
   const switching = channelsEnabled && channel.target !== null && channel.target.target !== buildId
     && channel.runningChannel !== null && channel.target.channel !== channel.runningChannel;
@@ -139,43 +141,49 @@ export function UpdateDetails() {
   const ready = status.phase === "ready";
   const labels: Partial<Record<typeof status.phase, string>> = { registering: t("reloadPrompt.preparing"), checking: t("reloadPrompt.checking"), preparing: t("reloadPrompt.preparing"), applying: t("reloadPrompt.updating") };
   const label = channelsEnabled && channel.busy ? t("reloadPrompt.saving") : labels[status.phase];
-  const titles: Record<typeof status.phase, string> = {
-    registering: t("reloadPrompt.connecting"), checking: t("reloadPrompt.checkingForUpdates"), preparing: t("reloadPrompt.preparingNewVersion"),
-    current: t("reloadPrompt.checked"), ready: t("reloadPrompt.newVersionReady"), applying: t("reloadPrompt.applying"),
-    error: t("reloadPrompt.unavailable"), offline: t("reloadPrompt.goOnlineToCheck"), unsupported: t("reloadPrompt.reopenToUpdate"),
-  };
-  let title = status.initialInstall && status.phase === "preparing" ? t("reloadPrompt.preparingOffline") : titles[status.phase], message = status.message;
+  let title: string | undefined;
+  const deferred = ready && status.deferred && status.messageKey === "updateController.prepared";
+  let message = deferred ? t("updateController.otherWindows") : status.message;
+  const cancelled = status.phase === "cancelled";
+  const offline = status.phase === "offline" || (!online && status.phase === "current");
   if (channelsEnabled && channel.busy) {
     title = t("reloadPrompt.savingSelection");
     message = t("reloadPrompt.savingCurrentVersion", { current: runningName });
-  } else if (switching) {
+  } else if (offline) {
+    message = t(switching ? "reloadPrompt.goOnlineToSwitch" : "reloadPrompt.goOnlineToCheck");
+  } else if (switching && !cancelled) {
     title = status.phase === "ready" ? t("reloadPrompt.waitingToSwitch", { target: targetName })
       : status.phase === "applying" ? t("reloadPrompt.switching", { target: targetName })
       : status.phase === "error" ? t("reloadPrompt.switchFailed")
-      : status.phase === "offline" ? t("reloadPrompt.goOnlineToSwitch")
       : status.phase === "current" ? t("reloadPrompt.selected", { target: targetName }) : t("reloadPrompt.preparingVersion", { target: targetName });
-    const progress = status.phase === "ready" && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
-      : status.phase === "current" ? t("reloadPrompt.selectionPending") : status.message;
+    const progress = ready && !deferred && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
+      : status.phase === "current" ? t("reloadPrompt.selectionPending") : message;
     message = t("reloadPrompt.runningVersion", { current: runningName, progress });
-  } else if (channelsEnabled && channel.target && status.phase === "current") {
-    title = t("reloadPrompt.currentVersion", { target: targetName });
+  } else if (status.phase === "preparing" && status.progress && status.messageKey !== "updateController.slow") {
+    // ResourcePreparation already announces the download or verification stage.
+    message = "";
   }
+  const action = ready ? (switching ? t("reloadPrompt.switchTo", { target: targetName }) : t("reloadPrompt.reloadAndUpdate"))
+    : cancelled ? t("reloadPrompt.retryDownload")
+    : status.phase === "error" || offline ? t("reloadPrompt.retryCheck") : t("reloadPrompt.check");
   return <section className="support-update app-version-panel" aria-labelledby="update-heading">
     <div className="app-version-heading"><h2 id="update-heading">{t("reloadPrompt.appVersion")}</h2><span translate="no">{buildVersion}</span></div>
     <ReleaseChannelPicker />
     <div className="app-version-status">
-      <h3>{title}</h3>
+      {title && <h3>{title}</h3>}
       <p className="support-update-message" role="status" aria-live="polite" aria-atomic="true">{message}</p>
       <ResourcePreparation />
-      <button type="button" className={ready ? "primary-button" : "secondary-button"} disabled={busy || status.phase === "unsupported"}
-        onClick={() => window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"))}>
-        {label ?? (ready ? switching ? t("reloadPrompt.switchTo", { target: targetName }) : t("reloadPrompt.reloadAndUpdate") : status.phase === "error" || status.phase === "offline" ? t("reloadPrompt.retryCheck") : t("reloadPrompt.check"))}
-      </button>
-      <p className="support-update-hint">{switching ? t("reloadPrompt.switchAdvice") : ready ? t("reloadPrompt.readyAdvice") : t("reloadPrompt.checkAdvice")}</p>
-      {status.deferred && <p className="support-update-hint">{t("reloadPrompt.otherWindowsAdvice")}</p>}
+      {status.cancelDownload
+        ? <button type="button" className="secondary-button" onClick={status.cancelDownload}>{t("reloadPrompt.cancelDownload")}</button>
+        : <button type="button" className="primary-button" disabled={busy || status.phase === "unsupported"}
+            onClick={() => window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"))}>
+            {label ?? action}
+          </button>}
     </div>
     {status.phase === "error" && <a className="support-recovery-link" href={supportUrl}>{t("reloadPrompt.resolveUpdateProblem")}</a>}
     <details className="support-details update-technical"><summary>{t("reloadPrompt.details")}</summary>
+      {channelsEnabled && <p>{t("releaseChannelPicker.switchHelp")}</p>}
+      <p>{switching ? t("reloadPrompt.switchAdvice") : ready ? t("reloadPrompt.readyAdvice") : t("reloadPrompt.checkAdvice")}</p>
       <p>{t.rich("update.currentBuild", { build: buildId, value: chunks => <code translate="no">{chunks}</code> })}</p>
       {channelsEnabled && channel.target && <><p>{t("update.selectedChannel", { target: targetName, running: runningName })}</p>
         <p>{t.rich("update.channelTarget", { build: channel.target.target, value: chunks => <code translate="no">{chunks}</code> })}</p>

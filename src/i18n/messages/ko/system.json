@@ -25,6 +25,8 @@
     "inverted": "역색상"
   },
   "reloadPrompt": {
+    "cancelDownload": "다운로드 취소",
+    "retryDownload": "다시 다운로드",
     "beta": "베타 버전",
     "stable": "안정 버전",
     "previousVersion": "이전 버전",
@@ -306,6 +308,7 @@
     "verified": "로컬 리소스가 완료되어 페이지를 다시 로드하는 중입니다..."
   },
   "updateController": {
+    "cancelled": "다운로드를 취소했습니다. 현재 버전을 계속 사용합니다.",
     "prepared": "업데이트 준비 완료",
     "otherWindows": "다른 악보 창에서 작업을 완료하고 파일 라이브러리로 돌아가거나 해당 창을 닫고 다시 시도하세요.",
     "unsupported": "현재 브라우저는 인앱 업데이트를 지원하지 않습니다. 페이지를 닫았다가 다시 열어주세요.",
