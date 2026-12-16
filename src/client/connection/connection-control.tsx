@@ -1,5 +1,5 @@
 import { useAppLocale, useMessages } from "../../i18n";
-import { ChevronRight, LoaderCircle, Wifi, WifiOff, X } from "lucide-react";
+import { ChevronRight, Wifi, WifiOff, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Link } from "react-router-dom";
@@ -50,7 +50,7 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
   const browserOnline = useNetworkStatus();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
-  const [onlineSince, setOnlineSince] = useState<number | null>(null);
+  const checkOnReturn = useRef(false);
   const lastRecovery = useRef(0);
   useEffect(() => {
     if (!open) return;
@@ -62,14 +62,10 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
   const sample = state.samples[state.active].at(-1);
   const availability = routeAvailability(health, sample, now);
   const disconnected = availability === "unavailable";
-  const routeIssue = routeAvailability(health, sample) === "unavailable" ||
-    state.mode === "auto" && state.active !== "direct" && routeAvailability(state.health.direct, state.samples.direct.at(-1)) === "unavailable";
-  const checkedSinceReconnect = onlineSince !== null && Math.max(health.checkedAt ?? -Infinity, sample?.at ?? -Infinity) >= onlineSince;
-  if (checkedSinceReconnect) setOnlineSince(null);
-  const reconnecting = onlineSince !== null && !checkedSinceReconnect;
-  const attention = !browserOnline || routeIssue || reconnecting;
   const working = state.checking || state.preparing;
-  const accessibleStatus = !browserOnline ? t("connection.browserOffline") : routeIssue ? t("connectionControl.connectionIssue") : null;
+  const attention = !browserOnline || (state.routesExhausted && !working && !state.attempting);
+  const accessibleStatus = !browserOnline ? t("connection.browserOffline") : state.mode === "auto" ? t("connectionControl.connectionIssue")
+    : t("connectionControl.current", { route: names[state.mode], status: t("connection.offlineDetail") });
   const currentStatus = !browserOnline ? t("connection.browserOfflineDetail") : disconnected ? t("connection.offlineDetail")
     : availability === "stale" || availability === "unknown" ? t("connection.pendingCheck")
     : state.identity[state.active] !== "ready" ? t("connection.pendingConfirmation") : "";
@@ -84,25 +80,25 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
   useEffect(() => {
     if (!floating) return;
     const recover = () => {
-      if (!attention || !navigator.onLine || document.hidden || Date.now() - lastRecovery.current < 30_000) return;
+      if (!navigator.onLine || document.hidden) return;
+      if (!checkOnReturn.current && (!state.routesExhausted || Date.now() - lastRecovery.current < 30_000)) return;
+      checkOnReturn.current = false;
       lastRecovery.current = Date.now();
       void check();
     };
     const onOnline = () => {
-      setOnlineSince(Date.now());
-      if (document.hidden) return;
-      lastRecovery.current = Date.now();
-      void check();
+      checkOnReturn.current = true;
+      recover();
     };
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", recover);
     return () => { window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", recover); };
-  }, [attention, check, floating]);
+  }, [state.routesExhausted, check, floating]);
   const openPanel = () => { setNow(Date.now()); setOpen(true); void check(); };
   return <>
-    {floating ? (attention && <Button className="connection-fab" aria-label={[t("connectionControl.title"), accessibleStatus, working || reconnecting ? t("connectionControl.checking") : null].filter(Boolean).join(locale.startsWith("zh-") ? "，" : ", ")}
+    {floating ? (attention && <Button className="connection-fab" aria-label={[t("connectionControl.title"), accessibleStatus].join(locale.startsWith("zh-") ? "，" : ", ")}
       aria-haspopup="dialog" aria-expanded={open} onPress={openPanel}>
-      {working || reconnecting && browserOnline ? <LoaderCircle className="connection-spinner" size={19} aria-hidden="true" /> : <WifiOff size={19} aria-hidden="true" />}
+      <WifiOff size={19} aria-hidden="true" />
     </Button>) : <Button className="workspace-settings-row" aria-haspopup="dialog" aria-expanded={open} onPress={openPanel}>
       <Wifi size={18} aria-hidden="true" /><span>{t("connectionControl.title")}</span><ChevronRight size={16} aria-hidden="true" />
     </Button>}
