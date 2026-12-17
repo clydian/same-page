@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "Transcribe score",
+    "costNote": "Pricey · Exploring cheaper options",
     "localFixture": "This local demo uses a synthetic score and never contacts an AI service.",
     "source": "Score source",
     "library": "Choose from the drive",

@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "轉譜",
+    "costNote": "很花錢 · 正在尋找更便宜的方案",
     "localFixture": "本機示範僅支援合成範例樂譜，不會連線至 AI 服務。",
     "source": "樂譜來源",
     "library": "從雲端硬碟選譜",

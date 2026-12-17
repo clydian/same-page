@@ -49,9 +49,12 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
           </li>
         ))}
         {choirId && !experience && <li>
-          <Link className="workspace-tool" to={`${drive}/tools/transcription`}>
+          <Link className="workspace-tool" to={`${drive}/tools/transcription`} aria-label={practice("transcription.title")} aria-describedby={statusId}>
             <FileMusic size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("transcription.title")}</strong>
+            <span className="workspace-tool-copy">
+              <strong>{practice("transcription.title")}</strong>
+              <small className="workspace-tool-trial" id={statusId}>{practice("transcription.costNote")}</small>
+            </span>
           </Link>
         </li>}
         <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>

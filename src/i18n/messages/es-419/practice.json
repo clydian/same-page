@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "Transcribir partitura",
+    "costNote": "Costoso · Buscamos opciones más económicas",
     "localFixture": "Esta demostración local usa una partitura sintética y no se conecta a ningún servicio de IA.",
     "source": "Origen de la partitura",
     "library": "Elegir de la unidad",

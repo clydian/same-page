@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "Trascrivi partitura",
+    "costNote": "Costoso · Cerchiamo alternative più economiche",
     "localFixture": "Questa demo locale usa una partitura di esempio e non contatta servizi di IA.",
     "source": "Origine della partitura",
     "library": "Scegli dall’unità",

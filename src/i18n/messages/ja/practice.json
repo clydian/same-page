@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "楽譜を変換",
+    "costNote": "高コスト・低価格の方法を検討中",
     "localFixture": "ローカルデモでは合成サンプル譜を使用し、AI サービスには接続しません。",
     "source": "楽譜の選択元",
     "library": "ドライブから選択",
