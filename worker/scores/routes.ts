@@ -33,7 +33,6 @@ import {
   createScoreVersion,
   FilenameConflictError,
   isFilenameConflictError,
-  type InspectedPdf,
   stageScoreVersion,
   StorageQuotaError,
 } from "./storage";
@@ -264,47 +263,11 @@ scoreRoutes.get("/choirs/:choirId/scores/:scoreId/versions/uploads/:uploadId", a
   return readPdfUpload(context, membership.id, context.req.param("scoreId"));
 });
 
-scoreRoutes.post("/choirs/:choirId/scores", async (context) => {
-  const choirId = context.req.param("choirId");
-  const { membership } = await requireAction(context, choirId, "uploadFiles");
-  const limited = await limitDriveMutation(context, membership.userId, "upload", 30, 60 * 60_000);
-  if (limited) return limited;
-  const parsed = await parsePdfUpload(context);
-  if (parsed instanceof Response) return parsed;
+scoreRoutes.post("/choirs/:choirId/scores", context =>
+  uploadPdf(context, context.req.param("choirId")));
 
-  return savePdfUpload(context, parsed, { choirId, membershipId: membership.id }, async (pdf, operation) => {
-    const created = await createScoreVersion({
-      env: context.env, choirId, membershipId: membership.id, fileName: parsed.fileName,
-      fileNameKey: scoreFileNameKey(parsed.fileName), pdf, operation,
-    });
-    return context.json(created, 201);
-  });
-});
-
-scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", async (context) => {
-  const choirId = context.req.param("choirId");
-  const scoreId = context.req.param("scoreId");
-  const { membership } = await requireAction(context, choirId, "modifyFiles");
-  const limited = await limitDriveMutation(context, membership.userId, "upload", 30, 60 * 60_000);
-  if (limited) return limited;
-  const parsed = await parsePdfUpload(context);
-  if (parsed instanceof Response) return parsed;
-
-  const expectedRevision = parsed.expectedRevision;
-  if (expectedRevision === undefined) return context.json({ error: "revision_required" }, 400);
-  return savePdfUpload(context, parsed, { choirId, membershipId: membership.id, scoreId, expectedRevision }, async (pdf, operation) => {
-    const score = await context.env.DB.prepare(`SELECT current_version_id AS currentVersionId, version_revision AS versionRevision
-      FROM scores WHERE id = ? AND choir_id = ? AND trashed_at IS NULL`)
-      .bind(scoreId, choirId).first<{ currentVersionId: string | null; versionRevision: number }>();
-    if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
-    if (score.versionRevision !== expectedRevision) return context.json({ error: "version_conflict" }, 409);
-    const staged = await stageScoreVersion({
-      env: context.env, choirId, scoreId, currentVersionId: score.currentVersionId,
-      expectedRevision, membershipId: membership.id, pdf, operation,
-    });
-    return context.json(staged, 201);
-  });
-});
+scoreRoutes.post("/choirs/:choirId/scores/:scoreId/versions", context =>
+  uploadPdf(context, context.req.param("choirId"), context.req.param("scoreId")));
 
 scoreRoutes.patch("/choirs/:choirId/scores/:scoreId", async (context) => {
   const choirId = context.req.param("choirId");
@@ -509,26 +472,48 @@ async function parsePdfUpload(context: Context<AppEnvironment>): Promise<Respons
   return { data: await file.arrayBuffer(), fileName: fileName.data, expectedRevision, uploadId: uploadId.data };
 }
 
-async function savePdfUpload(
-  context: Context<AppEnvironment>,
-  parsed: ParsedPdfUpload,
-  { choirId, membershipId, scoreId = "", expectedRevision }: {
-    choirId: string; membershipId: string; scoreId?: string; expectedRevision?: number;
-  },
-  save: (pdf: InspectedPdf, operation?: PdfUploadOperation) => Promise<Response>,
-): Promise<Response> {
+async function uploadPdf(context: Context<AppEnvironment>, choirId: string, scoreId?: string) {
+  const { membership } = await requireAction(context, choirId, scoreId === undefined ? "uploadFiles" : "modifyFiles");
+  const limited = await limitDriveMutation(context, membership.userId, "upload", 30, 60 * 60_000);
+  if (limited) return limited;
+  const parsed = await parsePdfUpload(context);
+  if (parsed instanceof Response) return parsed;
+
+  let replacement: { scoreId: string; expectedRevision: number } | undefined;
+  if (scoreId !== undefined) {
+    if (parsed.expectedRevision === undefined) return context.json({ error: "revision_required" }, 400);
+    replacement = { scoreId, expectedRevision: parsed.expectedRevision };
+  }
+
   let operation: PdfUploadOperation | undefined;
   try {
     const inspected = await inspectPdf(parsed.data);
     if (parsed.uploadId) {
-      const fingerprint = expectedRevision === undefined
+      const fingerprint = !replacement
         ? [parsed.fileName, inspected.sha256]
-        : [parsed.fileName, inspected.sha256, expectedRevision];
-      operation = { id: parsed.uploadId, choirId, membershipId, scoreId, fingerprint: JSON.stringify(fingerprint) };
+        : [parsed.fileName, inspected.sha256, replacement.expectedRevision];
+      operation = { id: parsed.uploadId, choirId, membershipId: membership.id, scoreId: scoreId ?? "", fingerprint: JSON.stringify(fingerprint) };
       const replay = await pdfUploadResponse(context, operation);
       if (replay) return replay;
     }
-    return await save({ data: parsed.data, sizeBytes: parsed.data.byteLength, ...inspected }, operation);
+    const pdf = { data: parsed.data, sizeBytes: parsed.data.byteLength, ...inspected };
+    const upload = { env: context.env, choirId, membershipId: membership.id, pdf, operation };
+    if (!replacement) {
+      const created = await createScoreVersion({
+        ...upload, fileName: parsed.fileName, fileNameKey: scoreFileNameKey(parsed.fileName),
+      });
+      return context.json(created, 201);
+    }
+
+    const score = await context.env.DB.prepare(`SELECT current_version_id AS currentVersionId, version_revision AS versionRevision
+      FROM scores WHERE id = ? AND choir_id = ? AND trashed_at IS NULL`)
+      .bind(replacement.scoreId, choirId).first<{ currentVersionId: string | null; versionRevision: number }>();
+    if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
+    if (score.versionRevision !== replacement.expectedRevision) return context.json({ error: "version_conflict" }, 409);
+    const staged = await stageScoreVersion({
+      ...upload, ...replacement, currentVersionId: score.currentVersionId,
+    });
+    return context.json(staged, 201);
   } catch (error) {
     // A concurrent attempt can commit between the replay lookup and reservation.
     if (operation) {
