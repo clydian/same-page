@@ -59,13 +59,23 @@ export async function manifest(env: Env, id: string, staged = false): Promise<Re
   return readSealedManifest(env, id, row?.digest ?? null);
 }
 
-async function readSealedManifest(env: Env, id: string, expectedDigest: string | null): Promise<ReleaseManifest | null> {
-  if (expectedDigest === null || !env.FRONTEND_RELEASES) return null;
-  const object = await env.FRONTEND_RELEASES.get(`releases/${id}/sealed.json`);
-  if (!object || object.size > 512 * 1024) return null;
+async function readVerifiedBytes(
+  bucket: R2Bucket | undefined,
+  key: string,
+  expectedDigest: string | null,
+  size: { atMost: number } | { exactly: number },
+): Promise<ArrayBuffer | null> {
+  if (!bucket || expectedDigest === null) return null;
+  const object = await bucket.get(key);
+  if (!object || ("atMost" in size ? object.size > size.atMost : object.size !== size.exactly)) return null;
   const bytes = await object.arrayBuffer();
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-  if (digest !== expectedDigest) return null;
+  return digest === expectedDigest ? bytes : null;
+}
+
+async function readSealedManifest(env: Env, id: string, expectedDigest: string | null): Promise<ReleaseManifest | null> {
+  const bytes = await readVerifiedBytes(env.FRONTEND_RELEASES, `releases/${id}/sealed.json`, expectedDigest, { atMost: 512 * 1024 });
+  if (!bytes) return null;
   const parsed = releaseManifestSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
   return parsed.success && parsed.data.buildId === id ? parsed.data : null;
 }
@@ -75,18 +85,17 @@ async function readSealedManifest(env: Env, id: string, expectedDigest: string |
 export async function stableStorageBaseline(env: Env) {
   const selected = await selectChannelRelease(env, "stable");
   const release = await selected?.readManifest();
-  if (!release || !env.FRONTEND_RELEASES) return null;
-  const readVerified = async (name: string, expected: string, maxBytes: number) => {
-    const object = await env.FRONTEND_RELEASES!.get(`releases/${release.buildId}/${name}`);
-    if (!object || object.size > maxBytes) return null;
-    const bytes = await object.arrayBuffer();
-    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-    return hash === expected ? new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) : null;
-  };
-  const [storage, probe] = await Promise.all([
-    readVerified("storage.json", release.storageDigest, 512 * 1024),
-    readVerified("storage-probe.js", release.probeDigest, 2 * 1024 * 1024),
+  if (!release) return null;
+  const bucket = env.FRONTEND_RELEASES;
+  const prefix = `releases/${release.buildId}`;
+  const [storageBytes, probeBytes] = await Promise.all([
+    readVerifiedBytes(bucket, `${prefix}/storage.json`, release.storageDigest, { atMost: 512 * 1024 }),
+    readVerifiedBytes(bucket, `${prefix}/storage-probe.js`, release.probeDigest, { atMost: 2 * 1024 * 1024 }),
   ]);
+  if (!storageBytes || !probeBytes) return null;
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  const storage = decoder.decode(storageBytes);
+  const probe = decoder.decode(probeBytes);
   if (!storage || !probe) return null;
   return { version: 1, buildId: release.buildId, storage, probe, storageDigest: release.storageDigest, probeDigest: release.probeDigest };
 }
@@ -97,12 +106,9 @@ async function releaseVersion(env: Env, sealed: Promise<ReleaseManifest | null>)
   try {
     const release = await sealed;
     const entry = release?.files["build.json"];
-    if (!release || !env.FRONTEND_RELEASES || !entry || entry.bytes > 512 * 1024) return null;
-    const object = await env.FRONTEND_RELEASES.get(`releases/${release.buildId}/build.json`);
-    if (!object || object.size !== entry.bytes) return null;
-    const bytes = await object.arrayBuffer();
-    const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
-    if (digest !== entry.sha256) return null;
+    if (!release || !entry || entry.bytes > 512 * 1024) return null;
+    const bytes = await readVerifiedBytes(env.FRONTEND_RELEASES, `releases/${release.buildId}/build.json`, entry.sha256, { exactly: entry.bytes });
+    if (!bytes) return null;
     const identity = JSON.parse(new TextDecoder().decode(bytes));
     return identity?.buildId === release.buildId && typeof identity.version === "string" && /^v\d{2}\.\d{2}\.\d{2}\.\d{4}$/.test(identity.version) ? identity.version : null;
   } catch { return null; }
@@ -122,12 +128,9 @@ export async function readStableForPromotion(env: Env, candidate: string): Promi
 
 async function verifyCompatibility(env: Env, stable: string, candidate: string, readManifest: (id: string) => Promise<ReleaseManifest | null>) {
   const proof = await releaseDB(env).prepare("SELECT report_digest AS digest FROM release_compatibility WHERE stable=? AND candidate=?").bind(stable,candidate).first<{ digest: string }>();
-  if (!proof || !env.FRONTEND_RELEASES) return false;
-  const object = await env.FRONTEND_RELEASES.get(`compatibility/${candidate}/${stable}.json`);
-  if (!object || object.size > 4096) return false;
-  const bytes = await object.arrayBuffer();
-  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
-  if (digest !== proof.digest) return false;
+  if (!proof) return false;
+  const bytes = await readVerifiedBytes(env.FRONTEND_RELEASES, `compatibility/${candidate}/${stable}.json`, proof.digest, { atMost: 4096 });
+  if (!bytes) return false;
   try {
     const report = JSON.parse(new TextDecoder().decode(bytes));
     const [a,b] = await Promise.all([readManifest(stable), readManifest(candidate)]);
