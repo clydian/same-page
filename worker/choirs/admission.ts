@@ -1,3 +1,7 @@
+import type { Context } from "hono";
+import type { ZodType } from "zod";
+import type { AppEnvironment } from "../env";
+import { consumeRateLimit, hashRateLimitIdentity } from "../security/rate-limit";
 import type { GuestAdmissionRequest } from "../../src/shared/choirs";
 import type { GuestSession } from "../security/guest-session";
 import { hashJoinCode } from "../security/join-code";
@@ -27,13 +31,32 @@ export function readGuestChoir(db: D1Database, session: Pick<GuestSession, "choi
     .bind(session.choirId, session.guestSessionVersion).first<ChoirEntry>();
 }
 
-export async function findAdmissibleChoir({ db, inviteSecret, request }: {
-  db: D1Database;
-  inviteSecret: string;
-  request: GuestAdmissionRequest;
-}) {
-  if (request.admission === "open") return readOpenChoir(db, request.choirId);
-  const joinCodeHash = await hashJoinCode(request.joinCode, inviteSecret);
-  return db.prepare(`${selectEntry} AND join_code_hash = ? AND guest_admission_mode = 'invite'`)
+// Guest sessions and membership joins share one invite budget, before code lookup.
+export async function resolveAdmission<T extends GuestAdmissionRequest>(
+  context: Context<AppEnvironment>,
+  schema: ZodType<T>,
+) {
+  const denied = () => context.json({ error: "guest_admission_denied" }, 401);
+  const parsed = schema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return denied();
+
+  const request = parsed.data;
+  const { DB: db, INVITE_SECRET: secret } = context.env;
+  if (request.admission === "open") {
+    const choir = await readOpenChoir(db, request.choirId);
+    return choir ? { choir, request } : denied();
+  }
+
+  const identity = context.req.header("CF-Connecting-IP") ?? "local-development";
+  const key = await hashRateLimitIdentity(identity, secret);
+  const limit = await consumeRateLimit(db, key, { maxAttempts: 10, windowMs: 60_000 });
+  if (!limit.allowed) {
+    context.header("Retry-After", String(limit.retryAfterSeconds));
+    return context.json({ error: "try_again_later" }, 429);
+  }
+
+  const joinCodeHash = await hashJoinCode(request.joinCode, secret);
+  const choir = await db.prepare(`${selectEntry} AND join_code_hash = ? AND guest_admission_mode = 'invite'`)
     .bind(joinCodeHash).first<ChoirEntry>();
+  return choir ? { choir, request } : denied();
 }
