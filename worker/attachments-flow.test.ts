@@ -505,7 +505,9 @@ it("keeps MusicXML original bytes and negotiates legacy lists, counts and trash"
   expect(uploaded.response.status, await uploaded.response.clone().text()).toBe(201);
   expect(await (await list()).json()).toEqual({ attachments: [] });
   const headers = { 'X-Same-Page-Attachments': '2' };
-  expect(await (await call(`/api/choirs/${choirId}/attachments?scoreIds=${scoreId}`, { headers })).json()).toMatchObject({attachments:[{kind:'musicxml',id:uploaded.id}]});
+  const { attachment } = await (await call(`${base()}/${uploaded.id}`)).json() as { attachment: unknown };
+  expect(attachment).toMatchObject({ kind: "musicxml", id: uploaded.id });
+  expect(await (await call(`/api/choirs/${choirId}/attachments?scoreIds=${scoreId}`, { headers })).json()).toEqual({ attachments: [attachment] });
   expect(await (await call(`/api/choirs/${choirId}/bootstrap`)).json()).toMatchObject({scores:[{attachmentCount:0}]});
   expect(await (await call(`/api/choirs/${choirId}/bootstrap`, { headers })).json()).toMatchObject({scores:[{attachmentCount:1}]});
   expect(new Uint8Array(await (await call(`${base()}/${uploaded.id}/file`)).arrayBuffer())).toEqual(musicXml);

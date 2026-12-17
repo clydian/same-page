@@ -1,7 +1,7 @@
 import { supportsMusicXml } from "./protocol";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { attachmentFormat, attachmentLinkRequestSchema, attachmentNameSchema, attachmentPatchSchema, attachmentRecoveryOperationSchema } from "../../src/shared/attachments";
+import { attachmentFormat, attachmentLinkRequestSchema, attachmentNameSchema, attachmentPatchSchema, attachmentRecoveryOperationSchema, type ScoreAttachment } from "../../src/shared/attachments";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
@@ -12,16 +12,19 @@ import { AttachmentError, saveAttachmentFile } from "./storage";
 
 export const attachmentRoutes = new Hono<AppEnvironment>();
 const base = "/choirs/:choirId/scores/:scoreId/attachments";
-const attachmentColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
-  a.trash_expires_at AS trashExpiresAt, a.trashed_at, a.purged_at, s.file_name AS scoreName, COALESCE(f.size_bytes, 0) AS sizeBytes,
-  f.object_key, f.content_type, f.etag`;
+const publicColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
+  a.trash_expires_at AS trashExpiresAt, s.file_name AS scoreName, COALESCE(f.size_bytes, 0) AS sizeBytes`;
+const attachmentColumns = `${publicColumns}, a.trashed_at, a.purged_at, f.object_key, f.content_type, f.etag`;
 const readyFileJoin = `LEFT JOIN score_attachment_files f ON f.id = a.current_file_id AND f.state = 'ready' AND f.purged_at IS NULL`;
-const selection = `SELECT ${attachmentColumns}
-  FROM score_attachments a JOIN scores s ON s.id = a.score_id ${readyFileJoin}`;
-const readable = `a.purged_at IS NULL AND s.purged_at IS NULL AND s.trashed_at IS NULL AND (a.kind = 'link' OR f.id IS NOT NULL)`;
-interface AttachmentRow {
-  id: string; scoreId: string; name: string; kind: "link" | "audio" | "pdf" | "markdown" | "musicxml"; url: string | null;
-  source: "user" | "generated"; revision: number; updatedAt: number; trashExpiresAt: number | null; scoreName: string; sizeBytes: number;
+const readableAttachments = `FROM score_attachments a JOIN scores s ON s.id = a.score_id ${readyFileJoin}
+  WHERE a.purged_at IS NULL AND s.purged_at IS NULL AND s.trashed_at IS NULL AND (a.kind = 'link' OR f.id IS NOT NULL)`;
+
+function listSelection(context: Context<AppEnvironment>) {
+  return `SELECT ${publicColumns} ${readableAttachments} AND a.choir_id = ?
+    ${supportsMusicXml(context) ? "" : "AND a.kind <> 'musicxml'"}`;
+}
+
+interface AttachmentRow extends Required<ScoreAttachment> {
   object_key: string | null; content_type: string | null; etag: string | null;
   trashed_at: number | null; purged_at: number | null;
 }
@@ -40,17 +43,17 @@ attachmentRoutes.get("/choirs/:choirId/attachments", async context => {
   await resolveContextChoirReadAccess(context, choirId);
   const ids = (context.req.query("scoreIds") ?? "").split(",").filter(Boolean);
   if (!ids.length || ids.length > 100 || ids.some(id => id.length > 100)) return context.json({ error: "invalid_score_ids" }, 400);
-  const rows = await context.env.DB.prepare(`${selection} WHERE a.choir_id = ? AND a.score_id IN (SELECT value FROM json_each(?))
-    AND ${readable} AND a.trashed_at IS NULL ORDER BY a.created_at, a.id`).bind(choirId, JSON.stringify(ids)).all<AttachmentRow>();
-  return context.json({ attachments: rows.results.filter(row => row.kind !== "musicxml" || supportsMusicXml(context)).map(serialize) });
+  const rows = await context.env.DB.prepare(`${listSelection(context)}
+    AND a.score_id IN (SELECT value FROM json_each(?)) AND a.trashed_at IS NULL ORDER BY a.created_at, a.id`).bind(choirId, JSON.stringify(ids)).all<ScoreAttachment>();
+  return context.json({ attachments: rows.results });
 });
 
 attachmentRoutes.get("/choirs/:choirId/attachments/trash", async context => {
   const choirId = context.req.param("choirId");
   await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, "trashFiles");
-  const rows = await context.env.DB.prepare(`${selection} WHERE a.choir_id = ? AND ${readable}
-    AND a.trashed_at IS NOT NULL AND a.trash_expires_at > ? ORDER BY a.trashed_at DESC`).bind(choirId, Date.now()).all<AttachmentRow>();
-  return context.json({ attachments: rows.results.filter(row => row.kind !== "musicxml" || supportsMusicXml(context)).map(serialize) });
+  const rows = await context.env.DB.prepare(`${listSelection(context)}
+    AND a.trashed_at IS NOT NULL AND a.trash_expires_at > ? ORDER BY a.trashed_at DESC`).bind(choirId, Date.now()).all<ScoreAttachment>();
+  return context.json({ attachments: rows.results });
 });
 
 attachmentRoutes.post(base + "/links", async context => {
@@ -170,7 +173,8 @@ attachmentRoutes.post(base + "/:attachmentId/restore", async context => {
 });
 
 async function loadAttachment(context: Context<AppEnvironment>) {
-  return context.env.DB.prepare(`${selection} WHERE a.id = ? AND a.choir_id = ? AND a.score_id = ? AND ${readable} AND a.trashed_at IS NULL`)
+  return context.env.DB.prepare(`SELECT ${attachmentColumns} ${readableAttachments}
+    AND a.id = ? AND a.choir_id = ? AND a.score_id = ? AND a.trashed_at IS NULL`)
     .bind(context.req.param("attachmentId"), context.req.param("choirId"), context.req.param("scoreId")).first<AttachmentRow>();
 }
 async function requireWrite(context: Context<AppEnvironment>, operation: "uploadFiles" | "modifyFiles" | "trashFiles") {
