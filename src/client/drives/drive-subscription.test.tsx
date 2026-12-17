@@ -34,12 +34,13 @@ it("opens the server-created formal checkout and lets Paddle redeem a discount c
 });
 
 const regionalCases = [
-  { plan: "go", pricing: goRegionalPricing, oneTime: false, terms: goPurchaseTermsVersion, button: /订阅 Go.*99/ },
-  { plan: "plus", pricing: plusRegionalPricing, oneTime: true, terms: plusOneTimeTermsVersion, button: /购买 Plus 一年.*399/ },
+  { plan: "go", pricing: goRegionalPricing, oneTime: false, terms: goPurchaseTermsVersion, button: /订阅 Go.*99/, offerVersion: undefined },
+  { plan: "plus", pricing: { ...plusRegionalPricing, china: { ...plusRegionalPricing.china, amount: "44900" } },
+    oneTime: true, terms: plusOneTimeTermsVersion, button: /购买 Plus 一年.*449/, offerVersion: "plus-price-2" },
 ] as const;
 
 it.each(regionalCases)("keeps $plan open as Paddle requotes and closes a ready checkout with an old quote", async ({
-  plan, pricing, oneTime, terms, button,
+  plan, pricing, oneTime, terms, button, offerVersion,
 }) => {
   const transactionId = `txn_${"a".repeat(26)}`;
   const close = vi.fn();
@@ -50,7 +51,9 @@ it.each(regionalCases)("keeps $plan open as Paddle requotes and closes a ready c
   vi.stubGlobal("fetch", fetch);
   sdk.initialize.mockResolvedValue({ Update: update, Checkout: { open: sdk.open, close } });
   render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,
-    offers: [{ plan, ...pricing.base, taxMode: "external", pricingModel: pricing.model, ...(oneTime && { oneTime }) }] }} refresh={refresh} />);
+    offers: [{ plan, ...pricing.base, taxMode: "external",
+      ...(offerVersion ? { pricing: { base: pricing.base, china: pricing.china }, offerVersion } : { pricingModel: pricing.model }),
+      ...(oneTime && { oneTime }) }] }} refresh={refresh} />);
   fireEvent.click(screen.getByRole("checkbox", { name: "我已阅读并同意下方政策" }));
   fireEvent.click(await screen.findByRole("button", { name: button }));
   expect(screen.queryByText(new RegExp(`USD.*${Number(pricing.base.amount) / 100}`))).not.toBeInTheDocument();
@@ -58,7 +61,7 @@ it.each(regionalCases)("keeps $plan open as Paddle requotes and closes a ready c
     transactionId, settings: { displayMode: "overlay", variant: "one-page", showAddDiscounts: true },
   }));
   expect(fetch).toHaveBeenCalledWith("/api/choirs/drive/billing/live-checkout", expect.objectContaining({
-    method: "POST", body: JSON.stringify({ plan, acceptTerms: terms }),
+    method: "POST", body: JSON.stringify({ plan, offerVersion, acceptTerms: terms }),
   }));
   const usd = Number(pricing.base.amount) / 100;
   const cny = Number(pricing.china.amount) / 100;

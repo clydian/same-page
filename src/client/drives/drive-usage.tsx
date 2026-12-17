@@ -1,6 +1,6 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useCallback } from "react";
-import { drivePaidPlans, driveBillingSchema, plusBillingVersion, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
+import { catalogBillingVersion, drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
 import { SettingsRequestError } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
@@ -20,7 +20,7 @@ const schema = z.object({ plan: z.enum(["free", "configured"]), usedBytes: z.num
   sandboxUpgrade: sandboxUpgradeSchema.optional(), billing: driveBillingSchema.optional() });
 function useDriveUsage(choirId: string, userId: string, enabled = true) {
   return useReadResource({ owner: userId, driveId: choirId, kind: "usage" }, async signal => {
-    const response = await diagnosticFetch(`/api/choirs/${choirId}/usage?billing=${plusBillingVersion}`, { signal, headers: { "x-same-page-owner-user-id": userId } });
+    const response = await diagnosticFetch(`/api/choirs/${choirId}/usage?billing=${catalogBillingVersion}`, { signal, headers: { "x-same-page-owner-user-id": userId } });
     if (!response.ok) throw new SettingsRequestError(response.status);
     return parseDiagnosticResponse(response, schema);
   }, undefined, NAVIGATION_FRESH_MS, enabled);

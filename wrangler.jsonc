@@ -33,7 +33,26 @@
     "CONNECTIONS_ENABLED": "true",
     "CONNECTION_BACKUP_ORIGIN": "https://samepage-alt.clyapps.com",
     "CONNECTION_BACKUP2_ORIGIN": "https://samepage-vps.clyapps.com",
-    "AUTH_EMAIL_FROM": "Same Page <login@samepage.clyapps.com>"
+    "AUTH_EMAIL_FROM": "Same Page <login@samepage.clyapps.com>",
+    "PADDLE_LIVE_OFFERS": {
+      "version": "go-plus-1",
+      "go": {
+        "priceId": "pri_01m98f5cy149p0zm89xcg6z93y",
+        "productId": "pro_01m95camwn2rr9ggg8rftbk4gs",
+        "pricing": {
+          "base": { "currency": "USD", "amount": "1900" },
+          "china": { "country": "CN", "currency": "CNY", "amount": "9900" }
+        }
+      },
+      "plus": {
+        "priceId": "pri_01m9b53a1ack3zqyyz67b8jgmd",
+        "productId": "pro_01m98mf3j2banajgnhjstbyxdt",
+        "pricing": {
+          "base": { "currency": "USD", "amount": "7900" },
+          "china": { "country": "CN", "currency": "CNY", "amount": "39900" }
+        }
+      }
+    }
   },
   "assets": {
     "not_found_handling": "single-page-application",

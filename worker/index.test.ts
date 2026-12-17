@@ -35,7 +35,7 @@ describe("Same Page Worker", () => {
         cf: { country }, headers: { "cf-ipcountry": "CN", "accept-language": "en-US" },
       }));
       expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-      expect(await response.json()).toEqual({ market });
+      expect(await response.json()).toEqual({ market, catalog: null });
     },
   );
 });
