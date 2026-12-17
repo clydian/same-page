@@ -30,7 +30,7 @@ export function isFilenameConflictError(error: unknown) {
   );
 }
 
-export interface InspectedPdf {
+interface InspectedPdf {
   data: ArrayBuffer;
   sizeBytes: number;
   pageCount: number;
