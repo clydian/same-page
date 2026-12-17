@@ -37,7 +37,7 @@
   "accountLifecycle": "Account deletion and recovery",
   "feedback": "Feedback",
   "scoreDrive": "Score Drive",
-  "routeFailed": "Couldn’t load {title}. Try again.",
+  "routeFailed": "Can’t open {title} right now",
   "routeLoading": "Loading {title}…",
   "backToDrive": "Back to Drive",
   "backHome": "Back to home",

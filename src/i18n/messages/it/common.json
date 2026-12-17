@@ -37,7 +37,7 @@
   "accountLifecycle": "Eliminazione e recupero dell’account",
   "feedback": "Feedback",
   "scoreDrive": "Drive degli spartiti",
-  "routeFailed": "Impossibile caricare «{title}». Riprova.",
+  "routeFailed": "Al momento non è possibile aprire «{title}»",
   "routeLoading": "Caricamento di «{title}»…",
   "backToDrive": "Torna al drive",
   "backHome": "Torna alla home",

@@ -1,8 +1,9 @@
 import { ArrowLeft } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { LoadingStatus } from '../components/loading-status';
+import { RouteFailure } from '../components/route-failure';
 import { useAppNavigation } from '../navigation/navigation-context';
 import './pitch-monitor.css';
 
@@ -31,12 +32,7 @@ export function PitchMonitorRouteFeedback({ failed }: { failed: boolean }) {
   const title = practice('pitchMonitor.title');
 
   return <PitchMonitorShell>
-    <div className="pitch-monitor-message">
-      {failed ? <>
-        <p role="alert">{t('routeFailed', { title })}</p>
-        <button className="secondary-button" type="button" onClick={() => window.location.reload()}>{t('reload')}</button>
-        <Link className="secondary-link" to="/diagnostics">{t('reportProblem')}</Link>
-      </> : <LoadingStatus>{t('routeLoading', { title })}</LoadingStatus>}
-    </div>
+    {failed ? <div className="pitch-monitor-route-failure"><RouteFailure title={title} /></div>
+      : <div className="pitch-monitor-message"><LoadingStatus>{t('routeLoading', { title })}</LoadingStatus></div>}
   </PitchMonitorShell>;
 }

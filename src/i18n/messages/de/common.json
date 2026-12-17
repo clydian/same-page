@@ -37,7 +37,7 @@
   "accountLifecycle": "Konto löschen und wiederherstellen",
   "feedback": "Feedback",
   "scoreDrive": "Notenablage",
-  "routeFailed": "„{title}“ konnte nicht geladen werden. Versuche es erneut.",
+  "routeFailed": "„{title}“ lässt sich gerade nicht öffnen",
   "routeLoading": "„{title}“ wird geladen…",
   "backToDrive": "Zurück zur Ablage",
   "backHome": "Zurück zur Startseite",

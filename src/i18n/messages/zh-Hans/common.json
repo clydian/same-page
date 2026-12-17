@@ -37,7 +37,7 @@
   "accountLifecycle": "用户删除与恢复",
   "feedback": "问题反馈",
   "scoreDrive": "乐谱云盘",
-  "routeFailed": "{title}加载失败，请重试。",
+  "routeFailed": "暂时无法打开「{title}」",
   "routeLoading": "正在加载{title}…",
   "backToDrive": "返回云盘",
   "backHome": "返回首页",

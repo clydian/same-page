@@ -37,7 +37,7 @@
   "accountLifecycle": "Eliminación y recuperación de cuenta",
   "feedback": "Comentarios",
   "scoreDrive": "Unidad de partituras",
-  "routeFailed": "No se pudo cargar «{title}». Vuelve a intentarlo.",
+  "routeFailed": "No se puede abrir «{title}» en este momento",
   "routeLoading": "Cargando «{title}»…",
   "backToDrive": "Volver a la unidad",
   "backHome": "Volver al inicio",

@@ -12,6 +12,7 @@ import { BottomNavigation } from "./bottom-navigation";
 import { OrdinaryPage } from "./ordinary-page";
 import { TaskHeader } from "./task-header";
 import { LoadingStatus } from "./loading-status";
+import { RouteFailure } from "./route-failure";
 import { driveSettingsTitleKey } from "./route-titles";
 
 export function RouteContent({ children, showHeader = true, resetKey }: { children: ReactNode; showHeader?: boolean; resetKey?: string }) {
@@ -61,15 +62,19 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
   const backTo = metronome || musicGlossary || piano ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
-  const feedback = <div className="app-page">
+  const back = drive && pathname !== `/choirs/${drive}`
+    ? { to: `/choirs/${drive}`, label: t("backToDrive") }
+    : { to: "/", label: t("backHome") };
+  const feedback = <div className={failed ? "app-page route-feedback--failed" : "app-page"}>
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
-    <main className={`page-shell${home ? "" : " settings-page settings-ux"}`}>
-    {home && <><AppHeader /><h1>{title}</h1></>}
-    {tab && <h1 className="visually-hidden">{title}</h1>}
-    {failed ? <p role="alert">{t("routeFailed", { title })}</p> : <LoadingStatus>{t("routeLoading", { title })}</LoadingStatus>}
-    <Link className="text-button" state={{ home: true }} to={drive && pathname !== `/choirs/${drive}` ? `/choirs/${drive}` : "/"}>{drive && pathname !== `/choirs/${drive}` ? t("backToDrive") : t("backHome")}</Link>
-    {failed && <Link className="secondary-link" to="/diagnostics">{t("reportProblem")}</Link>}
-    {failed && <button className="secondary-button" onClick={() => window.location.reload()}>{t("reload")}</button>}
+    {home && failed && <AppHeader />}
+    <main className={failed ? "page-shell route-feedback__failure" : `page-shell${home ? "" : " settings-page settings-ux"}`}>
+      {home && !failed && <><AppHeader /><h1>{title}</h1></>}
+      {(tab || (home && failed)) && <h1 className="visually-hidden">{title}</h1>}
+      {failed ? <RouteFailure title={title} back={back} /> : <>
+        <LoadingStatus>{t("routeLoading", { title })}</LoadingStatus>
+        <Link className="text-button" state={{ home: true }} to={back.to}>{back.label}</Link>
+      </>}
     </main>
     {tab && <BottomNavigation choirId={drive} active={tab} />}
   </div>;
