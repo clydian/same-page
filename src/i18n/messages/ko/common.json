@@ -37,7 +37,7 @@
   "accountLifecycle": "계정 삭제 및 복구",
   "feedback": "문제 신고",
   "scoreDrive": "악보 드라이브",
-  "routeFailed": "{title} 화면을 불러오지 못했습니다. 다시 시도하세요.",
+  "routeFailed": "현재 ‘{title}’ 화면을 열 수 없습니다",
   "routeLoading": "{title} 화면을 불러오는 중…",
   "backToDrive": "드라이브로 돌아가기",
   "backHome": "홈으로 돌아가기",

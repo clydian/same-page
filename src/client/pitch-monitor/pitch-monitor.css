@@ -207,6 +207,14 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
 }
 .pitch-monitor-message :is(button, a):focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
+.pitch-monitor-route-failure {
+  display: grid;
+  place-items: center;
+  min-block-size: inherit;
+  padding: calc(var(--safe-top) + 3.5rem) calc(var(--safe-right) + 1rem)
+    calc(var(--safe-bottom) + 1.5rem) calc(var(--safe-left) + 1rem);
+}
+
 .pitch-monitor-popover {
   z-index: 100;
   max-inline-size: calc(100dvw - var(--safe-left) - var(--safe-right) - 1rem);

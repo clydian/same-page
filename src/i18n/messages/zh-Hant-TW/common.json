@@ -37,7 +37,7 @@
   "accountLifecycle": "刪除與復原使用者",
   "feedback": "問題回報",
   "scoreDrive": "樂譜雲端硬碟",
-  "routeFailed": "無法載入{title}，請再試一次。",
+  "routeFailed": "暫時無法開啟「{title}」",
   "routeLoading": "正在載入{title}…",
   "backToDrive": "返回雲端硬碟",
   "backHome": "返回首頁",

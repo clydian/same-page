@@ -37,7 +37,7 @@
   "accountLifecycle": "Suppression et récupération du compte",
   "feedback": "Commentaires",
   "scoreDrive": "Espace de partitions",
-  "routeFailed": "Impossible de charger « {title} ». Réessayez.",
+  "routeFailed": "Impossible d’ouvrir « {title} » pour le moment",
   "routeLoading": "Chargement de « {title} »…",
   "backToDrive": "Retour à l’espace",
   "backHome": "Retour à l’accueil",

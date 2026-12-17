@@ -37,7 +37,7 @@
   "accountLifecycle": "アカウントの削除と復元",
   "feedback": "フィードバック",
   "scoreDrive": "楽譜ドライブ",
-  "routeFailed": "{title}を読み込めませんでした。もう一度お試しください。",
+  "routeFailed": "現在「{title}」を開けません",
   "routeLoading": "{title}を読み込み中…",
   "backToDrive": "ドライブに戻る",
   "backHome": "ホームに戻る",
