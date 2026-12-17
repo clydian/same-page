@@ -1,5 +1,7 @@
 import { createLucideIcon } from "lucide-react";
 
+export { Grid2X2 as ToolsGrid } from "lucide-react";
+
 export const PitchTrace = createLucideIcon("pitch-trace", [
   ["path", { d: "M3 6h18M3 12h18M3 18h18", opacity: .35, strokeDasharray: "2 2.5", key: "guides" }],
   ["path", { d: "M3 16c2.3 0 2.8-5.5 5.1-5.5 2.1 0 2.5 3.5 4.5 3.5 2.3 0 2.8-6.5 5-6.5 1.5 0 2.1 1.4 3.4 1.4", key: "trace" }],

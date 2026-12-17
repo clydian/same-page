@@ -1,7 +1,9 @@
-import { Folder, Grid2X2, House, UserRound } from "lucide-react";
+import { Folder, House, UserRound } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { RootLink } from "../navigation/root-link";
+// Load the shared icons with the shell, before the reader can preload them offline.
+import { ToolsGrid } from "./tool-icons";
 import "./bottom-navigation.css";
 
 export type WorkspaceTab = "home" | "files" | "tools" | "mine";
@@ -14,7 +16,7 @@ export function BottomNavigation({ choirId, active, parent }: { choirId?: string
   const tabs = [
     { id: "home", to: `${scope}/drives`, label: t("home"), Icon: House },
     ...(scope ? [{ id: "files", to: scope, label: t("files"), Icon: Folder }] : []),
-    { id: "tools", to: `${scope}/tools`, label: t("tools"), Icon: Grid2X2 },
+    { id: "tools", to: `${scope}/tools`, label: t("tools"), Icon: ToolsGrid },
     { id: "mine", to: `${scope}/mine`, label: t("mine"), Icon: UserRound },
   ];
   return <nav className="bottom-navigation" aria-label={t("mainNavigation")}>
