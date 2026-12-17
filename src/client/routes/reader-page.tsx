@@ -3,10 +3,12 @@ import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
 import { ReaderDisplayNotice } from '../reader/reader-display-notice';
 import { GuestNoteDialog } from "../auth/guest-note-invitation";
+import { ReaderPracticeLauncher } from "../playback/reader-practice-launcher";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
 import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
+import { ReaderLayerPanel } from "../reader/reader-layer-panel";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
 import { MAX_READER_ZOOM } from "../reader/reader-zoom";
@@ -94,12 +96,6 @@ const ReaderEditingControls = lazy(() =>
     default: module.ReaderEditingControls,
   })),
 );
-const ReaderLayerPanel = lazy(() =>
-  import("../reader/reader-layer-panel").then((module) => ({
-    default: module.ReaderLayerPanel,
-  })),
-);
-const ReaderPracticeLauncher = lazy(() => import('../playback/reader-practice-launcher').then(module => ({ default: module.ReaderPracticeLauncher })));
 
 export default function ReaderPage() {
   const { choirId, scoreId } = useParams();
@@ -636,7 +632,7 @@ function ReaderPageContent() {
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
         onRead={() => setChromeVisible(false)} />}
 
-      {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && <Suspense fallback={null}>
+      {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && (
         <ReaderPracticeLauncher key={`${workspace.scopeKey}:${identity.authenticatedSessionId}`}
           source={{ score, choirId, ownerKey: workspace.ownerKey, sessionId: identity.authenticatedSessionId, experience: workspace.ownerKey.startsWith("experience:") }}
           availability={cloudState === "trashed" || reader.snapshot.accessDenied ? "unavailable" : !online ? "offline" : cloudState === "checking" ? "checking" :
@@ -650,7 +646,7 @@ function ReaderPageContent() {
             if (update) void refresh.catch(() => undefined);
             else await refresh;
           }} />
-      </Suspense>}
+      )}
 
       {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (
         <>
@@ -700,8 +696,6 @@ function ReaderPageContent() {
       ) : null}
       {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
       {readerPanel === "layers" ? (
-        <Suspense fallback={null}>
-        {/* Suspend before mounting the focus scope, including on the first open. */}
         <ModalOverlay className="reader-panel-backdrop reader-layers-backdrop" isOpen isDismissable
           onOpenChange={(open) => { if (!open) setReaderPanel(null); }}>
           <Modal className="reader-panel reader-layers-dialog">
@@ -722,7 +716,6 @@ function ReaderPageContent() {
             </Dialog>
           </Modal>
         </ModalOverlay>
-        </Suspense>
       ) : null}
 
       {feedbackOpen && <DiagnosticReportModal reader={diagnosticReader} isOpen onOpenChange={setFeedbackOpen} />}

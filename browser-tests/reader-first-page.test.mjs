@@ -5,7 +5,7 @@ import { expectSampleScoreContent } from "./pdf-content.mjs";
 import { recordPdfLoadEvidence } from "./pdf-load-evidence.mjs";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
-test("an authorized score is readable while the next annotation page is pending", { timeout: 90_000 }, async t => {
+test("an authorized score is readable before notes finish syncing and its layers open offline", { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, nonMember: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
@@ -92,6 +92,19 @@ test("an authorized score is readable while the next annotation page is pending"
       "file-click", "notes-held", "pdf-released", "pdf-document-published", "notes-released", "first-score-visible",
     ].includes(event.event))));
     await context.unrouteAll({ behavior: "wait" });
+
+    // No service worker controls this tab. Opening layers for the first time
+    // must work with the score and layer data already in the reader.
+    await context.setOffline(true);
+    await page.locator(".page-reader__viewport").click();
+    await page.getByRole("button", { name: "笔记图层", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "笔记图层" });
+    const shared = layers.find(layer => layer.kind === "shared");
+    await expect(panel.getByRole("checkbox", { name: `显示 ${shared.name}`, exact: true })).toBeChecked();
+    await panel.getByRole("button", { name: "关闭笔记显示" }).click();
+    await expect(panel).toBeHidden();
+    await expectSampleScoreContent(page);
+    await expect(page.getByText(noteText, { exact: true })).toBeVisible();
 
     const outsider = await signIn(fixture.accounts[1]);
     const denied = await outsider.newPage();
