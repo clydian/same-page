@@ -1,6 +1,6 @@
 import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Button } from "react-aria-components";
+import { Button, Tooltip, TooltipTrigger } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { useInputVisibility } from "../platform/use-input-visibility";
@@ -51,9 +51,12 @@ function ReaderToolLauncher({ compact, selected, onSelect }: {
     {(Object.keys(tools) as ReaderTool[]).map(tool => {
       if (compact && !expanded && tool !== selected) return null;
       const { Icon } = tools[tool];
-      return <Button key={tool} aria-label={labels[tool]} aria-pressed={selected === tool} onPress={() => onSelect(tool)}>
-        <Icon size={21} aria-hidden="true" />
-      </Button>;
+      return <TooltipTrigger key={tool}>
+        <Button aria-label={labels[tool]} aria-pressed={selected === tool} onPress={() => onSelect(tool)}>
+          <Icon size={21} aria-hidden="true" />
+        </Button>
+        <Tooltip className="practice-tooltip" placement="right">{labels[tool]}</Tooltip>
+      </TooltipTrigger>;
     })}
     {compact && <Button aria-label={t("tools")} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
       {expanded ? <X size={21} /> : <Grid2X2 size={20} aria-hidden="true" />}

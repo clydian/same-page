@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "Transcrire une partition",
+    "costNote": "Coûteux · On cherche moins cher",
     "localFixture": "Cette démo locale utilise une partition synthétique et ne contacte aucun service d’IA.",
     "source": "Source de la partition",
     "library": "Choisir dans l’espace de stockage",

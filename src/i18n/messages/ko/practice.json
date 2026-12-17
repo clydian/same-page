@@ -635,6 +635,7 @@
   },
   "transcription": {
     "title": "악보 변환",
+    "costNote": "비용이 높아요 · 더 저렴한 방법을 찾고 있어요",
     "localFixture": "이 로컬 데모는 합성 악보를 사용하며 AI 서비스에 연결하지 않습니다.",
     "source": "악보 출처",
     "library": "드라이브에서 선택",
