@@ -873,7 +873,7 @@ trailer << /Root 1 0 R >>
         Date.now() - 2 * 60 * 60 * 1000,
       ),
     ]);
-    expect(await cleanupScoreStorage(env, Date.now())).toBe(1);
+    await cleanupScoreStorage(env);
     expect(
       await env.DB.prepare("SELECT COUNT(*) AS count FROM score_versions WHERE score_id = ?")
         .bind(original.id)
@@ -939,7 +939,7 @@ trailer << /Root 1 0 R >>
     )
       .bind(expiredAt - 1, expiredAt, original.id)
       .run();
-    expect(await cleanupScoreStorage(env, Date.now())).toBeGreaterThan(0);
+    await cleanupScoreStorage(env);
     expect(
       await env.DB.prepare("SELECT id FROM scores WHERE id = ?").bind(original.id).first(),
     ).toBeNull();

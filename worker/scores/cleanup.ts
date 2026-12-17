@@ -8,17 +8,15 @@ const EXPIRATION_BATCH_SIZE = 100;
 export async function cleanupScoreStorage(
   env: Env,
   now = Date.now(),
-): Promise<number> {
+): Promise<void> {
   const retentionCutoff = now - 30 * 24 * 60 * 60_000;
   await env.DB.prepare("DELETE FROM choirs WHERE purged_at IS NOT NULL AND purged_at <= ?").bind(retentionCutoff).run();
   await env.DB.prepare("DELETE FROM scores WHERE purged_at IS NOT NULL AND purged_at <= ?").bind(retentionCutoff).run();
   await env.DB.prepare("DELETE FROM score_versions WHERE purged_at IS NOT NULL AND purged_at <= ?").bind(retentionCutoff).run();
-  const attachmentCleanup = await env.DB.batch([
+  await env.DB.batch([
     env.DB.prepare("DELETE FROM score_attachments WHERE purged_at IS NOT NULL AND purged_at <= ?").bind(retentionCutoff),
     env.DB.prepare("DELETE FROM score_attachments WHERE purged_at IS NULL AND trashed_at IS NOT NULL AND trash_expires_at <= ?").bind(now),
-    env.DB.prepare(`DELETE FROM score_attachment_files WHERE state = 'pending' AND created_at <= ?
-      AND NOT EXISTS (SELECT 1 FROM score_attachments WHERE current_file_id = score_attachment_files.id)`).bind(now - ABANDONED_UPLOAD_MS),
-    env.DB.prepare(`DELETE FROM score_attachment_files WHERE state = 'ready' AND created_at <= ?
+    env.DB.prepare(`DELETE FROM score_attachment_files WHERE state IN ('pending', 'ready') AND created_at <= ?
       AND NOT EXISTS (SELECT 1 FROM score_attachments WHERE current_file_id = score_attachment_files.id)`).bind(now - ABANDONED_UPLOAD_MS),
     env.DB.prepare(`DELETE FROM score_attachments WHERE kind <> 'link' AND current_file_id IS NULL AND created_at <= ?
       AND NOT EXISTS (SELECT 1 FROM score_attachment_files WHERE attachment_id = score_attachments.id)`).bind(now - ABANDONED_UPLOAD_MS),
@@ -28,7 +26,7 @@ export async function cleanupScoreStorage(
   ]);
   // Select and delete each batch in the same statement so a restore or PDF
   // publication cannot change eligibility between selection and deletion.
-  const expiredScores = await env.DB.prepare(
+  await env.DB.prepare(
     `DELETE FROM scores WHERE id IN (
        SELECT id FROM scores
        WHERE purged_at IS NULL AND trashed_at IS NOT NULL AND trash_expires_at <= ?
@@ -38,7 +36,7 @@ export async function cleanupScoreStorage(
     .bind(now, EXPIRATION_BATCH_SIZE)
     .run();
 
-  const expiredVersions = await env.DB.prepare(
+  await env.DB.prepare(
     `DELETE FROM score_versions WHERE id IN (
        SELECT versions.id
        FROM score_versions AS versions
@@ -51,10 +49,10 @@ export async function cleanupScoreStorage(
            OR (versions.state = 'pending' AND versions.created_at <= ?2)
          )
        LIMIT ?3
-     ) RETURNING 1 AS removed`,
+     )`,
   )
     .bind(now, now - ABANDONED_UPLOAD_MS, EXPIRATION_BATCH_SIZE)
-    .all();
+    .run();
 
   await env.DB.prepare(
     `UPDATE scores
@@ -78,7 +76,4 @@ export async function cleanupScoreStorage(
     .bind(now - PDF_UPLOAD_RECOVERY_MS).run();
 
   await drainObjectDeletionQueue(env.DB, env.SCORES_BUCKET);
-
-  // Keep the version count to the deleted rows; D1 changes also includes trigger writes.
-  return expiredScores.meta.changes + expiredVersions.results.length + attachmentCleanup.reduce((total, result) => total + result.meta.changes, 0);
 }
