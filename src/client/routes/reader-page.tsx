@@ -5,7 +5,7 @@ import { ReaderDisplayNotice } from '../reader/reader-display-notice';
 import { GuestNoteDialog } from "../auth/guest-note-invitation";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
-import { ReaderToolLauncher, ReaderToolPanel, type ReaderTool } from "../reader/reader-tools";
+import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
@@ -145,7 +145,6 @@ function ReaderPageContent() {
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
-  const [readingTool, setReadingTool] = useState<ReaderTool | null>(null);
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
   const [layerPanelTab, setLayerPanelTab] = useState<"shared" | "personal">("shared");
   const [playbackEntryOpen, setPlaybackEntryOpen] = useState(false);
@@ -301,7 +300,6 @@ function ReaderPageContent() {
       (pencil ? undefined : layers.find((layer) => layer.canEdit));
     if (!editableLayer || !editor?.begin()) return;
     startTool(pencil);
-    setReadingTool(null);
     setChromeVisible(true);
     setMoreOpen(false);
     setReaderPanel(null);
@@ -413,7 +411,6 @@ function ReaderPageContent() {
     if (xmlPracticing) return;
     setPlaybackEntryOpen(false);
     setMoreOpen(false);
-    setReadingTool(null);
     setChromeVisible((visible) => !visible);
   };
   const openReaderPanel = (panel: ReaderPanel) => {
@@ -635,12 +632,9 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
-      {!practicing && !editing && !guide.visible && !playbackEntryOpen && (
-        chromeVisible ? <ReaderToolLauncher compact={compact} onSelect={tool => {
-          setChromeVisible(false);
-          setReadingTool(tool);
-        }} /> : readingTool && <ReaderToolPanel tool={readingTool} onClose={() => setReadingTool(null)} />
-      )}
+      {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
+        compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
+        onRead={() => setChromeVisible(false)} />}
 
       {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && <Suspense fallback={null}>
         <ReaderPracticeLauncher key={`${workspace.scopeKey}:${identity.authenticatedSessionId}`}

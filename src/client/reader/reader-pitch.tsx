@@ -1,27 +1,19 @@
-import { playbackAudioSession } from "@same-page/player/playback-audio-session";
-import { Mic, Square } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Mic, MicOff } from "lucide-react";
+import { useEffect, useEffectEvent } from "react";
 import { useMessages } from "../../i18n";
-import { openPitchInput } from "../pitch-monitor/pitch-input";
-import { formatCents, pitchName } from "../sight-singing/pitch-feedback";
+import { useAppearance } from "../appearance/appearance-context";
+import { PitchMonitorNote, PitchMonitorPlot } from "../pitch-monitor/pitch-monitor-plot";
+import { monitorSeconds, usePitchMonitor } from "../pitch-monitor/use-pitch-monitor";
+import "../pitch-monitor/pitch-monitor.css";
 
-export default function ReaderPitch() {
+const semitones = 10;
+
+export default function ReaderPitch({ minimized }: { minimized: boolean }) {
   const t = useMessages("practice");
-  const [session] = useState(() => playbackAudioSession());
-  const capture = useRef<AbortController | null>(null);
-  const [listening, setListening] = useState(false);
-  const [resume, setResume] = useState<() => void>();
-  const [error, setError] = useState<"microphoneDenied" | "microphoneUnavailable" | "audioFailure">();
-  const [midi, setMidi] = useState<number | null>(null);
-
-  const stop = useCallback(() => {
-    capture.current?.abort();
-    capture.current = null;
-    session.release();
-    setListening(false);
-    setResume(undefined);
-    setMidi(null);
-  }, [session]);
+  const reader = useMessages("reader");
+  const { dark } = useAppearance();
+  const { status, start, stopListening, resumeListening, view, error } = usePitchMonitor(semitones);
+  const stop = useEffectEvent(() => stopListening());
 
   useEffect(() => {
     const hide = () => { if (document.hidden) stop(); };
@@ -30,38 +22,24 @@ export default function ReaderPitch() {
     return () => {
       document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("pagehide", stop);
-      stop();
     };
-  }, [stop]);
+  }, []);
 
-  async function start() {
-    const controller = new AbortController();
-    capture.current = controller;
-    setError(undefined);
-    setListening(true);
-    session.request("play-and-record");
-    try {
-      await openPitchInput(controller.signal, ({ pitch }) => setMidi(pitch.clear.current.midi),
-        () => { stop(); setError("audioFailure"); }, next => setResume(() => next));
-      if (!controller.signal.aborted) setResume(undefined);
-    } catch (reason) {
-      if (controller.signal.aborted) return;
-      stop();
-      const name = reason instanceof DOMException ? reason.name : "";
-      setError(name === "NotAllowedError" || name === "SecurityError" ? "microphoneDenied"
-        : name === "NotFoundError" || name === "NotSupportedError" ? "microphoneUnavailable" : "audioFailure");
-    }
-  }
-
-  const active = listening && !resume;
-  const Icon = active ? Square : Mic;
-  return <>
+  const needsGesture = status === "idle" || Boolean(resumeListening);
+  const midi = status === "live" ? view.current.midi : null;
+  return <div className="reader-pitch">
+    {!minimized && <PitchMonitorPlot frames={status === "live" ? view.frames : []} right={view.current.time} center={view.center}
+      seconds={monitorSeconds} semitones={semitones} signature={0} tonic={0}
+      label={t("pitchMonitor.graph")} showPitchLine dark={dark} />}
     <div className="reader-tool-row">
-      <strong>{midi === null ? "—" : `${pitchName(Math.round(midi))}  ${formatCents((midi - Math.round(midi)) * 100)} ¢`}</strong>
-      <button type="button" className="primary-button" onClick={resume ?? (active ? stop : start)}>
-        <Icon size={18} />{t(active ? "sight.stop" : "pitchMonitor.listen")}
-      </button>
+      {needsGesture && minimized && <MicOff size={18} role="img" aria-label={reader("expandToListen")} />}
+      {needsGesture && !minimized && <button type="button" className="primary-button" onClick={resumeListening ?? (() => void start())}>
+        <Mic size={18} />{t("pitchMonitor.listen")}
+      </button>}
+      {!needsGesture && (midi === null ? <strong>—</strong> : <PitchMonitorNote midi={midi} />)}
     </div>
-    {error && <p role="alert">{t(`sight.${error}`)}</p>}
-  </>;
+    {status === "starting" && !resumeListening && <p className={minimized ? "visually-hidden" : undefined}
+      role="status">{t("sight.waitingMicrophone")}</p>}
+    {error && <p className={minimized ? "visually-hidden" : undefined} role="alert">{t(`sight.${error}`)}</p>}
+  </div>;
 }

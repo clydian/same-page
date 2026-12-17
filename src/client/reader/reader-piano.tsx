@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useMessages } from "../../i18n";
 import { middleC, octaveWidth, whiteKeys } from "../piano/keyboard-range";
 import { PianoKeyboard } from "../piano/piano-keyboard";
@@ -7,11 +7,13 @@ import { usePianoVoices } from "../piano/use-piano-voices";
 import "../piano/piano.css";
 import { useElementSize } from "./use-element-size";
 
-export default function ReaderPiano() {
+export default function ReaderPiano({ hidden }: { hidden: boolean }) {
   const t = useMessages("practice");
   const frame = useRef<HTMLDivElement>(null);
   const { width } = useElementSize(frame);
   const voices = usePianoVoices();
+  const releaseKeys = useEffectEvent(() => voices.reset());
+  useEffect(() => { if (hidden) releaseKeys(); }, [hidden]);
   const [offset, setOffset] = useState(0);
   const count = Math.min(22, Math.max(octaveWidth, Math.floor(width / 44)));
   const last = whiteKeys.length - count;

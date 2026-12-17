@@ -3,7 +3,7 @@ import { livePitchChunkSize, type PitchMode } from '../sight-singing/live-pitch'
 import type { PitchFrame } from '../sight-singing/pitch-feedback';
 import { firstFrameAt } from '../sight-singing/pitch-trace';
 
-type PitchInputChunk = {
+export type PitchInputChunk = {
   pitch: Record<PitchMode, { frames: PitchFrame[]; current: PitchFrame; finalTime: number }>;
   samples: Float32Array<ArrayBuffer>;
   rate: number;

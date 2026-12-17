@@ -12,7 +12,7 @@
 }
 
 .reader-tool-rail button,
-.reader-tool-panel :is(header, .reader-piano-shift, .reader-tool-row) > button:not(.primary-button) {
+.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -26,8 +26,8 @@
   cursor: pointer;
 }
 
-.reader-tool-rail button:is([data-hovered], [data-pressed], [aria-expanded="true"]),
-.reader-tool-panel :is(header, .reader-piano-shift, .reader-tool-row) > button:not(.primary-button):is(:hover, :active) { background: var(--reader-selected); }
+.reader-tool-rail button:is([data-hovered], [data-pressed], [aria-expanded="true"], [aria-pressed="true"]),
+.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button):is(:hover, :active) { background: var(--reader-selected); }
 .reader-tool-panel button:disabled { opacity: .4; }
 
 .reader-tool-bounds {
@@ -44,9 +44,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(100%, 380px);
+  width: min(100%, 336px);
   max-height: 100%;
-  margin: 0 auto;
   padding: 0 6px 8px;
   border: 1px solid var(--reader-line);
   border-radius: 18px;
@@ -57,6 +56,7 @@
 }
 
 .reader-tool-panel > header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -65,6 +65,7 @@
 }
 
 .reader-tool-panel > header strong {
+  margin-right: auto;
   max-width: 38%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -107,7 +108,7 @@
   .reader-tool-panel[data-tool="piano"] > header strong { max-width: 23%; }
 }
 
-.reader-tool-row, .reader-beats {
+.reader-tool-row {
   display: flex;
   align-items: center;
   justify-content: space-evenly;
@@ -117,11 +118,6 @@
 }
 .reader-tool-row .primary-button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 8px 12px; }
 .reader-tool-panel p { margin: 4px 10px; font-size: 14px; }
-.reader-beats { justify-content: center; gap: 10px; }
-.reader-beats span { height: 6px; width: 24px; border-radius: 4px; background: var(--reader-line); }
-.reader-beats span[data-active] { background: var(--reader-ink); }
-
-.reader-tool-row select,
 .reader-glossary input {
   min-height: 44px;
   padding: 0 8px;
@@ -141,3 +137,90 @@
 .reader-glossary dl > div { border-bottom: 1px solid var(--reader-line); padding: 10px 4px; }
 .reader-glossary dt { font-weight: 600; }
 .reader-glossary dd { font-size: 14px; margin: 3px 0 0; }
+
+.reader-metronome {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 4px;
+}
+.reader-metronome .metronome-player {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.reader-metronome .metronome-speed {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, 44px) minmax(0, 1fr) repeat(2, 44px);
+  align-items: center;
+  width: 100%;
+  gap: 4px;
+}
+.reader-metronome .metronome-bpm { grid-area: 1 / 3; width: 100%; }
+.reader-metronome .metronome-bpm input { font-size: 2rem; }
+.reader-metronome .metronome-bpm span { font-size: .75rem; }
+.reader-metronome .metronome-speed-controls { display: contents; }
+.reader-metronome .metronome-step { grid-row: 1; width: 44px; height: 44px; }
+.reader-metronome .metronome-pulses { gap: 6px; }
+.reader-metronome .metronome-pulse-parts { gap: 1px; }
+.reader-metronome .metronome-transport { min-height: 44px; padding: 8px 14px; }
+.reader-metronome .metronome-error { grid-column: 1 / -1; }
+.reader-metronome .metronome-settings,
+.reader-metronome .metronome-tap,
+.reader-metronome .metronome-tap-summary { gap: 6px; }
+.reader-metronome .metronome-tap-readings dd { font-size: 1.25rem; }
+.reader-metronome .metronome-tap-button { min-height: 88px; }
+
+.reader-pitch { overflow: auto; overscroll-behavior: contain; }
+.reader-pitch .pitch-monitor-plot {
+  position: relative;
+  height: clamp(138px, 20dvh, 168px);
+  padding: 7px 0;
+  background: var(--pitch-monitor-background);
+  border-radius: 10px;
+}
+.reader-pitch .pitch-monitor-axis { mask-image: none; }
+.reader-pitch .reader-tool-row { min-height: 60px; padding-bottom: 0; }
+.reader-pitch .pitch-monitor-note { padding-block: 0; }
+
+/* Keep the grab, expand and close targets usable even in the one-line view. */
+.reader-tool-panel[data-minimized] {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  width: min(100%, 232px);
+  padding: 5px 0;
+}
+.reader-tool-panel[data-minimized][data-tool="metronome"] { width: min(100%, 256px); }
+.reader-tool-panel[data-minimized] > header { display: contents; }
+.reader-tool-panel[data-minimized] > header strong { display: none; }
+.reader-tool-panel[data-minimized] .reader-tool-grip {
+  position: static;
+  transform: none;
+  width: 44px;
+}
+.reader-tool-panel[data-minimized] .reader-tool-grip::before { width: 4px; height: 24px; }
+.reader-tool-panel[data-minimized] > :not(header) { grid-area: 1 / 2; padding: 0; }
+.reader-tool-panel[data-minimized] .reader-tool-row { min-height: 44px; padding: 0; }
+.reader-tool-panel[data-minimized] .pitch-monitor-note {
+  width: 100%;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  background: none;
+}
+.reader-tool-panel[data-minimized] .pitch-monitor-note strong { font-size: 20px; }
+.reader-tool-panel[data-minimized] .pitch-monitor-note span { font-size: 13px; white-space: nowrap; }
+.reader-tool-panel[data-minimized] .pitch-monitor-tuner { grid-column: 1 / -1; }
+
+.metronome-summary {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.metronome-summary > :first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.metronome-summary strong { font-size: 16px; }
+.reader-metronome .metronome-summary .metronome-pulses { min-height: 0; gap: 3px; }
+.metronome-summary .metronome-pulses[data-grouped] .metronome-pulse { border: 0; padding: 0; }
+.metronome-summary .metronome-pulse .metronome-pulse-mark { width: 100%; height: 6px; border-radius: 3px; border-width: 1px; }
+.metronome-summary .metronome-pulse-parts { display: none; }

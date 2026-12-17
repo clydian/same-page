@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import type { Ref } from 'react';
 import { useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
-import { commonMeters, denominators, groupingOptions, type Denominator, type Meter, type Subdivision } from './pattern';
+import { commonMeters, denominators, groupingOptions, meterName, type Denominator, type Meter, type Subdivision } from './pattern';
 
 type Props = {
   meter: Meter;
@@ -16,7 +16,6 @@ type Props = {
 };
 
 const numerators = Array.from({ length: 16 }, (_, index) => index + 1);
-const meterName = ({ numerator, denominator }: Meter) => `${numerator}/${denominator}`;
 
 export function MeterControls({ meter, groups, subdivision, subdivisions, onMeter, onSubdivision, tapControl, onTapTempo }: Props) {
   const t = useMessages('practice');
