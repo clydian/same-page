@@ -214,7 +214,7 @@
   "playbackPosition": "Posição da reprodução",
   "preparingAudio": "Preparando áudio…",
   "listenAndRead": "Ouvir acompanhando a partitura",
-  "audioOfflineHint": "Vire as páginas do PDF original manualmente. Anexos de áudio exigem internet e são separados da partitura offline.",
+  "audioOfflineHint": "Conecte-se à internet para reproduzir este áudio.",
   "loop": "Repetir trecho",
   "loopHelp": "Ao ativar pela primeira vez, a peça toda se repete. Arraste A ou B para visualizar o intervalo e solte para aplicar. O compasso final inteiro é incluído. Desativar salva o intervalo para a próxima vez.",
   "loopRange": "Intervalo da repetição",

@@ -1,3 +1,4 @@
+import { AudioOfflineFeedback } from "../components/audio-offline-feedback";
 import { Download, File } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useMessages } from "../../i18n";
@@ -28,6 +29,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
   const [content, setContent] = useState<string>();
   const [blobUrl, setBlobUrl] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [audioOffline, setAudioOffline] = useState(false);
   const [denied, setDenied] = useState(false);
   const [preferNetwork] = useState(online);
   const reportFailure = useCallback(() => setFailed(true), []);
@@ -38,7 +40,11 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
     let objectUrl: string | undefined;
     void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal).then(async blob => {
       if (controller.signal.aborted) return;
-      if (!blob) { setFailed(true); return; }
+      if (!blob) {
+        if (kind === "audio" && navigator.onLine === false) setAudioOffline(true);
+        else setFailed(true);
+        return;
+      }
       objectUrl = URL.createObjectURL(blob.slice(0, blob.size, contentType));
       setBlobUrl(objectUrl);
       if (isDocument) {
@@ -56,7 +62,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [canPreview, choirId, contentType, entry, isDocument, path, preferNetwork, userId]);
+  }, [canPreview, choirId, contentType, entry, isDocument, kind, path, preferNetwork, userId]);
 
   const cannotPreview = !canPreview || failed;
   const size = cannotPreview ? "compact"
@@ -65,6 +71,8 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
   const downloadLabel = t("attachmentListDownload");
   useSyncExternalStore(connections.subscribe, connections.getSnapshot);
   const downloadUrl = denied ? undefined : online ? connectionUrl(path) : blobUrl;
+  if (audioOffline) return <AudioOfflineFeedback onDismiss={onClose} />;
+  if (kind === "audio" && !preferNetwork && !content && !cannotPreview) return null;
   const unavailable = <div className="material-file-unavailable">
     <span className="material-file-unavailable-icon"><File size={27} aria-hidden="true" /></span>
     <p role="status">{t("materials.previewUnavailable")}</p>

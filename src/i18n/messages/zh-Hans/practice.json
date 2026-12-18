@@ -214,7 +214,7 @@
   "playbackPosition": "播放位置",
   "preparingAudio": "正在准备音频…",
   "listenAndRead": "边听边看谱",
-  "audioOfflineHint": "原 PDF 可手动翻页。音频附件需联网打开，不包含在主谱离线副本中。",
+  "audioOfflineHint": "请联网后播放此音频。",
   "loop": "片段循环",
   "loopHelp": "首次打开默认整曲循环，关闭即停止。拖动 A/B 端点时高亮整个待循环范围，松手后更新范围；包含终点完整小节。关闭后保留本次范围，再次开启可复用。",
   "loopRange": "循环范围",

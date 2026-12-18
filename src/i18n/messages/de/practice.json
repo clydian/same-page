@@ -214,7 +214,7 @@
   "playbackPosition": "Wiedergabeposition",
   "preparingAudio": "Audio wird vorbereitet…",
   "listenAndRead": "Mit Partitur anhören",
-  "audioOfflineHint": "Im Original-PDF kann man manuell umblättern. Audioanhänge benötigen eine Internetverbindung und sind nicht Teil der Offline-Partitur.",
+  "audioOfflineHint": "Stelle eine Internetverbindung her, um diese Audiodatei abzuspielen.",
   "loop": "Abschnitt wiederholen",
   "loopHelp": "Beim ersten Einschalten wird das ganze Stück wiederholt. A oder B ziehen, um den Bereich zu sehen, und zum Anwenden loslassen. Der gesamte letzte Takt ist enthalten. Beim Ausschalten wird der Bereich gespeichert.",
   "loopRange": "Wiederholungsbereich",

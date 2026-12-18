@@ -309,7 +309,7 @@
   "requestLayerPermission": "Pour modifier ce calque partagé, contactez le propriétaire du Drive ou un gestionnaire délégué habilité à gérer ses autorisations.",
   "resetLayerDisplay": "Rétablir l’affichage et les couleurs par défaut de cette partition",
   "resetLayerDisplayDescription": "Restaurer toutes les couches partagées de cette partition sur l'affichage et la couleur par défaut de mon espace",
-  "resetScoreToDriveDefaults": "Rétablir les valeurs par défaut de l’espace pour cette partition",
+  "resetScoreToDriveDefaults": "Réinitialiser",
   "resolveConflictChanged": "Les notes ont encore changé, veuillez comparer et sélectionner à nouveau.",
   "resolveConflictFailed": "Le traitement n'est pas terminé, le contenu local est conservé, veuillez réessayer.",
   "resolveConflictSaved": "La sélection a été enregistrée localement et est en attente de synchronisation.",

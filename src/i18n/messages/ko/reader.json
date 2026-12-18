@@ -309,7 +309,7 @@
   "requestLayerPermission": "편집 권한이 필요하면 드라이브 소유자 또는 이 공유 레이어의 권한을 관리하도록 위임받은 권한 관리자에게 문의하세요.",
   "resetLayerDisplay": "이 악보의 기본 표시 및 색상 복원",
   "resetLayerDisplayDescription": "이 악보의 모든 공유 레이어를 내 드라이브 기본 디스플레이 및 색상으로 복원합니다.",
-  "resetScoreToDriveDefaults": "이 악보를 드라이브 기본값으로 복원",
+  "resetScoreToDriveDefaults": "기본값 복원",
   "resolveConflictChanged": "메모가 다시 변경되었습니다. 비교 후 다시 선택해 주세요.",
   "resolveConflictFailed": "처리가 완료되지 않아 로컬 콘텐츠가 유지됩니다. 다시 시도해 주세요.",
   "resolveConflictSaved": "선택 항목이 로컬에 저장되었으며 동기화를 기다리고 있습니다.",

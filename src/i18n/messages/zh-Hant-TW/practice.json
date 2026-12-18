@@ -214,7 +214,7 @@
   "playbackPosition": "播放位置",
   "preparingAudio": "正在準備音訊…",
   "listenAndRead": "邊聽邊看譜",
-  "audioOfflineHint": "原始 PDF 可手動翻頁。音訊附件需連線開啟，與離線樂譜分開保存。",
+  "audioOfflineHint": "請連線後播放此音訊。",
   "loop": "片段循環",
   "loopHelp": "首次開啟會循環整首。拖曳 A 或 B 可預覽範圍，放開後套用，包含終點的完整小節。關閉後會保留範圍供下次使用。",
   "loopRange": "循環範圍",

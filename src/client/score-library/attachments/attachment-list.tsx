@@ -31,7 +31,8 @@ export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSe
 }) {
   const t = useMessages("library");
   const feedback = useFeedbackMessage();
-  const unavailable = () => feedback.setMessage(t("attachmentListAttachmentOpenedAfterConnecting"), { duration: 5000 });
+  const unavailable = () => feedback.setMessage(t(navigator.onLine === false
+    ? "attachmentListAttachmentOpenedAfterConnecting" : "attachmentListAttachmentCannotReadTemporarily"), { duration: 5000 });
   useSyncExternalStore(connections.subscribe, connections.getSnapshot);
   const list = useAttachmentReveal(revealRequest, onRevealHandled);
   if (!rows.length) return null;

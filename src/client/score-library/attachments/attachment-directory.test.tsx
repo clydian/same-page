@@ -122,7 +122,9 @@ it.each(["drive denial", "attachment denial", "library attachment denial", "owne
   } else expect(await readAttachmentDirectory(workspace, score)).toBeNull();
 });
 
-it("keeps offline attachment rows quiet and gives feedback only after clicking", () => {
+it("keeps offline attachment rows quiet and gives feedback only after clicking", ({ onTestFinished }) => {
+  const network = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  onTestFinished(() => network.mockRestore());
   const open = vi.fn();
   render(<AttachmentRows score={score} choirId="drive" rows={[audio, { ...audio, id: "link", kind: "link", name: "参考网页", url: "https://example.test" }]} available={false} canModify={false} canTrash={false} onSelect={open} />);
   expect(screen.queryByText("连接网络后可打开此附件。")).not.toBeInTheDocument();
@@ -133,4 +135,7 @@ it("keeps offline attachment rows quiet and gives feedback only after clicking",
   expect(open).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "关闭附件提示" }));
   expect(screen.queryByText("连接网络后可打开此附件。")).not.toBeInTheDocument();
+  network.mockReturnValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "示范.mp3" }));
+  expect(screen.getByRole("status")).toHaveTextContent("暂时无法读取附件。");
 });

@@ -309,7 +309,7 @@
   "requestLayerPermission": "Para editar esta camada compartilhada, fale com o proprietário da unidade ou com um gestor delegado autorizado a administrar suas permissões.",
   "resetLayerDisplay": "Restaurar a exibição e as cores padrão desta partitura",
   "resetLayerDisplayDescription": "Restaurar todas as camadas compartilhadas desta partitura para a exibição e cor padrão da minha unidade na nuvem",
-  "resetScoreToDriveDefaults": "Restaurar os padrões da unidade para esta partitura",
+  "resetScoreToDriveDefaults": "Restaurar padrões",
   "resolveConflictChanged": "As notas foram alteradas novamente, compare e selecione novamente.",
   "resolveConflictFailed": "O processamento não foi concluído, o conteúdo local foi retido. Tente novamente.",
   "resolveConflictSaved": "A seleção foi salva localmente e está aguardando sincronização.",

@@ -214,7 +214,7 @@
   "playbackPosition": "Posición de reproducción",
   "preparingAudio": "Preparando audio…",
   "listenAndRead": "Escuchar con la partitura",
-  "audioOfflineHint": "Pasa las páginas del PDF original manualmente. Los adjuntos de audio requieren internet y son independientes de la partitura sin conexión.",
+  "audioOfflineHint": "Conéctate a internet para reproducir este audio.",
   "loop": "Repetir fragmento",
   "loopHelp": "Al activar por primera vez, se repite toda la pieza. Arrastra A o B para ver el rango y suelta para aplicarlo. Se incluye todo el compás final. Desactivar guarda el rango para la próxima vez.",
   "loopRange": "Rango del bucle",
