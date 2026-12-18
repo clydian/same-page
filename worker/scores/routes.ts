@@ -30,10 +30,9 @@ import { versionRoutes } from "./version-routes";
 import { PdfValidationError, inspectPdf } from "./pdf-validation";
 import {
   ConcurrentReplacementError,
-  createScoreVersion,
+  storeScoreVersion,
   FilenameConflictError,
   isFilenameConflictError,
-  stageScoreVersion,
   StorageQuotaError,
 } from "./storage";
 import { pdfUploadResponse, readPdfUpload, type PdfUploadOperation } from "./upload-operations";
@@ -499,8 +498,8 @@ async function uploadPdf(context: Context<AppEnvironment>, choirId: string, scor
     const pdf = { data: parsed.data, sizeBytes: parsed.data.byteLength, ...inspected };
     const upload = { env: context.env, choirId, membershipId: membership.id, pdf, operation };
     if (!replacement) {
-      const created = await createScoreVersion({
-        ...upload, fileName: parsed.fileName, fileNameKey: scoreFileNameKey(parsed.fileName),
+      const created = await storeScoreVersion({
+        kind: "create", ...upload, fileName: parsed.fileName,
       });
       return context.json(created, 201);
     }
@@ -510,8 +509,8 @@ async function uploadPdf(context: Context<AppEnvironment>, choirId: string, scor
       .bind(replacement.scoreId, choirId).first<{ currentVersionId: string | null; versionRevision: number }>();
     if (!score?.currentVersionId) return context.json({ error: "score_not_found" }, 404);
     if (score.versionRevision !== replacement.expectedRevision) return context.json({ error: "version_conflict" }, 409);
-    const staged = await stageScoreVersion({
-      ...upload, ...replacement, currentVersionId: score.currentVersionId,
+    const staged = await storeScoreVersion({
+      kind: "candidate", ...upload, ...replacement, currentVersionId: score.currentVersionId,
     });
     return context.json(staged, 201);
   } catch (error) {

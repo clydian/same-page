@@ -22,7 +22,7 @@ import {
 
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
-import { createScoreVersion } from "./scores/storage";
+import { storeScoreVersion } from "./scores/storage";
 import { createAuthDatabase } from "./db/auth-database";
 import { user } from "./db/auth-schema.generated";
 import { cookieFrom, registerWithPassword } from "./test/auth";
@@ -360,9 +360,9 @@ describe("annotation layers and object synchronization", () => {
     const owner = await env.DB.prepare("SELECT id FROM memberships WHERE choir_id = ? AND user_id = ?")
       .bind(fixture.choirId, fixture.ownerUserId).first<{ id: string }>();
     const data = new Uint8Array(createMinimalPdf()).buffer;
-    const { score: { id: scoreId } } = await createScoreVersion({
-      env, choirId: fixture.choirId, membershipId: owner!.id,
-      fileName: "未分享.pdf", fileNameKey: "未分享.pdf",
+    const { score: { id: scoreId } } = await storeScoreVersion({
+      kind: "create", env, choirId: fixture.choirId, membershipId: owner!.id,
+      fileName: "未分享.pdf",
       pdf: { data, sizeBytes: data.byteLength, pageCount: 1, sha256: await sha256(data) },
     });
     const otherPersonal = (await list(author.cookie, `/api/choirs/${fixture.choirId}/scores/${scoreId}`)).find(layer => layer.kind === "personal")!;
@@ -1159,9 +1159,9 @@ async function createFixture(onOwnerReady?: () => void) {
   const owner = await env.DB.prepare("SELECT id FROM memberships WHERE choir_id = ? AND user_id = ?")
     .bind(provisioned.choirId, admin.userId).first<{ id: string }>();
   const data = new Uint8Array(createMinimalPdf()).buffer;
-  const { score: { id: scoreId } } = await createScoreVersion({
-    env, choirId: provisioned.choirId, membershipId: owner!.id,
-    fileName: "排练曲.pdf", fileNameKey: "排练曲.pdf",
+  const { score: { id: scoreId } } = await storeScoreVersion({
+    kind: "create", env, choirId: provisioned.choirId, membershipId: owner!.id,
+    fileName: "排练曲.pdf",
     pdf: { data, sizeBytes: data.byteLength, pageCount: 1, sha256: await sha256(data) },
   });
   const layerResponse = await callWorker(
