@@ -51,20 +51,23 @@ for (const path of [root, `${root}/*`]) {
 materialsRoutes.get(root, async context => {
   const choirId = context.req.param("choirId");
   const reader = await member(context, choirId);
-  const folder = z.uuid().safeParse(context.req.query("folder"));
-  if (context.req.query("folder") !== undefined && !folder.success) return context.json({ error: "invalid_material" }, 400);
-  const parentId = folder.success ? folder.data : null;
+  const folder = z.uuid().nullable().safeParse(context.req.query("folder") ?? null);
+  if (!folder.success) return context.json({ error: "invalid_material" }, 400);
+  const parentId = folder.data;
   const db = context.env.DB;
+  const items = db.prepare(`SELECT ${entryColumns} FROM drive_materials WHERE choir_id = ? AND parent_id IS ? AND ready = 1 AND ${activeMember}
+    ORDER BY position, id`).bind(choirId, parentId, reader.id);
+  if (parentId === null) return context.json({ ancestors: [], items: (await items.all()).results });
+
   const [directory, entries] = await db.batch([
     db.prepare(`WITH RECURSIVE ancestors(id, name, parent_id, depth) AS (
       SELECT id, name, parent_id, 0 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ${activeMember}
       UNION ALL SELECT m.id, m.name, m.parent_id, a.depth + 1 FROM drive_materials m
         JOIN ancestors a ON m.id = a.parent_id WHERE m.choir_id = ?1
     ) SELECT id, name FROM ancestors ORDER BY depth DESC`).bind(choirId, parentId, reader.id),
-    db.prepare(`SELECT ${entryColumns} FROM drive_materials WHERE choir_id = ? AND parent_id IS ? AND ready = 1 AND ${activeMember}
-      ORDER BY position, id`).bind(choirId, parentId, reader.id),
+    items,
   ]);
-  if (parentId && directory.results.length === 0) return context.json({ error: "not_found" }, 404);
+  if (directory.results.length === 0) return context.json({ error: "not_found" }, 404);
   return context.json({ ancestors: directory.results, items: entries.results });
 });
 
