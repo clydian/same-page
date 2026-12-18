@@ -1,25 +1,21 @@
-import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
+import type { Context } from 'hono';
 import { z } from 'zod';
 import { rhythmVoiceIdSchema, type PublishedRhythmResult, type RhythmBadge, type RhythmLeaderboard } from '../../src/shared/rhythm-results';
 import { sightSingingSpeedSchema } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
 import {
-  activeResultActor, publishPracticeResult, readOrdinaryPracticeMember, readResultListing, readResultMember, readResultReceipt,
-  resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
+  activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember, readResultListing, readResultMember,
+  resultEdition, resultUuid, resultVersion,
 } from './practice-result-storage';
 
-const path = '/choirs/:choirId/rhythm/questions/:questionId/results';
-const leaderboardPath = '/choirs/:choirId/rhythm/leaderboard';
 type RankRow = Omit<PublishedRhythmResult, 'own' | 'rhythmBadge'> & { rhythmBadge: RhythmBadge | null };
 type ResultRow = RankRow & { own: number };
 type LeaderboardRow = RankRow & { participantCount: number };
 
-export const rhythmResultRoutes = new Hono<AppEnvironment>();
+export const rhythmResultRoutes = practiceResultRoutes('rhythm', { leaderboard, list });
 const requestedSpeed = z.union([z.literal('all'), z.coerce.number().pipe(sightSingingSpeedSchema)]).optional();
-rhythmResultRoutes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
 
-rhythmResultRoutes.get(leaderboardPath, async context => {
+async function leaderboard(context: Context<AppEnvironment>) {
   context.header('Cache-Control', 'no-store');
   const { choirId } = context.req.param(), db = context.env.DB;
   const member = await readOrdinaryPracticeMember(context, choirId);
@@ -57,9 +53,9 @@ rhythmResultRoutes.get(leaderboardPath, async context => {
     boards.set(key, board);
   }
   return context.json({ boards: Array.from(boards.values()) });
-});
+}
 
-rhythmResultRoutes.get(path, async context => {
+async function list(context: Context<AppEnvironment>) {
   const { choirId, questionId } = context.req.param(), db = context.env.DB;
   const member = await readResultMember(context, choirId);
   const version = resultVersion.safeParse(context.req.query('version'));
@@ -90,10 +86,4 @@ rhythmResultRoutes.get(path, async context => {
   const includeBadges = context.req.query('badges') === '1';
   return context.json({ results: (listing.results as ResultRow[]).map(({ own, rhythmBadge, ...row }) =>
     ({ ...row, own: own === 1, ...(includeBadges && rhythmBadge && { rhythmBadge }) })), voices: [], speed: speed.data });
-});
-
-rhythmResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult('rhythm'));
-
-rhythmResultRoutes.get(`${path}/:resultId`, readResultReceipt('rhythm'));
-
-rhythmResultRoutes.delete(`${path}/:resultId`, withdrawPracticeResult('rhythm'));
+}

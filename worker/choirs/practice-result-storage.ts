@@ -1,4 +1,5 @@
-import type { Context } from 'hono';
+import { Hono, type Context, type Handler } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { rhythmResultSubmissionSchema, type RhythmResultSubmission } from '../../src/shared/rhythm-results';
 import {
@@ -86,7 +87,23 @@ export async function readResultListing(
   return editionAvailable(access.results[0] as EditionAccess | undefined) ? listing : null;
 }
 
-export function readResultReceipt(kind: PracticeQuestionType) {
+export function practiceResultRoutes(kind: PracticeQuestionType, reads: {
+  leaderboard: Handler<AppEnvironment>;
+  list: Handler<AppEnvironment>;
+}) {
+  const routes = new Hono<AppEnvironment>();
+  const base = `/choirs/:choirId/${kind}`;
+  const path = `${base}/questions/:questionId/results`;
+  routes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
+  routes.get(`${base}/leaderboard`, reads.leaderboard);
+  routes.get(path, reads.list);
+  routes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult(kind));
+  routes.get(`${path}/:resultId`, readResultReceipt(kind));
+  routes.delete(`${path}/:resultId`, withdrawPracticeResult(kind));
+  return routes;
+}
+
+function readResultReceipt(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     context.header('Cache-Control', 'no-store');
     const reference = parseResultReference(context);
@@ -101,7 +118,7 @@ export function readResultReceipt(kind: PracticeQuestionType) {
   };
 }
 
-export function withdrawPracticeResult(kind: PracticeQuestionType) {
+function withdrawPracticeResult(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     const { choirId: driveId } = context.req.param();
     const member = await readResultWriter(context, driveId);
@@ -268,7 +285,7 @@ function sightSingingPublicationResponse(context: Context<AppEnvironment>, submi
     published: row.published === 1, standing });
 }
 
-export function publishPracticeResult(kind: PracticeQuestionType) {
+function publishPracticeResult(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     const { choirId, questionId } = context.req.param(), db = context.env.DB;
     const member = await readResultWriter(context, choirId);

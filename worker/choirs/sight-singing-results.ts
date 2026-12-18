@@ -1,5 +1,4 @@
-import { Hono } from 'hono';
-import { bodyLimit } from 'hono/body-limit';
+import type { Context } from 'hono';
 import { z } from 'zod';
 import {
   sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
@@ -7,21 +6,17 @@ import {
 } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
 import {
-  activeResultActor, publishPracticeResult, readOrdinaryPracticeMember, readResultListing, readResultMember, readResultReceipt,
-  resultBadges, resultEdition, resultUuid, resultVersion, withdrawPracticeResult,
+  activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember, readResultListing, readResultMember,
+  resultBadges, resultEdition, resultUuid, resultVersion,
 } from './practice-result-storage';
-
-const path = '/choirs/:choirId/sight-singing/questions/:questionId/results';
-const leaderboardPath = '/choirs/:choirId/sight-singing/leaderboard';
 
 type BadgeFields = { perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null };
 type ResultRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { own: number };
 type LeaderboardRow = Omit<SightSingingLeaderboard['results'][number], 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { participantCount: number };
 
-export const sightSingingResultRoutes = new Hono<AppEnvironment>();
-sightSingingResultRoutes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
+export const sightSingingResultRoutes = practiceResultRoutes('sight-singing', { leaderboard, list });
 
-sightSingingResultRoutes.get(leaderboardPath, async context => {
+async function leaderboard(context: Context<AppEnvironment>) {
   const { choirId } = context.req.param();
   const db = context.env.DB;
   const member = await readOrdinaryPracticeMember(context, choirId);
@@ -51,9 +46,9 @@ sightSingingResultRoutes.get(leaderboardPath, async context => {
   });
   const participants = Array.from(counts, ([questionId, count]) => ({ questionId, count }));
   return context.json({ results, participants });
-});
+}
 
-sightSingingResultRoutes.get(path, async context => {
+async function list(context: Context<AppEnvironment>) {
   const { choirId, questionId } = context.req.param();
   const db = context.env.DB;
   const member = await readResultMember(context, choirId);
@@ -94,10 +89,4 @@ sightSingingResultRoutes.get(path, async context => {
     ({ ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, context.req.query('badges') === '1' ? badge : undefined) }));
   return context.json({ results, voices: (metadata.results as { voice: string }[]).map(row => row.voice),
     ...(voiceId.data && { voiceId: voiceId.data }) });
-});
-
-sightSingingResultRoutes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult('sight-singing'));
-
-sightSingingResultRoutes.get(`${path}/:resultId`, readResultReceipt('sight-singing'));
-
-sightSingingResultRoutes.delete(`${path}/:resultId`, withdrawPracticeResult('sight-singing'));
+}
