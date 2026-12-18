@@ -135,7 +135,7 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await checkTools(page); await checkTransport(page);
   // Real separate presses are used because touch/keyboard activation is discrete.
   for(let i=0;i<6;i++) await page.getByRole('button',{name:'放大谱面',exact:true}).click();
-  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('120%');
+  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('150%');
   await page.getByRole('slider',{name:'播放进度'}).fill('12');
   await checkFollowedSystem(page); await checkTools(page);
   await page.addStyleTag({content:':root { --safe-top:20px; --safe-left:28px; --safe-right:28px; }'});
@@ -144,7 +144,7 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await checkTools(page); await checkFollowedSystem(page);
   await page.addStyleTag({content:':root { --safe-top:0px; --safe-left:0px; --safe-right:0px; }'});
   await page.getByRole('button',{name:'谱面大小',exact:true}).click();
-  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('60%');
+  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('100%');
   const slider=page.getByRole('slider',{name:'播放进度'});
   await slider.focus(); await page.keyboard.down('ArrowRight');
   await page.setViewportSize({width:390,height:844});

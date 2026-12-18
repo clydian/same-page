@@ -5,6 +5,7 @@ import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi
 import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
 import { clearHybridNotation, notationSurface, renderHybridNotation } from './hybrid-notation.ts';
+import { defaultNotationScale, lyricFontSize, lyricSizeRange } from './notation-size.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { applyMusicXmlTimbres, isMusicXmlInstrument } from './timbre-profile.ts';
 import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
@@ -86,7 +87,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (stage !== 'play-request' && stage !== 'playing') loadingStages.add(stage);
     try { options.onLoadingStage?.(stage); } catch { /* A timing sink cannot affect practice playback. */ }
   };
-  let state: PlayerState = { status: 'preparing', message: '正在处理乐谱…', messageCode: 'preparingScore', playing: false, parts: [], measures: [], measure: 0, speed: 1, notationScale: .6, solfegePart: null, focus: null, otherVolume: .25, following: true, loop: null };
+  let state: PlayerState = { status: 'preparing', message: '正在处理乐谱…', messageCode: 'preparingScore', playing: false, parts: [], measures: [], measure: 0, speed: 1, notationScale: defaultNotationScale, solfegePart: null, focus: null, otherVolume: .25, following: true, loop: null };
   let inactiveLoop: PlayerState['loop'] = null;
   const listeners = new Set<() => void>();
   const update = (next: Partial<PlayerState>) => {
@@ -102,11 +103,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     core: { fontDirectory: '/font/', engine: 'svg', includeNoteBounds: true },
     importer: { mergePartGroupsInMusicXml: false },
     // Give enlarged lyrics room between beats, including ragged final systems.
-    display: { scale: .6, stretchForce: 1.5, resources: {
+    display: { scale: defaultNotationScale, stretchForce: 1.5, resources: {
       secondaryGlyphColor: '#000000', barNumberColor: '#78867b',
       // Native lyric measurement and lane height must use the same larger font
       // as painting; keep other notation fonts at their existing sizes.
-      elementFonts: new Map([['EffectLyrics', 'italic 16px Georgia, serif']]),
+      elementFonts: new Map([['EffectLyrics', `italic ${lyricFontSize(lyricSizeRange.standard)}px Georgia, serif`]]),
     } },
     player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer, soundFont: '/soundfont/sonivox.sf2', enableCursor: true,
       enableAnimatedBeatCursor: true, enableElementHighlighting: true, enableUserInteraction: false,
@@ -719,7 +720,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     focusOther(volume) { if (!disposed && state.status === 'ready' && Number.isFinite(volume)) applyMix(state.parts, state.focus, clamp(volume)); },
     notationScale(value) {
       if (disposed || state.status !== 'ready' || !Number.isFinite(value)) return;
-      const notationScale = Math.max(.3, Math.min(1.2, Math.round(value * 10) / 10));
+      const notationScale = Math.max(.3, Math.min(1.2, Math.round(value * 100) / 100));
       if (notationScale === state.notationScale) return;
       captureAnchor();
       api.settings.display.scale = notationScale;
@@ -728,11 +729,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       api.render();
     },
     lyricSize(value) {
-      if (disposed || state.status !== 'ready' || !Number.isFinite(value) || value < 12 || value > 18) return;
+      if (disposed || state.status !== 'ready' || !Number.isFinite(value) || value < lyricSizeRange.min || value > lyricSizeRange.max) return;
       const fonts = api.settings.display.resources.elementFonts;
       const key = alphaTab.NotationElement.EffectLyrics;
       const font = fonts.get(key)!;
-      const size = Math.round(value * 2) / 2;
+      const size = lyricFontSize(Math.round(value * 2) / 2);
       if (font.size === size) return;
       captureAnchor();
       fonts.set(key, font.withSize(size));

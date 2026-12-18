@@ -65,9 +65,9 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
       }
       if (view !== 'pdf') {
         const zoom = page.getByRole('button', { name: '谱面大小', exact: true });
-        await expect(zoom).toHaveText('60%');
+        await expect(zoom).toHaveText('100%');
         await changeNotationSize(page, '放大谱面');
-        await expect(zoom).toHaveText('70%');
+        await expect(zoom).toHaveText('110%');
         await changeNotationSize(page, '恢复默认谱面大小');
         const paper = page.locator('.practice-notation-scroll');
         const a = await paper.boundingBox(), section = await page.locator('.practice-notation').boundingBox();

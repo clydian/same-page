@@ -70,10 +70,10 @@ export default defineConfig(({ isPreview, command }) => {
     chunkSizeWarningLimit: 1500,
     rollupOptions: { output: { codeSplitting: { groups: [
       {
-        // Rolldown's groups capture dependencies recursively. Claim this pure
-        // shared format first so audio lifetimes cannot pull in the XML engine.
+        // Rolldown's groups capture dependencies recursively. Claim these pure
+        // shared settings first so appearance and audio cannot pull in the XML engine.
         name: "playback-format", priority: 1,
-        test: id => /\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/preparation-format\.js$/.test(id.replaceAll("\\", "/")),
+        test: id => /\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/(?:preparation-format|notation-size)\.js$/.test(id.replaceAll("\\", "/")),
       },
       {
         name: "musicxml-engine",
