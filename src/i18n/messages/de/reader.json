@@ -309,7 +309,7 @@
   "requestLayerPermission": "Für Bearbeitungsrechte wende dich an den Drive-Inhaber oder eine für diese gemeinsame Ebene zuständige beauftragte Berechtigungsverwaltung.",
   "resetLayerDisplay": "Standardanzeige und -farben dieser Partitur wiederherstellen",
   "resetLayerDisplayDescription": "Alle freigegebenen Ebenen dieser Partitur auf die Standardanzeige und -farbe meines Ablages zurücksetzen",
-  "resetScoreToDriveDefaults": "Ablagestandards für diese Partitur wiederherstellen",
+  "resetScoreToDriveDefaults": "Zurücksetzen",
   "resolveConflictChanged": "Die Notizen haben sich erneut geändert, bitte vergleichen und erneut auswählen.",
   "resolveConflictFailed": "Die Verarbeitung ist nicht abgeschlossen, der lokale Inhalt bleibt erhalten, bitte versuchen Sie es erneut.",
   "resolveConflictSaved": "Die Auswahl wurde lokal gespeichert und wartet auf die Synchronisierung.",

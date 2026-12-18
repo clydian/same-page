@@ -214,7 +214,7 @@
   "playbackPosition": "Posizione di riproduzione",
   "preparingAudio": "Preparazione dell’audio…",
   "listenAndRead": "Ascolta seguendo la partitura",
-  "audioOfflineHint": "Volta a mano le pagine del PDF originale. Gli allegati audio richiedono una connessione e sono separati dalla partitura offline.",
+  "audioOfflineHint": "Connettiti a Internet per riprodurre questo audio.",
   "loop": "Ripeti sezione",
   "loopHelp": "Alla prima attivazione si ripete l’intero brano. Trascina A o B per vedere l’intervallo e rilascia per applicarlo. La battuta finale è interamente inclusa. La disattivazione salva l’intervallo per la prossima volta.",
   "loopRange": "Intervallo di ripetizione",

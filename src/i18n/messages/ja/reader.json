@@ -309,7 +309,7 @@
   "requestLayerPermission": "編集権限については、ドライブの所有者またはこの共有レイヤーの権限を管理できる委任された権限管理者に連絡してください。",
   "resetLayerDisplay": "この楽譜の表示と色を既定に戻す",
   "resetLayerDisplayDescription": "この楽譜の共有レイヤーを、ドライブの既定の表示と色に戻します",
-  "resetScoreToDriveDefaults": "この楽譜をドライブの既定値に戻す",
+  "resetScoreToDriveDefaults": "初期設定に戻す",
   "resolveConflictChanged": "書き込みが再度変更されました。版を比較して選び直してください。",
   "resolveConflictFailed": "競合を解決できませんでした。端末の変更は残っています。再試行してください。",
   "resolveConflictSaved": "選択内容を端末に保存しました。同期を待っています。",

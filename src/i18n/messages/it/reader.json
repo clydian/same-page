@@ -309,7 +309,7 @@
   "requestLayerPermission": "Per modificare questo livello condiviso, contatta il proprietario del Drive o un gestore delegato autorizzato a gestirne i permessi.",
   "resetLayerDisplay": "Ripristina la visualizzazione e i colori predefiniti di questo spartito",
   "resetLayerDisplayDescription": "Ripristina tutti i livelli condivisi di questo spartito alla visualizzazione e al colore predefiniti del mio cloud drive",
-  "resetScoreToDriveDefaults": "Ripristina i valori predefiniti del drive per questo spartito",
+  "resetScoreToDriveDefaults": "Ripristina predefiniti",
   "resolveConflictChanged": "Le note sono cambiate di nuovo, confronta e seleziona di nuovo.",
   "resolveConflictFailed": "L'elaborazione non è stata completata, il contenuto locale viene mantenuto, riprova.",
   "resolveConflictSaved": "La selezione è stata salvata localmente ed è in attesa di sincronizzazione.",

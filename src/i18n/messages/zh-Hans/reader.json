@@ -309,7 +309,7 @@
   "requestLayerPermission": "如需编辑，请联系云盘拥有者或负责此共享层授权的受托权限管理者。",
   "resetLayerDisplay": "恢复这份乐谱的默认显示与颜色",
   "resetLayerDisplayDescription": "将这份乐谱的所有共享层恢复为我的云盘默认显示和颜色",
-  "resetScoreToDriveDefaults": "这份乐谱恢复为云盘默认",
+  "resetScoreToDriveDefaults": "恢复默认",
   "resolveConflictChanged": "笔记又有变化，请重新比较并选择。",
   "resolveConflictFailed": "处理未完成，本机内容保留，请重试。",
   "resolveConflictSaved": "选择已保存在本机，等待同步。",

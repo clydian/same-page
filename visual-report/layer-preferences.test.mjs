@@ -158,12 +158,12 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await showReader(page);
     await page.getByRole("button", { name: "笔记图层", exact: true }).click();
     const scoreDisplay = sharedLayers.getByRole("checkbox", { name: "显示 Ensemble", exact: true });
-    const resetScoreDefaults = sharedLayers.getByRole("button", { name: "这份乐谱恢复为云盘默认", exact: true });
+    const resetScoreDefaults = sharedLayers.getByRole("button", { name: "恢复默认", exact: true });
     await scoreDisplay.waitFor();
     assert.equal(await scoreDisplay.isChecked(), false, "drive default applies to this score");
     // Clear the pre-existing Bass fixture override first.
     await confirmPreference(() => resetScoreDefaults.click(), "score", "B", { subscribed: null, colorOverride: null });
-    await resetScoreDefaults.waitFor({ state: "hidden" });
+    await expect(resetScoreDefaults).toBeDisabled();
     failNext = true;
     await sharedLayers.getByText("Ensemble", { exact: true }).click();
     await page.getByText("云端保存失败，本机选择已保留。", { exact: true }).waitFor();
@@ -172,7 +172,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.waitForFunction(() => document.querySelector('input[aria-label="显示 Ensemble"]').checked);
     await capture(page, `${engineName}-score-override`);
     await confirmPreference(() => resetScoreDefaults.click(), "score", "E", { subscribed: null, colorOverride: null });
-    await resetScoreDefaults.waitFor({ state: "hidden" });
+    await expect(resetScoreDefaults).toBeDisabled();
     assert.equal(await scoreDisplay.isChecked(), false);
     await page.getByRole("button", { name: "关闭笔记显示" }).click();
     assert.equal(await page.getByText("第一排男高音这里请统一提前吸气并保持轻声进入", { exact: true }).count(), 0);

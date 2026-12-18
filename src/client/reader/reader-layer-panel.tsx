@@ -81,7 +81,7 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
             <p className="reader-layer-help">{t("sharedLayerScoreScope")}</p>
             {shared.length > 0 && <span>{t("visibleLayerCount", { visible: shared.filter(layer => layer.subscribed).length, total: shared.length })}</span>}
           </div>
-          {shared.length > 0 ? <>
+          {shared.length > 0 ? (
             <div className="layer-card-list">
               {shared.map(layer => (
                 <article className="layer-card" key={layer.id}>
@@ -101,16 +101,16 @@ function ReaderLayerPanelContent({ workspace, layers: storedLayers, signedIn, pa
                 </article>
               ))}
             </div>
-            {overrides.length > 0 && <Button className="layer-section__restore"
-              aria-description={canManage ? t("resetLayerDisplayDescription") : undefined}
-              onPress={() => void saveShared(overrides.map(layer => ({ layer, subscribed: null, colorOverride: null })))}>
-              {t(canManage ? "resetScoreToDriveDefaults" : "resetLayerDisplay")}
-            </Button>}
-          </> : <p className="reader-layer-help">{t("noReaderSharedLayers")}</p>}
+          ) : <p className="reader-layer-help">{t("noReaderSharedLayers")}</p>}
           <div className="reader-layer-preferences">
             {localExperience ? <span>{t("localPreviewDisplay")}</span> : signedIn
               ? <Link to={`/choirs/${workspace.choirId}/preferences`}>{t("driveDisplayDefaults")}</Link>
               : <Link to={loginHref(`/choirs/${workspace.choirId}/scores/${workspace.scoreId}`, { panel: "layers", page })}>{t("signInForDisplayDefaults")}</Link>}
+            {shared.length > 0 && <Button className="layer-section__restore" isDisabled={!overrides.length}
+              aria-description={t(canManage ? "resetLayerDisplayDescription" : "resetLayerDisplay")}
+              onPress={() => void saveShared(overrides.map(layer => ({ layer, subscribed: null, colorOverride: null })))}>
+              {t("resetScoreToDriveDefaults")}
+            </Button>}
           </div>
         </TabPanel>
         <TabPanel id="members">

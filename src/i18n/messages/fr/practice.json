@@ -214,7 +214,7 @@
   "playbackPosition": "Position de lecture",
   "preparingAudio": "Préparation de l’audio…",
   "listenAndRead": "Écouter en suivant la partition",
-  "audioOfflineHint": "Tournez les pages du PDF original manuellement. Les fichiers audio nécessitent une connexion et sont distincts de la partition hors connexion.",
+  "audioOfflineHint": "Connectez-vous à Internet pour écouter cet audio.",
   "loop": "Boucle de passage",
   "loopHelp": "La première activation répète tout le morceau. Faites glisser A ou B pour prévisualiser la plage, puis relâchez pour l’appliquer. La dernière mesure est incluse en entier. Désactiver la boucle mémorise la plage.",
   "loopRange": "Plage de la boucle",

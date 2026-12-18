@@ -214,7 +214,7 @@
   "playbackPosition": "Playback position",
   "preparingAudio": "Preparing audio…",
   "listenAndRead": "Listen while following the score",
-  "audioOfflineHint": "Turn pages manually in the original PDF. Audio attachments require an internet connection and are separate from the offline score.",
+  "audioOfflineHint": "Connect to the internet to play this audio.",
   "loop": "Loop section",
   "loopHelp": "When first enabled, the whole piece loops. Drag A or B to preview the range, then release to apply it. The end measure is included. Turning the loop off saves the range for next time.",
   "loopRange": "Loop range",
