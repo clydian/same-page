@@ -18,15 +18,18 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       let metadataReads = 0, holdMetadata = false, releaseMetadata;
       const metadata = new Promise(resolve => { releaseMetadata = resolve; });
       t.after(() => releaseMetadata());
-      const readerToolsPath = "/src/client/reader/reader-tools.tsx";
-      const readerToolsGate = Promise.withResolvers();
-      let readerToolsBuffered = false;
-      t.after(readerToolsGate.resolve);
-      // Let the idle reader preload discover its shared icons during the disconnect.
-      await context.route(url => url.pathname === readerToolsPath, async route => {
+      const readerPaths = new Set([
+        "/src/client/reader/reader-tools.tsx",
+        "/src/client/reader/use-reading-preferences.ts",
+      ]);
+      const readerGate = Promise.withResolvers();
+      const buffered = new Set();
+      t.after(readerGate.resolve);
+      // Discover shared icons and settings dependencies only after going offline.
+      await context.route(url => readerPaths.has(url.pathname), async route => {
         const response = await route.fetch();
-        readerToolsBuffered = true;
-        await readerToolsGate.promise;
+        buffered.add(new URL(route.request().url()).pathname);
+        await readerGate.promise;
         await route.fulfill({ response });
       });
       await context.route("**/api/**", async route => {
@@ -52,12 +55,12 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       const attachment = page.getByRole("button", { name: "排练说明.md", exact: true });
       await expect(attachment).toBeVisible();
       await attachment.evaluate(element => { element.dataset.continuityObserved = "true"; });
-      await expect.poll(() => readerToolsBuffered).toBe(true);
-      const readerToolsLoaded = page.waitForResponse(response => new URL(response.url()).pathname === readerToolsPath);
+      await expect.poll(() => buffered.size).toBe(readerPaths.size);
+      const readerResponses = [...readerPaths].map(path => page.waitForResponse(response => new URL(response.url()).pathname === path));
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-      readerToolsGate.resolve();
-      await readerToolsLoaded;
+      readerGate.resolve();
+      await Promise.all(readerResponses);
       await expect(disclosure).toHaveAttribute("aria-expanded", "true");
       await expect(attachment).toHaveAttribute("data-continuity-observed", "true");
       await expect(attachment).toBeEnabled();
