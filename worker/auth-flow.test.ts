@@ -1217,25 +1217,35 @@ describe("authentication and choir boundaries", () => {
     expect(newPasswordSignIn.status).toBe(200);
   });
 
-  it("rate limits invite guesses without storing the raw client address", async () => {
-    let response: Response | undefined;
-    for (let attempt = 0; attempt < 11; attempt += 1) {
-      response = await callWorker("/api/guest/session", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "CF-Connecting-IP": "203.0.113.9",
-        },
-        body: JSON.stringify({ admission: "invite", joinCode: "AAAAAAAA" }),
-      });
+  it("shares the invite limit across guest sessions and member joins without storing the client address", async () => {
+    const headers = { "content-type": "application/json", "CF-Connecting-IP": "203.0.113.9" };
+    const invite = { admission: "invite", joinCode: "AAAAAAAA" };
+    const guess = () => callWorker("/api/guest/session", {
+      method: "POST", headers, body: JSON.stringify(invite),
+    });
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      expect((await guess()).status).toBe(401);
     }
 
-    expect(response?.status).toBe(429);
-    expect(response?.headers.get("Retry-After")).toBeTruthy();
-    const storedKey = await env.DB.prepare("SELECT key FROM rate_limits").first<{
-      key: string;
-    }>();
-    expect(storedKey?.key).not.toContain("203.0.113.9");
+    const storedKey = await env.DB.prepare("SELECT key FROM rate_limits").first<string>("key");
+    expect(storedKey).toBeTruthy();
+    expect(storedKey).not.toContain("203.0.113.9");
+
+    const { cookie } = await registerWithPassword({ callWorker, email: "join-limit@example.test", latestOtp });
+    const join = await callWorker("/api/choirs/join", {
+      method: "POST", headers: { ...headers, cookie },
+      body: JSON.stringify({ ...invite, displayName: "小花" }),
+    });
+    for (const response of [join, await guess()]) {
+      expect(response.status).toBe(429);
+      expect(Number(response.headers.get("Retry-After"))).toBeGreaterThan(0);
+      expect(await response.json()).toEqual({ error: "try_again_later" });
+    }
+    const open = await callWorker("/api/guest/session", {
+      method: "POST", headers, body: JSON.stringify({ admission: "open", choirId: "missing" }),
+    });
+    expect(open.status).toBe(401);
+    expect(await open.json()).toEqual({ error: "guest_admission_denied" });
   });
 
   it("enforces OTP cooldown and mailbox windows without storing raw identities", async () => {

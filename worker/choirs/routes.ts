@@ -26,37 +26,15 @@ import {
   generateJoinCode,
   hashJoinCode,
 } from "../security/join-code";
-import {
-  consumeRateLimit,
-  hashRateLimitIdentity,
-} from "../security/rate-limit";
-import { findAdmissibleChoir, readGuestChoir, readOpenChoir, readPreviewChoir, type ChoirEntry } from "./admission";
+import { resolveAdmission, readGuestChoir, readOpenChoir, readPreviewChoir, type ChoirEntry } from "./admission";
 import { decryptJoinCode, encryptJoinCode } from "../security/join-code-storage";
 
 export const choirRoutes = new Hono<AppEnvironment>();
 
 choirRoutes.post("/guest/session", async (context) => {
-  const parsed = guestSessionRequestSchema.safeParse(
-    await context.req.json().catch(() => null),
-  );
-  if (!parsed.success) {
-    return admissionDenied(context);
-  }
-  if (parsed.data.admission === "invite") {
-    const limited = await enforceInviteRateLimit(context);
-    if (limited) {
-      return limited;
-    }
-  }
-
-  const choir = await findAdmissibleChoir({
-    db: context.env.DB,
-    inviteSecret: context.env.INVITE_SECRET,
-    request: parsed.data,
-  });
-  if (!choir) {
-    return admissionDenied(context);
-  }
+  const admission = await resolveAdmission(context, guestSessionRequestSchema);
+  if (admission instanceof Response) return admission;
+  const { choir } = admission;
 
   const expiresAt = Date.now() + GUEST_SESSION_SECONDS * 1000;
   const token = await createGuestSessionToken(
@@ -178,29 +156,9 @@ choirRoutes.post("/choirs/join", async (context) => {
     return context.json({ error: "unauthorized" }, 401);
   }
 
-  const parsed = joinChoirRequestSchema.safeParse(
-    await context.req.json().catch(() => null),
-  );
-  if (!parsed.success) {
-    return admissionDenied(context);
-  }
-  if (parsed.data.admission === "invite") {
-    const limited = await enforceInviteRateLimit(context);
-    if (limited) {
-      return limited;
-    }
-  }
-
-  const choir = await findAdmissibleChoir({
-    db: context.env.DB,
-    inviteSecret: context.env.INVITE_SECRET,
-    request: parsed.data,
-  });
-  if (!choir) {
-    return admissionDenied(context);
-  }
-
-  return completeMembershipJoin(context, choir, principal.userId, parsed.data.displayName);
+  const admission = await resolveAdmission(context, joinChoirRequestSchema);
+  if (admission instanceof Response) return admission;
+  return completeMembershipJoin(context, admission.choir, principal.userId, admission.request.displayName);
 });
 
 choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
@@ -349,34 +307,6 @@ choirRoutes.post("/choirs/:choirId/join-code/rotate", async (context) => {
   context.header("Cache-Control", "no-store");
   return context.json({ joinCode });
 });
-
-async function enforceInviteRateLimit(
-  context: Context<AppEnvironment>,
-) {
-  const clientIdentity =
-    context.req.header("CF-Connecting-IP") ?? "local-development";
-  const key = await hashRateLimitIdentity(
-    clientIdentity,
-    context.env.INVITE_SECRET,
-  );
-  const result = await consumeRateLimit(context.env.DB, key, {
-    maxAttempts: 10,
-    windowMs: 60_000,
-  });
-
-  if (result.allowed) {
-    return null;
-  }
-
-  context.header("Retry-After", String(result.retryAfterSeconds));
-  return context.json({ error: "try_again_later" }, 429);
-}
-
-function admissionDenied(
-  context: Context<AppEnvironment>,
-) {
-  return context.json({ error: "guest_admission_denied" }, 401);
-}
 
 function serializeMembership(
   membership: {
