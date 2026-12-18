@@ -35,7 +35,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect(page.locator('.practice-measure-label').nth(1)).toHaveText('25');
   const size = page.getByRole('button',{name:'谱面大小',exact:true});
   await expect(size).toHaveText('100%');
-  await expect(size).toHaveAttribute('aria-description', '重排字号 100%，点击恢复默认字号 100%');
+  await expect(size).toHaveAccessibleDescription('重排字号 100%，点击恢复默认字号 100%');
   await bar.getByRole('button', {name:'练习设置',exact:true}).click();
   await page.getByRole('button', {name:'进阶设置',exact:true}).click();
   const lyrics = page.getByRole('slider', {name:'歌词字号'});
