@@ -1,4 +1,7 @@
 import { lazy } from "react";
+// Load the shared settings hook with the shell. WebKit can retain a failed
+// offline reader import and block the drive identity route after reconnect.
+import "../settings/use-read-resource";
 
 let readerPageModule: ReturnType<typeof importReaderPage> | null = null;
 
