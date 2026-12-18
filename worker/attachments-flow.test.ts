@@ -177,6 +177,18 @@ it("does not publish an upload after the uploader loses membership", async () =>
   expect(await env.DB.prepare("SELECT count(*) AS count FROM score_attachment_files").first()).toEqual({ count: 0 });
 });
 
+it("reclaims an orphaned ready file while keeping the equally old current attachment readable", async () => {
+  const { id } = await upload("笔记.md", "current");
+  const usageBeforeOrphan = await usage();
+  await env.DB.prepare(`INSERT INTO score_attachment_files
+    (id, attachment_id, choir_id, object_key, size_bytes, content_type, state, created_at)
+    VALUES ('orphan', ?, ?, 'orphan.md', 3, 'text/markdown', 'ready', 0)`).bind(id, choirId).run();
+  await env.DB.prepare("UPDATE score_attachment_files SET created_at = 0 WHERE attachment_id = ?").bind(id).run();
+  await cleanupScoreStorage(env);
+  expect(await usage()).toBe(usageBeforeOrphan);
+  expect(await (await call(`${base()}/${id}/file`)).text()).toBe("current");
+});
+
 it("queues a late R2 object even if pending-upload cleanup already removed its reservation", async () => {
   const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
   let objectKey = "";
