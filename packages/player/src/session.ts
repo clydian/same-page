@@ -333,7 +333,10 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       const bounds = api.boundsLookup?.findMasterBarByIndex(anchor.bar)?.staffSystemBounds?.realBounds;
       if (bounds) viewport.scrollTop += element.getBoundingClientRect().top + bounds.y - viewport.getBoundingClientRect().top - anchor.offset;
       anchor = null;
-    } else if (state.following && state.status === 'ready' && (state.measure > 0 || state.playing)) scrollToMeasure(state.measure);
+    } else if (state.following && state.status === 'ready') {
+      if (state.measure > 0 || state.playing) scrollToMeasure(state.measure);
+      else ensureSystemVisible();
+    }
   });
 
   const setFollow = (enabled: boolean) => {
@@ -358,7 +361,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   viewport?.addEventListener('pointerup', pointerUp);
   viewport?.addEventListener('pointercancel', pointerUp);
   viewport?.addEventListener('scroll', scroll, { passive: true });
-  const clearanceChanged = () => {
+  const ensureSystemVisible = () => {
     cancelFollowScroll();
     if (!state.following || state.status !== 'ready' || preview || layingOut) return;
     const master = api.tickCache?.masterBars[state.measure]?.masterBar;
@@ -367,7 +370,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (position && !position.readable) followScroll.move(position.target);
   };
   const visibilityChanged = () => { cancelFollowScroll(); followedSystem = null; };
-  viewport?.addEventListener('samepage:notation-clearance', clearanceChanged);
+  viewport?.addEventListener('samepage:notation-clearance', ensureSystemVisible);
   viewport?.ownerDocument?.addEventListener('visibilitychange', visibilityChanged);
   let worker: Worker | null = null;
   const fail = (message: string, messageCode: PlayerMessageCode) => {
@@ -436,6 +439,9 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     clearTimeout(deadline); applyMix(state.parts);
     measureIndex = index;
     update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures: index.measures, tempo: api.tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
+    // Playback and layout can finish in either order. Keep the title in view
+    // when the first system already fits, even after a reflow.
+    ensureSystemVisible();
   };
   element.addEventListener('alphaTab.midiFileLoaded', ready);
   api.playerReady.on(ready);
@@ -803,7 +809,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     },
     dispose() {
       if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); solfegeObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
-      viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', clearanceChanged); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
+      viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', ensureSystemVisible); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
       viewport?.removeEventListener('keydown', keyDown);
       viewport?.removeEventListener('pointerup', pointerUp); viewport?.removeEventListener('pointercancel', pointerUp); viewport?.removeEventListener('scroll', scroll); api.destroy(); audioSession.release();
     },

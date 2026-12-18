@@ -515,6 +515,23 @@ for (const collection of [false, true]) test(`following positions once per syste
  }finally{h.dispose();}
 });
 
+for (const layoutFirst of [false,true]) test(`paused first system is visible before playback (layoutFirst=${layoutFirst})`,()=>{
+ const viewport={scrollTop:0,clientHeight:390,getBoundingClientRect:()=>({top:0,bottom:390}),addEventListener(){},removeEventListener(){}};
+ const h=harness({scrollElement:viewport,playbackReady:false});
+ try {
+  const row={realBounds:{x:0,y:154,w:370,h:309}};
+  h.api.boundsLookup.findMasterBar=()=>({staffSystemBounds:row});
+  h.api.renderStarted.emit();
+  if(layoutFirst) h.api.postRenderFinished.emit();
+  h.api.isReadyForPlayback=true;h.api.playerReady.emit();
+  if(!layoutFirst) h.api.postRenderFinished.emit();
+  assert.equal(viewport.scrollTop,138);
+  viewport.scrollTop=0;row.realBounds.h=200;
+  h.api.renderStarted.emit();h.api.postRenderFinished.emit();
+  assert.equal(viewport.scrollTop,0,'retain the title when the first system fits');
+ }finally{h.dispose();}
+});
+
 test('first position retries missing system bounds without waiting for another measure',async()=>{
  const viewport={scrollTop:0,clientHeight:600,getBoundingClientRect:()=>({top:0,bottom:600}),addEventListener(){},removeEventListener(){}};
  const h=harness({scrollElement:viewport,prepared:{bytes:new Uint8Array([1])}});

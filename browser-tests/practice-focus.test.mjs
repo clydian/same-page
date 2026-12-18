@@ -134,7 +134,9 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
   await page.setViewportSize({width:320,height:568});
   await checkTools(page); await checkTransport(page);
   // Real separate presses are used because touch/keyboard activation is discrete.
-  for(let i=0;i<6;i++) await page.getByRole('button',{name:'放大谱面',exact:true}).click();
+  const enlarge=page.getByRole('button',{name:'放大谱面',exact:true});
+  for(let i=0;i<5;i++) await enlarge.click();
+  await expect(enlarge).toBeDisabled();
   await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('150%');
   await page.getByRole('slider',{name:'播放进度'}).fill('12');
   await checkFollowedSystem(page); await checkTools(page);
