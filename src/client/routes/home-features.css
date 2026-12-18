@@ -58,6 +58,7 @@
   margin-block-start: 1.65rem;
 }
 
+.hero-actions .hero-text-link { gap: .4rem; }
 .hero-preview { display: grid; }
 .hero-preview [data-pending] { cursor: wait; }
 .hero-actions .primary-button { min-height: 3rem; padding-inline: 1.15rem; }

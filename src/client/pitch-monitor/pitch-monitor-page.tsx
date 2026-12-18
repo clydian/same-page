@@ -1,5 +1,6 @@
 import { ChevronDown, Circle, Play, Square } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { useAppearance } from '../appearance/appearance-context';
 import { LoadingStatus } from '../components/loading-status';
@@ -113,13 +114,15 @@ export default function PitchMonitorPage() {
     activeTake.current = { mode, frames: [], pcm: [], length: 0, rate: 0, startTime: 0, release: holdUpdate() };
     setRecording(true);
   };
+  const { choirId } = useParams();
   const startListeningOnEntry = useEffectEvent(() => { resetSpectrum(); void start(); });
   useEffect(() => {
+    if (!choirId) return;
     // Avoid requesting the microphone during a discarded StrictMode effect.
     let mounted = true;
     queueMicrotask(() => { if (mounted) startListeningOnEntry(); });
     return () => { mounted = false; };
-  }, []);
+  }, [choirId]);
   useEffect(() => {
     if (!playing || !take) return;
     let id = 0;
@@ -186,9 +189,9 @@ export default function PitchMonitorPage() {
       <button type="button" className="pitch-monitor-action pitch-monitor-hold" aria-pressed={held}
         disabled={status !== 'live'} onClick={toggleHold}>{t('pitchMonitor.hold')}</button>
     </div>
-    {(status === 'starting' || error) && <div className="pitch-monitor-message">
+    {((!playing && status !== 'live') || error) && <div className="pitch-monitor-message">
       {error && <p className="pitch-monitor-error" role="alert">{t(`sight.${error}`)}</p>}
-      {resumeListening || (error && status === 'idle')
+      {resumeListening || status === 'idle'
         ? <button className="secondary-button" type="button"
             onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t('pitchMonitor.listen')}</button>
         : status === 'starting' && <LoadingStatus>{t('sight.waitingMicrophone')}</LoadingStatus>}

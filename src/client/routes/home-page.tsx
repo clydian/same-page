@@ -13,6 +13,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import { MechanicalMetronome, PitchTrace } from "../components/tool-icons";
 import { BottomNavigation } from "../components/bottom-navigation";
 import {
   previewChoirResponseSchema,
@@ -151,6 +152,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   previewAction: ReactNode;
 }) {
   const t = useMessages("entry");
+  const practice = useMessages("practice");
   const { pathname } = useLocation();
   const legacyAppLaunch = useInstall()?.legacyAppLaunch;
   const content = useProductIntro();
@@ -176,7 +178,15 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
                 {previewAction}
               </> : (
-                <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
+                <>
+                  <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
+                  <Link className="hero-text-link" to="/tools/metronome">
+                    <MechanicalMetronome size={20} aria-hidden="true" />{practice("metronome")}
+                  </Link>
+                  <Link className="hero-text-link" to="/tools/pitch-monitor">
+                    <PitchTrace size={20} aria-hidden="true" />{practice("pitchMonitor.title")}
+                  </Link>
+                </>
               )}
             </div>
           </div>

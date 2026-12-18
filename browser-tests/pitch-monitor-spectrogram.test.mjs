@@ -23,7 +23,7 @@ test('pitch monitor shares its live and recorded microphone signal with optional
     viewport: { width: 740, height: 900 }, deviceScaleFactor: 2,
   });
   await context.addInitScript(() => {
-    const probe = window.spectrumProbe = { slots: [], atlasWidth: 0, tracks: [], delayIdle: false };
+    const probe = window.spectrumProbe = { requests: 0, slots: [], atlasWidth: 0, tracks: [], delayIdle: false };
     const putImageData = CanvasRenderingContext2D.prototype.putImageData;
     CanvasRenderingContext2D.prototype.putImageData = function (image, x, ...args) {
       if (image.width === 1 && image.height > 100) {
@@ -40,6 +40,7 @@ test('pitch monitor shares its live and recorded microphone signal with optional
     window.cancelIdleCallback = id => id < 0 ? window.clearTimeout(-id) : cancelIdle(id);
     const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     navigator.mediaDevices.getUserMedia = async constraints => {
+      probe.requests++;
       const stream = await getUserMedia(constraints);
       probe.tracks.push(...stream.getAudioTracks());
       return stream;
@@ -48,6 +49,9 @@ test('pitch monitor shares its live and recorded microphone signal with optional
   const page = await context.newPage();
   await page.goto(`${fixture.origin}/tools/pitch-monitor`);
   const button = name => page.getByRole('button', { name, exact: true });
+  await expect(button('开始监听')).toBeVisible();
+  assert.equal(await page.evaluate(() => window.spectrumProbe.requests), 0);
+  await button('开始监听').click();
   const hold = button('定格');
   const appearance = page.locator('.pitch-monitor-appearance-button');
   const pitchLine = page.getByRole('switch', { name: '音高线' });
