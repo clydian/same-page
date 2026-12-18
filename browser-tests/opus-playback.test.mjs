@@ -100,7 +100,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  const reading=page.locator('.practice-measure-label').filter({hasText:/^12-1$/}),readingY=()=>reading.evaluate(node=>node.getBoundingClientRect().y);await expect(reading).toBeVisible();
  await viewport.hover();await page.mouse.wheel(0,40);await expect(page.getByRole('button',{name:'恢复自动跟随',exact:true})).toBeVisible();
  const before=(await readingY());
- await changeNotationSize(page,'放大谱面');await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('70%');
+ await changeNotationSize(page,'放大谱面');await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('110%');
  await expect(reading).toBeVisible();await expect.poll(async()=>Math.abs(await readingY()-before),{message:'reflow preserves the source measure at the reading position'}).toBeLessThan(12);
  assert.ok(await mounted.count()<8,'reflow does not engrave the whole book');
  await viewport.hover();await page.mouse.wheel(0,900);

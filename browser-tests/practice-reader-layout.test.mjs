@@ -34,7 +34,18 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect(page.locator('.practice-measure-label').first()).toHaveText('0');
   await expect(page.locator('.practice-measure-label').nth(1)).toHaveText('25');
   const size = page.getByRole('button',{name:'谱面大小',exact:true});
-  await expect(size).toHaveText('60%');
+  await expect(size).toHaveText('100%');
+  await expect(size).toHaveAccessibleDescription('重排字号 100%，点击恢复默认字号 100%');
+  await bar.getByRole('button', {name:'练习设置',exact:true}).click();
+  await page.getByRole('button', {name:'进阶设置',exact:true}).click();
+  const lyrics = page.getByRole('slider', {name:'歌词字号'});
+  await expect(lyrics).toHaveAttribute('aria-valuetext', '100%');
+  await lyrics.press('ArrowRight');
+  await expect(lyrics).toHaveAttribute('aria-valuetext', '103%');
+  await lyrics.press('ArrowLeft');
+  await expect(lyrics).toHaveAttribute('aria-valuetext', '100%');
+  await page.getByRole('button', {name:'关闭练习设置',exact:true}).click();
+  await expect(size).toHaveText('100%');
   const paper = page.locator('.practice-notation-paper');
   const restoreZoom = page.getByRole('button',{name:'恢复查看比例',exact:true});
   const resumeFollow = page.getByRole('button',{name:'恢复自动跟随',exact:true});
@@ -72,7 +83,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   const engravingPositions = () => page.locator('.practice-measure-label').evaluateAll(labels => labels.map(e => [e.style.left,e.style.top]));
   const engravingBefore = await engravingPositions();
   await pinch(80,120);
-  await expect(size).toHaveText('60%');
+  await expect(size).toHaveText('100%');
   await expect(paper).toHaveCSS('transform', 'matrix(1.5, 0, 0, 1.5, 0, 0)');
   assert.equal(await engraving.evaluate(e => e.isConnected), true, 'pinch retains mounted SVGs; lazy rendering of additional systems remains allowed');
   assert.deepEqual(await engravingPositions(), engravingBefore, 'pinch retains measure positions and line breaks');
@@ -81,7 +92,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   assert.deepEqual(await bar.boundingBox(),chromeBefore,'playback controls retain their geometry');
   await page.locator('.practice-notation .b1').first().click();
   await expect(bar.getByRole('slider',{name:'播放进度',exact:true})).toHaveValue('1');
-  // The size label stays at 60% throughout rotation. Wait for the paper and its rendered measures.
+  // The size label stays at 100% throughout rotation. Wait for the paper and its rendered measures.
   const paperWidth = () => paper.evaluate(element => parseFloat(element.style.width));
   const portraitWidth = await paperWidth();
   const engravedRows = positions => new Set(positions.map(([,top]) => top)).size;
@@ -99,7 +110,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect(resumeFollow).toHaveCount(0);
   await pinch(80,120);
   await expect(paper).toHaveCSS('transform', 'matrix(1.5, 0, 0, 1.5, 0, 0)');
-  await expect(size).toHaveText('60%');
+  await expect(size).toHaveText('100%');
   await expect(resumeFollow).toBeVisible();
   await resumeFollow.click();
   await expect(resumeFollow).toHaveCount(0);
@@ -118,12 +129,12 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
 
   const rowCount = () => page.locator('.practice-measure-label').evaluateAll(labels => new Set(labels.map(label => Math.round(label.getBoundingClientRect().top))).size);
   await expect.poll(() => page.locator('.practice-measure-label').evaluateAll(labels => labels.length < 2 ? Infinity : Math.abs(labels[0].getBoundingClientRect().top-labels[1].getBoundingClientRect().top))).toBeLessThan(1);
-  await changeNotationSize(page, '缩小谱面', 3);
-  await expect(size).toHaveText('30%');
+  await changeNotationSize(page, '缩小谱面', 6);
+  await expect(size).toHaveText('40%');
   await expect(page.getByRole('button',{name:'缩小谱面',exact:true})).toBeDisabled();
   const compactRows = await rowCount();
-  await changeNotationSize(page, '放大谱面', 9);
-  await expect(size).toHaveText('120%');
+  await changeNotationSize(page, '放大谱面', 11);
+  await expect(size).toHaveText('150%');
   await expect.poll(rowCount).toBeGreaterThan(compactRows);
   await changeNotationSize(page, '恢复默认谱面大小');
   const range = bar.getByRole('slider',{name:'播放进度',exact:true});
@@ -205,7 +216,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   const oldPosition = await range.inputValue();
   const oldHeight = await page.locator('.at-surface').evaluate(e => e.getBoundingClientRect().height);
   await changeNotationSize(page, '放大谱面');
-  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('70%');
+  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('110%');
   // Reflow changes notation geometry and rebuilds numbers, retaining the browsed system.
   await expect.poll(() => page.locator('.at-surface').evaluate(e => e.getBoundingClientRect().height)).not.toBe(oldHeight);
   await expect(degrees).toHaveCount(256);
@@ -214,7 +225,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect(page.getByRole('button',{name:'恢复自动跟随',exact:true})).toBeVisible();
   await expect.poll(async()=>Math.abs(await anchorOffset()-beforeOffset)).toBeLessThan(32);
   await changeNotationSize(page, '恢复默认谱面大小');
-  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('60%');
+  await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('100%');
 
   await selectPracticeView(page, '原始 PDF');
   await expect(page.getByRole('button',{name:'显示谱面',exact:true})).toHaveText('原始 PDF');

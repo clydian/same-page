@@ -37,8 +37,9 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   await player.getByRole('button', { name: file, exact: true }).click();
   await expect(player.getByTestId('musicxml-player').getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 30_000 });
   await expandPracticeTools(player);
+  await expect(player.getByRole('button', { name: '谱面大小' })).toHaveText('100%');
   await changeNotationSize(player, '放大谱面', 3);
-  await expect(player.getByRole('button', { name: '谱面大小' })).toHaveText('90%');
+  await expect(player.getByRole('button', { name: '谱面大小' })).toHaveText('130%');
   await player.getByRole('button', { name: '练习设置' }).click();
   await player.getByRole('switch', { name: '首调' }).press('Space');
   const digits = player.locator('.solfege-degree-label');
@@ -67,6 +68,7 @@ test('sight singing shows the same scale degree numbers as MusicXML practice', {
   const score = page.locator('.challenge-notation');
   const labels = score.locator('.solfege-degree-label');
   await expect(score.locator('.challenge-notation-note')).toHaveCount(45);
+  await expect(page.getByRole('button', { name: '谱面大小' })).toHaveText('90%');
   await expect(labels).toHaveCount(0);
   const toggle = async () => {
     await page.getByRole('button', { name: '练习设置' }).tap();

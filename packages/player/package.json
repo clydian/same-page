@@ -13,6 +13,10 @@
       "types": "./dist/session.d.ts",
       "import": "./dist/session.js"
     },
+    "./notation-size": {
+      "types": "./dist/notation-size.d.ts",
+      "import": "./dist/notation-size.js"
+    },
     "./format": {
       "types": "./dist/format.d.ts",
       "import": "./dist/format.js"

@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 import { Button } from "react-aria-components";
+import { defaultNotationScale, lyricSizeRange } from '@same-page/player/notation-size';
 import type { PlayerSession, PlayerState, PartTimbre } from "@same-page/player";
 import { setPlaybackView, playbackViewStore, type PlaybackSource } from "./playback-store";
 import { NotationZoom } from "./notation-zoom";
@@ -32,7 +33,7 @@ const preparing: PlayerState = {
   measures: [],
   measure: 0,
   speed: 1,
-  notationScale: 0.6,
+  notationScale: defaultNotationScale,
   focus: null,
   loop: null,
 };
@@ -85,7 +86,7 @@ export function MusicXmlPractice({
   const focus = usePracticeFocus(embedded);
   const t = useMessages("practice");
   const { preferences, owner, dark } = useAppearance();
-  const lyricSize = preferences.lyricSize ?? 16;
+  const lyricSize = preferences.lyricSize ?? lyricSizeRange.standard;
   const solfegeSize = preferences.solfegeSize ?? 1;
   const [lyricSizeSaveFailed, setLyricSizeSaveFailed] = useState(false);
   const [solfegeSaveFailed, setSolfegeSaveFailed] = useState(false);
@@ -145,7 +146,10 @@ export function MusicXmlPractice({
   const partName = (part: PlayerState["parts"][number]) => part.unnamed === undefined ? part.name : t("unnamedPart", { index: part.unnamed });
   const namesFor = (flag: "solo" | "muted") => new Intl.ListFormat(locale, { style: "narrow" })
     .format(state.parts.filter(part => part[flag]).map(partName));
-  const notationZoom = { scale: state.notationScale, ready, onChange: (value: number) => { visual.reset(); session?.notationScale(value); } };
+  const notationZoom = {
+    scale: state.notationScale / defaultNotationScale, defaultScale: 1, minPercent: 40, maxPercent: 150, ready,
+    onChange: (ratio: number) => { visual.reset(); session?.notationScale(ratio * defaultNotationScale); },
+  };
   return (
     <>
       <section
@@ -389,9 +393,13 @@ export function MusicXmlPractice({
           <PracticeSetting title={t("metronome")} help={t("metronomeHelp")} selected={Boolean(state.metronome)} disabled={!ready} onChange={metronome => session?.rhythm({ metronome })} />
           <PracticeSetting title={t("countInAfterSeek")} help={t("countInHelp")} selected={Boolean(state.countIn)} disabled={!ready} onChange={countIn => session?.rhythm({ countIn })} />
 
-          <PracticeSizeControl key={owner} label={t("lyricSize")} minValue={12} maxValue={18} step={.5} value={lyricSize} disabled={!ready || view === 'pdf'} onChange={size => {
-            session?.lyricSize?.(size);
-            setLyricSizeSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), lyricSize: size }));
+          <PracticeSizeControl key={owner} label={t("lyricSize")}
+            minValue={lyricSizeRange.min / lyricSizeRange.standard} maxValue={lyricSizeRange.max / lyricSizeRange.standard}
+            step={lyricSizeRange.step / lyricSizeRange.standard} value={lyricSize / lyricSizeRange.standard}
+            formatOptions={{ style: 'percent' }} disabled={!ready || view === 'pdf'} onChange={ratio => {
+              const size = Math.round(ratio * lyricSizeRange.standard * 2) / 2;
+              session?.lyricSize?.(size);
+              setLyricSizeSaveFailed(!saveAppearance(owner, { ...readAppearance(owner), lyricSize: size }));
           }} />
           {lyricSizeSaveFailed && <p className="practice-hint" role="status">{systemMessages("appearance.unsaved")}</p>}
           {offlineStatus && <p className="practice-hint" role="status">{offlineStatus === 'ready' ? t("offlineReady") : offlineStatus === 'preparing' ? t("offlinePreparing") : <>{t("offlineIncomplete")}<Button className="practice-inline-action" onPress={retryOffline}>{t("retryOffline")}</Button></>}</p>}

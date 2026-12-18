@@ -5,6 +5,7 @@ import { CollectionPlaybackError, createDocumentPlaybackApi as createPlaybackApi
 import { createPlayerSolfegeOverlay, focusedSolfegeBeats, type SolfegeFormat } from './solfege-degree.ts';
 export type { SolfegeFormat } from './solfege-degree.ts';
 import { clearHybridNotation, notationSurface, renderHybridNotation } from './hybrid-notation.ts';
+import { defaultNotationScale, lyricFontSize, lyricSizeRange } from './notation-size.ts';
 import * as alphaTab from '@coderline/alphatab';
 import { applyMusicXmlTimbres, isMusicXmlInstrument } from './timbre-profile.ts';
 import { musicXmlPartTimbres } from './musicxml-direction-timing.ts';
@@ -86,7 +87,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (stage !== 'play-request' && stage !== 'playing') loadingStages.add(stage);
     try { options.onLoadingStage?.(stage); } catch { /* A timing sink cannot affect practice playback. */ }
   };
-  let state: PlayerState = { status: 'preparing', message: '正在处理乐谱…', messageCode: 'preparingScore', playing: false, parts: [], measures: [], measure: 0, speed: 1, notationScale: .6, solfegePart: null, focus: null, otherVolume: .25, following: true, loop: null };
+  let state: PlayerState = { status: 'preparing', message: '正在处理乐谱…', messageCode: 'preparingScore', playing: false, parts: [], measures: [], measure: 0, speed: 1, notationScale: defaultNotationScale, solfegePart: null, focus: null, otherVolume: .25, following: true, loop: null };
   let inactiveLoop: PlayerState['loop'] = null;
   const listeners = new Set<() => void>();
   const update = (next: Partial<PlayerState>) => {
@@ -102,11 +103,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     core: { fontDirectory: '/font/', engine: 'svg', includeNoteBounds: true },
     importer: { mergePartGroupsInMusicXml: false },
     // Give enlarged lyrics room between beats, including ragged final systems.
-    display: { scale: .6, stretchForce: 1.5, resources: {
+    display: { scale: defaultNotationScale, stretchForce: 1.5, resources: {
       secondaryGlyphColor: '#000000', barNumberColor: '#78867b',
       // Native lyric measurement and lane height must use the same larger font
       // as painting; keep other notation fonts at their existing sizes.
-      elementFonts: new Map([['EffectLyrics', 'italic 16px Georgia, serif']]),
+      elementFonts: new Map([['EffectLyrics', `italic ${lyricFontSize(lyricSizeRange.standard)}px Georgia, serif`]]),
     } },
     player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer, soundFont: '/soundfont/sonivox.sf2', enableCursor: true,
       enableAnimatedBeatCursor: true, enableElementHighlighting: true, enableUserInteraction: false,
@@ -332,7 +333,10 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       const bounds = api.boundsLookup?.findMasterBarByIndex(anchor.bar)?.staffSystemBounds?.realBounds;
       if (bounds) viewport.scrollTop += element.getBoundingClientRect().top + bounds.y - viewport.getBoundingClientRect().top - anchor.offset;
       anchor = null;
-    } else if (state.following && state.status === 'ready' && (state.measure > 0 || state.playing)) scrollToMeasure(state.measure);
+    } else if (state.following && state.status === 'ready') {
+      if (state.measure > 0 || state.playing) scrollToMeasure(state.measure);
+      else ensureSystemVisible();
+    }
   });
 
   const setFollow = (enabled: boolean) => {
@@ -357,7 +361,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
   viewport?.addEventListener('pointerup', pointerUp);
   viewport?.addEventListener('pointercancel', pointerUp);
   viewport?.addEventListener('scroll', scroll, { passive: true });
-  const clearanceChanged = () => {
+  const ensureSystemVisible = () => {
     cancelFollowScroll();
     if (!state.following || state.status !== 'ready' || preview || layingOut) return;
     const master = api.tickCache?.masterBars[state.measure]?.masterBar;
@@ -366,7 +370,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     if (position && !position.readable) followScroll.move(position.target);
   };
   const visibilityChanged = () => { cancelFollowScroll(); followedSystem = null; };
-  viewport?.addEventListener('samepage:notation-clearance', clearanceChanged);
+  viewport?.addEventListener('samepage:notation-clearance', ensureSystemVisible);
   viewport?.ownerDocument?.addEventListener('visibilitychange', visibilityChanged);
   let worker: Worker | null = null;
   const fail = (message: string, messageCode: PlayerMessageCode) => {
@@ -435,6 +439,9 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     clearTimeout(deadline); applyMix(state.parts);
     measureIndex = index;
     update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures: index.measures, tempo: api.tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
+    // Playback and layout can finish in either order. Keep the title in view
+    // when the first system already fits, even after a reflow.
+    ensureSystemVisible();
   };
   element.addEventListener('alphaTab.midiFileLoaded', ready);
   api.playerReady.on(ready);
@@ -719,7 +726,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     focusOther(volume) { if (!disposed && state.status === 'ready' && Number.isFinite(volume)) applyMix(state.parts, state.focus, clamp(volume)); },
     notationScale(value) {
       if (disposed || state.status !== 'ready' || !Number.isFinite(value)) return;
-      const notationScale = Math.max(.3, Math.min(1.2, Math.round(value * 10) / 10));
+      const notationScale = Math.max(.3, Math.min(1.2, Math.round(value * 100) / 100));
       if (notationScale === state.notationScale) return;
       captureAnchor();
       api.settings.display.scale = notationScale;
@@ -728,11 +735,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       api.render();
     },
     lyricSize(value) {
-      if (disposed || state.status !== 'ready' || !Number.isFinite(value) || value < 12 || value > 18) return;
+      if (disposed || state.status !== 'ready' || !Number.isFinite(value) || value < lyricSizeRange.min || value > lyricSizeRange.max) return;
       const fonts = api.settings.display.resources.elementFonts;
       const key = alphaTab.NotationElement.EffectLyrics;
       const font = fonts.get(key)!;
-      const size = Math.round(value * 2) / 2;
+      const size = lyricFontSize(Math.round(value * 2) / 2);
       if (font.size === size) return;
       captureAnchor();
       fonts.set(key, font.withSize(size));
@@ -802,7 +809,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     },
     dispose() {
       if (disposed) return; cancelFollowScroll(); stopCountIn(); disposed = true; clearTimeout(deadline); worker?.terminate(); notationObserver?.disconnect(); solfegeObserver?.disconnect(); element.removeEventListener('alphaTab.midiFileLoaded', ready); listeners.clear(); degreeOverlay?.element.remove(); clearPreviewMarkers();
-      viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', clearanceChanged); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
+      viewport?.ownerDocument?.removeEventListener('visibilitychange', visibilityChanged); viewport?.removeEventListener('samepage:notation-clearance', ensureSystemVisible); viewport?.removeEventListener('wheel', intent); viewport?.removeEventListener('touchmove', intent); viewport?.removeEventListener('pointerdown', pointerDown); viewport?.removeEventListener('pointermove', pointerMove);
       viewport?.removeEventListener('keydown', keyDown);
       viewport?.removeEventListener('pointerup', pointerUp); viewport?.removeEventListener('pointercancel', pointerUp); viewport?.removeEventListener('scroll', scroll); api.destroy(); audioSession.release();
     },

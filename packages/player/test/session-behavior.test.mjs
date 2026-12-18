@@ -1,3 +1,4 @@
+import { defaultNotationScale, lyricFontSize, lyricSizeRange } from '../dist/notation-size.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -14,7 +15,7 @@ import { ScoreFollowSession, ScoreFollowScroll, playbackMillisecondsUntil, isPoi
 import { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation } from '../dist/musicxml-direction-timing.js';
 // Exercise the shipped session against deterministic engine/Worker adapters.
 const compiled = (await readFile(new URL('../dist/session.js', import.meta.url),'utf8')).replace(/^(?:import|export \{).*$/mg,'').replace('export function createPlayerSession','function createPlayerSession').replace(/new URL\([^\n]+import.meta.url\)/,'"prepare.worker.js"');
-const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadMusicXmlPlaybackScore','alphaTab','applyMusicXmlTimbres','isMusicXmlInstrument','musicXmlPartTimbres','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','createPlaybackMeasureIndex','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackAudioSession',compiled+'\nreturn createPlayerSession;');
+const factory = new Function('isPartTimbre','createPlaybackApi','assignPlaybackChannels','loadMusicXmlPlaybackScore','alphaTab','applyMusicXmlTimbres','isMusicXmlInstrument','musicXmlPartTimbres','ScoreFollowSession','ScoreFollowScroll','playbackMillisecondsUntil','isPointerDrag','createPlaybackMeasureIndex','playbackMeasureVisits','CollectionPlaybackError','PlaybackChannelError','MusicXmlError','isCompatibleMusicXmlPreparation','playbackAudioSession','defaultNotationScale','lyricFontSize','lyricSizeRange',compiled+'\nreturn createPlayerSession;');
 
 function harness(options = {}) {
  let worker, workerCount = 0, parses = 0, ready, observer;
@@ -34,7 +35,7 @@ function harness(options = {}) {
   tempoMeasures: prepared.tempoMeasures ?? [],
   measureLabels: prepared.measureLabels,
  });
- const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},importScore,{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:{Hide:1}}},()=>{},isMusicXmlInstrument,()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,createPlaybackMeasureIndex,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,()=>playbackAudioSession(options.audioNavigator));
+ const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},importScore,{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:{Hide:1}}},()=>{},isMusicXmlInstrument,()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,createPlaybackMeasureIndex,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,()=>playbackAudioSession(options.audioNavigator),defaultNotationScale,lyricFontSize,lyricSizeRange);
 
 
  const element={getBoundingClientRect(){return {top:-(options.scrollElement?.scrollTop ?? 0)};},addEventListener(_,fn){ready=fn;},removeEventListener(){},querySelector(){return null;}};
@@ -514,6 +515,23 @@ for (const collection of [false, true]) test(`following positions once per syste
  }finally{h.dispose();}
 });
 
+for (const layoutFirst of [false,true]) test(`paused first system is visible before playback (layoutFirst=${layoutFirst})`,()=>{
+ const viewport={scrollTop:0,clientHeight:390,getBoundingClientRect:()=>({top:0,bottom:390}),addEventListener(){},removeEventListener(){}};
+ const h=harness({scrollElement:viewport,playbackReady:false});
+ try {
+  const row={realBounds:{x:0,y:154,w:370,h:309}};
+  h.api.boundsLookup.findMasterBar=()=>({staffSystemBounds:row});
+  h.api.renderStarted.emit();
+  if(layoutFirst) h.api.postRenderFinished.emit();
+  h.api.isReadyForPlayback=true;h.api.playerReady.emit();
+  if(!layoutFirst) h.api.postRenderFinished.emit();
+  assert.equal(viewport.scrollTop,138);
+  viewport.scrollTop=0;row.realBounds.h=200;
+  h.api.renderStarted.emit();h.api.postRenderFinished.emit();
+  assert.equal(viewport.scrollTop,0,'retain the title when the first system fits');
+ }finally{h.dispose();}
+});
+
 test('first position retries missing system bounds without waiting for another measure',async()=>{
  const viewport={scrollTop:0,clientHeight:600,getBoundingClientRect:()=>({top:0,bottom:600}),addEventListener(){},removeEventListener(){}};
  const h=harness({scrollElement:viewport,prepared:{bytes:new Uint8Array([1])}});
@@ -530,18 +548,32 @@ test('first position retries missing system bounds without waiting for another m
  } finally {h.dispose();}
 });
 
+test('MusicXML reflows at hundredth precision without changing the lyric preference',()=>{
+ const h=harness();
+ try {
+  assert.equal(h.session.getSnapshot().notationScale,.8);
+  h.session.lyricSize(18);
+  for(const scale of [.32,.88,1.2,.8]) {
+   h.session.notationScale(scale);
+   assert.equal(h.session.getSnapshot().notationScale,scale);
+   assert.equal(h.api.settings.display.scale,scale);
+   assert.equal(h.api.settings.display.resources.elementFonts.get(NotationElement.EffectLyrics).size,13.5);
+  }
+ }finally{h.dispose();}
+});
+
 test('lyric sizes relayout the native font without changing transport or mix',()=>{
  const h=harness();
  try {
   h.session.seek(0); h.session.loop(0,0); h.session.mix(0,{volume:.6,muted:true});
   const before=h.session.getSnapshot();
-  for(const size of [12,16.5,18,16]) {
+  for(const size of [12,16.5,18,24,16]) {
    h.session.lyricSize(size);
-   assert.equal(h.api.settings.display.resources.elementFonts.get(NotationElement.EffectLyrics).size,size);
+   assert.equal(h.api.settings.display.resources.elementFonts.get(NotationElement.EffectLyrics).size,size * .75);
    assert.deepEqual(h.session.getSnapshot(),before);
   }
   h.session.lyricSize(99);
-  assert.equal(h.api.settings.display.resources.elementFonts.get(NotationElement.EffectLyrics).size,16);
+  assert.equal(h.api.settings.display.resources.elementFonts.get(NotationElement.EffectLyrics).size,12);
  }finally{h.dispose();}
 });
 

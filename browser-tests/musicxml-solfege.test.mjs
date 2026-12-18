@@ -103,7 +103,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
   await expect(size).toHaveAttribute('aria-valuetext', '50%');
   await expect(numbers).toHaveCount(0);
   await expect(sheet.locator('.hybrid-native-head')).toHaveCount(0);
-  await expect(sheet.locator('.solfege-degree-label').first()).toHaveCSS('font-size', '4.05px');
+  await expect(sheet.locator('.solfege-degree-label').first()).toHaveCSS('font-size', '5.4px');
   await mode.selectOption('hybrid');
   await closeSettings();
   await closePractice(page);
