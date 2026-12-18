@@ -56,6 +56,35 @@ beforeEach(async () => {
 afterEach(() => network.resetHandlers());
 
 describe("PDF file library and delivery", () => {
+  it("releases failed PDF reservations so both uploads can retry with the same receipt", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const scores = `/api/choirs/${choirId}/scores`;
+    const pdf = createMinimalPdf(400, 600);
+    async function failThenRetry(path: string, existingBytes: number) {
+      const id = crypto.randomUUID();
+      const send = () => callWorker(path, uploadRequest(pdf, adminCookie, "重试.pdf", 1, id));
+      const put = vi.spyOn(env.SCORES_BUCKET, "put").mockRejectedValueOnce(new Error("transfer interrupted"));
+      try {
+        expect((await send()).status).toBe(500);
+      } finally {
+        put.mockRestore();
+      }
+      expect((await callWorker(`${path}/uploads/${id}`, { headers: { cookie: adminCookie } })).status).toBe(404);
+      expect(await env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?").bind(choirId)
+        .first("storage_used_bytes")).toBe(existingBytes);
+      const retry = await send();
+      expect(retry.status).toBe(201);
+      return retry;
+    }
+    const created = await failThenRetry(scores, 0);
+    const { score } = await created.json() as { score: { id: string; currentVersion: { id: string } } };
+    const versions = `${scores}/${score.id}/versions`;
+    const staged = await failThenRetry(versions, pdf.byteLength);
+    expect(await staged.json()).toMatchObject({ version: { versionNumber: 3 } });
+    expect(await (await callWorker(versions, { headers: { cookie: adminCookie } })).json())
+      .toMatchObject({ currentVersionId: score.currentVersion.id, revision: 1 });
+  });
+
   it("recovers a lost PDF receipt, deduplicates attempts, and preserves replacement revision checks", { timeout: 15_000 }, async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const headers = { cookie: adminCookie };

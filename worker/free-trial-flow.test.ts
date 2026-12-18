@@ -7,7 +7,7 @@ import worker from "./index";
 import { registerWithPassword } from "./test/auth";
 import { provisionChoir } from "./choirs/provision";
 import { cleanupScoreStorage } from "./scores/cleanup";
-import { createScoreVersion, stageScoreVersion } from "./scores/storage";
+import { storeScoreVersion } from "./scores/storage";
 const network = setupNetwork();
 let otp = "";
 beforeAll(() => network.enable());
@@ -46,9 +46,9 @@ async function upload(drive: string, index: number, bytes = 100) {
   const data = new Uint8Array(bytes).buffer;
   const digest = await crypto.subtle.digest("SHA-256", data);
   const sha256 = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
-  const { score } = await createScoreVersion({
-    env, choirId: drive, membershipId: await owner(drive),
-    fileName: `${index}.pdf`, fileNameKey: `${index}.pdf`,
+  const { score } = await storeScoreVersion({
+    kind: "create", env, choirId: drive, membershipId: await owner(drive),
+    fileName: `${index}.pdf`,
     pdf: { data, sizeBytes: bytes, pageCount: 1, sha256 },
   });
   return score;
@@ -204,8 +204,8 @@ it("only admits one concurrent join into the fifth and last new free drive membe
 });
 it("keeps purged historical PDF inaccessible to reads and publication while preserving current notes", async () => {
   const a=await identity();const drive=await trial(a.cookie);const score=await upload(drive,1);
-  const { version } = await stageScoreVersion({
-    env, choirId: drive, scoreId: score.id, membershipId: await owner(drive),
+  const { version } = await storeScoreVersion({
+    kind: "candidate", env, choirId: drive, scoreId: score.id, membershipId: await owner(drive),
     currentVersionId: score.currentVersion.id, expectedRevision: 1,
     pdf: { data: new Uint8Array(100).buffer, sizeBytes: 100, pageCount: 1, sha256: score.currentVersion.sha256 },
   });
