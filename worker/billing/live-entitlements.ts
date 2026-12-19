@@ -1,3 +1,5 @@
+import type { drivePaidPlanIds } from "../../src/shared/drive-paid-plans";
+
 const subscriptionPaid = `s.phase = 'subscribed' AND s.provider_state IN ('active', 'past_due') AND EXISTS (
   SELECT 1 FROM paddle_live_payments p WHERE p.account_id = s.id AND p.refunded = 0 AND p.starts_at <= ? AND p.ends_at > ?
  )`;
@@ -48,7 +50,15 @@ export function readOneTimeTerms(db: D1Database, driveId: string, now = Date.now
       ON p.plan_key = c.plan_key AND p.starts_at <= c.ends_at AND p.ends_at > c.ends_at
   ), active AS (SELECT plan_key, ends_at FROM coverage ORDER BY ends_at DESC LIMIT 1)
   SELECT (SELECT plan_key FROM active) AS plan, (SELECT ends_at FROM active) AS expiry,
+    (SELECT plan_key FROM paddle_live_subscriptions
+      WHERE drive_id = ?1 AND purchase_mode = 'one_time' AND entitled = 1) AS granted_plan,
     (SELECT MAX(ends_at) FROM terms) AS horizon,
     (SELECT MIN(starts_at) FROM terms WHERE plan_key = 'plus' AND starts_at > ?2) AS next_plus`)
-    .bind(driveId, now).first<{ plan: "go" | "plus" | null; expiry: number | null; horizon: number | null; next_plus: number | null }>();
+    .bind(driveId, now).first<{
+      plan: "go" | "plus" | null;
+      granted_plan: typeof drivePaidPlanIds[number] | null;
+      expiry: number | null;
+      horizon: number | null;
+      next_plus: number | null;
+    }>();
 }

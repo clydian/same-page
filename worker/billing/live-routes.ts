@@ -103,10 +103,8 @@ export async function readDriveBilling(db: D1Database, settings: LiveSettings, d
   const supportsCatalog = billingVersion === catalogBillingVersion;
   const supportsPlus = supportsCatalog || billingVersion === plusBillingVersion;
   const now = Date.now();
-  const [account, terms, granted] = await Promise.all([driveAccount(db, driveId), readOneTimeTerms(db, driveId, now),
-    db.prepare(`SELECT plan_key FROM paddle_live_subscriptions WHERE drive_id = ? AND purchase_mode = 'one_time' AND entitled = 1`)
-      .bind(driveId).first<Plan>("plan_key")]);
-  if (account?.entitled || (terms?.plan ?? null) !== granted) await db.batch(reconcileLiveEntitlements(db, { driveId }, now));
+  const [account, terms] = await Promise.all([driveAccount(db, driveId), readOneTimeTerms(db, driveId, now)]);
+  if (account?.entitled || terms?.plan !== terms?.granted_plan) await db.batch(reconcileLiveEntitlements(db, { driveId }, now));
   const scheduledPlusAt = terms?.plan !== "plus" ? terms?.next_plus ?? undefined : undefined;
   const plusStart = terms?.plan !== "plus" ? terms?.horizon ?? undefined : undefined;
   const oneTimeAccess = {
