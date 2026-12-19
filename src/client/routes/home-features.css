@@ -1,98 +1,6 @@
-.marketing-page,
 .product-intro-page {
   --home-wash: color-mix(in srgb, var(--brand-soft) 65%, var(--canvas));
 }
-
-.marketing-page {
-  --home-width: 72rem;
-  --home-gutter: clamp(1rem, 4vw, 2.75rem);
-}
-
-.marketing-page .app-header,
-.marketing-content {
-  width: min(var(--home-width), calc(100% - 2 * var(--home-gutter)));
-  margin-inline: auto;
-}
-
-.marketing-hero {
-  display: grid;
-  grid-template-columns: minmax(0, .86fr) minmax(0, 1.14fr);
-  align-items: center;
-  gap: clamp(1.65rem, 4vw, 3.5rem);
-  padding-block: clamp(2rem, 4.25vw, 3.6rem);
-}
-
-.marketing-hero h1 {
-  max-inline-size: 14ch;
-  color: var(--brand);
-  font-size: clamp(2.6rem, 5vw, 4.45rem);
-  font-weight: 750;
-  line-height: 1.12;
-  letter-spacing: -.05em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.marketing-hero h1:is(:lang(zh), :lang(ja), :lang(ko)) {
-  max-inline-size: 9em;
-  letter-spacing: -.04em;
-  line-height: 1.17;
-}
-
-.hero-description {
-  max-inline-size: 34rem;
-  margin-block-start: 1.25rem;
-  color: var(--muted);
-  font-size: clamp(1.04rem, 1.65vw, 1.2rem);
-  line-height: 1.75;
-  text-wrap: pretty;
-}
-
-.hero-description p { margin: 0; }
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .65rem .9rem;
-  margin-block-start: 1.65rem;
-}
-
-.hero-preview { display: grid; }
-.hero-preview [data-pending] { cursor: wait; }
-.hero-actions .primary-button { min-height: 3rem; padding-inline: 1.15rem; }
-
-.marketing-hero__art .home-demo {
-  border-radius: clamp(.9rem, 2vw, 1.35rem);
-  background: var(--home-wash);
-}
-
-.marketing-hero__art .home-demo__control {
-  inset-inline-end: .85rem;
-  inset-block-end: .85rem;
-}
-
-.home-feature-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .15rem clamp(.7rem, 2.7vw, 2rem);
-  padding-block: .35rem;
-  border-block: 1px solid var(--line);
-}
-
-.home-feature-nav a {
-  display: inline-flex;
-  align-items: center;
-  gap: .55rem;
-  min-height: 44px;
-  padding-block: .25rem;
-  color: var(--brand);
-  font-weight: 700;
-  text-decoration: none;
-  text-underline-offset: .25em;
-}
-
-.home-feature-nav a:hover { text-decoration: underline; }
 
 .home-feature-section {
   padding-block: clamp(2.7rem, 5vw, 4.25rem);
@@ -173,31 +81,6 @@
   font-size: clamp(1.12rem, 1.65vw, 1.33rem);
 }
 
-.home-install {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem 2rem;
-  padding: clamp(1.2rem, 3vw, 2rem) clamp(1.15rem, 4vw, 2.6rem);
-  margin-block-end: clamp(2rem, 4vw, 3.5rem);
-  border: 1px solid var(--line);
-  border-radius: clamp(.8rem, 1.8vw, 1.25rem);
-  background: var(--home-wash);
-}
-
-.home-install h2 {
-  margin: 0;
-  color: var(--brand);
-  font-size: clamp(1.45rem, 2.6vw, 2.15rem);
-  line-height: 1.2;
-}
-
-.home-install .install-button {
-  justify-content: center;
-  min-block-size: 44px;
-}
-
 .home-player {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
@@ -247,8 +130,7 @@
 
 .home-demo__control:hover { background: var(--brand-soft); }
 
-.home-demo__control:focus-visible,
-.home-feature-nav a:focus-visible {
+.home-demo__control:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
@@ -288,14 +170,11 @@
 }
 
 @media (max-width: 47.5rem) {
-  .marketing-hero,
   .home-player,
   .home-notes-grid .home-feature-item:first-child {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .marketing-hero h1 { max-inline-size: 18ch; }
-  .marketing-hero h1:is(:lang(zh), :lang(ja), :lang(ko)) { max-inline-size: 14em; }
 
   .home-player { grid-template-areas: "heading" "illustration"; }
   .home-player,
@@ -304,8 +183,5 @@
 }
 
 @media (max-width: 37.5rem) {
-  .hero-actions .hero-cta { flex: 0 0 100%; }
-  .hero-actions > :not(.hero-cta) { flex: 1 1 auto; justify-content: center; text-align: center; }
   .home-feature-grid { grid-template-columns: minmax(0, 1fr); }
-  .home-install .install-button { inline-size: 100%; }
 }

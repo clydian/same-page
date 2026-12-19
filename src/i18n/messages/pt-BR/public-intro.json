@@ -2,7 +2,56 @@
   "home": {
     "features": "Recursos do produto",
     "summary": "Um espaço de partituras para corais. Leiam e anotem juntos, ouçam sua voz em MusicXML e pratiquem solfejo e ritmo.",
-    "title": "Ensaie com todos na mesma partitura"
+    "title": "Uma partitura para ensaiar juntos",
+    "notes": "Anotem juntos",
+    "player": "Ouça bem a sua voz",
+    "practice": "Aperfeiçoe o trecho",
+    "closing": "Vamos ensaiar?",
+    "tabs": {
+      "shared": "Camadas",
+      "personal": "Notas privadas",
+      "replace": "Substituir PDF",
+      "offline": "Offline",
+      "devices": "Dispositivos",
+      "player": "Volume",
+      "loop": "Repetição",
+      "singing": "Leitura cantada",
+      "rhythm": "Ritmo",
+      "degrees": "Dó móvel"
+    },
+    "loop": "Escolha um trecho difícil e cante junto a cada repetição.",
+    "degrees": "Ative o dó móvel na partitura MusicXML reorganizada. Os graus da escala aparecem automaticamente abaixo das notas.",
+    "volume": "Ajuste o volume de cada voz. Silencie a sua e ouça as outras para encontrar seu lugar na harmonia.",
+    "examples": {
+      "shared": {
+        "title": "Vozes diferentes, compartilhe notas em camadas",
+        "description": "Os requisitos de ensaio são compartilhados hierarquicamente por voz. Pessoas autorizadas podem deixar notas e todos podem visualizá-las na mesma partitura."
+      },
+      "personal": {
+        "title": "Visualize notas compartilhadas sob demanda e mantenha anotações pessoais sozinho",
+        "description": "Selecione as notas da parte que deseja visualizar e você também pode anotar seus próprios lembretes em nível pessoal. Por padrão, somente você pode vê-los."
+      },
+      "replace": {
+        "title": "Substitua partituras e faça anotações",
+        "description": "Após a substituição do PDF, as notas existentes serão mantidas e ainda serão exibidas de acordo com o número e posição da página original; após as alterações de layout, verifique a posição das notas."
+      },
+      "offline": {
+        "title": "Disponível offline, sincronizado online",
+        "description": "Salve com antecedência para uso offline. Você pode continuar a ler partituras musicais e fazer anotações mesmo se a Internet estiver desconectada. Após a restauração da Internet, as notas continuarão a ser sincronizadas."
+      },
+      "devices": {
+        "title": "Uma partitura, disponível em vários dispositivos",
+        "description": "Instale o Same Page no Android, iPhone, iPad, Windows ou Mac para abrir as mesmas partituras e anotações em qualquer dispositivo."
+      },
+      "singing": {
+        "title": "Leitura cantada",
+        "description": "Depois de cantar, confira a afinação, sua pontuação e o ranking do exercício."
+      },
+      "rhythm": {
+        "title": "Ritmo",
+        "description": "Veja quais toques foram adiantados ou atrasados e confira sua pontuação e o ranking do exercício."
+      }
+    }
   },
   "showcase": {
     "notes": {

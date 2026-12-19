@@ -10,7 +10,7 @@ import { loginHref } from "../auth/login-return";
 import { useLogout } from "../auth/logout-context";
 import { ConnectionSettings } from "../connection/connection-control";
 import { useNetworkStatus } from "../platform/use-network-status";
-import { SettingsLanguageMenu } from "./settings-language-menu";
+import { LanguageSelect } from "./language-select";
 
 type Identity = Pick<ApplicationIdentity, "localUserId" | "authenticatedUserId" | "authenticatedSessionId" | "restoring" | "onlineState">;
 type Drive = { choirId: string; canManageIdentity: boolean };
@@ -40,7 +40,7 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
       <div className="workspace-settings-list">
         {identity.localUserId ? <SettingLink to="/user" icon={UserRound}>{t("account")}</SettingLink>
           : signedOut && <SettingLink to={choirId ? loginHref(`/choirs/${choirId}`) : "/login"} icon={LogIn}>{t("signIn")}</SettingLink>}
-        <SettingsLanguageMenu />
+        <LanguageSelect settings />
         {identity.localUserId && <SettingLink to={experience ? "/appearance?experience=1" : "/appearance"} icon={Palette}>{t("appearance")}</SettingLink>}
         <ConnectionSettings />
         <SettingLink to="/help" icon={BookOpen}>{t("help")}</SettingLink>

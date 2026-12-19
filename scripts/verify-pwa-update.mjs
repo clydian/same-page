@@ -319,15 +319,17 @@ async function verifyAnimationCaching(browser, origin) {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    const illustrations = page.locator("#feature-notes [data-note-feature]:not([data-note-feature='devices']) .home-demo--illustration");
+    const illustrations = page.locator("#feature-notes [data-note-feature] .home-demo--illustration");
     const shared = page.locator("#feature-notes [data-note-feature='shared'] .home-demo--illustration");
     const personal = page.locator("#feature-notes [data-note-feature='personal'] .home-demo--illustration");
     const playControl = { name: /^播放演示：/ };
     const playShared = shared.getByRole("button", playControl);
     const playPersonal = personal.getByRole("button", playControl);
     await playShared.waitFor();
-    assert.equal(await illustrations.count(), 4);
-    assert.equal(await illustrations.getByRole("button", playControl).count(), 4);
+    assert.equal(await illustrations.count(), 5);
+    const activeNote = page.locator("#feature-notes [data-note-feature]:not([inert])");
+    await expect(activeNote).toHaveAttribute("data-note-feature", "shared");
+    await expect(illustrations.getByRole("button", playControl)).toHaveCount(1);
     await shared.scrollIntoViewIfNeeded();
     await waitForImage(shared, false);
     assert.equal(animationRequests.length, requestStart, "install and reduced motion must not fetch animations");
@@ -355,11 +357,13 @@ async function verifyAnimationCaching(browser, origin) {
     await expect(shared).not.toBeInViewport();
     assert.equal(animationRequests.length, requestStart, "returning with reduced motion must not fetch animations");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    // Keep the next illustration below the viewport while the first plays.
-    await shared.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
+    // Motion changes remount the illustration. Scroll its stable slide into view.
+    await activeNote.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(shared).toBeInViewport({ ratio: 0.5 });
     await waitForImage(shared, true);
     await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 1);
     assert.equal(animationRequests.length, requestStart + 1, "only the visible animation should download");
+    assert.match(animationRequests[requestStart], /shared-layers-animation-/);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await waitForImage(shared, false);
 
@@ -373,7 +377,7 @@ async function verifyAnimationCaching(browser, origin) {
     assert.equal(animationRequests.length, requestStart + 1, "offline replay must use the runtime cache");
     await waitForImage(shared, false);
 
-    for (const [route, heading] of [["/", "同一份谱，一起排练"], ["/mine/product", "产品介绍"]]) {
+    for (const [route, heading] of [["/", "一份谱，一起练"], ["/mine/product", "产品介绍"]]) {
       const offline = await context.newPage();
       const navigation = await offline.goto(origin + route, { waitUntil: "domcontentloaded" });
       assert.ok(navigation.fromServiceWorker());
@@ -384,6 +388,10 @@ async function verifyAnimationCaching(browser, origin) {
       await offline.close();
     }
 
+    await page.getByRole("button", { name: "个人笔记", exact: true }).click();
+    await expect(activeNote).toHaveAttribute("data-note-feature", "personal");
+    await expect(playShared).toHaveCount(0);
+    await expect(playPersonal).toHaveCount(1);
     await personal.scrollIntoViewIfNeeded();
     const offlineFailure = page.waitForEvent("requestfailed", {
       predicate: request => request.url().includes("personal-layer-animation-"),

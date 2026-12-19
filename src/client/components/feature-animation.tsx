@@ -5,10 +5,12 @@ import { useMessages } from "../../i18n";
 // The existing illustrations play for 4.8 seconds, then return to their cover.
 const DURATION_MS = 4_800;
 
-export function FeatureAnimation({ illustration, animation, label, alt = "", eager = false, autoplay = true }: {
+export function FeatureAnimation({ illustration, animation, label, inlineControl = false, onStart, alt = "", eager = false, autoplay = true }: {
   illustration: string;
   animation: string;
   label: string;
+  inlineControl?: boolean;
+  onStart?: () => void;
   alt?: string;
   eager?: boolean;
   autoplay?: boolean;
@@ -80,6 +82,7 @@ export function FeatureAnimation({ illustration, animation, label, alt = "", eag
         decoding="async"
         onLoad={() => {
           if (!requested || !source) return;
+          onStart?.();
           clearTimeout(timer.current);
           timer.current = setTimeout(() => {
             tried.current = true;
@@ -100,7 +103,7 @@ export function FeatureAnimation({ illustration, animation, label, alt = "", eag
           setPlayback(current => current ? null : {});
         }}
       >
-        {requested ? <Square size={16} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
+        {!inlineControl && (requested ? <Square size={16} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />)}
       </button>
     </div>
   );

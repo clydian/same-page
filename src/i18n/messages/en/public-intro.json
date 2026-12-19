@@ -1,8 +1,57 @@
 {
   "home": {
     "features": "Features",
-    "summary": "A score drive for choirs. Read and annotate together, hear your part in MusicXML, and practise sight-singing and rhythm.",
-    "title": "Harmony begins on the Same Page"
+    "summary": "A shared score for your choir. Mark it in rehearsal and hear your part at home.",
+    "title": "One score. One rehearsal.",
+    "notes": "Mark the score together",
+    "player": "Hear your part clearly",
+    "practice": "Fine-tune the passage",
+    "closing": "Ready for rehearsal?",
+    "tabs": {
+      "shared": "Shared layers",
+      "personal": "Private notes",
+      "replace": "Replace PDF",
+      "offline": "Offline sync",
+      "devices": "Devices",
+      "player": "Voice balance",
+      "loop": "Loop",
+      "singing": "Sight singing",
+      "rhythm": "Rhythm",
+      "degrees": "Movable do"
+    },
+    "loop": "Select a tricky phrase and sing along as it repeats.",
+    "degrees": "Turn on movable do in the reflowed MusicXML score. Automatically label notes with numbers or syllables like Do, Re, Mi.",
+    "volume": "Adjust each part independently. Try muting your part and listen to the other voices to find your place in the harmony.",
+    "examples": {
+      "shared": {
+        "title": "Share rehearsal notes by voice part",
+        "description": "Authorized members can leave notes in layers for each voice part, and everyone can see them on the same score."
+      },
+      "personal": {
+        "title": "Choose shared notes and keep your own",
+        "description": "Show the notes you need and save your own reminders in a personal layer, visible only to you by default."
+      },
+      "replace": {
+        "title": "Replace a score and keep its notes",
+        "description": "When you replace a PDF, notes stay on their original pages and positions. Check the notes if the layout changes."
+      },
+      "offline": {
+        "title": "Work offline and sync when you reconnect",
+        "description": "Save scores in advance to read and annotate them offline. Your notes sync when you reconnect."
+      },
+      "devices": {
+        "title": "One score across your devices",
+        "description": "Install Same Page on Android, iPhone, iPad, Windows, or Mac to open the same scores and notes on any device."
+      },
+      "singing": {
+        "title": "Sight singing",
+        "description": "Review pitch feedback and your score, and see the exercise leaderboard."
+      },
+      "rhythm": {
+        "title": "Rhythm",
+        "description": "See which taps were early or late, check your score, and view the exercise leaderboard."
+      }
+    }
   },
   "showcase": {
     "notes": {

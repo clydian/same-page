@@ -36,7 +36,7 @@ import {
 import { authClient } from "../auth/auth-client";
 import { AppHeader } from "../components/app-header";
 import { type AppLocale, useAppLocale, useMessages } from "../../i18n";
-import { LanguageSelect } from "../../i18n/language-select";
+import { LanguageSelect } from "../components/language-select";
 
 type AuthView =
   | "identify"
