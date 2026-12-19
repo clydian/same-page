@@ -522,6 +522,7 @@
     "voice": "Voix cible",
     "voiceDetail": "{name} · Portée {staff} · Voix {voice}",
     "part": "Partie {number}",
+    "rangeFineTune": "Réglage fin",
     "rangeAdvanced": "Avancé",
     "beatNumber": "Temps {beat}",
     "throughBeat": "Jusqu’au temps {beat} inclus",

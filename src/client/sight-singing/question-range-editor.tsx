@@ -7,6 +7,7 @@ import { QuestionRangeScore } from './question-range-score';
 import './question-range-editor.css';
 
 type Props = {
+  rhythm: boolean;
   document: MelodyScore | null;
   first: number;
   last: number;
@@ -17,7 +18,7 @@ type Props = {
 };
 type Drag = { pointerId: number; endpoint?: number; draft?: number[]; cancelled?: boolean };
 
-export function QuestionRangeEditor({ document, first, last, beats, disabled, formatMeasure, onRangeChange }: Props) {
+export function QuestionRangeEditor({ rhythm, document, first, last, beats, disabled, formatMeasure, onRangeChange }: Props) {
   const t = useMessages('practice');
   const id = useId();
   const [draft, setDraft] = useState<number[] | null>(null);
@@ -90,7 +91,7 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
 
   return <section className="challenge-range-editor" aria-labelledby={id}>
     <h2 id={id}>{t('sight.measureRange')}</h2>
-    {document && <p className="challenge-range-summary" role="status">{summary}</p>}
+    {document && <p className={rhythm ? 'challenge-range-summary' : 'challenge-range-summary visually-hidden'} role="status">{summary}</p>}
     {document && document.visits.length > 1 && <div
       onPointerDownCapture={event => {
         if (disabled || !event.isPrimary || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -123,7 +124,7 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
     </div>}
     <QuestionRangeScore document={document} first={range[0]} last={range[1]} active={range[endpoint]} beats={previewBeats} />
     {document && <details className="challenge-range-advanced">
-      <summary>{t('sight.rangeAdvanced')}</summary>
+      <summary>{t(rhythm ? 'sight.rangeAdvanced' : 'sight.rangeFineTune')}</summary>
       <div className="challenge-range-tune">
         <div className="challenge-range-endpoints" role="group" aria-label={t('adjustByMeasure')}>
           {[t('startA'), t('endB')].map((name, index) => <button key={name} type="button"

@@ -72,6 +72,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const capture = async filename => {
     if (process.env.SIGHT_RANGE_EVIDENCE) await page.screenshot({ path: join(process.env.SIGHT_RANGE_EVIDENCE, filename) });
   };
+  await expect(page.locator('.task-header-heading > p')).toHaveCount(0);
   await create();
   await expect(editor).toHaveCount(0);
   assert.equal(fileReads.length, 0);
@@ -152,6 +153,8 @@ test('choosing a sight-singing range follows the loaded score and saves only com
 
   await from.press('ArrowRight');
   await expect(active).toHaveAttribute('data-bar', String(moved + 1));
+  await expect(advanced.locator('summary')).toHaveText('微调');
+  await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
   await advanced.locator('summary').click();
   await expect(startEndpoint).toHaveAttribute('aria-pressed', 'true');
   await previousMeasure.click();
@@ -184,7 +187,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const question = await publish();
   assert.deepEqual([question.first, question.last, question.lastBeat], [moved + 1, moved + 1, 1]);
   await expect(page.getByRole('button', { name: '开始唱', exact: true })).toBeVisible();
-  await expect(page.locator('.task-header-heading > p')).toHaveText(`${measureLabel} · 我发布`);
+  await expect(page.locator('.task-header-heading > p')).toHaveText('我发布');
   const result = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
@@ -197,6 +200,8 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   assert.equal(resultResponse.status(), 200);
   assert.equal(resultResponse.request().postDataJSON().score, 100);
   assert.deepEqual(await page.evaluate(() => window.durationFrames), [69600]);
+  await expect(page.locator('.challenge-card-open .singing-tag')).toHaveText(['S', 'A']);
+  await expect(page.locator('.challenge-card-open')).toHaveAccessibleName(/Soprano.*Alto/);
   await page.locator('.challenge-card-open').filter({ hasText: question.title }).click();
   await page.getByRole('button', { name: '编辑题目', exact: true }).click();
   await expect(summary).toContainText('含第 1 拍');

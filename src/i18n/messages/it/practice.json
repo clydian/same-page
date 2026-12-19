@@ -522,6 +522,7 @@
     "voice": "Voce di riferimento",
     "voiceDetail": "{name} · Rigo {staff} · Voce {voice}",
     "part": "Parte {number}",
+    "rangeFineTune": "Regolazione fine",
     "rangeAdvanced": "Avanzate",
     "beatNumber": "Movimento {beat}",
     "throughBeat": "Fino al movimento {beat} incluso",

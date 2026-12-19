@@ -522,6 +522,7 @@
     "voice": "대상 성부",
     "voiceDetail": "{name} · 보표 {staff} · 성부 {voice}",
     "part": "파트 {number}",
+    "rangeFineTune": "미세 조정",
     "rangeAdvanced": "고급",
     "beatNumber": "{beat}번째 박",
     "throughBeat": "{beat}번째 박까지 포함",

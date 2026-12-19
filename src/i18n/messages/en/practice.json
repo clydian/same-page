@@ -522,6 +522,7 @@
     "voice": "Target voice",
     "voiceDetail": "{name} · Staff {staff} · Voice {voice}",
     "part": "Part {number}",
+    "rangeFineTune": "Fine-tune",
     "rangeAdvanced": "Advanced",
     "beatNumber": "Beat {beat}",
     "throughBeat": "Through beat {beat}",

@@ -23,24 +23,30 @@ export function PieceCatalog({ questions, render }: { questions: PublishedQuesti
   });
 }
 
-function PartSummary({ question, singing }: { question: PublishedQuestion; singing?: SingingManifest }) {
-  const t = useMessages('practice');
-  const measure = (visit: SingingManifest['start'] | undefined, index: number, beat?: number) => {
-    const label = visit?.visit ? t('sight.measureVisit', { measure: visit.number, visit: visit.visit })
-      : t('sight.measureNumber', { measure: visit?.number ?? index + 1 });
-    return beat ? label + ' · ' + t('sight.beatNumber', { beat }) : label;
-  };
-  const start = measure(singing?.start, question.first, question.firstBeat);
-  const end = measure(singing?.end, question.last, question.lastBeat);
+// Match whole track names only. A desk such as "Soprano II" must stay distinct.
+const standardParts = [
+  { tag: 'S', name: 'Soprano', aliases: ['sop', 'sopr', '女高', '女高音'] },
+  { tag: 'A', name: 'Alto', aliases: ['alt', '女低', '女低音'] },
+  { tag: 'T', name: 'Tenor', aliases: ['ten', '男高', '男高音'] },
+  { tag: 'B', name: 'Bass', aliases: ['男低', '男低音'] },
+];
+
+export function PartTag({ label, showName = false }: { label: string; showName?: boolean }) {
+  const key = label.trim().toLowerCase().replace(/\.$/, '');
+  const part = standardParts.find(({ tag, name, aliases }) =>
+    key === tag.toLowerCase() || key === name.toLowerCase() || aliases.includes(key));
+  if (!part) return <span className="singing-tag">{label}</span>;
+  const fullName = key === part.tag.toLowerCase() ? part.name : label;
   return <>
-    <small>{start === end ? start : t('measureRange', { start, end })}</small>
-    <span className="singing-tags">{singing?.parts.map(({ track, name }) => {
-      const label = name.trim() || t('sight.part', { number: track + 1 });
-      const standard = ['Soprano', 'Alto', 'Tenor', 'Bass'].find(part => [part.toLowerCase(), part[0].toLowerCase()].includes(label.toLowerCase()));
-      return <span key={track} title={standard ?? label}>{standard
-        ? <><span aria-hidden="true">{standard[0]}</span><span className="visually-hidden">{standard}</span></> : label}</span>;
-    })}</span>
+    <span className="singing-tag" aria-hidden="true" title={part.name}>{part.tag}</span>
+    {showName ? fullName : <span className="visually-hidden">{part.name}</span>}
   </>;
+}
+
+function PartSummary({ parts }: { parts: SingingManifest['parts'] }) {
+  const t = useMessages('practice');
+  return <span className="singing-tags">{parts.map(({ track, name }) =>
+    <PartTag key={track} label={name.trim() || t('sight.part', { number: track + 1 })} />)}</span>;
 }
 
 export type SummaryAccess = { scope: PublishedQuestionScope; canReadCloud: boolean; onMemberDenied?: () => void };
@@ -60,12 +66,10 @@ function LegacySummary({ question, access }: { question: PublishedQuestion; acce
     if (parts.has(voice.track) || typeof buildMelody(document, voice, question.first, question.last, question) === 'string') continue;
     parts.set(voice.track, { track: voice.track, name: voice.name, voices: [] });
   }
-  return <span ref={anchor}><PartSummary question={question} singing={document ? {
-    start: document.visits[question.first], end: document.visits[question.last], parts: [...parts.values()], restricted: false,
-  } : undefined} /></span>;
+  return <span ref={anchor}><PartSummary parts={[...parts.values()]} /></span>;
 }
 
 export function QuestionSummary({ question, access }: { question: PublishedQuestion; access: SummaryAccess }) {
-  return question.singing ? <PartSummary question={question} singing={question.singing} />
+  return question.singing ? <PartSummary parts={question.singing.parts} />
     : <LegacySummary question={question} access={access} />;
 }

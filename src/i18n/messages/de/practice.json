@@ -522,6 +522,7 @@
     "voice": "Zielstimme",
     "voiceDetail": "{name} · System {staff} · Stimme {voice}",
     "part": "Stimme {number}",
+    "rangeFineTune": "Feinabstimmung",
     "rangeAdvanced": "Erweitert",
     "beatNumber": "Schlag {beat}",
     "throughBeat": "Bis Schlag {beat} einschließlich",

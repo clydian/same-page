@@ -522,6 +522,7 @@
     "voice": "対象の声部",
     "voiceDetail": "{name} · 譜表 {staff} · 声部 {voice}",
     "part": "パート {number}",
+    "rangeFineTune": "微調整",
     "rangeAdvanced": "詳細設定",
     "beatNumber": "第{beat}拍",
     "throughBeat": "第{beat}拍まで（含む）",

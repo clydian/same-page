@@ -41,7 +41,7 @@ import type { PracticeBoard, PracticeBoardAttempt } from '../playback/practice-r
 import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
-import { PieceCatalog, QuestionSummary, type SummaryAccess } from './piece-catalog';
+import { PartTag, PieceCatalog, QuestionSummary, type SummaryAccess } from './piece-catalog';
 import { questionPiece, pieceGroups } from '../../shared/sight-singing';
 import { SettingsRequestError } from '../settings/settings-request';
 import { QuestionRangeEditor } from './question-range-editor';
@@ -326,7 +326,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
       : catalog && !board.data && !boardPending ? t('sight.publishedResultsError')
         : shown && (published.error || board.error) ? entry('identity.unreachable') : null;
   return <div className="app-page challenge-library">
-    <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} subtitle={driveName} backTo={`/choirs/${props.choirId}/tools`} />
+    <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} subtitle={rhythm ? driveName : undefined} backTo={`/choirs/${props.choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {resultNotice}
       <section className="challenge-library-section" aria-label={t('sight.publishedQuestions')}>
@@ -912,7 +912,7 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
   } : undefined;
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
-      subtitle={editing || !saved ? undefined : `${loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
+      subtitle={editing || !saved ? undefined : `${rhythm && loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
       backTo={`/choirs/${choirId}`} onBack={onBack} backLabel={t('sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         <div className="challenge-standard-actions">
@@ -1006,14 +1006,15 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
             <input id={id + '-piece-name'} required disabled={saving} maxLength={80} value={pieceName} onChange={event => setPieceName(event.target.value)} />
           </div>}
         </div>
-        {preview && <QuestionRangeEditor document={loaded.document}
+        {preview && <QuestionRangeEditor rhythm={rhythm} document={loaded.document}
           first={first} last={last} beats={beats} disabled={saving} formatMeasure={visitLabel}
           onRangeChange={(start, end, nextBeats) => { setFirst(start); setLastChoice(end); setBeats(nextBeats); }} />}
         {!rhythm && allParts.length > 0 && <fieldset className="challenge-publish-role singing-parts" disabled={saving}>
           <legend>{t('sight.parts')}</legend>
           {allParts.map(part => <label key={part.id}><input type="checkbox" checked={checked.includes(part)}
             onChange={event => setSelection(event.target.checked ? [...checked, part].map(partKey)
-              : checked.filter(item => item !== part).map(partKey))} />{part.label}</label>)}
+              : checked.filter(item => item !== part).map(partKey))} />
+            <PartTag label={part.label} showName /></label>)}
           {selection && (!checked.length || checked.length < selection.length) && <small role="status">{t('sight.checkParts')}</small>}
         </fieldset>}
         <div className="challenge-form-details">

@@ -522,6 +522,7 @@
     "voice": "目标声部",
     "voiceDetail": "{name} · 第 {staff} 行谱 · 声部 {voice}",
     "part": "声部 {number}",
+    "rangeFineTune": "微调",
     "rangeAdvanced": "进阶",
     "beatNumber": "第 {beat} 拍",
     "throughBeat": "含第 {beat} 拍",

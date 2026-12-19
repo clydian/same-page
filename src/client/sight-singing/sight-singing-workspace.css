@@ -160,16 +160,23 @@
   border: 1px solid var(--line); border-radius: .85rem; background: var(--surface);
   text-align: start; overflow-wrap: anywhere; color: var(--ink); font: inherit; cursor: pointer;
 }
-.singing-piece h2 button:is(:hover, [aria-expanded="true"]) { background: var(--wash); }
+.singing-piece h2 button:is(:hover, [aria-expanded="true"]) { background: var(--brand-soft); }
 .singing-piece h2 button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .singing-piece h2 svg { flex: none; color: var(--brand); }
 .singing-piece h2 small { margin-inline-start: auto; font-weight: 500; color: var(--muted); flex: none; }
 .singing-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-block: .45rem; }
-.singing-tags > span {
-  padding: .15rem .45rem; border-radius: .45rem; color: var(--brand);
-  background: var(--wash); font-size: .85rem; font-weight: 700;
+.singing-tag {
+  display: inline-grid; place-items: center; box-sizing: border-box;
+  min-inline-size: 1.75rem; min-block-size: 1.75rem; max-inline-size: 100%;
+  padding: .15rem .45rem; border-radius: .5rem; overflow-wrap: anywhere;
+  color: var(--surface); background: var(--brand); font-size: .95rem; font-weight: 700;
 }
+.singing-parts label { min-inline-size: 0; overflow-wrap: anywhere; }
+.singing-parts .singing-tag { flex-shrink: 0; max-inline-size: calc(100% - 2rem); }
 .challenge-form .singing-parts input[type="checkbox"] {
   inline-size: 1.1rem; block-size: 1.1rem; min-block-size: 0; padding: 0; accent-color: var(--brand);
 }
 .singing-parts small { align-self: center; color: var(--muted); }
+.singing-parts input:not(:checked) + .singing-tag {
+  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line);
+}
