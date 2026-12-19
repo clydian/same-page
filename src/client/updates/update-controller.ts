@@ -1,3 +1,4 @@
+import { releaseIdSchema, releaseTargetSchema } from "../../shared/release-channels";
 import { shellDownloadTimeoutMs } from "../../shared/update-timing";
 import { UpdateCheckSchedule } from "./update-check-schedule";
 import { parseInstallProgress, type InstallProgress } from '../../shared/update-progress';
@@ -8,6 +9,22 @@ import { setUpdateStatus, type UpdatePhase, type UpdateStatus } from "./update-s
 const prepared = "updateController.prepared";
 const blocked = "updateController.otherWindows";
 
+declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
+
+// Older workers report both a changed target and temporary failures as incomplete.
+// Only a fresh, valid selection and the waiting worker's own identity can disambiguate.
+async function targetChanged(waiting: ServiceWorker) {
+  try {
+    const identity = await requestWorker(waiting, { type: "SAME_PAGE_SHELL_IDENTITY" });
+    if (!identity || typeof identity !== "object" || !("buildId" in identity)) return false;
+    const id = releaseIdSchema.parse(identity.buildId);
+    const response = await fetch("/api/client-release", {
+      credentials: "same-origin", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    return response.ok && releaseTargetSchema.parse(await response.json()).target !== id;
+  } catch { return false; }
+}
+
 // One lifetime owns checks, installation observation and the explicit handover.
 // Disposing it fences promises, worker events, message ports and timers together.
 export class UpdateController {
@@ -17,6 +34,7 @@ export class UpdateController {
   private checking = false;
   private stopWorker?: () => void;
   private worker?: ServiceWorker;
+  private stale?: ServiceWorker;
   private checkTimer?: ReturnType<typeof setTimeout>;
   private installTimer?: ReturnType<typeof setTimeout>;
   private stopApply?: () => void;
@@ -80,9 +98,14 @@ export class UpdateController {
       ...(this.initialInstall ? { initialInstall: true } : {}), ...(this.deferred ? { deferred: this.deferred } : {}) });
   }
 
+  private get candidate() {
+    const waiting = this.registration?.waiting;
+    return waiting === this.stale ? null : waiting;
+  }
+
   private failedCheck(messageKey: string) {
     this.schedule.failed();
-    this.show(this.registration?.waiting ? "ready" : "error", this.registration?.waiting ? prepared : messageKey);
+    this.show(this.candidate ? "ready" : "error", this.candidate ? prepared : messageKey);
   }
 
   private endCheck() {
@@ -127,7 +150,7 @@ export class UpdateController {
         this.endCheck();
         clearTimeout(this.installTimer);
         this.schedule.succeeded();
-        if (this.registration?.waiting) this.show("ready", prepared);
+        if (this.candidate) this.show("ready", prepared);
         else this.show("current", "updateController.current");
       } else {
         this.show("preparing", "updateController.preparing");
@@ -201,8 +224,13 @@ export class UpdateController {
       if (this.disposed || id !== this.checkId || this.isApplying()) return;
       if (this.registration.installing) this.observe(this.registration.installing);
       else {
+        // update() may resolve with exactly the same waiting worker.
+        if (this.registration.waiting && !this.candidate) {
+          this.failedCheck("updateController.unavailable");
+          return;
+        }
         this.schedule.succeeded();
-        if (this.registration.waiting) this.show("ready", prepared);
+        if (this.candidate) this.show("ready", prepared);
         else if (this.phase === "checking") this.show("current", "updateController.current");
       }
     } catch {
@@ -231,7 +259,7 @@ export class UpdateController {
 
   autoApply = () => {
     if (this.phase === "ready" && this.deferred && this.deferred.worker !== this.registration?.waiting) {
-      this.show(this.registration?.waiting ? "ready" : "error", this.registration?.waiting ? prepared : "updateController.unavailable");
+      this.show(this.candidate ? "ready" : "error", this.candidate ? prepared : "updateController.unavailable");
     }
     if (this.phase === "ready" && Date.now() >= this.autoRetryAt && canApplyUpdate()) this.beginApply(false);
   };
@@ -240,7 +268,7 @@ export class UpdateController {
 
   private beginApply(manual: boolean) {
     if (this.disposed || this.phase === "applying") return;
-    const waiting = this.registration?.waiting;
+    const waiting = this.candidate;
     if (!waiting) {
       this.show("error", "updateController.unavailable");
       return;
@@ -270,7 +298,7 @@ export class UpdateController {
       this.stopApply?.(); this.stopApply = undefined;
       this.setRequested(false);
       this.autoRetryAt = Date.now() + 10000;
-      this.show(this.registration?.waiting ? "ready" : "error", !manual && this.registration?.waiting ? prepared : messageKey);
+      this.show(this.candidate ? "ready" : "error", !manual && this.candidate ? prepared : messageKey);
     };
     let accepted = false;
     const changed = () => {
@@ -294,10 +322,25 @@ export class UpdateController {
     }, 10000);
     waiting.addEventListener("statechange", changed);
     this.stopApply = () => { active = false; clearTimeout(timeout); waiting.removeEventListener("statechange", changed); channel.port1.close(); };
+    const rejected = (stale: boolean) => {
+      if (!active || this.disposed || accepted) return;
+      if (waiting !== this.registration?.waiting) return finish(this.candidate ? prepared : "updateController.unavailable");
+      if (!stale) return finish(navigator.onLine ? "updateController.preparationFailed" : "updateController.applyOffline");
+      this.stale = waiting;
+      finish("updateController.unavailable");
+      void this.check();
+    };
     channel.port1.onmessage = event => {
       if (!active || this.disposed) return;
       if (event.data?.safe === true) { accepted = true; this.deferred = undefined; this.show("applying", "updateController.applying"); }
-      else finish(event.data?.reason === "incomplete" ? "updateController.missingResources" : blocked, event.data?.safe === false && event.data?.reason !== "incomplete");
+      else if (event.data?.reason === "stale") rejected(true);
+      else if (event.data?.reason === "incomplete") {
+        this.setRequested(false);
+        clearTimeout(timeout);
+        if (typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__) {
+          void targetChanged(waiting).then(rejected);
+        } else rejected(false);
+      } else finish(blocked, event.data?.safe === false);
     };
     try { waiting.postMessage({ type: "SAME_PAGE_SAFE_UPDATE", requested: true, ...(!manual ? { automatic: true } : {}) }, [channel.port2]); }
     catch { finish("updateController.startRetry"); }

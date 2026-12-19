@@ -94,7 +94,10 @@ scope.addEventListener('message', event => {
       const safe = await confirm() && await confirm();
       if (safe) { await permission.confirm(); await scope.skipWaiting(); }
       event.ports[0]?.postMessage({ safe });
-    } catch { event.ports[0]?.postMessage({ safe: false, reason: 'incomplete' }); }
+    } catch (error) {
+      const reason = error instanceof Error && error.message === 'release_target_changed' ? 'stale' : 'incomplete';
+      event.ports[0]?.postMessage({ safe: false, reason });
+    }
   })());
 });
 
