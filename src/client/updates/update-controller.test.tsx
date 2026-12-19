@@ -234,6 +234,33 @@ describe("update lifecycle feedback", () => {
     expect(screen.getByRole("button", { name: "重试检查更新" })).toBeEnabled();
   });
 
+  it("only offers a confirmed retry for the same capable waiting worker", async () => {
+    let port!: { onmessage?: (event: MessageEvent) => void };
+    vi.stubGlobal("MessageChannel", class {
+      port1 = { close: vi.fn(), onmessage: undefined }; port2 = {};
+      constructor() { port = this.port1; }
+    });
+    const waiting = worker(), next = worker();
+    Object.assign(registration, { waiting });
+    start(); await act(async () => {});
+    const { result } = renderHook(useUpdateStatus);
+    const veto = (reply: object) => act(() => {
+      controller.apply();
+      port.onmessage?.(new MessageEvent("message", { data: { safe: false, ...reply } }));
+    });
+    veto({});
+    expect(screen.queryByRole("button", { name: "立即更新" })).toBeNull();
+    veto({ confirmBuild: "b".repeat(40) });
+    const retry = result.current.deferred!.updateNow!;
+    expect(screen.getByRole("button", { name: "立即更新" })).toBeEnabled();
+    Object.assign(registration, { waiting: next });
+    act(() => retry());
+    expect(waiting.postMessage).toHaveBeenCalledTimes(2);
+    expect(next.postMessage).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(11000); controller.autoApply(); });
+    expect(next.postMessage).toHaveBeenCalledWith({ type: "SAME_PAGE_SAFE_UPDATE", requested: true, automatic: true }, expect.any(Array));
+  });
+
   it("keeps blocked guidance on foreground and ignores a prior port after a retry", async () => {
     const ports: { onmessage?: (event: MessageEvent) => void; close: () => void }[] = [];
     vi.stubGlobal("MessageChannel", class {

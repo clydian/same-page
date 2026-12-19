@@ -8,7 +8,7 @@ export interface UpdateStatus {
   initialInstall?: boolean;
   progress?: InstallProgress;
   cancelDownload?: () => void;
-  deferred?: { worker: ServiceWorker; since: number };
+  deferred?: { worker: ServiceWorker; since: number; updateNow?: () => void };
 }
 let status: UpdateStatus = { phase: "registering", message: "", messageKey: "updateController.registering" };
 const listeners = new Set<() => void>();

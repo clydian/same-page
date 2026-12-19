@@ -48,6 +48,7 @@ try {
   for (const engine of [chromium, webkit]) {
     const animationBrowser = await engine.launch({ headless: true });
     try {
+      await verifyConfirmedUpdate(animationBrowser, origin);
       await verifyAnimationCaching(animationBrowser, origin);
     } finally {
       await animationBrowser.close();
@@ -102,7 +103,7 @@ try {
   assert.equal(await page.getByText("有新版本可用", { exact: true }).count(), 0);
   await page.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "重新加载并更新" }).click();
-  await page.getByText("请先在其他合谱窗口完成操作并返回文件库，或关闭那些窗口，再重试", { exact: true }).waitFor();
+  await page.getByText("版本已准备好，等待所有窗口安全后切换。", { exact: true }).waitFor();
   await page.setViewportSize({ width: 320, height: 640 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await page.screenshot({ path: "artifacts/verification/update-feedback/webkit-blocked-mobile.png", fullPage: true });
@@ -259,6 +260,46 @@ try {
     await browser?.close();
     if (server) await new Promise((resolve) => server.close(resolve));
   } finally { await workspace?.dispose(); }
+}
+
+async function verifyConfirmedUpdate(browser, origin) {
+  activeBuild = builds.first;
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 360, height: 680 } });
+  try {
+    await context.addInitScript(observeInitialUpdateCheck);
+    const page = await context.newPage();
+    await page.goto(origin);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    const silent = await context.newPage();
+    await silent.addInitScript(() => {
+      navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data?.type === "SAME_PAGE_UPDATE_PROBE") event.stopImmediatePropagation();
+      });
+    });
+    await silent.goto(origin + "/about");
+    await page.goto(origin + "/about");
+    await Promise.all([page, silent].map(tab => waitForInitialUpdateCheck(tab, "about")));
+    activeBuild = builds.second;
+    const button = name => page.getByRole("button", { name, exact: true });
+    await button("检查更新").click();
+    await button("重新加载并更新").click({ timeout: 45000 });
+    await button("立即更新").click();
+    const dialog = page.getByRole("dialog", { name: "立即更新合谱？" });
+    const details = dialog.locator("details");
+    await expect(details).toHaveJSProperty("open", false);
+    await dialog.getByText("更新会影响什么？").click();
+    await expect(details).toHaveJSProperty("open", true);
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await expect(dialog).toBeHidden();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
+    await button("立即更新").click();
+    await expect(details).toHaveJSProperty("open", false);
+    await dialog.getByRole("button", { name: "立即更新" }).click();
+    await page.waitForFunction(id => document.documentElement.dataset.buildId === id, buildIds.second);
+  } finally {
+    await context.close();
+    activeBuild = builds.first;
+  }
 }
 
 async function verifyAnimationCaching(browser, origin) {

@@ -25,6 +25,11 @@
     "inverted": "color inverso"
   },
   "reloadPrompt": {
+    "updateNow": "Actualizar ahora",
+    "confirmUpdate": "¿Actualizar Same Page ahora?",
+    "reloadWarning": "La actualización volverá a cargar Same Page. Si estás tomando notas, toca «Listo» primero.",
+    "updateImpact": "¿Qué se verá afectado?",
+    "otherTabs": "Es posible que también se vuelvan a cargar otras pestañas de Same Page en este navegador. Si estás tomando notas en otra pestaña, vuelve a ella y toca «Listo» para no perder los cambios. Las notas guardadas no se borrarán.",
     "cancelDownload": "Cancelar descarga",
     "retryDownload": "Volver a descargar",
     "beta": "Versión beta",

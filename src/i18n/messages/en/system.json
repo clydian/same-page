@@ -25,6 +25,11 @@
     "inverted": "reverse color"
   },
   "reloadPrompt": {
+    "updateNow": "Update now",
+    "confirmUpdate": "Update Same Page now?",
+    "reloadWarning": "Updating reloads Same Page. If you’re taking notes, tap Done first.",
+    "updateImpact": "What will the update affect?",
+    "otherTabs": "Other Same Page tabs in this browser may also reload. If you’re taking notes in another tab, go back and tap Done there first to avoid losing your changes. Saved notes won’t be deleted.",
     "cancelDownload": "Cancel download",
     "retryDownload": "Download again",
     "beta": "Beta version",

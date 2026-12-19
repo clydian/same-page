@@ -25,6 +25,11 @@
     "inverted": "色を反転"
   },
   "reloadPrompt": {
+    "updateNow": "今すぐ更新",
+    "confirmUpdate": "Same Page を今すぐ更新しますか？",
+    "reloadWarning": "更新すると Same Page が再読み込みされます。メモを書いている場合は、先に「完了」をタップしてください。",
+    "updateImpact": "更新の影響は？",
+    "otherTabs": "このブラウザで開いている他の Same Page タブも再読み込みされることがあります。別のタブでメモを書いている場合は、変更が失われないように、そのタブに戻って先に「完了」をタップしてください。保存済みのメモは削除されません。",
     "cancelDownload": "ダウンロードをキャンセル",
     "retryDownload": "再ダウンロード",
     "beta": "ベータ版",

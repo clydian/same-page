@@ -25,6 +25,11 @@
     "inverted": "couleur inversée"
   },
   "reloadPrompt": {
+    "updateNow": "Mettre à jour maintenant",
+    "confirmUpdate": "Mettre à jour Same Page maintenant ?",
+    "reloadWarning": "La mise à jour rechargera Same Page. Si vous prenez des notes, touchez d’abord « Terminé ».",
+    "updateImpact": "Quels sont les effets de la mise à jour ?",
+    "otherTabs": "Les autres onglets Same Page de ce navigateur peuvent aussi se recharger. Si vous prenez des notes dans un autre onglet, revenez-y et touchez « Terminé » pour éviter de perdre vos modifications. Les notes enregistrées ne seront pas effacées.",
     "cancelDownload": "Annuler le téléchargement",
     "retryDownload": "Télécharger à nouveau",
     "beta": "Version bêta",

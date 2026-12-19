@@ -25,6 +25,11 @@
     "inverted": "cor reversa"
   },
   "reloadPrompt": {
+    "updateNow": "Atualizar agora",
+    "confirmUpdate": "Atualizar o Same Page agora?",
+    "reloadWarning": "A atualização vai recarregar o Same Page. Se estiver fazendo anotações, toque primeiro em “Concluir”.",
+    "updateImpact": "O que a atualização afeta?",
+    "otherTabs": "Outras abas do Same Page neste navegador também podem ser recarregadas. Se estiver fazendo anotações em outra aba, volte a ela e toque em “Concluir” para não perder as alterações. As anotações salvas não serão apagadas.",
     "cancelDownload": "Cancelar download",
     "retryDownload": "Baixar novamente",
     "beta": "Versão beta",

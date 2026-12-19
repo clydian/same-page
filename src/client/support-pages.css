@@ -62,6 +62,7 @@
 .release-channel-error p { margin: .75rem 0 0; color: var(--ui-danger, #9b302a); font-size: .8125rem; line-height: 1.7; }
 .release-channel-error .support-text-button { padding: .25rem 0; font-size: .8125rem; }
 .app-version-status { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.app-version-status .primary-button + .secondary-button { margin-top: .75rem; }
 .app-version-status h3 { margin: 0 0 .5rem; font-size: 1rem; }
 .app-version-status .support-update-message { margin-bottom: 1rem; }
 .app-version-status .support-update-message:empty { display: none; }
