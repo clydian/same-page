@@ -1587,49 +1587,69 @@ h1 {
   background: var(--reader-backdrop);
 }
 
+/* The route fallback and the mounted reader share the same usable page
+   area. Keep these rules in the shell, available before the reader chunk. */
 .reader-loading {
-  position: relative;
+  position: absolute;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  z-index: 5;
   display: grid;
-  height: 100dvh;
   place-items: center;
   overflow: hidden;
-  color: var(--ui-on-accent, #eee);
-  background: var(--reader-backdrop);
 }
 
 .reader-loading__paper {
-  width: min(76vw, calc(86dvh * 0.75));
-  aspect-ratio: 3 / 4;
-  border-radius: 0.15rem;
-  background: linear-gradient(100deg, var(--ui-surface, #f5f3ef) 25%, var(--ui-surface, #fff) 40%, var(--ui-surface, #f5f3ef) 55%);
-  background-size: 220% 100%;
-  box-shadow: 0 0.8rem 2.5rem rgb(0 0 0 / 24%);
-  animation: reader-loading-shimmer 1.4s ease-in-out infinite;
+  height: 100%;
+  aspect-ratio: 1 / 1.414;
+  max-width: 100%;
+  background: var(--paper-background, #fff);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 12%);
 }
 
-.reader-loading__label {
+.reader-loading .reader-loading__back {
   position: absolute;
-  right: 1rem;
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  left: 1rem;
-  display: grid;
-  justify-content: center;
-  gap: 0.2rem;
+  top: .75rem;
+  left: .75rem;
+  min-width: 44px;
+  min-height: 44px;
+  background: var(--reader-surface, #fafcf9);
+  color: var(--reader-ink, #29483d);
+  border: 1px solid var(--ui-line);
+  border-radius: 12px;
+}
+
+.reader-loading__feedback {
+  position: absolute;
+  bottom: min(9%, 4rem);
+  width: min(18rem, 80%);
+  color: var(--paper-ink, #29483d);
   text-align: center;
-  text-shadow: 0 1px 5px #000;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
 }
 
-.reader-loading__label span {
-  color: var(--ui-muted, #c9c6c7);
-  font-size: 0.86rem;
+.reader-loading__progress progress {
+  display: block;
+  width: 100%;
+  height: .3rem;
+  margin: .5rem auto;
+  accent-color: var(--ui-accent);
+  opacity: 0;
+  animation: pending-text-visible 0s 250ms forwards;
 }
 
-@keyframes reader-loading-shimmer {
-  to { background-position: -220% 0; }
+/* Keep live status available to assistive technology from the first frame. */
+.reader-loading__label, .reader-loading__progress span {
+  display: grid;
+  gap: .25rem;
+  opacity: 0;
+  animation: pending-text-visible 0s 1200ms forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reader-loading__paper { animation: none; }
+.reader-loading__label strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .visually-hidden {
@@ -2815,7 +2835,6 @@ h1 {
 .drive-picker-join:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .drive-picker-join:active { opacity: .75; }
 .navigation-error { position: fixed; z-index: 10000; bottom: max(1rem, env(safe-area-inset-bottom)); left: 1rem; right: 1rem; padding: 1rem; background: var(--ui-surface, #fff5ec); color: var(--ui-danger, #653419); border: 1px solid var(--ui-line, #d9af87); border-radius: .75rem; }
-.reader-shell > .reader-loading { position: fixed; inset: 0; z-index: 5; }
 
 .permission-fields { min-width: 0; margin: 1rem 0; border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; }
 .permission-fields label { display: flex; align-items: center; gap: .65rem; min-height: 44px; overflow-wrap: anywhere; }

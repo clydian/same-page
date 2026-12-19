@@ -1,7 +1,21 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { sharedDriveLibrary, retainDriveLibrary } from "./shared-drive-library";
-import { type DriveCacheOwnerKey } from "./drive-library-cache";
+import { presentationSessionId, type ApplicationIdentity } from "../auth/application-identity";
+import { driveCacheOwnerKey, type DriveCacheOwnerKey } from "./drive-library-cache";
 import { connections, connectionsEnabled } from "../connection/connection";
+
+// Home and Mine share the files tab's resource. Remembered session identity
+// scopes presentation only. Online authority still comes from the live session.
+export function useWorkspaceDriveAccess(choirId: string, identity: ApplicationIdentity) {
+  const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
+  const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
+  const sessionId = presentationSessionId(identity, previousSession);
+  if (previousSession !== sessionId) setPreviousSession(sessionId);
+  return useDriveLibraryResource(
+    driveCacheOwnerKey(localUserId, choirId), choirId, Boolean(authenticatedUserId),
+    !restoring && (Boolean(localUserId) || onlineState !== "checking"), sessionId,
+  ).snapshot.access;
+}
 
 export function useDriveLibraryResource(ownerKey: DriveCacheOwnerKey, choirId: string, signedIn: boolean, identityReady: boolean, sessionId: string | null = null) {
   const library = sharedDriveLibrary(ownerKey, choirId, sessionId);

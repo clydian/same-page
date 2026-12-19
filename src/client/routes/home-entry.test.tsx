@@ -309,6 +309,7 @@ it("opens a remembered startup drive without showing marketing or awaiting onlin
   render(tree());
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: /^云盘 one/ })).toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/guest/preview-choir"))).toBe(false);
   expectPath("/choirs/one");
   expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
 });
@@ -481,4 +482,16 @@ it.each(["success", "denied"])("preserves the guest credential after %s admissio
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(fetch).not.toHaveBeenCalledWith("/api/guest/session", expect.objectContaining({ method: "DELETE" }));
   expectPath("/choirs/one/drives");
+});
+
+it.each([
+  ["drives", "公告"],
+  ["tools", "节拍器"],
+  ["mine", "应用设置"],
+])("renders the %s tab immediately while identity is pending", (tab, text) => {
+  session(null, true);
+  render(tree([`/choirs/one/${tab}`]));
+  expect(screen.getByText(text)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "返回云盘" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "云盘内身份" })).not.toBeInTheDocument();
 });

@@ -395,8 +395,8 @@ it("keeps a single exit while the PDF never settles", async () => {
   });
 
   it("starts the confirmed cloud PDF when local verification stalls", async () => {
-    // Establish the confirmed version before the local-priority deadline. A cold
-    // bootstrap may legitimately start the unversioned cloud URL first.
+    // A library open gives a pending local inspection a bounded head start.
+    // A direct URL without the version keeps its shorter fallback.
     rememberReaderScore("user-1", scoreSummary);
     vi.mocked(findVerifiedOfflineScore).mockReturnValueOnce(
       new Promise(() => {}) as never,
@@ -410,6 +410,9 @@ it("keeps a single exit while the PDF never settles", async () => {
       </MemoryRouter>,
     );
 
+    await waitFor(() => expect(findVerifiedOfflineScore).toHaveBeenCalled());
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); });
+    expect(loadPdfDocument).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(loadPdfDocument).toHaveBeenCalledWith(
         "/api/choirs/choir-1/scores/score-1/versions/version-1/pdf",
@@ -499,7 +502,11 @@ it("keeps a single exit while the PDF never settles", async () => {
       </MemoryRouter>,
     );
 
+    const shell = screen.getByRole("main");
+    expect(shell).toHaveClass("reader-shell");
+    expect(shell.querySelector(".reader-loading")).toBeInTheDocument();
     await screen.findByLabelText("翻页阅读");
+    expect(screen.getByRole("main")).toBe(shell);
     expect(loadPdfDocument).toHaveBeenCalledWith(expect.any(ArrayBuffer), "version-1", expect.any(Function));
     releaseBootstrap(activeSyncResponse());
     await waitFor(() =>

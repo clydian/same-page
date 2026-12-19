@@ -31,6 +31,7 @@ it("offers exit and retry when the route module rejects", async () => {
 it("shows only the content-first reader shell while the module loads", () => {
   const Pending = lazy(() => new Promise<{ default: () => null }>(() => {}));
   render(<MemoryRouter initialEntries={["/choirs/drive/scores/score"]}><RouteContent><Pending /></RouteContent></MemoryRouter>);
+  expect(screen.getByRole("main")).toHaveClass("reader-shell");
   expect(screen.getByRole("status")).toHaveTextContent("正在打开乐谱");
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   expect(screen.queryByText("重新加载页面")).not.toBeInTheDocument();

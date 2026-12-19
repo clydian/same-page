@@ -614,3 +614,19 @@ it("recaptures a failed cold workspace on offline retry without activating anoth
   expect(library.getSnapshot()).toMatchObject({ scores: [{ fileName: "冷启动保留.pdf" }], access: { kind: "opened", local: true } });
   expect(transport.load).not.toHaveBeenCalled();
 });
+
+it("scopes a targeted directory read to the active owner and preserves revocation", async () => {
+  await activateAuthenticatedLocalOwner("one");
+  const row = { ownerKey: authenticatedLocalOwnerKey("one"), choirId, choir: opened().choir, scores: [] };
+  await localDatabase.driveDirectories.bulkPut([
+    { ...row, key: "revoked", accessRevoked: true },
+    { ...row, key: "other-drive", choirId: "other" },
+    { ...row, key: "other-user", ownerKey: authenticatedLocalOwnerKey("two") },
+  ]);
+  expect(await directoryStorage.readLocalDriveDirectories("one", choirId)).toEqual([
+    { ...row, key: "revoked", accessRevoked: true },
+  ]);
+  expect(await directoryStorage.readLocalDriveDirectories("two", choirId)).toEqual([]);
+  await activateAuthenticatedLocalOwner("two");
+  expect(await directoryStorage.readLocalDriveDirectories("one", choirId)).toEqual([]);
+});

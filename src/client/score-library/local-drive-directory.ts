@@ -20,13 +20,16 @@ export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, cho
   });
 }
 
-export async function readLocalDriveDirectories(userId: string) {
+export async function readLocalDriveDirectories(userId: string, choirId?: string) {
   const { authenticatedLocalOwnerKey, currentLocalOwnerKey } = await import("../platform/local-workspace");
   const ownerKey = authenticatedLocalOwnerKey(userId);
   return localDatabase.transaction("r", [localDatabase.system, localDatabase.driveDirectories, localDatabase.offlineScores], async () => {
     if (await currentLocalOwnerKey() !== ownerKey) return [];
-    const directories = await localDatabase.driveDirectories.where("ownerKey").equals(ownerKey).toArray();
-    return directories;
+    // Each directory includes the whole score list. Use the existing compound
+    // index for a specific drive, including its access-revoked marker.
+    return choirId === undefined
+      ? localDatabase.driveDirectories.where("ownerKey").equals(ownerKey).toArray()
+      : localDatabase.driveDirectories.where("[ownerKey+choirId]").equals([ownerKey, choirId]).toArray();
   });
 }
 

@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { diagnosticErrorType, recordFailure } from "../diagnostics/diagnostics";
-import { ReaderLoading } from "../navigation/reader-loading";
+import { ReaderShell } from "../navigation/reader-loading";
 import { driveSettingsParent } from "../navigation/drive-history";
 import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell";
 import { appLaunchPath } from "../pwa-navigation";
@@ -34,7 +34,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   if (!failed && drive && (pathname === `/choirs/${drive}` || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
     return <DrivePage choirId={drive} insideFiles={pathname !== `/choirs/${drive}`} />;
   }
-  if (!failed && readerDrive) return <ReaderLoading choirId={readerDrive} />;
+  if (!failed && readerDrive) return <ReaderShell pending={{ choirId: readerDrive }} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
   const musicGlossary = /\/tools\/music-glossary\/?$/.test(pathname);
   const piano = /\/tools\/piano\/?$/.test(pathname);
