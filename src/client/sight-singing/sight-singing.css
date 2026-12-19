@@ -120,7 +120,6 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-controls {
   flex: none; padding-block-end: calc(.5rem + var(--safe-bottom)); border-block-start: 1px solid var(--line);
 }
-.challenge-run > .challenge-error { margin-block: .35rem; }
 .challenge-audio-notice { position: relative; flex: none; }
 .challenge-audio-notice .practice-notice {
   position: absolute; z-index: 2; inset-block-end: .5rem; inset-inline: 0;

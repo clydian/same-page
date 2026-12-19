@@ -1,3 +1,4 @@
+import { checkMicrophoneSupport, MicrophoneFailure, requestMicrophone, type MicrophoneError } from '../playback/microphone';
 import workletUrl from './capture-processor.js?url&no-inline';
 import { pcm16, waveFile } from '../playback/pcm-audio';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick } from '../playback/practice-metronome';
@@ -10,8 +11,7 @@ import { calibrationDuration, calibrationTimes, calibrationTone, estimateRecordi
   recordingOffsetFrames } from './recording-latency';
 import type { ChallengeMix } from './use-challenge-mix';
 
-type MicrophoneError = 'microphoneUnavailable' | 'microphoneDenied' | 'microphoneBlocked' | 'microphoneUnreadable' | 'microphoneUnsupported';
-export type CaptureError = MicrophoneError | 'audioInterrupted' | 'audioFailure';
+export type CaptureError = MicrophoneError | 'audioInterrupted';
 type CaptureCallbacks = {
   onCount(count: number): void;
   onFrame(frame: PitchFrame, pitchFrames: PitchFrame[]): void;
@@ -21,32 +21,8 @@ type CaptureCallbacks = {
 
 type CaptureMix = Pick<ChallengeMix, 'backing' | 'metronome'>;
 
-const microphoneConstraints: MediaStreamConstraints = {
-  audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  video: false,
-};
-
-async function microphoneError(reason: unknown): Promise<CaptureError> {
-  switch (reason instanceof DOMException ? reason.name : '') {
-    case 'NotFoundError': return 'microphoneUnavailable';
-    case 'NotSupportedError': return 'microphoneUnsupported';
-    case 'AbortError':
-    case 'NotReadableError': return 'microphoneUnreadable';
-    case 'SecurityError': return 'microphoneBlocked';
-    case 'NotAllowedError': {
-      // Browsers can use this error for a dismissed prompt, site permissions,
-      // browser policy or OS privacy settings. Query only after the request.
-      try {
-        const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName });
-        if (status && status.state !== 'prompt') return 'microphoneBlocked';
-      } catch { /* Some browsers don't expose a microphone permission status. */ }
-      return 'microphoneDenied';
-    }
-    default: return 'audioFailure';
-  }
-}
-
 export async function measureRecordingLatency(signal: AbortSignal) {
+  checkMicrophoneSupport();
   const context = new AudioContext();
   let stream: MediaStream | undefined, worklet: AudioWorkletNode | undefined;
   const cleanup = () => {
@@ -58,7 +34,7 @@ export async function measureRecordingLatency(signal: AbortSignal) {
   signal.addEventListener('abort', cleanup, { once: true });
   try {
     signal.throwIfAborted();
-    const microphone = navigator.mediaDevices.getUserMedia(microphoneConstraints).then(opened => {
+    const microphone = requestMicrophone().then(opened => {
       if (signal.aborted || context.state === 'closed') opened.getTracks().forEach(track => track.stop());
       else stream = opened;
       return opened;
@@ -146,27 +122,12 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     callbacks.onError(reason);
   };
   void (async () => {
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' ||
-      typeof AudioWorkletNode === 'undefined') {
-      queueMicrotask(() => fail('microphoneUnsupported'));
-      return;
-    }
-    const page = document as Document & { permissionsPolicy?: { allowsFeature(feature: string): boolean }; featurePolicy?: { allowsFeature(feature: string): boolean } };
-    if ((page.permissionsPolicy ?? page.featurePolicy)?.allowsFeature('microphone') === false) {
-      queueMicrotask(() => fail('microphoneBlocked'));
-      return;
-    }
+    checkMicrophoneSupport();
     context ??= new AudioContext();
     // Unlock output and ask for the microphone in the same Start gesture.
     // Late permission grants still need to release their tracks after cancellation.
     void context.resume().catch(() => {});
-    let opened: MediaStream;
-    try {
-      opened = await navigator.mediaDevices.getUserMedia(microphoneConstraints);
-    } catch (reason) {
-      if (active) fail(await microphoneError(reason));
-      return;
-    }
+    const opened = await requestMicrophone();
     if (!active) { opened.getTracks().forEach(track => track.stop()); return; }
     stream = opened;
     deadline = setTimeout(() => fail('audioFailure'), 5000);
@@ -240,7 +201,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       backingGain = outputGain(context, mix.backing);
       cancelBacking = scheduleChoirBacking(context, choirBacking, start, backingGain, () => fail('audioFailure'));
     }
-  })().catch(() => fail('audioFailure'));
+  })().catch(error => fail(error instanceof MicrophoneFailure ? error.reason : 'audioFailure'));
   return {
     stop: dispose,
     setMix(next: CaptureMix) {

@@ -1,3 +1,4 @@
+import { checkMicrophoneSupport, requestMicrophone } from '../playback/microphone';
 import workletUrl from '../sight-singing/capture-processor.js?url&no-inline';
 import { livePitchChunkSize, type PitchMode } from '../sight-singing/live-pitch';
 import type { PitchFrame } from '../sight-singing/pitch-feedback';
@@ -14,9 +15,7 @@ export type PitchAnalysis = Omit<PitchInputChunk, 'rate'> & { historyStart: numb
 const monitorPitchModes = ['clear', 'all'] as const;
 
 export async function openPitchInput(signal: AbortSignal, onChunk: (chunk: PitchInputChunk) => void, onEnded: () => void, onNeedsGesture: (resume: () => void) => void) {
-  if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' || typeof AudioWorkletNode === 'undefined') {
-    throw new DOMException('Microphone is unavailable', 'NotSupportedError');
-  }
+  checkMicrophoneSupport();
   const context = new AudioContext();
   let stream: MediaStream | undefined, node: AudioWorkletNode | undefined, analysis: Worker | undefined;
   const close = () => {
@@ -51,9 +50,7 @@ export async function openPitchInput(signal: AbortSignal, onChunk: (chunk: Pitch
     };
     reader.onerror = reader.onmessageerror = () => { if (!signal.aborted) onEnded(); };
     reader.postMessage(sampleRate);
-    const microphone = navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    }).then(opened => {
+    const microphone = requestMicrophone().then(opened => {
       if (signal.aborted || context.state === 'closed') opened.getTracks().forEach(track => track.stop());
       else stream = opened;
       return opened;
