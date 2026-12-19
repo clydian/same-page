@@ -36,16 +36,14 @@ export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading
     requestAnimationFrame(restorePagePosition);
   };
   const narrow = useCompactLayout();
-  const content = <Dialog className="drive-switch-content" data-local-only={localOnly || undefined} aria-label={t("driveSwitcherSwitchCloudDisk")} data-no-native-selection>{({ close }) => <>
+  const content = <Dialog className="drive-switch-content" aria-label={t("driveSwitcherSwitchCloudDisk")} data-no-native-selection>{({ close }) => <>
     <div className="dialog-heading"><Heading slot="title">{t("driveSwitcherSwitchCloudDisk")}</Heading><Button className="icon-button" aria-label={t("driveSwitcherCloseCloudDiskSelection")} onPress={close}><X size={21} aria-hidden="true" /></Button></div>
-    {localOnly && userId && <p className="drive-switch-caption">{t("driveLocalDirectory")}</p>}
     {userId ? <PickerDirectory userId={userId} currentChoirId={choirId} localOnly={localOnly} onSelect={close} />
       : <Link className="secondary-link" to={loginHref(`/choirs/${choirId}`)} onClick={close}>{t("driveSwitcherCheckAddedCloudDisk")}</Link>}
-    <footer className="drive-switch-actions">
-      <Button autoFocus={returnAction === "join"} isDisabled={localOnly} onPress={() => { setOpen(false); setAction("join"); }}><Plus size={17} aria-hidden="true" />{userId ? t("driveSwitcherAddNewCloudDisk") : t("driveSwitcherEnterOtherCloudDisks")}</Button>
-      {identity.authenticatedUserId && <Button autoFocus={returnAction === "create"} className="drive-switch-create" isDisabled={localOnly} onPress={() => { setOpen(false); setAction("create"); }}>{t("driveSwitcherCreateCloudDisk")}</Button>}
-    </footer>
-    {localOnly && <p className="drive-switch-caption">{t("driveSwitcherJoinCreateCloudDisk")}</p>}
+    {!localOnly && <footer className="drive-switch-actions">
+      <Button autoFocus={returnAction === "join"} onPress={() => { setOpen(false); setAction("join"); }}><Plus size={17} aria-hidden="true" />{userId ? t("driveSwitcherAddNewCloudDisk") : t("driveSwitcherEnterOtherCloudDisks")}</Button>
+      {identity.authenticatedUserId && <Button autoFocus={returnAction === "create"} className="drive-switch-create" onPress={() => { setOpen(false); setAction("create"); }}>{t("driveSwitcherCreateCloudDisk")}</Button>}
+    </footer>}
   </>}</Dialog>;
   return <><DialogTrigger isOpen={open} onOpenChange={open => {
     setOpen(open);

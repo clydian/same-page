@@ -272,9 +272,11 @@ test("chromium: both saved drives fit the offline picker on short landscape scre
   for (const width of [667, 740]) {
     await page.setViewportSize({ width, height: 320 });
     await trigger.tap();
-    await expect(picker.getByText("本机目录", { exact: true })).toBeVisible();
     await expect(picker.getByRole("link", { name: /本地链路云盘/ })).toBeInViewport({ ratio: 0.99 });
     await expect(target).toBeInViewport({ ratio: 0.99 });
+    await expect(picker.getByText("本机目录", { exact: true })).toHaveCount(0);
+    await expect(picker.getByText("联网后可加入或创建云盘。")).toHaveCount(0);
+    await expect(picker.getByRole("button", { name: "加入新云盘" })).toHaveCount(0);
     if (width === 667) await picker.getByRole("button", { name: "关闭云盘选择" }).tap();
   }
   await target.tap();
