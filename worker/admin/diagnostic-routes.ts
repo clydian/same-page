@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { readDiagnosticBody } from "../diagnostic-body";
 import type { AppEnvironment } from "../env";
 import { diagnosticInboxQuerySchema, diagnosticStatusSchema } from "../../src/shared/diagnostic-inbox";
 import type { DiagnosticReport } from "../../src/shared/diagnostic-report";
@@ -62,21 +63,9 @@ adminDiagnosticRoutes.on(["PATCH", "DELETE"], "/admin/reports/:id", async c => {
   if (!deleting) {
     // A status request needs only a tiny bounded JSON body.
     if (c.req.header("Content-Type")?.split(";")[0].trim() !== "application/json") return c.json({ error: "invalid_status" }, 415);
-    const reader = c.req.raw.body?.getReader();
-    if (!reader) return c.json({ error: "invalid_status" }, 400);
-    const decoder = new TextDecoder();
-    let body = "", size = 0;
-    try {
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        size += chunk.value.byteLength;
-        if (size > 128) { await reader.cancel(); return c.json({ error: "invalid_status" }, 413); }
-        body += decoder.decode(chunk.value, { stream: true });
-      }
-      body += decoder.decode();
-    } finally { reader.releaseLock(); }
-    const parsed = z.object({ status: diagnosticStatusSchema }).strict().safeParse((() => { try { return JSON.parse(body); } catch { return null; } })());
+    const body = await readDiagnosticBody(c.req.raw, "status");
+    if ("error" in body) return c.json({ error: "invalid_status" }, body.error);
+    const parsed = z.object({ status: diagnosticStatusSchema }).strict().safeParse(body.value);
     if (!parsed.success) return c.json({ error: "invalid_status" }, 400);
     action = parsed.data.status;
   }
