@@ -182,6 +182,29 @@ describe("PDF file library and delivery", () => {
     expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}/pdf`, { headers: { cookie: adminCookie } })).status).toBe(200);
   });
 
+  it("lists material roots and nested folders and distinguishes invalid from missing folders", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
+    const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
+    const path = `/api/choirs/${choirId}/materials`;
+    const list = (query = "") => callWorker(path + query, { headers });
+    const folder = async (name: string, parentId: string | null) => {
+      const id = crypto.randomUUID();
+      expect((await callWorker(path, { method: "POST", headers,
+        body: JSON.stringify({ id, parentId, kind: "folder", name }),
+      })).status).toBe(201);
+      return { id, name };
+    };
+    expect(await (await list()).json()).toEqual({ ancestors: [], items: [] });
+    const parent = await folder("排练", null);
+    const child = await folder("周五", parent.id);
+    expect(await (await list()).json()).toMatchObject({ ancestors: [], items: [parent] });
+    expect(await (await list(`?folder=${parent.id}`)).json()).toMatchObject({ ancestors: [parent], items: [child] });
+    expect(await (await list(`?folder=${child.id}`)).json()).toEqual({ ancestors: [parent, child], items: [] });
+    expect((await list("?folder=")).status).toBe(400);
+    expect((await list(`?folder=${crypto.randomUUID()}`)).status).toBe(404);
+  });
+
   it("rejects stale and unversioned material edits after a versioned save in the same millisecond", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
