@@ -2,7 +2,7 @@ import { releaseIdSchema, releaseTargetSchema } from "../../shared/release-chann
 import { shellDownloadTimeoutMs } from "../../shared/update-timing";
 import { UpdateCheckSchedule } from "./update-check-schedule";
 import { parseInstallProgress, type InstallProgress } from '../../shared/update-progress';
-import { requestWorker } from './worker-request';
+import { isAssetBootstrap, requestWorker } from './worker-request';
 import { canApplyUpdate } from "./update-safety";
 import { setUpdateStatus, type UpdatePhase, type UpdateStatus } from "./update-status";
 
@@ -128,7 +128,8 @@ export class UpdateController {
     this.worker = worker;
     this.cancellation = undefined;
     this.progress = undefined; this.slowPreparation = false;
-    this.initialInstall = navigator.serviceWorker?.controller === null && !this.registration?.active;
+    this.initialInstall = isAssetBootstrap(this.registration?.active) ||
+      (navigator.serviceWorker?.controller === null && !this.registration?.active);
     const changed = () => {
       if (this.disposed || this.worker !== worker || this.phase === "applying") return;
       if (worker.state === "redundant") {

@@ -1,3 +1,4 @@
+import { isAssetBootstrap } from "../updates/worker-request";
 import {
   annotationLayerSummarySchema,
   annotationPayloadSchema,
@@ -57,5 +58,5 @@ export async function ensureOfflineAppShell() {
   }
   const registration = await navigator.serviceWorker.getRegistration();
   if (!registration) throw new Error("service_worker_not_registered");
-  if (!registration.active) throw new Error("service_worker_not_active");
+  if (!registration.active || isAssetBootstrap(registration.active)) throw new Error("service_worker_not_active");
 }
