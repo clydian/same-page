@@ -127,7 +127,6 @@
 .drive-switch-popover { width: min(25rem, calc(100vw - 2rem)); }
 .drive-switch-content { padding: 1rem; max-height: min(38rem, calc(100dvh - 3rem)); overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .drive-switch-content h2 { font-size: 1.1rem; margin: 0; }
-.drive-switch-caption { color: var(--muted); font-size: .8rem; margin: .5rem 0 1rem; }
 .drive-switch-content .membership-list { gap: 0; }
 .drive-switch-content .membership-row { border-radius: .5rem; padding: .75rem; border: 0; min-height: 72px; }
 .drive-switch-content .membership-row[aria-current] { background: var(--brand-soft); }
@@ -154,7 +153,6 @@
 .drive-switch-sheet .drive-switch-content { padding-inline: max(1rem, var(--safe-left)) max(1rem, var(--safe-right)); }
 
 .drive-switch-actions .drive-switch-create { color: var(--muted); }
-.drive-switch-actions button[disabled] { opacity: .5; cursor: default; }
 
 /* Reserve role/status space before background confirmation; pointer targets stay put. */
 .membership-status { height: 1.5rem; min-height: 1.5rem; display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--muted); }
@@ -165,7 +163,7 @@
 /* A sheet/popover cannot move a pressed control when its first directory arrives. */
 .drive-switch-content { display: flex; flex-direction: column; overflow: hidden; }
 
-.drive-switch-content .dialog-heading, .drive-switch-caption, .drive-switch-actions, .drive-switch-content .membership-status { flex-shrink: 0; }
+.drive-switch-content .dialog-heading, .drive-switch-actions, .drive-switch-content .membership-status { flex-shrink: 0; }
 .drive-switch-content .membership-list { margin-top: 0; min-height: 0; flex: 1; overflow-y: auto; align-content: start; overflow-anchor: none; }
 
 .drive-switch-directory { display: flex; flex-direction: column; height: calc(var(--drive-picker-rows) * 72px + 24px); min-height: 0; flex-shrink: 1; }
