@@ -246,9 +246,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(status).toHaveClass('visually-hidden');
   await expect(transport.getByRole('button')).toHaveCount(1);
   const stopBox = await stop.boundingBox();
-  const progress = transport.getByRole('progressbar', { name: '视唱进度' });
-  const bar = await progress.boundingBox();
-  assert.ok(countRow && stopBox && bar && bar.width > 0 && bar.x + bar.width <= stopBox.x);
+  assert.ok(countRow && stopBox && Math.abs(countRow.width - stopBox.width) <= 1);
   assert.ok(Math.abs(countRow.height - (await transport.boundingBox()).height) <= 1);
   assert.ok(await cursor.evaluate(element => Number.parseFloat(element.style.left)) < targetX);
   await expect(page.locator('.challenge-staff-trace')).toBeVisible();

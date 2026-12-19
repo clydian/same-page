@@ -403,9 +403,9 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
       const staff = item.beats[0]?.beat.voice.bar.staff;
       return staff?.track.index === display.part.track && staff.index === display.part.staff;
     })?.realBounds;
-    if (!row || !horizontal && !cropped && !rhythm) return { row };
+    if (!row) return {};
     return { row, anchors: measureAnchors(rendered.lookup, display.score, display.part, measure, melody.staffBeats) };
-  }, [positioned, rendered, measure, display, horizontal, cropped, rhythm, melody.staffBeats]);
+  }, [positioned, rendered, measure, display, melody.staffBeats]);
   const cursor = anchors && positionAt(anchors, elapsed);
 
   const followScore = useEffectEvent(() => {
@@ -499,6 +499,8 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
     } : undefined}>
     <div className="challenge-notation-sheet">
       <div ref={notation} aria-hidden="true" />
+      {row && !rhythm && !horizontal && !cropped && cursor !== undefined &&
+        <div className="challenge-current-measure" aria-hidden="true" style={{ left: row.x, top: row.y, width: row.w, height: row.h }} />}
       {row && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
         data-rhythm-inspection={rhythmInspection ? measure.bar : undefined}
         style={{ left: rhythmInspection ? row.x : cursor ?? row.x, top: row.y, width: cursor === undefined || rhythmInspection ? row.w : 2, height: row.h }} />}

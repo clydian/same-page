@@ -28,6 +28,12 @@
 .challenge-score-cursor, .challenge-current-measure { position: absolute; pointer-events: none; }
 .challenge-score-cursor { z-index: 1; background: var(--score-cursor); }
 .challenge-current-measure { background: var(--score-focus); }
+[data-phase="sing"] .challenge-score-cursor {
+  border-radius: 2px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--score-cursor) 18%, transparent);
+}
+[data-phase="sing"] .challenge-score-cursor::before {
+  content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top: 7px solid var(--score-cursor);
+}
 .challenge-resume-follow { position: absolute; inset-block-start: var(--score-tools-height); inset-inline-end: .5rem; z-index: 4; }
 .challenge-note-layer { position: absolute; inset: 0; pointer-events: none; }
 .challenge-staff-trace { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }

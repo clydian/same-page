@@ -332,7 +332,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     }, accompaniment, mix, captureLatency, preview?.context);
     run.current = {
       stop: () => { cancelAnimationFrame(paint); capture.stop(); analysis?.terminate(); releaseUpdate(); },
-      finish: capture.finish,
+      finish: () => { preview?.setVolume(0); capture.finish(); },
       setMix: next => { capture.setMix(next); preview?.setVolume(next.tonic); },
     };
   };
@@ -554,8 +554,6 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
           {Array.from({ length: melody.beats }, (_, index) => <span key={index} data-passed={index <= melody.beats - state.count} />)}
         </div>}
       </div>
-      {state.phase === 'sing' && <progress className="challenge-progress" aria-label={t('sight.progress')}
-        max={melody.duration} value={position} />}
       <button className="secondary-button challenge-stop" type="button" onClick={canFinish ? () => run.current?.finish?.() : reset}>
         <Square size={15} aria-hidden="true" />{canFinish ? t('sight.finishEarly') : state.phase === 'count' ? t('cancel') : t('sight.stop')}
       </button>
@@ -597,7 +595,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </div>
     </section>}
 
-    <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
+    <PracticeResultSheet acknowledgeOnClose open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
       attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
       grade={take && {
         score: take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),

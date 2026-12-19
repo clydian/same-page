@@ -56,7 +56,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
         const { port1, port2 } = new MessageChannel();
         this.capturePort = port1;
         port2.onmessage = ({ data }) => {
-          if (data === 'finish') port2.postMessage({ samples: new Float32Array(1), done: true });
+          if (Number.isInteger(data.finishAt)) port2.postMessage({ samples: new Float32Array(1), done: true });
         };
         const { chunkFrames, durationFrames, recordFrom } = options.processorOptions;
         let phase = 0, offset = 0;
@@ -107,6 +107,12 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect.poll(() => page.evaluate(() => typeof window.sendTakeThrough)).toBe('function');
+  const cursor = run.locator('.challenge-score-cursor');
+  await page.evaluate(() => window.sendTakeThrough(.25));
+  await expect(cursor).toBeVisible();
+  const initialX = await cursor.evaluate(el => parseFloat(el.style.left));
+  await page.evaluate(() => window.sendTakeThrough(1.25));
+  await expect.poll(() => cursor.evaluate(el => parseFloat(el.style.left))).toBeGreaterThan(initialX);
   await page.evaluate(() => window.sendTakeThrough(2.25));
   await expect(run).toHaveAttribute('data-phase', 'sing');
   await expect.poll(solfege).toBe('Re');
@@ -282,6 +288,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await auto.click();
   await expect(offset).toHaveText('正在估计本次延迟…');
   await expect(dismiss).toBeDisabled();
+  await expect(results.getByRole('button', { name: '关闭', exact: true })).toBeDisabled();
   await expect.poll(() => page.evaluate(() => typeof window.deliverResultAlignment)).toBe('function');
   await page.evaluate(() => window.deliverResultAlignment());
   await expect(offset).toHaveText(`提前 ${learned} 毫秒`);
@@ -334,7 +341,11 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await auto.click();
   await expect(grade).toHaveText(/88\.89/);
   await expect(results.locator('.practice-result-ranking')).toBeVisible();
+  const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await results.getByRole('button', { name: '关闭', exact: true }).click();
+  const response = await saved;
+  assert.ok(response.ok());
+  assert.equal(response.request().postDataJSON().score, 88.89);
   await expect(results).toHaveCount(0);
   await Promise.all([
     assert.rejects(page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/results'),
