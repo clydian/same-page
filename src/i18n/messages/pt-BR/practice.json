@@ -444,6 +444,15 @@
     "onTime": "No tempo"
   },
   "sight": {
+    "piece": "Peça",
+    "unfiled": "Sem categoria",
+    "bySource": "Agrupar por origem",
+    "newPiece": "Nova peça",
+    "pieceName": "Nome da peça",
+    "parts": "Vozes disponíveis",
+    "checkParts": "Confira as vozes do trecho e selecione pelo menos uma.",
+    "changed": "O exercício ou as vozes mudaram. Abra o exercício novamente pela lista.",
+    "exerciseCount": "Exercícios · {count}",
     "loading": "Carregando…",
     "needMember": "“{practice}” está disponível apenas para membros desta unidade.",
     "publishedQuestions": "Exercícios do drive",

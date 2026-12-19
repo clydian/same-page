@@ -297,7 +297,14 @@ function publishPracticeResult(kind: PracticeQuestionType) {
     const limited = await limitDriveMutation(context, member.userId, `publish-${kind}-result`, 30);
     if (limited) return limited;
 
-    const receipt = await prepareResultReceipt(db, kind, key, resultReceiptFields(submission), edition);
+    // Gate only new claims. Existing receipts remain verifiable after a part is removed.
+    const claim = kind === 'rhythm' ? edition : {
+      sql: `${edition.sql} AND EXISTS (SELECT 1 FROM sight_singing_question_versions v
+        WHERE v.choir_id = ? AND v.question_id = ? AND v.version = ? AND (v.singing_parts IS NULL OR EXISTS (
+          SELECT 1 FROM json_each(v.singing_parts, '$.parts') part, json_each(part.value, '$.voices') lane WHERE lane.value = ?)))`,
+      bindings: [...edition.bindings, choirId, questionId, key.version, submission.voiceId],
+    };
+    const receipt = await prepareResultReceipt(db, kind, key, resultReceiptFields(submission), claim);
     const { promote, verify, rank } = submission.kind === 'rhythm' ? rhythmPublication(db, submission, receipt)
       : sightSingingPublication(db, submission, key, receipt);
     // Read the old standing first when needed. Receipt, promotion and verification must commit together.

@@ -444,6 +444,15 @@
     "onTime": "敲準"
   },
   "sight": {
+    "piece": "所屬曲目",
+    "unfiled": "未分類",
+    "bySource": "依樂譜來源分類",
+    "newPiece": "新增曲目",
+    "pieceName": "曲目名稱",
+    "parts": "可練習聲部",
+    "checkParts": "請確認目前選段的聲部，至少選擇一個。",
+    "changed": "題目或聲部已變更，請返回題庫重新開啟。",
+    "exerciseCount": "{count} 道練習",
     "loading": "正在讀取…",
     "needMember": "{practice}僅對此雲端硬碟的成員開放。",
     "publishedQuestions": "雲端硬碟題目",

@@ -2,13 +2,8 @@ import { midi } from '@coderline/alphatab';
 import { schedulePracticeClick } from './click-audio';
 import { exportPracticeAudio, loadPracticeSoundFont } from './practice-soundfont';
 
-export type BeatAccent = 0 | 1 | 2;
-export type PracticeClick = { time: number; accent: BeatAccent };
-
-export function practiceBeatAccent(beat: number, numerator: number, denominator: number): BeatAccent {
-  if (beat === 0) return 2;
-  return denominator === 8 && numerator >= 6 && numerator % 3 === 0 && beat % 3 === 0 ? 1 : 0;
-}
+import type { PracticeClick } from '../../shared/practice-beat';
+export { practiceBeatAccent, type PracticeClick, type BeatAccent } from '../../shared/practice-beat';
 
 const sampleRate = 44100;
 

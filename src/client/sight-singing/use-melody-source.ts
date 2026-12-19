@@ -21,7 +21,7 @@ import { isSightSingingMemberDenied, publishedPath } from './read';
 
 export type MelodySource =
   | { kind: 'library'; playback: PlaybackSource }
-  | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion }
+  | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion; preview?: boolean }
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
 type LoadFailure = 'unavailable' | 'invalid-upload';
@@ -144,7 +144,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
           throw new SettingsRequestError(response.status);
         }
         if (!body) throw new Error('question_source_unavailable');
-        return { bytes: body, name: question.snapshot.name, save: cache?.save };
+        return { bytes: body, name: question.snapshot.name, save: source.preview ? undefined : cache?.save };
       }
       throw new Error('question_source_unavailable');
     };

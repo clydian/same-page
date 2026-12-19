@@ -444,6 +444,15 @@
     "onTime": "A tempo"
   },
   "sight": {
+    "piece": "Brano",
+    "unfiled": "Senza categoria",
+    "bySource": "Raggruppa per origine",
+    "newPiece": "Nuovo brano",
+    "pieceName": "Titolo del brano",
+    "parts": "Voci disponibili",
+    "checkParts": "Controlla le voci dell’estratto e selezionane almeno una.",
+    "changed": "L’esercizio o le voci sono cambiati. Riaprilo dall’elenco.",
+    "exerciseCount": "Esercizi · {count}",
     "loading": "Caricamento…",
     "needMember": "«{practice}» è disponibile solo per i membri di questa unità.",
     "publishedQuestions": "Esercizi del drive",
