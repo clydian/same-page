@@ -547,6 +547,7 @@
     "voiceLegend": "歌声の音高",
     "count": "準備 · {count}",
     "waitingMicrophone": "マイクの許可を待っています…",
+    "finishEarly": "途中で終了",
     "leadIn": "導入 · 採点なし",
     "takeComplete": "録音完了",
     "currentTarget": "目標 {pitch}",

@@ -547,6 +547,7 @@
     "voiceLegend": "Altura cantada",
     "count": "Prepárate · {count}",
     "waitingMicrophone": "Esperando acceso al micrófono…",
+    "finishEarly": "Terminar antes",
     "leadIn": "Entrada · sin puntaje",
     "takeComplete": "Grabación finalizada",
     "currentTarget": "Objetivo {pitch}",

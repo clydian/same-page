@@ -635,7 +635,10 @@ it('renders distinct native XML metronome samples for primary, secondary and wea
 it('counts on input samples and captures exactly the selected duration without count-in samples', () => {
   type Packet = { count?: number; samples?: Float32Array; done?: boolean };
   const messages: Packet[] = [];
-  let create: new (options: { processorOptions: { beatFrames: number; beats: number; durationFrames: number; chunkFrames: number; startFrame?: number } }) => { process(inputs: Float32Array[][]): boolean };
+  let create: new (options: { processorOptions: { beatFrames: number; beats: number; durationFrames: number; chunkFrames: number; startFrame?: number } }) => {
+    process(inputs: Float32Array[][]): boolean;
+    port: { onmessage(message: { data: { finishAt: number } }): void };
+  };
   runInNewContext(readFileSync(new URL('./capture-processor.js', import.meta.url), 'utf8'), {
     currentFrame: 80,
     AudioWorkletProcessor: class { port = { postMessage: (message: Packet) => messages.push(message) }; },
@@ -655,6 +658,15 @@ it('counts on input samples and captures exactly the selected duration without c
   expect(accompanied.process([[Float32Array.from({ length: 12 }, (_, i) => i)]])).toBe(false);
   expect(messages[0]).toEqual({ count: 1 });
   expect(Array.from(messages[1].samples ?? [])).toEqual([8, 9, 10]);
+
+  // After a finish request, drain only the calibrated tail, including the partial chunk.
+  messages.length = 0;
+  const early = new create!({ processorOptions: { beatFrames: 0, beats: 0, durationFrames: 20, chunkFrames: 4 } });
+  expect(early.process([[Float32Array.of(1, 2, 3)]])).toBe(true);
+  early.port.onmessage({ data: { finishAt: 6 } });
+  expect(early.process([[Float32Array.of(4, 5, 6, 7, 8)]])).toBe(false);
+  expect(messages.flatMap(packet => Array.from(packet.samples ?? []))).toEqual([1, 2, 3, 4, 5, 6]);
+  expect(messages.map(packet => packet.done)).toEqual([false, true]);
 });
 
 it('crops inclusive beats on each expanded visit and never attacks a tie carried in from before the crop', () => {

@@ -123,7 +123,8 @@ function setOutputLevel(gain: GainNode | undefined, level: number) {
 
 export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backing: PlaybackNote[][],
   mix: CaptureMix, latency: number, previewContext?: AudioContext) {
-  let active = true;
+  let active = true, finishing = false;
+  let captureStart = 0;
   let context = previewContext, stream: MediaStream | undefined;
   let input: MediaStreamAudioSourceNode | undefined, worklet: AudioWorkletNode | undefined;
   let cancelBacking: (() => void) | undefined;
@@ -193,6 +194,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     const countStart = (startFrame + countOffset) / sampleRate;
     const countBeat = beatFrames / sampleRate;
     const start = countStart + melody.beats * countBeat;
+    captureStart = start;
     worklet = new AudioWorkletNode(context, 'sight-singing-capture', {
       channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1],
       processorOptions: { beatFrames, beats: melody.beats,
@@ -213,11 +215,22 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       // The singer's samples are calibrated, while the accompaniment/playhead
       // stay on the worklet's unshifted clock.
       const time = current.time + offset;
-      if (time >= 0 && time < melody.duration) callbacks.onFrame({ ...current, time }, frames);
+      if (!finishing && time >= 0 && time - samples.length / sampleRate < melody.duration) {
+        callbacks.onFrame({ ...current, time: Math.min(time, melody.duration) }, frames);
+      }
       chunks.push(pcm16(samples));
       received += samples.length;
       if (done) {
         dispose();
+        if (finishing && frames.length > 1) {
+          // Missing samples are otherwise unassessable in fixed-delay mode.
+          // Keep the same silent pitch grid for every alignment, without padding the WAV.
+          const step = frames[1].time - frames[0].time;
+          const until = (durationFrames + margin) / sampleRate - offset;
+          for (let time = frames[frames.length - 1].time + step; time < until; time += step) {
+            frames.push({ time, midi: null });
+          }
+        }
         callbacks.onComplete(frames, waveFile(chunks, received, sampleRate));
       }
     };
@@ -243,6 +256,15 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
   })().catch(() => fail('audioFailure'));
   return {
     stop: dispose,
+    finish() {
+      if (!active || finishing || !context || !worklet) return;
+      finishing = true;
+      clickGain?.disconnect();
+      backingGain?.disconnect();
+      // Include only the input delay after the click, measured on the output clock.
+      const cutoff = context.currentTime - captureStart + Math.max(0, latency) / 1000;
+      worklet.port.postMessage({ finishAt: Math.round(cutoff * context.sampleRate) });
+    },
     setMix(next: CaptureMix) {
       if (next.backing !== mix.backing) setOutputLevel(backingGain, next.backing);
       if (next.metronome !== mix.metronome) setOutputLevel(clickGain, Number(next.metronome));

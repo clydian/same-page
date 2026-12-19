@@ -169,8 +169,8 @@ test('Start requests the microphone from the click and explains actionable captu
   await start.click();
   await expect(run).toHaveAttribute('data-phase', 'count');
   assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true]);
-  await expect(run).toHaveAttribute('data-phase', 'sing');
-  await run.getByRole('button', { name: '停止' }).click();
+  await run.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(run).toHaveAttribute('data-phase', 'idle');
 
   await permission('denied');
   await page.evaluate(() => { window.unsupportedMicrophoneQuery = false; });

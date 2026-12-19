@@ -547,6 +547,7 @@
     "voiceLegend": "Sung pitch",
     "count": "Get ready · {count}",
     "waitingMicrophone": "Waiting for microphone access…",
+    "finishEarly": "Finish early",
     "leadIn": "Lead-in · unscored",
     "takeComplete": "Take complete",
     "currentTarget": "Target {pitch}",
