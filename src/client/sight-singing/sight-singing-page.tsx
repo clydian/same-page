@@ -1,7 +1,7 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, SlidersHorizontal, Trophy, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Plus, Settings, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
@@ -325,8 +325,11 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     : !shown && !listPending ? t('sight.publishedError')
       : catalog && !board.data && !boardPending ? t('sight.publishedResultsError')
         : shown && (published.error || board.error) ? entry('identity.unreachable') : null;
-  return <div className="app-page challenge-library">
-    <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} subtitle={rhythm ? driveName : undefined} backTo={`/choirs/${props.choirId}/tools`} />
+  return <div className="app-page challenge-library" data-singing={!rhythm || undefined}>
+    <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} subtitle={rhythm ? driveName : undefined}
+      actions={!rhythm && props.canReadCloud && <button className="primary-button singing-create" type="button" onClick={() => setSelection({})}>
+        <Plus size={18} aria-hidden="true" />{t('sight.create')}
+      </button>} backTo={`/choirs/${props.choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {resultNotice}
       <section className="challenge-library-section" aria-label={t('sight.publishedQuestions')}>
@@ -340,7 +343,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
           reads={{ ...reads, scope }} open={(question, rhythmVoiceId) => setSelection({ question, rhythmVoiceId, fromCache: !catalog || !online })} />}
       </section>
     </main>
-    {props.canReadCloud && <FloatingAddButton label={t('sight.create')} onPress={() => setSelection({})} />}
+    {rhythm && props.canReadCloud && <FloatingAddButton label={t('sight.create')} onPress={() => setSelection({})} />}
   </div>;
 }
 
@@ -388,7 +391,8 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
     <button type="button" className="challenge-card-open" onClick={() => open(question, rhythmBoard?.voiceId)}>
       <span><strong>{question.title}</strong>
         {!rhythm && <QuestionSummary question={question} access={reads} />}
-        <small>{publisherLabel(question.publisher, t)}{showVersions && ` · ${versionTag(question.version)}`}{offlineLabel && ` · ${offlineLabel}`}</small></span>
+        <small className={!rhythm && question.publisher.kind === 'member' && question.publisher.own && !showVersions && !offlineLabel
+          ? 'visually-hidden' : undefined}>{publisherLabel(question.publisher, t)}{showVersions && ` · ${versionTag(question.version)}`}{offlineLabel && ` · ${offlineLabel}`}</small></span>
       <ChevronRight size={17} aria-hidden="true" />
     </button>
     {(rhythm || showDetailsButton || Boolean(participants)) && <div className="challenge-card-podium">
@@ -917,6 +921,15 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
       voices={rhythm ? tapVoices.map(({ voice, label }) => ({ id: voice.id, label }))
         : allParts.flatMap(part => part.lines.map(({ voice }) => ({ id: voice.id, label: voiceLabel(voice) })))} />,
   } : undefined;
+  const titleField = <div className="challenge-form-field">
+    <label htmlFor={`${id}-name`}>{t('sight.name')}</label>
+    <input id={`${id}-name`} name="title" value={title} maxLength={SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH} disabled={saving} required
+      onChange={event => {
+        const value = event.target.value;
+        setTitleOverride(value);
+        event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
+      }} />
+  </div>;
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${rhythm && loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
@@ -958,20 +971,22 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
     <main className="page-shell challenge-page">
       {resultNotice}
       <FeedbackMessage feedback={feedback} />
-      {editing && <form className="challenge-form" aria-labelledby={`${id}-heading`} onSubmit={event => {
+      {editing && <form className={rhythm ? "challenge-form" : "challenge-form singing-editor"} aria-labelledby={`${id}-heading`} onSubmit={event => {
         event.preventDefault();
         void save();
       }}>
         <div className="challenge-form-sources">
+          {!rhythm && titleField}
           <div className="challenge-form-field">
             <label htmlFor={`${id}-source`}>{t('sight.questionSource')}</label>
             <select id={`${id}-source`} name="source" value={sourceMode} disabled={saving} onChange={event => changeSourceMode(event.target.value as SourceMode)}>
-              {saved && <option value="saved">{t('sight.keepSnapshot')}</option>}
+              {saved && (rhythm ? <option value="saved">{t('sight.keepSnapshot')}</option>
+                : <optgroup label={t('sight.keepSnapshot')}><option value="saved">{saved.snapshot.name}{versionSuffix}</option></optgroup>)}
               <option value="library">{t('sight.chooseLibrarySource')}</option>
               <option value="upload">{t('sight.uploadSource')}</option>
             </select>
           </div>
-          {sourceMode === 'saved' && saved && <p className="challenge-source-file">
+          {rhythm && sourceMode === 'saved' && saved && <p className="challenge-source-file">
             <span>{t('sight.savedSource')}{versionSuffix}</span><strong>{saved.snapshot.name}</strong>
           </p>}
           {sourceMode === 'upload' && <div className="challenge-form-field">
@@ -1035,22 +1050,14 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
             <label><input type="radio" name="publication" value="official" checked={publication === 'official'}
               onChange={() => setPublication('official')} />{t('sight.officialPublisher')}</label>
           </fieldset>}
-          <div className="challenge-form-field">
-            <label htmlFor={`${id}-name`}>{t('sight.name')}</label>
-            <input id={`${id}-name`} name="title" value={title} maxLength={SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH} disabled={saving} required
-              onChange={event => {
-                const value = event.target.value;
-                setTitleOverride(value);
-                event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
-              }} />
-          </div>
+          {rhythm && titleField}
           <div className="challenge-actions">
             {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
             <button type="submit" className="primary-button"
               disabled={invalidSelection || saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>
-            {saved?.snapshot.editToken && editable && <button type="button" className="secondary-button"
+            {saved?.snapshot.editToken && editable && <button type="button" className={rhythm ? "secondary-button" : "singing-delete"}
               disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
-              {t('sight.deleteQuestion')}
+              {!rhythm && <Trash2 size={17} aria-hidden="true" />}{t('sight.deleteQuestion')}
             </button>}
           </div>
         </div>

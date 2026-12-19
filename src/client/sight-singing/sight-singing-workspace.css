@@ -153,18 +153,55 @@
 .challenge-version-filter select { min-height: 44px; padding: .35rem .4rem; border: 1px solid var(--line);
   border-radius: .6rem; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
 
-.singing-piece { margin-block: .75rem; }
-.singing-piece h2 { margin: 0; font-size: 1.05rem; }
+.challenge-library[data-singing] .task-header {
+  max-inline-size: 52rem; margin-inline: auto; border: 0; padding-block: 1.25rem .75rem;
+}
+.challenge-library[data-singing] .challenge-page { max-width: 50rem; padding-block: .5rem 2rem; }
+.singing-create {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px;
+  padding: .5rem .95rem; border-radius: 2rem; font-size: .94rem;
+}
+.singing-piece {
+  --cover-size: clamp(3.5rem, 8vw, 4.25rem);
+  --gutter: clamp(.875rem, 3vw, 1.35rem);
+  margin-block: 0 1rem; border-radius: 1.15rem; background: var(--surface);
+  box-shadow: 0 2px 8px rgb(20 58 54 / 5%), 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+}
+.singing-piece h2 { margin: 0; font-size: clamp(1.125rem, 3vw, 1.3rem); }
 .singing-piece h2 button {
-  display: flex; align-items: center; gap: .65rem; inline-size: 100%; padding: 1rem;
-  border: 1px solid var(--line); border-radius: .85rem; background: var(--surface);
+  display: flex; align-items: center; gap: .9rem; inline-size: 100%; padding: var(--gutter);
+  border: 0; border-radius: 1.15rem; background: transparent;
   text-align: start; overflow-wrap: anywhere; color: var(--ink); font: inherit; cursor: pointer;
 }
-.singing-piece h2 button:is(:hover, [aria-expanded="true"]) { background: var(--brand-soft); }
-.singing-piece h2 button[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
-.singing-piece h2 svg { flex: none; color: var(--brand); }
-.singing-piece h2 small { margin-inline-start: auto; font-weight: 500; color: var(--muted); flex: none; }
-.singing-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-block: .45rem; }
+.singing-piece h2 button:hover { background: var(--wash); }
+.singing-cover {
+  display: grid; place-items: center; flex: none; width: var(--cover-size); aspect-ratio: 1;
+  border-radius: .7rem; background: var(--brand-soft); color: var(--brand);
+}
+.singing-piece h2 button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.singing-piece h2 button > svg:last-child { flex: none; color: var(--muted); }
+.singing-piece h2 small { margin-inline-start: auto; font-size: .875rem; font-weight: 500; color: var(--muted); flex-shrink: 0; max-width: 30%; }
+.singing-piece .challenge-card-grid {
+  display: block; margin: 0; padding-inline: var(--gutter); counter-reset: exercise;
+}
+.singing-piece .challenge-card { border: 0; border-block-start: 1px solid var(--line); border-radius: 0; }
+.singing-piece .challenge-card-open {
+  min-block-size: 4.5rem; align-items: center; gap: .85rem; padding: .85rem 0; counter-increment: exercise;
+}
+.singing-piece .challenge-card-open::before {
+  content: counter(exercise, decimal-leading-zero) / "";
+  color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; text-align: center;
+  flex: none; inline-size: var(--cover-size);
+}
+.singing-piece .challenge-card-open > span { display: flex; align-items: center; flex: 1; flex-wrap: wrap; gap: .4rem .75rem; }
+.singing-piece .challenge-card-open small { margin-inline-start: auto; }
+.singing-piece .challenge-card-podium { border: 0; padding-block-end: .5rem; }
+.singing-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+@media (width < 36rem) {
+  .singing-piece .challenge-card-open > span { flex-direction: column; align-items: start; }
+  .singing-piece .challenge-card-open small { margin: 0; }
+  .singing-piece h2 button, .singing-piece .challenge-card-open { gap: .65rem; }
+}
 .singing-tag {
   display: inline-grid; place-items: center; box-sizing: border-box;
   min-inline-size: 1.4rem; min-block-size: 1.4rem; max-inline-size: 100%;
@@ -177,16 +214,12 @@
 .singing-parts legend { padding: 0; font-weight: 650; margin-block-end: .55rem; }
 .singing-parts small { display: block; margin-block-start: .45rem; color: var(--muted); }
 .singing-part-grid {
-  display: grid; gap: .55rem;
+  display: grid; gap: 0 1.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 .singing-part-row {
   display: flex; min-inline-size: 0; align-items: center; gap: .35rem;
-  border: 1px solid var(--line); border-radius: .85rem; padding: .2rem .4rem .2rem .85rem;
-}
-.singing-part-row[data-checked="true"] {
-  border-color: color-mix(in srgb, var(--brand) 24%, var(--surface));
-  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface));
+  border-block-start: 1px solid var(--line); padding-block: .25rem;
 }
 .singing-part-row label {
   display: flex; align-items: center; gap: .6rem; flex: 1; min-inline-size: 0;
@@ -217,3 +250,53 @@
 .singing-tag-input button:last-child { background: var(--brand); color: var(--surface); }
 .singing-part-row:has(.singing-tag-input) { flex-wrap: wrap; padding-block: .35rem; }
 .singing-part-row:has(.singing-tag-input) label { min-inline-size: min(100%, 6.25rem); }
+
+.challenge-form.singing-editor {
+  --inset: clamp(.875rem, 2.5vw, 1.25rem);
+  background: transparent; border: none; padding: 0; gap: 1rem;
+}
+.singing-editor > :is(.challenge-form-sources, .challenge-range-editor, .singing-parts) {
+  background: var(--surface); border-radius: 1rem; padding: var(--inset); margin: 0;
+  box-shadow: 0 1px 5px rgb(20 58 54 / 5%), 0 0 0 1px var(--line);
+}
+.singing-editor .challenge-form-field > label { color: var(--muted); font-weight: 500; font-size: .94rem; }
+.singing-editor .challenge-form-field > :is(input, select) {
+  min-height: 44px; background: var(--canvas); border-color: transparent; text-overflow: ellipsis;
+}
+.singing-editor .challenge-form-field input[name="title"] { font-weight: 650; }
+.singing-range-header { display: flow-root; margin-block: -6px; }
+.singing-range-header h2 { float: inline-start; font-size: 1rem; line-height: 44px; max-inline-size: 52%; overflow-wrap: anywhere; }
+.singing-range-header .challenge-range-advanced { margin: 0; }
+.singing-range-header summary {
+  display: flex; align-items: center; gap: .4rem; padding: 0; width: fit-content;
+  margin-inline-start: auto; max-inline-size: 46%; overflow-wrap: anywhere; font-size: .94rem; color: var(--brand);
+}
+.singing-range-header summary svg { flex: none; }
+.singing-range-header details[open] summary { font-weight: 700; }
+.singing-range-header .challenge-range-tune {
+  clear: both; padding: .6rem 0; border: 0; border-top: 1px solid var(--line);
+}
+.singing-editor .singing-parts { padding-block-end: .25rem; }
+.singing-editor .singing-parts legend { float: inline-start; margin-block-end: .7rem; }
+.singing-editor .singing-part-grid { clear: both; }
+.singing-editor .challenge-form-details { align-items: center; }
+.singing-editor .challenge-actions { flex: 1; margin: 0; justify-content: end; }
+.singing-editor .challenge-actions .primary-button { min-inline-size: min(48%, 14rem); justify-content: center; }
+.singing-delete { order: -1; margin-inline-end: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; }
+.singing-delete:hover { color: var(--ui-danger); }
+@media (width < 45rem) {
+  .singing-editor .challenge-form-sources { gap: 0; padding-block: .25rem; }
+  .singing-editor .challenge-form-field {
+    grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr); align-items: center; padding-block: .25rem;
+  }
+  .singing-editor .challenge-form-field + .challenge-form-field { border-block-start: 1px solid var(--line); }
+  .singing-editor .challenge-form-field > :is(input, select) { background: transparent; padding-inline: .1rem; }
+  .singing-editor .challenge-form-field > :is(small, p, button) { grid-column: 1 / -1; }
+}
+@media (min-width: 45rem) {
+  .singing-range-header .challenge-range-tune { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  .singing-editor .challenge-range-editor { flex: none; }
+  .singing-editor .challenge-range-notation {
+    flex: none; contain: inline-size; min-block-size: 8rem; max-block-size: max(24rem, 48svh);
+  }
+}
