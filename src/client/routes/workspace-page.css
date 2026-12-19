@@ -106,28 +106,6 @@
 }
 .workspace-language-trigger[aria-expanded="true"] { background: var(--canvas); }
 .workspace-language-trigger[aria-expanded="true"] .workspace-language-chevron { rotate: 180deg; }
-.workspace-language-popover {
-  inline-size: min(17rem, calc(100vw - 2rem));
-  overflow: auto;
-}
-.workspace-language-popover [role="menu"] { outline: none; }
-.workspace-language-popover [role="menuitemradio"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .5rem;
-  min-block-size: 44px;
-  padding: .45rem .7rem;
-  border-radius: .5rem;
-  outline: none;
-  cursor: pointer;
-}
-.workspace-language-popover [role="menuitemradio"][data-focused] {
-  color: var(--brand);
-  background: var(--brand-soft);
-}
-.workspace-language-popover [role="menuitemradio"] > svg { flex: none; color: var(--brand); }
-.workspace-language-error { margin: 0 .9rem .65rem 2.7rem; color: var(--muted); font-size: .85rem; }
 .workspace-settings-version, .workspace-language-current {
   flex: none;
   color: var(--muted);

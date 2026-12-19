@@ -22,7 +22,8 @@ test("invitations admit guests and members and retain the chosen language offlin
         // Follow the invitation in a chosen language, then exercise the same
         // membership offline without a second database or sign-in.
         await page.goto(fixture.origin);
-        await page.getByRole("combobox", { name: "语言" }).selectOption("en");
+        await page.getByRole("button", { name: "语言" }).click();
+        await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("lang", "en");
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
       }

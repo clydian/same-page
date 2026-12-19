@@ -2,7 +2,56 @@
   "home": {
     "features": "Caratteristiche del prodotto",
     "summary": "Uno spazio per gli spartiti del coro. Leggete e annotate insieme, ascoltate la vostra parte in MusicXML ed esercitatevi nel canto a prima vista e nel ritmo.",
-    "title": "Provate insieme sullo stesso spartito"
+    "title": "Uno spartito per provare insieme",
+    "notes": "Annotate insieme",
+    "player": "Ascolta la tua parte",
+    "practice": "Perfeziona il passaggio",
+    "closing": "Pronti per le prove?",
+    "tabs": {
+      "shared": "Livelli",
+      "personal": "Note private",
+      "replace": "Sostituisci PDF",
+      "offline": "Offline",
+      "devices": "Dispositivi",
+      "player": "Volume",
+      "loop": "Ripetizione",
+      "singing": "Lettura cantata",
+      "rhythm": "Ritmo",
+      "degrees": "Do mobile"
+    },
+    "loop": "Seleziona un passaggio difficile e cantalo più volte insieme alla musica.",
+    "degrees": "Attiva il do mobile nella partitura MusicXML reimpaginata. I gradi della scala appaiono automaticamente sotto le note.",
+    "volume": "Regola il volume di ogni voce. Prova a silenziare la tua parte e ascolta le altre per trovare il tuo posto nell’armonia.",
+    "examples": {
+      "shared": {
+        "title": "Voci diverse, condividi note a strati",
+        "description": "I requisiti per le prove sono condivisi gerarchicamente dalla voce. Le persone autorizzate possono lasciare note e tutti possono visualizzarle sullo stesso spartito."
+      },
+      "personal": {
+        "title": "Visualizza le note condivise su richiesta e conserva le note personali da solo",
+        "description": "Seleziona le note della parte che desideri visualizzare e puoi anche scrivere i tuoi promemoria a livello personale. Per impostazione predefinita, solo tu puoi vederli."
+      },
+      "replace": {
+        "title": "Sostituisci gli spartiti e conserva le note",
+        "description": "Dopo aver sostituito il PDF, le note esistenti verranno conservate e verranno comunque visualizzate secondo il numero e la posizione della pagina originale; dopo la modifica del layout, controllare la posizione delle note."
+      },
+      "offline": {
+        "title": "Disponibile offline, sincronizzato online",
+        "description": "Salva in anticipo per l'utilizzo offline. Puoi continuare a leggere gli spartiti musicali e prendere appunti anche se Internet è disconnesso. Dopo il ripristino di Internet, le note continueranno a essere sincronizzate."
+      },
+      "devices": {
+        "title": "Uno spartito, disponibile su più dispositivi",
+        "description": "Installa Same Page su Android, iPhone, iPad, Windows o Mac per aprire le stesse partiture e annotazioni sui tuoi dispositivi."
+      },
+      "singing": {
+        "title": "Lettura cantata",
+        "description": "Dopo aver cantato, controlla intonazione, punteggio e classifica dell’esercizio."
+      },
+      "rhythm": {
+        "title": "Ritmo",
+        "description": "Scopri quali tocchi erano in anticipo o in ritardo e consulta punteggio e classifica dell’esercizio."
+      }
+    }
   },
   "showcase": {
     "notes": {

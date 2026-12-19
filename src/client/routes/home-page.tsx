@@ -19,8 +19,15 @@ import {
   type ChoirSummary,
 } from "../../shared/choirs";
 import { useProductIntro } from "../components/use-product-intro";
-import { HomeFeatures, HomeFeatureOverview } from "./home-features";
+import { LanguageSelect } from "../components/language-select";
+import { InstallButton } from "../install/install-entry";
+import screens from "../assets/home/choir-devices.webp";
+import { Menu as MenuIcon } from "lucide-react";
+import { MenuTrigger, Popover, MenuItem } from "react-aria-components";
+import { Menu } from "../navigation/overlays";
+import { HomeFeatures } from "./home-features";
 import "./home-features.css";
+import "./marketing-home.css";
 import {
   clearPreviewGuestSession,
 } from "../auth/preview-guest-session";
@@ -152,39 +159,55 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
 }) {
   const t = useMessages("entry");
   const { pathname } = useLocation();
-  const legacyAppLaunch = useInstall()?.legacyAppLaunch;
+  const install = useInstall();
   const content = useProductIntro();
+  const common = useMessages("common");
+  const system = useMessages("system");
+  const intro = useMessages("public-intro");
+  const navigate = useNavigate();
+  const links = [
+    { path: "/pricing", name: common("pricing") },
+    ...(!install?.hidden ? [{ path: "/install", name: system("installEntry.install") }] : []),
+  ];
   return (
-    <div className="marketing-page" data-public-home={pathname === "/" && !legacyAppLaunch ? "" : undefined}>
+    <div className="marketing-page" data-public-home={pathname === "/" && !install?.legacyAppLaunch ? "" : undefined}>
       <AppHeader
-        actions={
-          session.data?.user || session.isPending ? null : (
-            <Link className="header-action header-action--primary" to="/login">
-              {t("drive.login")}
-            </Link>
-          )
-        }
+        actions={<>
+          {links.map(link => <Link className="home-link" key={link.path} to={link.path}>{link.name}</Link>)}
+          <LanguageSelect />
+          {!session.data?.user && !session.isPending && <Link className="home-login" to="/login">{t("drive.login")}</Link>}
+          <MenuTrigger>
+            <Button className="home-menu" aria-label={common("mainNavigation")}><MenuIcon size={21} /></Button>
+            <Popover placement="bottom end" className="file-menu-popover">
+              <Menu onAction={path => void navigate(String(path))}>
+                {links.map(link => <MenuItem key={link.path} id={link.path}>{link.name}</MenuItem>)}
+              </Menu>
+            </Popover>
+          </MenuTrigger>
+        </>}
       />
 
       <main className="marketing-content">
         <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
             <h1 id="page-title">{content.title}</h1>
-            <div className="hero-description"><p>{content.summary}</p></div>
+            <p className="hero-description">{content.summary}</p>
             <div className="hero-actions">
               {hasDriveIdentity ? <>
                 <Link className="primary-button hero-cta" to="/drives">{t("home.myDrives")}</Link>
                 {previewAction}
               </> : (
-                <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
+                <Link className="primary-button hero-cta" to={loginHref(createDriveHref)}>{t("drive.create")}</Link>
               )}
             </div>
           </div>
-          <div className="marketing-hero__art">
-            <HomeFeatureOverview content={content} />
-          </div>
+          <img className="home-screens" src={screens} width={2520} height={1440} alt={content.overview.alt} fetchPriority="high" />
         </section>
         <HomeFeatures content={content} />
+        {install && !install.hidden && <section className="home-install" aria-labelledby="home-install-title">
+          <h2 id="home-install-title">{intro("home.closing")}</h2>
+          <InstallButton className="primary-button" />
+        </section>}
       </main>
 
       {session.data?.user && <BottomNavigation />}

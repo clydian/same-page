@@ -124,13 +124,17 @@ describe("AppRoutes", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "同一份谱，一起排练" })).toBeVisible();
-    const features = screen.getByRole("navigation", { name: "产品特点" });
-    for (const [name, section] of [["乐谱笔记", "notes"], ["MusicXML 播放器", "player"], ["练习", "practice"]]) {
-      expect(within(features).getByRole("link", { name })).toHaveAttribute("href", `#feature-${section}`);
+    expect(await screen.findByRole("heading", { name: "一份谱，一起练" })).toBeVisible();
+    for (const [name, count] of [["一起记谱", 5], ["听清自己的声部", 3], ["把这一段练准", 2]] as const) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeVisible();
+      expect(within(screen.getByRole("group", { name })).getAllByRole("button")).toHaveLength(count);
     }
-    expect(screen.getByRole("link", { name: "创建免费云盘" })).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
+    const header = within(screen.getByRole("banner"));
+    expect(header.getByRole("button", { name: "语言" })).toHaveTextContent("zh-Hans");
+    expect(header.getByRole("link", { name: "价格与方案" })).toHaveAttribute("href", "/pricing");
+    const notes = within(screen.getByRole("group", { name: "一起记谱" }));
+    expect(notes.getByRole("button", { name: "分层共享" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: "创建云盘" })).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
     expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/about");
     expect(screen.queryByRole("link", { name: "打开示例乐谱" })).not.toBeInTheDocument();
@@ -413,7 +417,7 @@ describe("AppRoutes", () => {
     const view = render(tree);
     await waitFor(() => expect(router.state.location.hash).toBe(""));
     expect(screen.getByRole("heading", { name: "加入云盘" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "同一份谱，一起排练" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url, init]) => url === "/api/guest/session" && init?.method === "POST")).toBe(false);
     vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false } as ReturnType<typeof authClient.useSession>);
     view.rerender(<StrictMode><RouterProvider router={router} /></StrictMode>);

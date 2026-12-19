@@ -1,5 +1,5 @@
 import { useMessages } from "../../i18n";
-import { LanguageSelect } from "../../i18n/language-select";
+import { LanguageSelect } from "./language-select";
 import { Link } from "react-router-dom";
 import { connectionsEnabled, connectionWebsites } from "../connection/connection";
 

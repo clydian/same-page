@@ -121,7 +121,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
     await withFooterNavigationEvidence(page, evidence, async record => {
     await page.setViewportSize({ width: 320, height: 800 });
     await page.goto(`${origin}/`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("link", { name: "创建免费云盘", exact: true }).waitFor();
+    await page.getByRole("link", { name: "创建云盘", exact: true }).waitFor();
     assert.equal(new URL(page.url()).pathname, "/");
     const footer = page.getByRole("contentinfo");
     for (const name of ["使用手册", "关于与更新", "隐私政策"]) {
@@ -265,7 +265,7 @@ test("phone public home and direct invitation entry remain usable at 320px", asy
   const page = await openPage(browser, "guest");
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto(`${origin}/#home`);
-  await expect(page.getByRole("link", { name: "创建免费云盘", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "创建云盘", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "登录", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "输入邀请码", exact: true })).toHaveCount(0);
   await expect(page.getByText("打开示例乐谱", { exact: true })).toHaveCount(0);
