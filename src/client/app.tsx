@@ -10,7 +10,7 @@ import { InstallProvider } from "./install/install-provider";
 import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
 import { OrdinaryPage } from "./components/ordinary-page";
-import { RouteContent } from "./components/route-content";
+import { PreloadedRoute, RouteContent } from "./components/route-content";
 import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
 import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useParams } from "react-router-dom";
@@ -22,7 +22,7 @@ import { AppFooter } from "./components/app-footer";
 import { ReloadPrompt } from "./components/reload-prompt";
 import { markRouteTransitionMilestones } from "./performance/loading-performance";
 import { LocalIdentityObserver } from "./platform/local-identity-observer";
-import { ReaderPage } from "./reader/reader-runtime";
+import { readerRoute } from "./reader/reader-runtime";
 import { HomePage } from "./routes/home-page";
 import { NotFoundPage } from "./routes/not-found-page";
 import { ProductIntroPage } from "./routes/product-intro-page";
@@ -147,7 +147,7 @@ export function AppRoutes() {
             element={<RouteContent><PianoPage /></RouteContent>} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
-            element={<RouteContent><ReaderPage /></RouteContent>}
+            element={<PreloadedRoute key={location.pathname} route={readerRoute} />}
           />
         </Routes>
       <PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
@@ -163,7 +163,7 @@ function WorkspaceConnectionLayout() {
 
 function DriveFilesRoute() {
   const { choirId } = useParams();
-  return <RouteContent resetKey={choirId}><libraryRoute.Page /></RouteContent>;
+  return <PreloadedRoute key={choirId} route={libraryRoute} resetKey={choirId} />;
 }
 
 function OrdinaryPageLayout() {

@@ -1,4 +1,4 @@
-import { createElement, lazy, useState, type ComponentType } from "react";
+import { lazy, type ComponentType } from "react";
 
 // Keep only route code between visits. A completed preload can render on the
 // first pass, without suspending again on an already resolved import.
@@ -14,11 +14,5 @@ export function preloadRoute(load: () => Promise<{ default: ComponentType }>) {
       throw error;
     });
   }
-  const LazyPage = lazy(preload);
-  function Page() {
-    // Keep the component type fixed for the lifetime of this visit.
-    const [Route] = useState(() => ready ?? LazyPage);
-    return createElement(Route);
-  }
-  return { Page, preload };
+  return { createPage: () => ready ?? lazy(preload), preload };
 }

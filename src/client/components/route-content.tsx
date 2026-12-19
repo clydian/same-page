@@ -4,7 +4,7 @@ import { ReaderShell } from "../navigation/reader-loading";
 import { driveSettingsParent } from "../navigation/drive-history";
 import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell";
 import { appLaunchPath } from "../pwa-navigation";
-import { Component, Suspense, type ReactNode } from "react";
+import { Component, Suspense, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useLocation, useMatch } from "react-router-dom";
 import { DrivePage } from "../score-library/drive-page";
 import { AppHeader } from "./app-header";
@@ -14,6 +14,13 @@ import { TaskHeader } from "./task-header";
 import { LoadingStatus } from "./loading-status";
 import { RouteFailure } from "./route-failure";
 import { driveSettingsTitleKey } from "./route-titles";
+
+// Keep the lazy type stable above Suspense during this visit. React also
+// caches rejections on that type, so the next visit needs a fresh one.
+export function PreloadedRoute({ route, resetKey }: { route: { createPage: () => ComponentType }; resetKey?: string }) {
+  const [Page] = useState(route.createPage);
+  return <RouteContent resetKey={resetKey}><Page /></RouteContent>;
+}
 
 export function RouteContent({ children, showHeader = true, resetKey }: { children: ReactNode; showHeader?: boolean; resetKey?: string }) {
   const { pathname } = useLocation();

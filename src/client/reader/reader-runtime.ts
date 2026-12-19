@@ -3,9 +3,8 @@ import { preloadRoute } from "../navigation/preload-route";
 // offline reader import and block the drive identity route after reconnect.
 import "../settings/use-read-resource";
 
-export const { Page: ReaderPage, preload: loadReaderPage } = preloadRoute(
-  () => import("../routes/reader-page"),
-);
+export const readerRoute = preloadRoute(() => import("../routes/reader-page"));
+export const loadReaderPage = readerRoute.preload;
 
 export async function prepareReaderRuntime() {
   const [, pdf] = await Promise.all([
