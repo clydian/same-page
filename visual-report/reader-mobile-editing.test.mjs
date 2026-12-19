@@ -382,14 +382,20 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     await page.getByRole("textbox", { name: "笔记文本", exact: true }).fill("统一编辑回归");
     const done = page.getByRole("button", { name: "完成文字输入", exact: true });
     await expect(done).toHaveText("完成");
-    await expect(page.locator('.annotation-composer-instruction')).toBeVisible();
-    await expect(page.locator('.annotation-composer-instruction')).toContainText("轻点空白处完成");
+    const status = page.locator('.annotation-composer-hint');
+    await expect(status).toHaveText("正在输入文字");
+    await expect(status).toBeVisible();
     await assertEventually(page, () => {
       const hint = document.querySelector('.annotation-composer-hint').getBoundingClientRect();
       const done = document.querySelector('.reader-composer-done').getBoundingClientRect();
-      return hint.left >= 0 && hint.right <= innerWidth && done.left >= 0 && done.right <= innerWidth
-        && (hint.right <= done.left || hint.bottom <= done.top || done.bottom <= hint.top);
+      return Math.abs(hint.left + hint.width / 2 - innerWidth / 2) < 1
+        && hint.right <= done.left && done.right <= innerWidth;
     });
+    await page.setViewportSize({ width: 240, height: 800 });
+    await expect(status).toBeHidden();
+    await done.click({ trial: true });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(status).toBeVisible();
     await done.click();
     await page.getByRole("button", { name: "选择", exact: true }).click();
     await page.getByRole("button", { name: "统一编辑回归", exact: true }).click();

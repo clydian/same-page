@@ -2508,7 +2508,6 @@ h1 {
   color: var(--ui-accent, #173c40); background: rgb(0 0 0 / 8%); pointer-events: auto; touch-action: none;
 }
 .annotation-composer-layer { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 140px; padding: 0 8px; color: var(--ui-muted, #526761); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.annotation-composer-hint { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 3px 9px; border-radius: 6px; background: rgb(var(--ui-surface-rgb, 253 253 250) / 92%); color: var(--ui-muted, #62716b); font-size: 11px; font-weight: 400; white-space: nowrap; pointer-events: none; }
 .annotation-composer-layer-color { width: 12px; height: 12px; flex-shrink: 0; border: 1px solid rgb(0 0 0 / 12%); border-radius: 3px; }
 .annotation-composer-styles { position: absolute; z-index: 2; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; max-width: calc(100% - 24px); border: 1px solid rgb(34 65 63 / 14%); border-radius: 16px; background: rgb(var(--ui-surface-rgb, 253 253 250) / 98%); box-shadow: 0 4px 18px rgb(28 49 43 / 10%); font-size: 13px; }
 .annotation-text-composer button:not(.annotation-move-handle) { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 10px; border: 0; border-radius: 10px; color: inherit; background: transparent; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }

@@ -82,7 +82,8 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
   const measureRef = useRef<HTMLSpanElement>(null);
   const dragging = useRef<{ pointerId: number; x: number; y: number; origin: { x: number; y: number } } | null>(null);
   const textToolbarRef = useRef<HTMLDivElement>(null);
-  const textHeaderRef = useRef<HTMLDivElement>(null);
+  const textHintRef = useRef<HTMLParagraphElement>(null);
+  const textDoneRef = useRef<HTMLButtonElement>(null);
   const pendingTextPlacement = useRef<PendingTextPlacement | null>(null);
   const openingPoint = useRef<{ x: number; y: number } | null>(null);
   const backdropPointers = useRef(new Set<number>());
@@ -123,11 +124,19 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
       const top = viewport?.offsetTop ?? 0;
       const left = viewport?.offsetLeft ?? 0;
       let y = (rect?.top ?? 0) + position.y * height;
+      const hint = textHintRef.current;
+      const hintBox = hint?.getBoundingClientRect();
+      const doneBox = textDoneRef.current?.getBoundingClientRect();
+      if (hint && hintBox && doneBox) {
+        // Keep the hint measurable so it can reappear when space returns.
+        const fits = hintBox.right + 8 <= doneBox.left && hint.scrollWidth <= hint.clientWidth;
+        hint.style.visibility = fits ? "" : "hidden";
+      }
       // Reserve the safe area, hint and move handle even with a hardware keyboard. Translate
       // the paper and all layers together; annotation coordinates stay unchanged.
       if (paper && !dragging.current) {
         y -= paperPan.current;
-        const safeTop = Math.max(top + 16, (textHeaderRef.current?.getBoundingClientRect().bottom ?? top) + 8);
+        const safeTop = Math.max(top + 16, (hintBox?.bottom ?? top) + 8);
         const safeBottom = Math.min(top + (viewport?.height ?? window.innerHeight) - 16, (textToolbarRef.current?.getBoundingClientRect().top ?? Infinity) - 56);
         const lineHeight = fontSize * 1.25;
         const oversized = textHeight > safeBottom - safeTop;
@@ -340,10 +349,10 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
           backdropTap.current = null;
         }}
       >
-        {textEditor && <button type="submit" className="reader-composer-done" aria-label={t("finishTextInput")} disabled={textSaving || finishing}>{t("done")}</button>}
-        {textEditor && <div className="annotation-composer-heading" data-no-native-selection ref={textHeaderRef}>
-          <p className="reader-edit-gesture-hint annotation-composer-hint"><strong>{t("enteringText")}</strong><span className="annotation-composer-instruction">{t("tapBlankToFinish")}</span></p>
-        </div>}
+        {textEditor && <button type="submit" ref={textDoneRef} className="reader-composer-done" aria-label={t("finishTextInput")} disabled={textSaving || finishing}>{t("done")}</button>}
+        {textEditor && <p className="reader-edit-gesture-hint annotation-composer-hint" data-no-native-selection ref={textHintRef}>
+          <strong>{t("enteringText")}</strong>
+        </p>}
         <div ref={textToolbarRef} className="annotation-composer-styles" data-no-native-selection role="group" aria-label={t("textStyle")} onPointerDown={event => {
           const input = textInputRef.current;
           textSelection.current = input ? { start: input.selectionStart, end: input.selectionEnd, direction: input.selectionDirection } : null;
