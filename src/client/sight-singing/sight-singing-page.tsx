@@ -10,7 +10,8 @@ import { useAppLocale, useMessages } from '../../i18n';
 import { attachmentAccept, attachmentFormat, attachmentNameSchema } from '../../shared/attachments';
 import { scoreDisplayName } from '../../shared/score-display-name';
 import type { ScoreSummary } from '../../shared/scores';
-import { publishedQuestionResponseSchema, publishedQuestionsSchema, SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH, SIGHT_SINGING_SCORE_MAX_BYTES,
+import { pieceGroups, questionPiece, publishedQuestionResponseSchema, publishedQuestionsSchema,
+  SIGHT_SINGING_QUESTION_NAME_MAX_LENGTH, SIGHT_SINGING_SCORE_MAX_BYTES,
   type PracticeQuestionType, type PublishedQuestion, type QuestionBeats, type QuestionPublication } from '../../shared/sight-singing';
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from '../auth/application-identity';
@@ -42,7 +43,6 @@ import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
 import { PartRow, PieceCatalog, QuestionSummary, type SummaryAccess } from './piece-catalog';
-import { questionPiece, pieceGroups } from '../../shared/sight-singing';
 import { SettingsRequestError } from '../settings/settings-request';
 import { QuestionRangeEditor } from './question-range-editor';
 import { ScoreBadges } from './score-badge';
@@ -391,7 +391,8 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
         {!rhythm && <QuestionSummary question={question} access={reads} />}
         <small className={!rhythm && question.publisher.kind === 'member' && question.publisher.own && !showVersions && !offlineLabel
           ? 'visually-hidden' : undefined}>{publisherLabel(question.publisher, t)}{showVersions && ` · ${versionTag(question.version)}`}{offlineLabel && ` · ${offlineLabel}`}</small></span>
-      <ChevronRight size={17} aria-hidden="true" />
+      {rhythm ? <ChevronRight size={17} aria-hidden="true" />
+        : <span className="singing-practice-link">{t('practice')}<ChevronRight size={16} aria-hidden="true" /></span>}
     </button>
     {(rhythm || showDetailsButton || Boolean(participants)) && <div className="challenge-card-podium">
       {(participants !== undefined || showDetailsButton) && <div className="challenge-card-summary">
@@ -666,7 +667,8 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
   const [pieceName, setPieceName] = useState('');
   const [selection, setSelection] = useState<string[]>();
   const [tags, setTags] = useState<Record<string, string>>({});
-  const groups = pieceGroups(catalog).filter(group => group.id);
+  const currentPiece = saved && questionPiece(saved);
+  const groups = pieceGroups(catalog).filter(group => group.id && group.id !== currentPiece?.id);
   const target = groups.find(group => group.id === destination)?.items[0];
   const [voiceChoice, setVoiceChoice] = useState(initialRhythmVoiceId ?? '');
   const [first, setFirst] = useState(question?.first ?? 0);
@@ -1016,12 +1018,12 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
           {!rhythm && <div className="challenge-form-field">
             <label htmlFor={id + '-piece'}>{t('sight.piece')}</label>
             <select id={id + '-piece'} disabled={saving} value={destination} onChange={event => setDestination(event.target.value)}>
-              <option value="">{saved ? questionPiece(saved)?.name ?? t('sight.unfiled')
+              <option value="">{saved ? currentPiece?.name ?? t('sight.unfiled')
                 : sourceMode === 'library' ? attachment?.name ?? t('sight.bySource') : t('sight.unfiled')}</option>
-              {groups.filter(group => !saved || group.id !== questionPiece(saved)?.id).map(group =>
+              {groups.map(group =>
                 <option key={group.id} value={group.id}>{group.name} · {group.items[0].title}</option>)}
               <option value="new">{t('sight.newPiece')}</option>
-              {(saved ? questionPiece(saved) : sourceMode === 'library') && <option value="none">{t('sight.unfiled')}</option>}
+              {(saved ? currentPiece : sourceMode === 'library') && <option value="none">{t('sight.unfiled')}</option>}
             </select>
           </div>}
           {!rhythm && destination === 'new' && <div className="challenge-form-field">

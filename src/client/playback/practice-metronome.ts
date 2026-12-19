@@ -1,8 +1,8 @@
 import { midi } from '@coderline/alphatab';
+import type { PracticeClick } from '../../shared/practice-beat';
 import { schedulePracticeClick } from './click-audio';
 import { exportPracticeAudio, loadPracticeSoundFont } from './practice-soundfont';
 
-import type { PracticeClick } from '../../shared/practice-beat';
 export { practiceBeatAccent, type PracticeClick, type BeatAccent } from '../../shared/practice-beat';
 
 const sampleRate = 44100;

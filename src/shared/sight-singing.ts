@@ -17,11 +17,10 @@ const attachmentFields = z.object({
 export type PracticeQuestionType = 'sight-singing' | 'rhythm';
 const publicationKind = z.enum(['official', 'member']);
 export type QuestionPublication = z.infer<typeof publicationKind>;
-const visit = z.object({ number: z.string(), visit: z.number().optional() });
 export const PART_TAG_MAX_LENGTH = 16;
 const partTag = z.string().trim().min(1).max(PART_TAG_MAX_LENGTH).regex(/^[^\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+$/u);
 const manifest = z.object({
-  start: visit, end: visit, restricted: z.boolean(),
+  restricted: z.boolean(),
   parts: z.array(z.object({ track: z.number(), name: z.string(), tag: partTag.optional(), voices: z.array(z.string()) })),
 });
 export type SingingManifest = z.infer<typeof manifest>;

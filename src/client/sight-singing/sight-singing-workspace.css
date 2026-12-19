@@ -158,44 +158,46 @@
 }
 .challenge-library[data-singing] .challenge-page { max-width: 50rem; padding-block-start: .5rem; }
 .singing-piece {
-  --gutter: clamp(.875rem, 3vw, 1.35rem);
-  margin-block: 0 1rem; border-radius: 1.15rem; background: var(--surface);
-  box-shadow: 0 2px 8px rgb(20 58 54 / 5%), 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+  --gutter: clamp(.875rem, 3vw, 1.25rem);
+  --inset: clamp(.5rem, 1.5vw, .875rem);
+  margin-block: 0 1.5rem; border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--brand) 5%, var(--brand-soft));
 }
-.singing-piece h2 { margin: 0; font-size: clamp(1.125rem, 3vw, 1.3rem); }
+.singing-piece h2 { margin: 0; font-size: clamp(1.375rem, 3vw, 1.625rem); font-weight: 750; }
 .singing-piece h2 button {
-  display: flex; align-items: center; gap: .9rem; inline-size: 100%; padding: var(--gutter);
-  border: 0; border-radius: 1.15rem; background: transparent;
+  display: flex; align-items: center; gap: .65rem; inline-size: 100%; padding: 1rem var(--gutter);
+  border: 0; border-radius: 1.25rem; background: transparent;
   text-align: start; overflow-wrap: anywhere; color: var(--ink); font: inherit; cursor: pointer;
 }
-.singing-piece h2 button:hover { background: var(--wash); }
-.singing-piece h2 button[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-.singing-piece h2 button > svg:last-child { flex: none; color: var(--muted); }
-.singing-piece h2 small { margin-inline-start: auto; font-size: .875rem; font-weight: 500; color: var(--muted); flex-shrink: 0; max-width: 30%; }
+.singing-piece h2 button:hover { background: color-mix(in srgb, var(--brand) 5%, transparent); }
+.singing-piece h2 button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.singing-piece h2 svg { flex: none; color: var(--brand); }
+.singing-piece h2 small { margin-inline-start: auto; font-size: .9rem; font-weight: 500; color: var(--brand); flex-shrink: 0; max-width: 32%; }
 .singing-piece .challenge-card-grid {
-  display: block; margin: 0; padding-inline: var(--gutter);
+  grid-template-columns: minmax(0, 1fr); gap: var(--inset);
+  margin: 0; padding: 0 var(--inset) var(--inset);
 }
-.singing-piece .challenge-card { border: 0; border-block-start: 1px solid var(--line); border-radius: 0; }
+.singing-piece .challenge-card { border: 0; border-radius: .9rem; }
 .singing-piece .challenge-card-open {
-  min-block-size: 3.75rem; align-items: center; gap: .85rem; padding: .8rem 0;
+  min-block-size: 3.75rem; align-items: center; gap: .75rem; padding: .8rem var(--gutter);
 }
-.singing-piece .challenge-card-open > span { display: flex; align-items: center; flex: 1; flex-wrap: wrap; gap: .4rem .75rem; }
-.singing-piece .challenge-card-open small { margin-inline-start: auto; }
-.singing-piece .challenge-card-podium {
-  border: 0; border-radius: .8rem; margin-block-end: var(--gutter);
-  background: color-mix(in srgb, var(--brand-soft) 40%, var(--surface));
+.singing-piece .challenge-card-open > span:first-child {
+  display: flex; align-items: center; flex: 1; min-inline-size: 0; flex-wrap: wrap; gap: .4rem .65rem;
 }
-.singing-piece .challenge-card-summary { padding-inline-start: .85rem; }
+.singing-piece .challenge-card-open strong { font-size: 1.0625rem; }
+.singing-piece .challenge-card-open small { margin: 0; }
+.singing-practice-link {
+  display: inline-flex; align-items: center; gap: .15rem; max-inline-size: 35%; color: var(--brand); font-size: .94rem; font-weight: 600;
+}
+.singing-piece .singing-practice-link svg { margin: 0; color: inherit; }
+.singing-piece .challenge-card-podium { margin-inline: var(--gutter); }
+.singing-piece .challenge-card-summary { padding: 0; }
 .singing-piece .challenge-card-participants { margin-inline-start: auto; }
-.singing-piece .challenge-card-detail-button { margin-inline-start: 0; }
-.singing-piece .challenge-card-ranks { padding: 0 .85rem .85rem; gap: .6rem; }
+.singing-piece .challenge-card-detail-button { margin-inline: 0 -.75rem; }
+.singing-piece .challenge-card-ranks { padding: 0 0 .95rem; gap: .55rem; }
 .singing-piece .challenge-card-ranks li { gap: .6rem; }
 .singing-piece .challenge-card-result-main { font-size: .94rem; font-variant-numeric: tabular-nums; }
 .singing-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
-@media (width < 36rem) {
-  .singing-piece .challenge-card-open small { margin: 0; }
-  .singing-piece h2 button, .singing-piece .challenge-card-open { gap: .65rem; }
-}
 .singing-tag {
   display: inline-grid; place-items: center; box-sizing: border-box;
   min-inline-size: 1.4rem; min-block-size: 1.4rem; max-inline-size: 100%;
