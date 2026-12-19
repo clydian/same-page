@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "App update reminder",
     "ready": "New version is ready",
-    "otherWindows": "Please complete the operations in other score windows first, or close them.",
     "close": "Close update reminder",
     "view": "Check for updates"
   },

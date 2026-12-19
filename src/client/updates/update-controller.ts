@@ -299,7 +299,7 @@ export class UpdateController {
       if (!active || this.disposed) return;
       // Legacy vetoes carry no capability. Bind the retry to this exact worker.
       const build = event.data?.confirmBuild;
-      if (event.data?.safe === false && event.data.reason === undefined && typeof build === "string" && /^(?:[a-f0-9]{7,40}|development)$/.test(build)) {
+      if (manual && !confirmedBuild && event.data?.safe === false && event.data.reason === undefined && typeof build === "string" && /^(?:[a-f0-9]{7,40}|development)$/.test(build)) {
         updateNow = () => {
           if (this.phase !== "ready" || this.deferred?.updateNow !== updateNow || this.registration?.waiting !== waiting) return;
           this.deferred = undefined;

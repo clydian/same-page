@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "App-Update-Erinnerung",
     "ready": "Neue Version ist fertig",
-    "otherWindows": "Bitte schließen Sie zuerst die Vorgänge in anderen Partiturfenstern ab oder schließen Sie diese.",
     "close": "Update-Erinnerung schließen",
     "view": "Suchen Sie nach Updates"
   },

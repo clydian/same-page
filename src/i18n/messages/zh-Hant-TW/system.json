@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "應用更新提醒",
     "ready": "新版已準備好",
-    "otherWindows": "請先完成其他合譜視窗中的操作，或關閉它們。",
     "close": "關閉更新提醒",
     "view": "查看更新"
   },

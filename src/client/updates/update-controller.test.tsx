@@ -249,16 +249,19 @@ describe("update lifecycle feedback", () => {
       port.onmessage?.(new MessageEvent("message", { data: { safe: false, ...reply } }));
     });
     veto({});
-    expect(screen.queryByRole("button", { name: "立即更新" })).toBeNull();
+    expect(result.current.deferred?.updateNow).toBeUndefined();
     veto({ confirmBuild: "b".repeat(40) });
     const retry = result.current.deferred!.updateNow!;
-    expect(screen.getByRole("button", { name: "立即更新" })).toBeEnabled();
+    expect(retry).toBeTypeOf("function");
     Object.assign(registration, { waiting: next });
     act(() => retry());
     expect(waiting.postMessage).toHaveBeenCalledTimes(2);
     expect(next.postMessage).not.toHaveBeenCalled();
     act(() => { vi.advanceTimersByTime(11000); controller.autoApply(); });
     expect(next.postMessage).toHaveBeenCalledWith({ type: "SAME_PAGE_SAFE_UPDATE", requested: true, automatic: true }, expect.any(Array));
+    act(() => port.onmessage?.(new MessageEvent("message", { data: { safe: false, confirmBuild: "c".repeat(40) } })));
+    expect(result.current.deferred?.updateNow).toBeUndefined();
+    expect(screen.getByText("更新已准备好")).toBeInTheDocument();
   });
 
   it("keeps blocked guidance on foreground and ignores a prior port after a retry", async () => {

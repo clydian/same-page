@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "Rappel de mise à jour de l'application",
     "ready": "La nouvelle version est prête",
-    "otherWindows": "Veuillez d'abord terminer les opérations dans les autres fenêtres de partition ou les fermer.",
     "close": "Fermer le rappel de mise à jour",
     "view": "Vérifier les mises à jour"
   },

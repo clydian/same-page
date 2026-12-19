@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "Lembrete de atualização do aplicativo",
     "ready": "Nova versão está pronta",
-    "otherWindows": "Por favor, complete primeiro as operações em outras janelas de pontuação ou feche-as.",
     "close": "Fechar lembrete de atualização",
     "view": "Verifique se há atualizações"
   },

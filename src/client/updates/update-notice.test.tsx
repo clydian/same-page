@@ -30,7 +30,7 @@ it('waits before politely reminding once, dismisses after eight seconds and does
   mount();
   advance(9999);expect(screen.queryByRole('complementary')).toBeNull();
   advance(501);
-  expect(screen.getByRole('status')).toHaveTextContent('请先完成其他合谱窗口中的操作，或关闭它们。');
+  expect(screen.getByRole('status')).toHaveTextContent(/^新版本已准备好$/);
   expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   expect(screen.getByRole('link', { name: '查看更新' })).toHaveAttribute('href', '/about');
   expect(document.activeElement).toBe(document.body);

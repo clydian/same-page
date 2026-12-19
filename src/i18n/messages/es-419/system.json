@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "Recordatorio de actualización de la aplicación",
     "ready": "Nueva versión lista",
-    "otherWindows": "Primero complete las operaciones en otras ventanas de puntuación o ciérrelas.",
     "close": "Cerrar recordatorio de actualización",
     "view": "Buscar actualizaciones"
   },

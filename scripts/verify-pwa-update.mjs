@@ -103,12 +103,14 @@ try {
   assert.equal(await page.getByText("有新版本可用", { exact: true }).count(), 0);
   await page.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "重新加载并更新" }).click();
-  await page.getByText("版本已准备好，等待所有窗口安全后切换。", { exact: true }).waitFor();
+  const blocked = page.getByRole("dialog", { name: "立即更新合谱？" });
+  await blocked.waitFor();
   await page.setViewportSize({ width: 320, height: 640 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await page.screenshot({ path: "artifacts/verification/update-feedback/webkit-blocked-mobile.png", fullPage: true });
 
   assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
+  await blocked.getByRole("button", { name: "取消" }).click();
   const legacySafe = await page.evaluate(async () => {
     const waiting = (await navigator.serviceWorker.getRegistration()).waiting;
     return new Promise((resolve, reject) => {
@@ -282,9 +284,12 @@ async function verifyConfirmedUpdate(browser, origin) {
     activeBuild = builds.second;
     const button = name => page.getByRole("button", { name, exact: true });
     await button("检查更新").click();
-    await button("重新加载并更新").click({ timeout: 45000 });
-    await button("立即更新").click();
+    const apply = button("重新加载并更新");
     const dialog = page.getByRole("dialog", { name: "立即更新合谱？" });
+    await apply.waitFor({ timeout: 45000 });
+    await expect(page.locator(".app-version-status button")).toHaveCount(1);
+    await expect(dialog).toBeHidden();
+    await apply.click();
     const details = dialog.locator("details");
     await expect(details).toHaveJSProperty("open", false);
     await dialog.getByText("更新会影响什么？").click();
@@ -292,7 +297,8 @@ async function verifyConfirmedUpdate(browser, origin) {
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(dialog).toBeHidden();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
-    await button("立即更新").click();
+    await expect(page.locator(".app-version-status button")).toHaveCount(1);
+    await apply.click();
     await expect(details).toHaveJSProperty("open", false);
     await dialog.getByRole("button", { name: "立即更新" }).click();
     await page.waitForFunction(id => document.documentElement.dataset.buildId === id, buildIds.second);

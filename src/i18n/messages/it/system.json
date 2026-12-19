@@ -344,7 +344,6 @@
   "updateNotice": {
     "label": "Promemoria aggiornamento app",
     "ready": "La nuova versione è pronta",
-    "otherWindows": "Completare prima le operazioni nelle altre finestre della partitura oppure chiuderle.",
     "close": "Chiudi il promemoria di aggiornamento",
     "view": "Controlla gli aggiornamenti"
   },

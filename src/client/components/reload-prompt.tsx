@@ -141,14 +141,12 @@ export function UpdateDetails() {
   }, [status]);
   const busy = (channelsEnabled && channel.busy) || ["registering", "checking", "preparing", "applying"].includes(status.phase);
   const ready = status.phase === "ready";
-  const [confirming, setConfirming] = useState<typeof status.deferred>();
-  const retry = ready && online && !busy ? status.deferred : undefined;
-  const updateNow = retry?.updateNow;
+  const [requestedHere, setRequestedHere] = useState(false);
+  const updateNow = ready && online && !busy ? status.deferred?.updateNow : undefined;
   const labels: Partial<Record<typeof status.phase, string>> = { registering: t("reloadPrompt.preparing"), checking: t("reloadPrompt.checking"), preparing: t("reloadPrompt.preparing"), applying: t("reloadPrompt.updating") };
   const label = channelsEnabled && channel.busy ? t("reloadPrompt.saving") : labels[status.phase];
   let title: string | undefined;
-  const deferred = ready && status.deferred && status.messageKey === "updateController.prepared";
-  let message = updateNow ? t("reloadPrompt.preparedVersion") : deferred ? t("updateController.otherWindows") : status.message;
+  let message = updateNow ? t("updateController.prepared") : status.message;
   const cancelled = status.phase === "cancelled";
   const offline = status.phase === "offline" || (!online && status.phase === "current");
   if (channelsEnabled && channel.busy) {
@@ -161,7 +159,7 @@ export function UpdateDetails() {
       : status.phase === "applying" ? t("reloadPrompt.switching", { target: targetName })
       : status.phase === "error" ? t("reloadPrompt.switchFailed")
       : status.phase === "current" ? t("reloadPrompt.selected", { target: targetName }) : t("reloadPrompt.preparingVersion", { target: targetName });
-    const progress = ready && !deferred && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
+    const progress = ready && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
       : status.phase === "current" ? t("reloadPrompt.selectionPending") : message;
     message = t("reloadPrompt.runningVersion", { current: runningName, progress });
   } else if (status.phase === "preparing" && status.progress && status.messageKey !== "updateController.slow") {
@@ -181,12 +179,14 @@ export function UpdateDetails() {
       {status.cancelDownload
         ? <button type="button" className="secondary-button" onClick={status.cancelDownload}>{t("reloadPrompt.cancelDownload")}</button>
         : <button type="button" className="primary-button" disabled={busy || status.phase === "unsupported"}
-            onClick={() => window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"))}>
+            onClick={() => {
+              setRequestedHere(ready);
+              window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"));
+            }}>
             {label ?? action}
           </button>}
-      {updateNow && <button type="button" className="secondary-button" onClick={() => setConfirming(retry)}>{t("reloadPrompt.updateNow")}</button>}
     </div>
-    {updateNow && confirming === retry && <ConfirmDialog busy={false} onClose={() => setConfirming(undefined)} confirmation={{
+    {requestedHere && updateNow && <ConfirmDialog busy={false} onClose={() => setRequestedHere(false)} confirmation={{
       title: t("reloadPrompt.confirmUpdate"),
       action: t("reloadPrompt.updateNow"),
       message: <>{t("reloadPrompt.reloadWarning")}
@@ -195,7 +195,7 @@ export function UpdateDetails() {
         </details></>,
       onConfirm: async () => {
         // Unmount our own dialog before rechecking the page's operation blockers.
-        flushSync(() => setConfirming(undefined));
+        flushSync(() => setRequestedHere(false));
         updateNow();
       },
     }} />}

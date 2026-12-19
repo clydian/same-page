@@ -45,7 +45,6 @@ export function UpdateNotice() {
     onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
     <div className="update-notice-copy" role="status" aria-live="polite" aria-atomic="true">
       <strong>{t("updateNotice.ready")}</strong>
-      <p>{t("updateNotice.otherWindows")}</p>
     </div>
     <button type="button" className="update-notice-close" aria-label={t("updateNotice.close")} onClick={() => setNotice(null)}><X size={18} aria-hidden="true" /></button>
     <Link to="/about" className="update-notice-link">{t("updateNotice.view")}</Link>
