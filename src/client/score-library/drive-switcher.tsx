@@ -40,10 +40,10 @@ export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading
     <div className="dialog-heading"><Heading slot="title">{t("driveSwitcherSwitchCloudDisk")}</Heading><Button className="icon-button" aria-label={t("driveSwitcherCloseCloudDiskSelection")} onPress={close}><X size={21} aria-hidden="true" /></Button></div>
     {userId ? <PickerDirectory userId={userId} currentChoirId={choirId} localOnly={localOnly} onSelect={close} />
       : <Link className="secondary-link" to={loginHref(`/choirs/${choirId}`)} onClick={close}>{t("driveSwitcherCheckAddedCloudDisk")}</Link>}
-    {!localOnly && <footer className="drive-switch-actions">
-      <Button autoFocus={returnAction === "join"} onPress={() => { setOpen(false); setAction("join"); }}><Plus size={17} aria-hidden="true" />{userId ? t("driveSwitcherAddNewCloudDisk") : t("driveSwitcherEnterOtherCloudDisks")}</Button>
-      {identity.authenticatedUserId && <Button autoFocus={returnAction === "create"} className="drive-switch-create" onPress={() => { setOpen(false); setAction("create"); }}>{t("driveSwitcherCreateCloudDisk")}</Button>}
-    </footer>}
+    <footer className="drive-switch-actions">
+      <Button autoFocus={returnAction === "join"} isDisabled={localOnly} onPress={() => { setOpen(false); setAction("join"); }}><Plus size={17} aria-hidden="true" />{userId ? t("driveSwitcherAddNewCloudDisk") : t("driveSwitcherEnterOtherCloudDisks")}</Button>
+      {userId && <Button autoFocus={returnAction === "create"} className="drive-switch-create" isDisabled={localOnly || !identity.authenticatedUserId} onPress={() => { setOpen(false); setAction("create"); }}>{t("driveSwitcherCreateCloudDisk")}</Button>}
+    </footer>
   </>}</Dialog>;
   return <><DialogTrigger isOpen={open} onOpenChange={open => {
     setOpen(open);

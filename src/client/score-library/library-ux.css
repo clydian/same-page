@@ -149,10 +149,11 @@
 .drive-settings-control:hover .drive-settings-hint, .drive-settings-control:focus-within .drive-settings-hint { display: block; }
 
 .library-sort-popover { max-height: var(--available-height); overflow-y: auto; overscroll-behavior: contain; }
-.drive-switch-popover .drive-switch-content { max-height: min(38rem, var(--available-height, calc(var(--safe-height) - 3rem))); }
+.drive-switch-popover .drive-switch-content { max-height: inherit; }
 .drive-switch-sheet .drive-switch-content { padding-inline: max(1rem, var(--safe-left)) max(1rem, var(--safe-right)); }
 
 .drive-switch-actions .drive-switch-create { color: var(--muted); }
+.drive-switch-actions button:disabled { opacity: .45; cursor: default; }
 
 /* Reserve role/status space before background confirmation; pointer targets stay put. */
 .membership-status { height: 1.5rem; min-height: 1.5rem; display: flex; align-items: center; gap: .35rem; font-size: .875rem; color: var(--muted); }

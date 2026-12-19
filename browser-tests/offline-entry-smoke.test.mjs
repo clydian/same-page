@@ -240,7 +240,7 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
   });
 }
 
-test("chromium: both saved drives fit the offline picker on short landscape screens", { timeout: 120_000 }, async t => {
+test("chromium: drive actions stay in place offline on short landscape screens", { timeout: 120_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, productAdmin: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
@@ -266,17 +266,34 @@ test("chromium: both saved drives fit the offline picker on short landscape scre
   const picker = page.getByRole("dialog", { name: "切换云盘" });
   const target = picker.getByRole("link", { name: /第二个云盘/ });
   await expect(target).toBeVisible();
-  await expect(picker.getByRole("button", { name: "加入新云盘" })).toBeEnabled();
+  const join = picker.getByRole("button", { name: "加入新云盘" });
+  const create = picker.getByRole("button", { name: "创建云盘", exact: true });
+  const positions = () => Promise.all([join.boundingBox(), create.boundingBox()]);
+  await expect(join).toBeEnabled();
+  await expect(create).toBeEnabled();
+  const online = await positions();
+  await context.setOffline(true);
+  await expect(join).toBeDisabled();
+  await expect(create).toBeDisabled();
+  assert.deepEqual(await positions(), online);
+  await context.setOffline(false);
+  await expect(join).toBeEnabled();
+  await expect(create).toBeEnabled();
+  assert.deepEqual(await positions(), online);
   await context.setOffline(true);
   await page.reload();
   for (const width of [667, 740]) {
     await page.setViewportSize({ width, height: 320 });
     await trigger.tap();
     await expect(picker.getByRole("link", { name: /本地链路云盘/ })).toBeInViewport({ ratio: 0.99 });
+    await target.scrollIntoViewIfNeeded();
     await expect(target).toBeInViewport({ ratio: 0.99 });
     await expect(picker.getByText("本机目录", { exact: true })).toHaveCount(0);
     await expect(picker.getByText("联网后可加入或创建云盘。")).toHaveCount(0);
-    await expect(picker.getByRole("button", { name: "加入新云盘" })).toHaveCount(0);
+    for (const button of [join, create]) {
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      await expect(button).toBeDisabled();
+    }
     if (width === 667) await picker.getByRole("button", { name: "关闭云盘选择" }).tap();
   }
   await target.tap();
