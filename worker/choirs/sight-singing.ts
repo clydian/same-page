@@ -256,7 +256,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (current && kind === 'sight-singing' && source.kind === 'library') {
     reuse = current.scoreId === source.scoreId && current.attachmentId === source.attachmentId && current.revision === source.revision;
   }
-  if (current && current.writeId !== expectedEditToken && !reuse) return conflict();
+  if (current && current.writeId !== expectedEditToken && source.kind !== 'reuse') return conflict();
   const candidate = reuse ? null : await load();
   if (!reuse && !candidate) return conflict();
   let original: ArrayBuffer | undefined;
