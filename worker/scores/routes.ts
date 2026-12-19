@@ -156,45 +156,15 @@ scoreRoutes.get("/choirs/:choirId/scores", async (context) => {
   const choirId = context.req.param("choirId");
   const access = await resolveChoirAccess(context, choirId);
   const search = scoreFileNameKey(context.req.query("q")?.trim() ?? "");
-  const result = await measureServerTiming(context, "d1", () => context.env.DB.prepare(
-    `SELECT ${scoreSummaryColumns}, ${scoreAttachmentProjection(context)}
-     FROM scores
-     INNER JOIN score_versions AS versions
-       ON versions.id = scores.current_version_id AND versions.state = 'ready'
-     WHERE scores.choir_id = ? AND scores.trashed_at IS NULL
-       AND instr(scores.file_name_key, ?) > 0`,
-  )
-    .bind(choirId, search)
-    .all<ScoreRow>());
-  const storage = await measureServerTiming(context, "d1", () =>
-    loadStorage(context, choirId));
-  const serialized = result.results
-    .map(serializeScoreRow)
-    .sort((left, right) => fileNameCollator.compare(left.fileName, right.fileName));
-
-  return context.json({
-    scores: serialized,
-    storage,
-    permissions: { capabilities: access.capabilities },
-  });
+  const list = await measureServerTiming(context, "d1", () =>
+    readScoreList(context, choirId, { kind: "active", search }));
+  return context.json({ ...list, permissions: { capabilities: access.capabilities } });
 });
 
 scoreRoutes.get("/choirs/:choirId/scores/trash", async (context) => {
   const choirId = context.req.param("choirId");
   await requireAction(context, choirId, "trashFiles");
-  const result = await context.env.DB.prepare(
-    `SELECT ${scoreSummaryColumns}, scores.trashed_at, scores.trash_expires_at
-     FROM scores
-     INNER JOIN score_versions AS versions
-       ON versions.id = scores.current_version_id AND versions.state = 'ready'
-     WHERE scores.purged_at IS NULL AND scores.choir_id = ? AND scores.trashed_at IS NOT NULL AND scores.trash_expires_at > ?`,
-  )
-    .bind(choirId, Date.now())
-    .all<TrashedScoreRow>();
-  const serialized = result.results
-    .map(serializeTrashedScoreRow)
-    .sort((left, right) => fileNameCollator.compare(left.fileName, right.fileName));
-  return context.json({ scores: serialized, storage: await loadStorage(context, choirId) });
+  return context.json(await readScoreList(context, choirId, { kind: "trash" }));
 });
 
 scoreRoutes.get("/choirs/:choirId/scores/:scoreId/status", async (context) => {
@@ -426,15 +396,37 @@ async function requireAction(context: Context<AppEnvironment>, choirId: string, 
   return { membership };
 }
 
-async function loadStorage(context: Context<AppEnvironment>, choirId: string) {
-  const choir = await context.env.DB.prepare(
-    "SELECT storage_used_bytes, storage_limit_bytes FROM choirs WHERE id = ?",
-  )
-    .bind(choirId)
-    .first<{ storage_used_bytes: number; storage_limit_bytes: number }>();
+async function readScoreList(
+  context: Context<AppEnvironment>,
+  choirId: string,
+  view: { kind: "active"; search: string } | { kind: "trash" },
+) {
+  const db = context.env.DB;
+  const active = view.kind === "active";
+  const columns = active ? scoreAttachmentProjection(context) : "scores.trashed_at, scores.trash_expires_at";
+  const filter = active
+    ? "scores.trashed_at IS NULL AND instr(scores.file_name_key, ?) > 0"
+    : "scores.purged_at IS NULL AND scores.trashed_at IS NOT NULL AND scores.trash_expires_at > ?";
+  // Storage covers the whole drive, even when the filtered list is empty.
+  const [rows, usage] = await db.batch([
+    db.prepare(
+      `SELECT ${scoreSummaryColumns}, ${columns}
+       FROM scores
+       INNER JOIN score_versions AS versions
+         ON versions.id = scores.current_version_id AND versions.state = 'ready'
+       WHERE scores.choir_id = ? AND ${filter}`,
+    ).bind(choirId, active ? view.search : Date.now()),
+    db.prepare(
+      "SELECT storage_used_bytes AS usedBytes, storage_limit_bytes AS limitBytes FROM choirs WHERE id = ?",
+    ).bind(choirId),
+  ]);
+  const scores = active
+    ? (rows.results as ScoreRow[]).map(serializeScoreRow)
+    : (rows.results as TrashedScoreRow[]).map(serializeTrashedScoreRow);
+  const storage = usage.results[0] as { usedBytes: number; limitBytes: number } | undefined;
   return {
-    usedBytes: choir?.storage_used_bytes ?? 0,
-    limitBytes: choir?.storage_limit_bytes ?? 1,
+    scores: scores.sort((left, right) => fileNameCollator.compare(left.fileName, right.fileName)),
+    storage: storage ?? { usedBytes: 0, limitBytes: 1 },
   };
 }
 
