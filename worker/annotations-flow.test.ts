@@ -1011,6 +1011,16 @@ describe("annotation layers and object synchronization", () => {
       ]),
     });
 
+    const deleted = await callWorker(`${managementPath}?state=deleted`, {
+      headers: { cookie: fixture.adminCookie },
+    });
+    expect(await deleted.json()).toEqual({
+      drive: { id: fixture.choirId, name: "小红花云盘" },
+      sharedLayerRevision: expect.any(Number),
+      activeSharedSlots: expect.arrayContaining(["E"]),
+      layers: [],
+    });
+
     expect((await setLayerPermission(fixture, member.membershipId, "E", true)).status).toBe(204);
     const grantedManagement = await callWorker(managementPath, {
       headers: { cookie: fixture.adminCookie },
