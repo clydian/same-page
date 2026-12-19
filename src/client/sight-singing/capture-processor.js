@@ -15,6 +15,10 @@ class SightSingingCapture extends AudioWorkletProcessor {
     this.chunkFrames = chunkFrames;
     this.chunk = new Float32Array(chunkFrames);
     this.used = 0;
+    // Flush even a partially filled chunk through the normal completion path.
+    this.port.onmessage = ({ data }) => {
+      if (Number.isInteger(data?.finishAt)) this.durationFrames = Math.min(this.durationFrames, data.finishAt);
+    };
   }
 
   process(inputs) {

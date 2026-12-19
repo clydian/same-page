@@ -27,11 +27,11 @@ export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhyth
   | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
 
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
-  onDismiss, onAcknowledge }: {
+  onDismiss, onAcknowledge, acknowledgeOnClose }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; onAdjust: () => void };
-  onDismiss: () => void; onAcknowledge: () => void;
+  onDismiss: () => void; onAcknowledge: () => void; acknowledgeOnClose?: boolean;
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
@@ -39,6 +39,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
   const showBoard = board && (!open || attempt);
+  const confirmClose = open && acknowledgeOnClose;
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';
@@ -96,7 +97,8 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
       <Dialog className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          <Button className="icon-button" aria-label={t('close')} onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
+          <Button className="icon-button" aria-label={t('close')} isDisabled={confirmClose && aligning}
+            onPress={confirmClose ? acknowledge : () => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
         </div>
         {open && grade && <div className="practice-result-summary">
           <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
