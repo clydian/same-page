@@ -114,7 +114,8 @@ function Deck({
             <article
               key={item.id}
               data-note-feature={id === "notes" ? item.id : undefined}
-              inert={i !== index ? true : undefined}
+              inert={i !== index}
+              aria-hidden={i !== index}
             >
               <FeatureAnimation
                 key={String(active && index === i) + "-" + run + "-" + reduced}

@@ -280,7 +280,9 @@ async function verifyAnimationCaching(browser, origin) {
     const playPersonal = personal.getByRole("button", playControl);
     await playShared.waitFor();
     assert.equal(await illustrations.count(), 5);
-    assert.equal(await illustrations.getByRole("button", playControl).count(), 1);
+    const activeNote = page.locator("#feature-notes [data-note-feature]:not([inert])");
+    await expect(activeNote).toHaveAttribute("data-note-feature", "shared");
+    await expect(illustrations.getByRole("button", playControl)).toHaveCount(1);
     await shared.scrollIntoViewIfNeeded();
     await waitForImage(shared, false);
     assert.equal(animationRequests.length, requestStart, "install and reduced motion must not fetch animations");
@@ -308,11 +310,13 @@ async function verifyAnimationCaching(browser, origin) {
     await expect(shared).not.toBeInViewport();
     assert.equal(animationRequests.length, requestStart, "returning with reduced motion must not fetch animations");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    // Keep the next illustration below the viewport while the first plays.
-    await shared.evaluate(element => element.scrollIntoView({ block: "end", behavior: "instant" }));
+    // Motion changes remount the illustration. Scroll its stable slide into view.
+    await activeNote.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(shared).toBeInViewport({ ratio: 0.5 });
     await waitForImage(shared, true);
     await waitForPage(page, async () => (await (await caches.open("same-page-home-animations")).keys()).length === 1);
     assert.equal(animationRequests.length, requestStart + 1, "only the visible animation should download");
+    assert.match(animationRequests[requestStart], /shared-layers-animation-/);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await waitForImage(shared, false);
 
@@ -338,6 +342,9 @@ async function verifyAnimationCaching(browser, origin) {
     }
 
     await page.getByRole("button", { name: "个人笔记", exact: true }).click();
+    await expect(activeNote).toHaveAttribute("data-note-feature", "personal");
+    await expect(playShared).toHaveCount(0);
+    await expect(playPersonal).toHaveCount(1);
     await personal.scrollIntoViewIfNeeded();
     const offlineFailure = page.waitForEvent("requestfailed", {
       predicate: request => request.url().includes("personal-layer-animation-"),

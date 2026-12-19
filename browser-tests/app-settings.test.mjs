@@ -96,14 +96,18 @@ test("language menu dismisses without leaving settings, and product introduction
   await expect(direct).toHaveURL(settings);
 
   await page.goto(fixture.origin);
-  await expect(page.getByRole("heading", { name: "Harmony begins on the Same Page" })).toBeVisible();
-  const drives = page.getByRole("link", { name: "My Drives", exact: true });
+  const home = page.locator(".marketing-page[data-public-home]");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(home.getByRole("heading", { level: 1, name: "One score. One rehearsal.", exact: true })).toBeVisible();
+  const drives = home.getByRole("link", { name: "My Drives", exact: true });
+  await expect(drives).toHaveAttribute("href", "/drives");
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await drives.tap();
   await expect(page).toHaveURL(`${fixture.origin}/drives`);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await page.goBack();
+  await expect(page).toHaveURL(fixture.origin + "/");
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   assert.deepEqual(introRequests, []);
