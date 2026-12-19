@@ -171,6 +171,16 @@
 .drive-switch-directory { display: flex; flex-direction: column; height: calc(var(--drive-picker-rows) * 72px + 24px); min-height: 0; flex-shrink: 1; }
 .drive-switch-directory > p { margin: 8px 0; }
 
+/* On short screens, give offline drives the space reserved for network actions and refresh errors. */
+@media (max-height: 480px) {
+  .drive-switch-content[data-local-only] { padding-block: .25rem; overflow-y: auto; }
+  .drive-switch-caption { margin: 0 0 .125rem; }
+  .drive-switch-popover .drive-switch-content[data-local-only] { max-height: inherit; }
+  .drive-switch-content[data-local-only] .drive-switch-actions,
+  .drive-switch-content[data-local-only] .membership-status:empty { display: none; }
+  .drive-switch-content[data-local-only] .drive-switch-directory { height: calc(var(--drive-picker-rows) * 72px); min-height: 72px; }
+}
+
 .create-drive-dialog .entry-form { gap: 12px; }
 .create-drive-dialog .create-drive-limits, .create-drive-dialog .create-drive-terms { color: var(--muted); font-size: 13px; line-height: 1.65; margin: 8px 0 16px; }
 .create-drive-dialog .create-drive-terms { margin: 4px 0 0; }
