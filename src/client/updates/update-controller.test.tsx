@@ -263,8 +263,34 @@ describe("update lifecycle feedback", () => {
     Object.assign(registration, { waiting: worker() });
     start(); await act(async () => {});
     act(() => { controller.apply(); port.onmessage?.(new MessageEvent("message", { data: { safe: false, reason: "incomplete" } })); });
-    expect(screen.getByText("更新资源暂不可用，请联网后重试")).toBeInTheDocument();
+    expect(screen.getByText("更新准备失败，请重试；当前版本仍可使用")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重新加载并更新" })).toBeEnabled();
+  });
+
+  it("checks once for a superseded waiting worker and never retries it if update returns unchanged", async () => {
+    let port!: { onmessage?: (event: MessageEvent) => void };
+    vi.stubGlobal("MessageChannel", class {
+      port1 = { close: vi.fn(), onmessage: undefined }; port2 = {};
+      constructor() { port = this.port1; }
+    });
+    const old = worker();
+    Object.assign(registration, { waiting: old });
+    start(); await act(async () => {});
+    update.mockClear();
+    await act(async () => {
+      controller.apply();
+      port.onmessage?.(new MessageEvent("message", { data: { safe: false, reason: "stale" } }));
+    });
+    expect(screen.getByRole("button", { name: "重试检查更新" })).toBeEnabled();
+    act(() => { vi.advanceTimersByTime(11000); controller.tick(); });
+    expect(old.postMessage).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(1);
+    act(() => {
+      const next = install();
+      Object.assign(registration, { installing: null, waiting: next });
+      state(next, "installed");
+    });
+    expect(screen.getByText("更新已准备好")).toBeInTheDocument();
   });
 
   it("keeps one deferred timestamp across automatic retries and clears it after approval", async () => {
