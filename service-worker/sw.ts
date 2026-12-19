@@ -1,4 +1,5 @@
-import { configuredAssetReader } from "../src/shared/public-asset-fetch";
+import { releaseAssets } from './release-assets';
+import { configuredAssetReader, connectionsEnabledFor } from "../src/shared/public-asset-fetch";
 import { defaultAppShellPermissions, withAppShellPermissions } from "../src/shared/app-shell-permissions";
 import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackCachePrefix } from '../src/shared/playback-assets';
@@ -7,13 +8,20 @@ import { isApiPath } from '../src/client/pwa-navigation';
 import { ShellRuntime, type ManifestEntry } from './shell-runtime';
 import { updateFailureReason } from '../src/shared/update-diagnostics';
 declare const __SAME_PAGE_BUILD_ID__: string;
-const scope = self as unknown as ServiceWorkerGlobalScope & { __WB_MANIFEST: ManifestEntry[] };
-const manifest = (self as unknown as { __WB_MANIFEST: ManifestEntry[] }).__WB_MANIFEST;
+const scope = self as unknown as ServiceWorkerGlobalScope;
+const entries = (self as unknown as { __WB_MANIFEST: (ManifestEntry & { optional?: boolean })[] }).__WB_MANIFEST;
+const manifest = entries.filter(entry => !entry.optional);
+const assets = new Map(entries.filter(entry => entry.integrity && entry.url.startsWith(`/_releases/${__SAME_PAGE_BUILD_ID__}/`))
+  .map(entry => [entry.url, entry]));
+const readRelease = releaseAssets(scope);
+const bootstrap = new URLSearchParams(scope.location.search).get('assets');
+const bootstrapUrl = scope.location.origin + '/sw.js?assets=' + __SAME_PAGE_BUILD_ID__;
+const firstInstall = () => scope.registration.active?.scriptURL === bootstrapUrl;
 declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 const permission = new ReleasePermission(scope.location.origin, __SAME_PAGE_BUILD_ID__, typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__);
 const download = new AbortController();
 function installationProgress(progress: ShellRuntime['installProgress']) {
-  return progress?.stage === 'downloading' && scope.registration.active && !download.signal.aborted
+  return progress?.stage === 'downloading' && scope.registration.active && !firstInstall() && !download.signal.aborted
     ? { ...progress, cancellable: true } : progress;
 }
 let progressNotifications = Promise.resolve();
@@ -33,24 +41,42 @@ async function finishNotification(notification: Promise<unknown>) {
   } finally { clearTimeout(timer); }
 }
 
-scope.addEventListener('install', event => event.waitUntil(runtime.install(download.signal).catch(async error => {
-  // A standalone support page can observe a failed candidate even while an old
-  // application shell remains active. Never export raw exceptions or asset URLs.
-  const message = download.signal.aborted
-    ? { type: 'SAME_PAGE_INSTALL_CANCELLED', buildId: __SAME_PAGE_BUILD_ID__ }
-    : { type: 'SAME_PAGE_UPDATE_FAILURE', buildId: __SAME_PAGE_BUILD_ID__, reason: updateFailureReason(error) };
-  const notification = scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
-    for (const client of clients) {
-      try { client.postMessage(message); }
-      catch { /* A closing window must not prevent another page's diagnosis. */ }
+// The short-lived controller never serves documents or approves updates.
+// A concurrent registration must not demote an installed PWA.
+async function install() {
+  await runtime.install(download.signal);
+  // Finish the first installation only over this exact build's asset router.
+  // Any other active worker still requires the normal window votes.
+  if (firstInstall()) await scope.skipWaiting();
+}
+
+scope.addEventListener('install', event => {
+  if (bootstrap !== null) {
+    if (scope.registration.active || bootstrap !== __SAME_PAGE_BUILD_ID__ || !connectionsEnabledFor(scope.location.origin)) {
+      event.waitUntil(Promise.reject(new Error('invalid_asset_bootstrap')));
     }
-  }).catch(() => undefined);
-  await finishNotification(notification);
-  throw error;
-}).finally(() => finishNotification(progressNotifications))));
-scope.addEventListener('activate', event => event.waitUntil(runtime.activate()));
+    return;
+  }
+  event.waitUntil(install().catch(async error => {
+    // A standalone support page can observe a failed candidate even while an old
+    // application shell remains active. Never export raw exceptions or asset URLs.
+    const message = download.signal.aborted
+      ? { type: 'SAME_PAGE_INSTALL_CANCELLED', buildId: __SAME_PAGE_BUILD_ID__ }
+      : { type: 'SAME_PAGE_UPDATE_FAILURE', buildId: __SAME_PAGE_BUILD_ID__, reason: updateFailureReason(error) };
+    const notification = scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+      for (const client of clients) {
+        try { client.postMessage(message); }
+        catch { /* A closing window must not prevent another page's diagnosis. */ }
+      }
+    }).catch(() => undefined);
+    await finishNotification(notification);
+    throw error;
+  }).finally(() => finishNotification(progressNotifications)));
+});
+scope.addEventListener('activate', event => event.waitUntil(bootstrap !== null ? scope.clients.claim() : runtime.activate()));
 scope.addEventListener('message', event => {
   const type = event.data?.type;
+  if (bootstrap !== null) { event.ports[0]?.postMessage(null); return; }
   if (type === 'SAME_PAGE_INSTALL_PROGRESS') { event.ports[0]?.postMessage(installationProgress(runtime.installProgress)); return; }
   if (type === 'SAME_PAGE_CANCEL_INSTALL') {
     const accepted = event.data.buildId === __SAME_PAGE_BUILD_ID__ && installationProgress(runtime.installProgress)?.cancellable === true;
@@ -135,30 +161,40 @@ async function playbackAsset(request: Request) {
 }
 
 const animations = /^\/(?:_releases\/[a-f0-9]{40}\/)?assets\/(?:feature-overview|shared-layers|personal-layer|replace-pdf|offline-sync|every-device|player-overview|degrees|loop|singing-practice|rhythm-practice)-animation-[^/]+\.webp$/;
-async function animation(request: Request) {
-  const cache = await caches.open('same-page-home-animations');
-  const cached = await cache.match(request);
+async function animation(event: FetchEvent, entry?: ManifestEntry) {
+  const request = event.request;
+  const cache = await caches.open('same-page-home-animations').catch(() => undefined);
+  const cached = await cache?.match(request).catch(() => undefined);
   const stamp = Number(cached?.headers.get('x-same-page-cached-at')) || Date.parse(cached?.headers.get('Date') ?? '');
-  if (cached && (!Number.isFinite(stamp) || Date.now() - stamp < 30 * 86400000)) return cached;
-  const response = await fetch(request);
-  if (response.status === 200 && /image\/webp/.test(response.headers.get('Content-Type') ?? '')) {
+  if (cached && (!Number.isFinite(stamp) || Date.now() - stamp < 30 * 86400000) && (!entry || await assetValid(cached, entry).catch(() => false))) return cached;
+  const response = entry ? await readRelease(event, entry) : await fetch(request);
+  if (cache && response.status === 200 && /image\/webp/.test(response.headers.get('Content-Type') ?? '')) {
     const headers = new Headers(response.headers); headers.set('x-same-page-cached-at', String(Date.now()));
-    await cache.put(request, new Response(await response.clone().arrayBuffer(), { headers }));
-    const keys = await cache.keys();
-    await Promise.all(keys.slice(0, Math.max(0, keys.length - 8)).map(key => cache.delete(key)));
+    const copy = new Response(response.clone().body, { headers });
+    event.waitUntil(cache.put(request, copy).then(async () => {
+      const keys = await cache.keys();
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - 8)).map(key => cache.delete(key)));
+    }).catch(() => {}));
   }
   return response;
 }
 scope.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== scope.location.origin) return;
+  const entry = !url.search && event.request.mode !== 'navigate' && !event.request.headers.has('range')
+    ? assets.get(url.pathname) : undefined;
+  if (entry && (bootstrap !== null || entry.optional)) {
+    event.respondWith(animations.test(url.pathname) ? animation(event, entry) : readRelease(event, entry));
+    return;
+  }
+  if (bootstrap !== null) return;
   if (isPublicIntroMedia(url)) {
     event.respondWith(publicIntroMedia(event.request, work => event.waitUntil(work)));
     return;
   }
   if (isApiPath(url.pathname)) return;
   const staticAsset = url.pathname.startsWith("/_releases/") || /^\/(?:assets|pdfjs|font|soundfont|playback)\//.test(url.pathname) || /\.(?:m?js|css|wasm|pdf|xml|musicxml|mxl|png|webp|ico|woff2?|json|webmanifest|tgz|txt|map)$/i.test(url.pathname) || manifest.some(entry => new URL(entry.url, scope.registration.scope).pathname === url.pathname && url.pathname !== new URL(scope.registration.scope).pathname);
-  if (animations.test(url.pathname)) event.respondWith(animation(event.request));
+  if (animations.test(url.pathname)) event.respondWith(animation(event));
   else if (staticAsset) event.respondWith(playbackAsset(event.request));
   else if (event.request.mode === 'navigate') {
     // Preserve the host's explicit index URL canonicalization, also offline.
