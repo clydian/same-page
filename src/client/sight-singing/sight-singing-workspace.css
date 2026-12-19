@@ -167,9 +167,10 @@
 .singing-tags { display: flex; flex-wrap: wrap; gap: .3rem; margin-block: .45rem; }
 .singing-tag {
   display: inline-grid; place-items: center; box-sizing: border-box;
-  min-inline-size: 1.75rem; min-block-size: 1.75rem; max-inline-size: 100%;
-  padding: .15rem .45rem; border-radius: .5rem; overflow-wrap: anywhere;
-  color: var(--surface); background: var(--brand); font-size: .95rem; font-weight: 700;
+  min-inline-size: 1.4rem; min-block-size: 1.4rem; max-inline-size: 100%;
+  padding: .1rem .4rem; border-radius: .4rem; overflow-wrap: anywhere;
+  color: color-mix(in srgb, var(--muted) 65%, var(--ink)); background: var(--brand-soft);
+  font-size: .8125rem; font-weight: 500; line-height: 1.4;
 }
 
 .singing-parts { min-inline-size: 0; border: 0; padding: 0; margin: .55rem 0; }
@@ -202,7 +203,7 @@
 }
 .singing-parts button:hover { background: var(--brand-soft); }
 .singing-parts .singing-tag-trigger { padding-inline: .55rem; gap: .55rem; max-inline-size: 58%; }
-.singing-tag-trigger svg { flex: none; }
+.singing-tag-trigger svg { flex: none; color: var(--muted); }
 .singing-tag-trigger .singing-tag { max-inline-size: none; }
 .singing-tag-trigger:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .singing-tag-input {
