@@ -378,11 +378,15 @@ describe("PDF file library and delivery", () => {
 
   it("excludes expired trash and refuses restoration before delayed cleanup", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
-    const score = await upload(choirId, adminCookie, "过期.pdf", createMinimalPdf(200, 200));
+    const pdf = createMinimalPdf(200, 200);
+    const score = await upload(choirId, adminCookie, "过期.pdf", pdf);
     await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie: adminCookie } });
+    const readTrash = async () => (await callWorker(`/api/choirs/${choirId}/scores/trash`, { headers: { cookie: adminCookie } })).json();
+    expect(await readTrash()).toMatchObject({
+      scores: [{ id: score.id, trashedAt: expect.any(Number), trashExpiresAt: expect.any(Number) }],
+    });
     await env.DB.prepare("UPDATE scores SET trashed_at = ?, trash_expires_at = ? WHERE id = ?").bind(Date.now() - 31 * 86400000, Date.now() - 86400000, score.id).run();
-    const list = await callWorker(`/api/choirs/${choirId}/scores/trash`, { headers: { cookie: adminCookie } });
-    expect(await list.json()).toMatchObject({ scores: [] });
+    expect(await readTrash()).toMatchObject({ scores: [], storage: { usedBytes: pdf.byteLength } });
     const restored = await callWorker(`/api/choirs/${choirId}/scores/${score.id}/restore`, { method: "POST", headers: { cookie: adminCookie } });
     expect(restored.status).toBe(404);
     await cleanupScoreStorage(env);
@@ -443,12 +447,8 @@ describe("PDF file library and delivery", () => {
 
     const tenPdf = createMinimalPdf(612, 792);
     const tenUpload = await upload(choirId, adminCookie, "练习 10.pdf", tenPdf);
-    const twoUpload = await upload(
-      choirId,
-      adminCookie,
-      "练习 2.pdf",
-      createMinimalPdf(400, 400),
-    );
+    const twoPdf = createMinimalPdf(400, 400);
+    const twoUpload = await upload(choirId, adminCookie, "练习 2.pdf", twoPdf);
     const defaultLayers = await env.DB.prepare(
       `SELECT default_slot, kind, name
        FROM annotation_layers
@@ -556,6 +556,7 @@ describe("PDF file library and delivery", () => {
       { headers: { cookie: guestCookie } },
     );
     expect(await search.json()).toMatchObject({
+      storage: { usedBytes: tenPdf.byteLength + twoPdf.byteLength },
       scores: [{ id: tenUpload.id, fileName: "练习 10.pdf" }],
     });
 
