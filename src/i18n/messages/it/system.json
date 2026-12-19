@@ -25,6 +25,11 @@
     "inverted": "colore inverso"
   },
   "reloadPrompt": {
+    "updateNow": "Aggiorna ora",
+    "confirmUpdate": "Aggiornare Same Page ora?",
+    "reloadWarning": "L’aggiornamento ricaricherà Same Page. Se stai prendendo appunti, tocca prima «Fatto».",
+    "updateImpact": "Che cosa comporta l’aggiornamento?",
+    "otherTabs": "Anche le altre schede di Same Page in questo browser potrebbero ricaricarsi. Se stai prendendo appunti in un’altra scheda, torna a quella scheda e tocca «Fatto» per non perdere le modifiche. Gli appunti salvati non verranno eliminati.",
     "cancelDownload": "Annulla download",
     "retryDownload": "Scarica di nuovo",
     "beta": "Versione beta",
@@ -339,7 +344,6 @@
   "updateNotice": {
     "label": "Promemoria aggiornamento app",
     "ready": "La nuova versione è pronta",
-    "otherWindows": "Completare prima le operazioni nelle altre finestre della partitura oppure chiuderle.",
     "close": "Chiudi il promemoria di aggiornamento",
     "view": "Controlla gli aggiornamenti"
   },

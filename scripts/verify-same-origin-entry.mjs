@@ -282,8 +282,7 @@ try {
   assert.ok(traffic.some(item => item.entry === "backup" && item.path.startsWith("/_releases/" + candidate + "/")));
   const apply = page.getByRole("button", { name: "重新加载并更新", exact: true });
   await apply.click();
-  await expect(page.getByRole("region", { name: "应用版本" }).getByRole("status"))
-    .toHaveText("请先在其他合谱窗口完成操作并返回文件库，或关闭那些窗口，再重试");
+  await page.getByRole("dialog", { name: "立即更新合谱？" }).getByRole("button", { name: "取消" }).click();
   assert.equal(await displayedBuild(page), buildId);
   assert.equal(await displayedBuild(reader), buildId);
   await reader.close();

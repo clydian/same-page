@@ -25,6 +25,11 @@
     "inverted": "反色"
   },
   "reloadPrompt": {
+    "updateNow": "立即更新",
+    "confirmUpdate": "立即更新合谱？",
+    "reloadWarning": "更新会重新加载合谱。如果你正在写笔记，建议先点「完成」。",
+    "updateImpact": "更新会影响什么？",
+    "otherTabs": "如果你在电脑或手机的同一个浏览器里开了多个合谱标签页，其他标签页也可能重新加载。如果其中一页正在写笔记，先回那一页点「完成」，以免丢掉刚写的内容。已经保存的笔记不会被清除。",
     "cancelDownload": "取消下载",
     "retryDownload": "重新下载",
     "beta": "测试版",
@@ -339,7 +344,6 @@
   "updateNotice": {
     "label": "应用更新提醒",
     "ready": "新版本已准备好",
-    "otherWindows": "请先完成其他合谱窗口中的操作，或关闭它们。",
     "close": "关闭更新提醒",
     "view": "查看更新"
   },

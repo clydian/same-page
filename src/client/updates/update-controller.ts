@@ -266,7 +266,7 @@ export class UpdateController {
 
   apply = () => this.beginApply(true);
 
-  private beginApply(manual: boolean) {
+  private beginApply(manual: boolean, confirmedBuild?: string) {
     if (this.disposed || this.phase === "applying") return;
     const waiting = this.candidate;
     if (!waiting) {
@@ -290,10 +290,11 @@ export class UpdateController {
       this.setRequested(false); this.show("ready", "updateController.startFailed"); return;
     }
     let active = true;
+    let updateNow: (() => void) | undefined;
     const finish = (messageKey: string, windowDeferred = false) => {
       if (!active || this.disposed) return;
       this.deferred = windowDeferred && this.registration?.waiting === waiting
-        ? this.deferred?.worker === waiting ? this.deferred : { worker: waiting, since: Date.now() }
+        ? { worker: waiting, since: this.deferred?.worker === waiting ? this.deferred.since : Date.now(), updateNow }
         : undefined;
       this.stopApply?.(); this.stopApply = undefined;
       this.setRequested(false);
@@ -332,6 +333,15 @@ export class UpdateController {
     };
     channel.port1.onmessage = event => {
       if (!active || this.disposed) return;
+      // Legacy vetoes carry no capability. Bind the retry to this exact worker.
+      const build = event.data?.confirmBuild;
+      if (manual && !confirmedBuild && event.data?.safe === false && event.data.reason === undefined && typeof build === "string" && /^(?:[a-f0-9]{7,40}|development)$/.test(build)) {
+        updateNow = () => {
+          if (this.phase !== "ready" || this.deferred?.updateNow !== updateNow || this.registration?.waiting !== waiting) return;
+          this.deferred = undefined;
+          this.beginApply(true, build);
+        };
+      }
       if (event.data?.safe === true) { accepted = true; this.deferred = undefined; this.show("applying", "updateController.applying"); }
       else if (event.data?.reason === "stale") rejected(true);
       else if (event.data?.reason === "incomplete") {
@@ -342,7 +352,10 @@ export class UpdateController {
         } else rejected(false);
       } else finish(blocked, event.data?.safe === false);
     };
-    try { waiting.postMessage({ type: "SAME_PAGE_SAFE_UPDATE", requested: true, ...(!manual ? { automatic: true } : {}) }, [channel.port2]); }
+    const request = manual && confirmedBuild
+      ? { type: "SAME_PAGE_CONFIRMED_UPDATE", requested: true, automatic: false, buildId: confirmedBuild }
+      : { type: "SAME_PAGE_SAFE_UPDATE", requested: true, ...(!manual ? { automatic: true } : {}) };
+    try { waiting.postMessage(request, [channel.port2]); }
     catch { finish("updateController.startRetry"); }
   }
 

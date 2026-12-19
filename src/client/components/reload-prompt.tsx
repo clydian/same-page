@@ -3,6 +3,8 @@ import { ReleaseChannelMonitor, ReleaseChannelPicker } from "../updates/release-
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useReleaseChannel } from "../updates/release-channel";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ConfirmDialog } from "../settings/confirm-dialog";
 import { useLocation } from "react-router-dom";
 
 import { canAcceptUpdate, canApplyUpdate, noteUpdateInteraction, setUpdateRoute } from "../updates/update-safety";
@@ -139,11 +141,12 @@ export function UpdateDetails() {
   }, [status]);
   const busy = (channelsEnabled && channel.busy) || ["registering", "checking", "preparing", "applying"].includes(status.phase);
   const ready = status.phase === "ready";
+  const [requestedHere, setRequestedHere] = useState(false);
+  const updateNow = ready && online && !busy ? status.deferred?.updateNow : undefined;
   const labels: Partial<Record<typeof status.phase, string>> = { registering: t("reloadPrompt.preparing"), checking: t("reloadPrompt.checking"), preparing: t("reloadPrompt.preparing"), applying: t("reloadPrompt.updating") };
   const label = channelsEnabled && channel.busy ? t("reloadPrompt.saving") : labels[status.phase];
   let title: string | undefined;
-  const deferred = ready && status.deferred && status.messageKey === "updateController.prepared";
-  let message = deferred ? t("updateController.otherWindows") : status.message;
+  let message = updateNow ? t("updateController.prepared") : status.message;
   const cancelled = status.phase === "cancelled";
   const offline = status.phase === "offline" || (!online && status.phase === "current");
   if (channelsEnabled && channel.busy) {
@@ -156,7 +159,7 @@ export function UpdateDetails() {
       : status.phase === "applying" ? t("reloadPrompt.switching", { target: targetName })
       : status.phase === "error" ? t("reloadPrompt.switchFailed")
       : status.phase === "current" ? t("reloadPrompt.selected", { target: targetName }) : t("reloadPrompt.preparingVersion", { target: targetName });
-    const progress = ready && !deferred && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
+    const progress = ready && (!status.messageKey || status.messageKey === "updateController.prepared") ? t("reloadPrompt.preparedVersion")
       : status.phase === "current" ? t("reloadPrompt.selectionPending") : message;
     message = t("reloadPrompt.runningVersion", { current: runningName, progress });
   } else if (status.phase === "preparing" && status.progress && status.messageKey !== "updateController.slow") {
@@ -176,10 +179,26 @@ export function UpdateDetails() {
       {status.cancelDownload
         ? <button type="button" className="secondary-button" onClick={status.cancelDownload}>{t("reloadPrompt.cancelDownload")}</button>
         : <button type="button" className="primary-button" disabled={busy || status.phase === "unsupported"}
-            onClick={() => window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"))}>
+            onClick={() => {
+              setRequestedHere(ready);
+              window.dispatchEvent(new Event(ready ? "same-page-apply-update" : "same-page-check-update"));
+            }}>
             {label ?? action}
           </button>}
     </div>
+    {requestedHere && updateNow && <ConfirmDialog busy={false} onClose={() => setRequestedHere(false)} confirmation={{
+      title: t("reloadPrompt.confirmUpdate"),
+      action: t("reloadPrompt.updateNow"),
+      message: <>{t("reloadPrompt.reloadWarning")}
+        <details className="support-details"><summary>{t("reloadPrompt.updateImpact")}</summary>
+          {t("reloadPrompt.otherTabs")}
+        </details></>,
+      onConfirm: async () => {
+        // Unmount our own dialog before rechecking the page's operation blockers.
+        flushSync(() => setRequestedHere(false));
+        updateNow();
+      },
+    }} />}
     {status.phase === "error" && <a className="support-recovery-link" href={supportUrl}>{t("reloadPrompt.resolveUpdateProblem")}</a>}
     <details className="support-details update-technical"><summary>{t("reloadPrompt.details")}</summary>
       {channelsEnabled && <p>{t("releaseChannelPicker.switchHelp")}</p>}

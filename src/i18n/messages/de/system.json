@@ -25,6 +25,11 @@
     "inverted": "umgekehrte Farbe"
   },
   "reloadPrompt": {
+    "updateNow": "Jetzt aktualisieren",
+    "confirmUpdate": "Same Page jetzt aktualisieren?",
+    "reloadWarning": "Beim Aktualisieren wird Same Page neu geladen. Wenn du gerade Notizen machst, tippe zuerst auf „Fertig“.",
+    "updateImpact": "Was ist von der Aktualisierung betroffen?",
+    "otherTabs": "Andere Same Page-Tabs in diesem Browser werden möglicherweise ebenfalls neu geladen. Wenn du in einem anderen Tab Notizen machst, tippe dort zuerst auf „Fertig“, damit deine Änderungen erhalten bleiben. Gespeicherte Notizen werden nicht gelöscht.",
     "cancelDownload": "Download abbrechen",
     "retryDownload": "Erneut herunterladen",
     "beta": "Beta-Version",
@@ -339,7 +344,6 @@
   "updateNotice": {
     "label": "App-Update-Erinnerung",
     "ready": "Neue Version ist fertig",
-    "otherWindows": "Bitte schließen Sie zuerst die Vorgänge in anderen Partiturfenstern ab oder schließen Sie diese.",
     "close": "Update-Erinnerung schließen",
     "view": "Suchen Sie nach Updates"
   },

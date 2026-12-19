@@ -71,7 +71,12 @@ scope.addEventListener('message', event => {
   }
   if (type === 'SAME_PAGE_SHELL_IDENTITY') { event.waitUntil(runtime.identity.then(value => event.ports[0]?.postMessage(value))); return; }
   if (type === 'SAME_PAGE_COLLECT_SHELLS') { event.waitUntil(runtime.collect().then(async removed => event.ports[0]?.postMessage({ ...await runtime.identity, removed }))); return; }
-  if (type !== 'SAME_PAGE_SAFE_UPDATE') return;
+  const confirmed = type === 'SAME_PAGE_CONFIRMED_UPDATE';
+  if (!confirmed && type !== 'SAME_PAGE_SAFE_UPDATE') return;
+  if (confirmed && (event.data.automatic !== false || event.data.buildId !== __SAME_PAGE_BUILD_ID__)) {
+    event.ports[0]?.postMessage({ safe: false });
+    return;
+  }
   if (event.data.requested !== true) { event.ports[0]?.postMessage({ safe: false }); return; }
   event.waitUntil((async () => {
     try {
@@ -91,7 +96,12 @@ scope.addEventListener('message', event => {
       };
       // Reconfirm after every window answered: editing or a new window may have
       // appeared while another window was responding to the first round.
-      const safe = await confirm() && await confirm();
+      // Only a manual retry for this build can waive the window votes.
+      const safe = confirmed ? !signal.aborted : await confirm() && await confirm();
+      if (!safe && !signal.aborted) {
+        event.ports[0]?.postMessage({ safe: false, confirmBuild: __SAME_PAGE_BUILD_ID__ });
+        return;
+      }
       if (safe) { await permission.confirm(); await scope.skipWaiting(); }
       event.ports[0]?.postMessage({ safe });
     } catch (error) {
