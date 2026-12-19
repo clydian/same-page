@@ -572,7 +572,7 @@
     "microphoneDenied": "Sem acesso ao microfone. Tente de novo e escolha Permitir se solicitado.",
     "microphoneBlocked": "Acesso ao microfone bloqueado. Confira as permissões e tente de novo.",
     "microphoneHelp": "Como conferir o acesso ao microfone",
-    "microphoneAndroidSite": "Abra {site} no navegador usado para instalar o app. No Chrome, acesse ⋮ → Configurações → Configurações do site → Microfone. Permita solicitações e desbloqueie o site se necessário.",
+    "microphoneAndroidSite": "Abra {site} no navegador que executa o app. Se você o adicionou à tela inicial por um navegador, use esse navegador. Por exemplo, no Chrome, acesse ⋮ → Configurações → Configurações do site → Microfone. Permita solicitações e desbloqueie o site se necessário.",
     "microphoneAndroidApp": "Em Configurações do Android → Apps → esse navegador → Permissões, permita o microfone. Confira também o app da Web se essa permissão aparecer.",
     "microphoneAndroidSwitch": "Nos controles de privacidade, ative o acesso ao microfone se disponível. Volte ao app e tente de novo.",
     "microphoneIOS": "Usa o app pela Tela de Início? Experimente {site} no Safari. Em Ajustes → Apps → Safari → Microfone, escolha Perguntar. Tente de novo no Safari e permita o acesso.",

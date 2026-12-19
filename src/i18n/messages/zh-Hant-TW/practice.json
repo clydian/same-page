@@ -572,7 +572,7 @@
     "microphoneDenied": "未取得麥克風權限。重試時如有提示，請點「允許」。",
     "microphoneBlocked": "麥克風存取受限。請檢查權限後重試。",
     "microphoneHelp": "如何檢查麥克風權限",
-    "microphoneAndroidSite": "在安裝合譜的瀏覽器輸入 {site}。使用 Chrome 時，點 ⋮ → 設定 → 網站設定 → 麥克風，允許網站詢問。若本站遭封鎖，點選並允許。",
+    "microphoneAndroidSite": "在執行合譜的瀏覽器開啟 {site}。若從瀏覽器加入主畫面，請用當時的瀏覽器。以 Chrome 為例，點 ⋮ → 設定 → 網站設定 → 麥克風，允許網站詢問。若本站遭封鎖，點選並允許。",
     "microphoneAndroidApp": "開啟手機設定 → 應用程式 → 該瀏覽器 → 權限，允許使用麥克風。若合譜也列出此權限，一併檢查。",
     "microphoneAndroidSwitch": "若有「隱私權控制項」，開啟「麥克風存取權」，再回合譜重試。",
     "microphoneIOS": "主畫面版可在 Safari 輸入 {site} 試用。到「設定」→「App」→ Safari →「麥克風」選「詢問」，再於 Safari 重試並允許。",

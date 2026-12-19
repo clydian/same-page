@@ -572,7 +572,7 @@
     "microphoneDenied": "未获得麦克风权限。若弹窗询问，请点「允许」。",
     "microphoneBlocked": "麦克风访问受限。请检查权限后重试。",
     "microphoneHelp": "如何检查麦克风权限",
-    "microphoneAndroidSite": "用安装合谱的浏览器打开 {site}。在 Chrome 点 ⋮ → 设置 → 网站设置 → 麦克风。允许网站询问，若本站被禁止，点它并允许。",
+    "microphoneAndroidSite": "在运行合谱的浏览器打开 {site}。若从浏览器添加到桌面，用当时的浏览器。以 Chrome 为例，点 ⋮ → 设置 → 网站设置 → 麦克风。允许网站询问，若本站被禁止，点它并允许。",
     "microphoneAndroidApp": "打开手机设置 → 应用 → 该浏览器 → 权限，允许使用麦克风。若合谱也列有此权限，一并检查。",
     "microphoneAndroidSwitch": "在系统设置中搜索「麦克风使用权限」，如有此开关，请开启，再回合谱重试。",
     "microphoneIOS": "主屏幕版可在 Safari 输入 {site} 试用。到「设置」→「App」→ Safari →「麦克风」选「询问」，再在 Safari 重试并允许。",

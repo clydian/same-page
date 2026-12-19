@@ -173,13 +173,17 @@ test('Start requests the microphone from the click and explains actionable captu
   await run.getByRole('button', { name: '停止' }).click();
 
   await permission('denied');
-  await page.evaluate(() => { window.unsupportedMicrophoneQuery = false; });
+  await page.evaluate(() => {
+    window.unsupportedMicrophoneQuery = false;
+    Object.defineProperty(navigator, 'userAgent', { value: 'Android' });
+  });
   await start.click();
   await expect(alert).toHaveText(/麦克风访问受限/);
   await expect(start).toHaveText('重试');
   const help = run.getByText('如何检查麦克风权限');
   await help.click();
-  await expect(run.locator('details ol')).toContainText(new URL(origin).host);
+  await expect(run.locator('details ol')).toContainText(`在运行合谱的浏览器打开 ${new URL(origin).host}`);
+  await expect(run.locator('details ol')).toContainText('若从浏览器添加到桌面，用当时的浏览器。以 Chrome 为例');
   await page.evaluate(() => { window.unsupportedMicrophoneQuery = true; });
   await start.click();
   await expect(alert).toHaveText(/未获得麦克风权限/);

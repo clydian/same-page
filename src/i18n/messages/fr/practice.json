@@ -572,7 +572,7 @@
     "microphoneDenied": "Pas d’accès au micro. Réessayez et choisissez Autoriser si demandé.",
     "microphoneBlocked": "Accès au micro bloqué. Vérifiez les autorisations et réessayez.",
     "microphoneHelp": "Comment vérifier l’accès au micro",
-    "microphoneAndroidSite": "Ouvrez {site} dans le navigateur utilisé pour installer l’appli. Dans Chrome, sous ⋮ → Paramètres → Paramètres des sites → Micro, autorisez les demandes et débloquez ce site au besoin.",
+    "microphoneAndroidSite": "Ouvrez {site} dans le navigateur qui exécute l’appli. Si vous l’avez ajoutée à l’écran d’accueil depuis un navigateur, utilisez celui-ci. Par exemple, dans Chrome, sous ⋮ → Paramètres → Paramètres des sites → Micro, autorisez les demandes et débloquez ce site au besoin.",
     "microphoneAndroidApp": "Dans Paramètres Android → Applications → ce navigateur → Autorisations, autorisez le micro. Vérifiez aussi l’appli web si cette autorisation y figure.",
     "microphoneAndroidSwitch": "Dans les contrôles de confidentialité, activez l’accès au micro si disponible. Revenez dans l’appli et réessayez.",
     "microphoneIOS": "Depuis l’écran d’accueil, essayez plutôt {site} dans Safari. Dans Réglages → Apps → Safari → Micro, choisissez Demander. Réessayez dans Safari et autorisez l’accès.",
