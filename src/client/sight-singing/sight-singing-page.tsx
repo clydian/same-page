@@ -391,7 +391,7 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
         <small>{publisherLabel(question.publisher, t)}{showVersions && ` · ${versionTag(question.version)}`}{offlineLabel && ` · ${offlineLabel}`}</small></span>
       <ChevronRight size={17} aria-hidden="true" />
     </button>
-    <div className="challenge-card-podium">
+    {(rhythm || showDetailsButton || Boolean(participants)) && <div className="challenge-card-podium">
       {(participants !== undefined || showDetailsButton) && <div className="challenge-card-summary">
         {participants !== undefined && <span className="challenge-card-participants"><UsersRound size={14} aria-hidden="true" />
           {t('sight.participants', { count: participants })}</span>}
@@ -404,7 +404,7 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
         {expanded && showDetailsButton ? <ExpandedQuestionRanks reads={reads} question={question} rhythmBoard={rhythmBoard} />
           : <QuestionRanks rows={rows} ready={ready} />}
       </div>
-    </div>
+    </div>}
   </li>;
 }
 
