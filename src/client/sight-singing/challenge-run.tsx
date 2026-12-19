@@ -1,3 +1,4 @@
+import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -518,7 +519,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       following={recording || playing || answerPlaying} singing={state.phase === 'sing'} reviewing={state.phase === 'result'}
       activeTarget={target ? targetPitches(target).map(pitchName).join(' / ') : undefined} />}
 
-    {error && <p className="challenge-error" role="alert">{t(`sight.${error}`)}</p>}
+    {error && <MicrophoneNotice error={error} />}
     <div className="challenge-audio-notice">
       <PlaybackAudioHint session={audioSession} message={audioHint ? t('audioHint') : undefined} />
     </div>
@@ -541,7 +542,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
           }} />
       </div>
       {playback.unavailable && <small>{t('sight.backingUnavailable')}</small>}
-      <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t('sight.start')}</button>
+      <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t(error ? 'retry' : 'sight.start')}</button>
     </div>}
 
     {(recording || state.phase === 'align') && <div className="challenge-controls challenge-transport">

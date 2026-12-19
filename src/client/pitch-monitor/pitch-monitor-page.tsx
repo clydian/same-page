@@ -1,3 +1,4 @@
+import { MicrophoneNotice } from '../playback/microphone-notice';
 import { ChevronDown, Circle, Play, Square } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
@@ -187,10 +188,10 @@ export default function PitchMonitorPage() {
         disabled={status !== 'live'} onClick={toggleHold}>{t('pitchMonitor.hold')}</button>
     </div>
     {(status === 'starting' || error) && <div className="pitch-monitor-message">
-      {error && <p className="pitch-monitor-error" role="alert">{t(`sight.${error}`)}</p>}
+      {error && <MicrophoneNotice error={error} />}
       {resumeListening || (error && status === 'idle')
         ? <button className="secondary-button" type="button"
-            onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t('pitchMonitor.listen')}</button>
+            onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t(error ? 'retry' : 'pitchMonitor.listen')}</button>
         : status === 'starting' && <LoadingStatus>{t('sight.waitingMicrophone')}</LoadingStatus>}
     </div>}
     <div className="pitch-monitor-controls">

@@ -1,4 +1,6 @@
+import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
+import { MicrophoneFailure, type MicrophoneError } from '../playback/microphone';
 import { TimerReset } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Switch } from 'react-aria-components';
@@ -30,7 +32,7 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
   value: number; onChange: (value: number) => void; audioBusy: boolean; onMeasure: (busy: boolean) => void; showDirection?: boolean;
 }) {
   const t = useMessages('practice');
-  const [status, setStatus] = useState<'idle' | 'measuring' | 'failed'>('idle');
+  const [status, setStatus] = useState<'idle' | 'measuring' | 'failed' | MicrophoneError>('idle');
   const running = useRef<AbortController | null>(null);
   useEffect(() => {
     const stop = () => { if (document.visibilityState === 'hidden') running.current?.abort(); };
@@ -53,8 +55,8 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
       if (controller.signal.aborted) return;
       if (latency !== null) onChange(latency);
       setStatus(latency === null ? 'failed' : 'idle');
-    } catch {
-      setStatus(controller.signal.aborted ? 'idle' : 'failed');
+    } catch (error) {
+      setStatus(controller.signal.aborted ? 'idle' : error instanceof MicrophoneFailure ? error.reason : 'failed');
     } finally {
       running.current = null;
       session.release();
@@ -79,6 +81,7 @@ export function LatencyControls({ value, onChange, audioBusy, onMeasure, showDir
       <PracticeHelp title={title}>{t(showDirection ? 'sight.latency.shiftHelp' : 'sight.latency.help')}</PracticeHelp>
       <button type="button" className="secondary-button challenge-latency-reset" disabled={audioBusy || measuring || value === 0} onClick={() => set(0)}>{t('sight.latency.reset')}</button>
     </div>
+    {status !== 'idle' && status !== 'measuring' && status !== 'failed' && <MicrophoneNotice error={status} />}
     {status === 'failed' && <small role="status">{t('sight.latency.failed')}</small>}
   </div>;
 }

@@ -172,6 +172,7 @@
 .reader-metronome .metronome-tap-button { min-height: 88px; }
 
 .reader-pitch { overflow: auto; overscroll-behavior: contain; }
+.reader-pitch .microphone-notice { max-block-size: 50dvh; }
 .reader-pitch .pitch-monitor-plot {
   position: relative;
   height: clamp(138px, 20dvh, 168px);
