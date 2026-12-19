@@ -1,3 +1,4 @@
+import { MicrophoneFailure, type MicrophoneError } from '../playback/microphone';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PitchMode } from '../sight-singing/live-pitch';
@@ -22,7 +23,7 @@ export function usePitchMonitor(semitones: number, options?: {
   const [session] = useState(() => playbackAudioSession());
   const [status, setStatus] = useState<'idle' | 'starting' | 'live'>('idle');
   const [resumeListening, setResumeListening] = useState<() => void>();
-  const [error, setError] = useState<'microphoneDenied' | 'microphoneUnavailable' | 'audioFailure'>();
+  const [error, setError] = useState<MicrophoneError>();
   const [view, setView] = useState({ frames: [] as PitchFrame[], current: empty, center: 60 });
   const [held, setHeld] = useState(false);
   const [mode, setMode] = useState<PitchMode>('clear');
@@ -103,9 +104,7 @@ export function usePitchMonitor(semitones: number, options?: {
     } catch (reason) {
       if (controller.signal.aborted) return;
       stopListening();
-      const name = reason instanceof DOMException ? reason.name : '';
-      setError(name === 'NotAllowedError' || name === 'SecurityError' ? 'microphoneDenied'
-        : name === 'NotFoundError' || name === 'NotSupportedError' ? 'microphoneUnavailable' : 'audioFailure');
+      setError(reason instanceof MicrophoneFailure ? reason.reason : 'audioFailure');
     }
   }
 

@@ -1,0 +1,28 @@
+.microphone-notice {
+  flex: none;
+  max-block-size: 35dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+  font-size: .9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.microphone-notice [role="alert"] {
+  margin: .25rem 0;
+  color: var(--pitch-plot-ink, var(--ui-danger, light-dark(#9b3e26, #ffb4ab)));
+}
+.microphone-notice summary {
+  padding: .55rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.microphone-notice summary:focus-visible { outline-offset: -2px; }
+.microphone-notice ol {
+  margin: 0 auto .5rem;
+  padding-inline: 1.75rem .5rem;
+  max-inline-size: 34rem;
+  text-align: start;
+}
+.microphone-notice li + li { margin-top: .5rem; }
