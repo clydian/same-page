@@ -18,12 +18,15 @@ export type PracticeQuestionType = 'sight-singing' | 'rhythm';
 const publicationKind = z.enum(['official', 'member']);
 export type QuestionPublication = z.infer<typeof publicationKind>;
 const visit = z.object({ number: z.string(), visit: z.number().optional() });
+export const PART_TAG_MAX_LENGTH = 16;
+const partTag = z.string().trim().min(1).max(PART_TAG_MAX_LENGTH).regex(/^[^\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+$/u);
 const manifest = z.object({
   start: visit, end: visit, restricted: z.boolean(),
-  parts: z.array(z.object({ track: z.number(), name: z.string(), voices: z.array(z.string()) })),
+  parts: z.array(z.object({ track: z.number(), name: z.string(), tag: partTag.optional(), voices: z.array(z.string()) })),
 });
 export type SingingManifest = z.infer<typeof manifest>;
 const catalogFields = z.object({
+  tags: z.record(z.string().regex(/^(0|[1-9]\d*)$/), partTag).optional(),
   tracks: z.array(z.number().int().nonnegative()).min(1).refine(ids => new Set(ids).size === ids.length).optional(),
   destination: z.union([z.object({ name: z.string().trim().min(1).max(80) }).strict(),
     z.object({ questionId: z.uuid(), editToken: z.uuid() }).strict()]).nullish(),

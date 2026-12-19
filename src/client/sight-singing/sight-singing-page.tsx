@@ -41,7 +41,7 @@ import type { PracticeBoard, PracticeBoardAttempt } from '../playback/practice-r
 import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { buildMelody, type MelodyVoice } from './melody';
 import { groupSingingParts, selectSingingPart } from './singing-part';
-import { PartTag, PieceCatalog, QuestionSummary, type SummaryAccess } from './piece-catalog';
+import { PartRow, PieceCatalog, QuestionSummary, type SummaryAccess } from './piece-catalog';
 import { questionPiece, pieceGroups } from '../../shared/sight-singing';
 import { SettingsRequestError } from '../settings/settings-request';
 import { QuestionRangeEditor } from './question-range-editor';
@@ -662,6 +662,7 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
   const [destination, setDestination] = useState('');
   const [pieceName, setPieceName] = useState('');
   const [selection, setSelection] = useState<string[]>();
+  const [tags, setTags] = useState<Record<string, string>>({});
   const groups = pieceGroups(catalog).filter(group => group.id);
   const target = groups.find(group => group.id === destination)?.items[0];
   const [voiceChoice, setVoiceChoice] = useState(initialRhythmVoiceId ?? '');
@@ -739,8 +740,10 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
   const allParts = useMemo(() => groupSingingParts(options.flatMap(({ voice, melody }) =>
     typeof melody === 'string' ? [] : [{ voice, melody }]),
   voice => voice.name || t('sight.part', { number: voice.track + 1 })), [options, t]);
-  const parts = !editing && saved?.singing ? allParts.filter(part =>
-    saved.singing?.parts.some(item => String(item.track) === part.id)) : allParts;
+  const parts = !editing && saved?.singing ? allParts.flatMap(part => {
+    const item = saved.singing?.parts.find(item => String(item.track) === part.id);
+    return item ? [{ ...part, tag: item.tag }] : [];
+  }) : allParts;
   const partKey = (part: typeof parts[number]) => JSON.stringify([part.id, part.label]);
   const checked = allParts.filter(part => !selection || selection.includes(partKey(part)));
   const invalidSelection = !rhythm && (!checked.length || (destination === 'new' ? !pieceName.trim()
@@ -798,6 +801,10 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
       const payload = { title: title.trim(), first, last, expectedVersion: saved?.version ?? null,
         ...(!rhythm && {
           tracks: checked.map(part => Number(part.id)),
+          tags: Object.fromEntries(checked.flatMap(part => {
+            const tag = tags[partKey(part)]?.trim();
+            return tag ? [[part.id, tag]] : [];
+          })),
           destination: destination === 'new' ? { name: pieceName.trim() } : destination === 'none' ? null
             : target ? { questionId: target.id, editToken: target.snapshot.editToken } : undefined,
         }),
@@ -919,8 +926,10 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
           {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
             onClick={() => {
               setDestination(''); setPieceName('');
-              setSelection(saved?.singing?.restricted ? saved.singing.parts.map(({ track, name }) =>
-                JSON.stringify([String(track), name || t('sight.part', { number: track + 1 })])) : undefined);
+              const entries = saved?.singing?.parts.map(({ track, name, tag }) =>
+                [JSON.stringify([String(track), name || t('sight.part', { number: track + 1 })]), tag ?? ''] as const) ?? [];
+              setSelection(saved?.singing?.restricted ? entries.map(([key]) => key) : undefined);
+              setTags(Object.fromEntries(entries));
               setSourceMode('saved'); setEditing(true);
             }}><Pencil size={18} aria-hidden="true" /></button>}
           {(board || saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
@@ -1009,12 +1018,13 @@ function QuestionWorkspace({ catalog, exerciseType, owner, choirId, sessionId, u
         {preview && <QuestionRangeEditor rhythm={rhythm} document={loaded.document}
           first={first} last={last} beats={beats} disabled={saving} formatMeasure={visitLabel}
           onRangeChange={(start, end, nextBeats) => { setFirst(start); setLastChoice(end); setBeats(nextBeats); }} />}
-        {!rhythm && allParts.length > 0 && <fieldset className="challenge-publish-role singing-parts" disabled={saving}>
+        {!rhythm && allParts.length > 0 && <fieldset className="singing-parts" disabled={saving}>
           <legend>{t('sight.parts')}</legend>
-          {allParts.map(part => <label key={part.id}><input type="checkbox" checked={checked.includes(part)}
-            onChange={event => setSelection(event.target.checked ? [...checked, part].map(partKey)
-              : checked.filter(item => item !== part).map(partKey))} />
-            <PartTag label={part.label} showName /></label>)}
+          <div className="singing-part-grid">{allParts.map(part => <PartRow key={partKey(part)} label={part.label}
+            checked={checked.includes(part)} tag={tags[partKey(part)] ?? ''}
+            onTag={tag => setTags(current => ({ ...current, [partKey(part)]: tag }))}
+            onToggle={enabled => setSelection(enabled ? [...checked, part].map(partKey)
+              : checked.filter(item => item !== part).map(partKey))} />)}</div>
           {selection && (!checked.length || checked.length < selection.length) && <small role="status">{t('sight.checkParts')}</small>}
         </fieldset>}
         <div className="challenge-form-details">

@@ -5,14 +5,16 @@ import { sightSingingSpeeds } from '../../shared/sight-singing-results';
 export type ChallengeSpeed = typeof sightSingingSpeeds[number];
 
 export function ChallengePartControl({ label, value, options, onChange }: {
-  label: string; value: string; options: { id: string; label: string }[]; onChange: (id: string) => void;
+  label: string; value: string; options: { id: string; label: string; tag?: string }[]; onChange: (id: string) => void;
 }) {
+  const display = ({ tag, label }: (typeof options)[number]) => tag && tag !== label ? tag + ' · ' + label : label;
+  const current = options.find(option => option.id === value);
   return <label className="challenge-part-control challenge-option">
     <UserRound size={18} aria-hidden="true" />
-    <span>{options.find(option => option.id === value)?.label}</span>
+    <span>{current && display(current)}</span>
     <ChevronDown size={16} aria-hidden="true" />
     <select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
-      {options.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+      {options.map(option => <option key={option.id} value={option.id}>{display(option)}</option>)}
     </select>
   </label>;
 }

@@ -465,15 +465,23 @@ it('organizes an existing edition without losing receipts or reopening removed v
   expect((await send(result)).status).toBe(200);
   const edit = { ...fields, expectedVersion: 1, expectedEditToken: legacy.question.snapshot.editToken, reuseSnapshot: true };
   for (const tracks of [[], [2], [1, 1]]) expect((await json({ ...edit, tracks })).status).toBe(400);
-  const saved = await json({ ...edit, title: '尾声', tracks: [1], destination: { name: '春日' } });
+  for (const tags of [{ 0: '其他' }, { 1: ' ' }, { 1: 'x'.repeat(17) }]) {
+    expect((await json({ ...edit, tracks: [1], tags })).status).toBe(400);
+  }
+  const saved = await json({ ...edit, title: '尾声', tracks: [1], tags: { 1: '低声部' }, destination: { name: '春日' } });
   expect(saved.status, await saved.clone().text()).toBe(200);
   const { question } = await saved.json<{question: {snapshot: {editToken: string}}}>();
-  expect(question).toMatchObject({ version: 1, title: '尾声', piece: { name: '春日' }, singing: { parts: [{ name: 'Bass' }] } });
+  expect(question).toMatchObject({ version: 1, title: '尾声', piece: { name: '春日' }, singing: { parts: [{ name: 'Bass', tag: '低声部' }] } });
   expect((await json({ ...edit, title: '过期' })).status).toBe(409);
   expect((await send(result)).status).toBe(200);
   expect((await send({ ...result, id: crypto.randomUUID() })).status).toBe(409);
   expect((await send({ ...result, id: crypto.randomUUID(), voiceId: '1:0:0', voiceName: 'Bass' })).status).toBe(200);
   const rename = await json({ ...edit, expectedEditToken: question.snapshot.editToken });
-  expect(await rename.json()).toMatchObject({ question: { version: 1, piece: { name: '春日' }, singing: { restricted: true } } });
+  const renamed = await rename.json<typeof legacy>();
+  expect(renamed).toMatchObject({ question: { version: 1, piece: { name: '春日' }, singing: { restricted: true, parts: [{ tag: '低声部' }] } } });
+  const reset = await json({ ...edit, expectedEditToken: renamed.question.snapshot.editToken, tracks: [1], tags: {} });
+  const restored = await reset.json<{ question: { version: number; singing: { parts: unknown[] } } }>();
+  expect(restored.question.version).toBe(1);
+  expect(restored.question.singing.parts).toEqual([{ track: 1, name: 'Bass', voices: ['1:0:0'] }]);
   expect(await (await call(path + '/results?version=1', { headers })).json()).toMatchObject({ results: expect.arrayContaining([expect.objectContaining({ id: result.id })]) });
 });

@@ -155,6 +155,10 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(active).toHaveAttribute('data-bar', String(moved + 1));
   await expect(advanced.locator('summary')).toHaveText('微调');
   await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
+  await page.getByRole('button', { name: /编辑Soprano标签/ }).click();
+  const tag = page.getByRole('textbox', { name: '编辑Soprano标签' });
+  await tag.fill('高声部');
+  await tag.press('Enter');
   await advanced.locator('summary').click();
   await expect(startEndpoint).toHaveAttribute('aria-pressed', 'true');
   await previousMeasure.click();
@@ -200,12 +204,17 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   assert.equal(resultResponse.status(), 200);
   assert.equal(resultResponse.request().postDataJSON().score, 100);
   assert.deepEqual(await page.evaluate(() => window.durationFrames), [69600]);
-  await expect(page.locator('.challenge-card-open .singing-tag')).toHaveText(['S', 'A']);
+  assert.equal(resultResponse.request().postDataJSON().voiceName, 'Soprano');
+  await expect(page.locator('.challenge-card-open .singing-tag [aria-hidden]')).toHaveText(['高声部', 'A']);
   await expect(page.locator('.challenge-card-open')).toHaveAccessibleName(/Soprano.*Alto/);
   await page.locator('.challenge-card-open').filter({ hasText: question.title }).click();
   await page.getByRole('button', { name: '编辑题目', exact: true }).click();
   await expect(summary).toContainText('含第 1 拍');
   await expect(advanced).not.toHaveAttribute('open');
+  await page.getByRole('button', { name: /编辑Soprano标签/ }).click();
+  await expect(tag).toHaveValue('高声部');
+  await page.getByRole('button', { name: '恢复默认标签 S' }).click();
+  await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
   await page.getByRole('button', { name: '返回题目列表', exact: true }).click();
   await expect(page.locator('.challenge-card-open strong')).toHaveText(question.title);
 

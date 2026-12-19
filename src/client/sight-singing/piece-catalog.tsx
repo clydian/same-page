@@ -1,7 +1,7 @@
-import { ChevronDown, Music2 } from 'lucide-react';
+import { Check, ChevronDown, Music2, Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMessages } from '../../i18n';
-import { pieceGroups, type PublishedQuestion, type SingingManifest } from '../../shared/sight-singing';
+import { PART_TAG_MAX_LENGTH, pieceGroups, type PublishedQuestion, type SingingManifest } from '../../shared/sight-singing';
 import { buildMelody } from './melody';
 import type { PublishedQuestionScope } from './published-question-cache';
 import { useMelodySource } from './use-melody-source';
@@ -31,22 +31,71 @@ const standardParts = [
   { tag: 'B', name: 'Bass', aliases: ['男低', '男低音'] },
 ];
 
-export function PartTag({ label, showName = false }: { label: string; showName?: boolean }) {
+function partIdentity(label: string) {
   const key = label.trim().toLowerCase().replace(/\.$/, '');
   const part = standardParts.find(({ tag, name, aliases }) =>
     key === tag.toLowerCase() || key === name.toLowerCase() || aliases.includes(key));
-  if (!part) return <span className="singing-tag">{label}</span>;
-  const fullName = key === part.tag.toLowerCase() ? part.name : label;
-  return <>
-    <span className="singing-tag" aria-hidden="true" title={part.name}>{part.tag}</span>
-    {showName ? fullName : <span className="visually-hidden">{part.name}</span>}
-  </>;
+  return { defaultTag: part?.tag ?? label, name: part?.name ?? label,
+    display: part && key === part.tag.toLowerCase() ? part.name : label };
+}
+
+export function PartRow({ label, checked, tag, onToggle, onTag }: {
+  label: string; checked: boolean; tag: string; onToggle: (checked: boolean) => void; onTag: (value: string) => void;
+}) {
+  const t = useMessages('practice');
+  const { defaultTag, display } = partIdentity(label);
+  const [original, setOriginal] = useState<string>();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const finish = (next: string, focus = true) => {
+    onTag(next.trim());
+    setOriginal(undefined);
+    if (focus) requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  };
+  const editLabel = t('sight.editTag', { name: display });
+  return <div className="singing-part-row" data-checked={checked}>
+    <label><input type="checkbox" checked={checked} onChange={event => onToggle(event.target.checked)} />
+      <span>{display}</span></label>
+    {checked && (original === undefined
+      ? <button type="button" className="singing-tag-trigger" ref={trigger} onClick={() => setOriginal(tag)}
+          aria-label={editLabel + ' · ' + (tag || defaultTag)} title={editLabel}>
+          <span className="singing-tag">{tag || defaultTag}</span><Pencil size={15} aria-hidden="true" />
+        </button>
+      : <div className="singing-tag-input" onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) finish(tag, false);
+        }}>
+          <input aria-label={editLabel} ref={focusTag} value={tag} placeholder={defaultTag}
+            maxLength={PART_TAG_MAX_LENGTH} autoComplete="off" enterKeyHint="done"
+            onChange={event => onTag(event.target.value)}
+            onKeyDown={event => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' || event.key === 'Escape') {
+                event.preventDefault();
+                finish(event.key === 'Escape' ? original : tag);
+              }
+            }} />
+          <button type="button" aria-label={t('sight.resetTag', { tag: defaultTag })} title={t('sight.resetTag', { tag: defaultTag })}
+            onMouseDown={event => event.preventDefault()} onClick={() => finish('')}><RotateCcw size={16} aria-hidden="true" /></button>
+          <button type="button" aria-label={t('sight.applyTag')} onMouseDown={event => event.preventDefault()}
+            onClick={() => finish(tag)}><Check size={18} aria-hidden="true" /></button>
+        </div>)}
+  </div>;
+}
+
+function focusTag(input: HTMLInputElement | null) {
+  input?.focus();
+  input?.select();
 }
 
 function PartSummary({ parts }: { parts: SingingManifest['parts'] }) {
   const t = useMessages('practice');
-  return <span className="singing-tags">{parts.map(({ track, name }) =>
-    <PartTag key={track} label={name.trim() || t('sight.part', { number: track + 1 })} />)}</span>;
+  return <span className="singing-tags">{parts.map(({ track, name, tag }) => {
+    const identity = partIdentity(name.trim() || t('sight.part', { number: track + 1 }));
+    const text = tag || identity.defaultTag;
+    return <span className="singing-tag" key={track} title={identity.name}>
+      <span aria-hidden="true">{text}</span>
+      <span className="visually-hidden">{tag && tag !== identity.name ? tag + ' · ' : ''}{identity.name}</span>
+    </span>;
+  })}</span>;
 }
 
 export type SummaryAccess = { scope: PublishedQuestionScope; canReadCloud: boolean; onMemberDenied?: () => void };

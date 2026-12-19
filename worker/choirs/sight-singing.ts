@@ -139,7 +139,9 @@ async function initializeSource(context: Context<AppEnvironment>, choirId: strin
     provenance = ['library', source.scoreId, source.attachmentId, source.revision];
   } else provenance = ['reuse', input.expectedVersion];
   const beats = input.firstBeat != null || input.lastBeat != null ? [input.firstBeat ?? null, input.lastBeat ?? null] : [];
-  const fingerprint = JSON.stringify([title, first, last, input.expectedEditToken ?? null, provenance, ...beats, ...(input.tracks || input.destination !== undefined ? [input.tracks, input.destination] : [])]);
+  const fingerprint = JSON.stringify([title, first, last, input.expectedEditToken ?? null, provenance, ...beats,
+    ...(input.tracks || input.destination !== undefined ? [input.tracks, input.destination] : []),
+    ...(input.tags ? [input.tags] : [])]);
   return {
     fingerprint,
     load: async () => {
@@ -238,7 +240,10 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   const memberPermission = 'EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?)';
   let permission = `${publication === 'official' ? operationPredicate(publishPermission) : memberPermission} AND ${activeDrive}`;
   const permissionValues = [member.id, choirId];
-  const { destination, tracks } = input;
+  const { destination, tracks, tags } = input;
+  if (tags && (!tracks || Object.keys(tags).some(key => !tracks.includes(Number(key))))) {
+    return context.json({ error: 'invalid_parts' }, 400);
+  }
   if (kind === 'rhythm' && (destination !== undefined || tracks)) return context.json({ error: 'invalid_question' }, 400);
   let pieceJson = current?.pieceJson ?? null;
   if (destination === null) pieceJson = 'null';
@@ -279,11 +284,18 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
       if (!analysis) return context.json({ error: 'invalid_parts' }, 400);
       if (sameVisits) unchanged = (current.firstBeat ?? 1) === (firstBeat ?? 1)
         && (current.lastBeat ?? analysis.finalBeat) === (lastBeat ?? analysis.finalBeat);
+      // Omission preserves a matching track for older editors. An explicit empty map resets all tags.
+      const previous: SingingManifest | null = !tags && reuse && manifestJson ? JSON.parse(manifestJson) : null;
+      for (const part of analysis.manifest.parts) {
+        const tag = tags?.[part.track] ?? previous?.parts.find(item => item.track === part.track && item.name === part.name)?.tag;
+        if (tag) part.tag = tag;
+      }
       manifestJson = JSON.stringify(analysis.manifest);
     } catch { return context.json({ error: 'invalid_parts' }, 400); }
   } else if (!unchanged) {
     // A legacy editor cannot confirm a restricted selection against a different score.
-    if (manifestJson && (JSON.parse(manifestJson) as SingingManifest).restricted) return conflict();
+    const previous: SingingManifest | null = manifestJson ? JSON.parse(manifestJson) : null;
+    if (previous?.restricted || previous?.parts.some(part => part.tag)) return conflict();
     manifestJson = null;
   }
   if (unchanged && current) {

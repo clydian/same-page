@@ -171,12 +171,48 @@
   padding: .15rem .45rem; border-radius: .5rem; overflow-wrap: anywhere;
   color: var(--surface); background: var(--brand); font-size: .95rem; font-weight: 700;
 }
-.singing-parts label { min-inline-size: 0; overflow-wrap: anywhere; }
-.singing-parts .singing-tag { flex-shrink: 0; max-inline-size: calc(100% - 2rem); }
+
+.singing-parts { min-inline-size: 0; border: 0; padding: 0; margin: .55rem 0; }
+.singing-parts legend { padding: 0; font-weight: 650; margin-block-end: .55rem; }
+.singing-parts small { display: block; margin-block-start: .45rem; color: var(--muted); }
+.singing-part-grid {
+  display: grid; gap: .55rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+.singing-part-row {
+  display: flex; min-inline-size: 0; align-items: center; gap: .35rem;
+  border: 1px solid var(--line); border-radius: .85rem; padding: .2rem .4rem .2rem .85rem;
+}
+.singing-part-row[data-checked="true"] {
+  border-color: color-mix(in srgb, var(--brand) 24%, var(--surface));
+  background: color-mix(in srgb, var(--brand-soft) 55%, var(--surface));
+}
+.singing-part-row label {
+  display: flex; align-items: center; gap: .6rem; flex: 1; min-inline-size: 0;
+  min-block-size: 44px; overflow-wrap: anywhere; cursor: pointer;
+}
+.singing-part-row[data-checked="false"] label { color: var(--muted); }
 .challenge-form .singing-parts input[type="checkbox"] {
-  inline-size: 1.1rem; block-size: 1.1rem; min-block-size: 0; padding: 0; accent-color: var(--brand);
+  flex: none; inline-size: 1.1rem; block-size: 1.1rem; min-block-size: 0; margin: 0; padding: 0; accent-color: var(--brand);
 }
-.singing-parts small { align-self: center; color: var(--muted); }
-.singing-parts input:not(:checked) + .singing-tag {
-  background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line);
+.singing-parts button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-block-size: 44px; min-inline-size: 44px; border: none; border-radius: .65rem;
+  color: var(--brand); background: none; padding: 0; font: inherit; cursor: pointer;
 }
+.singing-parts button:hover { background: var(--brand-soft); }
+.singing-parts .singing-tag-trigger { padding-inline: .55rem; gap: .55rem; max-inline-size: 58%; }
+.singing-tag-trigger svg { flex: none; }
+.singing-tag-trigger .singing-tag { max-inline-size: none; }
+.singing-tag-trigger:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.singing-tag-input {
+  display: flex; align-items: center; flex: 1 1 10.25rem; background: var(--surface); color: var(--brand);
+  border-radius: .7rem; box-shadow: 0 0 0 2px var(--brand); max-inline-size: 100%;
+}
+.challenge-form .singing-tag-input input {
+  flex: 1; border: 0; min-height: 44px; padding: .45rem .55rem; font-weight: 600;
+}
+.singing-tag-input input:focus { outline: none; }
+.singing-tag-input button:last-child { background: var(--brand); color: var(--surface); }
+.singing-part-row:has(.singing-tag-input) { flex-wrap: wrap; padding-block: .35rem; }
+.singing-part-row:has(.singing-tag-input) label { min-inline-size: min(100%, 6.25rem); }
