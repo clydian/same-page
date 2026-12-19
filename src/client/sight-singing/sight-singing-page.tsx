@@ -370,7 +370,8 @@ function QuestionList({ questions, leaderboard, reads, open, available, offlineL
       ready={Boolean(leaderboard)} offlineLabel={available.has(`${question.id}:${question.version}`) ? offlineLabel : undefined} open={open} />)}
   </ul>;
   if (!questions.length) return <p className="challenge-empty">{t('sight.noPublished')}</p>;
-  return rhythm ? render(questions) : <PieceCatalog questions={questions} hasRanking={question => byQuestion.has(question.id)} render={render} />;
+  return rhythm ? render(questions) : <PieceCatalog key={JSON.stringify(reads.scope)} questions={questions}
+    hasRanking={question => byQuestion.has(question.id)} render={render} />;
 }
 
 function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, rhythm, rhythmBoard }: {

@@ -1,10 +1,14 @@
 import { Check, ChevronDown, Pencil, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useMessages } from '../../i18n';
 import { PART_TAG_MAX_LENGTH, pieceGroups, type PublishedQuestion, type SingingManifest } from '../../shared/sight-singing';
-import { buildMelody } from './melody';
+import { buildMelody, type MelodyScore } from './melody';
 import type { PublishedQuestionScope } from './published-question-cache';
 import { useMelodySource } from './use-melody-source';
+
+type PartLabels = Pick<SingingManifest['parts'][number], 'track' | 'name' | 'tag'>[];
+const maxSummaries = 64;
+const SummaryCache = createContext<RefObject<Map<string, PartLabels>> | null>(null);
 
 export function PieceCatalog({ questions, hasRanking, render }: {
   questions: PublishedQuestion[]; hasRanking: (question: PublishedQuestion) => boolean; render: (items: PublishedQuestion[]) => ReactNode;
@@ -12,7 +16,9 @@ export function PieceCatalog({ questions, hasRanking, render }: {
   const t = useMessages('practice');
   const groups = pieceGroups(questions);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  return groups.map(({ id, name, items }) => {
+  // Scoped to this catalog mount, including when a piece is collapsed and reopened.
+  const summaries = useRef(new Map<string, PartLabels>());
+  return <SummaryCache value={summaries}>{groups.map(({ id, name, items }) => {
     const open = expanded[id] ?? (groups.length === 1 || items.some(hasRanking));
     return <section key={id} className="singing-piece">
       <h2><button type="button" aria-expanded={open} onClick={() => setExpanded({ ...expanded, [id]: !open })}>
@@ -22,7 +28,7 @@ export function PieceCatalog({ questions, hasRanking, render }: {
       </button></h2>
       {open && render([...items].sort((a, b) => a.first - b.first || a.last - b.last))}
     </section>;
-  });
+  })}</SummaryCache>;
 }
 
 // Match whole track names only. A desk such as "Soprano II" must stay distinct.
@@ -88,7 +94,7 @@ function focusTag(input: HTMLInputElement | null) {
   input?.select();
 }
 
-function PartSummary({ parts }: { parts: SingingManifest['parts'] }) {
+function PartSummary({ parts }: { parts: PartLabels }) {
   const t = useMessages('practice');
   return <span className="singing-tags">{parts.map(({ track, name, tag }) => {
     const identity = partIdentity(name.trim() || t('sight.part', { number: track + 1 }));
@@ -104,23 +110,37 @@ export type SummaryAccess = { scope: PublishedQuestionScope; canReadCloud: boole
 
 function LegacySummary({ question, access }: { question: PublishedQuestion; access: SummaryAccess }) {
   const anchor = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
+  const summaries = useContext(SummaryCache);
+  const key = `${question.id}:${question.version}`;
+  const [visible, setVisible] = useState<{ parts?: PartLabels }>();
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(entry.isIntersecting ? { parts: summaries?.current.get(key) } : undefined);
+    });
     observer.observe(anchor.current!);
     return () => observer.disconnect();
-  }, []);
-  const { document } = useMelodySource(visible ? { kind: 'cloud', scope: access.scope, question, preview: true } : null,
+  }, [key, summaries]);
+
+  const preview = (document: MelodyScore) => {
+    const tracks = new Map<number, PartLabels[number]>();
+    for (const voice of document.singingVoices) {
+      if (tracks.has(voice.track) || typeof buildMelody(document, voice, question.first, question.last, question) === 'string') continue;
+      tracks.set(voice.track, { track: voice.track, name: voice.name });
+    }
+    const parts = [...tracks.values()];
+    const cache = summaries?.current;
+    if (cache) {
+      cache.set(key, parts);
+      if (cache.size > maxSummaries) cache.delete(cache.keys().next().value!);
+    }
+    setVisible({ parts });
+  };
+  useMelodySource(visible && !visible.parts ? { kind: 'cloud', scope: access.scope, question, preview } : null,
     access.canReadCloud, { onMemberDenied: () => access.onMemberDenied?.(), onCopySaved() {}, onQuestionMissing() {}, onUploadUnavailable() {} });
-  const parts = new Map<number, SingingManifest['parts'][number]>();
-  if (document) for (const voice of document.singingVoices) {
-    if (parts.has(voice.track) || typeof buildMelody(document, voice, question.first, question.last, question) === 'string') continue;
-    parts.set(voice.track, { track: voice.track, name: voice.name, voices: [] });
-  }
-  return <span ref={anchor}><PartSummary parts={[...parts.values()]} /></span>;
+  return <span ref={anchor}><PartSummary parts={visible?.parts ?? []} /></span>;
 }
 
 export function QuestionSummary({ question, access }: { question: PublishedQuestion; access: SummaryAccess }) {
   return question.singing ? <PartSummary parts={question.singing.parts} />
-    : <LegacySummary question={question} access={access} />;
+    : <LegacySummary key={question.version} question={question} access={access} />;
 }

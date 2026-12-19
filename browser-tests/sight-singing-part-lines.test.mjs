@@ -61,12 +61,24 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   } finally { await history.close(); }
 
   const page = await context.newPage();
+  const previews = [];
+  page.on('request', request => {
+    if (request.url() === `${questions}/${question}/score?version=1`) previews.push(request);
+  });
   await page.goto(`${origin}/choirs/${choirId}`);
   await enterSightSinging(page);
   const button = name => page.getByRole('button', { name, exact: true });
   const open = title => page.getByRole('button', { name: new RegExp(title) }).click();
   const choices = page.getByRole('combobox', { name: '我要唱的声部' });
   await expect(page.getByRole('list', { name: '前三名' })).toContainText('85');
+  const tags = page.locator('.challenge-card-open').filter({ hasText: title }).locator('.singing-tag');
+  await expect(tags).toHaveCount(2);
+  const piece = page.locator('.singing-piece h2 button');
+  await piece.click();
+  await expect(tags).toHaveCount(0);
+  await piece.click();
+  await expect(tags).toHaveCount(2);
+  assert.equal(previews.length, 1, 'reopening a piece reuses its legacy part labels');
   await open('合成单唱线选段');
   await expect(choices.getByRole('option')).toHaveText(['Tenor', 'Alto']);
   await button('返回题目列表').click();

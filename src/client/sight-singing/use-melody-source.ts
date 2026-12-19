@@ -21,7 +21,7 @@ import { isSightSingingMemberDenied, publishedPath } from './read';
 
 export type MelodySource =
   | { kind: 'library'; playback: PlaybackSource }
-  | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion; preview?: boolean }
+  | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion; preview?: (document: MelodyScore) => void }
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
 type LoadFailure = 'unavailable' | 'invalid-upload';
@@ -144,7 +144,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
           throw new SettingsRequestError(response.status);
         }
         if (!body) throw new Error('question_source_unavailable');
-        return { bytes: body, name: question.snapshot.name, save: source.preview ? undefined : cache?.save };
+        return { bytes: body, name: question.snapshot.name, save: cache?.save };
       }
       throw new Error('question_source_unavailable');
     };
@@ -156,6 +156,8 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       const cached = library?.prepared;
       const prepared = cached && !('kind' in cached) ? cached : prepareMusicXmlForPlaybackBytes(bytes);
       const document = loadMelodyScore(prepared);
+      // A catalog preview consumes the score once, without retaining it or saving an offline copy.
+      if (source.kind === 'cloud' && source.preview) return source.preview(document);
       setState({ key, attempt, document, bytes, name });
       if (save) void prepareOfflinePlayerAssets(lifetime.signal).then(() => save(bytes, lifetime.signal))
         .then(() => { if (!lifetime.signal.aborted) copySaved(); }).catch(() => undefined);
