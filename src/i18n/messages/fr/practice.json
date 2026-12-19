@@ -547,6 +547,8 @@
     "voiceLegend": "Hauteur chantée",
     "count": "Préparez-vous · {count}",
     "waitingMicrophone": "En attente de l’accès au micro…",
+    "progress": "Progression du déchiffrage chanté",
+    "finishEarly": "Terminer plus tôt",
     "leadIn": "Mise en place · sans score",
     "takeComplete": "Prise terminée",
     "currentTarget": "Cible {pitch}",

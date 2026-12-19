@@ -547,6 +547,8 @@
     "voiceLegend": "演唱音高",
     "count": "预备 · {count}",
     "waitingMicrophone": "等待麦克风权限…",
+    "progress": "视唱进度",
+    "finishEarly": "提前结束",
     "leadIn": "跟谱 · 暂不计分",
     "takeComplete": "本次演唱已完成",
     "currentTarget": "目标 {pitch}",

@@ -55,6 +55,9 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
         super(audio, name, options);
         const { port1, port2 } = new MessageChannel();
         this.capturePort = port1;
+        port2.onmessage = ({ data }) => {
+          if (data === 'finish') port2.postMessage({ samples: new Float32Array(1), done: true });
+        };
         const { chunkFrames, durationFrames, recordFrom } = options.processorOptions;
         let phase = 0, offset = 0;
         window.sendTakeThrough = (until, done = false, lag = 0, silent = false) => {
@@ -307,7 +310,12 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await retry.click();
   const manual = await liveOffset('live-manual-next-take.png');
   assert.ok(Math.abs(manual - before) < 15, `live trace shifted ${manual - before} ms`);
-  await run.getByRole('button', { name: '停止', exact: true }).click();
+  await run.getByRole('button', { name: '提前结束', exact: true }).click();
+  // The remaining notes must still count in fixed-delay scoring.
+  await expect(results.locator('.practice-result-detail')).toHaveText(/唱准 [0-5] \/ 9 个音/);
+  assert.ok(Number.parseFloat(await grade.textContent()) <= 100 * 5 / 9 + .01);
+  await dismiss.click();
+  await retry.click();
 
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true, 0, true));
