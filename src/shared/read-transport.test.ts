@@ -103,7 +103,7 @@ it.each([502, 504])('tries the alternate immutable route once for HTTP %i', asyn
   expect(send).toHaveBeenCalledTimes(2);
 });
 
-it('starts backup before cancelling a stalled manifest body', async () => {
+it.each(['manifest', 'foreground'] as const)('starts backup before cancelling a stalled %s body', async policy => {
   vi.useFakeTimers();
   const caller = new AbortController();
   let cancelled = false;
@@ -112,7 +112,7 @@ it('starts backup before cancelling a stalled manifest body', async () => {
     cancel() { cancelled = true; },
   }))).mockResolvedValueOnce(new Response('verified'));
   const read = publicAssetReader({ origin: origins.direct, origins, send });
-  const outcome = read(path, verify, caller.signal, 'manifest').then(response => response.text(), error => error);
+  const outcome = read(path, verify, caller.signal, policy).then(response => response.text(), error => error);
   try {
     await vi.advanceTimersByTimeAsync(999);
     expect(send).toHaveBeenCalledTimes(1);

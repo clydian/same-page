@@ -35,7 +35,7 @@ export async function readAttempt<T>(operation: (signal: AbortSignal) => Promise
 
 // These deadlines apply to a complete attempt; connection setup is a shorter cap.
 const manifestBudgetMs = 15_000, manifestFirstAttemptMs = 6_000, bodyIdleMs = 10_000;
-export type PublicReadPolicy = 'asset' | 'manifest';
+export type PublicReadPolicy = 'asset' | 'manifest' | 'foreground';
 
 function retryableReadFailure(error: unknown) {
   return networkFailure(error) || error instanceof GatewayReadError;
@@ -198,11 +198,11 @@ export function publicAssetReader(options: PublicAssetOptions) {
       }, total, attemptMs);
     };
     const winner = await readAttempt(async total => {
-      if (policy === 'manifest' && routes.length > 1) {
-        // Never mix byte progress from the two attempts. The caller counts the
-        // manifest once, after its verified response is ready.
+      if (policy !== 'asset' && routes.length > 1) {
+        // Foreground loads share the manifest's head start but retain asset
+        // deadlines. Background installs keep their single progress stream.
         return readWithBackup(
-          routes.map((route, index) => attempt => readRoute(route, attempt, index === 0 ? manifestFirstAttemptMs : manifestBudgetMs)),
+          routes.map((route, index) => attempt => readRoute(route, attempt, policy === 'foreground' ? attemptLimit : index === 0 ? manifestFirstAttemptMs : manifestBudgetMs)),
           total,
           result => result.status === 'rejected' && retryableReadFailure(result.reason),
         );
