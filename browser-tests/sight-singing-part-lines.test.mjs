@@ -66,6 +66,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const button = name => page.getByRole('button', { name, exact: true });
   const open = title => page.getByRole('button', { name: new RegExp(title) }).click();
   const choices = page.getByRole('combobox', { name: '我要唱的声部' });
+  await expect(page.getByRole('list', { name: '前三名' })).toContainText('85');
   await open('合成单唱线选段');
   await expect(choices.getByRole('option')).toHaveText(['Tenor', 'Alto']);
   await button('返回题目列表').click();

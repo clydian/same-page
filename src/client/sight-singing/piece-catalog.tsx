@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Folder, Pencil, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, Pencil, RotateCcw } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMessages } from '../../i18n';
 import { PART_TAG_MAX_LENGTH, pieceGroups, type PublishedQuestion, type SingingManifest } from '../../shared/sight-singing';
@@ -6,37 +6,16 @@ import { buildMelody } from './melody';
 import type { PublishedQuestionScope } from './published-question-cache';
 import { useMelodySource } from './use-melody-source';
 
-const covers = [
-  ['#d9e8d7', '#e79654', '#92bdac', '#448477', '#154e50'],
-  ['#f8debf', '#f9fbdb', '#e89c74', '#ad6060', '#643f51'],
-  ['#dbe6f4', '#fff0b1', '#a2b9db', '#617aaa', '#313d67'],
-  ['#ebe1f3', '#de9382', '#baaccb', '#77648f', '#483657'],
-];
-
-function PieceCover({ name }: { name: string }) {
-  if (!name) return <span className="singing-cover"><Folder size={24} aria-hidden="true" /></span>;
-  const index = Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0) % covers.length;
-  const [sky, sun, far, middle, near] = covers[index];
-  return <svg className="singing-cover" aria-hidden="true" viewBox="0 0 64 64">
-    <rect width="64" height="64" fill={sky} />
-    <circle cx={index % 2 ? 19 : 45} cy="18" r="9" fill={sun} />
-    <path d="M0 32 Q16 17 34 30 T64 25 V64 H0Z" fill={far} />
-    <path d="M0 48 C24 46 39 20 64 36 V64 H0Z" fill={middle} />
-    <path d="M0 35 C23 34 43 59 64 39 V64 H0Z" fill={near} />
-    {[0, 3, 6, 9, 12].map(y => <path key={y} transform={`translate(0 ${y})`}
-      d="M0 44 C30 60 47 31 64 30" fill="none" stroke="#fffbea" strokeOpacity=".78" strokeWidth=".75" />)}
-  </svg>;
-}
-
-export function PieceCatalog({ questions, render }: { questions: PublishedQuestion[]; render: (items: PublishedQuestion[]) => ReactNode }) {
+export function PieceCatalog({ questions, hasRanking, render }: {
+  questions: PublishedQuestion[]; hasRanking: (question: PublishedQuestion) => boolean; render: (items: PublishedQuestion[]) => ReactNode;
+}) {
   const t = useMessages('practice');
   const groups = pieceGroups(questions);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   return groups.map(({ id, name, items }) => {
-    const open = expanded[id] ?? groups.length === 1;
+    const open = expanded[id] ?? (groups.length === 1 || items.some(hasRanking));
     return <section key={id} className="singing-piece">
       <h2><button type="button" aria-expanded={open} onClick={() => setExpanded({ ...expanded, [id]: !open })}>
-        <PieceCover name={name} />
         <span>{name || t('sight.unfiled')}</span>
         <small>{t('sight.exerciseCount', { count: items.length })}</small>
         <ChevronDown size={18} aria-hidden="true" />

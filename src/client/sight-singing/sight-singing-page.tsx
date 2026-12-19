@@ -1,7 +1,7 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Plus, Settings, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
@@ -327,9 +327,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
         : shown && (published.error || board.error) ? entry('identity.unreachable') : null;
   return <div className="app-page challenge-library" data-singing={!rhythm || undefined}>
     <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} subtitle={rhythm ? driveName : undefined}
-      actions={!rhythm && props.canReadCloud && <button className="primary-button singing-create" type="button" onClick={() => setSelection({})}>
-        <Plus size={18} aria-hidden="true" />{t('sight.create')}
-      </button>} backTo={`/choirs/${props.choirId}/tools`} />
+      backTo={`/choirs/${props.choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {resultNotice}
       <section className="challenge-library-section" aria-label={t('sight.publishedQuestions')}>
@@ -343,7 +341,7 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
           reads={{ ...reads, scope }} open={(question, rhythmVoiceId) => setSelection({ question, rhythmVoiceId, fromCache: !catalog || !online })} />}
       </section>
     </main>
-    {rhythm && props.canReadCloud && <FloatingAddButton label={t('sight.create')} onPress={() => setSelection({})} />}
+    {props.canReadCloud && <FloatingAddButton label={t('sight.create')} onPress={() => setSelection({})} />}
   </div>;
 }
 
@@ -372,7 +370,7 @@ function QuestionList({ questions, leaderboard, reads, open, available, offlineL
       ready={Boolean(leaderboard)} offlineLabel={available.has(`${question.id}:${question.version}`) ? offlineLabel : undefined} open={open} />)}
   </ul>;
   if (!questions.length) return <p className="challenge-empty">{t('sight.noPublished')}</p>;
-  return rhythm ? render(questions) : <PieceCatalog questions={questions} render={render} />;
+  return rhythm ? render(questions) : <PieceCatalog questions={questions} hasRanking={question => byQuestion.has(question.id)} render={render} />;
 }
 
 function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, rhythm, rhythmBoard }: {
@@ -397,6 +395,7 @@ function QuestionCard({ question, top, count, reads, ready, open, offlineLabel, 
     </button>
     {(rhythm || showDetailsButton || Boolean(participants)) && <div className="challenge-card-podium">
       {(participants !== undefined || showDetailsButton) && <div className="challenge-card-summary">
+        {!rhythm && showDetailsButton && <span>{t(expanded ? 'sight.bestResults' : 'sight.topThree')}</span>}
         {participants !== undefined && <span className="challenge-card-participants"><UsersRound size={14} aria-hidden="true" />
           {t('sight.participants', { count: participants })}</span>}
         {showDetailsButton && <button type="button" className="challenge-card-detail-button" aria-label={t('sight.rankDetails')}
