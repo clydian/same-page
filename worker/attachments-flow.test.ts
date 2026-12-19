@@ -103,6 +103,24 @@ it("conditionally replaces Markdown and preserves one winner during concurrent s
   expect((await env.DB.prepare("SELECT count(*) AS count FROM score_attachment_files").first())).toEqual({ count: 1 });
 });
 
+it("keeps link edits and trash conditional on revision and restores only from trash", async () => {
+  const id = crypto.randomUUID(), url = "https://example.org/reference";
+  const path = `${base()}/${id}`;
+  const rename = (expectedRevision: number) => call(path, { method: "PATCH", ...json({ name: "新版参考", expectedRevision }) });
+  const trash = (revision: number) => call(`${path}?expectedRevision=${revision}`, { method: "DELETE" });
+  const restore = () => call(`${path}/restore`, { method: "POST" });
+
+  expect((await call(base() + "/links", { method: "POST", ...json({ id, url }) })).status).toBe(201);
+  expect((await rename(1)).status).toBe(204);
+  expect((await rename(1)).status).toBe(409);
+  expect((await trash(1)).status).toBe(409);
+  expect((await trash(2)).status).toBe(204);
+  expect((await rename(3)).status).toBe(404);
+  expect((await restore()).status).toBe(204);
+  expect((await restore()).status).toBe(404);
+  expect(await (await call(path)).json()).toMatchObject({ attachment: { name: "新版参考", url, revision: 4, trashExpiresAt: null } });
+});
+
 it("retains quota in trash, restores attachments and follows parent purge without double releasing storage", async () => {
   const uploaded = await upload("笔记.md", "keep me"); expect(uploaded.response.status).toBe(201);
   expect((await call(`${base()}/${uploaded.id}?expectedRevision=1`, { method: "DELETE" })).status).toBe(204);
