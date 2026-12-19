@@ -28,10 +28,13 @@ export function measureAnchors(lookup: rendering.BoundsLookup, score: model.Scor
   if (!bar) return [];
   const beats = score.tracks[voice.track]?.staves[voice.staff]?.bars[measure.bar]?.voices[voice.voice]?.beats;
   const endX = measureEndX(bar, measure);
-  const anchors = staffBeats.filter(beat => beat.visit === measure.visit).flatMap(beat => {
+  const anchors: { time: number; x: number; note?: { id: number; end: number } }[] = staffBeats.filter(beat => beat.visit === measure.visit).flatMap(beat => {
     const modelBeat = beats?.[beat.beatIndex];
     const bounds = modelBeat && lookup.findBeat(modelBeat);
-    return bounds ? [{ time: beat.start, x: Math.min(bounds.onNotesX, endX) }] : [];
+    if (!bounds || !modelBeat) return [];
+    // Each printed beat has its own glyph, including the continuation of a tie.
+    const note = beat.pitches.length ? { id: modelBeat.id, end: beat.end } : undefined;
+    return [{ time: beat.start, x: Math.min(bounds.onNotesX, endX), note }];
   });
   if (!anchors.length || anchors[0].time > measure.start) anchors.unshift({ time: measure.start, x: bar.realBounds.x });
   anchors.push({ time: measure.end, x: endX });
@@ -43,6 +46,7 @@ export function positionAt(anchors: ReturnType<typeof measureAnchors>, elapsed: 
   const from = next < 0 ? anchors.at(-1) : anchors[Math.max(0, next - 1)];
   const to = anchors[next];
   if (!from) return undefined;
-  return to && to.time > from.time
+  const x = to && to.time > from.time
     ? from.x + (to.x - from.x) * Math.max(0, (elapsed - from.time) / (to.time - from.time)) : from.x;
+  return { x, beatId: from.note && elapsed >= from.time && elapsed < from.note.end ? from.note.id : undefined };
 }

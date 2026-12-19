@@ -1,3 +1,4 @@
+import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -110,7 +111,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const [attemptReset, setAttemptReset] = useState(0);
   const [pitchSpan, setPitchSpan] = useState(3);
   const [pitchRangeZoom, setPitchRangeZoom] = useState(0);
-  const run = useRef<{ stop: () => void; setMix?: (mix: Pick<ChallengeMix, 'backing' | 'tonic' | 'metronome'>) => void } | null>(null);
+  const run = useRef<{ stop: () => void; finish?: () => void; setMix?: (mix: Pick<ChallengeMix, 'backing' | 'tonic' | 'metronome'>) => void } | null>(null);
   const tonicPreview = useRef<ReturnType<typeof playSustainedTonic> | null>(null);
   const replay = useRef<HTMLAudioElement>(null);
   const answerRun = useRef<(() => void) | null>(null);
@@ -332,6 +333,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     }, accompaniment, mix, captureLatency, preview?.context);
     run.current = {
       stop: () => { cancelAnimationFrame(paint); capture.stop(); analysis?.terminate(); releaseUpdate(); },
+      finish: () => { preview?.setVolume(0); capture.finish(); },
       setMix: next => { capture.setMix(next); preview?.setVolume(next.tonic); },
     };
   };
@@ -400,6 +402,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result' ? replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
+  const canFinish = state.phase === 'sing' && !inLeadIn;
   const measure = melody.measures.find(bar => position < bar.end) ?? melody.measures[melody.measures.length - 1];
   const target = !pendingMatch && melody.notes.find(note => note.start <= position && position < note.end);
   const review = corrected?.review;
@@ -518,7 +521,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       following={recording || playing || answerPlaying} singing={state.phase === 'sing'} reviewing={state.phase === 'result'}
       activeTarget={target ? targetPitches(target).map(pitchName).join(' / ') : undefined} />}
 
-    {error && <p className="challenge-error" role="alert">{t(`sight.${error}`)}</p>}
+    {error && <MicrophoneNotice error={error} />}
     <div className="challenge-audio-notice">
       <PlaybackAudioHint session={audioSession} message={audioHint ? t('audioHint') : undefined} />
     </div>
@@ -541,7 +544,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
           }} />
       </div>
       {playback.unavailable && <small>{t('sight.backingUnavailable')}</small>}
-      <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t('sight.start')}</button>
+      <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t(error ? 'retry' : 'sight.start')}</button>
     </div>}
 
     {(recording || state.phase === 'align') && <div className="challenge-controls challenge-transport">
@@ -552,9 +555,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
           {Array.from({ length: melody.beats }, (_, index) => <span key={index} data-passed={index <= melody.beats - state.count} />)}
         </div>}
       </div>
-      {state.phase !== 'count' && <button className="secondary-button challenge-stop" type="button" onClick={reset}>
-        <Square size={15} aria-hidden="true" />{t('sight.stop')}
-      </button>}
+      <button className="secondary-button challenge-stop" type="button" onClick={canFinish ? () => run.current?.finish?.() : reset}>
+        <Square size={15} aria-hidden="true" />{canFinish ? t('sight.finishEarly') : state.phase === 'count' ? t('cancel') : t('sight.stop')}
+      </button>
     </div>}
 
     {take && corrected && <section className="challenge-controls challenge-result practice-review-controls" aria-label={t('sight.review')}>
@@ -593,7 +596,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </div>
     </section>}
 
-    <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
+    <PracticeResultSheet acknowledgeOnClose open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
       attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
       grade={take && {
         score: take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),

@@ -178,14 +178,18 @@ function findStem(bounds: Bounds, stems: Stem[], sheet: DOMRect, scale: number) 
   return matches.length === 1 ? matches[0].element : undefined;
 }
 
+function isNotehead(text: SVGTextElement) {
+  if (text.textContent?.length !== 1) return false;
+  const symbol = text.textContent.charCodeAt(0);
+  return model.MusicFontSymbol[symbol]?.startsWith('Notehead') && symbol !== model.MusicFontSymbol.NoteheadParenthesis;
+}
+
 function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect, scale: number, stems: Stem[], marked: Set<SVGElement>) {
   // SVG music symbols carry the same translated origin as AlphaTab's notehead
   // lookup. Match inside the beat so chord tones do not color their neighbors.
   for (const glyph of group.querySelectorAll<SVGGElement>('g.at')) {
     const text = glyph.querySelector<SVGTextElement>('text');
-    if (text?.textContent?.length !== 1) continue;
-    const symbol = text.textContent.charCodeAt(0);
-    if (!model.MusicFontSymbol[symbol]?.startsWith('Notehead') || symbol === model.MusicFontSymbol.NoteheadParenthesis) continue;
+    if (!text || !isNotehead(text)) continue;
     const origin = glyph.getScreenCTM();
     if (!origin) continue;
     const x = (origin.e - sheet.left) / scale, y = (origin.f - sheet.top) / scale;
@@ -403,10 +407,33 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
       const staff = item.beats[0]?.beat.voice.bar.staff;
       return staff?.track.index === display.part.track && staff.index === display.part.staff;
     })?.realBounds;
-    if (!row || !horizontal && !cropped && !rhythm) return { row };
+    if (!row) return {};
     return { row, anchors: measureAnchors(rendered.lookup, display.score, display.part, measure, melody.staffBeats) };
-  }, [positioned, rendered, measure, display, horizontal, cropped, rhythm, melody.staffBeats]);
-  const cursor = anchors && positionAt(anchors, elapsed);
+  }, [positioned, rendered, measure, display, melody.staffBeats]);
+  const position = anchors && positionAt(anchors, elapsed);
+  const cursor = position?.x;
+  // Avoid prompting an arbitrary line before a divided part is matched.
+  const liveBeat = traceMode === 'recording' && partView !== 'unmatched' ? position?.beatId : undefined;
+  useLayoutEffect(() => {
+    const element = notation.current;
+    if (!element || !rendered || liveBeat === undefined) return;
+    const marked = new Set<SVGTextElement>();
+    const highlight = () => {
+      for (const text of element.querySelectorAll<SVGTextElement>(`g.b${liveBeat} g.at text`)) {
+        if (!isNotehead(text)) continue;
+        text.dataset.singingCurrent = '';
+        marked.add(text);
+      }
+    };
+    // A system can mount after the audio clock has entered this beat.
+    const observer = new MutationObserver(highlight);
+    observer.observe(element, { childList: true, subtree: true });
+    highlight();
+    return () => {
+      observer.disconnect();
+      for (const text of marked) delete text.dataset.singingCurrent;
+    };
+  }, [liveBeat, rendered]);
 
   const followScore = useEffectEvent(() => {
     const host = viewport.current, element = notation.current;
@@ -499,6 +526,8 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
     } : undefined}>
     <div className="challenge-notation-sheet">
       <div ref={notation} aria-hidden="true" />
+      {row && !rhythm && !horizontal && !cropped && cursor !== undefined &&
+        <div className="challenge-current-measure" aria-hidden="true" style={{ left: row.x, top: row.y, width: row.w, height: row.h }} />}
       {row && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
         data-rhythm-inspection={rhythmInspection ? measure.bar : undefined}
         style={{ left: rhythmInspection ? row.x : cursor ?? row.x, top: row.y, width: cursor === undefined || rhythmInspection ? row.w : 2, height: row.h }} />}

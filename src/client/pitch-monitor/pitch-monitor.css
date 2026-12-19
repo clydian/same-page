@@ -198,8 +198,7 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
   text-align: center;
   pointer-events: none;
 }
-.pitch-monitor-message p { margin: 0; color: inherit; }
-.pitch-monitor-message .pitch-monitor-error { color: var(--pitch-plot-ink, light-dark(#9b3e26, #ffb4ab)); }
+.pitch-monitor-message .microphone-notice { pointer-events: auto; max-block-size: 55dvh; }
 .pitch-monitor-message :is(button, a) { pointer-events: auto; }
 .pitch-monitor-message .secondary-button:is(:hover, :focus-visible) {
   border-color: var(--brand);

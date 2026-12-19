@@ -155,13 +155,13 @@ test('Start requests the microphone from the click and explains actionable captu
   await enterSightSinging(page);
   await page.getByRole('button', { name: title }).click();
   const run = page.locator('.challenge-run');
-  const start = run.getByRole('button', { name: '开始唱' });
+  const start = run.getByRole('button', { name: /^(开始唱|重试)$/ });
   const alert = run.getByRole('alert');
   await expect(start).toBeVisible();
   assert.equal(await page.evaluate(async () => (await navigator.permissions.query({ name: 'microphone' })).state), 'prompt');
   assert.deepEqual(await page.evaluate(() => window.microphoneRequests), []);
   await start.click();
-  await expect(alert).toHaveText(/浏览器未取得麦克风权限|麦克风访问受限/);
+  await expect(alert).toHaveText(/未获得麦克风权限|麦克风访问受限/);
   assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true]);
 
   await permission('granted');
@@ -169,21 +169,30 @@ test('Start requests the microphone from the click and explains actionable captu
   await start.click();
   await expect(run).toHaveAttribute('data-phase', 'count');
   assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true]);
-  await expect(run).toHaveAttribute('data-phase', 'sing');
-  await run.getByRole('button', { name: '停止' }).click();
+  await run.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(run).toHaveAttribute('data-phase', 'idle');
 
   await permission('denied');
-  await page.evaluate(() => { window.unsupportedMicrophoneQuery = false; });
+  await page.evaluate(() => {
+    window.unsupportedMicrophoneQuery = false;
+    Object.defineProperty(navigator, 'userAgent', { value: 'Android' });
+  });
   await start.click();
-  await expect(alert).toHaveText(/麦克风访问受限.*系统/);
+  await expect(alert).toHaveText(/麦克风访问受限/);
+  await expect(start).toHaveText('重试');
+  const help = run.getByText('如何检查麦克风权限');
+  await help.click();
+  await expect(run.locator('details ol')).toContainText(`在运行合谱的浏览器打开 ${new URL(origin).host}`);
+  await expect(run.locator('details ol')).toContainText('若从浏览器添加到桌面，用当时的浏览器。以 Chrome 为例');
   await page.evaluate(() => { window.unsupportedMicrophoneQuery = true; });
   await start.click();
-  await expect(alert).toHaveText(/浏览器未取得麦克风权限/);
+  await expect(alert).toHaveText(/未获得麦克风权限/);
 
   for (const [error, message] of [['NotFoundError', /未检测到麦克风/], ['NotReadableError', /无法打开麦克风/]]) {
     await page.evaluate(name => { window.captureRejection = name; }, error);
     await start.click();
     await expect(alert).toHaveText(message);
+    await expect(help).toHaveCount(0);
   }
   assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true, true, true, true, true]);
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });

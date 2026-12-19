@@ -239,3 +239,66 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
     });
   });
 }
+
+test("chromium: drive actions stay in place offline on short landscape screens", { timeout: 120_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, productAdmin: true });
+  t.after(() => fixture.stop());
+  const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
+  t.after(() => browser.close());
+  const context = await browser.newContext({ locale: "zh-CN", isMobile: true, hasTouch: true, viewport: { width: 667, height: 320 } });
+  const { email, password } = fixture.accounts[0];
+  const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email, password } });
+  assert.equal(login.status(), 200);
+  const page = await context.newPage();
+  const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const second = `${fixture.origin}/choirs/${fixture.adminDriveId}`;
+  await page.goto(second);
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.getByRole("button", { name: /^离线副本：/ }).click();
+  await page.getByRole("button", { name: "保存供离线使用", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: /^可离线使用$/ }).waitFor();
+  await page.goto(drive);
+  await page.getByRole("link", { name: "本地链路测试", exact: true }).waitFor();
+  await page.goto(`${drive}/drives`);
+  const trigger = page.getByRole("button", { name: "切换云盘：本地链路云盘" });
+  await trigger.tap();
+  const picker = page.getByRole("dialog", { name: "切换云盘" });
+  const target = picker.getByRole("link", { name: /第二个云盘/ });
+  await expect(target).toBeVisible();
+  const join = picker.getByRole("button", { name: "加入新云盘" });
+  const create = picker.getByRole("button", { name: "创建云盘", exact: true });
+  const positions = () => Promise.all([join.boundingBox(), create.boundingBox()]);
+  await expect(join).toBeEnabled();
+  await expect(create).toBeEnabled();
+  const online = await positions();
+  await context.setOffline(true);
+  await expect(join).toBeDisabled();
+  await expect(create).toBeDisabled();
+  assert.deepEqual(await positions(), online);
+  await context.setOffline(false);
+  await expect(join).toBeEnabled();
+  await expect(create).toBeEnabled();
+  assert.deepEqual(await positions(), online);
+  await context.setOffline(true);
+  await page.reload();
+  for (const width of [667, 740]) {
+    await page.setViewportSize({ width, height: 320 });
+    await trigger.tap();
+    await expect(picker.getByRole("link", { name: /本地链路云盘/ })).toBeInViewport({ ratio: 0.99 });
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toBeInViewport({ ratio: 0.99 });
+    await expect(picker.getByText("本机目录", { exact: true })).toHaveCount(0);
+    await expect(picker.getByText("联网后可加入或创建云盘。")).toHaveCount(0);
+    for (const button of [join, create]) {
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      await expect(button).toBeDisabled();
+    }
+    if (width === 667) await picker.getByRole("button", { name: "关闭云盘选择" }).tap();
+  }
+  await target.tap();
+  await expect(page).toHaveURL(`${second}/drives`);
+  await page.getByRole("link", { name: "文件", exact: true }).tap();
+  await page.getByRole("link", { name: "另一份原谱", exact: true }).tap();
+  await expectSampleScoreContent(page);
+});

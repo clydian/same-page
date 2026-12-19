@@ -1,3 +1,4 @@
+import { checkMicrophoneSupport, MicrophoneFailure, requestMicrophone, type MicrophoneError } from '../playback/microphone';
 import workletUrl from './capture-processor.js?url&no-inline';
 import { pcm16, waveFile } from '../playback/pcm-audio';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick } from '../playback/practice-metronome';
@@ -10,8 +11,7 @@ import { calibrationDuration, calibrationTimes, calibrationTone, estimateRecordi
   recordingOffsetFrames } from './recording-latency';
 import type { ChallengeMix } from './use-challenge-mix';
 
-type MicrophoneError = 'microphoneUnavailable' | 'microphoneDenied' | 'microphoneBlocked' | 'microphoneUnreadable' | 'microphoneUnsupported';
-export type CaptureError = MicrophoneError | 'audioInterrupted' | 'audioFailure';
+export type CaptureError = MicrophoneError | 'audioInterrupted';
 type CaptureCallbacks = {
   onCount(count: number): void;
   onFrame(frame: PitchFrame, pitchFrames: PitchFrame[]): void;
@@ -21,32 +21,8 @@ type CaptureCallbacks = {
 
 type CaptureMix = Pick<ChallengeMix, 'backing' | 'metronome'>;
 
-const microphoneConstraints: MediaStreamConstraints = {
-  audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-  video: false,
-};
-
-async function microphoneError(reason: unknown): Promise<CaptureError> {
-  switch (reason instanceof DOMException ? reason.name : '') {
-    case 'NotFoundError': return 'microphoneUnavailable';
-    case 'NotSupportedError': return 'microphoneUnsupported';
-    case 'AbortError':
-    case 'NotReadableError': return 'microphoneUnreadable';
-    case 'SecurityError': return 'microphoneBlocked';
-    case 'NotAllowedError': {
-      // Browsers can use this error for a dismissed prompt, site permissions,
-      // browser policy or OS privacy settings. Query only after the request.
-      try {
-        const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName });
-        if (status && status.state !== 'prompt') return 'microphoneBlocked';
-      } catch { /* Some browsers don't expose a microphone permission status. */ }
-      return 'microphoneDenied';
-    }
-    default: return 'audioFailure';
-  }
-}
-
 export async function measureRecordingLatency(signal: AbortSignal) {
+  checkMicrophoneSupport();
   const context = new AudioContext();
   let stream: MediaStream | undefined, worklet: AudioWorkletNode | undefined;
   const cleanup = () => {
@@ -58,7 +34,7 @@ export async function measureRecordingLatency(signal: AbortSignal) {
   signal.addEventListener('abort', cleanup, { once: true });
   try {
     signal.throwIfAborted();
-    const microphone = navigator.mediaDevices.getUserMedia(microphoneConstraints).then(opened => {
+    const microphone = requestMicrophone().then(opened => {
       if (signal.aborted || context.state === 'closed') opened.getTracks().forEach(track => track.stop());
       else stream = opened;
       return opened;
@@ -123,7 +99,8 @@ function setOutputLevel(gain: GainNode | undefined, level: number) {
 
 export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backing: PlaybackNote[][],
   mix: CaptureMix, latency: number, previewContext?: AudioContext) {
-  let active = true;
+  let active = true, finishing = false;
+  let captureStart = 0;
   let context = previewContext, stream: MediaStream | undefined;
   let input: MediaStreamAudioSourceNode | undefined, worklet: AudioWorkletNode | undefined;
   let cancelBacking: (() => void) | undefined;
@@ -146,27 +123,12 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     callbacks.onError(reason);
   };
   void (async () => {
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' ||
-      typeof AudioWorkletNode === 'undefined') {
-      queueMicrotask(() => fail('microphoneUnsupported'));
-      return;
-    }
-    const page = document as Document & { permissionsPolicy?: { allowsFeature(feature: string): boolean }; featurePolicy?: { allowsFeature(feature: string): boolean } };
-    if ((page.permissionsPolicy ?? page.featurePolicy)?.allowsFeature('microphone') === false) {
-      queueMicrotask(() => fail('microphoneBlocked'));
-      return;
-    }
+    checkMicrophoneSupport();
     context ??= new AudioContext();
     // Unlock output and ask for the microphone in the same Start gesture.
     // Late permission grants still need to release their tracks after cancellation.
     void context.resume().catch(() => {});
-    let opened: MediaStream;
-    try {
-      opened = await navigator.mediaDevices.getUserMedia(microphoneConstraints);
-    } catch (reason) {
-      if (active) fail(await microphoneError(reason));
-      return;
-    }
+    const opened = await requestMicrophone();
     if (!active) { opened.getTracks().forEach(track => track.stop()); return; }
     stream = opened;
     deadline = setTimeout(() => fail('audioFailure'), 5000);
@@ -193,6 +155,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     const countStart = (startFrame + countOffset) / sampleRate;
     const countBeat = beatFrames / sampleRate;
     const start = countStart + melody.beats * countBeat;
+    captureStart = start;
     worklet = new AudioWorkletNode(context, 'sight-singing-capture', {
       channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1],
       processorOptions: { beatFrames, beats: melody.beats,
@@ -213,11 +176,22 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       // The singer's samples are calibrated, while the accompaniment/playhead
       // stay on the worklet's unshifted clock.
       const time = current.time + offset;
-      if (time >= 0 && time < melody.duration) callbacks.onFrame({ ...current, time }, frames);
+      if (!finishing && time >= 0 && time - samples.length / sampleRate < melody.duration) {
+        callbacks.onFrame({ ...current, time: Math.min(time, melody.duration) }, frames);
+      }
       chunks.push(pcm16(samples));
       received += samples.length;
       if (done) {
         dispose();
+        if (finishing && frames.length > 1) {
+          // Missing samples are otherwise unassessable in fixed-delay mode.
+          // Keep the same silent pitch grid for every alignment, without padding the WAV.
+          const step = frames[1].time - frames[0].time;
+          const until = (durationFrames + margin) / sampleRate - offset;
+          for (let time = frames[frames.length - 1].time + step; time < until; time += step) {
+            frames.push({ time, midi: null });
+          }
+        }
         callbacks.onComplete(frames, waveFile(chunks, received, sampleRate));
       }
     };
@@ -240,9 +214,18 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       backingGain = outputGain(context, mix.backing);
       cancelBacking = scheduleChoirBacking(context, choirBacking, start, backingGain, () => fail('audioFailure'));
     }
-  })().catch(() => fail('audioFailure'));
+  })().catch(error => fail(error instanceof MicrophoneFailure ? error.reason : 'audioFailure'));
   return {
     stop: dispose,
+    finish() {
+      if (!active || finishing || !context || !worklet) return;
+      finishing = true;
+      clickGain?.disconnect();
+      backingGain?.disconnect();
+      // Include only the input delay after the click, measured on the output clock.
+      const cutoff = context.currentTime - captureStart + Math.max(0, latency) / 1000;
+      worklet.port.postMessage({ finishAt: Math.round(cutoff * context.sampleRate) });
+    },
     setMix(next: CaptureMix) {
       if (next.backing !== mix.backing) setOutputLevel(backingGain, next.backing);
       if (next.metronome !== mix.metronome) setOutputLevel(clickGain, Number(next.metronome));
