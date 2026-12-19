@@ -32,6 +32,47 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
+it('only claims a fresh registration and routes exact sealed subresources before offline installation', async () => {
+  const id = 'a'.repeat(40);
+  const path = '/_releases/' + id + '/assets/page.js';
+  const listeners = new Map();
+  const integrity = 'sha256-' + await digest(new TextEncoder().encode('ok'));
+  scope.__WB_MANIFEST = ['/', path].map(url => ({ url, integrity, bytes: 2, revision: null }));
+  scope.location.search = '?assets=' + id;
+  scope.addEventListener = (type, listener) => listeners.set(type, listener);
+  scope.clients.claim = vi.fn(async () => {});
+  vi.stubGlobal('self', scope);
+  vi.stubGlobal('__SAME_PAGE_BUILD_ID__', id);
+  vi.stubGlobal('__SAME_PAGE_CONNECTIONS__', { enabled: true, origins: { direct: scope.location.origin, backup: 'https://backup.example' } });
+  vi.stubGlobal('fetch', vi.fn(async request => {
+    if (request.url.startsWith(origin)) throw new TypeError('offline');
+    return new Response('ok', { headers: { 'Content-Type': 'text/javascript' } });
+  }));
+  try {
+    vi.resetModules();
+    await import('../service-worker/sw.ts');
+    const run = async type => {
+      let work;
+      listeners.get(type)({ waitUntil: promise => { work = promise; } });
+      await work;
+    };
+    scope.registration.active = { scriptURL: origin + 'sw.js' };
+    await expect(run('install')).rejects.toThrow('invalid_asset_bootstrap');
+    scope.registration.active = null;
+    await run('install');
+    await run('activate');
+    expect(scope.clients.claim).toHaveBeenCalledOnce();
+    const respondWith = vi.fn();
+    for (const url of ['/', '/api/auth/get-session', path + '?private', path.replace(id, 'b'.repeat(40))]) {
+      listeners.get('fetch')({ request: new Request(new URL(url, origin)), respondWith });
+    }
+    expect(respondWith).not.toHaveBeenCalled();
+    listeners.get('fetch')({ request: new Request(new URL(path, origin)), respondWith });
+    expect(await (await respondWith.mock.calls[0][0]).text()).toBe('ok');
+    expect(fetch.mock.calls[1][0]).toMatchObject({ url: 'https://backup.example' + path, credentials: 'omit' });
+  } finally { vi.unstubAllGlobals(); vi.resetModules(); }
+});
+
 it('finishes the worker install even when advisory progress delivery never settles', async () => {
   const seed = await release('abc1234');
   const record = (await seed.records())[0];

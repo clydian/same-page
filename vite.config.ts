@@ -34,6 +34,12 @@ const testCors = testState && process.env.VITE_CONNECTIONS_ENABLED === "true" ? 
   origin: [process.env.VITE_CONNECTION_PRIMARY_ORIGIN!, process.env.VITE_CONNECTION_BACKUP_ORIGIN!, ...(backup2Origin ? [backup2Origin] : [])], credentials: true,
 } : undefined;
 
+const connections = { enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", origins: {
+  direct: process.env.VITE_CONNECTION_PRIMARY_ORIGIN ?? "https://samepage.clyapps.com",
+  backup: process.env.VITE_CONNECTION_BACKUP_ORIGIN ?? "https://samepage-alt.clyapps.com",
+  ...(backup2Origin ? { backup2: backup2Origin } : {}),
+} };
+
 export default defineConfig(({ isPreview, command }) => {
   const assetBase = command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
   return ({
@@ -44,11 +50,7 @@ export default defineConfig(({ isPreview, command }) => {
   preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   define: {
     __SAME_PAGE_BUILD_ID__: JSON.stringify(buildId),
-    __SAME_PAGE_CONNECTIONS__: JSON.stringify({ enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", origins: {
-      direct: process.env.VITE_CONNECTION_PRIMARY_ORIGIN ?? "https://samepage.clyapps.com",
-      backup: process.env.VITE_CONNECTION_BACKUP_ORIGIN ?? "https://samepage-alt.clyapps.com",
-      ...(backup2Origin ? { backup2: backup2Origin } : {}),
-    } }),
+    __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
     __SAME_PAGE_NOTATION_FONT_DIRECTORY__: JSON.stringify(command === "build" ? playbackFontDirectory(buildId, assetBase) : "/font/"),
     __SAME_PAGE_RELEASE_CHANNELS__: JSON.stringify(process.env.SAME_PAGE_RELEASE_CHANNELS === "1"),
@@ -163,7 +165,7 @@ export default defineConfig(({ isPreview, command }) => {
         ],
       },
       injectManifest: {
-        manifestTransforms: [entries => shellManifest(entries, undefined, buildId, assetBase)],
+        manifestTransforms: [entries => shellManifest(entries, undefined, buildId, assetBase, connections.enabled ? Object.values(connections.origins) : [])],
         globPatterns: ["**/*.{js,mjs,wasm,css,html,ico,png,webp,woff2,webmanifest}"],
         // shellManifest explicitly adds the complete playback closure, including
         // versioned fonts/soundfont. Cache the PDF material viewer for cold
