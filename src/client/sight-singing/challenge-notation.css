@@ -28,11 +28,8 @@
 .challenge-score-cursor, .challenge-current-measure { position: absolute; pointer-events: none; }
 .challenge-score-cursor { z-index: 1; background: var(--score-cursor); }
 .challenge-current-measure { background: var(--score-focus); }
-[data-phase="sing"] .challenge-notation-sheet { --score-cursor: #1764cd; }
-[data-ui-theme="dark"] [data-phase="sing"] .challenge-notation-sheet { --score-cursor: #83baff; }
 .challenge-notation-sheet [data-singing-current] {
-  /* AlphaTab's dark-mode filter is applied to the SVG, but not the cursor. */
-  fill: #1764cd; stroke: #1764cd !important; stroke-width: .9; stroke-linejoin: round;
+  fill: var(--score-cursor-ink); stroke: var(--score-cursor-ink) !important; stroke-width: .9; stroke-linejoin: round;
 }
 [data-phase="sing"] .challenge-score-cursor {
   border-radius: 2px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--score-cursor) 18%, transparent);

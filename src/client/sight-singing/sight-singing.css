@@ -74,6 +74,7 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
   --score-paper: #fff;
   --score-focus: #2f8d7415;
   --score-cursor: #318469;
+  --score-cursor-ink: var(--score-cursor);
   --feedback-in-tune: #237044;
   --feedback-detuned: #a64e0c;
   --feedback-wrong: #b12840;
@@ -96,6 +97,7 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
   --feedback-detuned: #de985d;
   --feedback-wrong: #f88999;
   /* Input colors for the dark-mode filter on AlphaTab's SVG. */
+  --score-cursor-ink: #005437;
   --score-in-tune: #0a9a35;
   --score-wrong: #e32446;
   --pitch-surface: #141b19;
