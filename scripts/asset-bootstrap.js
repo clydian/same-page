@@ -12,8 +12,15 @@
       try { mode = JSON.parse(localStorage.getItem('same-page.connection-mode.v2')); } catch { /* automatic */ }
       event.ports[0]?.postMessage(mode?.expiresAt > Date.now() ? mode.route : null);
     });
-    if (workers.controller || await workers.getRegistration('/')) return;
-    await workers.register('/sw.js?assets=' + build, { scope: '/', updateViaCache: 'none' });
+    if (workers.controller) return;
+    const registration = await workers.getRegistration('/');
+    const script = '/sw.js?assets=' + build;
+    if (!registration) {
+      await workers.register(script, { scope: '/', updateViaCache: 'none' });
+    } else if (registration.active || registration.installing?.scriptURL !== location.origin + script) {
+      return;
+    }
+    // A second tab can see the first tab's installer before it claims either window.
     if (!workers.controller) await new Promise(resolve => workers.addEventListener('controllerchange', resolve, { once: true }));
   }
   // Registration can be forbidden or stalled. Always retain native loading.
