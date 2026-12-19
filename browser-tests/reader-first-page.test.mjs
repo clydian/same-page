@@ -119,3 +119,21 @@ test("an authorized score is readable before notes finish syncing and its layers
     await context.close();
   }
 });
+
+test("the first reading guide shows all gestures on a short landscape phone", { timeout: 60_000 }, async t => {
+  const fixture = await startStorageFixture();
+  t.after(() => fixture.stop());
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: "zh-CN", isMobile: true, hasTouch: true, viewport: { width: 667, height: 320 } });
+  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
+  await page.getByRole("link", { name: "本地链路测试", exact: true }).tap();
+  const guide = page.locator(".reader-guide");
+  await expect(guide.locator(".reader-guide__gestures")).toBeInViewport({ ratio: 1 });
+  const keyboard = guide.locator("summary");
+  await expect(keyboard).toBeInViewport({ ratio: 1 });
+  await keyboard.tap();
+  await expect(guide.locator("details[open] p")).toBeVisible();
+  await guide.locator("header").tap();
+  await expect(guide).toBeHidden();
+});

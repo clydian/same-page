@@ -566,10 +566,10 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
         return (values[1] + .05) / (values[0] + .05) >= 4.5;
       });
     }), 'help text retains minimum contrast over the score');
-    assert.ok(await page.locator('.reader-guide__footer').evaluate(footer => {
-      const [explanation, keyboard] = [...footer.children].map(element => element.getBoundingClientRect());
-      return explanation.bottom <= keyboard.top;
-    }), 'expanded keyboard help follows the zoom explanation');
+    assert.ok(await keyboardHelp.evaluate(keyboard => {
+      const gestures = keyboard.previousElementSibling;
+      return gestures.matches('.reader-guide__gestures') && gestures.getBoundingClientRect().bottom <= keyboard.getBoundingClientRect().top;
+    }), 'expanded keyboard help follows the gestures directly without overlap');
     await keyboardHelp.locator('summary').click();
     await expect(keyboardHelp).not.toHaveAttribute('open');
     await page.setViewportSize({ width: 844, height: 390 });
