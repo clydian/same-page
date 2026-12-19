@@ -2,7 +2,7 @@ import { useMessages } from "../../i18n";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { readerHref } from "../reader/reader-entry";
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
 import type { ScoreSummary } from "../../shared/scores";
@@ -20,8 +20,33 @@ import { ScoreLink } from "./score-link";
 import { ScoreDownloadProgress } from "./score-download-progress";
 import "./prepared-score-link.css";
 
-type OpenRequest = { cancel: () => void };
-let activeOpening: OpenRequest | null = null;
+type OpenRequest = {
+  cancel: () => void;
+  progress: PdfLoadProgress | null;
+  scoreKey: string;
+};
+// An open can outlive its row when a different score enters the reader.
+// Only the most recent selection may navigate, even if it is later cancelled.
+const openings = new Map<string, OpenRequest>();
+let selection: { request: OpenRequest; navigate: () => void } | null = null;
+const listeners = new Map<string, Set<() => void>>();
+function notify(target: string) {
+  listeners.get(target)?.forEach(listener => listener());
+}
+
+function useOpening(target: string) {
+  const subscribe = useCallback((listener: () => void) => {
+    const set = listeners.get(target) ?? new Set();
+    listeners.set(target, set);
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+      if (!set.size) listeners.delete(target);
+    };
+  }, [target]);
+  return useSyncExternalStore(subscribe, () => openings.get(target)?.progress);
+}
+
 type Props = Omit<ComponentProps<typeof ScoreLink>, "onOpen" | "children"> & { children: ReactNode | ((opening: boolean, percent: number | null) => ReactNode); score: ScoreSummary; sessionId: string | null; onOpen: (scrollY?: number) => void };
 export function PreparedScoreLink({ score, sessionId, children, ...props }: Props) {
   const t = useMessages("library");
@@ -30,40 +55,67 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
   const owner = props.userId ? authenticatedLocalOwnerKey(props.userId) : guestOwner as LocalWorkspaceOwnerKey | null;
   const workspace = owner ? createLocalWorkspace(props.experience ? experienceOwnerKey(owner) : owner, score.choirId, score.id) : null;
   const offline = useOfflineScore(workspace);
-  const [opening, setOpening] = useState(false);
-  const [progress, setProgress] = useState<PdfLoadProgress | null>(null);
+  // Resolving a first guest owner is not a new selection. User, session and
+  // immutable target changes always withdraw the pending navigation.
+  const target = JSON.stringify([props.userId, sessionId, score.choirId, score.id, score.currentVersion.id, props.experience]);
+  const scoreKey = JSON.stringify([props.userId, score.choirId, score.id, props.experience]);
+  const progress = useOpening(target);
+  const opening = progress !== undefined;
   const percent = opening && progress?.phase === "file" && progress.totalBytes && progress.loadedBytes !== null
     ? Math.min(100, Math.floor(progress.loadedBytes / progress.totalBytes * 100)) : null;
   const container = useRef<HTMLDivElement>(null);
   const feedback = useFeedbackMessage();
   const { setMessage } = feedback;
-  const request = useRef<OpenRequest | null>(null);
-  // Resolving a first guest owner is not a new selection. User, session and
-  // immutable target changes always withdraw the pending navigation.
-  const target = JSON.stringify([props.userId, sessionId, score.choirId, score.id, score.currentVersion.id, props.experience]);
   const [stateTarget, setStateTarget] = useState(target);
-  if (stateTarget !== target) { setStateTarget(target); setOpening(false); setMessage(null); }
-  useLayoutEffect(() => () => { request.current?.cancel(); request.current = null; }, [target]);
+  if (stateTarget !== target) { setStateTarget(target); setMessage(null); }
+  useLayoutEffect(() => {
+    // Retire an older version or session even if it was downloading in the background.
+    for (const [key, request] of openings) {
+      if (key !== target && request.scoreKey === scoreKey) request.cancel();
+    }
+    return () => {
+      const request = openings.get(target);
+      if (request && selection?.request === request) request.cancel();
+    };
+  }, [scoreKey, target]);
   const ready = offline?.scopeKey === workspace?.scopeKey && offline?.record?.versionId === score.currentVersion.id && !offline.invalid;
   const open = async () => {
-    if (request.current) return;
-    activeOpening?.cancel();
     const scrollY = window.scrollY;
-    setOpening(true); setProgress(null); setMessage(null);
+    const enterReader = () => {
+      props.onOpen(scrollY);
+      void navigate(readerHref({ choirId: score.choirId, scoreId: score.id, experience: props.experience === true }));
+    };
+    const pending = openings.get(target);
+    if (pending) {
+      selection = { request: pending, navigate: enterReader };
+      return;
+    }
+    setMessage(null);
     let lease: ReturnType<typeof acquireReaderDocument> | null = null;
     let task: ReturnType<typeof loadPdfDocument> | null = null;
     let preparation: OfflinePreparation | null = null;
     const abort = new AbortController();
     let cancelled = false;
     const release = () => { lease?.release(); if (task) void task.destroy().catch(() => undefined); };
-    const current: OpenRequest = { cancel: () => {
-      if (cancelled) return;
-      cancelled = true; abort.abort(); release();
-      if (request.current === current) { request.current = null; setOpening(false); }
-      if (activeOpening === current) activeOpening = null;
-    } };
-    request.current = current;
-    activeOpening = current;
+    const finish = () => {
+      if (selection?.request === current) selection = null;
+      if (openings.get(target) !== current) return;
+      openings.delete(target);
+      notify(target);
+    };
+    const current: OpenRequest = {
+      progress: null, scoreKey,
+      cancel: () => {
+        if (cancelled) return;
+        cancelled = true;
+        abort.abort();
+        release();
+        finish();
+      },
+    };
+    openings.set(target, current);
+    notify(target);
+    selection = { request: current, navigate: enterReader };
     try {
       // Resolve first-visit guest ownership for the same cache the reader uses.
       // Slow/unavailable local storage must not prevent loading an online PDF.
@@ -71,8 +123,8 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       const targetWorkspace = workspace ?? await untilAborted(resolveLocalWorkspace({
         authenticatedUserId: null, experience: props.experience, choirId: score.choirId, scoreId: score.id, signal,
       }), signal).catch(() => null);
-      if (cancelled || activeOpening !== current) return;
-      if (targetWorkspace && (!props.userId || sessionId) && navigator.onLine) {
+      if (cancelled) return;
+      if (targetWorkspace && (!props.userId || sessionId)) {
         const fence = captureOfflineFileFence(targetWorkspace);
         preparation = new OfflinePreparation(targetWorkspace, score, props.userId ?? null, fence);
         void fence.catch(() => undefined);
@@ -88,27 +140,29 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
           return data.slice(0);
         } finally { download.release(); }
       };
-      const onProgress = (value: PdfLoadProgress) => { if (!cancelled && activeOpening === current) setProgress(value); };
+      const onProgress = (value: PdfLoadProgress) => {
+        if (cancelled) return;
+        current.progress = value;
+        notify(target);
+      };
       lease = targetWorkspace ? acquireReaderDocument({ ...targetWorkspace, source, sourceKind: "cloud", versionId: score.currentVersion.id, onProgress }) : null;
       task = lease ? null : loadPdfDocument(source, score.currentVersion.id, onProgress);
       const document = lease ? await lease.promise : (await task!.promise).document;
-      if (cancelled || activeOpening !== current) return;
+      if (cancelled) return;
       // A successful library open owns verification through navigation, using
       // the complete download or the bytes of an already decoded document.
       const bytes = downloadedPdf;
       downloadedPdf = undefined;
       void preparation?.prepare("opened", async () => bytes ?? document.getData());
-      props.onOpen(scrollY);
-      void navigate(readerHref({ choirId: score.choirId, scoreId: score.id, experience: props.experience === true }));
+      if (selection?.request === current) selection.navigate();
     } catch (error) {
-      if (!cancelled && activeOpening === current) setMessage(pdfFailureCategory(error) === "network"
+      if (!cancelled && selection?.request === current) setMessage(pdfFailureCategory(error) === "network"
         ? t("scoreOpenNetworkRetry") : t("scoreOpenRetry"), { duration: 8000 });
     } finally {
       preparation?.dispose();
       preparation = null;
       if (!cancelled) release();
-      if (activeOpening === current) activeOpening = null;
-      if (request.current === current) { request.current = null; setOpening(false); }
+      finish();
     }
   };
   return <div ref={container} className="prepared-score-open">
@@ -117,12 +171,12 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || props.local || ready) return;
         event.preventDefault();
         void open();
-      }} onOpen={() => { activeOpening?.cancel(); props.onOpen(); }}>{typeof children === "function" ? children(opening, percent) : children}</ScoreLink>
+      }} onOpen={() => { selection = null; props.onOpen(); }}>{typeof children === "function" ? children(opening, percent) : children}</ScoreLink>
     </div>
     <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{opening ? t("scoreOpeningNamed", { name: props.label }) : ""}</span>
     {percent !== null && <span className="prepared-score-progress"><ScoreDownloadProgress percent={percent} /></span>}
     {opening && <button type="button" className="prepared-score-cancel" aria-label={t("scoreCancelOpeningNamed", { name: props.label })} onClick={() => {
-      request.current?.cancel(); request.current = null; setOpening(false); container.current?.querySelector("a")?.focus();
+      openings.get(target)?.cancel(); container.current?.querySelector("a")?.focus();
     }}>{t("cancel")}</button>}
     <FeedbackMessage feedback={feedback} closeLabel={t("scoreCloseOpenFeedback")} />
   </div>;

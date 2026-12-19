@@ -414,7 +414,7 @@ export class ReaderSession {
   }
   private prepareAutomaticOfflineCopy() {
     if (this.filesCleared || !this.started || !this.localSettled || this.state.cloudState !== "active" ||
-        !this.displayPrepared || !navigator.onLine || this.disposed || this.localMatches()) return;
+        !this.displayPrepared || this.disposed || this.localMatches()) return;
     void this.prepareOffline("automatic");
   }
   private prepareOffline(intent: "automatic" | "explicit") {

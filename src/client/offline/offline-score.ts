@@ -25,7 +25,8 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
   // before starting background downloads, and recheck before activation below.
   await ensureOfflineAppShell();
   signal.throwIfAborted();
-  const directory = prepareAttachmentDirectory(workspace, score, signal).catch(() => undefined);
+  // Optional metadata has its own timeout and write fences. It cannot gate PDF readiness.
+  void prepareAttachmentDirectory(workspace, score, signal).catch(() => undefined);
   const previous = await findActiveOfflineFile(workspace.ownerKey, workspace.choirId, workspace.scoreId);
   let download: ReturnType<typeof acquireScorePdf> | undefined;
   try {
@@ -65,7 +66,6 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
     await activateVerifiedOfflineScore(record, { activeKey: previous?.key ?? null, fileFence, signal });
     const verified = await findVerifiedOfflineScore(workspace);
     if (!verified || verified.versionId !== score.currentVersion.id) throw new Error("offline_copy_unavailable");
-    await directory;
     return verified;
   } finally { download?.release(); }
 }

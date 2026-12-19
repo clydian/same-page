@@ -308,7 +308,9 @@ it('reports real download bytes, verifies before readiness and saves attachment 
   const f = await fixture();
   const original = globalThis.fetch;
   const attachment = { id: 'audio', scoreId: 'score', name: '示范.mp3', kind: 'audio', url: null, sizeBytes: 50000000, revision: 1, updatedAt: 1, trashExpiresAt: null };
-  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).includes('/attachments?') ? Response.json({ attachments: [attachment] }) : original(input, init));
+  let releaseDirectory!: (response: Response) => void;
+  const directory = new Promise<Response>(resolve => { releaseDirectory = resolve; });
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).includes('/attachments?') ? directory : original(input, init));
   vi.stubGlobal('fetch', fetcher);
   const client = f.client();
   const states: ReturnType<typeof client.getSnapshot>[] = [];
@@ -323,7 +325,8 @@ it('reports real download bytes, verifies before readiness and saves attachment 
     expect.objectContaining({ phase: 'preparing', stage: 'save' }),
   ]));
   const { readAttachmentDirectory } = await import('../score-library/attachments/attachment-directory');
-  expect(await readAttachmentDirectory(f.workspace, f.score)).toEqual([attachment]);
+  releaseDirectory(Response.json({ attachments: [attachment] }));
+  await vi.waitFor(async () => expect(await readAttachmentDirectory(f.workspace, f.score)).toEqual([attachment]));
   expect(fetcher.mock.calls.some(([input]) => String(input).includes('/attachments/audio/file'))).toBe(false);
 });
 

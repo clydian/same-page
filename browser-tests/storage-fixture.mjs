@@ -10,7 +10,7 @@ import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
 // opens them, so the seed and server never contend for the same SQLite files.
-export async function startStorageFixture({ authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
+export async function startStorageFixture({ secondScore = false, authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
   const { buildId } = JSON.parse(await readFile(path.join(cwd, "dist/client/build.json"), "utf8"));
   const accounts = authenticated ? [0, 1].map(() => ({ id: randomUUID(), email: `${randomUUID()}@example.test`, password: randomBytes(24).toString("hex") })) : [];
   const joinCode = invite ? Array.from(randomBytes(8), value => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[value & 31]).join("") : null;
@@ -61,6 +61,14 @@ export async function startStorageFixture({ authenticated = false, invite = fals
           DB.prepare("INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'ready')").bind(versionId, choirId, scoreId, objectKey, pdf.length, hash, object.etag, pageCount),
           ...accountStatements,
         ]);
+        if (secondScore) {
+          const id = randomUUID(), version = randomUUID(), key = `${choirId}/${id}/${version}.pdf`;
+          const copy = await SCORES_BUCKET.put(key, pdf, { httpMetadata: { contentType: "application/pdf" } });
+          await DB.batch([
+            DB.prepare("INSERT INTO scores(id,choir_id,file_name,file_name_key,current_version_id) VALUES(?,?,'另一份原谱.pdf','另一份原谱.pdf',?)").bind(id, choirId, version),
+            DB.prepare("INSERT INTO score_versions(id,choir_id,score_id,version_number,object_key,size_bytes,sha256,etag,page_count,state) VALUES(?,?,?,1,?,?,?,?,?,'ready')").bind(version, choirId, id, key, pdf.length, hash, copy.etag, pageCount),
+          ]);
+        }
         if (transcriptionMusicXml) {
           await DB.batch([
             DB.prepare("INSERT INTO credit_entries VALUES('personal', ?, 'test', 'grant', 1, 0)").bind(accounts[1].id),

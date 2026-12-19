@@ -1,6 +1,5 @@
 import { ScoreDownloadProgress } from "./score-download-progress";
 import { useAppLocale, useMessages } from "../../i18n";
-import { useNetworkStatus } from "../platform/use-network-status";
 import { offlinePreparationDescription } from "../offline/offline-score-status";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { useLiveQuery } from "dexie-react-hooks";
@@ -19,7 +18,6 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
 }) {
   const { locale } = useAppLocale();
   const t = useMessages("library");
-  const online = useNetworkStatus();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const detailsId = useId();
@@ -85,8 +83,8 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
         {state === "ready" && <p>{t("offlineScoreControl2")}</p>}
         <div className="offline-score-actions">
           {readFailed && <Button className="secondary-button" onPress={() => setInspectionAttempt(value => value + 1)}>{t("offlineScoreControlRetryVerification")}</Button>}
-          {!readFailed && needsDownload && <Button className="secondary-button" isDisabled={!online || disabled || !workspace || explicitDownload} onPress={() => void prepare()}>{downloading ? explicitDownload ? t("libraryExportPreparing") : t("offlineScoreControlContinueSavingNoInterruption") : actionLabel}</Button>}
-          {failed && online && !disabled && onOnlineOpen && <Button className="secondary-button" onPress={onOnlineOpen}>{t("offlineScoreControlOpenOnline")}</Button>}
+          {!readFailed && needsDownload && <Button className="secondary-button" isDisabled={disabled || !workspace || explicitDownload} onPress={() => void prepare()}>{downloading ? explicitDownload ? t("libraryExportPreparing") : t("offlineScoreControlContinueSavingNoInterruption") : actionLabel}</Button>}
+          {failed && !disabled && onOnlineOpen && <Button className="secondary-button" onPress={onOnlineOpen}>{t("offlineScoreControlOpenOnline")}</Button>}
           <Button className="text-button" onPress={() => setDetailsOpen(false)}>{t("close")}</Button>
         </div>
       </Dialog>

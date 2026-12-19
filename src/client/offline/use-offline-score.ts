@@ -18,6 +18,9 @@ export function useOfflineScore(workspace: LocalWorkspace | null, inspectionAtte
       // started by a reader outside Dexie's observation context. No Blob is read.
       await diagnoseLocalOperation("offline-read", () => localDatabase.offlineScores.where("[ownerKey+choirId+scoreId]")
         .equals([workspace.ownerKey, workspace.choirId, workspace.scoreId]).count(), { report });
+      // Layer refreshes can replace the snapshot without touching the PDF.
+      await diagnoseLocalOperation("offline-read", () => localDatabase.offlineSnapshots.where("scopeKey")
+        .equals(workspace.scopeKey).count(), { report });
       const result = await inspectOfflineScore(workspace, report);
       if (!(await diagnoseLocalOperation("offline-read", () => isLocalWorkspaceActive(workspace), { report }))) return null;
       return { scopeKey: workspace.scopeKey, ...result };
