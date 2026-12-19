@@ -444,3 +444,36 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   expect((await write(a)).status).toBe(204);
   expect(await (await read(listing())).json()).toMatchObject({ results: [] });
 });
+
+it('organizes an existing edition without losing receipts or reopening removed voices', async () => {
+  const owner = await account('出题人', '192.0.2.87');
+  const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '管理员', inviteSecret: env.INVITE_SECRET });
+  const path = `/api/choirs/${choirId}/sight-singing/questions/${crypto.randomUUID()}`;
+  const headers = { cookie: owner.cookie, 'x-same-page-owner-user-id': owner.id };
+  const form = new FormData();
+  const fields = { title: '合唱', first: 0, last: 0 };
+  form.append('fields', JSON.stringify({ ...fields, expectedVersion: null }));
+  const xml = score.replace('</part-list>', '<score-part id="P2"><part-name>Bass</part-name></score-part></part-list>')
+    .replace('</score-partwise>', score.slice(score.indexOf('<part id=')).replace('P1', 'P2'));
+  form.append('file', new File([xml], 'score.musicxml'));
+  const legacy = await (await call(path, { method: 'PUT', headers, body: form })).json<{question: {snapshot: {editToken: string}}}>();
+  const json = (body: unknown, method = 'PUT', url = path) => call(url, {
+    method, headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const result = { id: crypto.randomUUID(), version: 1, score: 85, speed: 1, voiceId: '0:0:0', voiceName: 'Alto', perfect: false, writtenOctave: false };
+  const send = (body: unknown) => json(body, 'POST', path + '/results');
+  expect((await send(result)).status).toBe(200);
+  const edit = { ...fields, expectedVersion: 1, expectedEditToken: legacy.question.snapshot.editToken, reuseSnapshot: true };
+  for (const tracks of [[], [2], [1, 1]]) expect((await json({ ...edit, tracks })).status).toBe(400);
+  const saved = await json({ ...edit, title: '尾声', tracks: [1], destination: { name: '春日' } });
+  expect(saved.status, await saved.clone().text()).toBe(200);
+  const { question } = await saved.json<{question: {snapshot: {editToken: string}}}>();
+  expect(question).toMatchObject({ version: 1, title: '尾声', piece: { name: '春日' }, singing: { parts: [{ name: 'Bass' }] } });
+  expect((await json({ ...edit, title: '过期' })).status).toBe(409);
+  expect((await send(result)).status).toBe(200);
+  expect((await send({ ...result, id: crypto.randomUUID() })).status).toBe(409);
+  expect((await send({ ...result, id: crypto.randomUUID(), voiceId: '1:0:0', voiceName: 'Bass' })).status).toBe(200);
+  const rename = await json({ ...edit, expectedEditToken: question.snapshot.editToken });
+  expect(await rename.json()).toMatchObject({ question: { version: 1, piece: { name: '春日' }, singing: { restricted: true } } });
+  expect(await (await call(path + '/results?version=1', { headers })).json()).toMatchObject({ results: expect.arrayContaining([expect.objectContaining({ id: result.id })]) });
+});

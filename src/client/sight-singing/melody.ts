@@ -4,7 +4,7 @@ import type { PreparedMusicXml } from '@same-page/player/musicxml-direction-timi
 import { playbackMeasureVisits } from '@same-page/player/playback-measures';
 import { classifyTimbreRoles } from '@same-page/player/timbre-profile';
 import type { QuestionBeats } from '../../shared/sight-singing';
-import { practiceBeatAccent, type PracticeClick } from '../playback/practice-metronome';
+import { practiceBeatAccent, type PracticeClick } from '../../shared/practice-beat';
 import { pitchClass } from './staff-pitch';
 
 export type MelodyError = 'noMelody' | 'ambiguousMelody' | 'unsupportedMelody' | 'tooLong';

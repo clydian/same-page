@@ -444,6 +444,15 @@
     "onTime": "On time"
   },
   "sight": {
+    "piece": "Piece",
+    "unfiled": "Uncategorized",
+    "bySource": "Group by source",
+    "newPiece": "New piece",
+    "pieceName": "Piece name",
+    "parts": "Available parts",
+    "checkParts": "Check the parts in this excerpt. Select at least one.",
+    "changed": "The exercise or its parts changed. Reopen it from the list.",
+    "exerciseCount": "Exercises · {count}",
     "loading": "Loading…",
     "needMember": "“{practice}” is only available to members of this drive.",
     "publishedQuestions": "Drive questions",

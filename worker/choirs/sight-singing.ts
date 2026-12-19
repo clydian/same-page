@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { attachmentFormat, attachmentNameSchema } from '../../src/shared/attachments';
 import {
-  publishQuestionSchema, reuseQuestionSnapshotSchema, SIGHT_SINGING_SCORE_MAX_BYTES, uploadQuestionSchema,
+  libraryPiece, type CatalogFields, type SingingManifest, publishQuestionSchema, reuseQuestionSnapshotSchema, SIGHT_SINGING_SCORE_MAX_BYTES, uploadQuestionSchema,
   type PracticeQuestionType, type PublishedQuestion, type QuestionBeats, type QuestionPublication,
 } from '../../src/shared/sight-singing';
 import { AttachmentError } from '../attachments/storage';
@@ -23,9 +23,9 @@ const librarySource = `FROM score_attachments a JOIN scores s ON s.id = a.score_
   JOIN score_attachment_files f ON f.id = a.current_file_id AND f.attachment_id = a.id AND f.state = 'ready' AND f.purged_at IS NULL
   WHERE a.choir_id = ? AND a.score_id = ? AND a.id = ? AND a.revision = ? AND a.kind = 'musicxml'
   AND a.trashed_at IS NULL AND a.purged_at IS NULL AND s.trashed_at IS NULL AND s.purged_at IS NULL AND s.current_version_id IS NOT NULL`;
-const columns = `id, title, score_id AS scoreId, attachment_id AS attachmentId, attachment_revision AS revision, first_visit AS first, last_visit AS last,
+const columns = `piece AS pieceJson, id, title, score_id AS scoreId, attachment_id AS attachmentId, attachment_revision AS revision, first_visit AS first, last_visit AS last,
   version, write_id AS writeId, exercise_type AS exerciseType, publication, publisher_membership_id AS publisherMembershipId, publisher_name AS publisherName`;
-const questionSelection = `SELECT q.id, q.title, q.score_id AS scoreId, q.attachment_id AS attachmentId, q.attachment_revision AS revision,
+const questionSelection = `SELECT q.piece AS pieceJson, v.singing_parts AS manifestJson, snapshot.object_key AS snapshotKey, q.id, q.title, q.score_id AS scoreId, q.attachment_id AS attachmentId, q.attachment_revision AS revision,
   q.first_visit AS first, q.last_visit AS last, v.first_beat AS firstBeat, v.last_beat AS lastBeat, q.version, snapshot.name AS snapshotName,
   v.snapshot_id AS snapshotId, v.fingerprint, q.write_id AS writeId,
   q.exercise_type AS exerciseType, q.publication, q.publisher_membership_id AS publisherMembershipId, q.publisher_name AS publisherName
@@ -36,9 +36,10 @@ const questionSelection = `SELECT q.id, q.title, q.score_id AS scoreId, q.attach
 type Source = { kind: 'library'; scoreId: string; attachmentId: string; revision: number }
   | { kind: 'reuse' }
   | { kind: 'upload'; file: File };
-type Publication = { title: string; first: number; last: number; expectedVersion: number | null; expectedEditToken?: string;
+type Publication = CatalogFields & { title: string; first: number; last: number; expectedVersion: number | null; expectedEditToken?: string;
   publication?: QuestionPublication; source: Source } & QuestionBeats;
 type QuestionRow = Omit<PublishedQuestion, 'snapshot' | 'publisher' | 'canEdit' | 'exerciseType' | keyof QuestionBeats> & QuestionBeats & {
+  pieceJson: string | null; manifestJson: string | null; snapshotKey: string;
   snapshotName: string | null; snapshotId: string | null; fingerprint: string | null; writeId: string | null;
   exerciseType: PracticeQuestionType; publication: QuestionPublication; publisherMembershipId: string | null; publisherName: string | null;
 };
@@ -56,6 +57,8 @@ function serialize({ snapshotName, writeId, ...row }: QuestionRow, actor: Actor)
   const publisher = row.publication === 'official' ? { kind: 'official' }
     : { kind: 'member', name: row.publisherName ?? '', own: row.publisherMembershipId === actor.id };
   return { id, title, scoreId, attachmentId, revision, first, last, version,
+    ...(row.pieceJson && { piece: JSON.parse(row.pieceJson) }),
+    ...(row.manifestJson && { singing: JSON.parse(row.manifestJson) }),
     ...(row.exerciseType === 'rhythm' && { exerciseType: row.exerciseType }),
     ...(firstBeat != null && { firstBeat }), ...(lastBeat != null && { lastBeat }),
     snapshot: { name: snapshotName, editToken: writeId }, publisher, canEdit: canEdit(row, actor) };
@@ -136,7 +139,7 @@ async function initializeSource(context: Context<AppEnvironment>, choirId: strin
     provenance = ['library', source.scoreId, source.attachmentId, source.revision];
   } else provenance = ['reuse', input.expectedVersion];
   const beats = input.firstBeat != null || input.lastBeat != null ? [input.firstBeat ?? null, input.lastBeat ?? null] : [];
-  const fingerprint = JSON.stringify([title, first, last, input.expectedEditToken ?? null, provenance, ...beats]);
+  const fingerprint = JSON.stringify([title, first, last, input.expectedEditToken ?? null, provenance, ...beats, ...(input.tracks || input.destination !== undefined ? [input.tracks, input.destination] : [])]);
   return {
     fingerprint,
     load: async () => {
@@ -233,16 +236,72 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (current?.version === version && current.fingerprint === fingerprint) return context.json({ question: serialize(current, actor) });
   if ((current?.version ?? null) !== expectedVersion) return conflict();
   const memberPermission = 'EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?)';
-  const permission = `${publication === 'official' ? operationPredicate(publishPermission) : memberPermission} AND ${activeDrive}`;
+  let permission = `${publication === 'official' ? operationPredicate(publishPermission) : memberPermission} AND ${activeDrive}`;
   const permissionValues = [member.id, choirId];
-  if (source.kind === 'reuse' && current?.snapshotName && current.first === first && current.last === last &&
-      (current.firstBeat ?? null) === firstBeat && (current.lastBeat ?? null) === lastBeat) {
-    // A different title leaves the exercise and its published results on the same version.
-    if (current.title === title) return context.json({ question: serialize(current, actor) });
-    const renamed = await db.prepare(`UPDATE sight_singing_questions SET title = ?, write_id = ?
-      WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${permission} RETURNING ${columns}`)
-      .bind(title, crypto.randomUUID(), choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues).first<QuestionRow>();
-    return renamed ? context.json({ question: serialize({ ...renamed, firstBeat, lastBeat, snapshotName: current.snapshotName }, actor) }) : conflict();
+  const { destination, tracks } = input;
+  if (kind === 'rhythm' && (destination !== undefined || tracks)) return context.json({ error: 'invalid_question' }, 400);
+  let pieceJson = current?.pieceJson ?? null;
+  if (destination === null) pieceJson = 'null';
+  else if (destination && 'name' in destination) pieceJson = JSON.stringify({ id: crypto.randomUUID(), name: destination.name });
+  else if (destination) {
+    const target = await readCurrent(db, choirId, destination.questionId, kind);
+    if (!target || target.writeId !== destination.editToken) return conflict();
+    pieceJson = target.pieceJson ?? JSON.stringify(libraryPiece(target.scoreId, target.attachmentId, target.snapshotName!));
+    if (pieceJson === 'null') return conflict();
+    permission += ` AND EXISTS (SELECT 1 FROM sight_singing_questions dest
+      WHERE dest.choir_id = ? AND dest.id = ? AND dest.write_id = ? AND dest.exercise_type = 'sight-singing')`;
+    permissionValues.push(choirId, destination.questionId, destination.editToken);
+  }
+  let reuse = source.kind === 'reuse';
+  if (current && kind === 'sight-singing' && source.kind === 'library') {
+    reuse = current.scoreId === source.scoreId && current.attachmentId === source.attachmentId && current.revision === source.revision;
+  }
+  if (current && current.writeId !== expectedEditToken && source.kind !== 'reuse') return conflict();
+  const candidate = reuse ? null : await load();
+  if (!reuse && !candidate) return conflict();
+  let original: ArrayBuffer | undefined;
+  if (current && kind === 'sight-singing' && (tracks || source.kind === 'upload') &&
+      (reuse || source.kind === 'upload' && !current.scoreId)) {
+    original = await (await context.env.SCORES_BUCKET.get(current.snapshotKey))?.arrayBuffer();
+    if (!original) return conflict();
+    if (candidate && original.byteLength === candidate.bytes.byteLength) {
+      const previous = new Uint8Array(original);
+      reuse = new Uint8Array(candidate.bytes).every((byte, index) => previous[index] === byte);
+    }
+  }
+  const sameVisits = reuse && current && current.first === first && current.last === last;
+  let unchanged = sameVisits && (current.firstBeat ?? null) === firstBeat && (current.lastBeat ?? null) === lastBeat;
+  let manifestJson = current?.manifestJson ?? null;
+  if (tracks) {
+    const { singingManifest } = await import('./singing-manifest');
+    try {
+      const analysis = singingManifest((candidate?.bytes ?? original)!, { first, last, firstBeat, lastBeat }, tracks);
+      if (!analysis) return context.json({ error: 'invalid_parts' }, 400);
+      if (sameVisits) unchanged = (current.firstBeat ?? 1) === (firstBeat ?? 1)
+        && (current.lastBeat ?? analysis.finalBeat) === (lastBeat ?? analysis.finalBeat);
+      manifestJson = JSON.stringify(analysis.manifest);
+    } catch { return context.json({ error: 'invalid_parts' }, 400); }
+  } else if (!unchanged) {
+    // A legacy editor cannot confirm a restricted selection against a different score.
+    if (manifestJson && (JSON.parse(manifestJson) as SingingManifest).restricted) return conflict();
+    manifestJson = null;
+  }
+  if (unchanged && current) {
+    if (current.title === title && current.pieceJson === pieceJson && current.manifestJson === manifestJson) {
+      return context.json({ question: serialize(current, actor) });
+    }
+    const token = crypto.randomUUID();
+    const [result] = await db.batch<QuestionRow>([
+      db.prepare(`UPDATE sight_singing_questions SET title = ?, piece = ?, write_id = ?
+        WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${permission} RETURNING ${columns}`)
+        .bind(title, pieceJson, token, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
+      db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = ?
+        WHERE choir_id = ? AND question_id = ? AND version = ? AND EXISTS
+        (SELECT 1 FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?)`)
+        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, token),
+    ]);
+    const renamed = result.results[0];
+    return renamed ? context.json({ question: serialize({ ...current, ...renamed, manifestJson }, actor) }) : conflict();
   }
   if (current && current.writeId !== expectedEditToken) return conflict();
 
@@ -254,8 +313,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   let reserved: { id: string; key: string; platformBytes: number } | undefined;
   let etag: string | null = null;
   try {
-    if (source.kind !== 'reuse') {
-      const candidate = await load();
+    if (!reuse) {
       if (!candidate) return conflict();
       const snapshot = crypto.randomUUID();
       const key = `choirs/${choirId}/sight-singing/${snapshot}`;
@@ -277,28 +335,28 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
 
     const writeId = crypto.randomUUID();
     const guard = `${permission} AND EXISTS (SELECT 1 FROM sight_singing_score_snapshots WHERE choir_id = ? AND id = ? AND etag IS NOT NULL)
-      ${source.kind === 'library' ? `AND EXISTS (SELECT 1 ${librarySource} AND f.object_key = ?)` : ''}`;
-    const guardValues = [...permissionValues, choirId, snapshotId, ...(source.kind === 'library' ? [choirId, source.scoreId, source.attachmentId, source.revision, sourceKey] : [])];
-    const fields = [title, ...origin, first, last, version, writeId];
+      ${source.kind === 'library' && !reuse ? `AND EXISTS (SELECT 1 ${librarySource} AND f.object_key = ?)` : ''}`;
+    const guardValues = [...permissionValues, choirId, snapshotId, ...(source.kind === 'library' && !reuse ? [choirId, source.scoreId, source.attachmentId, source.revision, sourceKey] : [])];
+    const fields = [pieceJson, title, ...origin, first, last, version, writeId];
     const update = expectedVersion === null
-      ? db.prepare(`INSERT INTO sight_singing_questions(choir_id, id, title, score_id, attachment_id, attachment_revision, first_visit,
+      ? db.prepare(`INSERT INTO sight_singing_questions(choir_id, id, piece, title, score_id, attachment_id, attachment_revision, first_visit,
           last_visit, version, write_id, exercise_type, publication, publisher_membership_id, publisher_name)
-          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard} ON CONFLICT(choir_id, id) DO NOTHING RETURNING ${columns}`)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard} ON CONFLICT(choir_id, id) DO NOTHING RETURNING ${columns}`)
         .bind(choirId, id.data, ...fields, kind, publication, publication === 'member' ? member.id : null,
           publication === 'member' ? member.displayName : null, ...guardValues)
-      : db.prepare(`UPDATE sight_singing_questions SET title = ?, score_id = ?, attachment_id = ?, attachment_revision = ?, first_visit = ?, last_visit = ?, version = ?, write_id = ?
+      : db.prepare(`UPDATE sight_singing_questions SET piece = ?, title = ?, score_id = ?, attachment_id = ?, attachment_revision = ?, first_visit = ?, last_visit = ?, version = ?, write_id = ?
           WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${guard} RETURNING ${columns}`)
         .bind(...fields, choirId, id.data, kind, expectedVersion, expectedEditToken, ...guardValues);
     const [question] = (await db.batch<QuestionRow>([
       ...(reserved ? [db.prepare('UPDATE sight_singing_score_snapshots SET etag = ? WHERE choir_id = ? AND id = ? AND etag IS NULL').bind(etag, choirId, reserved.id)] : []),
       update,
-      db.prepare(`INSERT INTO sight_singing_question_versions(choir_id, question_id, version, snapshot_id, title, first_visit, last_visit, fingerprint, first_beat, last_beat)
-        SELECT choir_id, id, version, ?, title, first_visit, last_visit, ?, ?, ? FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?`)
-        .bind(snapshotId, fingerprint, firstBeat, lastBeat, choirId, id.data, writeId),
+      db.prepare(`INSERT INTO sight_singing_question_versions(choir_id, question_id, version, snapshot_id, title, first_visit, last_visit, fingerprint, first_beat, last_beat, singing_parts)
+        SELECT choir_id, id, version, ?, title, first_visit, last_visit, ?, ?, ?, ? FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?`)
+        .bind(snapshotId, fingerprint, firstBeat, lastBeat, manifestJson, choirId, id.data, writeId),
     ])).at(-2)!.results;
     if (question) {
       reserved = undefined;
-      return context.json({ question: serialize({ ...question, firstBeat, lastBeat, snapshotName }, actor) });
+      return context.json({ question: serialize({ ...question, firstBeat, lastBeat, snapshotName, manifestJson }, actor) });
     }
     const committed = await readCurrent(db, choirId, id.data, kind);
     return committed?.version === version && committed.publication === publication && canEdit(committed, actor) && committed.fingerprint === fingerprint

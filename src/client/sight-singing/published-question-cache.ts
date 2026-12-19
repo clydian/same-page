@@ -15,7 +15,7 @@ const copyKey = (scope: PublishedQuestionScope, { id, version }: Pick<PublishedQ
 const questionType = (question: PublishedQuestion) => question.exerciseType ?? 'sight-singing';
 const driveKey = (scope: PublishedQuestionScope) => JSON.stringify([authenticatedLocalOwnerKey(scope.userId), scope.choirId]);
 
-type Catalog = { sessionId: string; expiresAt: number; checkedAt: number; versions: Record<string, number> };
+type Catalog = { sessionId: string; expiresAt: number; checkedAt: number; versions: Record<string, number>; metadata?: Record<string, PublishedQuestion> };
 type Copy = { sessionId: string; question: PublishedQuestion; sha256: string; savedAt: number };
 const MAX_COPIES = 24;
 const MAX_BYTES = 2 * SIGHT_SINGING_SCORE_MAX_BYTES;
@@ -63,7 +63,8 @@ async function captureCatalogUpdate(scope: PublishedQuestionScope, signal: Abort
       const previous = await readCatalog(scope, type);
       if (previous?.sessionId === scope.sessionId && previous.checkedAt > checkedAt) continue;
       const versions = Object.fromEntries(questions.map(question => [question.id, question.version]));
-      const catalog: Catalog = { sessionId: scope.sessionId, expiresAt: session.expiresAt, checkedAt, versions };
+      const catalog: Catalog = { sessionId: scope.sessionId, expiresAt: session.expiresAt, checkedAt, versions,
+        metadata: Object.fromEntries(questions.map(question => [question.id, { ...question, canEdit: false }])) };
       await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify(catalog) });
       versionsByType.set(type, versions);
     }
@@ -102,8 +103,14 @@ export async function recordPublishedQuestionChange(scope: PublishedQuestionScop
     const catalog = await currentCatalog(scope, type);
     if (!catalog || catalog.checkedAt > checkedAt) return;
     if (!question || catalog.versions[id] !== question.version) await publishedQuestionFiles(workspace.ownerKey, scope.choirId, id).delete();
-    if (question) catalog.versions[id] = question.version;
-    else delete catalog.versions[id];
+    catalog.metadata ??= {};
+    if (question) {
+      catalog.versions[id] = question.version;
+      catalog.metadata[id] = { ...question, canEdit: false };
+    } else {
+      delete catalog.versions[id];
+      delete catalog.metadata[id];
+    }
     await localDatabase.system.put({ key: catalogKey(scope, type), value: JSON.stringify({ ...catalog, checkedAt }) });
     signal.throwIfAborted();
   });
@@ -128,7 +135,15 @@ export function readPublishedQuestionCopies(scope: PublishedQuestionScope, type?
       if (active?.value !== owner || !member || (!singing && !rhythm)) return null;
       const catalogs = { 'sight-singing': singing, rhythm };
       const copies = rows.map(row => decodeCopy(row, scope)).filter(copy => copy !== null)
-        .filter(copy => catalogs[questionType(copy.question)]?.versions[copy.question.id] === copy.question.version);
+        .filter(copy => catalogs[questionType(copy.question)]?.versions[copy.question.id] === copy.question.version)
+        .map(copy => {
+          // A late blob save can contain older metadata for the same immutable edition.
+          const fresh = catalogs[questionType(copy.question)]?.metadata?.[copy.question.id];
+          if (!fresh) return copy;
+          const parsed = publishedQuestionSchema.safeParse(fresh);
+          return parsed.success && parsed.data.id === copy.question.id && parsed.data.version === copy.question.version
+            ? { ...copy, question: { ...parsed.data, canEdit: false } } : null;
+        }).filter(copy => copy !== null);
       return { expiresAt: Math.min(singing?.expiresAt ?? Infinity, rhythm?.expiresAt ?? Infinity), copies };
     }));
 }

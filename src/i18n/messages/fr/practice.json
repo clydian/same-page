@@ -444,6 +444,15 @@
     "onTime": "En rythme"
   },
   "sight": {
+    "piece": "Morceau",
+    "unfiled": "Non classé",
+    "bySource": "Grouper par source",
+    "newPiece": "Nouveau morceau",
+    "pieceName": "Titre du morceau",
+    "parts": "Voix disponibles",
+    "checkParts": "Vérifiez les voix de l’extrait et choisissez-en au moins une.",
+    "changed": "L’exercice ou ses voix ont changé. Rouvrez-le depuis la liste.",
+    "exerciseCount": "Exercices · {count}",
     "loading": "Chargement…",
     "needMember": "« {practice} » est accessible uniquement aux membres de cet espace.",
     "publishedQuestions": "Exercices du disque",
