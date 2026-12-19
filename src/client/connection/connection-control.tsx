@@ -9,8 +9,13 @@ import { useNetworkStatus } from "../platform/use-network-status";
 import { Dialog } from "../navigation/overlays";
 import { connections, connectionsEnabled, connectionWebsites, setConnectionMode } from "./connection";
 import { observeHealth } from "./sampling";
-import { routeAvailability } from "./presentation";
+import { freshnessMs, routeAvailability } from "./presentation";
 import "./connection.css";
+
+const OfflineContext = createContext(false);
+export function OfflineConnectionHelp({ children }: { children: ReactNode }) {
+  return useContext(OfflineContext) ? children : null;
+}
 
 type HelpContext = { help: ReactNode; setHelp: React.Dispatch<React.SetStateAction<ReactNode>> };
 const ConnectionHelpContext = createContext<HelpContext | null>(null);
@@ -61,29 +66,49 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
   const health = state.health[state.active];
   const sample = state.samples[state.active].at(-1);
   const availability = routeAvailability(health, sample, now);
+  const latestAt = Math.max(health.checkedAt ?? 0, sample?.at ?? 0);
+  // A closed panel has no sampling clock. Expire the floating button's evidence
+  // once, without polling the network or waking the page every second.
+  useEffect(() => {
+    if (open || browserOnline || latestAt <= state.browserOfflineAt) return;
+    const remaining = latestAt + freshnessMs + 1 - Date.now();
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, remaining));
+    return () => clearTimeout(timer);
+  }, [open, browserOnline, latestAt, state.browserOfflineAt]);
+  const browserOffline = !browserOnline && (latestAt <= state.browserOfflineAt || availability !== "available");
   const disconnected = availability === "unavailable";
   const working = state.checking || state.preparing;
-  const attention = !browserOnline || (state.routesExhausted && !working && !state.attempting);
-  const accessibleStatus = !browserOnline ? t("connection.browserOffline") : state.mode === "auto" ? t("connectionControl.connectionIssue")
+  const attention = browserOffline || (state.routesExhausted && !working && !state.attempting);
+  const pendingIdentity = state.identity[state.active] !== "ready";
+  const accessibleStatus = browserOffline ? t("connection.browserOffline")
+    : pendingIdentity && availability === "available" ? t("connectionControl.current", { route: names[state.active], status: t("connection.pendingConfirmation") })
+    : state.mode === "auto" ? t("connectionControl.connectionIssue")
     : t("connectionControl.current", { route: names[state.mode], status: t("connection.offlineDetail") });
-  const currentStatus = !browserOnline ? t("connection.browserOfflineDetail") : disconnected ? t("connection.offlineDetail")
+  const currentStatus = browserOffline ? t("connection.browserOfflineDetail") : disconnected ? t("connection.offlineDetail")
     : availability === "stale" || availability === "unknown" ? t("connection.pendingCheck")
-    : state.identity[state.active] !== "ready" ? t("connection.pendingConfirmation") : "";
+    : pendingIdentity ? t("connection.pendingConfirmation") : "";
   const refetch = session.refetch;
   const needsSessionRecovery = Boolean(session.error) || !session.data?.user;
   const check = useCallback(async () => {
-    const previousRoute = connections.getSnapshot().active;
+    const previous = connections.getSnapshot();
     await connections.check();
+    const result = connections.getSnapshot();
+    // A shared check may still be preparing credentials for a pre-offline probe.
+    if (previous.checking && !navigator.onLine && !document.hidden &&
+        (result.health[result.active].checkedAt ?? 0) <= previous.browserOfflineAt) await connections.check();
     // Health alone cannot establish identity, permissions or completed writes.
-    if (needsSessionRecovery || previousRoute !== connections.getSnapshot().active) await refetch();
+    if (needsSessionRecovery || previous.active !== connections.getSnapshot().active) await refetch();
   }, [refetch, needsSessionRecovery]);
   useEffect(() => {
     if (!floating) return;
     const recover = () => {
-      if (!navigator.onLine || document.hidden) return;
-      if (!checkOnReturn.current && (!state.routesExhausted || Date.now() - lastRecovery.current < 30_000)) return;
+      if (document.hidden) return;
+      const returnedAt = Date.now();
+      setNow(returnedAt);
+      const needsCheck = !browserOnline || !navigator.onLine || state.routesExhausted;
+      if (!checkOnReturn.current && (!needsCheck || returnedAt - lastRecovery.current < 30_000)) return;
       checkOnReturn.current = false;
-      lastRecovery.current = Date.now();
+      lastRecovery.current = returnedAt;
       void check();
     };
     const onOnline = () => {
@@ -93,7 +118,7 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", recover);
     return () => { window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", recover); };
-  }, [state.routesExhausted, check, floating]);
+  }, [state.routesExhausted, check, floating, browserOnline]);
   const openPanel = () => { setNow(Date.now()); setOpen(true); void check(); };
   return <>
     {floating ? (attention && <Button className="connection-fab" aria-label={[t("connectionControl.title"), accessibleStatus].join(locale.startsWith("zh-") ? "，" : ", ")}
@@ -107,10 +132,10 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
         <div className="connection-heading"><Heading slot="title">{t("connectionControl.title")}</Heading><Button className="icon-button" onPress={() => setOpen(false)} aria-label={t("connectionControl.close")}><X size={20} aria-hidden="true" /></Button></div>
 
         <p className="connection-current" role="status">{state.attempting
-          ? t("connectionControl.trying", { route: names[state.attempting] }) + (!browserOnline ? t("connection.browserOfflineDetail") : "")
+          ? t("connectionControl.trying", { route: names[state.attempting] }) + (browserOffline ? t("connection.browserOfflineDetail") : "")
           : t("connectionControl.current", { route: names[state.active], status: currentStatus })}</p>
         {window.location.origin === connectionWebsites.backup && <p className="connection-origin-note">{t("connectionControl.backupSiteNote")}</p>}
-        {children}
+        <OfflineContext value={browserOffline}>{children}</OfflineContext>
         {state.mode !== "auto" && <p className="connection-copy">{t("connectionControl.manualActive")}</p>}
         <details className="connection-help">
           <summary>{t("connectionControl.manualSelection")}</summary>
@@ -125,7 +150,7 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
         <ul className="connection-routes">{routes.map(route => {
           const samples = state.samples[route];
           const latest = samples.at(-1);
-          const stale = Boolean(latest && now - latest.at > 45_000);
+          const stale = Boolean(latest && now - latest.at > freshnessMs);
           const health = latest ? { state: latest.state } : { state: "unknown" };
           const age = latest ? Math.max(0, Math.floor((now - latest.at) / 1000)) : null;
           const freshness = document.hidden ? t("connectionControl.paused") : stale ? t("connectionControl.stale") : age === null ? t("connectionControl.checking") : age < 1 ? t("connectionControl.checkedNow") : t("connectionControl.checkedSecondsAgo", { seconds: age });

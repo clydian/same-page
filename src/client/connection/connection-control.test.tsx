@@ -125,7 +125,7 @@ it('keeps identity failure visible when health succeeds and the browser reports 
     // The connection entry must not replace an independent session failure notice.
     expect(screen.getByText(/暂时无法连接，已保存的内容仍然保留/)).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^连接线路/ })); });
-    await screen.findByText('当前线路：直连（浏览器离线）');
+    await screen.findByText('当前线路：直连（待确认）');
     expect(screen.getAllByText('线路可达', { selector: '.connection-health' })).toHaveLength(2);
     const explanation = screen.getByText(/线路检测只确认服务能否响应/);
     expect(explanation).not.toBeVisible();
@@ -150,4 +150,84 @@ it('shows drive recovery details only while the connection panel is open', async
   await waitFor(() => expect(screen.queryByText('已保存的乐谱可以继续打开。')).not.toBeInTheDocument());
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('expires closed-panel evidence and never lets old green samples mask subsequent failures', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  let failed = false;
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async input => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/health')) return Response.json({ status: 'ok' });
+    if (path.endsWith('/status')) return Response.json({ sessionId: null });
+    if (failed) throw new TypeError('connection failed');
+    return Response.json({ ok: true });
+  }));
+  try {
+    connections.setMode('direct');
+    connections.noteBrowserOffline();
+    await vi.advanceTimersByTimeAsync(1);
+    await connections.check();
+    await connections.sample(new AbortController().signal);
+    render(<MemoryRouter><ConnectionControl /></MemoryRouter>);
+    const offline = () => screen.queryByRole('button', { name: /连接线路，浏览器离线/ });
+    expect(offline()).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(45_001); });
+    expect(offline()).toBeVisible();
+    await act(async () => { await connections.sample(new AbortController().signal); });
+    expect(offline()).toBeNull();
+    failed = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+      for (let i = 0; i < 2; i++) await connections.fetch('/api/choirs').catch(() => {});
+    });
+    expect(connections.getSnapshot().routesExhausted).toBe(true);
+    expect(offline()).toBeVisible();
+    failed = false;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+      await connections.fetch('/api/choirs');
+    });
+    expect(screen.queryByRole('button')).toBeNull();
+  } finally { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+});
+
+it('rechecks on foreground if the shared probe predates the offline event', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let checks = 0;
+  let awaitingIdentity = false;
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>(async input => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/health')) {
+      if (path.includes('/direct/')) checks++;
+      return Response.json({ status: 'ok' });
+    }
+    if (path.endsWith('/status')) {
+      awaitingIdentity = true;
+      await held;
+      return Response.json({ sessionId: null });
+    }
+    throw new Error(path);
+  }));
+  try {
+    connections.invalidateIdentity();
+    await connections.sample(new AbortController().signal);
+    checks = 0;
+    const check = connections.check();
+    await waitFor(() => expect(awaitingIdentity).toBe(true));
+    connections.noteBrowserOffline();
+    render(<MemoryRouter><ConnectionControl /></MemoryRouter>);
+    expect(screen.getByRole('button', { name: /浏览器离线/ })).toBeVisible();
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      release();
+      await check;
+    });
+    await waitFor(() => expect(checks).toBe(2));
+    expect(screen.queryByRole('button')).toBeNull();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(checks).toBe(2);
+  } finally { release(); cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); }
 });

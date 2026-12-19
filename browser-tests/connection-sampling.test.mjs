@@ -181,3 +181,44 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await context.setOffline(false);
   await expect(fab).toHaveCount(0);
 });
+
+test('chromium: fresh responses resolve a stuck browser offline hint', { timeout: 120_000 }, async t => {
+  const fixture = await startConnectionFixture({ backup2: true });
+  t.after(fixture.stop);
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  await page.goto(fixture.origins.direct + '/login');
+  assert.equal(await page.evaluate(async account => (await fetch('/api/_entry/direct/auth/sign-in/email', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
+  })).status, fixture.accounts[0]), 200);
+  await page.goto(`${fixture.origins.direct}/choirs/${fixture.choirId}`);
+  await expect(page.locator('.file-row__open').first()).toBeVisible();
+  // Let startup responses settle before emitting offline. A later successful
+  // response would legitimately clear the floating warning before the click.
+  await page.waitForLoadState("networkidle");
+  const offline = () => page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new Event('offline'));
+  });
+  await offline();
+  const fab = page.locator('.connection-fab');
+  await expect(fab).toHaveAccessibleName(/浏览器离线/);
+  await fab.click();
+  await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
+  assert.equal(await page.evaluate(async () => {
+    const { connections } = await import('/src/client/connection/connection.ts');
+    return (await connections.fetch('/api/choirs')).status;
+  }), 200);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
+  const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
+  await expect.poll(async () => (await snapshot()).checking).toBe(false);
+  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
+  await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
+  await expect(fab).toHaveCount(0);
+  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await offline();
+  await expect(fab).toHaveAccessibleName(/浏览器离线/);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(fab).toHaveCount(0);
+});

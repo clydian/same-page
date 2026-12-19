@@ -46,6 +46,7 @@ export const connections = new ConnectionController({
 export function setConnectionMode(mode: ConnectionMode) { connections.setMode(mode); }
 if (connectionsEnabled) {
   connections.restoreMode(readMode(read(modeKey)));
+  window.addEventListener("offline", connections.noteBrowserOffline);
   window.addEventListener("pageshow", connections.expireMode);
   document.addEventListener("visibilitychange", connections.expireMode);
   window.addEventListener("storage", event => {

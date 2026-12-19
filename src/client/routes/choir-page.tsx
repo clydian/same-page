@@ -2,7 +2,7 @@ import { useReturnState } from "../navigation/navigation-context";
 import { FeedbackMessage } from "../components/feedback-message";
 import { GoExpiryReminder } from "../drives/go-expiry-reminder";
 import { useFeedbackMessage } from "../components/use-feedback-message";
-import { ConnectionHelp } from "../connection/connection-control";
+import { ConnectionHelp, OfflineConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
 import type { AttachmentRevealRequest } from "../score-library/attachments/use-attachment-reveal";
 import { readerHref } from "../reader/reader-entry";
@@ -320,7 +320,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           onSort={updateMaterialsSort} onDirection={updateMaterialsDirection} />
       : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={updateSort} onDirection={updateDirection} />} />;
   const connectionHelp = <div className="drive-connection-help">
-    {!online && !materials && <p>{t("choirCurrentlyOfflineSavedScores")}</p>}
+    {!materials && <OfflineConnectionHelp><p>{t("choirCurrentlyOfflineSavedScores")}</p></OfflineConnectionHelp>}
     <IdentityNotice identity={identity} />
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
   </div>;

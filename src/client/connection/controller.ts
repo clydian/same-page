@@ -15,6 +15,7 @@ export interface ConnectionSnapshot {
   active: ConnectionRoute;
   checking: boolean;
   preparing: boolean;
+  browserOfflineAt: number;
   routesExhausted: boolean;
   health: Record<ConnectionRoute, RouteHealth>;
   identity: Record<ConnectionRoute, EntryReadiness>;
@@ -51,7 +52,7 @@ export class EntryIdentityConflictError extends Error {
 // and idempotency; only reads and the explicitly stateless guest admission
 // endpoint can fail over. Submitted business writes are never replayed.
 export class ConnectionController {
-  private snapshot: ConnectionSnapshot = { samples: { direct: [], backup: [], backup2: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false, routesExhausted: false,
+  private snapshot: ConnectionSnapshot = { browserOfflineAt: 0, samples: { direct: [], backup: [], backup2: [] }, attempting: null, mode: "auto", active: "direct", checking: false, preparing: false, routesExhausted: false,
     health: { direct: emptyHealth(), backup: emptyHealth(), backup2: emptyHealth() }, identity: { direct: "unknown", backup: "unknown", backup2: "unknown" } };
   private routeRevision = 0;
   private recoveryRevision = 0;
@@ -98,6 +99,8 @@ export class ConnectionController {
     this.snapshot = { ...this.snapshot, ...change };
     this.listeners.forEach(listener => listener());
   }
+  // Fence display evidence across offline events, even while the panel is unmounted.
+  noteBrowserOffline = () => this.update({ browserOfflineAt: this.now() });
   private beginAttempt(route: ConnectionRoute) {
     if (route === this.snapshot.active) return null;
     const token = {};
