@@ -4,21 +4,14 @@ import { chromium, webkit, expect } from '@playwright/test';
 import { startConnectionFixture } from './connection-fixture.mjs';
 import { verifyConnectionHistory } from './connection-history.mjs';
 
-// Successful API responses can supersede an outage. Track only active requests.
-function trackConnection(page) {
-  const active = new Set();
-  page.on('request', request => {
-    if (new URL(request.url()).pathname.startsWith('/api/')) active.add(request);
-  });
-  page.on('requestfinished', request => active.delete(request));
-  page.on('requestfailed', request => active.delete(request));
-  return () => expect.poll(async () => {
-    const busy = await page.evaluate(async () => {
-      const state = (await import('/src/client/connection/connection.ts')).connections.getSnapshot();
-      return state.checking || state.preparing;
-    });
-    return busy || active.size > 0;
-  }).toBe(false);
+// Identity preparation can invalidate a sample or clear an earlier outage.
+// Each configured backup has its own sequential six-second exchange budget.
+async function waitForReadyRoutes(page) {
+  await expect.poll(() => page.evaluate(async () => {
+    const { connections } = await import('/src/client/connection/connection.ts');
+    const { checking, preparing, identity } = connections.getSnapshot();
+    return !checking && !preparing && connections.routes.every(route => identity[route] === 'ready');
+  }), { timeout: 13_000 }).toBe(true);
 }
 
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
@@ -33,11 +26,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.goto(`${fixture.origins.direct}/choirs/${fixture.choirId}`);
     await expect(page.locator('.file-row__open').first()).toBeVisible();
     await page.getByRole('link', { name: '我的', exact: true }).click();
+    // Finish identity preparation before starting the first timed sample.
+    const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
+    await waitForReadyRoutes(page);
     await page.getByRole('button', { name: /^连接线路/ }).click();
     await expect(page.getByRole('radio')).toHaveCount(0);
-    const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
     await expect.poll(async () => (await snapshot()).samples.direct.length).toBe(1);
-    await expect.poll(async () => (await snapshot()).identity.backup).toBe('ready');
     await expect(page.getByText('当前线路：直连', { exact: true })).toBeVisible();
     await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
     await expect(page.getByRole('button', { name: '重新检测', exact: true })).toHaveCount(0);
@@ -91,7 +85,6 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const settleConnection = trackConnection(page);
   const drive = `${origins.direct}/choirs/${choirId}`;
   const navigation = page.getByRole('navigation', { name: '主导航' });
   const tab = name => navigation.getByRole('link', { name, exact: true });
@@ -123,8 +116,8 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await expect(fab).toHaveCount(0);
   const home = await tab('首页').boundingBox();
   // The browser stays online. Open the real settings panel to probe both failed routes.
+  await waitForReadyRoutes(page);
   network.directBroken = network.backupBroken = true;
-  await settleConnection();
   await page.getByRole('button', { name: /^连接线路/ }).click();
   await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
   await page.getByRole('button', { name: '关闭连接面板' }).click();
@@ -178,7 +171,6 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
-  const settleConnection = trackConnection(page);
   await page.goto(fixture.origins.direct + '/login');
   assert.equal(await page.evaluate(async account => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
@@ -187,7 +179,7 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   await expect(page.locator('.file-row__open').first()).toBeVisible();
   // Let startup responses settle before emitting offline. A later successful
   // response would legitimately clear the floating warning before the click.
-  await settleConnection();
+  await waitForReadyRoutes(page);
   const offline = () => page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     window.dispatchEvent(new Event('offline'));
