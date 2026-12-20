@@ -224,6 +224,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
   const assessableNotes = useMemo(() => take?.review.frames.some(frame => frame.midi !== null)
     ? take.review.review.filter(note => note.status !== 'insufficientData').length : 0, [take]);
+  const firstRest = take?.review.restTimes[0];
+  const restMeasure = firstRest === undefined ? undefined : take?.review.line.melody.measures.find(bar => firstRest < bar.end);
   const attempt = useMemo((): SightSingingResultSubmission | undefined => {
     if (!take || !assessableNotes) return undefined;
     // Both the preview and the save use the last applied alignment.
@@ -603,6 +605,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
         badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
         detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
           : t('resultSheet.noScorableNotes'),
+        status: assessableNotes && restMeasure && firstRest !== undefined ? t('resultSheet.sungRests', {
+          count: take.review.restTimes.length, measure: restMeasure.bar + 1, seconds: formatScore(firstRest - restMeasure.start),
+        }) : undefined,
       }}
       delay={take && result.sheet ? { mode: take.delayMode, onMode: changeDelayMode, alignment: take.alignment,
         onAdjust: () => {

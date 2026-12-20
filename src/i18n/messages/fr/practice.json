@@ -367,6 +367,7 @@
   },
   "resultSheet": {
     "personalBest": "Record personnel",
+    "sungRests": "Son tenu pendant les silences ({count}). Chacun compte pour une note manquée. Première détection à {seconds} s du début de la mesure {measure}.",
     "sungNotes": "{matched} notes justes sur {total}",
     "noScorableNotes": "Aucune note évaluable",
     "you": "Vous",

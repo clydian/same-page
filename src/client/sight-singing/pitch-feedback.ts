@@ -78,14 +78,14 @@ const maxFrameGap = .04;
 const noteEdge = (duration: number) => Math.min(.065, duration * .2);
 
 function persistentFrame<T>(frames: PitchFrame[], first: number, end: number, read: (frame: PitchFrame) => T | undefined) {
-  let duration = 0, previous = -Infinity;
+  let since = 0, previous = -Infinity;
   for (let index = first; index < end; index++) {
     const frame = frames[index];
     const value = read(frame);
     if (value === undefined) { previous = -Infinity; continue; }
-    const gap = frame.time - previous;
-    if (gap <= maxFrameGap) duration += gap;
-    if (duration >= sustainedSeconds) return value;
+    // A rejected frame or a break in sampling starts a new run.
+    if (frame.time - previous > maxFrameGap + 1e-9) since = frame.time;
+    if (frame.time - since >= sustainedSeconds - 1e-9) return value;
     previous = frame.time;
   }
 }
@@ -136,15 +136,17 @@ export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLi
   });
 }
 
-/** Count gaps with a sustained extra vocal event, allowing room for note transitions. */
+/** Return one aligned detection time per gap, allowing room for note transitions. */
 export function sungRests(notes: readonly { start: number; end: number }[], frames: PitchFrame[], start: number, end: number, shift = 0) {
-  let cursor = 0, extra = 0;
+  let cursor = 0;
+  const extra: number[] = [];
   const checkGap = (until: number) => {
     const edge = noteEdge(until - start);
     while (cursor < frames.length && frames[cursor].time < start + edge + shift) cursor++;
     const first = cursor;
     while (cursor < frames.length && frames[cursor].time < until - edge + shift) cursor++;
-    if (persistentFrame(frames, first, cursor, frame => frame.midi ?? undefined) !== undefined) extra++;
+    const detected = persistentFrame(frames, first, cursor, frame => frame.midi === null ? undefined : frame.time);
+    if (detected !== undefined) extra.push(detected - shift);
   };
   for (const note of notes) {
     if (note.start > start) checkGap(note.start);

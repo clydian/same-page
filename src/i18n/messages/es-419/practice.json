@@ -367,6 +367,7 @@
   },
   "resultSheet": {
     "personalBest": "Mejor puntaje personal",
+    "sungRests": "Sonido sostenido en silencios ({count}). Cada uno cuenta como una nota fallada. Primera detección a {seconds} s del inicio del compás {measure}.",
     "sungNotes": "{matched} / {total} notas afinadas",
     "noScorableNotes": "No hay notas que se puedan evaluar",
     "you": "Tú",

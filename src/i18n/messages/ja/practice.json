@@ -367,6 +367,7 @@
   },
   "resultSheet": {
     "personalBest": "自己ベスト",
+    "sungRests": "休符中に音の持続を {count} か所で検出。各箇所を 1 音のミスとして計算します。最初は第 {measure} 小節の開始から {seconds} 秒後です。",
     "sungNotes": "{total} 音中 {matched} 音が正解",
     "noScorableNotes": "判定できる音がありません",
     "you": "あなた",

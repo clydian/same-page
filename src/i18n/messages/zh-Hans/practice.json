@@ -367,6 +367,7 @@
   },
   "resultSheet": {
     "personalBest": "个人最佳",
+    "sungRests": "休止时检测到持续音高，共 {count} 处，每处按一个错音计。首处在第 {measure} 小节开始后 {seconds} 秒。",
     "sungNotes": "唱准 {matched} / {total} 个音",
     "noScorableNotes": "本次没有可判分的音",
     "you": "你",

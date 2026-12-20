@@ -32,10 +32,10 @@ export function scoreSingingPart(lines: readonly [ReviewLine, ...ReviewLine[]], 
     const review = assessNotes(notes.filter(note => note.start >= leadIn), frames, compareLines, sampleStep, shift);
     // Playback includes ornaments omitted from pitch scoring. Keep them out of the gaps.
     const sounded = compareLines ? [...notes, ...line.answer].sort((a, b) => a.start - b.start) : notes;
-    const extra = compareLines ? sungRests(sounded, frames, leadIn, duration, shift) : 0;
+    const extra = compareLines ? sungRests(sounded, frames, leadIn, duration, shift) : [];
     const scoreTake = sampleStep === undefined ? takeScore : measureTakeScore;
-    const score = scoreTake(review, extra, sampleStep !== undefined || compareLines && frames.length > 0);
-    return { line, review, score };
+    const score = scoreTake(review, extra.length, sampleStep !== undefined || compareLines && frames.length > 0);
+    return { line, review, score, restTimes: extra };
   });
   // Stable source order breaks exact ties after score, completeness, register and matched notes.
   candidates.sort((a, b) => (b.score.percent ?? -1) - (a.score.percent ?? -1) ||
@@ -52,8 +52,8 @@ export function reviewSingingPart(lines: Parameters<typeof scoreSingingPart>[0],
     if (aligned > duration) break;
     if (aligned >= leadIn) frames.push({ time: aligned, midi });
   }
-  const { line, review, score: measured } = sampleStep === undefined ? scoreSingingPart(lines, frames, 0) :
+  const { line, review, restTimes, score: measured } = sampleStep === undefined ? scoreSingingPart(lines, frames, 0) :
     scoreSingingPart(lines, rawFrames, shift, sampleStep);
   const score = { ...measured, percent: measured.percent === null ? null : Math.round(measured.percent * 100) / 100 };
-  return { line, frames, review, score, badge: sightSingingExtraBadge(review, score) };
+  return { line, frames, review, restTimes, score, badge: sightSingingExtraBadge(review, score) };
 }
