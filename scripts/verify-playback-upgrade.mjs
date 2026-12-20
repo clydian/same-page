@@ -16,7 +16,8 @@ let online = true, failPlayer = false, context, server, page, workspace;
 let releaseInitial, releaseUpdate;
 const initialGate=new Promise(resolve=>{releaseInitial=resolve;}), updateGate=new Promise(resolve=>{releaseUpdate=resolve;});
 let holdInitial=true, holdUpdate=true;
-let workerRequests = 0, streaming = false, interrupted = false;
+const updateAssets = [];
+let streaming = false, interrupted = false;
 const options = {headless:true,serviceWorkers:'allow',viewport:{width:1024,height:768},...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})};
 try {
   const paths = process.argv.slice(2);
@@ -33,7 +34,6 @@ try {
     if(!online) { response.destroy(); return; }
     try {
       const pathname = new URL(request.url,'http://localhost').pathname;
-      if (pathname === '/sw.js') workerRequests++;
       response.setHeader('Cache-Control','no-store');
       if(pathname.startsWith('/api/')) {
         const fixture = fixtures.get(selected).resolve({pathname,method:request.method,identity:'member',cookie:''});
@@ -46,6 +46,7 @@ try {
         response.writeHead(fixture.status,{'Content-Type':fixture.contentType,...fixture.headers}); response.end(body); return;
       }
       const prefix = /^\/_releases\/([a-f0-9]{40})\/(.+)$/.exec(pathname);
+      if (prefix?.[1] === ids[1]) updateAssets.push(prefix[2]);
       const id = prefix?.[1] ?? selected;
       const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname.slice(1));
       if(failPlayer && id===ids[1] && /musicxml-engine-/.test(file)) { response.writeHead(503); response.end(); return; }
@@ -120,7 +121,11 @@ try {
   selected=ids[1]; failPlayer=true;
   await page.evaluate(async()=>{
     const registration=await navigator.serviceWorker.getRegistration(); window.installStates=[];
-    registration.addEventListener('updatefound',()=>{const worker=registration.installing;worker.addEventListener('statechange',()=>window.installStates.push(worker.state));});
+    registration.addEventListener('updatefound', () => {
+      window.installStates.push('updatefound');
+      const worker = registration.installing;
+      worker?.addEventListener('statechange', () => window.installStates.push(worker.state));
+    });
     await registration.update();
   });
   await page.waitForFunction(()=>window.installStates.includes('redundant'));
@@ -143,21 +148,27 @@ try {
   await expect(retry).toBeEnabled();
   await expect.poll(() => interrupted).toBe(true);
   holdUpdate=false; releaseUpdate();
-  const checks = workerRequests;
+  // A /sw.js check can return the same script. Watch B's release assets and
+  // updatefound so even an installer that disappears before inspection counts.
+  const cancelledAt = updateAssets.length;
+  const installStates = await page.evaluate(() => window.installStates);
   // Advance Date.now past the foreground throttle while leaving the real
   // controller tick, service worker and delayed response on their own clocks.
   await page.clock.install({ time: new Date(await page.evaluate(() => Date.now()) + 31_000) });
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(750);
-  assert.equal(workerRequests, checks, 'reconnecting must not restart the cancelled download');
+  await expect(retry).toBeEnabled();
   assert.equal(await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
     return !registration.installing && !registration.waiting && document.documentElement.dataset.buildId;
   }), ids[0]);
+  assert.deepEqual(await page.evaluate(() => window.installStates), installStates, 'reconnecting must not start another install');
+  assert.deepEqual(updateAssets.slice(cancelledAt), [], 'reconnecting must not restart B downloads');
+  const retryAt = updateAssets.length;
   await retry.click();
-  await expect.poll(() => workerRequests).toBeGreaterThan(checks);
   await page.setViewportSize({width:1024,height:768});
   await page.waitForFunction(expected=>document.documentElement.dataset.buildId===expected,ids[1],{timeout:60000});
+  assert.ok(updateAssets.slice(retryAt).some(file => /musicxml-engine-/.test(file)), 'retry must download the interrupted B player');
   assert.deepEqual(await originalRecords(page),original,'upgrading preserves the exact saved MXL record');
   assert.equal(await page.evaluate(async()=> (await caches.keys()).some(name=>name.startsWith('same-page-playback-v1:'))),false,'no duplicate per-player bundle');
   console.log('B installed without reopening its player');
