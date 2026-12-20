@@ -1,7 +1,8 @@
 .challenge-page { max-width: 58rem; padding-block-end: 3rem; }
 .challenge-page h2, .challenge-page h3 { margin: 0; }
 .challenge-actions {
-  display: flex; gap: .75rem; align-items: center; flex-wrap: wrap;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .75rem;
+  inline-size: min(100%, 50rem); margin-inline: auto;
 }
 .challenge-library .challenge-page { padding-block-end: calc(6rem + var(--safe-bottom)); }
 .challenge-empty { color: var(--muted); }
@@ -13,15 +14,14 @@
 .challenge-list li + li { border-block-start: 1px solid var(--line); }
 .challenge-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .45rem; max-width: 36rem; }
 .challenge-form label { font-weight: 600; }
-.challenge-form-sources, .challenge-form-details { display: grid; gap: .75rem; }
+.challenge-form-sources { display: grid; gap: .75rem; }
 .challenge-form-field { display: grid; gap: .45rem; min-inline-size: 0; }
 .challenge-form input, .challenge-form select {
   box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: .5rem .75rem;
   border: 1px solid var(--line); border-radius: .6rem; background: var(--surface); color: var(--ink);
   font: inherit; font-size: max(1rem, 1em);
 }
-.challenge-actions { margin-block: .6rem .85rem; }
-.challenge-actions button { display: inline-flex; align-items: center; gap: .45rem; min-height: 48px; }
+.challenge-actions button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; overflow-wrap: anywhere; }
 .challenge-error { color: var(--ui-danger, #a33535); }
 .challenge-source-loading { inline-size: 100%; margin-block: auto; padding-block: 1rem; }
 .challenge-source-loading > .pending-text { display: grid; gap: .45rem; color: var(--muted); font-size: .875rem; }
@@ -43,11 +43,8 @@
   }
   .challenge-form { max-width: none; }
   .challenge-form:has(> .challenge-range-editor) { display: flex; flex: 1; flex-direction: column; }
-  .challenge-form-sources, .challenge-form-details { display: flex; flex-wrap: wrap; align-items: end; }
+  .challenge-form-sources { display: flex; flex-wrap: wrap; align-items: end; }
   .challenge-form-sources > * { flex: 1 1 12rem; max-inline-size: 26rem; }
-  .challenge-form-details > .challenge-form-field { flex: 1 1 14rem; max-inline-size: 34rem; }
-  .challenge-form-details > .challenge-actions { margin: 0; }
-  .challenge-form-details > .challenge-publish-role { margin-block-start: 0; }
 }
 
 /* The practice workspace and its controls already include the safe-area insets. */

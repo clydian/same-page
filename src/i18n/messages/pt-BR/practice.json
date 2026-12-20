@@ -444,6 +444,12 @@
     "onTime": "No tempo"
   },
   "sight": {
+    "pickScore": "Partitura",
+    "naming": "Peça e título",
+    "release": "Publicar",
+    "nextStep": "Avançar",
+    "previousStep": "Voltar",
+    "renamePiece": "Renomear peça",
     "piece": "Peça",
     "unfiled": "Sem categoria",
     "bySource": "Agrupar por origem",

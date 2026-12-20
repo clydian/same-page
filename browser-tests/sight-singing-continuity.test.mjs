@@ -119,8 +119,11 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await page.getByRole("button", { name: "再试一次", exact: true }).click();
   await expect(run).toHaveAttribute("data-phase", "idle");
   await page.getByRole("button", { name: "编辑题目", exact: true }).click();
+  const next = page.getByRole("button", { name: "下一步" });
+  await next.click();
   const name = page.locator("input[name='title']");
   await name.fill("保留未发布的题目名称");
+  await next.click();
   const publish = page.getByRole("button", { name: "更新云盘题目", exact: true });
   await expect(publish).toBeDisabled();
   await expect(page.getByRole("main").getByText(noConnection, { exact: true })).toHaveCount(0);
@@ -137,6 +140,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   sessionDown = false;
   await retryConnection.click();
   await expect(publish).toBeEnabled({ timeout: 12_000 });
+  await page.locator("form").getByRole("button", { name: "上一步" }).click();
   await expect(name).toHaveValue("保留未发布的题目名称");
   assert.equal(publications, 0);
 

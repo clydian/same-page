@@ -444,6 +444,12 @@
     "onTime": "On time"
   },
   "sight": {
+    "pickScore": "Score",
+    "naming": "Piece & title",
+    "release": "Publish",
+    "nextStep": "Next",
+    "previousStep": "Back",
+    "renamePiece": "Rename piece",
     "piece": "Piece",
     "unfiled": "Uncategorized",
     "bySource": "Group by source",

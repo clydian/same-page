@@ -444,6 +444,12 @@
     "onTime": "A tempo"
   },
   "sight": {
+    "pickScore": "Spartito",
+    "naming": "Brano e titolo",
+    "release": "Pubblica",
+    "nextStep": "Avanti",
+    "previousStep": "Indietro",
+    "renamePiece": "Rinomina brano",
     "piece": "Brano",
     "unfiled": "Senza categoria",
     "bySource": "Raggruppa per origine",

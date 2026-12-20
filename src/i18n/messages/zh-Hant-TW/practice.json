@@ -444,6 +444,12 @@
     "onTime": "敲準"
   },
   "sight": {
+    "pickScore": "選譜",
+    "naming": "曲目與題名",
+    "release": "發布",
+    "nextStep": "下一步",
+    "previousStep": "上一步",
+    "renamePiece": "重新命名曲目",
     "piece": "所屬曲目",
     "unfiled": "未分類",
     "bySource": "依樂譜來源分類",
@@ -544,7 +550,7 @@
     "measureVisit": "第 {measure} 小節 · 第 {visit} 次經過",
     "measureNumber": "第 {measure} 小節",
     "wholePiece": "全曲",
-    "questionMeasureRange": "{first}–{last} 小節",
+    "questionMeasureRange": "第 {first}–{last} 小節",
     "notation": "練習樂譜與目前小節",
     "scoreScope": "譜面範圍",
     "scorePart": "目前聲部",

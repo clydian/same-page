@@ -444,6 +444,12 @@
     "onTime": "正確"
   },
   "sight": {
+    "pickScore": "楽譜",
+    "naming": "曲名と題名",
+    "release": "公開",
+    "nextStep": "次へ",
+    "previousStep": "戻る",
+    "renamePiece": "曲名を変更",
     "piece": "曲目",
     "unfiled": "未分類",
     "bySource": "楽譜ごとに分類",
