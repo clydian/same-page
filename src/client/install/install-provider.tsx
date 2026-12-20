@@ -17,8 +17,10 @@ import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
+type InstallChoice = { outcome: "accepted" | "dismissed" };
 interface InstallPromptEvent extends Event {
-  prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
+  prompt(): Promise<InstallChoice>;
+  userChoice?: Promise<InstallChoice>;
 }
 
 const appModes = ["standalone", "minimal-ui", "window-controls-overlay", "fullscreen"] as const;
@@ -54,11 +56,21 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const guide = deviceGuide;
   useEffect(() => {
     const ready = (event: Event) => {
-      event.preventDefault();
       if (deviceGuide.endsWith("external") || inAppMode()) return;
       rememberAppSeen(false);
-      promptRef.current = event as InstallPromptEvent;
-      setPrompt(promptRef.current);
+      // Leave the browser's own install UI enabled. It can consume the offer
+      // before the user ever presses an in-app install button.
+      const offer = event as InstallPromptEvent;
+      promptRef.current = offer;
+      setPrompt(offer);
+      const finish = (choice?: InstallChoice) => {
+        if (promptRef.current !== offer) return;
+        promptRef.current = null;
+        setPrompt(null);
+        if (choice?.outcome === "accepted") setRequested(true);
+        if (choice?.outcome === "dismissed") setDismissed(true);
+      };
+      void offer.userChoice?.then(finish, () => finish());
     };
     const complete = () => {
       rememberAppSeen(true);

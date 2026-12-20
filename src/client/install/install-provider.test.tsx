@@ -32,7 +32,7 @@ it("consumes a deferred prompt once and keeps help after cancellation", async ()
   const event = new Event("beforeinstallprompt", { cancelable: true });
   Object.defineProperty(event, "prompt", { value: prompt });
   act(() => { window.dispatchEvent(event); });
-  expect(event.defaultPrevented).toBe(true);
+  expect(event.defaultPrevented).toBe(false);
   expect(prompt).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "怎么安装" }));
@@ -194,7 +194,7 @@ it("never fetches or shows APK installation inside WeChat", () => {
 function offerNativeInstall(prompt: () => Promise<{ outcome: string }>) {
   const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
   act(() => window.dispatchEvent(event));
-  expect(event.defaultPrevented).toBe(true);
+  expect(event.defaultPrevented).toBe(false);
 }
 
 it("uses the drive suggestion click for the native prompt and does not nag after cancellation", async () => {
@@ -234,4 +234,37 @@ it("falls back to the manual guide if the native window cannot open", async () =
   const guide = within(screen.getByRole("dialog"));
   expect(screen.getByRole("status")).toHaveTextContent("暂时无法打开安装窗口");
   expect(guide.getByText(/投放、保存和分享/)).toBeVisible();
+});
+
+it.each(["accepted", "dismissed"])("retires an offer the browser already handled (%s)", async outcome => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Chrome/125");
+  mount();
+  const prompt = vi.fn();
+  const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+    prompt, userChoice: Promise.resolve({ outcome }),
+  });
+  await act(async () => { window.dispatchEvent(event); });
+  expect(event.defaultPrevented).toBe(false);
+  expect(prompt).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("complementary")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "添加到桌面" }));
+  const guide = within(screen.getByRole("dialog"));
+  expect(guide.queryByRole("button", { name: "添加到桌面" })).toBeNull();
+  if (outcome === "dismissed") expect(guide.getByText(/投放、保存和分享/)).toBeVisible();
+  else expect(guide.getByText("桌面没有合谱图标？")).toBeVisible();
+});
+
+it("ignores a late browser choice for an older installation offer", async () => {
+  mount();
+  const first = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+    prompt: vi.fn(), userChoice: Promise.resolve({ outcome: "dismissed" }),
+  });
+  const latest = vi.fn().mockResolvedValue({ outcome: "accepted" });
+  act(() => window.dispatchEvent(first));
+  offerNativeInstall(latest);
+  await act(async () => {});
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "安装合谱" })));
+  expect(latest).toHaveBeenCalledTimes(1);
+  expect(first.prompt).not.toHaveBeenCalled();
 });

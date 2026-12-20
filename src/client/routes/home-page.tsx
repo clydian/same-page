@@ -24,7 +24,7 @@ import { LanguageSelect } from "../components/language-select";
 import { InstallButton } from "../install/install-entry";
 import screens from "../assets/home/choir-devices.webp";
 import { assetUrl } from "../../shared/asset-url";
-import { Menu as MenuIcon, Share, SquarePlus, X } from "lucide-react";
+import { Menu as MenuIcon, Share, SquarePlus } from "lucide-react";
 import { MenuTrigger, Popover, MenuItem } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
 import { HomeFeatures } from "./home-features";
@@ -175,7 +175,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   previewAction: ReactNode;
 }) {
   const t = useMessages("entry");
-  const { pathname, hash } = useLocation();
+  const { pathname } = useLocation();
   const install = useInstall();
   const content = useProductIntro();
   const common = useMessages("common");
@@ -206,16 +206,6 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
       />
 
       <main className="marketing-content">
-        {pathname === "/" && !hash && install?.promptInstall && (
-          <aside className="home-install-offer" aria-label={system("installEntry.suggestion")}>
-            <img src={assetUrl("icon-192.png")} alt="" width="40" height="40" />
-            <span>{system("installEntry.rehearse")}</span>
-            <Button className="primary-button" onPress={install.promptInstall}>{system("installEntry.install")}</Button>
-            <Button className="icon-button" aria-label={system("installEntry.dismiss")} onPress={install.dismissSuggestion}>
-              <X size={18} aria-hidden="true" />
-            </Button>
-          </aside>
-        )}
         <section className="marketing-hero" aria-labelledby="page-title">
           <div className="marketing-hero__content">
             <h1 id="page-title">{content.title}</h1>
