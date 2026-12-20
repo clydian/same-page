@@ -211,8 +211,13 @@ Chromium/WebKit 全新持久 profile 中跑 `stable → beta → stable → beta
 push/pull 合并器、Blob、冲突、已尝试操作和身份保留。报告绑定两个 probe 摘要与 stable 身份，
 写入 R2 和 D1 `release_compatibility`，缺失／篡改／目标不符均拒绝准入；报告不能以手写 passed
 替代执行。脚本未访问真实用户数据；WebKit 不能使用有原生 Blob 限制的 ephemeral context。
-部署后以固定前端 URL 检查字节并独立核对后端 SHA，成功后 `frontend-release.mjs admit <SHA>`
-再次校验资源并 CAS 推进 beta。stable 保持不变；目标或 revision 变化则失败，重新验收。
+部署后的自动流程用 `verify:deployment` 的 `--before-admission` 选项预检固定版本。
+预检核对后端 SHA、页面入口和脚本引用、安装及登录边界，脚本下载留给紧接着执行的
+`frontend-release.mjs admit <SHA>`。准入时再次确认后端 SHA，逐个下载封存清单里的全部
+文件，核对内容摘要，并用同一次响应验证脚本的长期缓存规则。正常情况下每个脚本只下载
+一次，网络故障仍按原策略有限重试。预检成功不能单独作为发布成功的依据。
+独立验收不传该选项，仍会下载并核对全部脚本。
+兼容性证明通过后才以 CAS 推进 beta。stable 保持不变，目标或 revision 变化则失败，重新验收。
 后台提升仅写 D1，既不重构建也不执行 migration。
 
 提升请求具备幂等 ID；网络丢响应可重试同一次操作。409 后必须重新读取并确认版本，
