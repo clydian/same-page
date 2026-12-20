@@ -1,0 +1,420 @@
+{
+  "commit": "a8ede7bb02e6e6c4d67eb006c3e9cae312b44386",
+  "environment": "Installed desktop Chromium PWA, synthetic local accounts, production build. Relative milliseconds since navigation, requestAnimationFrame samples on text changes (first 62 characters).",
+  "conditions": {
+    "baseline": "online",
+    "slow": "first session delayed 1800 ms",
+    "offline": "offline at launch, restored 500 ms after load",
+    "fail": "first session fetch throws TypeError, browser online",
+    "long": "first session delayed 11200 ms; 10 s timeout expected"
+  },
+  "preview": {
+    "baseline": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          105,
+          "/app",
+          ""
+        ],
+        [
+          211,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          215,
+          "session",
+          true
+        ],
+        [
+          362,
+          "/drives",
+          "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs",
+          200
+        ],
+        [
+          "/api/guest/session",
+          401
+        ]
+      ]
+    },
+    "slow": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          109,
+          "/app",
+          ""
+        ],
+        [
+          245,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          253,
+          "session",
+          true
+        ],
+        [
+          2192,
+          "/drives",
+          "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs",
+          200
+        ],
+        [
+          "/api/guest/session",
+          401
+        ]
+      ]
+    },
+    "offline": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          126,
+          "/app",
+          ""
+        ],
+        [
+          271,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          276,
+          "session",
+          false
+        ],
+        [
+          731,
+          "online"
+        ],
+        [
+          736,
+          "session",
+          true
+        ],
+        [
+          846,
+          "/drives",
+          "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          "failed"
+        ],
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs",
+          200
+        ],
+        [
+          "/api/guest/session",
+          401
+        ]
+      ]
+    },
+    "fail": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          112,
+          "/app",
+          ""
+        ],
+        [
+          257,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          262,
+          "session",
+          true
+        ],
+        [
+          1026,
+          "session",
+          true
+        ],
+        [
+          1140,
+          "/drives",
+          "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs",
+          200
+        ],
+        [
+          "/api/guest/session",
+          401
+        ]
+      ]
+    },
+    "long": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          130,
+          "/app",
+          ""
+        ],
+        [
+          265,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          271,
+          "session",
+          true
+        ],
+        [
+          10332,
+          "/app",
+          "我的云盘\n\n暂时无法加载已加入的云盘。\n\n正在重试…\n反馈问题"
+        ],
+        [
+          11484,
+          "/app",
+          "我的云盘\n\n暂时无法加载已加入的云盘。\n\n重试\n反馈问题"
+        ],
+        [
+          12229,
+          "session",
+          true
+        ],
+        [
+          12233,
+          "/app",
+          "我的云盘\n\n暂时无法加载已加入的云盘。\n\n正在重试…\n反馈问题"
+        ],
+        [
+          12270,
+          "/app",
+          "我的云盘\n\n暂时无法加载已加入的云盘。\n\n重试\n反馈问题"
+        ],
+        [
+          12304,
+          "/drives",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          12337,
+          "/drives",
+          "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs",
+          200
+        ],
+        [
+          "/api/guest/session",
+          401
+        ]
+      ]
+    }
+  },
+  "member": {
+    "slow": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          163,
+          "/app",
+          ""
+        ],
+        [
+          341,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          348,
+          "session",
+          true
+        ],
+        [
+          421,
+          "/app",
+          "正在加载乐谱…"
+        ],
+        [
+          548,
+          "/choirs/synthetic-drive",
+          "本地链路测试\n19 KB"
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/visits",
+          204
+        ],
+        [
+          "/api/choirs/synthetic-drive/bootstrap",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/billing/expiry-reminder",
+          204
+        ]
+      ]
+    },
+    "offline": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          185,
+          "/app",
+          ""
+        ],
+        [
+          402,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          406,
+          "session",
+          false
+        ],
+        [
+          488,
+          "/app",
+          "正在加载乐谱…"
+        ],
+        [
+          629,
+          "/choirs/synthetic-drive",
+          "本地链路测试\n19 KB"
+        ],
+        [
+          844,
+          "online"
+        ],
+        [
+          854,
+          "session",
+          true
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          "failed"
+        ],
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/visits",
+          204
+        ],
+        [
+          "/api/choirs/synthetic-drive/bootstrap",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/billing/expiry-reminder",
+          204
+        ]
+      ]
+    },
+    "fail": {
+      "standalone": true,
+      "frames_and_requests_ms": [
+        [
+          137,
+          "/app",
+          ""
+        ],
+        [
+          431,
+          "/app",
+          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+        ],
+        [
+          438,
+          "session",
+          true
+        ],
+        [
+          523,
+          "/app",
+          "正在加载乐谱…"
+        ],
+        [
+          1190,
+          "/choirs/synthetic-drive",
+          "本地链路测试\n19 KB"
+        ],
+        [
+          1208,
+          "session",
+          true
+        ]
+      ],
+      "network": [
+        [
+          "/api/auth/get-session",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/visits",
+          204
+        ],
+        [
+          "/api/choirs/synthetic-drive/bootstrap",
+          200
+        ],
+        [
+          "/api/choirs/synthetic-drive/billing/expiry-reminder",
+          204
+        ]
+      ]
+    }
+  }
+}
