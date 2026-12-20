@@ -21,7 +21,17 @@ test('both tools publish a range, reuse the source group and rename it without t
   const headers = { 'x-same-page-owner-user-id': accounts[0].id };
   for (const [kind, tool] of [['sight-singing', '视唱练习'], ['rhythm', '节奏练习']]) {
     const base = `${origin}/api/choirs/${choirId}/${kind}`;
-    const capture = async step => {
+    const checkStep = async step => {
+      if (step < 4) {
+        const row = page.locator('.challenge-actions');
+        const buttons = row.getByRole('button');
+        await expect(buttons).toHaveCount(step === 1 ? 1 : 2);
+        const [left, right, bounds] = await Promise.all([buttons.first().boundingBox(), buttons.last().boundingBox(), row.boundingBox()]);
+        assert.equal(left.x, bounds.x);
+        assert.equal(right.x + right.width, bounds.x + bounds.width);
+        assert.equal(left.y, right.y);
+        assert.equal(left.width, right.width);
+      }
       if (process.env.PRACTICE_EVIDENCE) await page.screenshot({
         path: `${process.env.PRACTICE_EVIDENCE}/${kind}-${step}.png`, animations: 'disabled',
       });
@@ -37,7 +47,7 @@ test('both tools publish a range, reuse the source group and rename it without t
     await page.locator('select[name="score"]').selectOption(scoreId);
     await expect(page.locator('.challenge-range-notation svg').first()).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await capture(1);
+    await checkStep(1);
     await next();
     const title = page.getByLabel('题目名称', { exact: true });
     await expect(title).toHaveValue('全曲');
@@ -46,7 +56,7 @@ test('both tools publish a range, reuse the source group and rename it without t
     await page.getByRole('slider', { name: /^起始小节/ }).press('ArrowRight');
     await next();
     await expect(title).toHaveValue('第 2–8 小节');
-    await capture(2);
+    await checkStep(2);
     await title.fill('第二段');
     await back();
     await next();
@@ -54,7 +64,7 @@ test('both tools publish a range, reuse the source group and rename it without t
     await next();
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(2);
     await page.getByRole('checkbox', { name: 'Alto' }).uncheck();
-    await capture(3);
+    await checkStep(3);
     const written = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().includes(base + '/questions/'));
     await button('发布到云盘').click();
     const response = await written;
@@ -73,7 +83,8 @@ test('both tools publish a range, reuse the source group and rename it without t
     await page.getByRole('button', { name: /重命名曲目/ }).click();
     const action = page.getByRole('menuitem', { name: '重命名曲目' });
     await expect(action).toBeVisible();
-    await capture(4);
+    if (process.env.PRACTICE_EVIDENCE) await action.click({ trial: true });
+    await checkStep(4);
     await action.click();
     await page.getByLabel('曲目名称', { exact: true }).fill('春日练习');
     await button('重命名曲目').click();

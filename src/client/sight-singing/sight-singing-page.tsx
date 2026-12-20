@@ -952,9 +952,12 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
         event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
       }} />
   </div>;
+  const exerciseLabel = t(rhythm ? 'rhythmPractice' : 'sightPractice');
+  const groupName = destination === 'new' ? pieceName.trim() : destination === '' ? currentPiece?.name : target && questionPiece(target)?.name;
+  const editorSubtitle = step === 2 ? [exerciseLabel, groupName || t('sight.unfiled'), title.trim()].join(' · ') : exerciseLabel;
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
-      subtitle={editing || !saved ? undefined : `${rhythm && loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
+      subtitle={editing || !saved ? editorSubtitle : `${rhythm && loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
       backTo={`/choirs/${choirId}`} onBack={editing && step ? () => { if (!saving) setStep(step - 1); } : onBack}
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
@@ -1009,7 +1012,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
             <label htmlFor={`${id}-source`}>{t('sight.questionSource')}</label>
             <select id={`${id}-source`} name="source" value={sourceMode} disabled={saving} onChange={event => changeSourceMode(event.target.value as SourceMode)}>
               {saved && <optgroup label={t('sight.keepSnapshot')}><option value="saved">{saved.snapshot.name}{versionSuffix}</option></optgroup>}
-              <option value="library">{t('sight.chooseLibrarySource')} · {driveName}</option>
+              <optgroup label={t('sight.chooseLibrarySource')}><option value="library">{driveName}</option></optgroup>
               <option value="upload">{t('sight.uploadSource')}</option>
             </select>
           </div>
@@ -1068,27 +1071,27 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
               : checked.filter(item => item !== part).map(partKey))} />)}</div>
           {selection && (!checked.length || checked.length < selection.length) && <small role="status">{t('sight.checkParts')}</small>}
         </fieldset>}
-        <div className="challenge-form-details">
-          {step === 2 && !saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
-            <legend>{t('sight.publishIdentity')}</legend>
+        {step === 2 && !saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
+          <legend>{t('sight.publishIdentity')}</legend>
+          <div className="singing-part-grid">
             <label><input type="radio" name="publication" value="member" checked={publication === 'member'}
               onChange={() => setPublication('member')} />{t('sight.publishAsSelf')}</label>
             <label><input type="radio" name="publication" value="official" checked={publication === 'official'}
               onChange={() => setPublication('official')} />{t('sight.officialPublisher')}</label>
-          </fieldset>}
-          <div className="challenge-actions">
-            {step > 0 && <button type="button" className="secondary-button" disabled={saving} onClick={() => setStep(step - 1)}>{t('sight.previousStep')}</button>}
-            {step < 2 ? <button type="submit" className="primary-button" disabled={step === 0 ? !playable : invalidName}>{t('sight.nextStep')}</button> : <>
-              {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
-              <button type="submit" className="primary-button"
-                disabled={invalidSelection || saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>
-              {saved?.snapshot.editToken && editable && <button type="button" className="singing-delete"
-                disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
-                <Trash2 size={17} aria-hidden="true" />{t('sight.deleteQuestion')}
-              </button>}
-            </>}
           </div>
+        </fieldset>}
+        {step === 2 && online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
+        <div className="challenge-actions">
+          {step > 0 && <button type="button" className="secondary-button" disabled={saving} onClick={() => setStep(step - 1)}>{t('sight.previousStep')}</button>}
+          {step < 2
+            ? <button type="submit" className="primary-button" disabled={step === 0 ? !playable : invalidName}>{t('sight.nextStep')}</button>
+            : <button type="submit" className="primary-button"
+                disabled={invalidSelection || saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>}
         </div>
+        {step === 2 && saved?.snapshot.editToken && editable && <button type="button" className="singing-delete"
+          disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>
+          <Trash2 size={17} aria-hidden="true" />{t('sight.deleteQuestion')}
+        </button>}
       </form>}
       {!editing && readingSource && <div className="challenge-source-loading">
         <PendingText>
