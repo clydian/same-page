@@ -219,9 +219,12 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.goto(`${app.origin}/choirs/visual-choir`);
       await tab(page, "首页").press("Enter");
       const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
+      // press() does not wait for the disabled header to finish restoring identity.
+      await expect(switchDrive).toBeEnabled();
       await switchDrive.press("Enter");
       const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
       const join = picker.getByRole("button", { name: "加入新云盘", exact: true });
+      await expect(join).toBeEnabled();
       await join.press("Enter");
       await expect(page.getByRole("dialog", { name: "加入新云盘", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
