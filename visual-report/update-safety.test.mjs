@@ -20,14 +20,18 @@ test("a blurred admission form and its pending submission veto background update
     if (pathname === "/api/choirs/join") { await pending; return route.fulfill({ status: 503, body: "{}" }); }
     return route.fulfill(fixture.resolve({ pathname, method: route.request().method(), identity: "admin", cookie: "" }));
   });
+  await page.clock.install();
   await page.goto(`${app.origin}/choirs/visual-choir`);
   await page.getByRole("textbox", { name: "显示名" }).fill("排练者");
   await page.getByRole("heading", { name: "开放云盘" }).click();
-  await page.waitForTimeout(3200);
+  await page.clock.fastForward(3200);
   const safe = () => page.evaluate(async () => (await import("/src/client/updates/update-safety.ts")).canApplyUpdate());
   assert.equal(await safe(), false);
-  await page.getByRole("button", { name: "加入并进入" }).click();
-  await page.waitForTimeout(3200);
+  await Promise.all([
+    page.waitForRequest(request => new URL(request.url()).pathname === "/api/choirs/join"),
+    page.getByRole("button", { name: "加入并进入" }).click(),
+  ]);
+  await page.clock.fastForward(3200);
   assert.equal(await safe(), false);
   release();
 });

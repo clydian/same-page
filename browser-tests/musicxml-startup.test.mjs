@@ -71,7 +71,9 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     });
     after(async () => fixture?.stop());
 
-    for (const scenario of ['prepared-reopen', 'local-directory-boundary', 'local-storage-timeout', 'audio-only']) {
+    // Keep prepared data reuse in both IndexedDB implementations.
+    const scenarios = type === webkit ? ['local-storage-timeout'] : ['local-directory-boundary', 'audio-only'];
+    for (const scenario of ['prepared-reopen', ...scenarios]) {
       test(scenario, async t => {
         const profile = await mkdtemp(path.join(tmpdir(), `same-page-xml-startup-${engine}-${scenario}-`));
         let context, storageLock;

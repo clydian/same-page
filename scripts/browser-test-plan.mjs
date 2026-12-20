@@ -14,10 +14,10 @@ const sharedInfrastructure = new Set([
 // Only narrow existing, local implementations. Every unlisted test (including
 // new files) remains blocking. Shared code, CSS, auth, storage, releases,
 // dependencies and unfamiliar areas fall back to the whole gate.
-// These depend on the auth form, fixtures or service worker itself, none
+// These depend on auth, public policies, fixtures or the service worker, none
 // of which are eligible local paths. Editing the spec still selects it.
 const boundaryOnly = {
-  visual: ["auth-methods", "fixtures", "join-code-ime"],
+  visual: ["auth-methods", "fixtures", "join-code-ime", "policy-pages"],
   smoke: ["resilient-update"],
 };
 const specialties = [
@@ -25,6 +25,7 @@ const specialties = [
     paths: /^(src\/client\/(reader|annotations)\/|src\/client\/routes\/reader-page\.tsx$)/,
     visual: [
       "continuous-page-editing", "highlighter-regression", "pdf-export", "reader-annotation-stability",
+      "pencil-entry", "shared-layer-management",
       "reader-drive-ux", "reader-immersive", "reader-mobile-editing", "reader-native-selection",
     ],
     smoke: [
@@ -36,7 +37,7 @@ const specialties = [
     paths: /^(src\/client\/(score-library|materials)\/|src\/client\/routes\/choir-page\.tsx$|worker\/(materials|scores|attachments)\/)/,
     visual: [
       "drive-entry", "drive-library-lifecycle", "drive-native-selection", "offline-library",
-      "responsive-navigation", "reader-drive-ux", "pdf-export",
+      "responsive-navigation", "reader-drive-ux", "pdf-export", "shared-layer-management",
     ],
     smoke: [
       "attachments-smoke", "attachment-revision-cors", "drive-materials", "materials-offline",
@@ -56,12 +57,24 @@ const specialties = [
     ],
   },
   {
-    paths: /^src\/client\/(routes\/(workspace-page|microphone-guide)\.tsx$|piano\/|music-glossary\/|pitch-monitor\/)/,
+    paths: /^src\/client\/(routes\/(workspace-page|microphone-guide)\.tsx$|pitch-monitor\/|piano\/use-piano-display\.ts$)/,
     visual: ["workspace-tabs", "responsive-navigation"],
     smoke: [
       "piano", "music-glossary", "pitch-monitor-permission", "pitch-monitor-spectrogram", "standalone-metronome", "sight-singing-continuity",
       "rhythm-practice-controls", "app-settings", "transcription",
     ],
+  },
+  // The display hook is also imported by App, so keep the workspace scope above.
+  // Piano and glossary controls are shared with the reader, not with other tools.
+  {
+    paths: /^src\/client\/piano\//,
+    visual: ["workspace-tabs", "responsive-navigation"],
+    smoke: ["piano", "app-settings"],
+  },
+  {
+    paths: /^src\/client\/music-glossary\//,
+    visual: ["workspace-tabs", "responsive-navigation"],
+    smoke: ["music-glossary", "app-settings"],
   },
   {
     paths: /^(src\/client|worker)\/transcription\//,

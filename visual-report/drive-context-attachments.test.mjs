@@ -72,7 +72,6 @@ for (const [engineName, engine, device, viewport] of [
       const close = picker.getByRole("button", { name: "关闭云盘选择", exact: true });
       await switchDrive.click();
       await expect(picker.getByRole("link", { name: /PPOE.*成员/ })).toBeVisible();
-      await page.screenshot({ path: `${evidence}/${engineName}-${device}-switcher.png` });
       await close.click();
       const firstReads = reads;
       await switchDrive.click();
@@ -95,7 +94,9 @@ for (const [engineName, engine, device, viewport] of [
       await page.mouse.up();
       await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
       await page.getByRole("link", { name: "云盘设置", exact: true }).click();
-      await expect(page).toHaveURL(/\/choirs\/practice-drive\/settings$/);
+      // Wide layouts replace the index entry. Back must start on the settled section.
+      const settings = device === "tablet" ? "settings/info" : "settings";
+      await expect(page).toHaveURL(`${server.origin}/choirs/practice-drive/${settings}`);
       await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);
@@ -114,7 +115,6 @@ for (const [engineName, engine, device, viewport] of [
       await page.getByRole("button", { name: /更多操作/ }).first().click();
       await page.getByRole("menuitem", { name: "添加附件", exact: true }).click();
       await expect(page.getByRole("dialog", { name: "添加附件" })).toBeVisible();
-      await page.screenshot({ path: `${evidence}/${engineName}-${device}-attachment-types.png` });
       await page.getByRole("button", { name: "PDF", exact: true }).click();
       await expect(page.getByLabel("选择附件文件")).toHaveAttribute("accept", ".pdf");
       assert.equal(optionalFailures, 0, "type choices and PDF upload must not load optional modules");
@@ -124,7 +124,6 @@ for (const [engineName, engine, device, viewport] of [
       await expect(page.getByRole("alert")).toContainText("编辑器暂时无法打开");
       await expect(page.getByRole("dialog")).toBeVisible();
       assert.ok(optionalFailures >= 1);
-      await page.screenshot({ path: `${evidence}/${engineName}-${device}-attachment-recovery.png` });
       await page.goBack();
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(page.getByRole("heading", { name: "爱情", exact: true })).toBeVisible();
@@ -140,7 +139,6 @@ for (const [engineName, engine, device, viewport] of [
       optionalBlocked = false;
       const source = "# 排练提醒\n保留原文与草稿，弱网下也能继续编辑。";
       await page.getByRole("textbox", { name: "Markdown 正文", exact: true }).fill(source);
-      await page.screenshot({ path: `${evidence}/${engineName}-${device}-attachment-plain-text.png` });
       // WebKit's protocol omits Blob POST data from intercepted Request objects.
       // Observe the bytes passed to native XHR without changing the upload.
       await page.evaluate(() => {

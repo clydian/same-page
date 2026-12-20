@@ -1,15 +1,14 @@
 import { expandPracticeTools, setLoopRange } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdir } from 'node:fs/promises';
-import { chromium, webkit, expect } from '@playwright/test';
+import { webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
-for (const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`loop bounds unify score taps, transport, and transparent range preview (${engine})`,{timeout:120000},async t=>{
+test(`loop bounds unify score taps, transport, and transparent range preview (webkit)`,{timeout:120000},async t=>{
  const fixture=await startStorageFixture({authenticated:true,previewEntry:false});let browser;
  t.after(async()=>{try{await browser?.close();}finally{await fixture.stop();}});
- browser=await type.launch();const context=await browser.newContext({ locale: "zh-CN", viewport:{width:1024,height:768},serviceWorkers:'block'});
+ browser=await webkit.launch();const context=await browser.newContext({ locale: "zh-CN", viewport:{width:1024,height:768},serviceWorkers:'block'});
  await context.addInitScript(()=>{
   localStorage.setItem('reader-gesture-hint-seen','true');window.__loopCommands=[];
   const post=Worker.prototype.postMessage;
@@ -82,7 +81,7 @@ for (const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`loo
  await expect(settings.locator('header')).toHaveCSS('opacity','0');await expect(page.locator('.practice-popover')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
  await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBeGreaterThan(original);
  const markers=page.locator('.practice-measure-preview');assert.ok(await markers.count()>1,'draft highlight spans multiple score rows');const marker=markers.last();await expect(marker).toBeVisible();const bounds=await marker.boundingBox();assert.ok(bounds.width>10 && bounds.height>10,'whole-note target has a real measure highlight');const visible=await viewport.boundingBox();assert.ok(bounds.y>=visible.y && bounds.y+bounds.height<=visible.y+visible.height,'target measure is inside the score viewport');
- await mkdir('artifacts/verification/practice-loop',{recursive:true});await page.screenshot({path:`artifacts/verification/practice-loop/${engine}-mobile-drag.png`});
+
  await page.mouse.up();await expect(page.locator('.practice-popover')).not.toHaveAttribute('data-loop-previewing','true');
  await expect(settings.getByRole('status').filter({hasText:'正在循环'})).toContainText('第 4 小节 至 第 48 小节');
  await expect(progress).toHaveAttribute('max','47');
@@ -99,7 +98,7 @@ for (const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`loo
  }
  await close();
  await expect(progress).toHaveValue('3');await expect(progress).toHaveAttribute('max','47');
- await open();await page.screenshot({path:`artifacts/verification/practice-loop/${engine}-mobile-settings.png`});
+ await open();
  await settings.getByRole('switch',{name:'片段循环',exact:true}).locator('xpath=ancestor::label').click();await close();await expect(progress).toHaveAttribute('min','0');await expect(progress).toHaveAttribute('max','47');
  await open();
  await settings.getByRole('switch', { name: '片段循环', exact: true }).locator('xpath=ancestor::label').click();

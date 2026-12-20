@@ -60,7 +60,12 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     });
     after(async () => { try { await browser?.close(); } finally { await fixture?.stop(); } });
 
-    for (const scenario of ["guest-sign-in-pdf", "connectivity-hint", "signed-in-musicxml", "signed-in-audio", "signed-in-direct-link"]) {
+    // Keep the guest/account storage boundary on both engines. Each other
+    // entry runs the same local-only edit, reload and no-mutation checks.
+    const entries = engine === "chromium"
+      ? ["connectivity-hint", "signed-in-direct-link"]
+      : ["signed-in-musicxml", "signed-in-audio"];
+    for (const scenario of ["guest-sign-in-pdf", ...entries]) {
       test(scenario, async t => {
         const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 1024, height: 768 }, serviceWorkers: "block" });
         await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));

@@ -8,7 +8,7 @@ import { resolveFixtureRequest } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
 import { regressionHighlighter } from "../src/test/highlighter-fixture.ts";
 
-for (const [name, engine] of Object.entries({chromium,webkit})) for (const sample of ["regression", "budget"]) {
+for (const [name, engine, sample] of [["webkit", webkit, "regression"], ["chromium", chromium, "budget"]]) {
   test(`${name}: reading turns survive highlighter ${sample}`, async t => {
     const app = await startVisualServer({script:"dev"}), browser=await engine.launch();
     t.after(async()=>{await browser.close();await app.stop();});

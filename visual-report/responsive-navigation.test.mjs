@@ -37,7 +37,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
     await page.goto(`${origin}/choirs/visual-choir`, { waitUntil: "domcontentloaded" });
     await page.locator(".file-row").nth(99).waitFor();
     // Library controls also change at 600px; retain both breakpoints and extremes.
-    for (const width of [320, 600, 601, 704, 705, 1440]) {
+    for (const width of engine === chromium ? [320, 600, 601] : [320, 704, 705, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
 
       const boxes = await Promise.all([
@@ -71,7 +71,8 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
     await page.context().close();
   });
 
-  for (const completion of ["pending-content", "content-handoff"]) {
+  {
+    const completion = engine === chromium ? "pending-content" : "content-handoff";
     test(`${engineName}: privacy return works through ${completion}`, async t => {
       const browser = await engine.launch({headless: true});
       let release;

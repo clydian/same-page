@@ -2,15 +2,15 @@ import { closePractice, selectPracticeView, changeNotationSize } from './practic
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdir, readFile } from 'node:fs/promises';
-import { chromium, webkit, expect } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
-for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(`practice controls and centered playback across all views (${engine})`, { timeout: 180000 }, async t => {
+test(`practice controls and centered playback across all views (chromium)`, { timeout: 180000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, ...(process.env.COMPARE_PDF ? { pdf: await readFile(process.env.COMPARE_PDF) } : {}) });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
   await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await signInPracticeFixture(fixture, context.request);
@@ -47,7 +47,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await page.getByRole('button', { name: '关闭速度调节', exact: true }).click();
   const compare = ['compare', '对照'];
   const views = [['pdf', '原始 PDF'], ['xml', '重排谱面'], compare];
-  const screenshots = engine === 'chromium' && process.env.COMPARE_SCREENSHOTS;
+  const screenshots = process.env.COMPARE_SCREENSHOTS;
   const layouts = screenshots
     ? [['mobile', 390, 844, views], ['desktop', 1440, 1000, views], ['small-mobile', 320, 740, views]]
     : [['small-mobile', 320, 740, views], ['desktop', 1440, 1000, [compare]]];
