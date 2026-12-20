@@ -1,3 +1,5 @@
+import { Quality } from "./quality";
+import { useMessages } from "../../i18n";
 import { Releases } from "./releases";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useCallback, useEffect, useState } from "react";
@@ -46,6 +48,8 @@ function AdminWorkspace() {
   const location = useLocation();
   const releases = location.pathname.startsWith("/admin/releases");
   const reports = location.pathname.startsWith("/admin/reports");
+  const t = useMessages("system");
+  const quality = location.pathname === "/admin" && new URLSearchParams(location.search).get("view") === "quality";
   const usage = location.pathname === "/admin" && new URLSearchParams(location.search).get("view") === "usage";
   const [cap, setCap] = useState<Capabilities | null>(null),
     [error, setError] = useState(""),
@@ -100,23 +104,24 @@ function AdminWorkspace() {
           <>
             <nav className="admin-nav">
               {!!cap.manageReleases && <Link className="admin-nav-item" aria-current={releases || (!cap.viewScores && !cap.manageReports) ? "page" : undefined} to="/admin/releases">发布通道</Link>}
-              {!!cap.viewScores && <Link className="admin-nav-item" aria-current={!releases && !audit && !reports && !usage ? "page" : undefined} to="/admin" onClick={() => setAudit(false)}>
+              {!!cap.viewScores && <Link className="admin-nav-item" aria-current={!releases && !audit && !reports && !quality && !usage ? "page" : undefined} to="/admin" onClick={() => setAudit(false)}>
                 乐谱工作台
               </Link>}
               {!!cap.viewScores && <Link className="admin-nav-item" aria-current={usage ? "page" : undefined} to="/admin?view=usage" onClick={() => setAudit(false)}>云盘使用情况</Link>}
+              {!!cap.manageReports && <Link className="admin-nav-item" aria-current={quality ? "page" : undefined} to="/admin?view=quality" onClick={() => setAudit(false)}>{t("quality.title")}</Link>}
               {!!cap.manageReports && <Link className="admin-nav-item" aria-current={!releases && (reports || !cap.viewScores) ? "page" : undefined} to="/admin/reports" onClick={() => setAudit(false)}>问题反馈</Link>}
               {!!cap.viewScores && <Button
                 className="admin-nav-item"
-                aria-current={audit && !releases && !reports && !usage ? "page" : undefined}
+                aria-current={audit && !releases && !reports && !quality && !usage ? "page" : undefined}
                 onPress={() =>
-                  navigation.afterEditing(() => { setAudit(a => reports || usage ? true : !a); if (reports || usage) void navigate("/admin"); })
+                  navigation.afterEditing(() => { setAudit(a => reports || quality || usage ? true : !a); if (reports || quality || usage) void navigate("/admin"); })
                 }
               >
                 操作记录
               </Button>}
               {!!cap.viewScores && !usage && <span>草稿仅在后台可见</span>}
             </nav>
-            {releases || (!cap.viewScores && !cap.manageReports && !!cap.manageReleases) ? <Releases onError={report} /> : reports || !cap.viewScores ? <DiagnosticInbox cap={cap} onError={report} /> : usage ? <DriveUsageDirectory onError={report} /> : audit ? (
+            {releases || (!cap.viewScores && !cap.manageReports && !!cap.manageReleases) ? <Releases onError={report} /> : reports || !cap.viewScores ? <DiagnosticInbox cap={cap} onError={report} /> : quality ? <Quality onError={report} /> : usage ? <DriveUsageDirectory onError={report} /> : audit ? (
               <Audit onError={report} />
             ) : scoreId ? (
               <ScoreReview

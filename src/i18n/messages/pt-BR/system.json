@@ -157,6 +157,24 @@
     "unconfirmed": "Ainda não foi confirmado recebimento de feedback. O conteúdo atual permanece e pode ser repetido ou copiado; tentar novamente não criará feedback duplicado.",
     "offlineUnconfirmed": "Atualmente offline, nenhum feedback foi confirmado. Conecte-se à Internet e tente novamente ou copie o conteúdo atual; tentar novamente não criará feedback novamente."
   },
+  "quality": {
+    "share": "Compartilhar amostras de qualidade automaticamente neste navegador",
+    "notice": "Para diagnosticar a inicialização, abertura e gravação offline, selecionamos 5% dos lotes aleatoriamente e algumas falhas extras. Enviamos apenas versão, modo da janela, estado da rede, números temporários, sequência, tempos e resultados. Sem contas, nomes de arquivo, conteúdo ou comentários. Rastros por 7 dias e totais por 90. Desativar limpa a fila sem afetar o envio manual de comentários.",
+    "unavailable": "Preferência indisponível. Envio pausado.",
+    "title": "Qualidade de uso",
+    "random": "Amostra aleatória",
+    "traces": "Rastros recentes",
+    "focus": "Falhas extras",
+    "hint": "Apenas para diagnóstico. Contagem por operação sem falhas extras. Até 200 linhas recentes. Dados do cliente não representativos.",
+    "day": "Data",
+    "build": "Versão",
+    "mode": "Modo",
+    "operation": "Operação",
+    "result": "Resultado",
+    "count": "Contagem",
+    "mean": "Tempo médio",
+    "empty": "Sem amostras"
+  },
   "diagnosticsPage": {
     "title": "Feedback do problema",
     "kicker": "Estamos aqui para ouvir",

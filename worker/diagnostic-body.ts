@@ -2,11 +2,11 @@ import { diagnosticReportMaxBytes } from "../src/shared/diagnostic-report";
 
 type DiagnosticBody = { error: 400 | 413 } | { value: unknown };
 
-export async function readDiagnosticBody(request: Request, kind: "report" | "status"): Promise<DiagnosticBody> {
+export async function readDiagnosticBody(request: Request, kind: "report" | "status" | "quality"): Promise<DiagnosticBody> {
   const reader = request.body?.getReader();
   if (!reader) return { error: 400 };
   // Count actual bytes before decoding, even without a reliable Content-Length.
-  const bytes = new Uint8Array(kind === "report" ? diagnosticReportMaxBytes : 128);
+  const bytes = new Uint8Array(kind === "report" ? diagnosticReportMaxBytes : kind === "quality" ? 2048 : 128);
   let length = 0;
   try {
     while (true) {
@@ -27,7 +27,7 @@ export async function readDiagnosticBody(request: Request, kind: "report" | "sta
     reader.releaseLock();
   }
   try {
-    const decoder = new TextDecoder("utf-8", { fatal: kind === "report", ignoreBOM: false });
+    const decoder = new TextDecoder("utf-8", { fatal: kind !== "status", ignoreBOM: false });
     return { value: JSON.parse(decoder.decode(bytes.subarray(0, length))) };
   } catch {
     return { error: 400 };

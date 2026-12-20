@@ -1,4 +1,5 @@
 export interface Env {
+  QUALITY_ENABLED?: string;
   ASSETS: Fetcher;
   FRONTEND_RELEASES?: R2Bucket;
   RELEASE_CHANNELS_ENABLED?: string;

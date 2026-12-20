@@ -1,3 +1,4 @@
+import { finishLaunch } from "../diagnostics/quality";
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
 import { JoinDrivePanel } from "../drives/join-drive-dialog";
@@ -47,6 +48,7 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
   const t = useMessages("entry");
   const legacyAppLaunch = useInstall()?.legacyAppLaunch === true;
   const startupIntent = (startup || (legacyLaunch && legacyAppLaunch)) && !location.search && !location.hash;
+  useEffect(() => { if (!startupIntent) finishLaunch("site"); }, [startupIntent]);
   const inviteEntry = new URLSearchParams(location.search).get("join") === "1" || Boolean(invitation.link && location.hash);
   const session = identity.session;
   const userId = session.data?.user.id;

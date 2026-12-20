@@ -77,3 +77,7 @@
   .support-intro h2 { font-size: 1.625rem; }
   .diagnostic-report-form .diagnostic-send { width: 100%; }
 }
+.quality-preference { margin: 1rem 0; padding: 1rem; background: var(--brand-soft); border-radius: .75rem; }
+.quality-preference label { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 600; }
+.quality-preference input { width: 1.15rem; height: 1.15rem; accent-color: var(--brand); }
+.quality-preference p { margin: .25rem 0; color: var(--muted); font-size: .875rem; line-height: 1.7; }

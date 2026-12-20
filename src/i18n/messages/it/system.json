@@ -157,6 +157,24 @@
     "unconfirmed": "Ricezione del feedback non ancora confermata. Il contenuto corrente rimane e può essere riprovato o copiato; riprovare non creerà feedback duplicati.",
     "offlineUnconfirmed": "Attualmente offline, nessun feedback è stato confermato. Connettiti a Internet e riprova oppure puoi copiare il contenuto corrente; riprovare non creerà nuovamente feedback."
   },
+  "quality": {
+    "share": "Condividi automaticamente campioni di qualità in questo browser",
+    "notice": "Per diagnosticare avvio, apertura e salvataggio offline si seleziona il 5% dei gruppi a caso e alcuni errori extra. Sono inviati solo versione, modalità finestra, stato di rete, numeri temporanei, sequenza, tempi ed esiti. Nessun account, nome file, contenuto o commento. Tracce per 7 giorni e totali per 90. Disattiva per svuotare la coda senza influire sui commenti manuali.",
+    "unavailable": "Preferenza non disponibile. Invio sospeso.",
+    "title": "Qualità d’uso",
+    "random": "Campione casuale",
+    "traces": "Tracce recenti",
+    "focus": "Errori extra",
+    "hint": "Solo per diagnosi. Conteggio per operazione senza errori extra. Massimo 200 righe recenti. Dati client non rappresentativi.",
+    "day": "Data",
+    "build": "Versione",
+    "mode": "Modalità",
+    "operation": "Operazione",
+    "result": "Esito",
+    "count": "Numero",
+    "mean": "Tempo medio",
+    "empty": "Nessun campione"
+  },
   "diagnosticsPage": {
     "title": "Feedback sul problema",
     "kicker": "Siamo qui per ascoltare",

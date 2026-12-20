@@ -157,6 +157,24 @@
     "unconfirmed": "Réception des commentaires pas encore confirmée. Le contenu actuel est conservé et peut être réessayé ou copié ; réessayer ne créera pas de commentaires en double.",
     "offlineUnconfirmed": "Actuellement hors ligne, aucun retour n'a été confirmé. Veuillez vous connecter à Internet et réessayer, ou vous pouvez copier le contenu actuel ; réessayer ne créera plus de commentaires."
   },
+  "quality": {
+    "share": "Partager automatiquement des échantillons de qualité dans ce navigateur",
+    "notice": "Pour diagnostiquer le démarrage, l’ouverture et la sauvegarde hors ligne, nous tirons au sort 5 % des lots et ajoutons certains échecs. Seuls la version, le mode de fenêtre, le réseau, les numéros temporaires, la séquence, les durées et les résultats sont envoyés. Aucun compte, nom de fichier, contenu ou commentaire. Traces sur 7 jours, totaux sur 90 jours. Désactiver vide la file sans empêcher les retours manuels.",
+    "unavailable": "Préférence indisponible. Partage suspendu.",
+    "title": "Qualité d’utilisation",
+    "random": "Échantillon aléatoire",
+    "traces": "Traces récentes",
+    "focus": "Incidents supplémentaires",
+    "hint": "Diagnostic uniquement. Comptage par opération hors incidents supplémentaires. Au plus 200 lignes récentes. Données client non représentatives.",
+    "day": "Date",
+    "build": "Version",
+    "mode": "Mode",
+    "operation": "Opération",
+    "result": "Résultat",
+    "count": "Nombre",
+    "mean": "Durée moyenne",
+    "empty": "Aucun échantillon"
+  },
   "diagnosticsPage": {
     "title": "Commentaires sur les problèmes",
     "kicker": "Nous sommes là pour écouter",

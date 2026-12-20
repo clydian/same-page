@@ -157,6 +157,24 @@
     "unconfirmed": "Noch nicht bestätigter Eingang des Feedbacks. Der aktuelle Inhalt bleibt erhalten und kann erneut versucht oder kopiert werden; Bei einem erneuten Versuch wird kein doppeltes Feedback erstellt.",
     "offlineUnconfirmed": "Derzeit offline, es wurde kein Feedback bestätigt. Bitte stellen Sie eine Verbindung zum Internet her und versuchen Sie es erneut. Alternativ können Sie den aktuellen Inhalt kopieren. Bei einem erneuten Versuch wird kein erneutes Feedback erstellt."
   },
+  "quality": {
+    "share": "Qualitätsdaten in diesem Browser automatisch teilen",
+    "notice": "Zur Fehlersuche bei Start, Öffnen und Offline-Speichern werden 5 % der Vorgangsgruppen zufällig sowie ausgewählte Fehler erfasst. Nur Version, Fenster- und Netzwerkstatus, temporäre Nummern, Ablauf, Dauer und Ergebnis. Keine Konten, Dateinamen, Inhalte oder Rückmeldungen. Abläufe bleiben 7 Tage, Summen 90 Tage. Ausschalten leert die Warteschlange. Manuelles Feedback bleibt möglich.",
+    "unavailable": "Einstellung nicht verfügbar. Teilen pausiert.",
+    "title": "Nutzungsqualität",
+    "random": "Zufallsstichprobe",
+    "traces": "Letzte Abläufe",
+    "focus": "Zusätzliche Fehler",
+    "hint": "Nur zur Diagnose. Vorgänge ohne zusätzliche Fehler, maximal 200 aktuelle Zeilen. Gerätemeldungen sind nicht repräsentativ.",
+    "day": "Datum",
+    "build": "Version",
+    "mode": "Modus",
+    "operation": "Vorgang",
+    "result": "Ergebnis",
+    "count": "Anzahl",
+    "mean": "Mittlere Dauer",
+    "empty": "Keine Daten"
+  },
   "diagnosticsPage": {
     "title": "Problem-Feedback",
     "kicker": "Wir sind hier, um zuzuhören",
