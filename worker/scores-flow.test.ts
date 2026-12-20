@@ -831,6 +831,24 @@ trailer << /Root 1 0 R >>
       permissions: { capabilities: noCapabilities(), access: "guest" },
     });
 
+    const readScores = (cookie: string) => callWorker(
+      `/api/choirs/${choirId}/scores`, { headers: { cookie } }, observedEnvironment,
+    );
+    for (const [cookie, capabilities] of [
+      [guestCookie, noCapabilities()],
+      [`${nonmember.cookie}; ${guestCookie}`, noCapabilities()],
+      [`${adminCookie}; ${guestCookie}`, effectiveCapabilities(true, emptyPermissions(), emptyPermissions())],
+    ] as const) {
+      preparedSql.length = 0;
+      const list = await readScores(cookie);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toMatchObject({ permissions: { capabilities } });
+      // Exclude the route-wide purge check and the list's storage projection.
+      const accessReads = preparedSql.filter(sql =>
+        /FROM (choirs|memberships)\b/i.test(sql) && !/storage_used_bytes|purged_at IS NOT NULL/i.test(sql));
+      expect(accessReads).toHaveLength(1);
+    }
+
     const rotation = await callWorker(`/api/choirs/${choirId}/join-code/rotate`, {
       method: "POST",
       headers: { cookie: adminCookie },
@@ -843,6 +861,7 @@ trailer << /Root 1 0 R >>
       })).status,
     ).toBe(403);
 
+    expect((await readScores(guestCookie)).status).toBe(403);
     const currentGuestCookie = await createGuestCookie(rotated.joinCode);
     const successor = await env.DB.prepare("SELECT id FROM user WHERE email = 'score-nonmember@example.test'").first<{ id: string }>();
     // Keep an administrator while testing revocation of the original member.
@@ -861,6 +880,7 @@ trailer << /Root 1 0 R >>
       { headers: { cookie: `${adminCookie}; ${currentGuestCookie}` } },
     );
     expect(removedMemberGuestFallback.status).toBe(403);
+    expect((await readScores(`${adminCookie}; ${currentGuestCookie}`)).status).toBe(403);
   });
 
   it("moves files to trash, resolves restore conflicts, and automatically purges expired data", async () => {
