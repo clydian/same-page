@@ -1,4 +1,5 @@
 import { FeedbackToastProvider } from "./components/feedback-toast";
+import { cancelScoreOpenings } from "./score-library/score-openings";
 import { DriveVisitReporter } from "./drives/drive-visit-reporter";
 import { AppearanceProvider } from "./appearance/appearance";
 import { usePianoDisplay } from "./piano/use-piano-display";
@@ -65,6 +66,10 @@ function DriveInfoRoute({ index = false }: { index?: boolean }) {
 }
 
 export function AppRoutes() {
+  const choirId = useMatch("/choirs/:choirId/*")?.params.choirId;
+  useLayoutEffect(() => {
+    if (choirId) return () => cancelScoreOpenings(choirId);
+  }, [choirId]);
   const pianoLink = usePianoDisplay();
   const t = useMessages("language");
   const location = useLocation();
