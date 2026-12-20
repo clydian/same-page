@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import type { Env } from "../env";
 import { releaseContract, releaseManifestSchema, type ReleaseManifest, type ReleaseChannel } from "../../src/shared/release-channels";
 type ChannelRow = { stable: string; beta: string; revision: number };
@@ -55,9 +56,42 @@ export function preference(request: Request): { channel: ReleaseChannel; intent:
   return match ? { channel: match[1] as ReleaseChannel, intent: match[2] } : { channel: "stable", intent: "default" };
 }
 export async function manifest(env: Env, id: string, staged = false): Promise<ReleaseManifest | null> {
-  const row = await releaseDB(env).prepare("SELECT manifest_digest AS digest FROM frontend_releases WHERE build_id=? AND (ready=1 OR ?=1) AND contract=?").bind(id, staged ? 1 : 0, releaseContract).first<{ digest: string }>();
-  return readSealedManifest(env, id, row?.digest ?? null);
+  const row = await releaseDB(env).prepare(`SELECT manifest_digest AS digest,
+    CASE WHEN ready=1 AND ?1=1 THEN
+      (SELECT revision FROM release_channels WHERE id=1 AND build_id IN (stable,beta))
+    END AS revision
+    FROM frontend_releases WHERE build_id=?2 AND (ready=1 OR ?1=1) AND contract=?3`)
+    .bind(staged ? 1 : 0, id, releaseContract).first<{ digest: string; revision: number | null }>();
+  const bucket = env.FRONTEND_RELEASES;
+  if (!bucket || !row?.digest) return null;
+  if (row.revision == null) return readSealedManifest(env, id, row.digest);
+
+  // Only current, ready fixed assets share work. Cleanup can remove old seals
+  // without removing the D1 row, so never retain a completed verification.
+  let pending = fixedReads.get(bucket);
+  if (!pending) fixedReads.set(bucket, pending = new Map());
+  const key = id + ":" + row.digest + ":" + row.revision;
+  const now = Date.now();
+  for (const [identity, read] of pending) {
+    if (read.until <= now) pending.delete(identity);
+  }
+  const active = pending.get(key);
+  if (active) return active.result;
+  if (pending.size >= 8) return readSealedManifest(env, id, row.digest);
+
+  const result = readSealedManifest(env, id, row.digest).finally(() => {
+    if (pending.get(key)?.result === result) pending.delete(key);
+  });
+  pending.set(key, { result, until: now + 5000 });
+  // Keep the initiating request's I/O alive if its client disconnects.
+  waitUntil(result.catch(() => null));
+  return result;
 }
+
+const fixedReads = new WeakMap<R2Bucket, Map<string, {
+  result: Promise<ReleaseManifest | null>;
+  until: number;
+}>>();
 
 async function readVerifiedBytes(
   bucket: R2Bucket | undefined,
