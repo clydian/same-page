@@ -12,6 +12,7 @@ import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { detectInstallGuide, InstallContext } from "./install-context";
+import { rememberAppSeen } from "./install-suggestion";
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
@@ -34,7 +35,8 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const deviceGuide = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
-  const [installed, setInstalled] = useState(inAppMode);
+  const [installed, setInstalled] = useState(false);
+  const [browser, setBrowser] = useState(false);
   const [runningInApp, setRunningInApp] = useState(inAppMode);
   // Sample at launch. Android TWA releases that still open / can use fullscreen mode.
   const [legacyAppLaunch] = useState(() => inAppMode(/Android/.test(navigator.userAgent) ? appModes : standaloneModes));
@@ -47,15 +49,42 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
   useEffect(() => {
-    const ready = (event: Event) => { event.preventDefault(); if (!deviceGuide.endsWith("external")) { promptRef.current = event as InstallPromptEvent; setPrompt(promptRef.current); } };
-    const complete = () => { promptRef.current = null; setInstalled(true); setRequested(true); setPrompt(null); };
-    // A temporary Fullscreen API session is not an installation.
-    const modeChanged = () => { if (!document.fullscreenElement && inAppMode()) { complete(); setRunningInApp(true); setOpen(false); } };
-    const queries = appModes.map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
+    const ready = (event: Event) => {
+      event.preventDefault();
+      if (deviceGuide.endsWith("external") || inAppMode()) return;
+      rememberAppSeen(false);
+      promptRef.current = event as InstallPromptEvent;
+      setPrompt(promptRef.current);
+    };
+    const complete = () => {
+      rememberAppSeen(true);
+      promptRef.current = null;
+      setInstalled(true);
+      setRequested(true);
+      setPrompt(null);
+    };
+    const queries = [...appModes, "browser"].map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
+    const modeChanged = () => {
+      // Fullscreen API use while reading does not change the launch mode.
+      if (document.fullscreenElement) return;
+      const app = inAppMode();
+      setRunningInApp(app);
+      setBrowser(!app && document.visibilityState === "visible" && window.matchMedia?.("(display-mode: browser)").matches);
+      if (app) {
+        rememberAppSeen(true);
+        setOpen(false);
+      }
+    };
+    window.addEventListener("pageshow", modeChanged);
+    document.addEventListener("visibilitychange", modeChanged);
     window.addEventListener("beforeinstallprompt", ready);
     window.addEventListener("appinstalled", complete);
     queries.forEach(query => query?.addEventListener("change", modeChanged));
+    // Re-read after subscribing in case the launch mode settled during mount.
+    modeChanged();
     return () => {
+      window.removeEventListener("pageshow", modeChanged);
+      document.removeEventListener("visibilitychange", modeChanged);
       window.removeEventListener("beforeinstallprompt", ready);
       window.removeEventListener("appinstalled", complete);
       queries.forEach(query => query?.removeEventListener("change", modeChanged));
@@ -82,11 +111,12 @@ export function InstallProvider({ children }: { children: ReactNode }) {
       return;
     }
     feedback.dismiss(); setOpen(true);
-    if (!installed && !deviceGuide.endsWith("external") && deviceGuide !== "android") void install();
   };
   const external = guide.endsWith("external");
   const android = deviceGuide.startsWith("android") || guide.startsWith("android");
-  return <InstallContext value={{ hidden: installed, runningInApp, legacyAppLaunch, requested, nativeAvailable: Boolean(prompt) && !external, suggest: !installed && !requested, open: show }}>
+  const hidden = runningInApp || installed;
+  const hasGuide = guide !== "desktop" || Boolean(prompt) || /Chrome\/|Edg\/|Macintosh.*Version\/.*Safari\//.test(navigator.userAgent);
+  return <InstallContext value={{ hidden, runningInApp, legacyAppLaunch, requested, nativeAvailable: Boolean(prompt) && !external, suggest: browser && hasGuide && !hidden && !requested, open: show }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">

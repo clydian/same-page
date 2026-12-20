@@ -1,46 +1,42 @@
-import { useMessages } from "../../i18n";
 import { Button } from "react-aria-components";
 import { Link } from "react-router-dom";
+import { useMessages } from "../../i18n";
 import { loginHref } from "../auth/login-return";
 import { DriveSuggestion } from "../components/drive-suggestion";
-import { InstallButton } from "../install/install-entry";
 import { useInstall } from "../install/install-context";
+import { canSuggestInstall, dismissInstallSuggestion } from "../install/install-suggestion";
 import "./drive-preparation.css";
 
-export function DrivePreparation({ choirId, accountReady }: { choirId: string; accountReady: boolean }) {
+export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
   const t = useMessages("library");
   const entry = useMessages("entry");
+  const system = useMessages("system");
   const install = useInstall();
-  if (!install || (install.hidden && accountReady)) return null;
-  const installed = install.hidden;
-  const pendingInstall = install.requested && !installed;
-  const installTitle = pendingInstall ? t("drivePreparationAddRequestSubmitted") : t("drivePreparationAddDesktop");
-  const installHint = pendingInstall ? t("drivePreparationReturnDesktopClickScore") : t("drivePreparationLikeOtherAppsOpened");
+  const offerInstall = install?.suggest && canSuggestInstall();
+  if (!offerInstall && !joinChoirId) return null;
+
+  const installTitle = system("installEntry.addApp");
+  const installHint = system("installEntry.rehearse");
   const joinTitle = t("drivePreparationJoinDrive");
   const joinHint = t("drivePreparationJoinHint", { myDrives: entry("home.myDrives") });
-  return <DriveSuggestion id="preparation" label={t("drivePreparationRehearsalPreparation")} title={installed ? joinTitle : t("drivePreparationGetReadyNextRehearsal")}
-    closeLabel={t("drivePreparationNotUsedTimeBeing")}
-    action={installed
-      ? <Link className="primary-button" to={loginHref(`/choirs/${choirId}`)}>{entry("authIdentify")}</Link>
-      : pendingInstall
-        ? <Button className="secondary-button" onPress={install.open}>{t("drivePreparationViewAddingHelp")}</Button>
-        : <InstallButton className="primary-button" />}>
-    {installed ? <p>{joinHint}</p> : accountReady ? <>
-      {pendingInstall && <strong>{installTitle}</strong>}
-      <p>{installHint}</p>
-    </> : <ol className="preparation-steps">
-      <li>
-        <span className="preparation-step-marker" aria-hidden="true">1</span>
-        <div><strong>{installTitle}</strong>
-          <p>{installHint}</p>
-        </div>
+  const preparation = t("drivePreparationRehearsalPreparation");
+  const both = offerInstall && joinChoirId;
+  return <DriveSuggestion id="preparation"
+    label={joinChoirId ? preparation : system("installEntry.suggestion")}
+    title={both ? preparation : joinChoirId ? joinTitle : installTitle}
+    closeLabel={joinChoirId ? t("drivePreparationNotUsedTimeBeing") : system("installEntry.dismiss")}
+    onDismiss={offerInstall ? dismissInstallSuggestion : undefined}
+    action={<>
+      {offerInstall && <Button className="secondary-button" onPress={install.open}>{system("installEntry.how")}</Button>}
+      {joinChoirId && <Link className="primary-button" to={loginHref(`/choirs/${joinChoirId}`)}>{entry("authIdentify")}</Link>}
+    </>}>
+    {both ? <ol className="preparation-steps">
+      <li><span className="preparation-step-marker" aria-hidden="true">1</span>
+        <div><strong>{installTitle}</strong><p>{installHint}</p></div>
       </li>
-      <li>
-        <span className="preparation-step-marker" aria-hidden="true">2</span>
-        <div><strong>{joinTitle}</strong>
-          <p>{joinHint}</p>
-        </div>
+      <li><span className="preparation-step-marker" aria-hidden="true">2</span>
+        <div><strong>{joinTitle}</strong><p>{joinHint}</p></div>
       </li>
-    </ol>}
+    </ol> : <p>{joinChoirId ? joinHint : installHint}</p>}
   </DriveSuggestion>;
 }

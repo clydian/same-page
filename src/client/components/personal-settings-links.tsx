@@ -1,7 +1,7 @@
-import { BookOpen, ChevronRight, FileText, Globe, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, FileText, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
-import { Link, useLocation, type LinkProps } from "react-router-dom";
+import { Link, type LinkProps } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { buildVersion } from "../../shared/build";
 import { adminSession } from "../admin/api";
@@ -19,8 +19,6 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
   identity: Identity; drive?: Drive; choirId?: string; experience: boolean;
 }) {
   const t = useMessages("common");
-  const entry = useMessages("entry");
-  const { search } = useLocation();
   const logout = useLogout();
   const online = useNetworkStatus();
   const sessionKey = identity.authenticatedUserId && identity.authenticatedSessionId
@@ -46,7 +44,6 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
         <SettingLink to="/help" icon={BookOpen}>{t("help")}</SettingLink>
         <SettingLink to="/diagnostics" icon={MessageSquare}>{t("feedback")}</SettingLink>
         <SettingLink to="/about" icon={Info} version={buildVersion}>{t("about")}</SettingLink>
-        <SettingLink to={{ pathname: "product", search }} icon={Globe}>{entry("about.product")}</SettingLink>
         <SettingLink to="/privacy" icon={ShieldCheck}>{t("privacy")}</SettingLink>
         <SettingLink to="/terms" icon={FileText}>{t("terms")}</SettingLink>
         {online && sessionKey && <AdminSettingsLink key={sessionKey} />}
