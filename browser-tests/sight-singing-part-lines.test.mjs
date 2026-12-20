@@ -28,7 +28,8 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
           for (let offset = 0; offset < length; offset += chunkFrames) {
             const samples = Float32Array.from({ length: Math.min(chunkFrames, length - offset) }, (_, index) => {
               const time = (offset + index + recordFrom) / audio.sampleRate;
-              const midi = line === 'long' ? 64 : time < .5 ? 67.25 : time < 1 ? null : time < 1.5 ? 59 : 69;
+              const midi = line === 'long' ? 64 : time >= 1.5 ? 69 : time >= 1 ? 59
+                : line === 'extra' ? (time < .5 ? 67 : 60) : time < .5 ? 67.25 : null;
               if (time < 0 || time >= 2 || midi === null) return 0;
               phase += 2 * Math.PI * 440 * 2 ** ((midi - 69) / 12) / audio.sampleRate;
               return .18 * (Math.sin(phase) + .4 * Math.sin(2 * phase + .4));
@@ -176,6 +177,11 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   assert.deepEqual((await historical.json()).results.map(({ id, voiceId, voiceName, score }) => ({ id, voiceId, voiceName, score })),
     [{ id: old.id, voiceId: old.voiceId, voiceName: old.voiceName, score: old.score }]);
 
+  await sing('extra');
+  await expect(grade).toHaveText('100.00 分');
+  await expect(resultSheet).toContainText('唱准 3 / 3 个音');
+  await button('知道了').click();
+  await button('再试一次').click();
   await sing('long');
   await expect(grade).toHaveText('100.00 分');
   await expect(longHeads.and(run.locator('[data-midi="64"]'))).toHaveAttribute('aria-description', /0/);
