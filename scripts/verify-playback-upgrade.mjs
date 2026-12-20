@@ -130,9 +130,20 @@ try {
   const check = page.getByRole('button', { name: /^(重试)?检查更新$/ });
   await expect(check).toBeEnabled();
   console.log('A MXL is offline-ready');
-  selected=ids[1]; failPlayer=true;
-  await page.evaluate(async()=>{
+  // A reconnect can independently fetch sw.js while Playwright is locating
+  // Check. Publish B only for the real button's update, so the resolved DOM
+  // node cannot turn into Cancel before the click lands.
+  await page.exposeFunction('publishIncompleteB', () => { selected=ids[1]; failPlayer=true; });
+  await check.evaluate(async button => {
     const registration=await navigator.serviceWorker.getRegistration(); window.installStates=[];
+    button.addEventListener('click', () => {
+      const update = registration.update.bind(registration);
+      registration.update = async () => {
+        delete registration.update;
+        await window.publishIncompleteB();
+        return update();
+      };
+    }, { capture: true, once: true });
     registration.addEventListener('updatefound', () => {
       window.installStates.push('updatefound');
       const worker = registration.installing;
