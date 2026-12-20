@@ -92,6 +92,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   const materials = page.getByRole('navigation', { name: '云盘栏目' }).getByRole('link', { name: '资料', exact: true });
   const scoreReference = page.getByRole('list', { name: '资料' }).getByRole('link', { name: /^本地链路测试/ });
   const fab = page.locator('.connection-fab');
+  const settings = page.getByRole('button', { name: '连接线路', exact: true });
+  const closePanel = page.getByRole('button', { name: '关闭连接面板' });
+  const unreachable = page.locator('.connection-health').filter({ hasText: '暂时连不上' });
   const banner = page.locator('main > .identity-notice').filter({ hasText: /正在连接|暂时无法连接/ });
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async credentials => (await fetch('/api/_entry/direct/auth/sign-in/email', {
@@ -118,9 +121,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   // The browser stays online. Open the real settings panel to probe both failed routes.
   await waitForReadyRoutes(page);
   network.directBroken = network.backupBroken = true;
-  await page.getByRole('button', { name: /^连接线路/ }).click();
-  await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await settings.click();
+  await expect(unreachable).toHaveCount(2);
+  await closePanel.click();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
   for (const name of ['首页', '文件', '工具', '我的']) {
     await tab(name).click();
@@ -157,11 +160,18 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await expect(fab).toHaveCount(0);
   await page.goBack();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
-  network.directBroken = network.backupBroken = false;
+  // A successful response can remove the warning as soon as either route recovers.
   await fab.click();
+  await expect(unreachable).toHaveCount(2);
+  await closePanel.click();
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+  await tab('我的').click();
+  network.directBroken = network.backupBroken = false;
+  await settings.click();
   await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
+  await waitForReadyRoutes(page);
   await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await closePanel.click();
   await expect(fab).toHaveCount(0);
 });
 
