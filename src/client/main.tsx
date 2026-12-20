@@ -1,3 +1,5 @@
+import { initQuality } from "./diagnostics/quality";
+import { appLaunchPath } from "./pwa-navigation";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -28,6 +30,7 @@ Object.defineProperty(window, "__SAME_PAGE_DIAGNOSTICS__", {
   writable: false,
 });
 
+initQuality([appLaunchPath, "/"].includes(location.pathname) && !location.search && !location.hash);
 const preferredLocale = getInitialLocale();
 void loadLocale(preferredLocale).then((loaded) => {
   const initialLocale = loaded ? preferredLocale : sourceLocale;

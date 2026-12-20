@@ -1,3 +1,4 @@
+import { observe } from "../diagnostics/quality";
 import { prepareAttachmentDirectory } from "../score-library/attachments/attachment-directory";
 import { untilAborted } from "../platform/abortable";
 import { readLogoutFence } from "../auth/logout-fence";
@@ -169,7 +170,7 @@ export class OfflinePreparation {
       if (this.identityGeneration !== (identityGenerations.get(this.identityOwner) ?? 0)) throw new Error("offline_identity_changed");
       this.key = JSON.stringify([context.workspace.scopeKey, context.workspace.sessionEpoch, this.identityGeneration, context.fence, this.score.currentVersion.id]);
     }
-    catch { pendingRequests.delete(this); cancelUnownedPreparations(); const state: OfflinePreparationState = { phase: "failed", reason: "identity" }; this.publish(state); return state; }
+    catch { observe("save", this.score.id)("identity"); pendingRequests.delete(this); cancelUnownedPreparations(); const state: OfflinePreparationState = { phase: "failed", reason: "identity" }; this.publish(state); return state; }
     if (this.disposed && !survivesNavigation) { pendingRequests.delete(this); cancelUnownedPreparations(); return { phase: "cancelled" }; }
     let task = preparations.get(this.key);
     if (!task || task.controller.signal.aborted) {
@@ -186,6 +187,7 @@ export class OfflinePreparation {
         if (logout && this.identityOwner === `user:${logout.userId}`) return false;
         return await captureOfflineFileFence(context.workspace) === context.fence;
       }).subscribe({ next: valid => { if (!valid) controller.abort(); }, error: () => controller.abort() });
+      const complete = observe("save", this.score.id);
       task.result = (async (): Promise<OfflinePreparationState> => {
         try {
           const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(180_000)]);
@@ -199,6 +201,7 @@ export class OfflinePreparation {
         } catch (error) { return controller.signal.aborted ? { phase: "cancelled" } : { phase: "failed", reason: error instanceof OfflineAnnotationPreparationError ? "annotations" : error instanceof DOMException && error.name === "TimeoutError" ? "timeout" : "download" }; }
         finally { watcher.unsubscribe(); }
       })().then(state => {
+        complete(state.phase === "ready" ? "saved" : state.phase === "cancelled" ? "withdrawn" : state.phase === "failed" && state.reason !== "download" ? state.reason : "failed");
         ownedTask.state = state;
         if (preparations.get(key) === ownedTask) { notify(); preparations.delete(key); }
         return state;

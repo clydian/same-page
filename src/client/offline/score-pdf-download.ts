@@ -1,3 +1,4 @@
+import { observe } from "../diagnostics/quality";
 import type { ScoreSummary } from "../../shared/scores";
 import { readBody } from "../../shared/read-transport";
 import { diagnosticRead } from "../diagnostics/diagnostics";
@@ -38,10 +39,12 @@ export function acquireScorePdf(ownerKey: string, score: ScoreSummary, onProgres
       progress: null,
       promise: Promise.resolve(new ArrayBuffer(0)),
     };
+    const complete = observe("download", score.id);
     entry.promise = untilAborted(downloadPdf(score, controller.signal, progress => {
       entry.progress = progress;
       for (const listener of listeners) listener(progress);
-    }), controller.signal).catch(error => {
+    }), controller.signal).then(data => { complete("verified"); return data; }).catch(error => {
+      complete(controller.signal.aborted ? "withdrawn" : error instanceof Error && error.message === "offline_pdf_checksum_mismatch" ? "checksum" : "failed");
       if (downloads.get(key) === entry) downloads.delete(key);
       throw error;
     });

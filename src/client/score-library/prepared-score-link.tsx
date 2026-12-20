@@ -1,3 +1,4 @@
+import { observe } from "../diagnostics/quality";
 import { useMessages } from "../../i18n";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
@@ -21,7 +22,7 @@ import { ScoreDownloadProgress } from "./score-download-progress";
 import "./prepared-score-link.css";
 
 type OpenRequest = {
-  cancel: () => void;
+  cancel: (explicit?: boolean) => void;
   progress: PdfLoadProgress | null;
   scoreKey: string;
 };
@@ -90,6 +91,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       selection = { request: pending, navigate: enterReader };
       return;
     }
+    const complete = observe("open", score.id);
     setMessage(null);
     let lease: ReturnType<typeof acquireReaderDocument> | null = null;
     let task: ReturnType<typeof loadPdfDocument> | null = null;
@@ -105,8 +107,9 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
     };
     const current: OpenRequest = {
       progress: null, scoreKey,
-      cancel: () => {
+      cancel: (explicit = false) => {
         if (cancelled) return;
+        complete(explicit ? "cancel" : "withdrawn");
         cancelled = true;
         abort.abort();
         release();
@@ -154,8 +157,10 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       const bytes = downloadedPdf;
       downloadedPdf = undefined;
       void preparation?.prepare("opened", async () => bytes ?? document.getData());
+      complete(selection?.request === current ? "selected" : "background");
       if (selection?.request === current) selection.navigate();
     } catch (error) {
+      if (!cancelled) complete(pdfFailureCategory(error) === "network" ? "network" : "failed");
       if (!cancelled && selection?.request === current) setMessage(pdfFailureCategory(error) === "network"
         ? t("scoreOpenNetworkRetry") : t("scoreOpenRetry"), { duration: 8000 });
     } finally {
@@ -176,7 +181,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
     <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{opening ? t("scoreOpeningNamed", { name: props.label }) : ""}</span>
     {percent !== null && <span className="prepared-score-progress"><ScoreDownloadProgress percent={percent} /></span>}
     {opening && <button type="button" className="prepared-score-cancel" aria-label={t("scoreCancelOpeningNamed", { name: props.label })} onClick={() => {
-      openings.get(target)?.cancel(); container.current?.querySelector("a")?.focus();
+      openings.get(target)?.cancel(true); container.current?.querySelector("a")?.focus();
     }}>{t("cancel")}</button>}
     <FeedbackMessage feedback={feedback} closeLabel={t("scoreCloseOpenFeedback")} />
   </div>;

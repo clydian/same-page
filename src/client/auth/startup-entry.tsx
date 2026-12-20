@@ -1,3 +1,4 @@
+import { finishLaunch } from "../diagnostics/quality";
 import { useMessages } from "../../i18n";
 import { libraryRoute } from "../score-library/library-route";
 import { LoadingStatus } from "../components/loading-status";
@@ -34,6 +35,10 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (!userId && !identity.restoring && (identity.onlineState === "unreachable" || identity.onlineState === "local-unavailable")) finishLaunch("unconfirmed");
+  }, [userId, identity.restoring, identity.onlineState]);
+
+  useEffect(() => {
     if (!userId && !identity.restoring) return;
     const ownerId = userId;
     const controller = new AbortController();
@@ -43,6 +48,8 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
     const finish = (value: EntryResult) => {
       if (controller.signal.aborted) return;
       clearTimeout(timer);
+      finishLaunch(value === "failed" ? "failed" : value === "home" ? "unconfirmed"
+        : value.path === "/drives" ? "chooser" : "drive");
       setResult({ userId: ownerId, value });
       // Fence late local reads and cancel an unnecessary cloud request after
       // a saved directory wins. Never cancel or clear business storage.
@@ -51,6 +58,7 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
     const timer = setTimeout(() => {
       if (!localSettled) report({ operation: "storage", category: "internal", stage: "prepare", errorType: "TimeoutError" });
       if (!cloudSettled) report({ operation: "drive", category: "network", stage: "request", errorType: "TimeoutError" });
+      finishLaunch("timeout");
       finish("failed");
     }, 10_000);
     if (ownerId) {
@@ -73,6 +81,7 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
           const drives = memberships.filter(({ choir }) => !choir.isPreviewEntry);
           drives.forEach(({ choir }) => rememberDriveSummary(driveCacheOwnerKey(ownerId, choir.id), choir));
           cloudSettled = true;
+          if (!drives.length) finishLaunch("none");
           finish(destination(ownerId, drives.map(({ choir }) => choir.id)));
         } catch {
           if (controller.signal.aborted) return;
@@ -141,12 +150,13 @@ function GuestStartupEntry({ children }: { children: ReactNode }) {
           retry = setTimeout(() => void restore(AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)])), 2_000);
           return;
         }
-        if (!response.ok) return;
+        if (!response.ok) { finishLaunch(response.status === 401 ? "none" : "failed"); return; }
         const guest = await parseDiagnosticResponse(response, guestSessionResponseSchema);
-        if (signal.aborted || guest.entryKind === "preview") return;
+        if (signal.aborted) return;
+        if (guest.entryKind === "preview") { finishLaunch("none"); return; }
         await activateGuestLocalOwner(guest.choir.id, signal);
-        if (!signal.aborted) setPath(`/choirs/${guest.choir.id}`);
-      } catch { /* The public homepage remains usable if admission is unavailable. */ }
+        if (!signal.aborted) { finishLaunch("drive"); setPath(`/choirs/${guest.choir.id}`); }
+      } catch { if (!controller.signal.aborted) finishLaunch("failed"); }
     }
     void restore(controller.signal, runningInApp);
     return () => { clearTimeout(retry); controller.abort(); };

@@ -1,3 +1,4 @@
+import { cleanupQuality } from "./quality";
 import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
@@ -129,4 +130,27 @@ it("rolls back audit and deletion markers when deleting the report fails", async
     expect((await env.DB.prepare("SELECT * FROM diagnostic_report_tombstones").all()).results).toHaveLength(0);
     expect((await env.DB.prepare("SELECT * FROM diagnostic_report_audit").all()).results).toHaveLength(0);
   } finally { await env.DB.exec("DROP TRIGGER diagnostic_test_failure"); }
+});
+
+it("separates diagnostic examples from random results, rejects private fields and expires both tiers", async () => {
+  const span = { operation: "download", file: 1, start: 0, duration: 2, network: "online", result: "verified" };
+  const batch = { id: crypto.randomUUID(), version: 1, mode: "app", build: "v26.10.20.1830", lane: "random", spans: [span, { ...span, file: 2, duration: 4 }] };
+  const send = (data: unknown, enabled = true) => worker.fetch(new Request("https://same-page.test/api/quality", {
+    method: "POST", headers: { Origin: "https://same-page.test", "Content-Type": "application/json" }, body: JSON.stringify(data),
+  }), { ...env, QUALITY_ENABLED: String(enabled) }, createExecutionContext());
+  expect((await send(batch, false)).status).toBe(404);
+  expect((await send({ ...batch, spans: [{ ...span, name: "private" }] })).status).toBe(400);
+  expect((await send({ ...batch, build: "private" })).status).toBe(400);
+  expect((await send(batch)).status).toBe(204);
+  expect((await send(batch)).status).toBe(204);
+  expect((await send({ ...batch, id: crypto.randomUUID(), lane: "focus", spans: [{ ...span, result: "failed" }] })).status).toBe(204);
+  expect((await call("/admin/quality")).status).toBe(403);
+  await grant();
+  const read = async () => (await call("/admin/quality")).json();
+  expect(await read()).toMatchObject({ rows: [{ n: 2, ms: 300, result: "verified" }], samples: [{ lane: "random" }, { lane: "focus" }] });
+  expect(JSON.stringify(await read())).not.toContain(batch.id);
+  await cleanupQuality(env.DB, Date.now() + 8 * 86400000);
+  expect(await read()).toMatchObject({ samples: [], rows: [{ n: 2 }] });
+  await cleanupQuality(env.DB, Date.now() + 91 * 86400000);
+  expect(await read()).toEqual({ samples: [], rows: [] });
 });

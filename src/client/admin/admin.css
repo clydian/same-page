@@ -407,3 +407,8 @@
   .diagnostic-inbox-table td:first-child, .diagnostic-inbox-table td:last-child { grid-column: 1 / -1; }
   .diagnostic-inbox-table td[data-label]::before { display: block; content: attr(data-label); font-size: .75rem; color: var(--muted); margin-bottom: .35rem; }
 }
+.quality-trace { border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin: .7rem 0; font-size: .875rem; }
+.quality-trace strong, .quality-trace b { color: var(--brand); }
+.quality-trace ol { display: flex; gap: .5rem; flex-wrap: wrap; list-style: none; padding: 0; margin: .7rem 0 0; }
+.quality-trace li { background: var(--brand-soft); border-radius: .4rem; padding: .6rem; }
+.quality-trace small { color: var(--muted); }

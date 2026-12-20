@@ -6,6 +6,7 @@ const CONTACT_EMAIL = "admin@clyapps.com";
 
 export default function PrivacyPage() {
   const t = useMessages("entry");
+  const system = useMessages("system");
   return (
     <main className="privacy-document" aria-label={t("about.privacy")}>
         <header className="privacy-document__header">
@@ -91,6 +92,10 @@ export default function PrivacyPage() {
           <p>{t.rich("privacy.diagnostics.local", { feedback: children => <Link to="/diagnostics">{children}</Link> })}</p>
           <p>{t("privacy.diagnostics.report")}</p>
           <p>{t("privacy.diagnostics.retention")}</p>
+          {import.meta.env.VITE_QUALITY_ENABLED === "true" && <>
+            <h3><Link to="/diagnostics">{system("quality.share")}</Link></h3>
+            <p>{system("quality.notice")}</p>
+          </>}
           <p>{t("privacy.diagnostics.logs")}</p>
         </section>
 

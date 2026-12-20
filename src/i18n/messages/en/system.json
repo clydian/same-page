@@ -157,6 +157,24 @@
     "unconfirmed": "Not yet confirmed receipt of feedback. The current content remains and can be retried or copied; retrying will not create duplicate feedback.",
     "offlineUnconfirmed": "Currently offline, no feedback has been confirmed. Please connect to the Internet and try again, or you can copy the current content; retrying will not create feedback again."
   },
+  "quality": {
+    "share": "Automatically share quality samples in this browser",
+    "notice": "Help diagnose startup, score opening and offline saving. We sample 5% of operation batches at random plus selected failures. Only version, window and network state, temporary numbers, sequence, timing and outcomes are sent. No accounts, filenames, content or feedback. Traces last 7 days and totals 90 days. Turn off anytime to clear pending samples. Manual feedback stays available.",
+    "unavailable": "Preference unavailable. Sharing paused.",
+    "title": "Usage quality",
+    "random": "Random sample",
+    "traces": "Recent traces",
+    "focus": "Extra incidents",
+    "hint": "For diagnosis only. Counts are per operation and exclude extra incidents. Latest 200 rows at most. Client reports do not represent all users.",
+    "day": "Date",
+    "build": "Version",
+    "mode": "Mode",
+    "operation": "Operation",
+    "result": "Result",
+    "count": "Count",
+    "mean": "Mean time",
+    "empty": "No samples"
+  },
   "diagnosticsPage": {
     "title": "Problem feedback",
     "kicker": "We are here to listen",

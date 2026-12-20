@@ -157,6 +157,24 @@
     "unconfirmed": "Aún no se ha confirmado la recepción de comentarios. El contenido actual permanece y se puede volver a intentar o copiar; Volver a intentarlo no creará comentarios duplicados.",
     "offlineUnconfirmed": "Actualmente fuera de línea, no se han confirmado comentarios. Conéctese a Internet e inténtelo nuevamente, o puede copiar el contenido actual; volver a intentarlo no generará comentarios nuevamente."
   },
+  "quality": {
+    "share": "Compartir muestras de calidad automáticamente en este navegador",
+    "notice": "Para diagnosticar el inicio, la apertura y el guardado sin conexión, se elige el 5 % de los lotes al azar y algunos fallos adicionales. Solo se envían versión, modo de ventana, estado de red, números temporales, secuencia, tiempos y resultados. Sin cuentas, nombres de archivo, contenido ni comentarios. Trazas por 7 días y totales por 90. Desactivar vacía la cola y permite seguir enviando comentarios.",
+    "unavailable": "Preferencia no disponible. Envío en pausa.",
+    "title": "Calidad de uso",
+    "random": "Muestra aleatoria",
+    "traces": "Trazas recientes",
+    "focus": "Fallos adicionales",
+    "hint": "Solo para diagnóstico. Conteo por operación sin fallos adicionales. Hasta 200 filas recientes. Datos de clientes no representativos.",
+    "day": "Fecha",
+    "build": "Versión",
+    "mode": "Modo",
+    "operation": "Operación",
+    "result": "Resultado",
+    "count": "Cantidad",
+    "mean": "Tiempo medio",
+    "empty": "Sin muestras"
+  },
   "diagnosticsPage": {
     "title": "Comentarios sobre problemas",
     "kicker": "Estamos aquí para escuchar",

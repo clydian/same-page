@@ -1,3 +1,4 @@
+import { qualityRoutes, cleanupQuality } from "./quality";
 import { publicIntroPath } from "../src/shared/public-intro-paths";
 import { servePublicIntro } from "./public-intro";
 import { isApiPath } from "../src/client/pwa-navigation";
@@ -113,6 +114,7 @@ app.route("/api", updateDiagnosticRoutes);
 app.route("/api", paddlePaymentLinkRoutes);
 
 app.use("/api/*", excludeDeletedResources);
+app.route("/api", qualityRoutes);
 app.route("/api", adminRoutes);
 app.route("/api", adminDiagnosticRoutes);
 app.route("/api", trialRoutes);
@@ -161,6 +163,7 @@ export default {
   },
   scheduled(_controller, env, context) {
     if (_controller.cron === "* * * * *") { context.waitUntil(sweepTranscriptions(env)); return; }
+    context.waitUntil(cleanupQuality(env.DB));
     context.waitUntil(cleanupTranscriptionJobs(env.DB));
     context.waitUntil(cleanupDriveVisits(env.DB));
     context.waitUntil(env.DB.batch(reconcileLiveEntitlements(env.DB, null)));

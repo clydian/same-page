@@ -1,3 +1,4 @@
+import { observe } from "../diagnostics/quality";
 import { getCurrentLocale, getMessages } from "../../i18n";
 import { untilAborted } from "../platform/abortable";
 import { ReaderOpening, readerOpeningFacts, type ReaderOpeningSnapshot } from "./reader-opening";
@@ -355,6 +356,7 @@ export class ReaderSession {
       },
     });
     this.lease = lease;
+    const complete = observe("reader", this.workspace.scoreId);
     void lease.promise.then(async (document) => {
       if (this.disposed || generation !== this.generation) return;
       markLoadingJourneyMilestone("open-score", "pdf-local-check-started");
@@ -363,11 +365,13 @@ export class ReaderSession {
       this.displayPrepared = true;
       this.loadingPhase(this.state.score ? "page" : "score");
       this.publish({ document, status: "ready", displayMessage: null });
+      complete(source.kind === "offline" ? "local" : "cloud");
       markLoadingJourneyMilestone("open-score", "pdf-document-published");
       this.resolveFailure();
       this.prepareAutomaticOfflineCopy();
     }).catch((error) => {
       if (this.disposed || generation !== this.generation) return;
+      complete("failed");
       recordFailure({ operation: "pdf", category: pdfFailureCategory(error), stage: "decode", pdfReason: pdfFailureReason(error), engineVersion: pdfEngineVersion, opening: readerOpeningFacts(this.opening.getSnapshot()) });
       if (error instanceof ReaderDocumentVersionMismatchError) {
         markLoadingJourneyMilestone("open-score", "pdf-version-mismatch");
@@ -380,7 +384,7 @@ export class ReaderSession {
       this.pdfFailed = true;
       this.pdfError = pdfErrorMessage(error, source.kind);
       this.resolveFailure();
-    });
+    }).finally(() => complete("withdrawn"));
   }
   private resolveFailure() {
     if (!this.localSettled || !this.cloudSettled || this.disposed) return;
