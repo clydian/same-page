@@ -150,6 +150,7 @@ export default function PitchMonitorPage() {
     if (!player) return;
     if (audition.current) { player.pause(); finishPlayback(); return; }
     if (status === 'live') stopListening();
+    setError(undefined);
     resetHold();
     session.request();
     player.currentTime = 0;
@@ -191,8 +192,8 @@ export default function PitchMonitorPage() {
       {error && <MicrophoneNotice error={error} />}
       {resumeListening || (error && status === 'idle')
         ? <button className="secondary-button" type="button"
-            onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t(error ? 'retry' : 'pitchMonitor.listen')}</button>
-        : status === 'starting' && <LoadingStatus>{t('sight.waitingMicrophone')}</LoadingStatus>}
+            onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t(error === 'inputStalled' ? 'pitchMonitor.restart' : error ? 'retry' : 'pitchMonitor.listen')}</button>
+        : status === 'starting' && <LoadingStatus>{t('pitchMonitor.connecting')}</LoadingStatus>}
     </div>}
     <div className="pitch-monitor-controls">
       <BeatGridSettings theme={theme} bpm={bpm} showBeats={showBeats} setBpm={setBpm} setShowBeats={setShowBeats} />
