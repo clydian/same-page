@@ -137,7 +137,12 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     // Wait for the result sheet to release its focus scope and the inert background.
-    const frame = requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }));
+    const frame = requestAnimationFrame(() => {
+      const title = heading.current;
+      // A user may already have focused a control before this frame.
+      if (title?.closest('[data-adjusting]')?.contains(document.activeElement)) return;
+      title?.focus({ preventScroll: true });
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
   useExitLayer(true, 'overlay', () => { onBack(); return true; });

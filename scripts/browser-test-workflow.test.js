@@ -39,11 +39,11 @@ it("keeps PR failures and cancellation isolated from publication and production 
   expect(job(ci, "deploy")).not.toMatch(/needs:.*related|needs:.*extended/);
 });
 
-it("core selection no longer depends on deploying code and every runner gets comparison history", () => {
+it("core runners fetch merge parents and advisory selection keeps full history", () => {
   for (const suite of ["visual", "smoke"]) {
     const core = job(ci, suite);
     expect(core).not.toContain("needs.scope.outputs.deploy");
-    expect(core).toContain("fetch-depth: 0");
+    expect(core).toContain("fetch-depth: 2");
     expect(core).toContain('"$TEST_BASE"');
     expect(core).toContain("TEST_BASE: ${{ needs.scope.outputs.base }}");
     const advisory = job(workflow, suite);

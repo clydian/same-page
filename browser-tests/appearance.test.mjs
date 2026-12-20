@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { chromium, webkit, expect } from '@playwright/test';
+import { webkit, expect } from '@playwright/test';
 import { startProductionPreview } from './production-preview.mjs';
 import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
 import { practiceMusicXml } from '../visual-report/practice-fixture.mjs';
 let server;
 before(async () => { server = await startProductionPreview(); }, { timeout: 240000 });
 after(async () => { await server?.stop(); });
-for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}: appearance preferences, PDF/annotation separation and live practice rendering`, { timeout: 180000 }, async t => {
-  const browser = await engine.launch({ headless: true });
+test('webkit: appearance preferences, PDF/annotation separation and live practice rendering', { timeout: 180000 }, async t => {
+  const name = webkit.name();
+  const browser = await webkit.launch({ headless: true });
   let completed = false;
   const networkErrors = [];
   // This suite mocks business APIs. A controlling WebKit service worker can

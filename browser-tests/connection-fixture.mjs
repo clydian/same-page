@@ -53,7 +53,6 @@ export async function startConnectionFixture({ invite = false, nonMember = false
           // the synthetic attachment. Successful responses retain real CORS.
           if (request.method === 'GET' && /\/attachments\/[^/]+\/file$/.test(pathname) && network.attachmentFault) {
             const fault = network.attachmentFault;
-            if (fault === 'timeout') { await upstream.body?.cancel(); return; }
             if (fault === 'hidden') resultHeaders['access-control-expose-headers'] = resultHeaders['access-control-expose-headers'].split(',').filter(value => value.trim().toLowerCase() !== 'x-attachment-revision').join(',');
             else if (fault === 403) {
               await upstream.body?.cancel(); delete resultHeaders['x-attachment-revision'];

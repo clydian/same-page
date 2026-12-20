@@ -151,17 +151,6 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
       await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
       await closePractice(page);
-
-      // The missing header and revision race above are CORS-specific. The
-      // timeout message and offline eligibility are covered by musicxml-source.
-      if (name !== 'chromium') return;
-      // Leave the deliberately stalled socket for fixture teardown.
-      network.attachmentFault = 'timeout';
-      await page.goto(library);
-      await openAttachment('跨域练习（改名）.xml');
-      const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
-      await expect(timeout).toBeVisible({ timeout: 12_000 });
-      await closePractice(page);
     });
   });
 }

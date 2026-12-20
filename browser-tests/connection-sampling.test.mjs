@@ -112,7 +112,12 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await page.goBack();
   await tab('工具').click();
   await expect(link('节拍器')).toBeVisible();
+  // Mine checks admin access independently of route preparation. Even a
+  // late 403 is evidence of connectivity and supersedes a concurrent probe.
+  const access = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/session') &&
+    response.request().method() === 'GET');
   await tab('我的').click();
+  assert.equal(await (await access).finished(), null);
   const logout = page.getByRole('button', { name: '退出登录', exact: true });
   await expect(logout).toBeVisible();
   await expect(tab('首页')).toBeVisible();
