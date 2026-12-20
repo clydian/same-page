@@ -68,3 +68,13 @@
   transform: rotate(45deg);
 }
 .microphone-notice:has(microphone) details[open] summary::after { transform: rotate(225deg); vertical-align: 0; }
+.microphone-notice section {
+  margin: .75rem .5rem;
+  text-align: start;
+  font-size: .875rem;
+}
+.microphone-notice .install-copy {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.microphone-notice .install-copy input { grid-area: 1 / 1; }
