@@ -198,6 +198,18 @@ body:has(.pitch-monitor-page) { min-block-size: 100dvh; }
   text-align: center;
   pointer-events: none;
 }
+.pitch-monitor-message:has(.microphone-notice) {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: 0 .5rem 2rem rgb(0 43 49 / 12%);
+  grid-template-columns: minmax(0, 1fr);
+}
+.pitch-monitor-message:has(microphone) > .secondary-button {
+  min-inline-size: min(9.75rem, 100%);
+  font-size: .9375rem;
+}
+
 .pitch-monitor-message .microphone-notice { pointer-events: auto; max-block-size: 55dvh; }
 .pitch-monitor-message :is(button, a) { pointer-events: auto; }
 .pitch-monitor-message .secondary-button:is(:hover, :focus-visible) {
