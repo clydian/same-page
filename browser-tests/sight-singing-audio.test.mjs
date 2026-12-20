@@ -184,6 +184,15 @@ test('Start requests the microphone from the click and explains actionable captu
   await help.click();
   await expect(run.locator('details ol')).toContainText(`在运行合谱的浏览器打开 ${new URL(origin).host}`);
   await expect(run.locator('details ol')).toContainText('若从浏览器添加到桌面，用当时的浏览器。以 Chrome 为例');
+  await permission('granted');
+  await expect(alert).toHaveText('权限已更新，请重试。');
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true, true]);
+  await start.click();
+  await expect(run).toHaveAttribute('data-phase', 'count');
+  await run.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(run).toHaveAttribute('data-phase', 'idle');
+
+  await permission('denied');
   await page.evaluate(() => { window.unsupportedMicrophoneQuery = true; });
   await start.click();
   await expect(alert).toHaveText(/未获得麦克风权限/);
@@ -194,7 +203,7 @@ test('Start requests the microphone from the click and explains actionable captu
     await expect(alert).toHaveText(message);
     await expect(help).toHaveCount(0);
   }
-  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true, true, true, true, true]);
+  assert.deepEqual(await page.evaluate(() => window.microphoneRequests), [true, true, true, true, true, true, true]);
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = undefined; });
   await start.click();
   await expect(alert).toHaveText(/此页面或浏览器无法录音/);
