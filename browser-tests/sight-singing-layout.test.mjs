@@ -226,7 +226,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(results).toHaveCount(0);
   const ownRank = results.locator('li[data-own]');
   const failedBoard = url => url.pathname.endsWith(`/sight-singing/questions/${question.id}/results`)
-    && url.searchParams.has('voiceId') && !url.searchParams.has('speed');
+    && url.searchParams.has('partId') && !url.searchParams.has('speed');
   await page.route(failedBoard, route => route.fulfill({ status: 503 }));
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(dismiss).toBeFocused();
