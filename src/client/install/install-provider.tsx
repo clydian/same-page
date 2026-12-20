@@ -1,3 +1,4 @@
+import type { StartupFacts } from "../diagnostics/startup";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useMessages } from "../../i18n";
@@ -19,14 +20,14 @@ interface InstallPromptEvent extends Event {
   prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const standaloneModes = ["standalone", "minimal-ui", "window-controls-overlay"];
-const appModes = [...standaloneModes, "fullscreen"];
-function inAppMode(displayModes = appModes) {
-  return displayModes.some(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches)
-    || ("standalone" in navigator && navigator.standalone === true)
-    // Older APKs can still open / in a Custom Tab.
-    || /^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
+const appModes = ["standalone", "minimal-ui", "window-controls-overlay", "fullscreen"] as const;
+function displayMode(): StartupFacts["mode"] {
+  // Older APKs can still open / in a Custom Tab.
+  if (/^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer)) return "android-referrer";
+  if ("standalone" in navigator && navigator.standalone === true) return "standalone";
+  return appModes.find(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches) ?? "browser";
 }
+function inAppMode() { return displayMode() !== "browser"; }
 
 export function InstallProvider({ children }: { children: ReactNode }) {
   const t = useMessages("system");
@@ -34,10 +35,11 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const deviceGuide = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
-  const [installed, setInstalled] = useState(inAppMode);
-  const [runningInApp, setRunningInApp] = useState(inAppMode);
   // Sample at launch. Android TWA releases that still open / can use fullscreen mode.
-  const [legacyAppLaunch] = useState(() => inAppMode(/Android/.test(navigator.userAgent) ? appModes : standaloneModes));
+  const [launchMode] = useState(displayMode);
+  const legacyAppLaunch = launchMode !== "browser" && (launchMode !== "fullscreen" || /Android/.test(navigator.userAgent));
+  const [installed, setInstalled] = useState(launchMode !== "browser");
+  const [runningInApp, setRunningInApp] = useState(installed);
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const promptRef = useRef<InstallPromptEvent | null>(null);
   const busyRef = useRef(false);
@@ -86,7 +88,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   };
   const external = guide.endsWith("external");
   const android = deviceGuide.startsWith("android") || guide.startsWith("android");
-  return <InstallContext value={{ hidden: installed, runningInApp, legacyAppLaunch, requested, nativeAvailable: Boolean(prompt) && !external, suggest: !installed && !requested, open: show }}>
+  return <InstallContext value={{ hidden: installed, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable: Boolean(prompt) && !external, suggest: !installed && !requested, open: show }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">

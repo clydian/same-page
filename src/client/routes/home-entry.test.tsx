@@ -2,6 +2,7 @@ import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../../s
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { currentStartup } from "../diagnostics/startup";
 import { AppRoutes } from "../app";
 import { authClient } from "../auth/auth-client";
 import { clearDriveLibraryCache, driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
@@ -189,7 +190,10 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByRole("heading", { name: "一份谱，一起练" });
+  await screen.findByText("暂时无法确认云盘目录，请连接网络后重试。");
+  expect(screen.getByRole("button", { name: "重试" })).toBeEnabled();
+  expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
+  expect(currentStartup()).toMatchObject({ entry: "app", identity: "unreachable", outcome: "unavailable" });
   expectPath("/app");
   expect(screen.queryByRole("link", { name: /公开体验/ })).not.toBeInTheDocument();
 });
@@ -494,4 +498,31 @@ it.each([
   expect(screen.getByText(text)).toBeVisible();
   expect(screen.queryByRole("link", { name: "返回云盘" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "云盘内身份" })).not.toBeInTheDocument();
+});
+
+
+it.each([
+  ["/app#home", "browser", "app"],
+  ["/app?source=home", "standalone", "app"],
+  ["/?source=home", "standalone", "legacy-root"],
+  ["/#home", "minimal-ui", "legacy-root"],
+])("keeps %s in the app in %s mode", async (path, mode, entry) => {
+  simulateDisplayMode(mode);
+  render(tree([path]));
+  await waitFor(() => expectPath("/choirs/one"));
+  expect(currentStartup()).toMatchObject({ entry, mode, outcome: "cloud-drive" });
+});
+
+it("keeps explicit admission ahead of installed launch", async () => {
+  simulateDisplayMode("standalone");
+  render(tree(["/?join=1"]));
+  expect(await screen.findByLabelText("邀请码")).toBeVisible();
+  expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
+});
+
+it("recognizes the old Android package in a custom tab", async () => {
+  vi.spyOn(document, "referrer", "get").mockReturnValue("android-app://com.clyapps.samepage/");
+  render(tree(["/"]));
+  await waitFor(() => expectPath("/choirs/one"));
+  expect(currentStartup()).toMatchObject({ entry: "legacy-root", mode: "android-referrer" });
 });

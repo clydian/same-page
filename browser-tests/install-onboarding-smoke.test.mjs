@@ -153,3 +153,53 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   assert.equal(revokedReads, 1);
   for (const context of [wechat, safari, installed, fresh, revoked]) await context.close();
 });
+
+test("installed Chromium keeps preview-only members in the app across offline launches", { timeout: 120_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: true });
+  t.after(() => fixture.stop());
+  // Full Chromium supports the PWA domain. An emulated viewport overrides the
+  // window display mode, so verify the installed window without emulation.
+  const context = await chromium.launchPersistentContext("", { channel: "chromium", viewport: null, locale: "zh-CN" });
+  t.after(() => context.close());
+  const cdp = await context.browser().newBrowserCDPSession();
+  const manifestId = fixture.origin + "/";
+  const { email, password } = fixture.accounts[0];
+  const login = await context.request.post(manifestId + "api/auth/sign-in/email", {
+    headers: { origin: fixture.origin }, data: { email, password },
+  });
+  assert.equal(login.status(), 200);
+  const page = context.pages()[0];
+  await page.goto(manifestId + "choirs/" + fixture.choirId);
+  await expect(page.getByRole("link", { name: "本地链路测试" })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app" });
+  await cdp.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
+  await page.goto("about:blank");
+  await context.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector(".marketing-hero")) window.sawMarketing = true;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  async function launch(offline) {
+    await context.setOffline(offline);
+    const [app] = await Promise.all([context.waitForEvent("page"), cdp.send("PWA.launch", { manifestId })]);
+    await app.waitForLoadState();
+    assert.equal(await app.evaluate(() => matchMedia("(display-mode: standalone)").matches), true);
+    if (offline) {
+      await expect(app.getByText("暂时无法确认云盘目录，请连接网络后重试。")).toBeVisible();
+      await expect(app.getByRole("button", { name: "重试" })).toBeEnabled();
+    } else await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
+    assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
+    return app;
+  }
+  await (await launch(false)).close();
+  await (await launch(true)).close();
+  const app = await launch(true);
+  await context.setOffline(false);
+  const retry = app.getByRole("button", { name: "重试" });
+  if (await retry.isVisible()) await retry.click();
+  await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
+  assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
+  await app.close();
+  await (await launch(false)).close();
+});

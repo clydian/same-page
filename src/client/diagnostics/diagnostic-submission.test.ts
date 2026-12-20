@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { clearDiagnostics, recordFailure } from "./diagnostics";
 import { captureDiagnosticReport, diagnosticEnvironment, getDiagnosticSubmission, sendDiagnosticReport, setDiagnosticDescription } from "./diagnostic-submission";
+import { rememberStartup } from "./startup";
+import { diagnosticReportSchema } from "../../shared/diagnostic-report";
 import { rememberUpdateFailure } from "../updates/update-diagnostics";
 
 beforeEach(() => { clearDiagnostics(); vi.spyOn(navigator, "onLine", "get").mockReturnValue(true); });
@@ -17,6 +19,7 @@ it("captures a validated installer failure, clears it with the incident and neve
 
 it("strips update diagnostics only after an explicit first legacy rejection", async () => {
   rememberUpdateFailure({ reason: "quota-exceeded", buildId: "abcdef1" });
+  rememberStartup({ entry: "legacy-root", mode: "fullscreen", identity: "unreachable", localOwner: true, outcome: "unavailable" });
   const bodies: Record<string, unknown>[] = [];
   vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body)); bodies.push(body);
@@ -24,6 +27,8 @@ it("strips update diagnostics only after an explicit first legacy rejection", as
   }));
   await sendDiagnosticReport(null);
   expect(getDiagnosticSubmission().phase).toBe("sent");
+  expect(bodies[0].startup).toMatchObject({ entry: "legacy-root", mode: "fullscreen" });
+  expect(bodies[1].startup).toBeUndefined();
   expect(bodies[0].update).toBeDefined();
   expect(bodies[1].update).toBeUndefined();
   expect(bodies[1].id).toBe(bodies[0].id);
@@ -179,4 +184,13 @@ it('sends bounded PDF render facts only on request and strips them for an old st
   expect(fallback.id).toBe(sent.id);
   expect(fallback.records[0].render).toBeUndefined();
   expect(getDiagnosticSubmission().phase).toBe('sent');
+});
+
+it("only accepts fixed startup facts and clears them with the incident", () => {
+  rememberStartup({ entry: "app", mode: "standalone", identity: "authenticated", localOwner: true, outcome: "join" });
+  const report = captureDiagnosticReport("", null);
+  expect(report.startup?.outcome).toBe("join");
+  expect(diagnosticReportSchema.safeParse({ ...report, startup: { ...report.startup, url: "/#invite=secret" } }).success).toBe(false);
+  clearDiagnostics();
+  expect(captureDiagnosticReport("", null).startup).toBeUndefined();
 });

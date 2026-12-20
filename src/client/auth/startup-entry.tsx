@@ -13,11 +13,13 @@ import { diagnosticFetch, diagnosticScope, parseDiagnosticResponse } from "../di
 import { driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
 import { readLastDrive } from "../score-library/last-drive";
 import { readLocalDriveDirectories } from "../score-library/local-drive-directory";
+import { rememberStartup, type StartupFacts } from "../diagnostics/startup";
 import type { ApplicationIdentity } from "./application-identity";
 
-type EntryResult = { path: string; missingLastDrive?: boolean } | "home" | "failed";
+type Destination = { path: string; missingLastDrive?: boolean };
+type EntryResult = Destination | "failed" | "timeout";
 
-function destination(userId: string, driveIds: string[]): EntryResult {
+function destination(userId: string, driveIds: string[]): Destination {
   const lastDrive = readLastDrive(userId);
   if (lastDrive && !driveIds.includes(lastDrive)) return { path: "/drives", missingLastDrive: true };
   const driveId = lastDrive ?? (driveIds.length === 1 ? driveIds[0] : null);
@@ -26,23 +28,34 @@ function destination(userId: string, driveIds: string[]): EntryResult {
 
 // This component only exists for a startup intent. Explicit home visits never
 // mount it, so a late session/directory response cannot redirect those visits.
-export function StartupEntry({ identity, children }: { identity: ApplicationIdentity; children: ReactNode }) {
+export function StartupEntry({ identity, children, entry = "app" }: {
+  identity: ApplicationIdentity; children: ReactNode; entry?: "app" | "legacy-root";
+}) {
+  const mode = useInstall()?.launchMode ?? "browser";
   const t = useMessages("entry");
   const userId = identity.authenticatedUserId ?? identity.localUserId;
-  const online = identity.onlineState === "authenticated";
+  const { onlineState, restoring } = identity;
+  const online = !!identity.authenticatedUserId;
+  const checking = restoring || onlineState === "checking";
+  const guest = !userId && !checking && onlineState === "signed-out";
   const [result, setResult] = useState<{ userId: string | null; value: EntryResult } | null>(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (!userId && !identity.restoring) return;
+    rememberStartup({ entry, mode, identity: onlineState, localOwner: !!userId, outcome: guest ? "welcome" : "restoring" });
+  }, [entry, mode, onlineState, userId, guest, retry]);
+
+  useEffect(() => {
+    if (guest) return;
     const ownerId = userId;
     const controller = new AbortController();
     const report = diagnosticScope();
     let localSettled = false;
     let cloudSettled = !online;
-    const finish = (value: EntryResult) => {
+    const finish = (value: EntryResult, outcome: StartupFacts["outcome"]) => {
       if (controller.signal.aborted) return;
       clearTimeout(timer);
+      rememberStartup({ entry, mode, identity: onlineState, localOwner: !!ownerId, outcome });
       setResult({ userId: ownerId, value });
       // Fence late local reads and cancel an unnecessary cloud request after
       // a saved directory wins. Never cancel or clear business storage.
@@ -51,8 +64,9 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
     const timer = setTimeout(() => {
       if (!localSettled) report({ operation: "storage", category: "internal", stage: "prepare", errorType: "TimeoutError" });
       if (!cloudSettled) report({ operation: "drive", category: "network", stage: "request", errorType: "TimeoutError" });
-      finish("failed");
+      finish("timeout", "timeout");
     }, 10_000);
+    if (!ownerId && !checking) finish("failed", "unavailable");
     if (ownerId) {
       // Independent reads: a stalled IndexedDB transaction must not prevent an
       // authenticated user from asking the server for their memberships.
@@ -60,9 +74,14 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
       const local = localDestination(ownerId, lastDrive);
       // Code only. The directory still decides whether this drive can open.
       void libraryRoute.preload().catch(() => undefined);
+      const finishLocal = (value: Destination | null) => {
+        if (value) finish(value, value.path === "/drives" ? "local-picker" : "local-drive");
+        else finish("failed", "unavailable");
+      };
       void local.then(value => {
         localSettled = true;
-        if (typeof value === "object" || !online) finish(value);
+        // A local miss while auth is pending is not a failed startup.
+        if (value || (!online && !checking)) finishLocal(value);
       });
       if (online) void (async () => {
         try {
@@ -73,19 +92,19 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
           const drives = memberships.filter(({ choir }) => !choir.isPreviewEntry);
           drives.forEach(({ choir }) => rememberDriveSummary(driveCacheOwnerKey(ownerId, choir.id), choir));
           cloudSettled = true;
-          finish(destination(ownerId, drives.map(({ choir }) => choir.id)));
+          const target = destination(ownerId, drives.map(({ choir }) => choir.id));
+          finish(target, !drives.length ? "join" : target.path === "/drives" ? "cloud-picker" : "cloud-drive");
         } catch {
           if (controller.signal.aborted) return;
           cloudSettled = true;
-          const value = await local;
-          finish(value === "home" ? "failed" : value);
+          finishLocal(await local);
         }
       })();
     }
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [userId, online, retry, identity.restoring]);
+  }, [userId, online, retry, checking, guest, onlineState, mode, entry]);
 
-  if (!userId && !identity.restoring) return identity.onlineState === "signed-out" ? <GuestStartupEntry>{children}</GuestStartupEntry> : children;
+  if (guest) return <GuestStartupEntry entry={entry}>{children}</GuestStartupEntry>;
   if ((!result || result.userId !== userId) && userId) {
     const lastDrive = readLastDrive(userId);
     if (lastDrive) return <DrivePage choirId={lastDrive} />;
@@ -98,20 +117,27 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
       <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />
     </>;
   }
-  if (result.value === "failed") return <div className="app-page">
+  const message = result.value === "timeout" || online ? "startup.loadError"
+    : onlineState === "local-unavailable" ? "identity.localUnavailable"
+    : onlineState === "signed-out" ? "identity.signedOut" : "drive.directoryError";
+  return <div className="app-page">
     <AppHeader />
     <main className="page-shell">
-      <p role="status">{t("startup.loadError")}</p>
+      <p role="status">{t(message)}</p>
       <div className="startup-recovery-actions">
-        <button type="button" className="primary-button" onClick={() => { setResult(null); setRetry(value => value + 1); }}>{t("startup.retry")}</button>
+        {onlineState === "signed-out" ? <Link className="primary-button" to="/login">{t("identity.loginAgain")}</Link>
+          : <button type="button" className="primary-button" disabled={!online && identity.session.isRefetching} onClick={() => {
+            if (!online) void identity.session.refetch().catch(() => undefined);
+            setResult(null);
+            setRetry(value => value + 1);
+          }}>{t("startup.retry")}</button>}
         <Link className="secondary-link" to="/diagnostics">{t("startup.feedback")}</Link>
       </div>
     </main>
   </div>;
-  return children;
 }
 
-async function localDestination(userId: string, lastDrive: string | null): Promise<EntryResult> {
+async function localDestination(userId: string, lastDrive: string | null): Promise<Destination | null> {
   try {
     if (lastDrive) {
       const [entry] = await readLocalDriveDirectories(userId, lastDrive);
@@ -119,14 +145,14 @@ async function localDestination(userId: string, lastDrive: string | null): Promi
           readLastDrive(userId) === lastDrive) return { path: `/choirs/${lastDrive}` };
     }
     const drives = (await readLocalDriveDirectories(userId)).filter(entry => entry.membership && !entry.accessRevoked && !entry.choir.isPreviewEntry);
-    // No saved membership means there is no local startup to restore. Keep the
-    // public homepage available even when the network or local database fails.
-    return drives.length ? destination(userId, drives.map(entry => entry.choirId)) : "home";
-  } catch { return "home"; }
+    return drives.length ? destination(userId, drives.map(entry => entry.choirId)) : null;
+  } catch { return null; }
 }
 
-function GuestStartupEntry({ children }: { children: ReactNode }) {
-  const runningInApp = useInstall()?.runningInApp ?? false;
+function GuestStartupEntry({ children, entry }: { children: ReactNode; entry: "app" | "legacy-root" }) {
+  const install = useInstall();
+  const mode = install?.launchMode ?? "browser";
+  const runningInApp = install?.runningInApp ?? false;
   const [path, setPath] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -145,11 +171,14 @@ function GuestStartupEntry({ children }: { children: ReactNode }) {
         const guest = await parseDiagnosticResponse(response, guestSessionResponseSchema);
         if (signal.aborted || guest.entryKind === "preview") return;
         await activateGuestLocalOwner(guest.choir.id, signal);
-        if (!signal.aborted) setPath(`/choirs/${guest.choir.id}`);
-      } catch { /* The public homepage remains usable if admission is unavailable. */ }
+        if (!signal.aborted) {
+          rememberStartup({ entry, mode, identity: "signed-out", localOwner: false, outcome: "guest-drive" });
+          setPath(`/choirs/${guest.choir.id}`);
+        }
+      } catch { /* The welcome screen remains usable if admission is unavailable. */ }
     }
     void restore(controller.signal, runningInApp);
     return () => { clearTimeout(retry); controller.abort(); };
-  }, [runningInApp]);
+  }, [runningInApp, entry, mode]);
   return path ? <Navigate to={path} replace /> : children;
 }
