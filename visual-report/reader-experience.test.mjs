@@ -109,6 +109,7 @@ for (const layout of ['page', 'continuous']) test(`${layout}: two fingers cancel
   if (layout === 'continuous') await page.getByRole('button', { name: '连续滚动', exact: true }).click();
   else await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await expect(page.getByRole('button', { name: '画笔', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const cdp = await page.context().newCDPSession(page);
   const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
   await send('touchStart', [[500, 300, 1]]);
