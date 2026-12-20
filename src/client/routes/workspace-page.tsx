@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Drum, FileMusic, Mic } from "lucide-react";
-import { MusicLookup, PitchTrace } from "../components/tool-icons";
+import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
@@ -8,7 +8,7 @@ import { IdentityNotice } from "../auth/local-entry";
 import { AppHeader } from "../components/app-header";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { PersonalSettingsLinks } from "../components/personal-settings-links";
-import { PracticeToolLink } from "../components/practice-tool-link";
+import type { PianoLink } from "../piano/use-piano-display";
 import type { DriveLibrarySnapshot } from "../score-library/drive-library";
 import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 import "./workspace-page.css";
@@ -19,12 +19,12 @@ const practiceTools = [
   { path: "rhythm", label: "rhythmPractice", Icon: Drum },
 ] as const;
 
-export default function WorkspacePage({ page }: { page: Page }) {
+export default function WorkspacePage({ page, pianoLink }: { page: Page; pianoLink: PianoLink }) {
   const { choirId } = useParams();
-  return page === "tools" ? <ToolsWorkspace choirId={choirId} /> : <PersonalWorkspaceRoute choirId={choirId} />;
+  return page === "tools" ? <ToolsWorkspace choirId={choirId} pianoLink={pianoLink} /> : <PersonalWorkspaceRoute choirId={choirId} />;
 }
 
-function ToolsWorkspace({ choirId }: { choirId?: string }) {
+function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: PianoLink }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
@@ -60,12 +60,18 @@ function ToolsWorkspace({ choirId }: { choirId?: string }) {
           <PitchTrace size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("pitchMonitor.title")}</strong>
         </Link></li>
-        <PracticeToolLink tool="metronome" drive={drive} experience={experience} />
+        <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
+          <MechanicalMetronome size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("metronome")}</strong>
+        </Link></li>
         <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
           <MusicLookup size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{glossary("title")}</strong>
         </Link></li>
-        <PracticeToolLink tool="piano" drive={drive} experience={experience} />
+        <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
+          <PianoKeys size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("piano.title")}</strong>
+        </Link></li>
       </ul>
     </main>
     <BottomNavigation choirId={choirId} active="tools" />

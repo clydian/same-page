@@ -32,6 +32,7 @@ import "./marketing-home.css";
 import {
   clearPreviewGuestSession,
 } from "../auth/preview-guest-session";
+import { AppFooter } from "../components/app-footer";
 import { AppHeader } from "../components/app-header";
 import { startLoadingJourney } from "../performance/loading-performance";
 import "../drive-entry/drive-entry.css";
@@ -67,8 +68,11 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
   // Explicit admission owns its lifetime even when it replaces the local owner.
   const owner = startupIntent && !invitation.link
     ? identity.localUserId : identity.session.data?.user.id;
+  // Keep the website footer with the public and admission screens. A launch
+  // URL can also render a workspace, including while recovery is pending.
+  const footer = <AppFooter showPolicies={location.pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId} />;
   if (inviteEntry) {
-    return <div className="app-page drive-entry-page startup-entry">
+    return <><div className="app-page drive-entry-page startup-entry">
       <AppHeader />
       <main className="drive-entry-main">
         <section className="drive-entry-welcome" aria-labelledby="invite-entry-title">
@@ -77,11 +81,11 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
           <JoinDrivePanel key={`${owner ?? "guest"}:${invitation.version}`} identity={identity} invitation={invitation.link} onClose={finishInvitation} focused />
         </section>
       </main>
-    </div>;
+    </div>{footer}</>;
   }
-  if (!startupIntent) return <HomeContent key={owner ?? "guest"} identity={identity} appEntry={false} />;
+  if (!startupIntent) return <><HomeContent key={owner ?? "guest"} identity={identity} appEntry={false} />{footer}</>;
   return <StartupEntry key={owner ?? "guest"} identity={identity} entry={startup ? "app" : "legacy-root"}>
-    <HomeContent identity={identity} appEntry />
+    <HomeContent identity={identity} appEntry />{footer}
   </StartupEntry>;
 }
 

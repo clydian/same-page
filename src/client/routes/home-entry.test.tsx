@@ -190,8 +190,10 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByText("恢复连接后会自动加载云盘。离线时可以先用这些工具。", {}, { timeout: 4000 });
+  await screen.findByText("暂时无法连接。恢复连接后会自动加载云盘。", {}, { timeout: 4000 });
   expect(screen.getByRole("button", { name: "重试连接" })).toBeEnabled();
+  expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /节拍器|钢琴/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
   expect(currentStartup()).toMatchObject({ entry: "app", identity: "unreachable", outcome: "unavailable" });
   expectPath("/app");

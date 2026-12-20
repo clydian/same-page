@@ -178,6 +178,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await context.addInitScript(() => {
     new MutationObserver(() => {
       if (document.querySelector(".marketing-hero")) window.sawMarketing = true;
+      if (document.querySelector(".app-footer")) window.sawFooter = true;
       const heading = document.querySelector("main h1")?.textContent;
       if (heading === "我的云盘" || heading === "选择云盘") window.sawIntermediate = true;
     }).observe(document, { subtree: true, childList: true });
@@ -192,9 +193,11 @@ test("installed Chromium keeps preview-only members in the app across offline la
       await context.setOffline(false);
     }
     if (offline && !brief) {
-      await expect(app.getByText("恢复连接后会自动加载云盘。离线时可以先用这些工具。")).toBeVisible();
+      await expect(app.getByText("暂时无法连接。恢复连接后会自动加载云盘。")).toBeVisible();
       await expect(app.getByRole("button", { name: "重试连接" })).toHaveCount(0);
-      await expect(app.getByRole("link", { name: "钢琴", exact: true })).toBeVisible();
+      await expect(app.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
+      await expect(app.getByRole("contentinfo")).toHaveCount(0);
+      assert.equal(await app.evaluate(() => !!window.sawFooter), false);
     } else {
       await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
       assert.equal(await app.evaluate(() => !!window.sawIntermediate), false);
@@ -206,12 +209,20 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await (await launch(true, true)).close();
   const offline = await launch(true);
   const tabs = offline.getByRole("navigation", { name: "主导航" });
+  await tabs.getByRole("link", { name: "工具" }).click();
   await offline.getByRole("link", { name: "节拍器", exact: true }).click();
   await offline.getByRole("button", { name: "开始", exact: true }).click();
   await offline.getByRole("button", { name: "停止", exact: true }).click();
   await offline.getByRole("button", { name: "返回" }).click();
   await tabs.getByRole("link", { name: "首页" }).click();
   await expect(offline.getByRole("heading", { name: "我的云盘" })).toBeVisible();
+  await expect(offline.getByRole("contentinfo")).toHaveCount(0);
+  await expect(offline.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
+  await tabs.getByRole("link", { name: "我的", exact: true }).click();
+  for (const href of ["/help", "/about", "/privacy"]) {
+    await expect(offline.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await tabs.getByRole("link", { name: "工具" }).click();
   await offline.getByRole("link", { name: "钢琴", exact: true }).click();
   const keyboard = offline.getByRole("button", { name: "C4", exact: true }).first();
   await expect(keyboard).toBeVisible();

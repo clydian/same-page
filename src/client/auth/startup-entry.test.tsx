@@ -120,7 +120,7 @@ it("rechecks the session on retry when no local directory can open", async () =>
   render(<MemoryRouter><StartupEntry identity={disconnected}><p>欢迎</p></StartupEntry></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "重试连接" }, { timeout: 4000 }));
   expect(refetch).toHaveBeenCalledTimes(1);
-  await screen.findByText("恢复连接后会自动加载云盘。离线时可以先用这些工具。");
+  await screen.findByText("暂时无法连接。恢复连接后会自动加载云盘。");
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.queryByText("欢迎")).not.toBeInTheDocument();
 });

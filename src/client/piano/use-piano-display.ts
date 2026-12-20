@@ -1,4 +1,4 @@
-import { createContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 
 // Request from the link's activation. The route owns cleanup even while the
@@ -30,7 +30,6 @@ export function usePianoDisplay() {
 }
 
 export type PianoLink = ReturnType<typeof usePianoDisplay>;
-export const PianoLinkContext = createContext<PianoLink | null>(null);
 
 function enterDisplay() {
   if (document.fullscreenElement) return () => {};

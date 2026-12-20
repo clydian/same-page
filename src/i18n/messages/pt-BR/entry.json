@@ -4,7 +4,7 @@
     "loginToCreate": "Entrar para criar um drive",
     "login": "Entrar",
     "restoreLocal": "Restaurando conteúdo local…",
-    "directoryError": "Seus drives serão carregados automaticamente quando você se reconectar. Você pode usar estas ferramentas offline.",
+    "directoryError": "Não foi possível conectar. Seus drives serão carregados automaticamente quando a conexão voltar.",
     "choose": "Escolher um drive",
     "chooseHint": "Escolha o drive que deseja abrir.",
     "lastUnavailable": "O último drive usado não está mais na lista acessível, selecione outro drive.",

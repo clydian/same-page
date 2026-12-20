@@ -55,3 +55,10 @@
 }
 .drive-home-announcement h2 { margin: 0; font-size: .95rem; font-weight: 650; line-height: 1.5; }
 .drive-home-announcement p { margin: .125rem 0 0; color: var(--muted); font-size: .875rem; line-height: 1.55; }
+
+.drive-entry-page:has(.drive-offline) { display: flex; flex-direction: column; }
+.drive-entry-main:has(.drive-offline) { flex: 1; display: grid; align-items: center; }
+.drive-offline { text-align: center; }
+.drive-offline > svg { color: var(--muted); margin-bottom: 1rem; }
+.drive-offline h1 { font-size: 1.375rem; letter-spacing: normal; }
+.drive-offline .drive-entry-copy { margin: .5rem 0 0; text-wrap: balance; }

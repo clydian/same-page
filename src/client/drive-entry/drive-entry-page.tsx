@@ -6,6 +6,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
 import { createDriveHref, loginHref } from "../auth/login-return";
+import { AppFooter } from "../components/app-footer";
 import { AppHeader } from "../components/app-header";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { CreateDriveDialog } from "../drives/create-drive";
@@ -50,7 +51,7 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
   const disconnected = identity.onlineState === "unreachable";
   const retrySession = () => void identity.session.refetch().catch(() => undefined);
   const finishJoin = () => { finishInvitation(); setJoinOpen(false); };
-  return <div className="app-page drive-entry-page">
+  return <><div className="app-page drive-entry-page">
     <AppHeader actions={identity.session.data?.user ? <InstallButton className="header-action" /> : !disconnected && !identity.session.isPending && <Link className="header-action" to="/login">{t("drive.login")}</Link>} />
     <main className="drive-entry-main">
       <IdentityNotice identity={identity} showConnectionIssue={false} />
@@ -65,7 +66,9 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
       if (!open && createRequested) void navigate("/drives", { replace: true });
     }} />}
     {(identity.localUserId || disconnected) && <BottomNavigation active="home" />}
-  </div>;
+  </div>
+    {(firstDriveShown || userId || invitation) && !disconnected && <AppFooter />}
+  </>;
 }
 
 function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {

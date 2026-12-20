@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import type { ApplicationIdentity } from "../auth/application-identity";
-import { PracticeToolLink } from "../components/practice-tool-link";
+import { CloudOff } from "lucide-react";
 import { useNetworkStatus } from "../platform/use-network-status";
 import "./drive-entry.css";
 
@@ -17,13 +17,10 @@ export function DriveRecovery({ identity, retry, pending, localFailure, timeout,
   const online = useNetworkStatus();
   const disconnected = connectionIssue ?? (state === "unreachable" && !localFailure);
   if (disconnected || (!online && state === "authenticated" && !timeout)) {
-    return <section className="drive-entry-welcome" aria-labelledby="drive-entry-title">
+    return <section className="drive-entry-welcome drive-offline" aria-labelledby="drive-entry-title">
+      <CloudOff size={36} strokeWidth={1.5} aria-hidden="true" />
       <h1 id="drive-entry-title">{t("home.myDrives")}</h1>
       <p className="drive-entry-copy" role="status">{t("drive.directoryError")}</p>
-      <ul className="workspace-tools" role="list">
-        <PracticeToolLink tool="metronome" />
-        <PracticeToolLink tool="piano" />
-      </ul>
       {online && <div className="drive-entry-actions">
         <button type="button" className="text-button" disabled={busy} onClick={retry}>
           {busy ? t("identity.retrying") : t("identity.retryConnection")}

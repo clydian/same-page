@@ -4,7 +4,7 @@
     "loginToCreate": "Inicia sesión para crear una unidad",
     "login": "Iniciar sesión",
     "restoreLocal": "Restaurar contenido local…",
-    "directoryError": "Tus unidades se cargarán automáticamente cuando vuelvas a conectarte. Puedes usar estas herramientas sin conexión.",
+    "directoryError": "No hay conexión. Tus unidades se cargarán automáticamente cuando se restablezca la conexión.",
     "choose": "Elegir una unidad",
     "chooseHint": "Elige la unidad que quieres abrir.",
     "lastUnavailable": "El último unidad utilizado ya no está en la lista accesible; seleccione otro unidad.",
