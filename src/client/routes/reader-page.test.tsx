@@ -1326,7 +1326,7 @@ it("keeps a single exit while the PDF never settles", async () => {
 
     fireEvent.click(editButton);
     expect(editButton).toHaveAccessibleName("完成编辑");
-    expect(await screen.findByRole("button", { name: "文字" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "画笔" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -1557,7 +1557,7 @@ it("keeps a single exit while the PDF never settles", async () => {
     expect(activateVerifiedOfflineScore).not.toHaveBeenCalled();
   });
 
-  it("keeps page input read-only until edit is explicit and defaults editing to text", async () => {
+  it("keeps page input read-only until edit is explicit and defaults editing to ink", async () => {
     vi.mocked(fetch).mockImplementation((input: string | URL | Request) => {
       const url = String(input);
       if ((url.includes("/layers") || url.includes("/sync?"))) {
@@ -1683,7 +1683,7 @@ it("keeps a single exit while the PDF never settles", async () => {
     expect(screen.queryByRole("button", { name: "下一页" })).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(screen.getByLabelText("第 1 页笔记层")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "文字" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "画笔" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -1720,6 +1720,7 @@ it("keeps a single exit while the PDF never settles", async () => {
       subscribed: false,
       scoreSubscriptionOverride: null,
     });
+    fireEvent.click(screen.getByRole("button", { name: "文字" }));
     const editingOverlay = screen.getByLabelText("第 1 页笔记层");
     vi.spyOn(editingOverlay, "getBoundingClientRect").mockReturnValue({
       x: 0,
@@ -1951,7 +1952,7 @@ it("keeps a single exit while the PDF never settles", async () => {
     await waitFor(() => expect(editButton).toHaveAttribute("data-state", "ready"));
     fireEvent.click(editButton);
     expect(editButton).toHaveAccessibleName("完成编辑");
-    expect(await screen.findByRole("button", { name: "文字" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "画笔" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

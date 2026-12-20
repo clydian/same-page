@@ -97,10 +97,10 @@ test('chromium: native pen capture retains first contact; touch and mouse keep r
   await page.mouse.click(400, 400);
   await page.getByRole('button', { name: '编辑', exact: true }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('.annotation-overlay[data-editing]').count(), 0);
-  // An older saved eraser falls back to text. Today's eraser is temporary.
+  // An older saved eraser falls back to ink. Today's eraser is temporary.
   await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
-  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'text');
+  assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute('data-tool'), 'ink');
   await page.getByRole('button', { name: '形状', exact: true }).click();
   await page.getByRole('menuitemradio', { name: '矩形', exact: true }).click();
   await page.getByRole('button', { name: '橡皮', exact: true }).click();

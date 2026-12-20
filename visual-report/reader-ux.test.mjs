@@ -101,6 +101,7 @@ test('editing keeps gesture guidance and reflects available history without coll
   await expect(undo).toBeDisabled();
   await expect(redo).toBeDisabled();
   for (const name of ['选择', '画笔', '荧光笔', '橡皮', '文字', '形状']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.getByLabel('第 1 页笔记层', { exact: true }).click({ position: { x: 200, y: 250 } });
   await page.getByRole('textbox', { name: '笔记文本' }).fill('排练提示');
   await expect(hint).not.toBeVisible();

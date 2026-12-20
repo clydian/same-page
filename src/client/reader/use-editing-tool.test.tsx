@@ -10,25 +10,33 @@ it("uses the entry setting for each new session and leaves the active tool and i
     return { ...choice, ...useToolStyle(owner, choice.tool) };
   }, { initialProps: { owner: "user:one" } });
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("text");
+  expect(hook.result.current.tool).toBe("ink");
   expect(localStorage.getItem("note-last-tool:user:one")).toBeNull();
   act(() => hook.result.current.selectTool("highlighter"));
   act(() => hook.result.current.setStyle({ ...hook.result.current.style, opacity: .6 }));
-  act(() => hook.result.current.setEntryToolMode("ink"));
+  act(() => hook.result.current.setEntryToolMode("text"));
   expect(hook.result.current.tool).toBe("highlighter");
   expect(hook.result.current.style.opacity).toBe(.6);
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("ink");
-  act(() => hook.result.current.selectTool("text"));
-  expect(hook.result.current.entryToolMode).toBe("ink");
+  expect(hook.result.current.tool).toBe("text");
+  act(() => hook.result.current.selectTool("ink"));
+  expect(hook.result.current.entryToolMode).toBe("text");
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("ink");
+  expect(hook.result.current.tool).toBe("text");
   act(() => hook.result.current.selectTool("highlighter"));
   expect(hook.result.current.style.opacity).toBe(.6);
   hook.unmount();
   const reopened = renderHook(() => useEditingTool("user:one"));
   act(() => reopened.result.current.startTool(false));
-  expect(reopened.result.current.tool).toBe("ink");
+  expect(reopened.result.current.tool).toBe("text");
+});
+
+it("uses ink for last-used mode until a tool is selected", () => {
+  localStorage.setItem("note-entry-tool:user:one", "last");
+  const hook = renderHook(() => useEditingTool("user:one"));
+  act(() => hook.result.current.startTool(false));
+  expect(hook.result.current.tool).toBe("ink");
+  expect(localStorage.getItem("note-last-tool:user:one")).toBeNull();
 });
 
 it("keeps manual memory across mounts and isolates it by owner", () => {
@@ -44,10 +52,10 @@ it("keeps manual memory across mounts and isolates it by owner", () => {
   expect(hook.result.current.tool).toBe("highlighter");
   hook.rerender({ owner: "guest:drive" });
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("text");
+  expect(hook.result.current.tool).toBe("ink");
   hook.rerender({ owner: "user:two" });
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("text");
+  expect(hook.result.current.tool).toBe("ink");
   hook.rerender({ owner: "user:one" });
   act(() => hook.result.current.startTool(false));
   expect(hook.result.current.tool).toBe("highlighter");
@@ -57,12 +65,12 @@ it("keeps manual memory across mounts and isolates it by owner", () => {
   expect(reopened.result.current.tool).toBe("highlighter");
 });
 
-it("uses text for a legacy eraser and remembers shapes and selection as manual tools", () => {
+it("uses ink for a legacy eraser and remembers shapes and selection as manual tools", () => {
   localStorage.setItem("note-entry-tool:user:one", "last");
   localStorage.setItem("note-last-tool:user:one", "eraser");
   const hook = renderHook(() => useEditingTool("user:one"));
   act(() => hook.result.current.startTool(false));
-  expect(hook.result.current.tool).toBe("text");
+  expect(hook.result.current.tool).toBe("ink");
   for (const tool of ["rectangle", "ellipse", "select"] as const) {
     act(() => hook.result.current.selectTool(tool));
     act(() => hook.result.current.selectTool("eraser"));
@@ -76,12 +84,12 @@ it("falls back on invalid or unreadable storage and retains a choice when writin
   localStorage.setItem("note-last-tool:user:one", "invalid");
   const invalid = renderHook(() => useEditingTool("user:one"));
   act(() => invalid.result.current.startTool(false));
-  expect(invalid.result.current.tool).toBe("text");
+  expect(invalid.result.current.tool).toBe("ink");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("unavailable"); });
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("unavailable"); });
   const hook = renderHook(() => useEditingTool("user:two"));
-  expect(hook.result.current.entryToolMode).toBe("text");
-  expect(hook.result.current.tool).toBe("text");
+  expect(hook.result.current.entryToolMode).toBe("ink");
+  expect(hook.result.current.tool).toBe("ink");
   act(() => hook.result.current.setEntryToolMode("last"));
   act(() => hook.result.current.selectTool("ellipse"));
   act(() => hook.result.current.selectTool("eraser"));

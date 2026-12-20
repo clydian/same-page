@@ -6,17 +6,19 @@ export const entryToolModes = ["text", "ink", "highlighter", "last"] as const;
 export type EntryToolMode = typeof entryToolModes[number];
 const rememberedTools = ["select", "text", "ink", "highlighter", ...shapeTools] as const satisfies readonly AnnotationTool[];
 
+const defaultTool = "ink";
+
 function readPreferences(owner: string) {
   try {
     const entry = localStorage.getItem(`note-entry-tool:${owner}`);
     const last = localStorage.getItem(`note-last-tool:${owner}`);
     return {
       owner,
-      entryToolMode: entryToolModes.find(mode => mode === entry) ?? "text",
-      lastTool: rememberedTools.find(tool => tool === last) ?? "text",
+      entryToolMode: entryToolModes.find(mode => mode === entry) ?? defaultTool,
+      lastTool: rememberedTools.find(tool => tool === last) ?? defaultTool,
     };
   } catch {
-    return { owner, entryToolMode: "text" as const, lastTool: "text" as const };
+    return { owner, entryToolMode: defaultTool, lastTool: defaultTool } as const;
   }
 }
 
@@ -26,7 +28,7 @@ function savePreference(key: string, value: string) {
 }
 
 export function useEditingTool(owner: string) {
-  const [tool, setTool] = useState<AnnotationTool>("text");
+  const [tool, setTool] = useState<AnnotationTool>(defaultTool);
   const [saved, setSaved] = useState(() => readPreferences(owner));
   const preferences = saved.owner === owner ? saved : readPreferences(owner);
   if (saved !== preferences) setSaved(preferences);

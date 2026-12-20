@@ -56,13 +56,13 @@ test(`webkit: saved PDF text keeps its font size proportional to the page`, asyn
 test(`chromium: tool switching retains ink geometry and last-used mode restores the tool after reload`, async context => {
   const page = await open(context, chromium);
   await page.getByRole('button', { name: '编辑', exact: true }).click();
-  await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '画笔', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const settings = page.getByRole('button', { name: '标注设置', exact: true });
   await settings.click();
   const entryTool = page.getByRole('combobox', { name: '默认工具', exact: true });
-  await expect(entryTool).toHaveValue('text');
+  await expect(entryTool).toHaveValue('ink');
   await entryTool.selectOption('last');
-  await expect(page.getByRole('button', { name: '文字', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '画笔', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await settings.click();
   await page.getByRole('button', { name: '荧光笔', exact: true }).click();
   const overlay = page.getByLabel('第 1 页笔记层');

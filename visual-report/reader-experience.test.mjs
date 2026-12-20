@@ -25,6 +25,7 @@ test('two-finger editing pans the score without leaving a text placement', async
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '放大', exact: true }).click();
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
   const reader = page.locator('.page-reader__viewport');
   await reader.evaluate(el => el.scrollTop = 150);
@@ -44,6 +45,7 @@ test('guest edits survive reload without any annotation mutation request', async
   page.on('request', request => { if (new URL(request.url()).pathname.includes('/api/') && !['GET', 'HEAD'].includes(request.method())) mutations.push(request.url()); });
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
   await page.getByLabel('第 1 页笔记层').click({ position: { x: 200, y: 250 } });
   await page.getByRole('textbox', { name: '笔记文本' }).fill('本机试写');
@@ -60,6 +62,7 @@ test('signed-in experience stays local and does not upload notes', async context
   page.on('request', request => { if (new URL(request.url()).pathname.includes('/api/') && !['GET', 'HEAD'].includes(request.method())) mutations.push(request.url()); });
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
   await page.getByLabel('第 1 页笔记层').click({ position: { x: 200, y: 250 } });
   await page.getByRole('textbox', { name: '笔记文本' }).fill('登录后的体验');
@@ -78,6 +81,7 @@ test('fullscreen includes the text portal and exits on leaving the reader', asyn
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.locator('.annotation-controls').waitFor();
   await page.getByLabel('第 1 页笔记层').click({ position: { x: 200, y: 250 } });
   await expect(page.getByRole('textbox', { name: '笔记文本' })).toBeFocused();
@@ -105,7 +109,7 @@ for (const layout of ['page', 'continuous']) test(`${layout}: two fingers cancel
   if (layout === 'continuous') await page.getByRole('button', { name: '连续滚动', exact: true }).click();
   else await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
-  await page.getByRole('button', { name: '画笔', exact: true }).click();
+  await expect(page.getByRole('button', { name: '画笔', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const cdp = await page.context().newCDPSession(page);
   const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
   await send('touchStart', [[500, 300, 1]]);
@@ -129,11 +133,13 @@ for (const layout of ['page', 'continuous']) test(`${layout}: text owns a second
   if (layout === 'continuous') await page.getByRole('button', { name: '连续滚动', exact: true }).click();
   else await page.getByRole('button', { name: '更多', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   await page.locator('.annotation-overlay').first().click({ position: { x: 180, y: 200 } });
   await page.getByRole('textbox', { name: '笔记文本' }).fill('手势归属');
   await page.getByRole('form', { name: '文字输入' }).click({ position: { x: 12, y: 80 } });
   await page.getByRole('button', { name: '完成编辑', exact: true }).click();
   await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('button', { name: '文字', exact: true }).click();
   const text = page.getByRole('button', { name: '手势归属', exact: true });
   const bounds = await text.boundingBox();
   const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
