@@ -144,6 +144,38 @@ describe("AppRoutes", () => {
     expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
   });
 
+  it("only offers direct installation on the homepage after a browser offer and respects dismissal", async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    vi.stubGlobal("matchMedia", (query: string) => {
+      const media = matchMedia(query);
+      if (query === "(display-mode: browser)") Object.defineProperty(media, "matches", { value: true });
+      return media;
+    });
+    const prompt = vi.fn();
+    const offer = () => act(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt })));
+    const suggestion = () => screen.queryByRole("complementary", { name: "安装建议" });
+    const home = <MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>;
+    const view = render(home);
+    await screen.findByRole("heading", { name: "一份谱，一起练" });
+    expect(suggestion()).toBeNull();
+    try {
+      offer();
+      const banner = screen.getByRole("complementary", { name: "安装建议" });
+      expect(within(banner).getByRole("button", { name: "安装合谱" })).toBeVisible();
+      fireEvent.click(within(banner).getByRole("button", { name: "关闭安装建议" }));
+      expect(suggestion()).toBeNull();
+      view.unmount();
+      render(home);
+      await screen.findByRole("heading", { name: "一份谱，一起练" });
+      offer();
+      expect(suggestion()).toBeNull();
+      expect(prompt).not.toHaveBeenCalled();
+      expect(screen.getByRole("link", { name: "FAQ" })).toBeVisible();
+    } finally {
+      localStorage.removeItem("install-dismissed");
+    }
+  });
+
   it("opens the public installation FAQ in place and moves focus to the answer", async () => {
     render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
     const link = await screen.findByRole("link", { name: "FAQ" });

@@ -13,7 +13,7 @@ import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { detectInstallGuide, InstallContext } from "./install-context";
-import { rememberAppSeen } from "./install-suggestion";
+import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./install-suggestion";
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
@@ -47,6 +47,8 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const busyRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [promptUsed, setPromptUsed] = useState(false);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
@@ -98,13 +100,16 @@ export function InstallProvider({ children }: { children: ReactNode }) {
     busyRef.current = true;
     promptRef.current = null;
     setBusy(true);
+    setPromptUsed(true);
     setPrompt(null); // A browser event can only be consumed once.
     try {
       const result = await event.prompt();
       if (result.outcome === "accepted") setRequested(true);
-      else feedback.setMessage(t("installProvider.cancelled"), { duration: 5000 });
-    } catch { feedback.setMessage(t("installProvider.promptFailed"), { duration: 5000 }); }
-    finally { busyRef.current = false; setBusy(false); }
+      else if (open) feedback.setMessage(t("installProvider.cancelled"), { duration: 5000 });
+    } catch {
+      if (!open) setOpen(true);
+      feedback.setMessage(t("installProvider.promptFailed"), { duration: 5000 });
+    } finally { busyRef.current = false; setBusy(false); }
   };
   const show = () => {
     const drive = /^\/choirs\/([^/]+)/.exec(pathname)?.[1];
@@ -118,7 +123,17 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const android = deviceGuide.startsWith("android") || guide.startsWith("android");
   const hidden = runningInApp || installed;
   const hasGuide = guide !== "desktop" || Boolean(prompt) || /Chrome\/|Edg\/|Macintosh.*Version\/.*Safari\//.test(navigator.userAgent);
-  return <InstallContext value={{ hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable: Boolean(prompt) && !external, suggest: browser && hasGuide && !hidden && !requested, open: show }}>
+  const suggest = browser && hasGuide && !hidden && !requested && !dismissed && canSuggestInstall();
+  const nativeAvailable = !external && typeof prompt?.prompt === "function";
+  const dismissSuggestion = () => {
+    setDismissed(true);
+    dismissInstallSuggestion();
+  };
+  return <InstallContext value={{
+    hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable, suggest, open: show, dismissSuggestion,
+    // A fresh event after cancellation is still available from the manual guide.
+    promptInstall: suggest && nativeAvailable && !promptUsed ? () => void install() : null,
+  }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">

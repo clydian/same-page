@@ -8,6 +8,8 @@ export const InstallContext = createContext<{
   requested: boolean;
   nativeAvailable: boolean;
   suggest: boolean;
+  promptInstall: (() => void) | null;
+  dismissSuggestion: () => void;
   open: () => void;
 } | null>(null);
 

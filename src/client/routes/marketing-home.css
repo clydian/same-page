@@ -420,3 +420,35 @@
   font-weight: 600;
   color: var(--brand);
 }
+
+.home-install-offer {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(90%, 44rem);
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem;
+  border-radius: 16px;
+  background: #eef4f0;
+  overflow-wrap: anywhere;
+}
+.home-install-offer span {
+  flex: 1;
+}
+.home-install-offer .primary-button {
+  min-height: 44px;
+  padding-inline: 1rem;
+  white-space: normal;
+}
+.home-install-offer .icon-button {
+  flex: 0 0 44px;
+  color: var(--brand);
+}
+@media (max-width: 600px) {
+  .home-install-offer span {
+    display: none;
+  }
+  .home-install-offer .primary-button {
+    flex: 1;
+  }
+}

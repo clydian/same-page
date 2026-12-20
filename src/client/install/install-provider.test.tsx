@@ -190,3 +190,48 @@ it("never fetches or shows APK installation inside WeChat", () => {
   expect(screen.queryByText("下载 Android 安装包")).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+function offerNativeInstall(prompt: () => Promise<{ outcome: string }>) {
+  const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
+  act(() => window.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+}
+
+it("uses the drive suggestion click for the native prompt and does not nag after cancellation", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
+  mount();
+  const card = within(screen.getByRole("complementary"));
+  expect(card.queryByRole("button", { name: "安装合谱" })).toBeNull();
+  const prompt = vi.fn().mockResolvedValue({ outcome: "dismissed" });
+  offerNativeInstall(prompt);
+  expect(prompt).not.toHaveBeenCalled();
+  fireEvent.click(card.getByRole("button", { name: "安装合谱" }));
+  expect(prompt).toHaveBeenCalledTimes(1);
+  await act(async () => {});
+  expect(screen.queryByRole("dialog")).toBeNull();
+  offerNativeInstall(prompt);
+  expect(card.queryByRole("button", { name: "安装合谱" })).toBeNull();
+  fireEvent.click(card.getByRole("button", { name: "怎么安装" }));
+  expect(screen.getByRole("dialog")).toBeVisible();
+  expect(prompt).toHaveBeenCalledTimes(1);
+});
+
+it("removes the suggestion after acceptance without opening another dialog", async () => {
+  mount();
+  const prompt = vi.fn().mockResolvedValue({ outcome: "accepted" });
+  offerNativeInstall(prompt);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "安装合谱" })));
+  expect(prompt).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("falls back to the manual guide if the native window cannot open", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Chrome/125");
+  mount();
+  offerNativeInstall(vi.fn().mockRejectedValue(new Error("unavailable")));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "安装合谱" })));
+  const guide = within(screen.getByRole("dialog"));
+  expect(screen.getByRole("status")).toHaveTextContent("暂时无法打开安装窗口");
+  expect(guide.getByText(/投放、保存和分享/)).toBeVisible();
+});
