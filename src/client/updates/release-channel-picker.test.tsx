@@ -1,7 +1,8 @@
 import { readReleaseReceipt, writeReleaseReceipt } from "../../shared/release-receipt";
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ReleaseChannelPicker } from './release-channel-picker';
+import { releaseChangeKey } from './release-channel';
+import { ReleaseChannelMonitor, ReleaseChannelPicker } from './release-channel-picker';
 import { releaseContract, type ReleaseTarget } from '../../shared/release-channels';
 import { UpdateDetails } from '../components/reload-prompt';
 import { setUpdateStatus } from './update-status';
@@ -27,6 +28,7 @@ it('persists explicit intent, confirms Cookie readback and prepares an update wi
   await act(async()=>fireEvent.click(beta));
   await waitFor(()=>expect(post).toHaveBeenCalledWith(expect.objectContaining({channel:'beta'})));
   expect((await readReleaseReceipt(location.origin)).confirmed?.channel).toBe('beta');expect(check).toHaveBeenCalled();
+  expect(localStorage.getItem(releaseChangeKey)).toMatch(/^[a-f0-9-]{36}$/);
   expect(beta).toHaveAttribute('aria-pressed','true');
   expect(screen.getByRole('status')).toHaveTextContent('当前仍运行稳定版');
   act(()=>setUpdateStatus({phase:'ready',message:'更新已准备好'}));
@@ -74,4 +76,25 @@ it('keeps normal update wording when a newer build belongs to the running channe
   expect(screen.queryByRole('button', { name: '切换到稳定版' })).toBeNull();
   act(() => setUpdateStatus({ phase: 'current', message: '检查完成，当前版本继续运行' }));
   expect(screen.getByRole('status')).not.toHaveTextContent('选择已保存');
+});
+
+it('ignores other tabs’ preferences and reads the Cookie authority on a channel signal or clear', async () => {
+  vi.stubGlobal('__SAME_PAGE_RELEASE_CHANNELS__', true);
+  const stable = { channel: 'stable', intent: 'default', revision: 1, target: 'a'.repeat(40), backend: 'b'.repeat(40), contract: releaseContract };
+  const match = async () => Response.json({ confirmed: stable, permitted: stable });
+  vi.stubGlobal('caches', { open: async () => ({ match }) });
+  const read = vi.fn(async () => Response.json(stable));
+  vi.stubGlobal('fetch', read);
+  await act(async () => { render(<ReleaseChannelMonitor />); });
+  expect(read).toHaveBeenCalledTimes(1);
+  const notify = (key: string | null) => act(async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue: key ? 'beta' : null }));
+  });
+  await notify('note-tool-color:fixture:ink');
+  await notify('note-tool-style:fixture:ink');
+  expect(read).toHaveBeenCalledTimes(1);
+  await notify(releaseChangeKey);
+  expect(read).toHaveBeenCalledTimes(2);
+  await notify(null);
+  expect(read).toHaveBeenCalledTimes(3);
 });
