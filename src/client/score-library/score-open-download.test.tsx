@@ -70,15 +70,16 @@ beforeEach(async () => {
 });
 afterEach(() => { revokeOfflinePreparationIdentity("user"); clearReaderDocumentCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function Location() { return <div data-testid="location">{useLocation().pathname}</div>; }
-function view() {
-  return render(<MemoryRouter initialEntries={["/choirs/drive"]}>
+function library() {
+  return <MemoryRouter initialEntries={["/choirs/drive"]}>
     <PreparedScoreLink score={score} sessionId="session" userId="user" choirId="drive" scoreId="score" local={false} label="排练" description="PDF" onOpen={() => {}}>
       排练
     </PreparedScoreLink>
     <OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />
     <Location />
-  </MemoryRouter>);
+  </MemoryRouter>;
 }
+function view() { return render(library()); }
 async function save() {
   const button = await screen.findByRole("button", { name: /^离线副本：/ });
   await waitFor(() => expect(button).toBeEnabled());
@@ -100,6 +101,21 @@ it.each(["open", "save"])("shares real bytes when %s starts first; cancelling op
   await act(async () => finish());
   await waitFor(async () => expect((await findVerifiedOfflineScore(workspace))?.versionId).toBe("v1"));
   expect(requests).toBe(1); expect(engine.getDocument).not.toHaveBeenCalled(); stays();
+});
+
+it("rejoins the download on return without restoring reader navigation", async () => {
+  const page = view();
+  open();
+  await screen.findByRole("progressbar", { name: "下载乐谱" });
+  page.rerender(<MemoryRouter><Location /></MemoryRouter>);
+  expect(requestSignal?.aborted).toBe(false);
+
+  page.rerender(library());
+  expect(screen.getByRole("progressbar", { name: "下载乐谱" })).toHaveAttribute("value", "50");
+  await act(async () => finish());
+  await waitFor(async () => expect((await findVerifiedOfflineScore(workspace))?.versionId).toBe("v1"));
+  expect(requests).toBe(1);
+  stays();
 });
 
 it("aborts the last open and never navigates on a late completion", async () => {

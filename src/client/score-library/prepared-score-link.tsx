@@ -18,16 +18,11 @@ import { captureOfflineFileFence } from "../offline/local-files";
 import { pdfFailureCategory } from "../diagnostics/diagnostics";
 import { ScoreLink } from "./score-link";
 import { ScoreDownloadProgress } from "./score-download-progress";
+import { openings, type OpenRequest } from "./score-openings";
 import "./prepared-score-link.css";
 
-type OpenRequest = {
-  cancel: () => void;
-  progress: PdfLoadProgress | null;
-  scoreKey: string;
-};
-// An open can outlive its row when a different score enters the reader.
-// Only the most recent selection may navigate, even if it is later cancelled.
-const openings = new Map<string, OpenRequest>();
+// Leaving the list withdraws navigation, not the download. Only a fresh
+// selection can send the user back to the reader.
 let selection: { request: OpenRequest; navigate: () => void } | null = null;
 const listeners = new Map<string, Set<() => void>>();
 function notify(target: string) {
@@ -75,7 +70,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
     }
     return () => {
       const request = openings.get(target);
-      if (request && selection?.request === request) request.cancel();
+      if (request && selection?.request === request) selection = null;
     };
   }, [scoreKey, target]);
   const ready = offline?.scopeKey === workspace?.scopeKey && offline?.record?.versionId === score.currentVersion.id && !offline.invalid;
@@ -104,7 +99,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       notify(target);
     };
     const current: OpenRequest = {
-      progress: null, scoreKey,
+      progress: null, scoreKey, choirId: score.choirId,
       cancel: () => {
         if (cancelled) return;
         cancelled = true;

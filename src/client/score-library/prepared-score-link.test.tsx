@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { PreparedScoreLink } from "./prepared-score-link";
+import { cancelScoreOpenings } from "./score-openings";
 
 const load = vi.hoisted(() => vi.fn());
 const offline = vi.hoisted(() => ({ ready: false }));
@@ -19,7 +20,7 @@ function pending() {
   const promise = new Promise<object>((yes, no) => { resolve = yes; reject = no; });
   return { promise, resolve, reject, release: vi.fn() };
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => { cancelScoreOpenings(); vi.useRealTimers(); });
 beforeEach(() => { offline.ready = false; load.mockReset(); });
 it("keeps failed uncached opens in the list and retries by clicking again", async () => {
   const task = pending(); load.mockReturnValue(task);
