@@ -64,3 +64,16 @@ test("image analysis sends only the crop and question, rejects invented playback
     vi.unstubAllGlobals();
   }
 });
+
+test("oversized requests stop before authentication or model access", async () => {
+  const { assistantRoutes } = await import("./routes");
+  const response = await assistantRoutes.request(
+    "/choirs/a/scores/b/assistant",
+    {
+      method: "POST",
+      body: "x".repeat(605000),
+    },
+    env,
+  );
+  expect(response.status).toBe(413);
+});
