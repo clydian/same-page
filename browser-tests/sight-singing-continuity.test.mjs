@@ -177,7 +177,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
 
   await cold.getByRole("button", { name: new RegExp(title) }).click();
   const resultsUrl = `${question}/results`;
-  const filteredUrl = `${resultsUrl}?badges=1&version=1&voiceId=0%3A0%3A0&speed=1`;
+  const filteredUrl = `${resultsUrl}?badges=1&version=1&partId=0&speed=1`;
   const posting = Promise.withResolvers();
   const releasePost = Promise.withResolvers();
   t.after(() => releasePost.resolve());

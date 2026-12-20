@@ -229,10 +229,9 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     // Both the preview and the save use the last applied alignment.
     const { score, badge, line: { voice } } = take.review;
     if (score.percent === null) return undefined;
-    const voiceName = voice.multiple ? t('sight.voiceDetail', { name: selected.label, staff: voice.staff + 1, voice: voice.voice + 1 }) : selected.label;
     return { id: take.id, score: score.percent, speed, perfect: score.perfect, writtenOctave: score.writtenOctave, badge,
-      version: questionVersion, voiceId: voice.id, voiceName };
-  }, [take, assessableNotes, questionVersion, selected.label, speed, t]);
+      version: questionVersion, voiceId: voice.id, voiceName: selected.label };
+  }, [take, assessableNotes, questionVersion, selected.label, speed]);
   const { confirm, status: submissionStatus } = usePracticeSubmission(attempt, onScored);
 
   const toggleTonic = () => {
@@ -596,7 +595,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       </div>
     </section>}
 
-    <PracticeResultSheet acknowledgeOnClose open={result.sheet} returning={result.returning} board={board} voiceId={take?.review.line.voice.id ?? voice.id}
+    <PracticeResultSheet acknowledgeOnClose open={result.sheet} returning={result.returning} board={board} voiceId={selected.id}
       attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
       grade={take && {
         score: take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
