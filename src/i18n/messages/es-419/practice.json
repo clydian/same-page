@@ -444,6 +444,12 @@
     "onTime": "A tiempo"
   },
   "sight": {
+    "pickScore": "Partitura",
+    "naming": "Obra y título",
+    "release": "Publicar",
+    "nextStep": "Siguiente",
+    "previousStep": "Atrás",
+    "renamePiece": "Renombrar obra",
     "piece": "Obra",
     "unfiled": "Sin clasificar",
     "bySource": "Agrupar por fuente",

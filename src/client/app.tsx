@@ -30,12 +30,12 @@ import { ProductIntroPage } from "./routes/product-intro-page";
 import DriveEntryPage from "./drive-entry/drive-entry-page";
 import DriveHomePage from "./drive-entry/drive-home-page";
 import WorkspacePage from "./routes/workspace-page";
+import DriveManagementPage, { MembershipManagementPage, SharedLayerManagementPage } from "./routes/drive-management-route";
 import { libraryRoute } from "./score-library/library-route";
 
 const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
 const HelpPage = lazy(() => import("./routes/help-page"));
-const DriveManagementPage = lazy(() => import("./routes/drive-management-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
@@ -47,13 +47,9 @@ const PianoPage = lazy(() => import("./piano/piano-page"));
 const PersonalSettingsPage = lazy(() => import("./routes/personal-settings-page"));
 const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
 const UserLifecyclePage = lazy(() => import("./routes/user-lifecycle-page"));
-const MembershipManagementPage = lazy(() => import("./routes/membership-management-page"));
 const AuthPage = lazy(() => import("./routes/auth-page"));
 const DriveLayerPreferencesPage = lazy(
   () => import("./routes/drive-layer-preferences-page"),
-);
-const SharedLayerManagementPage = lazy(
-  () => import("./routes/shared-layer-management-page"),
 );
 const SharedLayerDetailsPage = lazy(
   () => import("./routes/shared-layer-details-page"),
@@ -62,6 +58,12 @@ const LocalStoragePage = lazy(() => import("./routes/local-storage-page"));
 const PolicyPage = lazy(() => import("./routes/policy-pages"));
 const PrivacyPage = lazy(() => import("./routes/privacy-page"));
 const DiagnosticsPage = lazy(() => import("./diagnostics/diagnostics-page"));
+
+// Keep the scoped preview alive between the settings list and its default detail.
+function DriveInfoRoute({ index = false }: { index?: boolean }) {
+  const { choirId } = useParams();
+  return <RouteContent resetKey={choirId}><DriveManagementPage section="info" index={index} /></RouteContent>;
+}
 
 export function AppRoutes() {
   const pianoLink = usePianoDisplay();
@@ -114,8 +116,9 @@ export function AppRoutes() {
             <Route path="/choirs/:choirId/me" element={<RouteContent><LeaveDrivePage /></RouteContent>} />
             <Route path="/install" element={<RouteContent><InstallPage /></RouteContent>} />
             <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
-            <Route path="/choirs/:choirId/settings" element={<RouteContent><DriveManagementPage section="info" index /></RouteContent>} />
-            {(["info", "admission", "trash", "subscription"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
+            <Route path="/choirs/:choirId/settings" element={<DriveInfoRoute index />} />
+            <Route path="/choirs/:choirId/settings/info" element={<DriveInfoRoute />} />
+            {(["admission", "trash", "subscription"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
             <Route path="/appearance" element={<RouteContent><AppearancePage /></RouteContent>} />
             <Route path="/user/lifecycle" element={<RouteContent><UserLifecyclePage /></RouteContent>} />
             <Route path="/choirs/:choirId/memberships" element={<RouteContent><MembershipManagementPage /></RouteContent>} />

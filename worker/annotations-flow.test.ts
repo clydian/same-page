@@ -991,6 +991,18 @@ describe("annotation layers and object synchronization", () => {
       ]),
     });
 
+    const saved = await callWorker(`${managementPath}/E/preference`, {
+      ...jsonRequest(member.cookie, { subscribed: false, colorOverride: "#ABCDEF" }),
+      method: "PUT",
+    });
+    expect(saved.status).toBe(200);
+    const updated = await callWorker(preferencePath, { headers: { cookie: member.cookie } });
+    expect(await updated.json()).toMatchObject({
+      layers: expect.arrayContaining([expect.objectContaining({
+        slot: "E", subscribed: false, colorOverride: "#abcdef", displayColor: "#abcdef", colorSource: "drive",
+      })]),
+    });
+
     expect((await callWorker(managementPath, {
       headers: { cookie: member.cookie },
     })).status).toBe(403);
@@ -1028,6 +1040,11 @@ describe("annotation layers and object synchronization", () => {
     expect(((await grantedManagement.json()) as {
       layers: Array<{ slot: string; grantedMemberCount: number }>;
     }).layers.find((layer) => layer.slot === "E")?.grantedMemberCount).toBe(1);
+
+    await env.DB.prepare("UPDATE choir_shared_layer_settings SET active = 0 WHERE choir_id = ?")
+      .bind(fixture.choirId).run();
+    const empty = await callWorker(preferencePath, { headers: { cookie: member.cookie } });
+    expect(await empty.json()).toEqual({ drive: { id: fixture.choirId, name: "小红花云盘" }, layers: [] });
 
     await env.DB.prepare("UPDATE memberships SET status = 'removed' WHERE id = ?")
       .bind(member.membershipId)

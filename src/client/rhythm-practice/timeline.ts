@@ -1,6 +1,6 @@
 import { model } from '@coderline/alphatab';
 import type { QuestionBeats } from '../../shared/sight-singing';
-import { practiceBeatAccent, type PracticeClick } from '../playback/practice-metronome';
+import { practiceBeatAccent, type PracticeClick } from '../../shared/practice-beat';
 import type { RhythmTargetTiming } from './scoring';
 import { beatsInVisit, ticksPerBeat, visitClock, visitWindow, type Melody, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 

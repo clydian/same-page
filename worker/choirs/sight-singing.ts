@@ -7,6 +7,7 @@ import {
   libraryPiece, type CatalogFields, type SingingManifest, publishQuestionSchema, reuseQuestionSnapshotSchema, SIGHT_SINGING_SCORE_MAX_BYTES, uploadQuestionSchema,
   type PracticeQuestionType, type PublishedQuestion, type QuestionBeats, type QuestionPublication,
 } from '../../src/shared/sight-singing';
+import { scoreDisplayName } from '../../src/shared/score-display-name';
 import { AttachmentError } from '../attachments/storage';
 import { AuthorizationError } from '../auth/authorization';
 import type { AppEnvironment } from '../env';
@@ -25,7 +26,8 @@ const librarySource = `FROM score_attachments a JOIN scores s ON s.id = a.score_
   AND a.trashed_at IS NULL AND a.purged_at IS NULL AND s.trashed_at IS NULL AND s.purged_at IS NULL AND s.current_version_id IS NOT NULL`;
 const columns = `piece AS pieceJson, id, title, score_id AS scoreId, attachment_id AS attachmentId, attachment_revision AS revision, first_visit AS first, last_visit AS last,
   version, write_id AS writeId, exercise_type AS exerciseType, publication, publisher_membership_id AS publisherMembershipId, publisher_name AS publisherName`;
-const questionSelection = `SELECT q.piece AS pieceJson, v.singing_parts AS manifestJson, snapshot.object_key AS snapshotKey, q.id, q.title, q.score_id AS scoreId, q.attachment_id AS attachmentId, q.attachment_revision AS revision,
+const questionSelection = `SELECT q.piece AS pieceJson,
+  (SELECT file_name FROM scores WHERE choir_id = q.choir_id AND id = q.score_id AND purged_at IS NULL AND trashed_at IS NULL) AS pdfName, v.singing_parts AS manifestJson, snapshot.object_key AS snapshotKey, q.id, q.title, q.score_id AS scoreId, q.attachment_id AS attachmentId, q.attachment_revision AS revision,
   q.first_visit AS first, q.last_visit AS last, v.first_beat AS firstBeat, v.last_beat AS lastBeat, q.version, snapshot.name AS snapshotName,
   v.snapshot_id AS snapshotId, v.fingerprint, q.write_id AS writeId,
   q.exercise_type AS exerciseType, q.publication, q.publisher_membership_id AS publisherMembershipId, q.publisher_name AS publisherName
@@ -39,7 +41,7 @@ type Source = { kind: 'library'; scoreId: string; attachmentId: string; revision
 type Publication = CatalogFields & { title: string; first: number; last: number; expectedVersion: number | null; expectedEditToken?: string;
   publication?: QuestionPublication; source: Source } & QuestionBeats;
 type QuestionRow = Omit<PublishedQuestion, 'snapshot' | 'publisher' | 'canEdit' | 'exerciseType' | keyof QuestionBeats> & QuestionBeats & {
-  pieceJson: string | null; manifestJson: string | null; snapshotKey: string;
+  pdfName?: string | null; pieceJson: string | null; manifestJson: string | null; snapshotKey: string;
   snapshotName: string | null; snapshotId: string | null; fingerprint: string | null; writeId: string | null;
   exerciseType: PracticeQuestionType; publication: QuestionPublication; publisherMembershipId: string | null; publisherName: string | null;
 };
@@ -51,13 +53,21 @@ type Actor = ReturnType<typeof actorFor>;
 const canEdit = (row: Pick<QuestionRow, 'publication' | 'publisherMembershipId'>, actor: Actor) => row.publication === 'official'
   ? actor.canPublishOfficial : row.publisherMembershipId === actor.id;
 
+// Legacy rows use the same source identity as questionPiece. Explicit null stays unfiled.
+function derivedPiece(row: QuestionRow) {
+  const piece = libraryPiece(row.scoreId, row.attachmentId, row.snapshotName!);
+  if (piece && row.exerciseType === 'rhythm' && row.pdfName) piece.name = scoreDisplayName(row.pdfName);
+  return piece;
+}
+
 function serialize({ snapshotName, writeId, ...row }: QuestionRow, actor: Actor) {
   if (!snapshotName || !writeId) throw new Error('published_question_snapshot_missing');
   const { id, title, scoreId, attachmentId, revision, first, last, firstBeat, lastBeat, version } = row;
   const publisher = row.publication === 'official' ? { kind: 'official' }
     : { kind: 'member', name: row.publisherName ?? '', own: row.publisherMembershipId === actor.id };
   return { id, title, scoreId, attachmentId, revision, first, last, version,
-    ...(row.pieceJson && { piece: JSON.parse(row.pieceJson) }),
+    ...(row.pieceJson ? { piece: JSON.parse(row.pieceJson) }
+      : row.exerciseType === 'rhythm' && row.pdfName && { piece: derivedPiece({ ...row, snapshotName, writeId }) }),
     ...(row.manifestJson && { singing: JSON.parse(row.manifestJson) }),
     ...(row.exerciseType === 'rhythm' && { exerciseType: row.exerciseType }),
     ...(firstBeat != null && { firstBeat }), ...(lastBeat != null && { lastBeat }),
@@ -208,6 +218,34 @@ sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
   return serveStoredFile(context, { ...row, headers: { 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(row.name).replace(/'/g, '%27')}` } });
 });
 
+// One guarded update covers explicit pieces and the implicit library group from 0062.
+// Rotate every edit token so stale question edits cannot restore a previous name.
+sightSingingRoutes.patch(`${base}/:id/piece`, bodyLimit({ maxSize: 2048 }), async context => {
+  const choirId = context.req.param('choirId'), db = context.env.DB;
+  const kind = exerciseType(context.req.param('exerciseType'));
+  const member = await readOrdinaryPracticeMember(context, choirId);
+  assertPracticeUser(context, member.userId, 'required');
+  if (!actorFor(member).canPublishOfficial) throw new AuthorizationError();
+  const id = z.uuid().safeParse(context.req.param('id'));
+  const input = z.object({ editToken: z.uuid(), name: z.string().trim().min(1).max(80) }).strict()
+    .safeParse(await context.req.json().catch(() => null));
+  if (!id.success || !input.success) return context.json({ error: 'invalid_question' }, 400);
+  const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-question', 30);
+  if (limited) return limited;
+  const row = await readCurrent(db, choirId, id.data, kind);
+  const piece = row && (row.pieceJson ? JSON.parse(row.pieceJson) : derivedPiece(row));
+  if (!piece || row?.writeId !== input.data.editToken) return context.json({ error: 'question_conflict' }, 409);
+  const result = await db.prepare(`UPDATE sight_singing_questions SET piece = ?, write_id = ?
+    WHERE choir_id = ? AND exercise_type = ? AND
+      (CASE WHEN piece IS NULL THEN json_array(score_id, attachment_id) ELSE json_extract(piece, '$.id') END) = ?
+      AND EXISTS (SELECT 1 FROM sight_singing_questions anchor
+        WHERE anchor.choir_id = ? AND anchor.exercise_type = ? AND anchor.id = ? AND anchor.write_id = ?)
+      AND ${operationPredicate(publishPermission)} AND ${activeDrive}`)
+    .bind(JSON.stringify({ id: piece.id, name: input.data.name }), crypto.randomUUID(), choirId, kind, piece.id,
+      choirId, kind, id.data, input.data.editToken, member.id, choirId).run();
+  return result.meta.changes ? context.body(null, 204) : context.json({ error: 'question_conflict' }, 409);
+});
+
 sightSingingRoutes.put(`${base}/:id`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
@@ -244,28 +282,27 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (tags && (!tracks || Object.keys(tags).some(key => !tracks.includes(Number(key))))) {
     return context.json({ error: 'invalid_parts' }, 400);
   }
-  if (kind === 'rhythm' && (destination !== undefined || tracks)) return context.json({ error: 'invalid_question' }, 400);
   let pieceJson = current?.pieceJson ?? null;
   if (destination === null) pieceJson = 'null';
   else if (destination && 'name' in destination) pieceJson = JSON.stringify({ id: crypto.randomUUID(), name: destination.name });
   else if (destination) {
     const target = await readCurrent(db, choirId, destination.questionId, kind);
     if (!target || target.writeId !== destination.editToken) return conflict();
-    pieceJson = target.pieceJson ?? JSON.stringify(libraryPiece(target.scoreId, target.attachmentId, target.snapshotName!));
+    pieceJson = target.pieceJson ?? JSON.stringify(derivedPiece(target));
     if (pieceJson === 'null') return conflict();
     permission += ` AND EXISTS (SELECT 1 FROM sight_singing_questions dest
-      WHERE dest.choir_id = ? AND dest.id = ? AND dest.write_id = ? AND dest.exercise_type = 'sight-singing')`;
-    permissionValues.push(choirId, destination.questionId, destination.editToken);
+      WHERE dest.choir_id = ? AND dest.id = ? AND dest.write_id = ? AND dest.exercise_type = ?)`;
+    permissionValues.push(choirId, destination.questionId, destination.editToken, kind);
   }
   let reuse = source.kind === 'reuse';
-  if (current && kind === 'sight-singing' && source.kind === 'library') {
+  if (current && source.kind === 'library') {
     reuse = current.scoreId === source.scoreId && current.attachmentId === source.attachmentId && current.revision === source.revision;
   }
   if (current && current.writeId !== expectedEditToken && source.kind !== 'reuse') return conflict();
   const candidate = reuse ? null : await load();
   if (!reuse && !candidate) return conflict();
   let original: ArrayBuffer | undefined;
-  if (current && kind === 'sight-singing' && (tracks || source.kind === 'upload') &&
+  if (current && (tracks || kind === 'sight-singing' && source.kind === 'upload') &&
       (reuse || source.kind === 'upload' && !current.scoreId)) {
     original = await (await context.env.SCORES_BUCKET.get(current.snapshotKey))?.arrayBuffer();
     if (!original) return conflict();
@@ -280,7 +317,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (tracks) {
     const { singingManifest } = await import('./singing-manifest');
     try {
-      const analysis = singingManifest((candidate?.bytes ?? original)!, { first, last, firstBeat, lastBeat }, tracks);
+      const analysis = singingManifest((candidate?.bytes ?? original)!, { first, last, firstBeat, lastBeat }, tracks, kind === 'rhythm');
       if (!analysis) return context.json({ error: 'invalid_parts' }, 400);
       if (sameVisits) unchanged = (current.firstBeat ?? 1) === (firstBeat ?? 1)
         && (current.lastBeat ?? analysis.finalBeat) === (lastBeat ?? analysis.finalBeat);

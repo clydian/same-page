@@ -142,19 +142,23 @@ export async function readScoreNotes(context: Context<AppEnvironment>, access: R
   };
 }
 
-annotationRoutes.get("/choirs/:choirId/shared-layer-preferences", async (context) => {
-  const choirId = context.req.param("choirId");
+async function drivePreferenceUser(context: Context<AppEnvironment>, choirId: string) {
   const principal = await resolveContextPrincipal(context);
   const access = await requireChoirRead(context.env.DB, principal, choirId);
-  if (principal?.kind !== "user") {
-    return context.json({ error: "guest_preferences_are_local" }, 403);
-  }
+  if (principal?.kind !== "user") return context.json({ error: "guest_preferences_are_local" }, 403);
   if (access.kind !== "membership" || await resolveScoreExperience(context, choirId, true)) return context.json({ error: "membership_required" }, 403);
 
-  if (context.req.header("x-same-page-owner-user-id") && context.req.header("x-same-page-owner-user-id") !== principal.userId) return context.json({ error: "identity_changed" }, 403);
-  const drive = await readDriveIdentity(context, choirId);
-  if (!drive) return context.json({ error: "choir_not_found" }, 404);
-  const rows = await context.env.DB.prepare(
+  const owner = context.req.header("x-same-page-owner-user-id");
+  if (owner && owner !== principal.userId) return context.json({ error: "identity_changed" }, 403);
+  return principal.userId;
+}
+
+annotationRoutes.get("/choirs/:choirId/shared-layer-preferences", async (context) => {
+  const choirId = context.req.param("choirId");
+  const userId = await drivePreferenceUser(context, choirId);
+  if (userId instanceof Response) return userId;
+  const db = context.env.DB;
+  const preferences = db.prepare(
     `SELECT settings.slot, settings.name, settings.default_color AS admin_default_color,
             preferences.subscribed, preferences.color_override
      FROM choir_shared_layer_settings AS settings
@@ -163,14 +167,21 @@ annotationRoutes.get("/choirs/:choirId/shared-layer-preferences", async (context
       AND preferences.slot = settings.slot
       AND preferences.user_id = ?
      WHERE settings.choir_id = ? AND settings.active = 1 AND settings.deleted_at IS NULL ORDER BY settings.sort_order, settings.slot`,
-  ).bind(principal.userId, choirId).all<{
+  ).bind(userId, choirId);
+  const [identity, rows] = await db.batch([
+    db.prepare("SELECT id, name FROM choirs WHERE id = ?").bind(choirId),
+    preferences,
+  ]);
+  const drive = identity.results[0];
+  if (!drive) return context.json({ error: "choir_not_found" }, 404);
+  const layers = rows.results as {
     slot: string;
     name: string;
     admin_default_color: string;
     subscribed: number | null;
     color_override: string | null;
-  }>();
-  return context.json({ drive, layers: rows.results.map(row => ({
+  }[];
+  return context.json({ drive, layers: layers.map(row => ({
     slot: row.slot, name: row.name, subscribed: row.subscribed !== 0,
     colorOverride: row.color_override, adminDefaultColor: row.admin_default_color,
     displayColor: row.color_override ?? row.admin_default_color,
@@ -271,11 +282,8 @@ annotationRoutes.put("/choirs/:choirId/shared-layers/:slot/settings", async (con
 annotationRoutes.put("/choirs/:choirId/shared-layers/:slot/preference", async (context) => {
   const choirId = context.req.param("choirId");
   const slot = sharedLayerSlotSchema.safeParse(context.req.param("slot"));
-  const principal = await resolveContextPrincipal(context);
-  const access = await requireChoirRead(context.env.DB, principal, choirId);
-  if (principal?.kind !== "user") return context.json({ error: "guest_preferences_are_local" }, 403);
-  if (access.kind !== "membership" || await resolveScoreExperience(context, choirId, true)) return context.json({ error: "membership_required" }, 403);
-  if (context.req.header("x-same-page-owner-user-id") && context.req.header("x-same-page-owner-user-id") !== principal.userId) return context.json({ error: "identity_changed" }, 403);
+  const userId = await drivePreferenceUser(context, choirId);
+  if (userId instanceof Response) return userId;
   const parsed = driveLayerPreferenceUpdateSchema.safeParse(await context.req.json().catch(() => null));
   if (!slot.success || !parsed.success || Object.keys(parsed.data).length === 0) {
     return context.json({ error: "invalid_preference" }, 400);
@@ -291,7 +299,7 @@ annotationRoutes.put("/choirs/:choirId/shared-layers/:slot/preference", async (c
        color_override = CASE WHEN ?7 THEN excluded.color_override ELSE color_override END,
        updated_at = excluded.updated_at
      RETURNING subscribed, color_override`,
-  ).bind(principal.userId, choirId, slot.data, subscribed === undefined ? null : Number(subscribed),
+  ).bind(userId, choirId, slot.data, subscribed === undefined ? null : Number(subscribed),
     colorOverride?.toLowerCase() ?? null, Date.now(), colorOverride !== undefined)
     .first<{ subscribed: number; color_override: string | null }>();
   if (!preference) return context.json({ error: "layer_not_found" }, 404);
@@ -551,12 +559,6 @@ export async function resolveScoreExperience(context: Context<AppEnvironment>, c
   const preview = await context.env.DB.prepare("SELECT id FROM choirs WHERE id = ? AND is_preview_entry = 1 AND guest_admission_mode = 'open'").bind(choirId).first();
   if (requested && !preview) throw new AuthorizationError();
   return !!preview;
-}
-
-async function readDriveIdentity(context: Context<AppEnvironment>, choirId: string) {
-  return context.env.DB.prepare("SELECT id, name FROM choirs WHERE id = ?")
-    .bind(choirId)
-    .first<{ id: string; name: string }>();
 }
 
 function serializeLayer(row: LayerRow) {

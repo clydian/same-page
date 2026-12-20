@@ -3,7 +3,7 @@ import { NavigationProvider } from "../navigation/navigation";
 import { createMemoryRouter, RouterProvider, MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { effectiveCapabilities, emptyPermissions } from "../../shared/drive-permissions";
-import MembershipManagementPage from "./membership-management-page";
+import { MembershipManagementPage } from "./drive-management-route";
 vi.mock("../auth/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "owner" } }, isPending: false }) } }));
 afterEach(() => vi.unstubAllGlobals());
 const member = { id: "member", displayName: "小花", isOwner: 0, operations: emptyPermissions(), management: emptyPermissions(), status: "active", removedAt: null, revision: 1, userDeleted: 0, recoverable: 1 };
@@ -211,4 +211,24 @@ it("shows nonmember feature guidance without requesting the member list", async 
   expect(screen.queryByText("小花")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "重新读取成员列表" })).not.toBeInTheDocument();
   expect(fetch.mock.calls).toHaveLength(1);
+});
+
+it("drops warm members when a denied read races a failed layer request", async () => {
+  let revoked = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/management")) return Response.json(overview);
+    if (url.endsWith("/permission-changes")) return Response.json({ changes: [] });
+    if (url.endsWith("/permission-layers")) {
+      if (revoked) throw new Error("offline");
+      return Response.json({ layers: [] });
+    }
+    return revoked ? new Response(null, { status: 403 }) : Response.json(state);
+  }));
+  const first = render(page());
+  await screen.findByRole("button", { name: "小花" });
+  first.unmount();
+  revoked = true;
+  render(page());
+  await screen.findByRole("alert");
+  expect(screen.queryByText("小花")).not.toBeInTheDocument();
 });

@@ -2,10 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import DriveLayerPreferencesPage from "./drive-layer-preferences-page";
-import DriveManagementPage from "./drive-management-page";
+import DriveManagementPage from "./drive-management-route";
 import PersonalSettingsPage from "./personal-settings-page";
+import { rememberLocalDriveDirectory } from "../score-library/local-drive-directory";
+import { denyDriveInfo, readDriveInfo, saveDriveUsageSummary } from "../drives/drive-usage-summary";
 import { localDatabase } from "../platform/local-database";
-import { activateAuthenticatedLocalOwner } from "../platform/local-workspace";
+import { activateAuthenticatedLocalOwner, createLocalWorkspace } from "../platform/local-workspace";
 import { getReadResource } from "../settings/read-resource";
 import { observeNavigationSession } from "../settings/navigation-events";
 import { noCapabilities } from "../../shared/drive-permissions";
@@ -89,4 +91,63 @@ it("saves a drive name without waiting for the unrelated directory bootstrap", a
   fireEvent.change(field, { target: { value: "新名称" } });
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(screen.queryByRole("textbox", { name: "云盘名称" })).not.toBeInTheDocument());
+});
+
+it("shows only saved drive totals before confirmation, replaces them and drops them on denial", async () => {
+  const ownerKey = await activateAuthenticatedLocalOwner("user");
+  observeNavigationSession(null, "user", true);
+  const key = JSON.stringify([ownerKey, "drive"]);
+  await localDatabase.driveDirectories.put({ key, ownerKey, choirId: "drive", membership: true, scores: [],
+    choir: { id: "drive", name: "排练云盘", guestAdmissionMode: "invite" },
+    storage: { usedBytes: 1024, limitBytes: 4096 } });
+  const usageKey = JSON.stringify(["drive-usage-v1", ownerKey, "drive"]);
+  await localDatabase.system.put({ key: usageKey, value: JSON.stringify({ name: "排练云盘", requestedAt: 1, usage: { usedBytes: 1024, limitBytes: 4096, scoreCount: 0, scoreLimit: 10, memberCount: 3, memberLimit: 5 } }) });
+  let confirm!: (response: Response) => void;
+  const overview = new Promise<Response>(resolve => { confirm = resolve; });
+  let denied = false;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? overview
+    : denied ? new Response(null, { status: 403 }) : Response.json({ plan: "free", usedBytes: 2048, limitBytes: 4096,
+      scoreCount: 0, scoreLimit: 10, memberCount: 4, memberLimit: 5,
+      billing: { status: "processing", checkoutPending: true, offers: [], canManage: false } })));
+  const page = () => tree(<DriveManagementPage section="info" />, "/choirs/drive/settings/admission");
+  const view = render(page());
+  expect(await screen.findByText("3")).toHaveTextContent("3 / 5");
+  expect(screen.queryByRole("button", { name: "修改云盘名称" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "云盘订阅" })).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  identity.data = { user: { id: "user", email: "user@example.test" } }; identity.pending = false;
+  act(() => observeNavigationSession("user:session", "user"));
+  view.rerender(page());
+  expect(screen.getByText("3")).toBeVisible();
+  confirm(Response.json({ name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [], capabilities: noCapabilities() }));
+  await waitFor(() => expect(screen.getByText("4")).toHaveTextContent("4 / 5"));
+  await waitFor(async () => expect((await readDriveInfo("user", "drive"))?.usage).toMatchObject({ usedBytes: 2048, memberCount: 4 }));
+  expect(JSON.parse((await localDatabase.system.get(usageKey))!.value).usage).not.toHaveProperty("billing");
+  denied = true;
+  fireEvent.click(screen.getByRole("button", { name: "刷新用量" }));
+  await waitFor(() => expect(screen.queryByText("4")).toBeNull());
+  await waitFor(async () => expect(await readDriveInfo("user", "drive")).toBeNull());
+});
+
+it("orders directory and usage reads by start time and fences revoked or switched owners", async () => {
+  const owner = await activateAuthenticatedLocalOwner("a");
+  const scope = createLocalWorkspace(owner, "drive", "");
+  const signal = new AbortController().signal;
+  const choir = { id: "drive", name: "A", guestAdmissionMode: "invite" as const };
+  const directory = (at: number) => rememberLocalDriveDirectory(scope, choir, [], signal, true, noCapabilities(),
+    { usedBytes: 100, limitBytes: 1024 }, at);
+  const usage = { usedBytes: 200, limitBytes: 2048, scoreCount: 2, scoreLimit: null, memberCount: 3, memberLimit: null };
+  await directory(1);
+  await saveDriveUsageSummary(scope, usage, 3, signal);
+  await directory(2);
+  expect((await readDriveInfo("a", "drive"))?.usage).toEqual(usage);
+  await directory(5);
+  await saveDriveUsageSummary(scope, usage, 4, signal);
+  expect((await readDriveInfo("a", "drive"))?.usage).toMatchObject({ usedBytes: 100, scoreCount: 0, memberCount: 3 });
+  await denyDriveInfo("a", "drive", signal);
+  await directory(6);
+  expect(await readDriveInfo("a", "drive")).toBeNull();
+  await activateAuthenticatedLocalOwner("b");
+  expect(await readDriveInfo("b", "drive")).toBeNull();
+  await expect(readDriveInfo("a", "drive")).rejects.toThrow("local_workspace_owner_changed");
 });

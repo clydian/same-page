@@ -444,6 +444,12 @@
     "onTime": "Im Takt"
   },
   "sight": {
+    "pickScore": "Noten",
+    "naming": "Werk und Titel",
+    "release": "Veröffentlichen",
+    "nextStep": "Weiter",
+    "previousStep": "Zurück",
+    "renamePiece": "Werk umbenennen",
     "piece": "Werk",
     "unfiled": "Nicht zugeordnet",
     "bySource": "Nach Quelle gruppieren",

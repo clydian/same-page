@@ -87,6 +87,11 @@ export function rememberDriveLibrary(
   recordDiagnostic("remember-library");
 }
 
+// Rendering a heading must never activate an owner or revive permissions.
+export function cachedDriveName(ownerKey: DriveCacheOwnerKey, choirId: string) {
+  return activeOwner === ownerKey ? summaries.get(choirId)?.name : undefined;
+}
+
 export function readDriveSummary(
   ownerKey: DriveCacheOwnerKey,
   choirId: string,

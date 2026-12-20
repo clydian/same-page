@@ -43,14 +43,17 @@
 }
 
 .drive-usage-header {
+  /* Keep the metrics in place as the confirmed plan and actions arrive. */
+  min-block-size: 3.5rem;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: .625rem 1rem;
 }
 
 .drive-usage-actions {
+  align-self: center;
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;

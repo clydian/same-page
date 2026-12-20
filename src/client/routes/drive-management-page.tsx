@@ -1,7 +1,6 @@
+import type { DriveManagementProps } from "./drive-management-route";
 import { CreditBalance } from "../transcription/credit-balance";
 import { useAppLocale, useMessages } from "../../i18n";
-import { useSettingsIdentity } from "../auth/application-identity";
-import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { notifyReaderIdentityChange } from "../reader/reader-cache-events";
 import { rememberDriveAccessRevoked, renameLocalDriveDirectory } from "../score-library/local-drive-directory";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace } from "../platform/local-workspace";
@@ -11,10 +10,9 @@ import { useReadResource } from "../settings/use-read-resource";
 import { driveCacheOwnerKey, invalidateDriveLibrary } from "../score-library/drive-library-cache";
 import { useState } from "react";
 import { Button } from "react-aria-components";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { LockKeyhole } from "lucide-react";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
-import { driveManagementSchema } from "../../shared/drive-management";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import type { Operation } from "../../shared/drive-permissions";
 import { permissionMessageKeys } from "../settings/permission-messages";
@@ -24,27 +22,15 @@ import { settingsError } from "../settings/settings-error";
 import { DriveSettingsDialog } from "../score-library/drive-settings-dialog";
 import { InviteSharing } from "../score-library/invite-sharing";
 import { TrashContents } from "../score-library/trash-contents";
-import "./drive-basic-info.css";
+import { DriveInfoPreview } from "../drives/drive-info-preview";
 
-type Overview = ReturnType<typeof driveManagementSchema.parse>;
 type Members = ReturnType<typeof managedMembershipsSchema.parse>;
-type Section = "info" | "admission" | "trash" | "subscription";
-export default function DriveManagementPage({ section, index = false }: { section: Section; index?: boolean }) {
-  const { choirId = "" } = useParams();
-  const { userId, ready } = useSettingsIdentity();
-  return <DriveManagement key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId ?? "guest"} ready={ready} section={section} index={index} />;
-}
-function DriveManagement({ choirId, section, userId, ready, index }: { choirId: string; section: Section; userId: string; ready: boolean; index: boolean }) {
+export default function DriveManagement({ choirId, section, userId, resource, index, preview }: DriveManagementProps) {
   const t = useMessages("library");
   const navigate = useNavigate();
   const [purge, setPurge] = useState(false);
   const [dialog, setDialog] = useState<"name" | null>(null);
   const [locked, setLocked] = useState<Operation | null>(null);
-  const resource = useReadResource<Overview>({ owner: userId, driveId: choirId, kind: "management" }, async signal => {
-    const overviewResponse = await diagnosticFetch(`/api/choirs/${choirId}/management`, { signal });
-    if (!overviewResponse.ok) throw new SettingsRequestError(overviewResponse.status);
-    return parseDiagnosticResponse(overviewResponse, driveManagementSchema);
-  }, undefined, NAVIGATION_FRESH_MS, ready);
   if (purge && !resource.canMutate) setPurge(false);
   const data = resource.data;
   const error = resource.error ? settingsError(resource.error, t("driveManagementCloudDiskSettingsUpdate")) : null;
@@ -59,17 +45,18 @@ function DriveManagement({ choirId, section, userId, ready, index }: { choirId: 
       {locked === operation && <PermissionContacts userId={userId} choirId={choirId} operation={operation} isMember={Boolean(data?.isMember)} />}
     </section>;
   }
-  return <DriveSettingsContent choirId={choirId} name={data?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
-    {!data && <p role={error ? "alert" : "status"}>{error ?? t("driveManagementReadingCloudDiskSettings")}</p>}
-    {error && data && <p role="alert">{error}</p>}{error && <Button className="secondary-button" onPress={refresh}>{t("readAgain")}</Button>}
+  return <DriveSettingsContent choirId={choirId} name={data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
+    {!data && preview && <DriveInfoPreview {...preview} />}
+    {!data && !preview && !error && <p role="status">{t("driveManagementReadingCloudDiskSettings")}</p>}
+    {error && <p role="alert">{error}</p>}{error && <Button className="secondary-button" onPress={refresh}>{t("readAgain")}</Button>}
     {data && <>
       {!data.isMember && <p className="permission-lock-explanation">{t("driveManagementBrowsingCloudDiskRead")}</p>}
       <div className="management-list">
         {section === "info" && row(t("driveManagementCloudDiskName"), data.name, t("driveManagementModifyCloudDiskName"), "editDriveInfo", () => setDialog("name"))}
-        {section === "info" && data.isMember && <CreditBalance userId={userId} choirId={choirId} />}
         {section === "admission" && (data.guestAdmissionMode === "invite" ? (can("manageInvites") ? <InviteSharing writable={resource.canMutate} choirId={choirId} choirName={data.name} /> : row(t("driveManagementVisitorEntryMethod"), t("driveManagementInvitationCodeRequired"), t("driveManagementViewPermissionDescription"), "manageInvites", () => {})) : <section className="management-row"><h2>{t("driveManagementVisitorEntryMethod")}</h2><p>{t("driveManagementOpenEntry")}</p></section>)}
         {section === "trash" && (can("trashFiles") ? <TrashContents writable={resource.canMutate} userId={userId} canPurge={data.capabilities.isOwner} choirId={choirId} onRestored={() => { invalidateDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId); }} /> : row(t("trash"), t("driveManagementDeletedScoresRemainHere"), t("driveManagementViewPermissionDescription"), "trashFiles", () => {}))}
-        {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} isOwner={data.capabilities.isOwner} />}
+        {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} isOwner={data.capabilities.isOwner} preview={preview?.usage} />}
+        {section === "info" && data.isMember && <CreditBalance userId={userId} choirId={choirId} />}
         {section === "info" && data.capabilities.isOwner && <section className="management-row drive-info-removal"><h2>{t("driveManagementDeleteCloudDisk")}</h2><p>{t("driveManagementAllMembersLoseAccess")}</p><Button className="primary-button destructive-button" isDisabled={!resource.canMutate} onPress={() => setPurge(true)}>{t("driveManagementCompletelyDeleteCloudDisk")}</Button></section>}
       </div>
       {purge && resource.canMutate && data.capabilities.isOwner && <PurgeDialog userId={userId} path={`/api/choirs/${choirId}/purge`} title={t("driveManagementCompletelyDeleteCloudDisk")} driveName={data.name} description={t("driveManagementAllScoresAllMembers")} onClose={() => setPurge(false)} onComplete={async isCurrent => {

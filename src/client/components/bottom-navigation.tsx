@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { libraryRoute } from "../score-library/library-route";
 import { Folder, House, UserRound } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -11,6 +13,11 @@ export type WorkspaceTab = "home" | "files" | "tools" | "mine";
 export function BottomNavigation({ choirId, active, parent }: { choirId?: string; active?: WorkspaceTab; parent?: string }) {
   const t = useMessages("common");
   const { pathname, search, hash } = useLocation();
+  // The directory may already be visible to Home before the files module
+  // has ever mounted. Warm only code for a reachable sibling tab.
+  useEffect(() => {
+    if (choirId && active && active !== "files") void libraryRoute.preload().catch(() => undefined);
+  }, [choirId, active]);
   const scope = choirId ? `/choirs/${choirId}` : "";
   const experience = new URLSearchParams(search).get("experience") === "1" ? "?experience=1" : "";
   const tabs = [
