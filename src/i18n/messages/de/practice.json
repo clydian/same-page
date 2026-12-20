@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "Persönliche Bestleistung",
-    "sungRests": "Anhaltender Ton in Pausen ({count}). Jede zählt als ein Fehler. Erste Erkennung {seconds} s nach Beginn von Takt {measure}.",
     "sungNotes": "{matched} von {total} Tönen getroffen",
     "noScorableNotes": "Keine auswertbaren Töne",
     "you": "Du",

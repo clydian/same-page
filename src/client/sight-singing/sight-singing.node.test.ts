@@ -10,7 +10,7 @@ import { createChoirBacking } from './choir-backing';
 import { buildMelody, loadMelodyScore, melodyAtSpeed, otherPartsPlayback, targetPitches, voicePlayback, type Melody } from './melody';
 import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
-import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, sungRests, takeScore } from './pitch-feedback';
+import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, takeScore } from './pitch-feedback';
 import { createLivePitch } from './live-pitch';
 import { nearbyPracticeRanks } from './practice-ranking';
 import { octaveGuides, pitchFramesConnect } from './pitch-trace';
@@ -253,28 +253,20 @@ it('scores a whole line within the selected part, keeping line identity for old 
   expect(reviewSingingPart(candidates, take(shortLine, .26), 0).score.percent).toBeLessThan(100);
   expect(reviewSingingPart(candidates, take(() => 65), 0).score.percent).toBe(0);
   expect(reviewSingingPart(candidates, take(time => time < 1.5 ? 60 : 69), 0).score.percent).toBeLessThan(100);
+  // Singing the other line during a rest does not add a target or break a perfect take.
   const throughRest = take(time => shortLine(time) ?? 60);
-  const extra = reviewSingingPart(candidates, throughRest, 0);
-  expect(extra.score).toMatchObject({ matched: 3, total: 4, percent: 75 });
-  expect(extra.restTimes).toHaveLength(1);
-  expect(extra.restTimes[0]).toBeCloseTo(.69);
-  expect(reviewSingingPart([candidates[1]], throughRest, 0).score.percent).toBe(100);
-  const bursts = (time: number) => shortLine(time) ?? (time >= .59 && time < .68 || time >= .81 && time < .9 ? 60 : null);
-  expect(reviewSingingPart(candidates, take(bursts, .26), .26, .01).score.percent).toBe(100);
+  for (const lines of [candidates, [candidates[1]] as const]) {
+    const result = reviewSingingPart(lines, throughRest, 0);
+    expect(result.line.voice.id).toBe(short.voice.id);
+    expect(result.score).toEqual(aligned.score);
+    expect(result.badge).toBe(5);
+    expect(alignSingingTake(lines, throughRest, 0)).toMatchObject({ kind: 'aligned', delay: 0, review: { score: aligned.score } });
+  }
   const vibrato = take(time => 60 + .65 * Math.sin(10 * Math.PI * time));
   expect(reviewSingingPart(candidates, vibrato, 0).score.percent).toBe(100);
   const sharp = reviewSingingPart(candidates, take(time => time < .5 ? 67.25 : shortLine(time)), 0);
   expect(sharp.line.voice.id).toBe(short.voice.id);
   expect(sharp.review[0]).toMatchObject({ target: 67, cents: 25, status: 'sharp', octave: 0 });
-});
-
-it('requires 120 continuous ms inside each scored rest, including at the end', () => {
-  const frames = (...ms: number[]) => ms.map(time => ({ time: time / 1000, midi: 60 }));
-  const notes = [{ start: .5, end: 1 }];
-  expect(sungRests(notes, frames(100, 140, 180, 220), .5, 2)).toEqual([]);
-  expect(sungRests(notes, frames(1100, 1140, 1180, 1221, 1261), .5, 2)).toEqual([]);
-  expect(sungRests(notes, frames(1100, 1140, 1180, 1219), .5, 2)).toEqual([]);
-  expect(sungRests(notes, frames(1100, 1140, 1180, 1220), .5, 2)).toEqual([1.22]);
 });
 
 it('plays the first scored note’s before-beat grace in a cropped answer while omitting the ordinary lead-in note', () => {

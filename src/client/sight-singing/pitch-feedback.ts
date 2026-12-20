@@ -136,28 +136,8 @@ export function assessNotes(notes: MelodyNote[], frames: PitchFrame[], compareLi
   });
 }
 
-/** Return one aligned detection time per gap, allowing room for note transitions. */
-export function sungRests(notes: readonly { start: number; end: number }[], frames: PitchFrame[], start: number, end: number, shift = 0) {
-  let cursor = 0;
-  const extra: number[] = [];
-  const checkGap = (until: number) => {
-    const edge = noteEdge(until - start);
-    while (cursor < frames.length && frames[cursor].time < start + edge + shift) cursor++;
-    const first = cursor;
-    while (cursor < frames.length && frames[cursor].time < until - edge + shift) cursor++;
-    const detected = persistentFrame(frames, first, cursor, frame => frame.midi === null ? undefined : frame.time);
-    if (detected !== undefined) extra.push(detected - shift);
-  };
-  for (const note of notes) {
-    if (note.start > start) checkGap(note.start);
-    start = Math.max(start, note.end);
-  }
-  if (end > start) checkGap(end);
-  return extra;
-}
-
-export function measureTakeScore(review: ReturnType<typeof assessNotes>, extraMisses = 0, requireCoverage = false) {
-  let total = extraMisses, matched = 0, points = 0;
+export function measureTakeScore(review: ReturnType<typeof assessNotes>, requireCoverage = false) {
+  let total = 0, matched = 0, points = 0;
   for (const { cents, status } of review) {
     if (status === 'insufficientData' && !requireCoverage) continue;
     total++;
@@ -166,7 +146,7 @@ export function measureTakeScore(review: ReturnType<typeof assessNotes>, extraMi
     const excessCents = Math.max(0, Math.abs(cents) - fullCreditCents);
     points += 100 - 50 * excessCents / (maxMatchedCents - fullCreditCents);
   }
-  const perfect = extraMisses === 0 && matched > 0 && matched === review.length;
+  const perfect = matched > 0 && matched === review.length;
   return { total, matched, perfect, writtenOctave: perfect && review.every(row => row.octave === 0),
     percent: total ? points / total : null };
 }

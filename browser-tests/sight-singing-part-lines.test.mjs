@@ -170,13 +170,11 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     [{ id: old.id, voiceId: old.voiceId, voiceName: old.voiceName, score: old.score }]);
 
   await sing('extra');
-  await expect(grade).toHaveText('75.00 分');
+  await expect(grade).toHaveText('100.00 分');
   await expect(resultSheet).toContainText('唱准 3 / 3 个音');
-  await expect(resultSheet).toContainText('共 1 处，每处按一个错音计。首处在第 1 小节');
   await button('知道了').click();
   await button('再试一次').click();
   await sing('long');
-  await expect(resultSheet).not.toContainText('休止时');
   await expect(grade).toHaveText('100.00 分');
   await expect(longHeads.and(run.locator('[data-midi="64"]'))).toHaveAttribute('aria-description', /0/);
   await expect(longHeads.and(run.locator('[data-midi="60"]'))).not.toHaveAttribute('aria-description');

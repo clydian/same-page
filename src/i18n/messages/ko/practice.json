@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "개인 최고 점수",
-    "sungRests": "쉼표에서 지속음이 {count}곳 감지되어 각각 한 음씩 오답으로 처리했습니다. 첫 감지 지점은 {measure}마디 시작 후 {seconds}초입니다.",
     "sungNotes": "{total}개 음 중 {matched}개 정확히 부름",
     "noScorableNotes": "채점할 수 있는 음이 없습니다",
     "you": "나",

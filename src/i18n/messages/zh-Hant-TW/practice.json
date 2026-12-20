@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "個人最佳",
-    "sungRests": "休止時偵測到持續音高，共 {count} 處，每處計為一個錯音。第一處在第 {measure} 小節開始後 {seconds} 秒。",
     "sungNotes": "唱準 {matched} / {total} 個音",
     "noScorableNotes": "這次沒有可評分的音",
     "you": "你",

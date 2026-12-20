@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "Personal best",
-    "sungRests": "Sustained pitch during rests ({count}). Each counts as one missed note. First detected {seconds} s into bar {measure}.",
     "sungNotes": "{matched} / {total} notes in pitch",
     "noScorableNotes": "No scorable notes",
     "you": "You",

@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "Melhor pontuação pessoal",
-    "sungRests": "Som sustentado nas pausas ({count}). Cada pausa conta como uma nota errada. Primeira detecção {seconds} s após o início do compasso {measure}.",
     "sungNotes": "{matched} / {total} notas afinadas",
     "noScorableNotes": "Nenhuma nota avaliável",
     "you": "Você",

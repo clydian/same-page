@@ -367,7 +367,6 @@
   },
   "resultSheet": {
     "personalBest": "Record personale",
-    "sungRests": "Suono prolungato nelle pause ({count}). Ogni pausa conta come una nota errata. Primo rilevamento a {seconds} s dall’inizio della battuta {measure}.",
     "sungNotes": "{matched} / {total} note intonate",
     "noScorableNotes": "Nessuna nota valutabile",
     "you": "Tu",
