@@ -36,11 +36,11 @@ export default function ReaderPitch({ minimized }: { minimized: boolean }) {
     <div className="reader-tool-row">
       {needsGesture && minimized && <MicOff size={18} role="img" aria-label={reader("expandToListen")} />}
       {needsGesture && !minimized && <button type="button" className="primary-button" onClick={resumeListening ?? (() => void start())}>
-        <Mic size={18} />{t(error ? "retry" : "pitchMonitor.listen")}
+        <Mic size={18} />{t(error === "inputStalled" ? "pitchMonitor.restart" : error ? "retry" : "pitchMonitor.listen")}
       </button>}
       {!needsGesture && (midi === null ? <strong>—</strong> : <PitchMonitorNote midi={midi} />)}
     </div>
     {status === "starting" && !resumeListening && <p className={minimized ? "visually-hidden" : undefined}
-      role="status">{t("sight.waitingMicrophone")}</p>}
+      role="status">{t("pitchMonitor.connecting")}</p>}
   </div>;
 }

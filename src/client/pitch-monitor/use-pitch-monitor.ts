@@ -23,7 +23,7 @@ export function usePitchMonitor(semitones: number, options?: {
   const [session] = useState(() => playbackAudioSession());
   const [status, setStatus] = useState<'idle' | 'starting' | 'live'>('idle');
   const [resumeListening, setResumeListening] = useState<() => void>();
-  const [error, setError] = useState<MicrophoneError>();
+  const [error, setError] = useState<MicrophoneError | 'inputStalled'>();
   const [view, setView] = useState({ frames: [] as PitchFrame[], current: empty, center: 60 });
   const [held, setHeld] = useState(false);
   const [mode, setMode] = useState<PitchMode>('clear');
@@ -84,23 +84,51 @@ export function usePitchMonitor(semitones: number, options?: {
     setError(undefined);
     setStatus('starting');
     session.request('play-and-record');
+    // Watch delivery, not loudness or pitch. A muted room still produces PCM.
+    // Give a returning tab a full interval to resume before offering a restart.
+    let received = false;
+    let lastChunk = 0;
+    let timer: number | undefined;
+    const timeout = 3000;
+    const interrupted = () => {
+      if (controller.signal.aborted) return;
+      stopListening();
+      setError('inputStalled');
+    };
+    const check = () => {
+      const remaining = timeout - (performance.now() - lastChunk);
+      if (remaining > 0) timer = window.setTimeout(check, remaining);
+      else interrupted();
+    };
+    const arm = () => {
+      window.clearTimeout(timer);
+      if (document.hidden || controller.signal.aborted) return;
+      lastChunk = performance.now();
+      timer = window.setTimeout(check, timeout);
+    };
+    controller.signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true });
     try {
       await openPitchInput(controller.signal, chunk => {
+        lastChunk = performance.now();
+        if (!received) {
+          received = true;
+          setStatus('live');
+          onReady?.();
+        }
         live.current = chunk.pitch[liveMode.current];
         options?.onChunk(chunk, hold.current);
         if (!hold.current && !pendingPaint.current) pendingPaint.current = requestAnimationFrame(now => {
           pendingPaint.current = 0;
           if (!hold.current) showLive(now);
         });
-      }, () => {
-        if (controller.signal.aborted) return;
-        stopListening();
-        setError('audioFailure');
-      }, resume => setResumeListening(() => resume));
+      }, interrupted, resume => setResumeListening(() => () => {
+        resume();
+        arm();
+      }));
       if (controller.signal.aborted) return;
       setResumeListening(undefined);
-      setStatus('live');
-      onReady?.();
+      document.addEventListener('visibilitychange', arm, { signal: controller.signal });
+      arm();
     } catch (reason) {
       if (controller.signal.aborted) return;
       stopListening();

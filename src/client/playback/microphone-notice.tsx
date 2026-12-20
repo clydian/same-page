@@ -73,7 +73,7 @@ export function MicrophoneSettings() {
 }
 
 export function MicrophoneNotice({ error, minimized }: {
-  error: MicrophoneError | 'audioInterrupted';
+  error: MicrophoneError | 'audioInterrupted' | 'inputStalled';
   minimized?: boolean;
 }) {
   const t = useMessages('practice');
