@@ -665,14 +665,15 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
   const [step, setStep] = useState(0);
   const [choice, setDestination] = useState<string>();
   const [customName, setPieceName] = useState<string>();
-  const goTo = (next: number) => {
-    setStep(next);
-    requestAnimationFrame(() => {
-      const page = heading.current?.closest('.app-page');
-      page?.querySelector<HTMLElement>('[aria-current="step"]')?.focus({ preventScroll: true });
-      page?.scrollIntoView({ block: 'start' });
-    });
-  };
+  const currentStep = useRef<HTMLLIElement>(null);
+  const previousStep = useRef(step);
+  // Move focus in the step commit. A later frame could steal it from a newly focused input.
+  useLayoutEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    currentStep.current?.focus({ preventScroll: true });
+    currentStep.current?.closest('.app-page')?.scrollIntoView({ block: 'start' });
+  }, [step]);
   const [selection, setSelection] = useState<string[]>();
   const [tags, setTags] = useState<Record<string, string>>({});
   const currentPiece = saved && questionPiece(saved);
@@ -954,7 +955,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? undefined : `${rhythm && loaded.document ? `${range} · ` : ''}${publisherLabel(saved.publisher, t)}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
-      backTo={`/choirs/${choirId}`} onBack={editing && step ? () => { if (!saving) goTo(step - 1); } : onBack}
+      backTo={`/choirs/${choirId}`} onBack={editing && step ? () => { if (!saving) setStep(step - 1); } : onBack}
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         <div className="challenge-standard-actions">
@@ -995,13 +996,13 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
       <FeedbackMessage feedback={feedback} />
       {editing && <form className="challenge-form singing-editor" aria-labelledby={`${id}-heading`} onSubmit={event => {
         event.preventDefault();
-        if (step === 0 && playable) goTo(1);
-        else if (step === 1 && !invalidName) goTo(2);
+        if (step === 0 && playable) setStep(1);
+        else if (step === 1 && !invalidName) setStep(2);
         else if (step === 2) void save();
       }}>
         <ol className="question-steps">
           {[t('sight.pickScore'), t('sight.naming'), t('sight.release')].map((label, index) =>
-            <li key={index} tabIndex={-1} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
+            <li key={index} ref={step === index ? currentStep : undefined} tabIndex={-1} aria-current={step === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
         </ol>
         <div className="challenge-form-sources" hidden={step !== 0}>
           <div className="challenge-form-field">
@@ -1076,7 +1077,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
               onChange={() => setPublication('official')} />{t('sight.officialPublisher')}</label>
           </fieldset>}
           <div className="challenge-actions">
-            {step > 0 && <button type="button" className="secondary-button" disabled={saving} onClick={() => goTo(step - 1)}>{t('sight.previousStep')}</button>}
+            {step > 0 && <button type="button" className="secondary-button" disabled={saving} onClick={() => setStep(step - 1)}>{t('sight.previousStep')}</button>}
             {step < 2 ? <button type="submit" className="primary-button" disabled={step === 0 ? !playable : invalidName}>{t('sight.nextStep')}</button> : <>
               {online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
               <button type="submit" className="primary-button"

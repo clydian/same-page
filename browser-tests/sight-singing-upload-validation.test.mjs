@@ -115,11 +115,29 @@ test('a first offline local score selection can be retried after reconnecting', 
 
   await context.setOffline(true);
   await expect(notation).toBeVisible();
+  // Focus the title as soon as it mounts, before the next paint. A deferred step
+  // focus must not redirect Enter to the progress indicator.
+  await form.evaluate(element => {
+    const observer = new MutationObserver(() => {
+      const title = element.querySelector('input[name="title"]');
+      if (!title) return;
+      observer.disconnect();
+      title.focus();
+    });
+    observer.observe(element, { childList: true, subtree: true });
+  });
   await next.click();
-  await form.getByLabel('题目名称', { exact: true }).press('Enter');
+  const name = form.getByLabel('题目名称', { exact: true });
+  await name.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(form.locator('[aria-current="step"]')).toContainText('发布');
   await expect(submit).toBeDisabled();
+  await expect(file).toHaveValue(/合成练习\.mxl$/);
+  assert.deepEqual(writes, []);
   await context.setOffline(false);
   await expect(submit).toBeEnabled();
+  await expect(file).toHaveValue(/合成练习\.mxl$/);
   await form.getByRole('button', { name: '上一步' }).click();
   await form.getByRole('button', { name: '上一步' }).click();
 
