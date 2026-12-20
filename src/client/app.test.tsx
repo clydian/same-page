@@ -186,6 +186,7 @@ describe("AppRoutes", () => {
     fireEvent.click(link);
     await waitFor(() => expect(faq).toHaveFocus());
     expect(faq.scrollIntoView).toHaveBeenCalled();
+    expect(within(faq).getByText(/别选“创建快捷方式”/)).toHaveTextContent(/添加到主屏幕.*选“安装”.*地址栏/);
     const confirmation = within(faq).getByText(/建议等合谱图标显示后/);
     expect(confirmation.querySelector("img")).toHaveAttribute("src", "/icon-192.png");
     const options = within(faq).getByText("浏览器支持与 Android 安装方式");

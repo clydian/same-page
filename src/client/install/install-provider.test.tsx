@@ -56,7 +56,7 @@ it("offers guidance immediately, remembers dismissal and keeps home help", () =>
   view.unmount();
   mount();
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "添加到桌面" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "添加到主屏幕" })).toBeInTheDocument();
 });
 
 it("checks mode after subscription and on resume, requiring a usable guide", () => {
@@ -101,7 +101,7 @@ it.each(["iPhone MicroMessenger", "Android MicroMessenger"])("only shows WeChat 
   const event = new Event("beforeinstallprompt", { cancelable: true });
   Object.defineProperty(event, "prompt", { value: prompt });
   act(() => { window.dispatchEvent(event); });
-  fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: "添加到主屏幕" })[0]);
   expect(screen.getAllByText(/先.*打开/).length).toBeGreaterThan(0);
   expect(screen.getByRole("button", { name: "复制链接", hidden: true })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "已了解，打开安装提示" })).not.toBeInTheDocument();
@@ -118,13 +118,13 @@ it("waits for the Android PWA choice and keeps guidance after cancellation", asy
   act(() => { window.dispatchEvent(event); });
   fireEvent.click(screen.getAllByRole("button", { name: "安装合谱" })[0]);
   expect(prompt).not.toHaveBeenCalled();
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到主屏幕" }));
   expect(prompt).toHaveBeenCalledTimes(1);
   await act(async () => {});
   const details = screen.getByText("添加时遇到问题？").closest("details");
   expect(details).not.toHaveAttribute("open");
   expect(details).toHaveTextContent("创建桌面快捷方式");
-  expect(screen.getByText(/添加后，回到桌面/)).toBeInTheDocument();
+  expect(screen.getByText(/安装后，从桌面或主屏幕/)).toBeInTheDocument();
 });
 
 it("recovers from a failed prompt with manual help and consumes a newly offered event", async () => {
@@ -156,7 +156,7 @@ it("keeps Android permission recovery after acceptance and appinstalled", async 
   Object.defineProperty(event, "prompt", { value: prompt });
   act(() => window.dispatchEvent(event));
   fireEvent.click(screen.getAllByRole("button", { name: "安装合谱" })[0]);
-  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到主屏幕" })));
   const help = screen.getByText("桌面没有合谱图标？").closest("details");
   expect(help).not.toHaveAttribute("open");
   expect(help).toHaveTextContent("创建桌面快捷方式");
@@ -178,7 +178,7 @@ it("offers Android APK alongside PWA without consuming the prompt on opening", a
   fireEvent.click(screen.getAllByRole("button", { name: "安装合谱" })[0]);
   expect(await screen.findByRole("link", { name: "下载 Android 安装包" })).toHaveAttribute("href", "/api/android-release/apk");
   expect(prompt).not.toHaveBeenCalled();
-  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到主屏幕" })));
   expect(prompt).toHaveBeenCalledTimes(1);
 });
 
@@ -186,7 +186,7 @@ it("never fetches or shows APK installation inside WeChat", () => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android MicroMessenger");
   const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
   mount();
-  fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]);
+  fireEvent.click(screen.getAllByRole("button", { name: "添加到主屏幕" })[0]);
   expect(screen.queryByText("下载 Android 安装包")).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();
 });

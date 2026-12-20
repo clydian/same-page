@@ -137,13 +137,13 @@ export function InstallProvider({ children }: { children: ReactNode }) {
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">
-        <div className="dialog-heading"><Heading slot="title">{guide === "android" ? t("installProvider.install") : t("installProvider.add")}</Heading><Button className="icon-button" aria-label={t("installProvider.close")} onPress={() => setOpen(false)}><X size={22} /></Button></div>
-        <div className="install-intro"><img src={assetUrl("icon-192.png")} width="56" height="56" alt="" /><div><strong>{t("installProvider.rehearse")}</strong><p>{t("installProvider.intro")}</p></div></div>
+        <div className="dialog-heading"><Heading slot="title">{guide === "android" ? t("installProvider.install") : guide === "desktop" ? t("installProvider.add") : t("installSteps.homeScreen")}</Heading><Button className="icon-button" aria-label={t("installProvider.close")} onPress={() => setOpen(false)}><X size={22} /></Button></div>
+        <div className="install-intro"><img src={assetUrl("icon-192.png")} width="56" height="56" alt="" /><div><strong>{t("installProvider.rehearse")}</strong><p>{guide === "desktop" ? t("installProvider.intro") : t("installEntry.addApp")}</p></div></div>
         {!external && <ResourcePreparation install />}
         {requested ? <InstallCompletion guide={guide} /> : <>
         {external && <p className="install-platform-note">{ios ? t("installProvider.useSafari") : t("installProvider.useBrowser")}</p>}
         {guide === "android" ? <AndroidInstallOption>
-          {prompt ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installProvider.add")}</Button> : <details className="install-choice-manual"><summary>{t("installProvider.manual")}</summary><InstallSteps guide={guide} /></details>}
+          {prompt ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installSteps.homeScreen")}</Button> : <details className="install-choice-manual"><summary>{t("installProvider.manual")}</summary><InstallSteps guide={guide} /></details>}
         </AndroidInstallOption> : prompt && !external ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installProvider.add")}</Button> : <InstallSteps guide={guide} />}
         <details className="install-fallback"><summary>{external ? t("installProvider.optionMissing") : t("installProvider.trouble")}</summary>
           {ios && <p>{t("installProvider.safariHelp")}</p>}
@@ -152,7 +152,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
           <CopyInstallLink />
         </details>
         <FeedbackMessage feedback={feedback} />
-        <p className="install-note">{t("installProvider.openApp")}</p>
+        <p className="install-note">{guide === "desktop" ? t("installProvider.openApp") : t("installSteps.launch")}</p>
         </>}
       </Dialog></Modal>
     </ModalOverlay>
