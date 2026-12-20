@@ -137,6 +137,7 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
   expect(await (await read(standardSpeed)).json()).toMatchObject({ results: [{ id: result.id, score: 84, speed: 1 }] });
   expect(await (await read(bestPath + '?speed=0.50')).json()).toMatchObject({ results: [{ id: slower.id, score: 82 }] });
   expect((await read(bestPath + '?speed=1.75')).status).toBe(400);
+  expect(await (await read(bestPath + '?speed=all')).json()).toEqual({ error: 'invalid_speed' });
   const v2 = newTake({ version: 2, score: 70, speed: 1.25 });
   expect(await (await send(v2, singer, singer.id, bestPath)).json()).toMatchObject({ published: true });
   expect(await (await read(bestPath + '?version=2')).json()).toMatchObject({ results: [{ id: v2.id, version: 2 }] });
@@ -355,6 +356,12 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   });
   const a = { id: crypto.randomUUID(), version: 1, voiceId: '0:0:0', voiceName: 'Alto', score: 82.6, speed: 1, delay: -100, metronome: true, backing: false };
   expect((await read(listing(), outsider.cookie)).status).toBe(403);
+  for (const query of ['?version=1', '?voiceId=0:0:0', '?version=1&speed=2']) {
+    const response = await read(path + query);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'invalid_question_version' });
+  }
+  expect(await (await read(listing() + '&speed=2')).json()).toEqual({ error: 'invalid_speed' });
   expect((await read(podium, '')).status).toBe(403);
   expect((await read(podium, outsider.cookie)).status).toBe(403);
   expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
