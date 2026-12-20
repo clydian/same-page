@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { useEffect } from "react";
-import { refreshReleaseChannel, selectReleaseChannel, useReleaseChannel } from "./release-channel";
+import { refreshReleaseChannel, releaseChangeKey, selectReleaseChannel, useReleaseChannel } from "./release-channel";
 import { useUpdateStatus } from "./use-update-status";
 declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 const enabled = () => typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__;
@@ -34,8 +34,11 @@ export function ReleaseChannelMonitor() {
   useEffect(() => {
     if (!enabled()) return;
     const check = () => { void refreshReleaseChannel().catch(() => undefined); };
-    check(); window.addEventListener("storage", check); window.addEventListener("online", check); window.addEventListener("focus", check);
-    return () => { window.removeEventListener("storage", check); window.removeEventListener("online", check); window.removeEventListener("focus", check); };
+    const changed = (event: StorageEvent) => {
+      if (event.key === releaseChangeKey || event.key === null) check();
+    };
+    check(); window.addEventListener("storage", changed); window.addEventListener("online", check); window.addEventListener("focus", check);
+    return () => { window.removeEventListener("storage", changed); window.removeEventListener("online", check); window.removeEventListener("focus", check); };
   }, []);
   return null;
 }
