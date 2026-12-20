@@ -1,7 +1,7 @@
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { hashPassword } from "better-auth/crypto";
 import { env } from "cloudflare:workers";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import worker from "../index";
 import type { Env } from "../env";
 import { releaseContract, type ReleaseManifest } from "../../src/shared/release-channels";
@@ -41,8 +41,7 @@ it("keeps cold navigation stable while beta advances and selects one matching SW
   expect(target).toMatchObject({channel:"beta",target:C,intent});
 });
 
-it("uses one primary D1 lookup per current channel request", async () => {
-  await storageBaseline(A);
+function trackedDatabase() {
   const queryConstraints: string[] = [];
   const DB = new Proxy(env.DB, {
     get(db, key) {
@@ -63,6 +62,12 @@ it("uses one primary D1 lookup per current channel request", async () => {
       return typeof value === "function" ? value.bind(db) : value;
     },
   });
+  return { DB, queryConstraints };
+}
+
+it("uses one primary D1 lookup per current channel request", async () => {
+  await storageBaseline(A);
+  const { DB, queryConstraints } = trackedDatabase();
   const intent = crypto.randomUUID();
   const selectBeta = {
     method: "POST",
@@ -351,4 +356,138 @@ it('returns 503, not a bootstrap 404, for unavailable or corrupt stable baseline
   expect((await call('/api/release-storage-baseline')).status).toBe(503);
   await env.DB.prepare('DELETE FROM release_channels').run();
   expect((await call('/api/release-storage-baseline')).status).toBe(503);
+});
+
+it("shares overlapping fixed seal reads, keeping authorization and target checks per request", async () => {
+  const { DB, queryConstraints } = trackedDatabase();
+  const path = `/_releases/${A}/app.js`;
+  const seal = `releases/${A}/sealed.json`;
+  const reads: string[] = [];
+  let unblock!: () => void;
+  let signal!: () => void;
+  const gate = new Promise<void>(resolve => { unblock = resolve; });
+  const started = new Promise<void>(resolve => { signal = resolve; });
+  let held = false;
+  const trackedBucket = () => new Proxy(env.FRONTEND_RELEASES!, {
+    get(bucket, method) {
+      if (method !== "get") return Reflect.get(bucket, method);
+      return async (key: string) => {
+        reads.push(key);
+        const object = await bucket.get(key);
+        if (key === seal && !held) {
+          held = true;
+          signal();
+          await gate;
+        }
+        return object;
+      };
+    },
+  });
+  const FRONTEND_RELEASES = trackedBucket();
+  const fetchFixed = () => call(path, {}, { DB, FRONTEND_RELEASES });
+  const burst = Promise.all(Array.from({ length: 8 }, fetchFixed));
+  await started;
+  const original = await (await env.FRONTEND_RELEASES!.get(seal))!.text();
+  // A different binding must read independently, even with identical D1 data.
+  expect((await call(path, {}, { DB, FRONTEND_RELEASES: trackedBucket() })).status).toBe(200);
+  const setDigest = (value: string) => env.DB.prepare("UPDATE frontend_releases SET manifest_digest=? WHERE build_id=?").bind(value, A).run();
+  await setDigest("0".repeat(64));
+  expect((await fetchFixed()).status).toBe(404);
+  await setDigest(await digest(original));
+  expect((await call(`/_releases/${C}/app.js`, {}, { DB, FRONTEND_RELEASES })).status).toBe(404);
+  // A retired release can lose its seal while D1 and the target still exist.
+  await env.DB.prepare("UPDATE release_channels SET stable=?,revision=revision+1").bind(B).run();
+  await env.FRONTEND_RELEASES!.delete(seal);
+  expect((await fetchFixed()).status).toBe(404);
+  await env.DB.prepare("DELETE FROM frontend_releases WHERE build_id=?").bind(A).run();
+  expect((await fetchFixed()).status).toBe(404);
+  await release(A);
+  await env.DB.prepare("UPDATE release_channels SET stable=?,revision=revision+1").bind(A).run();
+  unblock();
+  for (const response of await burst) expect(await response.text()).toBe(A);
+  expect(queryConstraints).toEqual(Array(13).fill("first-primary"));
+  expect(reads.filter(key => key.endsWith("/app.js"))).toHaveLength(9);
+  expect(reads.filter(key => key === seal)).toHaveLength(4);
+
+  // The old in-flight result must not populate the new revision.
+  await env.FRONTEND_RELEASES!.delete(seal);
+  expect((await fetchFixed()).status).toBe(404);
+  await env.FRONTEND_RELEASES!.put(seal, "{}");
+  expect((await fetchFixed()).status).toBe(404);
+  await env.FRONTEND_RELEASES!.put(seal, original);
+  expect((await fetchFixed()).status).toBe(200);
+  await env.FRONTEND_RELEASES!.delete(`releases/${A}/app.js`);
+  expect((await fetchFixed()).status).toBe(404);
+  expect(reads.filter(key => key === seal)).toHaveLength(7);
+  expect(reads.filter(key => key.endsWith("/app.js"))).toHaveLength(11);
+  expect(queryConstraints).toHaveLength(17);
+});
+
+it("reuses verified current seals across serial files without extending expiry or hiding target failures", async () => {
+  const { DB, queryConstraints } = trackedDatabase();
+  const seal = `releases/${A}/sealed.json`;
+  const reads: string[] = [];
+  const FRONTEND_RELEASES = new Proxy(env.FRONTEND_RELEASES!, {
+    get(bucket, method) {
+      if (method !== "get") return Reflect.get(bucket, method);
+      return (key: string) => {
+        reads.push(key);
+        return bucket.get(key);
+      };
+    },
+  });
+  const fetchFile = (file: string) => call(`/_releases/${A}/${file}`, {}, { DB, FRONTEND_RELEASES });
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+  try {
+    for (let i = 0; i < 12; i++) {
+      expect(await (await fetchFile("app.js")).text()).toBe(A);
+      expect(await (await fetchFile("index.html")).text()).toContain(A);
+    }
+    expect(queryConstraints).toEqual(Array(24).fill("first-primary"));
+    expect(reads.filter(key => key === seal)).toHaveLength(1);
+    expect(reads.filter(key => key !== seal)).toHaveLength(24);
+    await env.FRONTEND_RELEASES!.put(`releases/${A}/app.js`, B);
+    expect((await fetchFile("app.js")).status).toBe(404);
+    // Simulate out-of-band damage with no channel or digest change.
+    await env.FRONTEND_RELEASES!.delete(seal);
+    clock.mockReturnValue(now + 29_999);
+    expect((await fetchFile("index.html")).status).toBe(200);
+    expect(reads.filter(key => key === seal)).toHaveLength(1);
+    clock.mockReturnValue(now + 30_000);
+    expect((await fetchFile("index.html")).status).toBe(404);
+    expect(reads.filter(key => key === seal)).toHaveLength(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("invalidates warm fixed reads on fresh verification failures, digest changes, staging and retirement", async () => {
+  const path = `/_releases/${A}/app.js`;
+  const seal = `releases/${A}/sealed.json`;
+  const bucket = env.FRONTEND_RELEASES!;
+  const original = await (await bucket.get(seal))!.text();
+  const restore = async () => {
+    await bucket.put(seal, original);
+    expect((await call(path)).status).toBe(200);
+  };
+  await restore();
+  await bucket.put(seal, "{}");
+  expect((await call("/api/client-release")).status).toBe(503);
+  expect((await call(path)).status).toBe(404);
+  await restore();
+  const setDigest = (value: string) => env.DB.prepare("UPDATE frontend_releases SET manifest_digest=? WHERE build_id=?").bind(value, A).run();
+  await setDigest("0".repeat(64));
+  expect((await call(path)).status).toBe(404);
+  await setDigest(await digest(original));
+  await restore();
+  await env.DB.prepare("UPDATE frontend_releases SET ready=0 WHERE build_id=?").bind(A).run();
+  await bucket.delete(seal);
+  expect((await call(path)).status).toBe(404);
+  await env.DB.prepare("UPDATE frontend_releases SET ready=1 WHERE build_id=?").bind(A).run();
+  await restore();
+  await env.DB.prepare("UPDATE release_channels SET stable=?,revision=revision+1").bind(B).run();
+  expect((await call(path)).status).toBe(200);
+  await bucket.delete(seal);
+  expect((await call(path)).status).toBe(404);
 });
