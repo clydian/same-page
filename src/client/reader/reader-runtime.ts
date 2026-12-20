@@ -1,20 +1,10 @@
-import { lazy } from "react";
+import { preloadRoute } from "../navigation/preload-route";
 // Load the shared settings hook with the shell. WebKit can retain a failed
 // offline reader import and block the drive identity route after reconnect.
 import "../settings/use-read-resource";
 
-let readerPageModule: ReturnType<typeof importReaderPage> | null = null;
-
-function importReaderPage() {
-  return import("../routes/reader-page");
-}
-
-export function loadReaderPage() {
-  readerPageModule ??= importReaderPage();
-  return readerPageModule;
-}
-
-export const ReaderPage = lazy(loadReaderPage);
+export const readerRoute = preloadRoute(() => import("../routes/reader-page"));
+export const loadReaderPage = readerRoute.preload;
 
 export async function prepareReaderRuntime() {
   const [, pdf] = await Promise.all([
@@ -22,6 +12,7 @@ export async function prepareReaderRuntime() {
     import("./pdf-document"),
   ]);
   pdf.preloadPdfWorkerAsset();
+  pdf.preloadPdfEngine();
   document.documentElement.dataset.readerRuntime = "ready";
 }
 

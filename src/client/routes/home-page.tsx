@@ -48,6 +48,11 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
   const legacyAppLaunch = useInstall()?.legacyAppLaunch === true;
   const startupIntent = (startup || (legacyLaunch && legacyAppLaunch)) && !location.search && !location.hash;
   const inviteEntry = new URLSearchParams(location.search).get("join") === "1" || Boolean(invitation.link && location.hash);
+  const session = identity.session;
+  const userId = session.data?.user.id;
+  useEffect(() => {
+    if (!inviteEntry && !session.isPending && userId) void clearPreviewGuestSession();
+  }, [inviteEntry, session.isPending, userId]);
   if (!inviteEntry && invitation.link) finishInvitation();
   // Explicit admission owns its lifetime even when it replaces the local owner.
   const owner = startupIntent && !invitation.link
@@ -64,7 +69,9 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
       </main>
     </div>;
   }
-  return <HomeContent key={owner ?? "guest"} identity={identity} startup={startupIntent} />;
+  const home = <HomeContent key={owner ?? "guest"} identity={identity} startup={startupIntent} />;
+  // Restoring a drive never needs the public preview catalog.
+  return startupIntent ? <StartupEntry key={owner ?? "guest"} identity={identity}>{home}</StartupEntry> : home;
 }
 
 function HomeContent({ identity, startup }: { identity: ApplicationIdentity; startup: boolean }) {
@@ -106,11 +113,6 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
     };
   }, [showsPreview, previewAttempt, userId, navigate, setPreviewMessage]);
 
-  useEffect(() => {
-    if (session.isPending || !userId) return;
-    void clearPreviewGuestSession();
-  }, [session.isPending, userId]);
-
   const previewAction = previewChoir ? (
     <Link className={hasDriveIdentity ? "hero-text-link" : appEntry ? "secondary-button" : "primary-button"} to={`/choirs/${previewChoir.id}`}
       onClick={() => startLoadingJourney("enter-drive", "warm")}>
@@ -146,7 +148,7 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
     <MarketingHome session={session} hasDriveIdentity={hasDriveIdentity} previewAction={previewAction} />
   );
   return <>
-    {startup ? <StartupEntry identity={identity}>{content}</StartupEntry> : content}
+    {content}
     <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
   </>;
 }

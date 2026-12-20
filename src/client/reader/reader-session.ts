@@ -163,12 +163,14 @@ export class ReaderSession {
     }, error: () => undefined });
     this.armDeadline();
     this.publish({});
-    // Give a verified local copy first choice without letting slow local storage
-    // block online reading. Late local results still follow version arbitration.
+    // A library open knows the target version. Give verification of larger
+    // blobs a bounded head start before racing a second PDF fetch and decoder.
+    // A miss starts the cloud source immediately, and sync runs in parallel.
+    const localPriorityMs = this.confirmedVersion ? 500 : 100;
     this.localPriorityTimer = setTimeout(() => {
       this.localPriorityExpired = true;
       this.startCloudIfNeeded();
-    }, 100);
+    }, localPriorityMs);
     void findVerifiedOfflineScore(this.workspace).catch(() => null).then(async (offline) => {
       if (!await this.current()) return;
       this.publish({ offline });

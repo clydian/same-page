@@ -1,15 +1,14 @@
 import { Megaphone, Settings } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
-import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
+import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { ConnectionHelp } from "../connection/connection-control";
 import { useNetworkStatus } from "../platform/use-network-status";
-import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { DriveSwitcher } from "../score-library/drive-switcher";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
-import { useDriveLibraryResource } from "../score-library/use-drive-library";
+import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 import "./drive-entry.css";
 
 export default function DriveHomePage() {
@@ -27,13 +26,7 @@ function DriveHome({ choirId, identity }: { choirId: string; identity: Applicati
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const online = useNetworkStatus();
   const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
-  const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
-  const sessionId = presentationSessionId(identity, previousSession);
-  if (previousSession !== sessionId) setPreviousSession(sessionId);
-  const { snapshot: { access } } = useDriveLibraryResource(
-    driveCacheOwnerKey(localUserId, choirId), choirId, Boolean(authenticatedUserId),
-    !restoring && (Boolean(localUserId) || onlineState !== "checking"), sessionId,
-  );
+  const access = useWorkspaceDriveAccess(choirId, identity);
   useRememberOpenedDrive(localUserId, choirId, access);
 
   const opened = access.kind === "opened" && !access.retained ? access : null;

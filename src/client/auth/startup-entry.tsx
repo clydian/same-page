@@ -1,4 +1,6 @@
 import { useMessages } from "../../i18n";
+import { libraryRoute } from "../score-library/library-route";
+import { LoadingStatus } from "../components/loading-status";
 import { DrivePage } from "../score-library/drive-page";
 import { AppHeader } from "../components/app-header";
 import { guestSessionResponseSchema } from "../../shared/choirs";
@@ -54,7 +56,10 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
     if (ownerId) {
       // Independent reads: a stalled IndexedDB transaction must not prevent an
       // authenticated user from asking the server for their memberships.
-      const local = localDestination(ownerId);
+      const lastDrive = readLastDrive(ownerId);
+      const local = localDestination(ownerId, lastDrive);
+      // Code only. The directory still decides whether this drive can open.
+      void libraryRoute.preload().catch(() => undefined);
       void local.then(value => {
         localSettled = true;
         if (typeof value === "object" || !online) finish(value);
@@ -85,8 +90,14 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
     const lastDrive = readLastDrive(userId);
     if (lastDrive) return <DrivePage choirId={lastDrive} />;
   }
-  if (!result || result.userId !== userId) return <div className="app-page"><AppHeader /><p className="page-shell" role="status">{t("startup.restore")}</p></div>;
-  if (typeof result.value === "object") return <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />;
+  if (!result || result.userId !== userId) return <div className="app-page"><AppHeader /><LoadingStatus className="page-shell">{t("startup.restore")}</LoadingStatus></div>;
+  if (typeof result.value === "object") {
+    const drive = result.value.path.match(/^\/choirs\/([^/]+)$/)?.[1];
+    return <>
+      {drive && <DrivePage choirId={drive} />}
+      <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />
+    </>;
+  }
   if (result.value === "failed") return <div className="app-page">
     <AppHeader />
     <main className="page-shell">
@@ -100,9 +111,14 @@ export function StartupEntry({ identity, children }: { identity: ApplicationIden
   return children;
 }
 
-async function localDestination(userId: string): Promise<EntryResult> {
+async function localDestination(userId: string, lastDrive: string | null): Promise<EntryResult> {
   try {
-    const drives = (await readLocalDriveDirectories(userId)).filter(entry => entry.membership && !entry.choir.isPreviewEntry);
+    if (lastDrive) {
+      const [entry] = await readLocalDriveDirectories(userId, lastDrive);
+      if (entry?.membership && !entry.accessRevoked && !entry.choir.isPreviewEntry && entry.choirId === lastDrive &&
+          readLastDrive(userId) === lastDrive) return { path: `/choirs/${lastDrive}` };
+    }
+    const drives = (await readLocalDriveDirectories(userId)).filter(entry => entry.membership && !entry.accessRevoked && !entry.choir.isPreviewEntry);
     // No saved membership means there is no local startup to restore. Keep the
     // public homepage available even when the network or local database fails.
     return drives.length ? destination(userId, drives.map(entry => entry.choirId)) : "home";

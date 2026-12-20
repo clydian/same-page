@@ -446,7 +446,7 @@ export class DriveLibrary {
     const captured = await this.workspace;
     if (this.ownerKey.startsWith("user:") && !captured) throw new Error("local_directory_unavailable");
     const directory = this.ownerKey.startsWith("user:")
-      ? (await readLocalDriveDirectories(this.ownerKey.slice(5))).find(entry => entry.choirId === this.choirId)
+      ? (await readLocalDriveDirectories(this.ownerKey.slice(5), this.choirId))[0]
       : captured ? await localDatabase.driveDirectories.get(JSON.stringify([captured.ownerKey, this.choirId])) : null;
     signal.throwIfAborted();
     if (directory?.accessRevoked && captured) return this.retainedAccess(await readRetainedScores(captured));

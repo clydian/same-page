@@ -12,6 +12,15 @@ export class PdfEngineUnavailableError extends Error {
   constructor() { super("pdf_engine_unavailable"); this.name = "PdfEngineUnavailableError"; }
 }
 
+const supportsEngine = () => "withResolvers" in Promise && typeof Promise.withResolvers === "function";
+const importEngine = () => import("pdfjs-dist/legacy/build/pdf.mjs");
+
+export function preloadPdfEngine() {
+  // Speculative code only. Worker creation and decoding stay behind the
+  // normal source validation and cancellation checks in loadPdfDocument.
+  if (supportsEngine()) void importEngine().catch(() => undefined);
+}
+
 export function preloadPdfWorkerAsset(target: Document = document) {
   if (target.head.querySelector("link[data-same-page-pdf-worker]")) return;
   const preload = target.createElement("link");
@@ -51,8 +60,7 @@ export function loadPdfDocument(
   const promise = (async () => {
     // Loading the engine needs no file data. Only the shared download's
     // verified bytes may start a worker or reach getDocument.
-    const importEngine = () => import("pdfjs-dist/legacy/build/pdf.mjs");
-    const supported = "withResolvers" in Promise && typeof Promise.withResolvers === "function";
+    const supported = supportsEngine();
     const preparing = typeof source === "function" && supported ? importEngine() : undefined;
     // A cancelled or failed download may never await this import.
     void preparing?.catch(() => undefined);

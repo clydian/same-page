@@ -1,3 +1,4 @@
+import { authenticatedLocalOwnerKey } from "../platform/local-workspace";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -81,4 +82,28 @@ it("keeps selection explicit when the remembered drive has disappeared", async (
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ memberships: memberships.slice(0, 1) })));
   open();
   expect(await screen.findByText("云盘列表")).toBeInTheDocument();
+});
+
+it("reads just the remembered member drive while the server is pending", async () => {
+  rememberLastDrive("user-a", "one");
+  const read = vi.mocked(readLocalDriveDirectories).mockClear().mockResolvedValue([{
+    key: "one", ownerKey: authenticatedLocalOwnerKey("user-a"), choirId: "one", membership: true, scores: [],
+    choir: { id: "one", name: "One", guestAdmissionMode: "invite" },
+  }]);
+  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  open();
+  expect(await screen.findByText("乐谱库")).toBeInTheDocument();
+  expect(read).toHaveBeenCalledExactlyOnceWith("user-a", "one");
+});
+
+it("never restores a revoked remembered drive even with a stale membership flag", async () => {
+  rememberLastDrive("user-a", "one");
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([{
+    key: "one", ownerKey: authenticatedLocalOwnerKey("user-a"), choirId: "one", membership: true, accessRevoked: true, scores: [],
+    choir: { id: "one", name: "One", guestAdmissionMode: "invite" },
+  }]);
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ memberships: [] })));
+  open();
+  expect(await screen.findByText("云盘列表")).toBeInTheDocument();
+  expect(screen.queryByText("乐谱库")).not.toBeInTheDocument();
 });

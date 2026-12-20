@@ -1,4 +1,5 @@
 import { useMessages } from "../../i18n";
+import { loadReaderPage } from "../reader/reader-runtime";
 import { readerHref } from "../reader/reader-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, type ReactNode, type MouseEvent } from "react";
@@ -27,7 +28,15 @@ export function ScoreLink({ userId, choirId, scoreId, local, experience = false,
     : undefined;
   return <FileOpenLink aria-label={label} aria-description={unavailable ? `${description}，${unavailable}` : description} className="file-row__open"
     to={readerHref({ choirId, scoreId, experience })} unavailable={unavailable} onLongPress={onLongPress}
-    onClick={event => { onClick?.(event); if (!event.defaultPrevented) onOpen(); }}>
+    onClick={event => {
+      // An immediate tap can beat the idle preload. Prepare code in parallel
+      // with any file work owned by the caller.
+      if (!event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+        void loadReaderPage().catch(() => undefined);
+      }
+      onClick?.(event);
+      if (!event.defaultPrevented) onOpen();
+    }}>
     {children}{unavailable && explainUnavailable && <span className="file-row__unavailable">{unavailable}</span>}
   </FileOpenLink>;
 }

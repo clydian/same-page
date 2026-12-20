@@ -28,7 +28,7 @@ import { scoreDisplayName } from "../../shared/score-display-name";
 import { BackButton } from "../navigation/back-button";
 import { OrdinaryPage } from "../components/ordinary-page";
 import { AppHeader } from "../components/app-header";
-import { ReaderLoading } from "../navigation/reader-loading";
+import { ReaderShell } from "../navigation/reader-loading";
 import { useAppNavigation, useExitLayer } from "../navigation/navigation-context";
 import { ReaderPresentationContext, useReaderPresentation } from "../reader/use-reader-presentation";
 import "../reader/reader-ux.css";
@@ -335,7 +335,12 @@ function ReaderPageContent() {
   };
   const diagnosticDialog = <DiagnosticReportDialog reader={diagnosticReader} />;
 
-  const loadingScreen = <ReaderLoading opening={reader.snapshot.opening} choirId={choirId} fileName={score?.fileName} />;
+  const presentationValue = { ...presentation.context, retryDocument: () => navigation.afterEditing(reader.retry) };
+  const pending = { opening: reader.snapshot.opening, choirId, fileName: score?.fileName };
+  // Keep the shell, back button and progress in place through first paint.
+  const loadingScreen = <ReaderPresentationContext.Provider value={presentationValue}>
+    <ReaderShell pending={pending} />
+  </ReaderPresentationContext.Provider>;
 
   if (!workspace) {
     if (opening.state.status !== "failed") return loadingScreen;
@@ -438,8 +443,8 @@ function ReaderPageContent() {
   };
 
   return (
-    <ReaderPresentationContext.Provider value={{ ...presentation.context, retryDocument: () => navigation.afterEditing(reader.retry) }}>
-    <main tabIndex={-1} className="reader-shell" data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
+    <ReaderPresentationContext.Provider value={presentationValue}>
+    <ReaderShell pending={presentation.status === "pending" ? pending : undefined} data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
       <h1 className="visually-hidden">{scoreDisplayName(score.fileName)}</h1>
       {!xmlPracticing && !editing && !chromeVisible && !guide.visible && <Button
         className="reader-reveal-tools visually-hidden"
@@ -451,7 +456,6 @@ function ReaderPageContent() {
           {t("trashedOfflineCopyRetained")}
         </aside>
       ) : null}
-      {presentation.status === "pending" ? <ReaderLoading opening={reader.snapshot.opening} choirId={choirId} fileName={score.fileName} /> : null}
       {presentation.status === "failed" ? <div className="reader-display-recovery" role="alert">
         <span>{t("pageFailedDraftRetained")}</span>{displayChoices}{diagnosticDialog}
       </div> : null}
@@ -769,7 +773,7 @@ function ReaderPageContent() {
           />
         )}
       </div>
-    </main>
+    </ReaderShell>
     {practicing && playback.attachment.kind === 'musicxml' && <ComparisonPdf
       key={`${playbackStore.getGeneration()}:${score.currentVersion.id}`}
       active={comparing} document={document} initialPage={currentPage} annotationProps={annotationPageProps}

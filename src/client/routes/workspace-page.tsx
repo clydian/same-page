@@ -1,17 +1,16 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { Drum, FileMusic, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
-import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
+import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
 import { AppHeader } from "../components/app-header";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { PersonalSettingsLinks } from "../components/personal-settings-links";
 import type { PianoLink } from "../piano/use-piano-display";
 import type { DriveLibrarySnapshot } from "../score-library/drive-library";
-import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
-import { useDriveLibraryResource } from "../score-library/use-drive-library";
+import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 import "./workspace-page.css";
 
 type Page = "tools" | "mine";
@@ -86,14 +85,7 @@ function PersonalWorkspaceRoute({ choirId }: { choirId?: string }) {
 }
 
 function DrivePersonalWorkspace({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
-  const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
-  const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
-  const sessionId = presentationSessionId(identity, previousSession);
-  if (previousSession !== sessionId) setPreviousSession(sessionId);
-  const { snapshot: { access } } = useDriveLibraryResource(
-    driveCacheOwnerKey(localUserId, choirId), choirId, Boolean(authenticatedUserId),
-    !restoring && (Boolean(localUserId) || onlineState !== "checking"), sessionId,
-  );
+  const access = useWorkspaceDriveAccess(choirId, identity);
   return <PersonalWorkspace identity={identity} choirId={choirId} access={access} />;
 }
 
