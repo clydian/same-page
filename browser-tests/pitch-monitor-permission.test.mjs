@@ -65,7 +65,7 @@ test('Home Screen help keeps the original window and copies only the current sit
     locale: 'zh-CN', serviceWorkers: 'block', viewport: { width: 390, height: 780 },
     userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Version/18.0 Mobile/15E148 Safari/604.1',
   });
-  await page.addInitScript(() => {
+  await page.context().addInitScript(() => {
     Object.defineProperties(navigator, { standalone: { value: true }, maxTouchPoints: { value: 5 } });
     delete window.HTMLMicrophoneElement;
     navigator.clipboard.writeText = async text => { window.copied = text; };
@@ -82,8 +82,15 @@ test('Home Screen help keeps the original window and copies only the current sit
   await expect(notice).toContainText('隐私与安全性');
   await expect(notice).toContainText('回到刚才的合谱窗口');
   await expect(notice).toContainText('不一定适用于主屏幕版');
-  await expect(notice.getByRole('link')).toHaveCount(0);
   const guide = fixture.origin + '/help/mic';
+  const link = notice.getByRole('link', { name: '打开麦克风恢复教程' });
+  await expect(link).toHaveAttribute('href', guide);
+  const [tutorial] = await Promise.all([page.context().waitForEvent('page'), link.click()]);
+  await expect(tutorial).toHaveURL(guide);
+  await expect(tutorial.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
+  assert.deepEqual(await tutorial.evaluate(() => [window.requests.length, document.referrer]), [0, '']);
+  await tutorial.close();
+  await expect(notice).toBeVisible();
   await expect(notice.getByRole('textbox')).toHaveValue(guide);
   await notice.getByRole('button', { name: '复制链接' }).click();
   assert.equal(await page.evaluate(() => window.copied), guide);

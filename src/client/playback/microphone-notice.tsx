@@ -55,10 +55,10 @@ function MicrophoneHelp({ expanded = false }: { expanded?: boolean }) {
   const t = useMessages('practice');
   return <details open={expanded}>
     <summary>{t('sight.microphoneHelp')}</summary>
-    {!installed &&
-      <a className="microphone-guide-link" href={guide.href} target="_blank" rel="noopener noreferrer">
-        {t('sight.microphoneGuide')} <ArrowUpRight size={16} aria-hidden="true" /><br />{guide.host}{guide.pathname}
-      </a>}
+    <a className="microphone-guide-link" href={guide.href} target="_blank" rel="noopener noreferrer">
+      {t('sight.microphoneGuide')} <ArrowUpRight size={16} aria-hidden="true" />
+      {!installed && <><br />{guide.host}{guide.pathname}</>}
+    </a>
     <MicrophoneSettings installed={installed} />
   </details>;
 }
