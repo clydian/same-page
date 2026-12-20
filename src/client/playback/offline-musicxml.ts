@@ -25,8 +25,15 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
   // session epoch inside its read transaction; it is part of every current guard.
   const assertCurrent = async () => {
     signal.throwIfAborted();
-    const logout = await readLogoutFence();
-    if (!current() || directoryFence !== await attachmentDirectoryFence(workspace) || logout && workspace.ownerKey.replace(/^experience:/, '') === `user:${logout.userId}` || fence !== await captureOfflineFileFence(workspace)) throw new Error('offline_identity_changed');
+    // Read one consistent snapshot without queuing three transactions behind
+    // other IndexedDB work during the bounded post-download check.
+    const [logout, directory, files] = await localDatabase.transaction('r', localDatabase.system, async () =>
+      Promise.all([readLogoutFence(), attachmentDirectoryFence(workspace), captureOfflineFileFence(workspace)]),
+    );
+    if (!current() || directoryFence !== directory || fence !== files ||
+        (logout && workspace.ownerKey.replace(/^experience:/, '') === `user:${logout.userId}`)) {
+      throw new Error('offline_identity_changed');
+    }
     signal.throwIfAborted();
   };
   await assertCurrent();

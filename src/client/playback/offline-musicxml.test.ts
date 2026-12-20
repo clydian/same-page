@@ -139,3 +139,14 @@ it('reuses the completed public asset audit only inside one preparation while la
  expect(await readOfflineMusicXml(source)).toBeNull();
  expect(offlinePlayerAssetsReady).toHaveBeenCalledTimes(2);
 });
+
+it('checks all MusicXML identity fences in a single IndexedDB snapshot', async () => {
+  const access = await captureMusicXmlAccess(source, signal());
+  const transactions = vi.spyOn(localDatabase.core, 'transaction');
+  try {
+    await access.assertCurrent();
+    expect(transactions).toHaveBeenCalledTimes(1);
+  } finally {
+    transactions.mockRestore();
+  }
+});
