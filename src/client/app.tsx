@@ -71,7 +71,8 @@ export function AppRoutes() {
   // Existing home-screen icons can still open /. Only a fresh installed launch runs startup there.
   const [rootEntryKey, setRootEntryKey] = useState<string | null>(() => location.pathname === "/" ? location.key : null);
   if (rootEntryKey !== null && location.pathname !== "/") setRootEntryKey(null);
-  const legacyLaunch = rootEntryKey === location.key && location.state?.home !== true;
+  const publicFaq = location.pathname === "/" && !location.search && location.hash === "#faq";
+  const legacyLaunch = rootEntryKey === location.key && location.state?.home !== true && !publicFaq;
   return (
     <>
       <FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider><AppearanceProvider>

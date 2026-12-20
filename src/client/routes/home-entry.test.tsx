@@ -242,6 +242,30 @@ it("cancels a delayed invitation without late navigation and clears its guest se
 });
 
 
+it.each(["browser", "standalone"])("opens /#faq directly without restoring the only drive in %s mode", async mode => {
+  simulateDisplayMode(mode);
+  const original = HTMLElement.prototype.scrollIntoView;
+  const scroll = vi.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    render(tree(["/#faq"]));
+    const faq = await screen.findByRole("region", { name: "怎么安装合谱？" });
+    expect(faq).toHaveFocus();
+    expect(scroll.mock.contexts).toContain(faq);
+    expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
+  } finally {
+    if (original) HTMLElement.prototype.scrollIntoView = original;
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  }
+});
+
+it("keeps a join request ahead of the FAQ in standalone mode", async () => {
+  simulateDisplayMode("standalone");
+  render(tree(["/?join=1#faq"]));
+  expect(await screen.findByLabelText("邀请码")).toBeVisible();
+  expect(screen.queryByRole("region", { name: "怎么安装合谱？" })).toBeNull();
+});
+
 it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
   simulateDisplayMode(mode);
   render(tree(["/"]));

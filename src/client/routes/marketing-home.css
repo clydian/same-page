@@ -374,3 +374,49 @@
     transform: scaleX(1);
   }
 }
+
+.home-faq {
+  border-top: 1px solid var(--rule);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.home-faq .deckhead strong {
+  color: var(--brand);
+  letter-spacing: 0.1em;
+}
+.home-faq h3 {
+  margin: 1.25rem 0 0;
+  font-size: 1.15rem;
+}
+.home-faq p {
+  max-width: 57rem;
+  margin: 0.45rem 0 0;
+  color: #435e55;
+}
+.home-faq .home-faq-note {
+  margin-top: 1rem;
+}
+.home-faq-actions,
+.home-faq-actions span,
+.home-faq-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.home-faq-actions {
+  flex-wrap: wrap;
+}
+.home-faq-actions svg,
+.home-faq-icon img {
+  flex-shrink: 0;
+}
+.home-faq details {
+  margin-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+.home-faq summary {
+  padding-block: 0.65rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--brand);
+}

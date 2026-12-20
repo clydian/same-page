@@ -10,7 +10,7 @@ import { rememberStartup } from "../diagnostics/startup";
 import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -23,7 +23,8 @@ import { useProductIntro } from "../components/use-product-intro";
 import { LanguageSelect } from "../components/language-select";
 import { InstallButton } from "../install/install-entry";
 import screens from "../assets/home/choir-devices.webp";
-import { Menu as MenuIcon } from "lucide-react";
+import { assetUrl } from "../../shared/asset-url";
+import { Menu as MenuIcon, Share, SquarePlus } from "lucide-react";
 import { MenuTrigger, Popover, MenuItem } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
 import { HomeFeatures } from "./home-features";
@@ -183,6 +184,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   const navigate = useNavigate();
   const links = [
     { path: "/pricing", name: common("pricing") },
+    { path: "/#faq", name: system("installFaq.label") },
     ...(!install?.hidden ? [{ path: "/install", name: system("installEntry.install") }] : []),
   ];
   return (
@@ -220,6 +222,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
           <img className="home-screens" src={screens} width={2520} height={1440} alt={content.overview.alt} fetchPriority="high" />
         </section>
         <HomeFeatures content={content} />
+        <InstallFaq />
         {install && !install.hidden && <section className="home-install" aria-labelledby="home-install-title">
           <h2 id="home-install-title">{intro("home.closing")}</h2>
           <InstallButton className="primary-button" />
@@ -229,6 +232,54 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
       {session.data?.user && <BottomNavigation />}
 
     </div>
+  );
+}
+
+function InstallFaq() {
+  const t = useMessages("system");
+  const { hash, key } = useLocation();
+  const section = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (hash !== "#faq") return;
+    section.current?.focus({ preventScroll: true });
+    section.current?.scrollIntoView();
+  }, [hash, key]);
+
+  return (
+    <section id="faq" ref={section} tabIndex={-1} className="home-faq" aria-labelledby="faq-title">
+      <div className="deck">
+        <div className="deckhead">
+          <strong>{t("installFaq.label")}</strong>
+          <h2 id="faq-title">{t("installFaq.question")}</h2>
+        </div>
+        <h3>{t("installFaq.safari")}</h3>
+        <p className="home-faq-actions">
+          <span><Share size={19} aria-hidden="true" />{t("installSteps.share")}</span>
+          <span aria-hidden="true">→</span>
+          <span><SquarePlus size={19} aria-hidden="true" />{t("installSteps.homeScreen")}</span>
+        </p>
+        <p>{t("installSteps.confirmHelp")}</p>
+        <p className="home-faq-icon">
+          <img src={assetUrl("icon-192.png")} width="32" height="32" alt="" />
+          {t("installSteps.confirm")}
+        </p>
+        <h3>{t("installFaq.other")}</h3>
+        <p><strong>{t("installFaq.android")}</strong> {t("installSteps.installAndroidHelp")}</p>
+        <p>{t("installFaq.androidNetwork")}</p>
+        <p><strong>{t("installFaq.computer")}</strong> {t("installSteps.installDesktopHelp")}</p>
+        <p className="home-faq-icon home-faq-note">
+          <img src={assetUrl("icon-192.png")} width="32" height="32" alt="" />
+          {t("installSteps.launch")}
+        </p>
+        <details>
+          <summary>{t("installFaq.more")}</summary>
+          <p>{t("installFaq.ios")}</p>
+          <p>{t("installFaq.missing")}</p>
+          <p>{t("installFaq.pwa")}</p>
+          <p>{t("installFaq.apk")}</p>
+        </details>
+      </div>
+    </section>
   );
 }
 

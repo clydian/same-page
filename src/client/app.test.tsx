@@ -144,6 +144,45 @@ describe("AppRoutes", () => {
     expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
   });
 
+  it("leaves the browser install offer alone without adding a homepage banner or dialog", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), {
+      matches: query === "(display-mode: browser)",
+    }));
+    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    await screen.findByRole("heading", { name: "一份谱，一起练" });
+    const prompt = vi.fn();
+    const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
+    act(() => window.dispatchEvent(event));
+    expect(event.defaultPrevented).toBe(false);
+    expect(prompt).not.toHaveBeenCalled();
+    expect(screen.queryByRole("complementary", { name: "安装建议" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("link", { name: "FAQ" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/install");
+  });
+
+  it("opens the public installation FAQ in place and moves focus to the answer", async () => {
+    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    const link = await screen.findByRole("link", { name: "FAQ" });
+    const faq = screen.getByRole("region", { name: "怎么安装合谱？" });
+    expect(link).toHaveAttribute("href", "/#faq");
+    expect(faq).toHaveAttribute("id", "faq");
+    faq.scrollIntoView = vi.fn();
+    fireEvent.click(link);
+    await waitFor(() => expect(faq).toHaveFocus());
+    expect(faq.scrollIntoView).toHaveBeenCalled();
+    expect(within(faq).getByText(/别选“创建快捷方式”/)).toHaveTextContent(/添加到主屏幕.*选“安装”.*地址栏/);
+    const confirmation = within(faq).getByText(/建议等合谱图标显示后/);
+    expect(confirmation.querySelector("img")).toHaveAttribute("src", "/icon-192.png");
+    const options = within(faq).getByText("浏览器支持与 Android 安装方式");
+    const apk = within(faq).getByText(/也可以选择 APK/);
+    expect(apk).not.toBeVisible();
+    fireEvent.click(options);
+    expect(apk).toBeVisible();
+    expect(within(faq).getByText(/常用浏览器安装（PWA）/)).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("retains local intent independently when overlapping preference saves fail", async () => {
     await activateAuthenticatedLocalOwner("user-1");
     vi.mocked(authClient.useSession).mockReturnValue({

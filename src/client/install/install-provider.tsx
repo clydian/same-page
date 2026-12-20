@@ -13,12 +13,14 @@ import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { detectInstallGuide, InstallContext } from "./install-context";
-import { rememberAppSeen } from "./install-suggestion";
+import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./install-suggestion";
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
+type InstallChoice = { outcome: "accepted" | "dismissed" };
 interface InstallPromptEvent extends Event {
-  prompt(): Promise<{ outcome: "accepted" | "dismissed" }>;
+  prompt(): Promise<InstallChoice>;
+  userChoice?: Promise<InstallChoice>;
 }
 
 const appModes = ["standalone", "minimal-ui", "window-controls-overlay", "fullscreen"] as const;
@@ -47,16 +49,28 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const busyRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [requested, setRequested] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [promptUsed, setPromptUsed] = useState(false);
   const [busy, setBusy] = useState(false);
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
   useEffect(() => {
     const ready = (event: Event) => {
-      event.preventDefault();
       if (deviceGuide.endsWith("external") || inAppMode()) return;
       rememberAppSeen(false);
-      promptRef.current = event as InstallPromptEvent;
-      setPrompt(promptRef.current);
+      // Leave the browser's own install UI enabled. It can consume the offer
+      // before the user ever presses an in-app install button.
+      const offer = event as InstallPromptEvent;
+      promptRef.current = offer;
+      setPrompt(offer);
+      const finish = (choice?: InstallChoice) => {
+        if (promptRef.current !== offer) return;
+        promptRef.current = null;
+        setPrompt(null);
+        if (choice?.outcome === "accepted") setRequested(true);
+        if (choice?.outcome === "dismissed") setDismissed(true);
+      };
+      void offer.userChoice?.then(finish, () => finish());
     };
     const complete = () => {
       rememberAppSeen(true);
@@ -98,13 +112,16 @@ export function InstallProvider({ children }: { children: ReactNode }) {
     busyRef.current = true;
     promptRef.current = null;
     setBusy(true);
+    setPromptUsed(true);
     setPrompt(null); // A browser event can only be consumed once.
     try {
       const result = await event.prompt();
       if (result.outcome === "accepted") setRequested(true);
-      else feedback.setMessage(t("installProvider.cancelled"), { duration: 5000 });
-    } catch { feedback.setMessage(t("installProvider.promptFailed"), { duration: 5000 }); }
-    finally { busyRef.current = false; setBusy(false); }
+      else if (open) feedback.setMessage(t("installProvider.cancelled"), { duration: 5000 });
+    } catch {
+      if (!open) setOpen(true);
+      feedback.setMessage(t("installProvider.promptFailed"), { duration: 5000 });
+    } finally { busyRef.current = false; setBusy(false); }
   };
   const show = () => {
     const drive = /^\/choirs\/([^/]+)/.exec(pathname)?.[1];
@@ -118,17 +135,27 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const android = deviceGuide.startsWith("android") || guide.startsWith("android");
   const hidden = runningInApp || installed;
   const hasGuide = guide !== "desktop" || Boolean(prompt) || /Chrome\/|Edg\/|Macintosh.*Version\/.*Safari\//.test(navigator.userAgent);
-  return <InstallContext value={{ hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable: Boolean(prompt) && !external, suggest: browser && hasGuide && !hidden && !requested, open: show }}>
+  const suggest = browser && hasGuide && !hidden && !requested && !dismissed && canSuggestInstall();
+  const nativeAvailable = !external && typeof prompt?.prompt === "function";
+  const dismissSuggestion = () => {
+    setDismissed(true);
+    dismissInstallSuggestion();
+  };
+  return <InstallContext value={{
+    hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable, suggest, open: show, dismissSuggestion,
+    // A fresh event after cancellation is still available from the manual guide.
+    promptInstall: suggest && nativeAvailable && !promptUsed ? () => void install() : null,
+  }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>
       <Modal className="app-modal install-modal"><Dialog className="app-dialog install-dialog">
-        <div className="dialog-heading"><Heading slot="title">{guide === "android" ? t("installProvider.install") : t("installProvider.add")}</Heading><Button className="icon-button" aria-label={t("installProvider.close")} onPress={() => setOpen(false)}><X size={22} /></Button></div>
-        <div className="install-intro"><img src={assetUrl("icon-192.png")} width="56" height="56" alt="" /><div><strong>{t("installProvider.rehearse")}</strong><p>{t("installProvider.intro")}</p></div></div>
+        <div className="dialog-heading"><Heading slot="title">{guide === "android" ? t("installProvider.install") : guide === "desktop" ? t("installProvider.add") : t("installSteps.homeScreen")}</Heading><Button className="icon-button" aria-label={t("installProvider.close")} onPress={() => setOpen(false)}><X size={22} /></Button></div>
+        <div className="install-intro"><img src={assetUrl("icon-192.png")} width="56" height="56" alt="" /><div><strong>{t("installProvider.rehearse")}</strong><p>{guide === "desktop" ? t("installProvider.intro") : t("installEntry.addApp")}</p></div></div>
         {!external && <ResourcePreparation install />}
         {requested ? <InstallCompletion guide={guide} /> : <>
         {external && <p className="install-platform-note">{ios ? t("installProvider.useSafari") : t("installProvider.useBrowser")}</p>}
         {guide === "android" ? <AndroidInstallOption>
-          {prompt ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installProvider.add")}</Button> : <details className="install-choice-manual"><summary>{t("installProvider.manual")}</summary><InstallSteps guide={guide} /></details>}
+          {prompt ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installSteps.homeScreen")}</Button> : <details className="install-choice-manual"><summary>{t("installProvider.manual")}</summary><InstallSteps guide={guide} /></details>}
         </AndroidInstallOption> : prompt && !external ? <Button className="primary-button install-native" isDisabled={busy} onPress={() => void install()}><Download size={18} />{t("installProvider.add")}</Button> : <InstallSteps guide={guide} />}
         <details className="install-fallback"><summary>{external ? t("installProvider.optionMissing") : t("installProvider.trouble")}</summary>
           {ios && <p>{t("installProvider.safariHelp")}</p>}
@@ -137,7 +164,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
           <CopyInstallLink />
         </details>
         <FeedbackMessage feedback={feedback} />
-        <p className="install-note">{t("installProvider.openApp")}</p>
+        <p className="install-note">{guide === "desktop" ? t("installProvider.openApp") : t("installSteps.launch")}</p>
         </>}
       </Dialog></Modal>
     </ModalOverlay>

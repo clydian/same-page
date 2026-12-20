@@ -4,7 +4,6 @@ import { useMessages } from "../../i18n";
 import { loginHref } from "../auth/login-return";
 import { DriveSuggestion } from "../components/drive-suggestion";
 import { useInstall } from "../install/install-context";
-import { canSuggestInstall, dismissInstallSuggestion } from "../install/install-suggestion";
 import "./drive-preparation.css";
 
 export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
@@ -12,7 +11,7 @@ export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
   const entry = useMessages("entry");
   const system = useMessages("system");
   const install = useInstall();
-  const offerInstall = install?.suggest && canSuggestInstall();
+  const offerInstall = install?.suggest;
   if (!offerInstall && !joinChoirId) return null;
 
   const installTitle = system("installEntry.addApp");
@@ -25,8 +24,9 @@ export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
     label={joinChoirId ? preparation : system("installEntry.suggestion")}
     title={both ? preparation : joinChoirId ? joinTitle : installTitle}
     closeLabel={joinChoirId ? t("drivePreparationNotUsedTimeBeing") : system("installEntry.dismiss")}
-    onDismiss={offerInstall ? dismissInstallSuggestion : undefined}
+    onDismiss={offerInstall ? install.dismissSuggestion : undefined}
     action={<>
+      {install?.promptInstall && <Button className="primary-button" onPress={install.promptInstall}>{system("installEntry.install")}</Button>}
       {offerInstall && <Button className="secondary-button" onPress={install.open}>{system("installEntry.how")}</Button>}
       {joinChoirId && <Link className="primary-button" to={loginHref(`/choirs/${joinChoirId}`)}>{entry("authIdentify")}</Link>}
     </>}>
