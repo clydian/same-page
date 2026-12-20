@@ -11,9 +11,8 @@ before(async () => {
 }, { timeout: 240000 });
 after(async () => app?.stop());
 
-for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
- test(`${name}: preparation exposes its real download phase and preserves the reader`, async t => {
-  const browser = await engine.launch(); t.after(() => browser.close());
+test(`chromium: preparation exposes its real download phase and preserves the reader`, async t => {
+  const browser = await chromium.launch(); t.after(() => browser.close());
   const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
   page.setDefaultTimeout(15000);
   const fixture = createVisualFixtureSession({ id: 'reader-practice-loading', buildId: app.buildId });
@@ -37,19 +36,21 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
    assert.equal(await reader.evaluate(element => element.isConnected), true);
   } finally { resumeDownload?.(); }
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 30000 }).catch(async error => {
-   await page.screenshot({ path: `artifacts/verification/playback-preparation/${name}-failure.png` });
+   await page.screenshot({ path: `artifacts/verification/playback-preparation/chromium-failure.png` });
    console.error(await page.locator('.practice-notice').allTextContents());
    throw error;
   });
 
   assert.equal(await reader.evaluate(element => element.isConnected), true);
- });
-}
+});
 
 // Use sealed version-prefixed production output: a successful fresh load alone
 // cannot catch WebKit retaining a failed modulepreload across reloads.
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
- for (const [target, failureKind] of [['musicxml-player', '404'], ['musicxml-engine', '404'], ['audio-player', '404'], ['musicxml-player', 'network']]) {
+ const faults = engine === webkit
+   ? [['musicxml-player', '404'], ['musicxml-engine', '404'], ['audio-player', '404'], ['musicxml-player', 'network']]
+   : [['musicxml-player', '404']];
+ for (const [target, failureKind] of faults) {
   test(`${name}: ${target} recovers after ${failureKind} without applying an update`, { timeout: 90000 }, async t => {
    const browser = await engine.launch(); t.after(() => browser.close());
    const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });

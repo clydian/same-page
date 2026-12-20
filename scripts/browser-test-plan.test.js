@@ -177,6 +177,10 @@ it("narrows only audited PR edits and unions changed specs with required safety 
   expect(local).toEqual(expect.arrayContaining(["new", "reader-lasso", "piano", "annotations-smoke", "offline-entry-smoke",
     "outbox-browser", "storage-smoke", "invite-entry-smoke", "preview-notes-smoke"].map(name => name + ".test.mjs")));
   expect(local).not.toContain("reader-shapes.test.mjs");
+  expect(local).not.toContain("pitch-monitor-spectrogram.test.mjs");
+  expect(select([tool, "src/client/music-glossary/use-glossary-search.ts"])).toEqual(
+    expect.arrayContaining(["piano.test.mjs", "music-glossary.test.mjs"]));
+  expect(select(["src/client/piano/use-piano-display.ts"])).toContain("pitch-monitor-spectrogram.test.mjs");
   const full = selectBrowserTests({ suite: "smoke", group: "gate", entries });
   expect(select([tool], { eventName: "push" })).toEqual(full);
   expect(select([tool], { modifiedOnly: false })).toEqual(full);

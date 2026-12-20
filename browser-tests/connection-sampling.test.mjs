@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
 import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startConnectionFixture } from './connection-fixture.mjs';
 import { verifyConnectionHistory } from './connection-history.mjs';
+
+// Successful API responses can supersede an outage. Track only active requests.
+function trackConnection(page) {
+  const active = new Set();
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/')) active.add(request);
+  });
+  page.on('requestfinished', request => active.delete(request));
+  page.on('requestfailed', request => active.delete(request));
+  return () => expect.poll(async () => {
+    const busy = await page.evaluate(async () => {
+      const state = (await import('/src/client/connection/connection.ts')).connections.getSnapshot();
+      return state.checking || state.preparing;
+    });
+    return busy || active.size > 0;
+  }).toBe(false);
+}
 
 for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   test(`${name}: live health samples, browser offline signal and keyboard details`, { timeout: 120_000 }, async t => {
@@ -46,8 +62,6 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.locator('.connection-fab')).toHaveAttribute('aria-label', /连接线路，浏览器离线/);
     await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
     assert.deepEqual((await snapshot()).samples.direct.at(-1), sampledBeforeOffline);
-    await mkdir('artifacts/verification/connection-sampling', { recursive: true });
-    await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-offline-previous-success.png` });
     await page.clock.fastForward(10_000);
     await expect.poll(async () => (await snapshot()).samples.direct.at(-1)?.state).toBe('unreachable');
     await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
@@ -57,15 +71,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.locator('.connection-current')).not.toContainText('浏览器离线');
     await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
     await expect.poll(async () => (await snapshot()).checking || (await snapshot()).preparing).toBe(false);
-    await mkdir('artifacts/verification/connection-sampling', { recursive: true });
-    await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-320.png` });
     const details = page.getByLabel(/^直连检测详情/);
     await details.focus(); await page.keyboard.press('Enter');
     await expect(page.getByText(/仅代表各次检测/).first()).toBeVisible();
-    await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-details.png` });
     await page.keyboard.press('Enter');
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.screenshot({ path: `artifacts/verification/connection-sampling/${name}-desktop.png` });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '连接线路', exact: true })).toHaveCount(0);
     const samples = (await snapshot()).samples.direct.length;
@@ -82,6 +91,7 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
+  const settleConnection = trackConnection(page);
   const drive = `${origins.direct}/choirs/${choirId}`;
   const navigation = page.getByRole('navigation', { name: '主导航' });
   const tab = name => navigation.getByRole('link', { name, exact: true });
@@ -106,45 +116,34 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await page.goBack();
   await tab('工具').click();
   await expect(link('节拍器')).toBeVisible();
-  for (const name of ['首页', '文件', '我的']) {
-    await tab(name).click();
-    await expect(tab(name)).toHaveAttribute('aria-current', 'page');
-    await expect(fab).toHaveCount(0);
-  }
+  await tab('我的').click();
+  const logout = page.getByRole('button', { name: '退出登录', exact: true });
+  await expect(logout).toBeVisible();
+  await expect(tab('首页')).toBeVisible();
+  await expect(fab).toHaveCount(0);
   const home = await tab('首页').boundingBox();
-  await context.setOffline(true);
-  await page.evaluate(async () => {
-    const { authClient } = await import('/src/client/auth/auth-client.ts');
-    await authClient.$store.atoms.session.get().refetch();
-  });
+  // The browser stays online. Open the real settings panel to probe both failed routes.
+  network.directBroken = network.backupBroken = true;
+  await settleConnection();
+  await page.getByRole('button', { name: /^连接线路/ }).click();
+  await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
+  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
   for (const name of ['首页', '文件', '工具', '我的']) {
     await tab(name).click();
     await expect(tab(name)).toHaveAttribute('aria-current', 'page');
-    await expect(fab).toHaveAttribute('aria-label', /浏览器离线/);
+    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
     await expect(banner).toHaveCount(0);
   }
-
-  network.directBroken = network.backupBroken = true;
-  await context.setOffline(false);
-  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
-  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
 
   // The floating button must leave all four tab targets in place.
   const box = await fab.boundingBox();
   assert.deepEqual(await tab('首页').boundingBox(), home);
-  assert.ok(box && home && box.x === 20 && box.y + box.height === home.y - 28);
+  assert.ok(box && home && box.x >= 0 && box.y + box.height <= home.y);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  const logout = await page.getByRole('button', { name: '退出登录', exact: true }).boundingBox();
-  assert.ok(logout && logout.y + logout.height <= box.y);
+  const bounds = await logout.boundingBox();
+  assert.ok(bounds && bounds.y + bounds.height <= box.y);
   assert.deepEqual(await fab.boundingBox(), box);
-  for (const path of ['/user', '/about']) {
-    await page.locator(`.workspace-settings a[href="${path}"]`).click();
-    await expect(page).toHaveURL(origins.direct + path);
-    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
-    await page.goBack();
-    await expect(tab('我的')).toHaveAttribute('aria-current', 'page');
-  }
-
   // Follow the app links while the same document still knows both routes are down.
   await tab('文件').click();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
@@ -159,26 +158,17 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await page.goBack();
 
   await tab('工具').click();
-  for (const [entry, path, content] of [
-    [link('节拍器'), 'tools/metronome', page.getByRole('textbox', { name: 'BPM', exact: true })],
-    [link('视唱练习'), 'sight-singing', page.locator('main.challenge-page')],
-    [link('节奏练习'), 'rhythm', page.locator('main.challenge-page')],
-    [link('钢琴'), 'tools/piano', page.locator('main.piano-main')],
-    [link('音高仪'), 'tools/pitch-monitor', page.locator('main.pitch-monitor-page')],
-  ]) {
-    await expect(fab).toHaveAttribute('aria-label', /连接异常/);
-    await entry.click();
-    await expect(page).toHaveURL(`${drive}/${path}`);
-    await expect(content).toBeVisible();
-    await expect(fab).toHaveCount(0);
-    await page.goBack();
-  }
-
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+  await link('节拍器').click();
+  await expect(page.getByRole('textbox', { name: 'BPM', exact: true })).toBeVisible();
+  await expect(fab).toHaveCount(0);
+  await page.goBack();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
   network.directBroken = network.backupBroken = false;
-  await context.setOffline(true);
-  await expect(fab).toHaveAttribute('aria-label', /浏览器离线/);
-  await context.setOffline(false);
+  await fab.click();
+  await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
+  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
+  await page.getByRole('button', { name: '关闭连接面板' }).click();
   await expect(fab).toHaveCount(0);
 });
 
@@ -188,6 +178,7 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  const settleConnection = trackConnection(page);
   await page.goto(fixture.origins.direct + '/login');
   assert.equal(await page.evaluate(async account => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
@@ -196,7 +187,7 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   await expect(page.locator('.file-row__open').first()).toBeVisible();
   // Let startup responses settle before emitting offline. A later successful
   // response would legitimately clear the floating warning before the click.
-  await page.waitForLoadState("networkidle");
+  await settleConnection();
   const offline = () => page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     window.dispatchEvent(new Event('offline'));

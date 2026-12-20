@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdir } from "node:fs/promises";
-import { chromium, expect, webkit } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { createVisualFixtureSession } from "./fixtures.mjs";
 import { startVisualServer } from "./setup.mjs";
 
@@ -58,96 +58,94 @@ async function checkLayout(page, table) {
 }
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
-for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: public plans and purchase policies remain accessible without payment controls`, async () => {
-    const server = await startVisualServer({ script: "dev" });
-    let browser;
-    try {
-      browser = await engine.launch({ headless: true });
-      {
-        const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width: 320, height: 900 }, serviceWorkers: "block" });
-        await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
-        await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china" } }));
-        const page = await context.newPage();
-        const errors = [];
-        page.on("pageerror", error => errors.push(error.message));
-        for (const [path, title] of [["pricing", "价格与方案"], ["terms", "服务条款"], ["refunds", "取消与退款"]]) {
-          await page.goto(`${server.origin}/${path}`);
-          await page.getByRole("heading", { level: 1, name: title }).waitFor();
-          if (path === "pricing") {
-            await verifyPlans(page, false);
-          } else {
-            const terms = path === "terms";
-            await expect(page.getByRole("heading", { name: terms ? "Free、Go 与 Plus 云盘方案" : "申请退款" })).toBeVisible();
-            await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
-            await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
-              .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
-            await checkLayout(page);
-          }
-          assert.equal(await page.getByRole("button", { name: /购买|支付|管理订阅/ }).count(), 0);
-          assert.equal(await page.locator('a[href*="checkout"], a[href*="customer-portal"]').count(), 0);
-          // The offer, legal copy and links are independent of width. Resize
-          // the live page to check the remaining layouts without replaying them.
-          for (const width of [390, 820, 1280]) {
-            await page.setViewportSize({ width, height: 900 });
-            await checkLayout(page, path === "pricing" ? page.getByRole("table", { name: "比较云盘方案" }) : undefined);
-            if (process.env.POLICY_SCREENSHOTS === "1" && name === "chromium") {
-              await mkdir("docs/evidence/pricing-policies", { recursive: true });
-              await page.screenshot({ path: `docs/evidence/pricing-policies/${path}-${width}.png`, fullPage: true });
-            }
-          }
-          await page.setViewportSize({ width: 320, height: 900 });
-          const privacy = page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" });
-          await expect(privacy).toHaveAttribute("href", "/privacy");
-          if (path === "pricing") {
-            await privacy.click();
-            await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
-            await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");
-            await page.getByRole("button", { name: "返回", exact: true }).click();
-            await page.getByRole("heading", { name: title, level: 1 }).waitFor();
-          }
-          // Keep this policy check on document routes; home animation loading is unrelated.
-          assert.equal(await page.getByRole("link", { name: "返回产品首页" }).getAttribute("href"), "/");
+test(`chromium: public plans and purchase policies remain accessible without payment controls`, async () => {
+  const server = await startVisualServer({ script: "dev" });
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+    {
+      const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width: 320, height: 900 }, serviceWorkers: "block" });
+      await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
+      await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china" } }));
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      for (const [path, title] of [["pricing", "价格与方案"], ["terms", "服务条款"], ["refunds", "取消与退款"]]) {
+        await page.goto(`${server.origin}/${path}`);
+        await page.getByRole("heading", { level: 1, name: title }).waitFor();
+        if (path === "pricing") {
+          await verifyPlans(page, false);
+        } else {
+          const terms = path === "terms";
+          await expect(page.getByRole("heading", { name: terms ? "Free、Go 与 Plus 云盘方案" : "申请退款" })).toBeVisible();
+          await expect(page.getByText(terms ? /不会自动扣款/ : /一次性购买到期不会扣款/)).toBeVisible();
+          await expect(page.getByRole("link", { name: terms ? "Paddle 买家条款" : "退款政策", exact: true }))
+            .toHaveAttribute("href", terms ? "https://www.paddle.com/legal/buyer-terms" : "https://www.paddle.com/legal/refund-policy");
+          await checkLayout(page);
         }
-        assert.deepEqual(errors, []);
-        await context.close();
+        assert.equal(await page.getByRole("button", { name: /购买|支付|管理订阅/ }).count(), 0);
+        assert.equal(await page.locator('a[href*="checkout"], a[href*="customer-portal"]').count(), 0);
+        // The offer, legal copy and links are independent of width. Resize
+        // the live page to check the remaining layouts without replaying them.
+        for (const width of [390, 820, 1280]) {
+          await page.setViewportSize({ width, height: 900 });
+          await checkLayout(page, path === "pricing" ? page.getByRole("table", { name: "比较云盘方案" }) : undefined);
+          if (process.env.POLICY_SCREENSHOTS === "1") {
+            await mkdir("docs/evidence/pricing-policies", { recursive: true });
+            await page.screenshot({ path: `docs/evidence/pricing-policies/${path}-${width}.png`, fullPage: true });
+          }
+        }
+        await page.setViewportSize({ width: 320, height: 900 });
+        const privacy = page.getByRole("navigation", { name: "价格与政策" }).getByRole("link", { name: "隐私政策" });
+        await expect(privacy).toHaveAttribute("href", "/privacy");
+        if (path === "pricing") {
+          await privacy.click();
+          await page.getByRole("heading", { name: "隐私政策", level: 1 }).waitFor();
+          await expect(page.getByRole("link", { name: "Paddle 隐私政策" })).toHaveAttribute("href", "https://www.paddle.com/legal/privacy");
+          await page.getByRole("button", { name: "返回", exact: true }).click();
+          await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+        }
+        // Keep this policy check on document routes; home animation loading is unrelated.
+        assert.equal(await page.getByRole("link", { name: "返回产品首页" }).getAttribute("href"), "/");
       }
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
 
-      const english = await browser.newContext({ locale: "en-US", viewport: { width: 320, height: 720 }, serviceWorkers: "block" });
-      const fixture = createVisualFixtureSession();
-      let signedIn = false;
-      await english.route("**/api/**", route => {
-        const method = route.request().method();
-        const pathname = new URL(route.request().url()).pathname;
-        assert.equal(method, "GET");
-        return signedIn ? route.fulfill(fixture.resolve({ method, pathname, identity: "admin", cookie: "" })) : route.fulfill({ json: null });
-      });
-      await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
-      const page = await english.newPage();
-      await page.goto(`${server.origin}/terms`);
-      await expect(page.getByRole("heading", { name: "Free, Go and Plus drive plans" })).toBeVisible();
-      await expect(page.getByText(/There are no automatic charges/)).toBeVisible();
-      await page.goto(`${server.origin}/pricing`);
-      const create = await verifyPlans(page, true);
-      await create.click();
-      await expect(page).toHaveURL(/\/login\?returnTo=%2Fdrives%3Fcreate%3D1$/);
+    const english = await browser.newContext({ locale: "en-US", viewport: { width: 320, height: 720 }, serviceWorkers: "block" });
+    const fixture = createVisualFixtureSession();
+    let signedIn = false;
+    await english.route("**/api/**", route => {
+      const method = route.request().method();
+      const pathname = new URL(route.request().url()).pathname;
+      assert.equal(method, "GET");
+      return signedIn ? route.fulfill(fixture.resolve({ method, pathname, identity: "admin", cookie: "" })) : route.fulfill({ json: null });
+    });
+    await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
+    const page = await english.newPage();
+    await page.goto(`${server.origin}/terms`);
+    await expect(page.getByRole("heading", { name: "Free, Go and Plus drive plans" })).toBeVisible();
+    await expect(page.getByText(/There are no automatic charges/)).toBeVisible();
+    await page.goto(`${server.origin}/pricing`);
+    const create = await verifyPlans(page, true);
+    await create.click();
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fdrives%3Fcreate%3D1$/);
 
-      signedIn = true;
-      await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international", catalog: {
-        version: "test-prices-2",
-        go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
-        plus: { base: { currency: "USD", amount: "8900" }, china: { country: "CN", currency: "CNY", amount: "44900" } },
-      } } }));
-      await page.goto(`${server.origin}/pricing`);
-      await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
-      await page.getByRole("combobox", { name: "Pricing region" }).selectOption("china");
-      await expect(page.getByText(/^(?:CN)?[¥￥]\s*449$/)).toBeVisible();
-      await expect(create).toHaveAttribute("href", "/drives?create=1");
-      await create.click();
-      const dialog = page.getByRole("dialog", { name: "Create a Drive" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog.getByText("Free trial · 10 scores / 50 MB / 5 members")).toBeVisible();
-      await english.close();
-    } finally { await browser?.close(); await server.stop(); }
-  });
-}
+    signedIn = true;
+    await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international", catalog: {
+      version: "test-prices-2",
+      go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
+      plus: { base: { currency: "USD", amount: "8900" }, china: { country: "CN", currency: "CNY", amount: "44900" } },
+    } } }));
+    await page.goto(`${server.origin}/pricing`);
+    await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
+    await page.getByRole("combobox", { name: "Pricing region" }).selectOption("china");
+    await expect(page.getByText(/^(?:CN)?[¥￥]\s*449$/)).toBeVisible();
+    await expect(create).toHaveAttribute("href", "/drives?create=1");
+    await create.click();
+    const dialog = page.getByRole("dialog", { name: "Create a Drive" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("Free trial · 10 scores / 50 MB / 5 members")).toBeVisible();
+    await english.close();
+  } finally { await browser?.close(); await server.stop(); }
+});

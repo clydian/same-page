@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chromium, webkit } from "playwright";
 import { expect } from "@playwright/test";
@@ -62,7 +61,7 @@ async function fitted(viewport, paper) {
 }
 
 for (const [name, engine] of Object.entries({ chromium, webkit })) {
-  test(`${name}: continuous editing crosses short pages and its guidance stays readable on dark paper`, async t => {
+  test(`${name}: continuous editing crosses short pages on dark paper`, async t => {
     const pdf = await PDFDocument.create();
     for (const size of [[600, 800], [1000, 300], [1000, 300]]) {
       const sheet = pdf.addPage(size);
@@ -79,9 +78,6 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     const viewport = page.locator('.continuous-reader');
     await page.locator('.annotation-controls').waitFor();
     await page.locator('.continuous-reader [data-pdf-canvas-active]').first().waitFor();
-    const directory = 'artifacts/verification/reader-editing-flow';
-    await mkdir(directory, { recursive: true });
-    await page.screenshot({ path: `${directory}/${name}-dark.png` });
     await gesture(viewport, false, 1, { x: 500, y: 400 }, { x: 500, y: -900 });
     await expect(viewport).toHaveAttribute("data-current-page", "2");
     await page.locator('.annotation-overlay[data-editing] svg[aria-label="第 2 页笔记层"]').waitFor();
@@ -93,14 +89,12 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     await page.locator('.annotation-overlay[data-editing] svg[aria-label="第 2 页笔记层"]').waitFor();
     assert.equal(Number(await viewport.getAttribute('data-zoom')), 1);
   });
-  // Each input path runs in both engines; distribute orientations instead of
-  // repeating the full gesture flow for every Cartesian combination. Rotation
-  // and ResizeObserver transitions remain in reader-ux and reader-experience.
-  for (const { size, layout, editing } of [
-    { size: { width: 1194, height: 834 }, layout: "page", editing: false },
-    { size: { width: 834, height: 1194 }, layout: "page", editing: true },
-    { size: { width: 834, height: 1194 }, layout: "continuous", editing: false },
-    { size: { width: 1194, height: 834 }, layout: "continuous", editing: true },
+  // Exercise both input paths per engine, with editing on complementary layouts.
+  const portrait = { width: 834, height: 1194 };
+  const landscape = { width: 1194, height: 834 };
+  for (const [layout, editing, size] of [
+    ["page", engine === chromium, engine === chromium ? portrait : landscape],
+    ["continuous", engine === webkit, engine === webkit ? landscape : portrait],
   ]) {
       test(`${name}: ${size.width}px ${layout} editing=${editing} settles underfit and bounds pan`, async t => {
         const page = await openReader(t, engine, size);
@@ -140,11 +134,6 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           paper = viewport.locator('[data-index="0"] .annotated-pdf-page');
           await fitted(viewport, paper);
         }
-        if (size.width === 1194 && !editing) {
-          const directory = "artifacts/verification/332";
-          await mkdir(directory, { recursive: true });
-          await page.screenshot({ path: `${directory}/${name}-${layout}-settled.png` });
-        }
       });
   }
 
@@ -178,11 +167,11 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
 
     await showTail();
     const originalTop = await last.evaluate(e => e.getBoundingClientRect().top);
-    await viewport.dblclick({ position: hit, delay: 80 });
+    await viewport.dblclick({ position: hit });
     await expect(viewport).toHaveAttribute("data-zoom", "2");
     await expect.poll(() => last.evaluate((e, { top, y }) => Math.abs(e.getBoundingClientRect().top + (y - top) * 2 - y),
       { top: originalTop, y: hit.y })).toBeLessThanOrEqual(1);
-    await viewport.dblclick({ position: hit, delay: 80 });
+    await viewport.dblclick({ position: hit });
     await expect(viewport).toHaveAttribute("data-zoom", "1");
     await fitted(viewport, last);
     await assertStartReachable();

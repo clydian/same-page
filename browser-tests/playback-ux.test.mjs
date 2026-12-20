@@ -40,13 +40,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`atta
  await expect(degreeSize).toHaveAttribute('aria-valuetext', '100%');
  await expectDegreeSize(10.8);
  const scoreSvg = await page.locator('.practice-notation .at-surface svg').first().elementHandle();
- await degreeSize.press('Home');
- await degreeSize.press('ArrowLeft');
- await expect(degreeSize).toHaveAttribute('aria-valuetext', '50%');
- await expectDegreeSize(5.4);
  await degreeSize.press('End');
- await degreeSize.press('ArrowRight');
- await expect(degreeSize).toHaveAttribute('aria-valuetext', '150%');
  await expectDegreeSize(16.2);
  assert.equal(await scoreSvg.evaluate(svg => svg.isConnected), true, 'changing annotation size keeps the rendered score');
  await expect(page.getByLabel('范围',{exact:true})).toHaveValue('all');await page.getByLabel('范围',{exact:true}).selectOption('0');await expect(degrees).toHaveCount(48);

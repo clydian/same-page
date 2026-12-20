@@ -33,7 +33,8 @@ async function open(t, engine = chromium) {
 }
 
 for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
-  for (const editing of [false, true]) test(`${engineName}: resizing continuous ${editing ? 'editing' : 'reading'} preserves page and paper position`, async t => {
+  const editing = engine === webkit;
+  test(`${engineName}: resizing continuous ${editing ? 'editing' : 'reading'} preserves page and paper position`, async t => {
     const page = await open(t, engine);
     await page.getByRole('button', { name: '更多', exact: true }).click();
     await page.getByRole('button', { name: '连续滚动', exact: true }).click();

@@ -96,17 +96,21 @@ try {
   await expect(cancel).toHaveCount(0);
   await expect.poll(async()=>Number(await initialBar.getAttribute('value'))).toBeGreaterThan(0);
   await expect(page.getByText(/已准备 .* MB \/ .* MB/)).toBeVisible();
-  await mkdir('artifacts/verification/playback-upgrade',{recursive:true});
-  await page.setViewportSize({width:390,height:844});
-  await page.screenshot({path:'artifacts/verification/playback-upgrade/initial-preparation-progress.png',fullPage:true});
   holdInitial=false; releaseInitial();
   await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>undefined));
-  await page.setViewportSize({width:1024,height:768});
   await page.goto(reader);
-  await page.reload();
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
   await open();
   console.log('Opened MXL in A');
+  // ADR-0004: an expired local access budget requires explicit save intent.
+  // Never retry an actual persistence failure. The startup suite checks reauthorization.
+  if (await page.evaluate(() => performance.getEntriesByName('same-page:musicxml:offline-retry-required').length > 0)) {
+    assert.deepEqual(await originalRecords(page), []);
+    await page.getByTestId('musicxml-player').getByRole('button', { name: '练习设置', exact: true }).click();
+    await page.getByRole('button', { name: '进阶设置', exact: true }).click();
+    await page.getByRole('button', { name: '重试离线准备', exact: true }).click();
+    await page.getByRole('button', { name: '关闭练习设置', exact: true }).click();
+  }
   await expect.poll(async()=>(await originalRecords(page)).length).toBe(1);
   await closePractice(page);
   const original=await originalRecords(page);
@@ -115,8 +119,16 @@ try {
   await page.reload(); await open();
   await playAndCheckAudio(); await closePractice(page);
   await context.setOffline(false);
-  await page.goto(origin+'/about');
-  await expect(page.getByText('检查完成，当前版本继续运行',{exact:true})).toBeVisible();
+  // Stay in A's controlled document. A fresh navigation also starts a
+  // browser-owned /sw.js update, racing the release change and both clicks.
+  const back = page.getByRole('button', { name: '返回云盘', exact: true });
+  if (!await back.isVisible()) await page.locator('.page-reader__viewport').click();
+  await back.click();
+  await page.getByRole('link', { name: '我的', exact: true }).click();
+  await page.getByRole('link', { name: /^关于与更新/ }).click();
+  await expect(page).toHaveURL(origin+'/about');
+  const check = page.getByRole('button', { name: /^(重试)?检查更新$/ });
+  await expect(check).toBeEnabled();
   console.log('A MXL is offline-ready');
   selected=ids[1]; failPlayer=true;
   await page.evaluate(async()=>{
@@ -126,13 +138,15 @@ try {
       const worker = registration.installing;
       worker?.addEventListener('statechange', () => window.installStates.push(worker.state));
     });
-    await registration.update();
   });
+  await check.click();
   await page.waitForFunction(()=>window.installStates.includes('redundant'));
+  const retryCheck = page.getByRole('button',{name:'重试检查更新',exact:true});
+  await expect(retryCheck).toBeEnabled();
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[0],'an incomplete player cannot replace A');
   console.log('Incomplete B rejected; A retained');
   failPlayer=false;
-  await page.getByRole('button',{name:'重试检查更新',exact:true}).click();
+  await retryCheck.click();
   const bar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(bar).toBeVisible();
   await expect.poll(async()=>Number(await bar.getAttribute('value'))).toBeGreaterThan(0);
@@ -141,22 +155,28 @@ try {
   await expect(cancel).toBeEnabled();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
-  await page.screenshot({path:'artifacts/verification/playback-upgrade/update-preparation-progress.png',fullPage:true});
   await expect.poll(() => streaming).toBe(true);
   await cancel.click();
   const retry = page.getByRole('button', { name: '重新下载', exact: true });
   await expect(retry).toBeEnabled();
   await expect.poll(() => interrupted).toBe(true);
-  holdUpdate=false; releaseUpdate();
-  // A /sw.js check can return the same script. Watch B's release assets and
-  // updatefound so even an installer that disappears before inspection counts.
+  // Observe the page's synchronous foreground decision, independently of
+  // Chromium's own /sw.js probes. Keep the server gate closed until manual retry.
   const cancelledAt = updateAssets.length;
-  const installStates = await page.evaluate(() => window.installStates);
-  // Advance Date.now past the foreground throttle while leaving the real
-  // controller tick, service worker and delayed response on their own clocks.
+  const installStates = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const update = registration.update.bind(registration);
+    window.updateCalls = 0;
+    registration.update = () => { window.updateCalls++; return update(); };
+    return window.installStates;
+  });
+  await context.setOffline(true);
   await page.clock.install({ time: new Date(await page.evaluate(() => Date.now()) + 31_000) });
-  await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await page.waitForTimeout(750);
+  const readback = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/client-release' && response.ok());
+  await context.setOffline(false);
+  await readback;
+  assert.equal(await page.evaluate(() => window.updateCalls), 0, 'online must not request a cancelled update');
   await expect(retry).toBeEnabled();
   assert.equal(await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
@@ -166,6 +186,8 @@ try {
   assert.deepEqual(updateAssets.slice(cancelledAt), [], 'reconnecting must not restart B downloads');
   const retryAt = updateAssets.length;
   await retry.click();
+  assert.equal(await page.evaluate(() => window.updateCalls), 1, 'manual retry requests the update');
+  holdUpdate=false; releaseUpdate();
   await page.setViewportSize({width:1024,height:768});
   await page.waitForFunction(expected=>document.documentElement.dataset.buildId===expected,ids[1],{timeout:60000});
   assert.ok(updateAssets.slice(retryAt).some(file => /musicxml-engine-/.test(file)), 'retry must download the interrupted B player');
@@ -184,8 +206,6 @@ try {
   await open();
   await playAndCheckAudio();
   assert.deepEqual(await originalRecords(page),original,'opening and playing offline still preserves the exact MXL record');
-  await mkdir('artifacts/verification/playback-upgrade',{recursive:true});
-  await page.screenshot({path:'artifacts/verification/playback-upgrade/chromium-offline-after-upgrade.png'});
   console.log('Verified: interrupted player update retains A; complete B cold-starts offline, preserves MXL, renders and plays nonzero audio.');
 } catch(error) {
   if(page && !page.isClosed()) {
