@@ -56,6 +56,7 @@ test("failed local save blocks browser back and retains the draft through reconn
     await page.getByRole("button", { name: "关闭更多阅读选项" }).click();
     await page.getByRole("button", { name: /^(编辑|完成编辑)$/, exact: true }).click();
     await page.locator(".annotation-controls").waitFor();
+    await page.getByRole("button", { name: "文字", exact: true }).click();
     await page.evaluate(() => { window.fixtureOnline = false; window.dispatchEvent(new Event("offline")); });
     const svg = page.locator("[data-page-turn-current] .annotation-overlay svg");
     // A layout change cancels an unfinished placement. Its release must not

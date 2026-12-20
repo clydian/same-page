@@ -21,7 +21,7 @@ async function openReader(t, engine, legacy = false) {
   await page.locator(".annotated-pdf-page canvas:not([hidden])").first().waitFor();
   await page.locator(".annotated-pdf-page").first().click({ position: { x: 280, y: 300 } });
   await page.getByRole("button", { name: "编辑", exact: true }).click();
-  await page.getByRole("button", { name: "画笔", exact: true }).click();
+  await page.getByRole("button", { name: "画笔", exact: true, pressed: true }).waitFor();
   return page;
 }
 async function pointer(page, type, x, y, pose = {}) {

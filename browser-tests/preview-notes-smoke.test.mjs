@@ -132,6 +132,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           stage = `${text}:edit`;
           await edit.click();
           await expect(page.locator(".annotation-controls")).toBeVisible();
+          await page.getByRole("button", { name: "文字", exact: true }).click();
           await page.getByLabel("第 1 页笔记层").click({ position: { x: 200, y: 120 + 80 * placement++ } });
           await page.getByRole("textbox", { name: "笔记文本" }).fill(text);
           await page.getByRole("form", { name: "文字输入" }).click({ position: { x: 12, y: 80 } });

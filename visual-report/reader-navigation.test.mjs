@@ -196,7 +196,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           Math.abs((paper.top + paper.bottom - bounds.top - bounds.bottom) / 2) < 5;
       })).toBe(true);
       assert.equal(await viewport.locator('[data-edit-page-turn]').count(), 0);
-      if (editing) await expect(viewport.locator('.annotation-overlay[data-editing]')).toHaveAttribute("data-tool", "text");
+      if (editing) await expect(viewport.locator('.annotation-overlay[data-editing]')).toHaveAttribute("data-tool", "ink");
       if (editing && zoom === 2) await page.screenshot({ path: `${directory}/${name}-page-complete.png` });
       await context.close();
     }

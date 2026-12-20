@@ -27,7 +27,6 @@ for (const [name, engine] of Object.entries(engines)) test(`${name}: edits both 
   const a = page.getByLabel('第 1 页笔记层', {exact: true}), b = page.getByLabel('第 2 页笔记层', {exact: true});
   await expect(a.locator('..')).toHaveAttribute('data-editing');
   await expect(b.locator('..')).toHaveAttribute('data-editing');
-  await page.getByRole('button', {name: '画笔', exact: true}).click();
   const first = await a.boundingBox(), second = await b.boundingBox();
   const bottom = first.y + first.height;
   assert.ok(bottom > 180 && second.y < 550, 'both page fragments remain visible');

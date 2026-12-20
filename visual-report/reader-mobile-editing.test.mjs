@@ -127,7 +127,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
       const a = viewport.getBoundingClientRect(), b = paper.getBoundingClientRect();
       return Math.abs((a.left + a.right - b.left - b.right) / 2) < 2 && Math.abs((a.top + a.bottom - b.top - b.bottom) / 2) < 5;
     }, layout === "page" ? ".page-reader__viewport" : ".continuous-reader");
-    assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute("data-tool"), "text");
+    assert.equal(await page.locator('.annotation-overlay[data-editing]').getAttribute("data-tool"), "ink");
   });
 }
 
@@ -137,6 +137,7 @@ test("keeps inline text on its page anchor and pans the paper for a reduced iPad
   const page = await openMemberReader(browser, { width: 834, height: 768 });
   await showReaderChrome(page);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await page.getByRole("button", { name: "文字", exact: true }).click();
   await page.locator(".annotation-overlay svg").evaluate(element => {
     const bounds = element.getBoundingClientRect();
     const init = { bubbles: true, pointerId: 1, pointerType: "touch", clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height * .7 };
@@ -184,6 +185,7 @@ test("Android touch keeps text focus when the opening tap shifts the paper below
   const page = await openMemberReader(browser, { width: 412, height: 600 }, { isMobile: true, hasTouch: true });
   await showReaderChrome(page);
   await page.getByRole("button", { name: "编辑", exact: true }).tap();
+  await page.getByRole("button", { name: "文字", exact: true }).tap();
   await page.locator(".annotation-controls").waitFor();
   const paper = page.locator(".annotation-overlay[data-editing] svg");
   const box = await paper.boundingBox();
@@ -204,6 +206,7 @@ test("Android composition keeps its draft and viewport through blank-space multi
   const page = await openMemberReader(browser, { width: 412, height: 600 }, { isMobile: true, hasTouch: true });
   await showReaderChrome(page);
   await page.getByRole("button", { name: "编辑", exact: true }).tap();
+  await page.getByRole("button", { name: "文字", exact: true }).tap();
   await page.locator(".annotation-controls").waitFor();
   const box = await page.locator(".annotation-overlay[data-editing] svg").boundingBox();
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * .3);
@@ -292,7 +295,6 @@ test(`chromium: continuous two-finger browsing keeps notes, tools and undo acros
   await page.getByRole("button", { name: "更多", exact: true }).click();
   await page.getByRole("button", { name: "连续滚动", exact: true }).click();
   await page.getByRole("button", { name: "编辑", exact: true }).click();
-  await page.getByRole("button", { name: "画笔", exact: true }).click();
   const hint = page.locator('.reader-edit-gesture-hint');
   await expect(hint.locator('.reader-edit-gesture-hint__detail')).toBeVisible();
   await expect(hint).toContainText('双指上下浏览');
@@ -365,6 +367,7 @@ test(`webkit: unified editing dock keeps completion, properties and layer dialog
   const page = await openMemberReader(browser, { width: 320, height: 800 });
   await showReaderChrome(page);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
+  await page.getByRole("button", { name: "文字", exact: true }).click();
   await page.locator('.annotation-overlay[data-editing] svg').evaluate(svg => {
     const box = svg.getBoundingClientRect();
     const init = { bubbles: true, pointerId: 41, pointerType: "touch", clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
@@ -431,6 +434,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const page = await openMemberReader(browser, { width: 834, height: 1100 });
     await showReaderChrome(page);
     await page.getByRole("button", { name: "编辑", exact: true }).click();
+    await page.getByRole("button", { name: "文字", exact: true }).click();
     const bounds = await page.locator(".annotation-overlay svg").boundingBox();
     const x = bounds.x + bounds.width * .85, y = bounds.y + bounds.height * .65;
     await page.mouse.dblclick(x, y);
@@ -453,7 +457,6 @@ test(`chromium: pen drawing dismisses tool settings without losing the first str
   await showReaderChrome(page);
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   const pen = page.getByRole("button", { name: "画笔", exact: true });
-  await pen.click();
   await pen.click();
   await page.getByRole("dialog", { name: "工具设置", exact: true }).waitFor();
   await page.getByRole("button", { name: "压感", exact: true }).click();
