@@ -1,0 +1,1273 @@
+[
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 1232,
+    "tap": 4796,
+    "shell": 352,
+    "paint": 501,
+    "log": [
+      [
+        812,
+        "GET",
+        "get-session",
+        882,
+        "662"
+      ],
+      [
+        1054,
+        "POST",
+        "visits",
+        1092,
+        null
+      ],
+      [
+        1061,
+        "GET",
+        "bootstrap",
+        1111,
+        "1511"
+      ],
+      [
+        1240,
+        "POST",
+        "expiry-remin",
+        1278,
+        null
+      ],
+      [
+        4801,
+        "GET",
+        "pdf",
+        4868,
+        "19710"
+      ],
+      [
+        5144,
+        "POST",
+        "visits",
+        5166,
+        null
+      ],
+      [
+        5174,
+        "GET",
+        "attachments",
+        5221,
+        "18"
+      ],
+      [
+        5246,
+        "GET",
+        "layers",
+        5282,
+        "2354"
+      ],
+      [
+        5331,
+        "GET",
+        "annotations",
+        5364,
+        "41"
+      ],
+      [
+        5379,
+        "GET",
+        "sync",
+        5403,
+        "3305"
+      ],
+      [
+        5461,
+        "GET",
+        "attachments",
+        5477,
+        "18"
+      ],
+      [
+        5474,
+        "GET",
+        "layers",
+        5495,
+        "2354"
+      ],
+      [
+        5517,
+        "GET",
+        "annotations",
+        5540,
+        "41"
+      ]
+    ],
+    "back": 69
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 822,
+    "tap": 956,
+    "shell": 77,
+    "paint": 442,
+    "log": [
+      [
+        641,
+        "GET",
+        "get-session"
+      ],
+      [
+        1110,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 155
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 822,
+    "tap": 2182,
+    "shell": 27,
+    "paint": 96,
+    "log": [
+      [
+        2199,
+        "POST",
+        "visits"
+      ],
+      [
+        2245,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 80
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 822,
+    "tap": 3113,
+    "shell": 1114,
+    "paint": 1211,
+    "log": [
+      [
+        3007,
+        "POST",
+        "expiry-remin",
+        3918,
+        null
+      ],
+      [
+        3114,
+        "GET",
+        "pdf",
+        4037,
+        "19710"
+      ],
+      [
+        4219,
+        "POST",
+        "visits"
+      ],
+      [
+        4260,
+        "GET",
+        "attachments"
+      ],
+      [
+        4314,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 69
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 688,
+    "tap": 911,
+    "shell": 67,
+    "paint": 499,
+    "log": [
+      [
+        488,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 282
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 1302,
+    "tap": 4839,
+    "shell": 368,
+    "paint": 533,
+    "log": [
+      [
+        899,
+        "GET",
+        "get-session",
+        987,
+        "662"
+      ],
+      [
+        1103,
+        "POST",
+        "visits",
+        1189,
+        null
+      ],
+      [
+        1115,
+        "GET",
+        "bootstrap",
+        1200,
+        "1511"
+      ],
+      [
+        1306,
+        "POST",
+        "expiry-remin",
+        1353,
+        null
+      ],
+      [
+        4846,
+        "GET",
+        "pdf",
+        4891,
+        "19710"
+      ],
+      [
+        5199,
+        "POST",
+        "visits",
+        5221,
+        null
+      ],
+      [
+        5234,
+        "GET",
+        "attachments",
+        5259,
+        "18"
+      ],
+      [
+        5287,
+        "GET",
+        "layers",
+        5324,
+        "2354"
+      ],
+      [
+        5401,
+        "GET",
+        "annotations",
+        5423,
+        "41"
+      ],
+      [
+        5437,
+        "GET",
+        "sync",
+        5470,
+        "3305"
+      ],
+      [
+        5545,
+        "GET",
+        "attachments",
+        5575,
+        "18"
+      ],
+      [
+        5554,
+        "GET",
+        "layers",
+        5595,
+        "2354"
+      ],
+      [
+        5626,
+        "GET",
+        "annotations",
+        5658,
+        "41"
+      ]
+    ],
+    "back": 90
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 1026,
+    "tap": 1258,
+    "shell": 107,
+    "paint": 531,
+    "log": [
+      [
+        837,
+        "GET",
+        "get-session",
+        1793,
+        "662"
+      ],
+      [
+        1483,
+        "GET",
+        "sync"
+      ],
+      [
+        1835,
+        "POST",
+        "visits"
+      ]
+    ],
+    "back": 145
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 1026,
+    "tap": 2476,
+    "shell": 34,
+    "paint": 96,
+    "log": [
+      [
+        2495,
+        "POST",
+        "visits"
+      ],
+      [
+        2545,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 81
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 1026,
+    "tap": 3394,
+    "shell": 1294,
+    "paint": 1595,
+    "log": [
+      [
+        3295,
+        "POST",
+        "expiry-remin",
+        4210,
+        null
+      ],
+      [
+        3395,
+        "GET",
+        "pdf",
+        4324,
+        "19710"
+      ],
+      [
+        4679,
+        "POST",
+        "visits"
+      ],
+      [
+        4863,
+        "GET",
+        "attachments"
+      ],
+      [
+        4938,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 109
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 718,
+    "tap": 1018,
+    "shell": 50,
+    "paint": 510,
+    "log": [
+      [
+        552,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 391
+  },
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 1776,
+    "tap": 6953,
+    "shell": 776,
+    "paint": 1104,
+    "log": [
+      [
+        1305,
+        "GET",
+        "get-session",
+        1351,
+        "662"
+      ],
+      [
+        1534,
+        "POST",
+        "visits",
+        1593,
+        null
+      ],
+      [
+        1544,
+        "GET",
+        "bootstrap",
+        1630,
+        "1511"
+      ],
+      [
+        1781,
+        "POST",
+        "expiry-remin",
+        1829,
+        null
+      ],
+      [
+        6957,
+        "GET",
+        "pdf",
+        7079,
+        "19710"
+      ],
+      [
+        7722,
+        "POST",
+        "visits",
+        7763,
+        null
+      ],
+      [
+        7770,
+        "GET",
+        "attachments",
+        7810,
+        "18"
+      ],
+      [
+        7926,
+        "GET",
+        "layers",
+        8023,
+        "2354"
+      ],
+      [
+        8184,
+        "GET",
+        "annotations",
+        8236,
+        "41"
+      ],
+      [
+        8284,
+        "GET",
+        "sync",
+        8344,
+        "3305"
+      ],
+      [
+        8524,
+        "GET",
+        "attachments",
+        8589,
+        "18"
+      ],
+      [
+        8550,
+        "GET",
+        "layers",
+        8628,
+        "2354"
+      ]
+    ],
+    "back": 177
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 1154,
+    "tap": 1536,
+    "shell": 109,
+    "paint": 740,
+    "log": [
+      [
+        774,
+        "GET",
+        "get-session",
+        1900,
+        "662"
+      ],
+      [
+        1791,
+        "GET",
+        "sync"
+      ],
+      [
+        1928,
+        "POST",
+        "visits"
+      ],
+      [
+        2021,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 274
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 1154,
+    "tap": 3210,
+    "shell": 28,
+    "paint": 129,
+    "log": [
+      [
+        3229,
+        "POST",
+        "visits"
+      ],
+      [
+        3291,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 107
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 1154,
+    "tap": 3981,
+    "shell": 1195,
+    "paint": 1354,
+    "log": [
+      [
+        3931,
+        "POST",
+        "expiry-remin",
+        4850,
+        null
+      ],
+      [
+        3982,
+        "GET",
+        "pdf",
+        4922,
+        "19710"
+      ],
+      [
+        5170,
+        "POST",
+        "visits"
+      ],
+      [
+        5229,
+        "GET",
+        "attachments"
+      ],
+      [
+        5327,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 106
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 1182,
+    "tap": 1906,
+    "shell": 68,
+    "paint": 523,
+    "log": [
+      [
+        809,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 253
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 1296,
+    "tap": 4610,
+    "shell": 384,
+    "paint": 533,
+    "log": [
+      [
+        956,
+        "GET",
+        "get-session",
+        1008,
+        "662"
+      ],
+      [
+        1126,
+        "POST",
+        "visits",
+        1158,
+        null
+      ],
+      [
+        1133,
+        "GET",
+        "bootstrap",
+        1176,
+        "1511"
+      ],
+      [
+        1299,
+        "POST",
+        "expiry-remin",
+        1340,
+        null
+      ],
+      [
+        4612,
+        "GET",
+        "pdf",
+        4675,
+        "19710"
+      ],
+      [
+        4988,
+        "POST",
+        "visits",
+        5014,
+        null
+      ],
+      [
+        5035,
+        "GET",
+        "attachments",
+        5056,
+        "18"
+      ],
+      [
+        5123,
+        "GET",
+        "layers",
+        5150,
+        "2354"
+      ],
+      [
+        5170,
+        "GET",
+        "annotations",
+        5186,
+        "41"
+      ],
+      [
+        5198,
+        "GET",
+        "sync",
+        5218,
+        "3305"
+      ],
+      [
+        5267,
+        "GET",
+        "attachments",
+        5286,
+        "18"
+      ],
+      [
+        5275,
+        "GET",
+        "layers",
+        5298,
+        "2354"
+      ],
+      [
+        5320,
+        "GET",
+        "annotations",
+        5342,
+        "41"
+      ]
+    ],
+    "back": 127
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 1034,
+    "tap": 1317,
+    "shell": 42,
+    "paint": 408,
+    "log": [
+      [
+        821,
+        "GET",
+        "get-session",
+        1799,
+        "662"
+      ],
+      [
+        1458,
+        "GET",
+        "sync"
+      ],
+      [
+        1834,
+        "POST",
+        "visits"
+      ],
+      [
+        1930,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 176
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 1034,
+    "tap": 2633,
+    "shell": 21,
+    "paint": 143,
+    "log": [
+      [
+        2646,
+        "POST",
+        "visits"
+      ],
+      [
+        2704,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 106
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 1034,
+    "tap": 3514,
+    "shell": 1227,
+    "paint": 1390,
+    "log": [
+      [
+        3463,
+        "POST",
+        "expiry-remin",
+        4383,
+        null
+      ],
+      [
+        3516,
+        "GET",
+        "pdf",
+        4448,
+        "19710"
+      ],
+      [
+        4733,
+        "POST",
+        "visits"
+      ],
+      [
+        4808,
+        "GET",
+        "attachments"
+      ],
+      [
+        4867,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 79
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 664,
+    "tap": 861,
+    "shell": 45,
+    "paint": 443,
+    "log": [
+      [
+        520,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 112
+  },
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 743,
+    "tap": 3947,
+    "shell": 335,
+    "paint": 474,
+    "log": [
+      [
+        491,
+        "GET",
+        "get-session",
+        527,
+        "662"
+      ],
+      [
+        608,
+        "POST",
+        "visits",
+        655,
+        null
+      ],
+      [
+        614,
+        "GET",
+        "bootstrap",
+        676,
+        "1511"
+      ],
+      [
+        746,
+        "POST",
+        "expiry-remin",
+        764,
+        null
+      ],
+      [
+        3953,
+        "GET",
+        "pdf",
+        3986,
+        "19710"
+      ],
+      [
+        4269,
+        "POST",
+        "visits",
+        4288,
+        null
+      ],
+      [
+        4307,
+        "GET",
+        "attachments",
+        4324,
+        "18"
+      ],
+      [
+        4374,
+        "GET",
+        "layers",
+        4401,
+        "2354"
+      ],
+      [
+        4464,
+        "GET",
+        "annotations",
+        4488,
+        "41"
+      ],
+      [
+        4502,
+        "GET",
+        "sync",
+        4526,
+        "3305"
+      ],
+      [
+        4608,
+        "GET",
+        "attachments",
+        4624,
+        "18"
+      ],
+      [
+        4617,
+        "GET",
+        "layers",
+        4636,
+        "2354"
+      ],
+      [
+        4652,
+        "GET",
+        "annotations",
+        4683,
+        "41"
+      ]
+    ],
+    "back": 77
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 798,
+    "tap": 1086,
+    "shell": 43,
+    "paint": 546,
+    "log": [
+      [
+        592,
+        "GET",
+        "get-session",
+        1543,
+        "662"
+      ],
+      [
+        1201,
+        "GET",
+        "sync"
+      ],
+      [
+        1609,
+        "POST",
+        "visits"
+      ],
+      [
+        1711,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 140
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 798,
+    "tap": 2265,
+    "shell": 24,
+    "paint": 103,
+    "log": [
+      [
+        2282,
+        "POST",
+        "visits"
+      ],
+      [
+        2334,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 82
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 798,
+    "tap": 3146,
+    "shell": 1104,
+    "paint": 1233,
+    "log": [
+      [
+        3089,
+        "POST",
+        "expiry-remin",
+        4003,
+        null
+      ],
+      [
+        3148,
+        "GET",
+        "pdf",
+        4074,
+        "19710"
+      ],
+      [
+        4242,
+        "POST",
+        "visits"
+      ],
+      [
+        4294,
+        "GET",
+        "attachments"
+      ],
+      [
+        4320,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 92
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 497,
+    "tap": 687,
+    "shell": 46,
+    "paint": 336,
+    "log": [
+      [
+        374,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 134
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 1024,
+    "tap": 3661,
+    "shell": 359,
+    "paint": 510,
+    "log": [
+      [
+        546,
+        "GET",
+        "get-session",
+        590,
+        "662"
+      ],
+      [
+        713,
+        "POST",
+        "visits",
+        754,
+        null
+      ],
+      [
+        723,
+        "GET",
+        "bootstrap",
+        793,
+        "1511"
+      ],
+      [
+        1030,
+        "POST",
+        "expiry-remin",
+        1062,
+        null
+      ],
+      [
+        3663,
+        "GET",
+        "pdf",
+        3717,
+        "19710"
+      ],
+      [
+        4015,
+        "POST",
+        "visits",
+        4032,
+        null
+      ],
+      [
+        4049,
+        "GET",
+        "attachments",
+        4076,
+        "18"
+      ],
+      [
+        4122,
+        "GET",
+        "layers",
+        4146,
+        "2354"
+      ],
+      [
+        4208,
+        "GET",
+        "annotations",
+        4224,
+        "41"
+      ],
+      [
+        4236,
+        "GET",
+        "sync",
+        4255,
+        "3305"
+      ],
+      [
+        4320,
+        "GET",
+        "attachments",
+        4336,
+        "18"
+      ],
+      [
+        4328,
+        "GET",
+        "layers",
+        4351,
+        "2354"
+      ],
+      [
+        4377,
+        "GET",
+        "annotations",
+        4395,
+        "41"
+      ]
+    ],
+    "back": 94
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 1004,
+    "tap": 1400,
+    "shell": 76,
+    "paint": 661,
+    "log": [
+      [
+        769,
+        "GET",
+        "get-session",
+        1720,
+        "662"
+      ],
+      [
+        1632,
+        "GET",
+        "sync"
+      ],
+      [
+        1734,
+        "POST",
+        "visits"
+      ],
+      [
+        1877,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 339
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 1004,
+    "tap": 2913,
+    "shell": 30,
+    "paint": 168,
+    "log": [
+      [
+        2938,
+        "POST",
+        "visits"
+      ],
+      [
+        3030,
+        "GET",
+        "sync"
+      ]
+    ],
+    "back": 397
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 1004,
+    "tap": 4073,
+    "shell": 1308,
+    "paint": 1482,
+    "log": [
+      [
+        4075,
+        "GET",
+        "pdf",
+        5027,
+        "19710"
+      ],
+      [
+        5377,
+        "POST",
+        "visits"
+      ],
+      [
+        5443,
+        "GET",
+        "attachments"
+      ],
+      [
+        5513,
+        "GET",
+        "layers"
+      ]
+    ],
+    "back": 131
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 813,
+    "tap": 1070,
+    "shell": 106,
+    "paint": 463,
+    "log": [
+      [
+        641,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "back": 148
+  }
+]

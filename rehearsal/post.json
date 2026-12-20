@@ -1,0 +1,1134 @@
+[
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 1742,
+    "tap": 5497,
+    "shell": 140,
+    "paint": 284,
+    "log": [
+      [
+        1040,
+        "GET",
+        "get-session",
+        1185,
+        "662"
+      ],
+      [
+        1367,
+        "POST",
+        "visits",
+        1511,
+        null
+      ],
+      [
+        1375,
+        "GET",
+        "bootstrap",
+        1525,
+        "1511"
+      ],
+      [
+        1750,
+        "POST",
+        "expiry-remin",
+        1787,
+        null
+      ],
+      [
+        5499,
+        "GET",
+        "pdf",
+        5557,
+        "19710"
+      ],
+      [
+        5632,
+        "POST",
+        "visits",
+        5657,
+        null
+      ],
+      [
+        5658,
+        "GET",
+        "attachments",
+        5681,
+        "18"
+      ],
+      [
+        5696,
+        "GET",
+        "layers",
+        5728,
+        "2354"
+      ],
+      [
+        5811,
+        "GET",
+        "annotations",
+        5844,
+        "41"
+      ]
+    ],
+    "document-opened": 5859,
+    "pdf-task-start": 5956,
+    "pdf-document-published": 5965,
+    "back": 84
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 687,
+    "tap": 898,
+    "shell": 44,
+    "paint": 333,
+    "log": [
+      [
+        523,
+        "GET",
+        "get-session"
+      ],
+      [
+        1058,
+        "GET",
+        "sync"
+      ]
+    ],
+    "worker-created": 1772,
+    "pdf-task-start": 1974,
+    "document-opened": 2011,
+    "pdf-document-published": 2014,
+    "back": 182,
+    "open": 37
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 687,
+    "tap": 2241,
+    "shell": 56,
+    "paint": 149,
+    "log": [
+      [
+        2258,
+        "POST",
+        "visits"
+      ],
+      [
+        2340,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 3260,
+    "pdf-document-published": 3263,
+    "back": 66,
+    "turn": 1103
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 687,
+    "tap": 3740,
+    "shell": 967,
+    "paint": 1110,
+    "log": [
+      [
+        3741,
+        "GET",
+        "pdf",
+        4672,
+        "19710"
+      ],
+      [
+        4704,
+        "POST",
+        "visits"
+      ],
+      [
+        4753,
+        "GET",
+        "attachments"
+      ],
+      [
+        4809,
+        "GET",
+        "layers"
+      ]
+    ],
+    "worker-created": 4671,
+    "document-opened": 5603,
+    "pdf-task-start": 5685,
+    "pdf-document-published": 5689,
+    "back": 92
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 952,
+    "tap": 1292,
+    "shell": 74,
+    "paint": 598,
+    "log": [
+      [
+        676,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "pdf-task-start": 2720,
+    "document-opened": 2729,
+    "pdf-document-published": 2736,
+    "back": 308
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 1110,
+    "tap": 4663,
+    "shell": 189,
+    "paint": 403,
+    "log": [
+      [
+        682,
+        "GET",
+        "get-session",
+        760,
+        "662"
+      ],
+      [
+        909,
+        "POST",
+        "visits",
+        988,
+        null
+      ],
+      [
+        919,
+        "GET",
+        "bootstrap",
+        1021,
+        "1511"
+      ],
+      [
+        1118,
+        "POST",
+        "expiry-remin",
+        1143,
+        null
+      ],
+      [
+        4667,
+        "GET",
+        "pdf",
+        4724,
+        "19710"
+      ],
+      [
+        4842,
+        "POST",
+        "visits",
+        4871,
+        null
+      ],
+      [
+        4890,
+        "GET",
+        "attachments",
+        4918,
+        "18"
+      ],
+      [
+        5005,
+        "GET",
+        "layers",
+        5055,
+        "2354"
+      ],
+      [
+        5102,
+        "GET",
+        "annotations",
+        5122,
+        "41"
+      ],
+      [
+        5138,
+        "GET",
+        "sync",
+        5165,
+        "3305"
+      ]
+    ],
+    "document-opened": 5036,
+    "pdf-task-start": 5183,
+    "pdf-document-published": 5189,
+    "back": 97
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 717,
+    "tap": 961,
+    "shell": 60,
+    "paint": 645,
+    "log": [
+      [
+        502,
+        "GET",
+        "get-session",
+        1446,
+        "662"
+      ],
+      [
+        1355,
+        "GET",
+        "sync"
+      ],
+      [
+        1662,
+        "POST",
+        "visits"
+      ]
+    ],
+    "worker-created": 1393,
+    "pdf-task-start": 1839,
+    "document-opened": 1892,
+    "pdf-document-published": 1904,
+    "back": 224,
+    "open": 53
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 717,
+    "tap": 2493,
+    "shell": 39,
+    "paint": 157,
+    "log": [
+      [
+        2516,
+        "POST",
+        "visits"
+      ],
+      [
+        2610,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 3091,
+    "pdf-document-published": 3102,
+    "back": 94,
+    "turn": 1122
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 717,
+    "tap": 4079,
+    "shell": 966,
+    "paint": 1109,
+    "log": [
+      [
+        4080,
+        "GET",
+        "pdf",
+        5010,
+        "19710"
+      ],
+      [
+        5041,
+        "POST",
+        "visits"
+      ],
+      [
+        5080,
+        "GET",
+        "attachments"
+      ],
+      [
+        5123,
+        "GET",
+        "layers"
+      ]
+    ],
+    "worker-created": 4581,
+    "document-opened": 5508,
+    "pdf-task-start": 5590,
+    "pdf-document-published": 5594,
+    "back": 68
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 486,
+    "tap": 687,
+    "shell": 48,
+    "paint": 317,
+    "log": [
+      [
+        367,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "pdf-task-start": 1020,
+    "document-opened": 1048,
+    "pdf-document-published": 1057,
+    "back": 242
+  },
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 918,
+    "tap": 4355,
+    "shell": 125,
+    "paint": 275,
+    "log": [
+      [
+        604,
+        "GET",
+        "get-session",
+        672,
+        "662"
+      ],
+      [
+        782,
+        "POST",
+        "visits",
+        824,
+        null
+      ],
+      [
+        794,
+        "GET",
+        "bootstrap",
+        849,
+        "1511"
+      ],
+      [
+        1031,
+        "POST",
+        "expiry-remin",
+        1115,
+        null
+      ],
+      [
+        4357,
+        "GET",
+        "pdf",
+        4410,
+        "19710"
+      ],
+      [
+        4471,
+        "POST",
+        "visits",
+        4504,
+        null
+      ],
+      [
+        4517,
+        "GET",
+        "attachments",
+        4569,
+        "18"
+      ],
+      [
+        4589,
+        "GET",
+        "layers",
+        4646,
+        "2354"
+      ]
+    ],
+    "document-opened": 4514,
+    "pdf-task-start": 4632,
+    "pdf-document-published": 4634,
+    "back": 72
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 565,
+    "tap": 765,
+    "shell": 44,
+    "paint": 213,
+    "log": [
+      [
+        418,
+        "GET",
+        "get-session"
+      ],
+      [
+        876,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 1554,
+    "document-opened": 1569,
+    "pdf-document-published": 1577,
+    "back": 153,
+    "open": 15
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 565,
+    "tap": 1935,
+    "shell": 21,
+    "paint": 120,
+    "log": [
+      [
+        1949,
+        "POST",
+        "visits"
+      ],
+      [
+        2017,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 2699,
+    "pdf-document-published": 2708,
+    "back": 93,
+    "turn": 1207
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 565,
+    "tap": 3529,
+    "shell": 961,
+    "paint": 1159,
+    "log": [
+      [
+        3530,
+        "GET",
+        "pdf",
+        4459,
+        "19710"
+      ],
+      [
+        4486,
+        "POST",
+        "visits"
+      ],
+      [
+        4594,
+        "GET",
+        "attachments"
+      ],
+      [
+        4645,
+        "GET",
+        "layers"
+      ]
+    ],
+    "worker-created": 4223,
+    "document-opened": 5148,
+    "pdf-task-start": 5288,
+    "pdf-document-published": 5291,
+    "back": 71
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 916,
+    "tap": 1226,
+    "shell": 53,
+    "paint": 384,
+    "log": [
+      [
+        721,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "worker-created": 1344,
+    "pdf-task-start": 1515,
+    "document-opened": 1605,
+    "pdf-document-published": 1620,
+    "back": 228
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 969,
+    "tap": 4264,
+    "shell": 117,
+    "paint": 280,
+    "log": [
+      [
+        612,
+        "GET",
+        "get-session",
+        662,
+        "662"
+      ],
+      [
+        815,
+        "POST",
+        "visits",
+        850,
+        null
+      ],
+      [
+        826,
+        "GET",
+        "bootstrap",
+        875,
+        "1511"
+      ],
+      [
+        974,
+        "POST",
+        "expiry-remin",
+        1001,
+        null
+      ],
+      [
+        4266,
+        "GET",
+        "pdf",
+        4300,
+        "19710"
+      ],
+      [
+        4375,
+        "POST",
+        "visits",
+        4398,
+        null
+      ],
+      [
+        4419,
+        "GET",
+        "attachments",
+        4440,
+        "18"
+      ],
+      [
+        4490,
+        "GET",
+        "layers",
+        4528,
+        "2354"
+      ],
+      [
+        4602,
+        "GET",
+        "annotations"
+      ]
+    ],
+    "document-opened": 4412,
+    "pdf-task-start": 4532,
+    "pdf-document-published": 4536,
+    "back": 88
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 751,
+    "tap": 902,
+    "shell": 42,
+    "paint": 226,
+    "log": [
+      [
+        523,
+        "GET",
+        "get-session"
+      ],
+      [
+        1014,
+        "GET",
+        "sync"
+      ]
+    ],
+    "worker-created": 1142,
+    "pdf-task-start": 1268,
+    "document-opened": 1313,
+    "pdf-document-published": 1318,
+    "back": 162,
+    "open": 45
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 751,
+    "tap": 1899,
+    "shell": 26,
+    "paint": 128,
+    "log": [
+      [
+        1922,
+        "POST",
+        "visits"
+      ],
+      [
+        1998,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 2255,
+    "pdf-document-published": 2259,
+    "back": 71,
+    "turn": 1139
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 751,
+    "tap": 3414,
+    "shell": 972,
+    "paint": 1126,
+    "log": [
+      [
+        3415,
+        "GET",
+        "pdf",
+        4345,
+        "19710"
+      ],
+      [
+        4382,
+        "POST",
+        "visits"
+      ],
+      [
+        4440,
+        "GET",
+        "attachments"
+      ],
+      [
+        4490,
+        "GET",
+        "layers"
+      ]
+    ],
+    "worker-created": 3688,
+    "document-opened": 4618,
+    "pdf-task-start": 4709,
+    "pdf-document-published": 4714,
+    "back": 83
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 666,
+    "tap": 936,
+    "shell": 87,
+    "paint": 419,
+    "log": [
+      [
+        498,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "worker-created": 1788,
+    "pdf-task-start": 2067,
+    "document-opened": 2081,
+    "pdf-document-published": 2120,
+    "back": 251
+  },
+  {
+    "width": "820",
+    "mode": "cold",
+    "index": "0",
+    "files": 1049,
+    "tap": 4057,
+    "shell": 118,
+    "paint": 263,
+    "log": [
+      [
+        741,
+        "GET",
+        "get-session",
+        797,
+        "662"
+      ],
+      [
+        883,
+        "POST",
+        "visits",
+        917,
+        null
+      ],
+      [
+        890,
+        "GET",
+        "bootstrap",
+        944,
+        "1511"
+      ],
+      [
+        1053,
+        "POST",
+        "expiry-remin",
+        1082,
+        null
+      ],
+      [
+        4061,
+        "GET",
+        "pdf",
+        4099,
+        "19710"
+      ],
+      [
+        4170,
+        "POST",
+        "visits",
+        4192,
+        null
+      ],
+      [
+        4209,
+        "GET",
+        "attachments",
+        4244,
+        "18"
+      ],
+      [
+        4343,
+        "GET",
+        "layers",
+        4363,
+        "2354"
+      ],
+      [
+        4419,
+        "GET",
+        "annotations"
+      ]
+    ],
+    "document-opened": 4204,
+    "pdf-task-start": 4292,
+    "pdf-document-published": 4296,
+    "back": 80
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "0",
+    "files": 733,
+    "tap": 937,
+    "shell": 58,
+    "paint": 244,
+    "log": [
+      [
+        552,
+        "GET",
+        "get-session"
+      ],
+      [
+        1068,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 1327,
+    "document-opened": 1340,
+    "pdf-document-published": 1349,
+    "back": 156,
+    "open": 13
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "1",
+    "files": 733,
+    "tap": 2073,
+    "shell": 26,
+    "paint": 126,
+    "log": [
+      [
+        2096,
+        "POST",
+        "visits"
+      ],
+      [
+        2160,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 2426,
+    "pdf-document-published": 2429,
+    "back": 76,
+    "turn": 1125
+  },
+  {
+    "width": "820",
+    "mode": "weak",
+    "index": "2",
+    "files": 733,
+    "tap": 3617,
+    "shell": 967,
+    "paint": 1092,
+    "log": [
+      [
+        3619,
+        "GET",
+        "pdf",
+        4551,
+        "19710"
+      ],
+      [
+        4576,
+        "POST",
+        "visits"
+      ],
+      [
+        4630,
+        "GET",
+        "attachments"
+      ],
+      [
+        4670,
+        "GET",
+        "sync"
+      ]
+    ],
+    "worker-created": 3899,
+    "document-opened": 4825,
+    "pdf-task-start": 4904,
+    "pdf-document-published": 4910,
+    "back": 86
+  },
+  {
+    "width": "820",
+    "mode": "offline",
+    "index": "0",
+    "files": 437,
+    "tap": 697,
+    "shell": 50,
+    "paint": 214,
+    "log": [
+      [
+        324,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "pdf-task-start": 1011,
+    "document-opened": 1022,
+    "pdf-document-published": 1029,
+    "back": 126
+  },
+  {
+    "width": "390",
+    "mode": "cold",
+    "index": "0",
+    "files": 1253,
+    "tap": 4210,
+    "shell": 121,
+    "paint": 254,
+    "log": [
+      [
+        960,
+        "GET",
+        "get-session",
+        997,
+        "662"
+      ],
+      [
+        1125,
+        "POST",
+        "visits",
+        1153,
+        null
+      ],
+      [
+        1131,
+        "GET",
+        "bootstrap",
+        1173,
+        "1511"
+      ],
+      [
+        1257,
+        "POST",
+        "expiry-remin",
+        1280,
+        null
+      ],
+      [
+        4215,
+        "GET",
+        "pdf",
+        4249,
+        "19710"
+      ],
+      [
+        4325,
+        "POST",
+        "visits",
+        4354,
+        null
+      ],
+      [
+        4372,
+        "GET",
+        "attachments",
+        4444,
+        "18"
+      ],
+      [
+        4446,
+        "GET",
+        "layers",
+        4472,
+        "2354"
+      ],
+      [
+        4502,
+        "GET",
+        "annotations",
+        4519,
+        "41"
+      ]
+    ],
+    "document-opened": 4366,
+    "pdf-task-start": 4479,
+    "pdf-document-published": 4485,
+    "back": 81
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "0",
+    "files": 574,
+    "tap": 778,
+    "shell": 62,
+    "paint": 408,
+    "log": [
+      [
+        403,
+        "GET",
+        "get-session"
+      ],
+      [
+        917,
+        "GET",
+        "sync"
+      ]
+    ],
+    "worker-created": 1159,
+    "pdf-task-start": 1316,
+    "document-opened": 1503,
+    "pdf-document-published": 1507,
+    "back": 131,
+    "open": 187
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "1",
+    "files": 574,
+    "tap": 1816,
+    "shell": 26,
+    "paint": 94,
+    "log": [
+      [
+        1834,
+        "POST",
+        "visits"
+      ],
+      [
+        1879,
+        "GET",
+        "sync"
+      ]
+    ],
+    "pdf-task-start": 2280,
+    "pdf-document-published": 2282,
+    "back": 76,
+    "turn": 1093
+  },
+  {
+    "width": "390",
+    "mode": "weak",
+    "index": "2",
+    "files": 574,
+    "tap": 3254,
+    "shell": 1003,
+    "paint": 1239,
+    "log": [
+      [
+        3255,
+        "GET",
+        "pdf",
+        4204,
+        "19710"
+      ],
+      [
+        4253,
+        "POST",
+        "visits"
+      ],
+      [
+        4341,
+        "GET",
+        "attachments"
+      ],
+      [
+        4432,
+        "GET",
+        "layers"
+      ]
+    ],
+    "worker-created": 3668,
+    "document-opened": 4634,
+    "pdf-task-start": 4784,
+    "pdf-document-published": 4802,
+    "back": 111
+  },
+  {
+    "width": "390",
+    "mode": "offline",
+    "index": "0",
+    "files": 642,
+    "tap": 858,
+    "shell": 67,
+    "paint": 352,
+    "log": [
+      [
+        511,
+        "GET",
+        "get-session"
+      ]
+    ],
+    "worker-created": 1496,
+    "pdf-task-start": 1734,
+    "document-opened": 1756,
+    "pdf-document-published": 1782,
+    "back": 257
+  }
+]
