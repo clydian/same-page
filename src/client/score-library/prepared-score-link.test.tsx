@@ -61,3 +61,24 @@ it.each(["ctrlKey", "metaKey"])("preserves modified %s links", modifier => {
   expect(fireEvent.click(screen.getByRole("link", { name: "score" }), { [modifier]: true })).toBe(true);
   expect(load).not.toHaveBeenCalled();
 });
+
+it("keeps a background download through navigation and rejoins it on return", async () => {
+  const first = pending(), second = pending();
+  load.mockReturnValueOnce(first).mockReturnValueOnce(second);
+  const library = <MemoryRouter>{row()}{row("next")}<Route /></MemoryRouter>;
+  const view = render(library);
+  fireEvent.click(screen.getByRole("link", { name: "score" }));
+  fireEvent.click(screen.getByRole("link", { name: "next" }));
+  expect(first.release).not.toHaveBeenCalled();
+  await act(async () => second.resolve({}));
+  expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/next");
+  view.rerender(<MemoryRouter><Route /></MemoryRouter>);
+  expect(first.release).not.toHaveBeenCalled();
+  view.rerender(library);
+  expect(screen.getByRole("button", { name: /取消打开 score/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("link", { name: "score" }));
+  expect(load).toHaveBeenCalledTimes(2);
+  await act(async () => first.resolve({}));
+  expect(first.release).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/score");
+});

@@ -26,6 +26,7 @@ test("literal search, verified offline read and failed/successful immutable PDF 
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await page.locator(".file-row__open").click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
+  const readerUrl = page.url();
   await context.setOffline(true);
   await page.reload();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
@@ -40,27 +41,58 @@ test("literal search, verified offline read and failed/successful immutable PDF 
   await context.setOffline(true);
   await expect(page.getByRole("button", { name: /^离线副本：/ })).toBeEnabled();
   await page.getByRole("button", { name: /^离线副本：/ }).click();
-  await expect(page.getByRole("button", { name: "更新离线副本", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "关闭", exact: true }).click();
-  await context.setOffline(false);
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.getByRole("button", { name: /^离线副本：/ })).toBeEnabled();
-  // Fail just this download after submission, while retaining the real offline
-  // browser refresh above and all subsequent storage/checksum verification.
-  await page.evaluate(() => {
-    const original = window.fetch;
-    window.fetch = (...args) => {
-      if (String(args[0]).endsWith("/pdf")) { window.fetch = original; return Promise.reject(new TypeError("injected download failure")); }
-      return original(...args);
+  // Browser connectivity is only a hint. Check the actual persisted version
+  // as well as the feedback, since both revisions have the same PDF bytes.
+  const activeVersions = () => page.evaluate(scoreId => new Promise((resolve, reject) => {
+    const open = indexedDB.open("same-page");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const read = db.transaction("offlineScores").objectStore("offlineScores").getAll();
+      read.onerror = () => reject(read.error);
+      read.onsuccess = () => resolve(read.result.filter(row => row.scoreId === scoreId && row.active === 1).map(row => row.versionId));
+      db.close();
     };
-  });
-  await page.getByRole("button", { name: /^离线副本：/ }).click();
+  }), fixture.scoreId);
+  const retry = page.getByRole("button", { name: "重试保存", exact: true });
+  const status = page.getByRole("dialog").getByRole("status");
   await page.getByRole("button", { name: "更新离线副本", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: /准备未完成/ }).waitFor();
-  await expect(page.getByRole("status").filter({ hasText: /准备未完成/ })).toContainText("旧版 PDF 仍可离线使用");
+  await expect(status).toContainText("旧版 PDF 仍可离线使用，当前版本尚未准备好");
+  await expect(retry).toBeEnabled();
+  assert.deepEqual(await activeVersions(), [fixture.versionId]);
+  // A fresh page has no decoded document to fall back to.
+  const retained = await context.newPage();
+  await retained.goto(readerUrl);
+  await retained.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
+  await retained.close();
   await context.setOffline(false);
-  await page.getByRole("button", { name: "重试保存", exact: true }).click();
-  await page.getByRole("status").filter({ hasText: /^可离线使用$/ }).waitFor();
+  // Match the path even when the experience workspace adds a query string.
+  const retryWithFailure = async endpoint => {
+    await page.evaluate(endpoint => {
+      const original = window.fetch;
+      window.injectedFailure = false;
+      window.fetch = (input, init) => {
+        const path = new URL(input instanceof Request ? input.url : input, location.origin).pathname;
+        if (!path.endsWith(endpoint)) return original(input, init);
+        window.fetch = original;
+        window.injectedFailure = true;
+        return endpoint === "/pdf" ? Promise.reject(new TypeError("injected download failure"))
+          : Promise.resolve(new Response(null, { status: 403 }));
+      };
+    }, endpoint);
+    await retry.click();
+    await page.waitForFunction(() => window.injectedFailure);
+  };
+  await retryWithFailure("/pdf");
+  await expect(status).toContainText("旧版 PDF 仍可离线使用，当前版本尚未准备好");
+  assert.deepEqual(await activeVersions(), [fixture.versionId]);
+  // A complete PDF without a successful layer authorization cannot replace it.
+  await retryWithFailure("/layers");
+  await expect(status).toContainText("笔记或访问权限未能确认");
+  assert.deepEqual(await activeVersions(), [fixture.versionId]);
+  await retry.click();
+  await expect(status).toHaveText("可离线使用");
+  assert.deepEqual(await activeVersions(), [version.id]);
   await page.getByRole("button", { name: "关闭", exact: true }).click();
   await page.locator(".file-row__open").click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });

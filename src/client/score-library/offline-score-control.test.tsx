@@ -191,7 +191,7 @@ it("reconfirms a same-user reader session without losing the display or acceptin
   } finally { reader.dispose(); }
 });
 
-it.each(["permission", "network"])("allows inspecting local availability while downloads are blocked by %s", async reason => {
+it.each(["permission", "network"])("keeps permission restrictions independent of the browser network hint: %s", async reason => {
   if (reason === "network") { Object.defineProperty(navigator, "onLine", { value: false, configurable: true }); }
   vi.mocked(useOfflineScore).mockReturnValue({ scopeKey: workspace.scopeKey, record: null, invalid: false });
   render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" disabled={reason === "permission"} />);
@@ -199,5 +199,11 @@ it.each(["permission", "network"])("allows inspecting local availability while d
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "保存供离线使用" })).toBeDisabled();
+  const save = screen.getByRole("button", { name: "保存供离线使用" });
+  if (reason === "permission") expect(save).toBeDisabled();
+  else {
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(downloadPdf).toHaveBeenCalledOnce());
+  }
 });
