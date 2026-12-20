@@ -258,12 +258,21 @@
     "confirmHelp": "Si aparece \"Abrir como aplicación web\", manténgalo habilitado.",
     "browserMenu": "Abrir el menú del navegador ⋮",
     "browserMenuHelp": "Generalmente en la esquina superior o inferior derecha.",
-    "installAndroid": "Instalar aplicación/Agregar a la pantalla de inicio",
-    "installAndroidHelp": "Seleccione las opciones visibles y confirme según las indicaciones del sistema.",
-    "installDesktop": "Haga clic en el icono de instalación en la barra de direcciones",
-    "installDesktopHelp": "Chrome/Edge La opción de instalación también está disponible en el menú del navegador.",
+    "installAndroid": "Elige Instalar",
+    "installAndroidHelp": "⋮ → Instalar y crear acceso directo (o Agregar a la pantalla principal) → Instalar. Crear acceso directo solo agrega un enlace.",
+    "installDesktop": "Haz clic en el ícono de instalación si aparece en la barra de direcciones",
+    "installDesktopHelp": "Chrome ⋮ → Transmitir, guardar y compartir → Instalar página como app. Edge … → Más herramientas → Aplicaciones → Instalar este sitio como una aplicación.",
     "safariDock": "Mac Safari: Archivo → Agregar al Dock",
-    "launch": "Confirma y abre la app desde el ícono de Same Page."
+    "launch": "Abre Same Page desde su ícono en el escritorio o la pantalla de inicio."
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "¿Cómo instalo Same Page?",
+    "safari": "Usa Safari en iPhone o iPad",
+    "other": "Usa Chrome en otros dispositivos o Edge en la computadora",
+    "android": "Android · Chrome",
+    "computer": "Computadora",
+    "missing": "¿No ves la opción de instalar? Prueba el navegador recomendado o usa Same Page en tu navegador."
   },
   "appearancePage": {
     "title": "Apariencia"

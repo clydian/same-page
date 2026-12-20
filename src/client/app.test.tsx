@@ -144,6 +144,19 @@ describe("AppRoutes", () => {
     expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
   });
 
+  it("opens the public installation FAQ in place and moves focus to the answer", async () => {
+    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    const link = await screen.findByRole("link", { name: "FAQ" });
+    const faq = screen.getByRole("region", { name: "怎么安装合谱？" });
+    expect(link).toHaveAttribute("href", "/#faq");
+    expect(faq).toHaveAttribute("id", "faq");
+    faq.scrollIntoView = vi.fn();
+    fireEvent.click(link);
+    await waitFor(() => expect(faq).toHaveFocus());
+    expect(faq.scrollIntoView).toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("retains local intent independently when overlapping preference saves fail", async () => {
     await activateAuthenticatedLocalOwner("user-1");
     vi.mocked(authClient.useSession).mockReturnValue({

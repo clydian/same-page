@@ -255,15 +255,24 @@
     "homeScreen": "添加到主屏幕",
     "homeScreenHelp": "在分享菜单中向下找这个选项。",
     "confirm": "点“添加”",
-    "confirmHelp": "如有“作为网页 App 打开”，保持开启。",
+    "confirmHelp": "如有“作为网页 App 打开”，请开启。",
     "browserMenu": "打开浏览器菜单 ⋮",
     "browserMenuHelp": "通常在右上角或右下角。",
-    "installAndroid": "安装应用 / 添加到主屏幕",
-    "installAndroidHelp": "选择其中可见的选项，按系统提示确认。",
-    "installDesktop": "点击地址栏的安装图标",
-    "installDesktopHelp": "Chrome / Edge 也可在浏览器菜单中找到安装选项。",
+    "installAndroid": "选择“安装”",
+    "installAndroidHelp": "⋮ → 安装并创建快捷方式（部分版本为“添加到主屏幕”）→ 安装。“创建快捷方式”不会安装应用。",
+    "installDesktop": "如有地址栏安装图标，点击即可",
+    "installDesktopHelp": "Chrome ⋮ → 投放、保存和分享 → 将网页安装为应用。Edge … → 更多工具 → 应用 → 将此站点安装为应用。",
     "safariDock": "Mac Safari：文件 → 添加到程序坞",
-    "launch": "确认添加后，从合谱图标打开。"
+    "launch": "安装后，从桌面或主屏幕的合谱图标打开。"
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "怎么安装合谱？",
+    "safari": "iPhone 或 iPad 用 Safari",
+    "other": "其他设备推荐 Chrome，电脑也可用 Edge",
+    "android": "Android · Chrome",
+    "computer": "电脑",
+    "missing": "没找到安装选项？换用上面推荐的浏览器，或直接在浏览器里使用合谱。"
   },
   "appearancePage": {
     "title": "外观"

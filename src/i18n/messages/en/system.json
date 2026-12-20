@@ -250,20 +250,29 @@
     "useSafari": "Open with Safari",
     "useBrowser": "Open in browser",
     "openBrowserHelp": "Select \"Open in browser\" in the menu, and then follow the page prompts to add.",
-    "share": "Click the share button",
+    "share": "Share",
     "shareHelp": "For some layouts, you need to click \"More\" first.",
-    "homeScreen": "Add to home screen",
+    "homeScreen": "Add to Home Screen",
     "homeScreenHelp": "Look down in the share menu for this option.",
-    "confirm": "Click “Add”",
-    "confirmHelp": "If there is \"Open as Web App\", keep it enabled.",
+    "confirm": "Tap “Add”",
+    "confirmHelp": "If you see “Open as Web App”, turn it on.",
     "browserMenu": "Open browser menu ⋮",
     "browserMenuHelp": "Usually in the upper or lower right corner.",
-    "installAndroid": "Install app/Add to home screen",
-    "installAndroidHelp": "Select the visible options and confirm according to the system prompts.",
-    "installDesktop": "Click the install icon in the address bar",
-    "installDesktopHelp": "Chrome/Edge The installation option is also available in the browser menu.",
+    "installAndroid": "Choose Install",
+    "installAndroidHelp": "⋮ → Install and create shortcut (or Add to Home screen) → Install. If you only see Create shortcut, you can only add a shortcut.",
+    "installDesktop": "Click the install icon in the address bar if available",
+    "installDesktopHelp": "Chrome ⋮ → Cast, save, and share → Install page as app. Edge … → More tools → Apps → Install this site as an app.",
     "safariDock": "Mac Safari: File → Add to Dock",
-    "launch": "Confirm, then open the app from the Same Page icon."
+    "launch": "Open Same Page from its icon on your desktop or Home Screen."
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "How do I install Same Page?",
+    "safari": "Use Safari on iPhone or iPad",
+    "other": "Use Chrome on other devices, or Edge on a computer",
+    "android": "Android · Chrome",
+    "computer": "Computer",
+    "missing": "Can’t find Install? Try the recommended browser or keep using Same Page in your browser."
   },
   "appearancePage": {
     "title": "Appearance"

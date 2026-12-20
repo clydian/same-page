@@ -258,12 +258,21 @@
     "confirmHelp": "如有“作為網頁 App 開啟”，保持開啟。",
     "browserMenu": "打開瀏覽器選單 ⋮",
     "browserMenuHelp": "通常在右上角或右下角。",
-    "installAndroid": "安裝應用 / 新增到主螢幕",
-    "installAndroidHelp": "選擇其中可見的選項，按系統提示確認。",
-    "installDesktop": "點選網址列的安裝圖標",
-    "installDesktopHelp": "Chrome / Edge 也可在瀏覽器選單中找到安裝選項。",
+    "installAndroid": "選擇「安裝」",
+    "installAndroidHelp": "⋮ → 安裝並建立捷徑（部分版本為「加到主畫面」）→ 安裝。若只有「建立捷徑」，就只能新增捷徑。",
+    "installDesktop": "若網址列有安裝圖示，請點選它",
+    "installDesktopHelp": "Chrome ⋮ → 投放、儲存及分享 → 將網頁安裝為應用程式。Edge … → 更多工具 → 應用程式 → 將此網站安裝為應用程式。",
     "safariDock": "Mac Safari：檔案 → 新增到程式塢",
-    "launch": "確認新增後，請點選合譜圖示開啟。"
+    "launch": "安裝後，點選桌面或主畫面上的合譜圖示開啟。"
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "怎麼安裝合譜？",
+    "safari": "iPhone 或 iPad 請用 Safari",
+    "other": "其他裝置建議用 Chrome，電腦也可用 Edge",
+    "android": "Android · Chrome",
+    "computer": "電腦",
+    "missing": "找不到安裝選項？請改用上述建議的瀏覽器，或直接在瀏覽器中使用合譜。"
   },
   "appearancePage": {
     "title": "外觀"

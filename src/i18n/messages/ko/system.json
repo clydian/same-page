@@ -258,12 +258,21 @@
     "confirmHelp": "'웹 앱으로 열기'가 있는 경우 활성화된 상태로 유지하세요.",
     "browserMenu": "브라우저 메뉴 열기 ⋮",
     "browserMenuHelp": "일반적으로 오른쪽 위 또는 아래 모서리에 있습니다.",
-    "installAndroid": "앱 설치/홈 화면에 추가",
-    "installAndroidHelp": "표시되는 옵션을 선택하고 시스템 프롬프트에 따라 확인하세요.",
-    "installDesktop": "주소 표시줄의 설치 아이콘을 클릭하세요.",
-    "installDesktopHelp": "Chrome/Edge 설치 옵션은 브라우저 메뉴에서도 사용할 수 있습니다.",
+    "installAndroid": "설치 선택",
+    "installAndroidHelp": "⋮ → 설치 및 바로가기 만들기(또는 홈 화면에 추가) → 설치를 선택하세요. 바로가기 만들기만 보이면 링크만 추가됩니다.",
+    "installDesktop": "주소창에 설치 아이콘이 있으면 클릭하세요",
+    "installDesktopHelp": "Chrome ⋮ → 전송, 저장, 공유 → 페이지를 앱으로 설치. Edge … → 기타 도구 → 앱 → 이 사이트를 앱으로 설치.",
     "safariDock": "Mac Safari: 파일 → Dock에 추가",
-    "launch": "추가를 확인한 후 Same Page 아이콘을 눌러 앱을 여세요."
+    "launch": "바탕 화면이나 홈 화면의 아이콘으로 Same Page를 여세요."
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "Same Page는 어떻게 설치하나요?",
+    "safari": "iPhone 또는 iPad에서는 Safari를 사용하세요",
+    "other": "다른 기기에서는 Chrome을, 컴퓨터에서는 Edge도 사용할 수 있어요",
+    "android": "Android · Chrome",
+    "computer": "컴퓨터",
+    "missing": "설치 항목이 없나요? 위에서 추천한 브라우저를 사용하거나 브라우저에서 바로 Same Page를 이용하세요."
   },
   "appearancePage": {
     "title": "외모"

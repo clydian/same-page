@@ -258,12 +258,21 @@
     "confirmHelp": "「Web アプリとして開く」がある場合は、有効にしておきます。",
     "browserMenu": "ブラウザメニューを開く ⋮",
     "browserMenuHelp": "通常は右上隅または右下隅にあります。",
-    "installAndroid": "アプリをインストール/ホーム画面に追加",
-    "installAndroidHelp": "表示されるオプションを選択し、システムのプロンプトに従って確認します。",
-    "installDesktop": "アドレスバーのインストールアイコンをクリックします",
-    "installDesktopHelp": "Chrome/Edge インストール オプションはブラウザ メニューからも利用できます。",
+    "installAndroid": "「インストール」を選択",
+    "installAndroidHelp": "⋮ → インストールとショートカットの作成（または「ホーム画面に追加」）→ インストール。「ショートカットを作成」だけの場合はリンクのみ追加されます。",
+    "installDesktop": "アドレスバーにインストールアイコンがあればクリック",
+    "installDesktopHelp": "Chrome ⋮ → キャスト、保存、共有 → ページをアプリとしてインストール。Edge … → その他のツール → アプリ → このサイトをアプリとしてインストール。",
     "safariDock": "Mac Safari: ファイル → ドックに追加",
-    "launch": "追加を確定したら、Same Page のアイコンからアプリを開いてください。"
+    "launch": "デスクトップまたはホーム画面のアイコンから Same Page を開きます。"
+  },
+  "installFaq": {
+    "label": "FAQ",
+    "question": "Same Page をインストールするには？",
+    "safari": "iPhone・iPad では Safari を使用",
+    "other": "その他の端末では Chrome、パソコンでは Edge も使用可能",
+    "android": "Android · Chrome",
+    "computer": "パソコン",
+    "missing": "インストール項目がない場合は、上記の推奨ブラウザを試すか、そのままブラウザで Same Page をご利用ください。"
   },
   "appearancePage": {
     "title": "外観"
