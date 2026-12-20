@@ -254,7 +254,7 @@
     "shareHelp": "Para algunos diseños, primero debes hacer clic en \"Más\".",
     "homeScreen": "Agregar a la pantalla de inicio",
     "homeScreenHelp": "Busque esta opción en el menú compartir.",
-    "confirm": "Haga clic en \"Agregar\"",
+    "confirm": "Espera a que aparezca el ícono de Same Page antes de tocar «Agregar»",
     "confirmHelp": "Si aparece \"Abrir como aplicación web\", manténgalo habilitado.",
     "browserMenu": "Abrir el menú del navegador ⋮",
     "browserMenuHelp": "Generalmente en la esquina superior o inferior derecha.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "¿Cómo instalo Same Page?",
-    "safari": "Usa Safari en iPhone o iPad",
+    "safari": "iPhone o iPad · Recomendamos Safari",
     "other": "Otros dispositivos · Chrome, Edge y otros navegadores",
     "android": "Android · Chrome",
     "computer": "Computadora",
     "missing": "Algunos navegadores y versiones anteriores no permiten la instalación. Puedes seguir usando Same Page en el navegador.",
-    "androidNetwork": "Con una conexión directa en China continental, la instalación en Chrome para Android puede fallar si no hay acceso a Google Play. Prueba Edge u otro navegador."
+    "androidNetwork": "Con una conexión directa en China continental, la instalación en Chrome para Android puede fallar si no hay acceso a Google Play. Prueba Edge u otro navegador.",
+    "more": "Navegadores compatibles e instalación en Android",
+    "ios": "Desde iOS y iPadOS 16.4, también puedes agregar Same Page desde el menú Compartir de Chrome y otros navegadores compatibles.",
+    "pwa": "En Android recomendamos instalar la app web (PWA) desde tu navegador habitual. Así sabes qué navegador abre Same Page.",
+    "apk": "Si está disponible, también puedes descargar el paquete de Android (APK). Requiere un navegador compatible y puede usar uno distinto. Las notas locales y las partituras sin conexión no se transfieren automáticamente entre navegadores."
   },
   "appearancePage": {
     "title": "Apariencia"

@@ -254,7 +254,7 @@
     "shareHelp": "一部のレイアウトでは、最初に「詳細」をクリックする必要があります。",
     "homeScreen": "ホーム画面に追加",
     "homeScreenHelp": "このオプションについては、共有メニューを下に見てください。",
-    "confirm": "「追加」をクリックします",
+    "confirm": "Same Page のアイコンが表示されてから「追加」をタップしてください",
     "confirmHelp": "「Web アプリとして開く」がある場合は、有効にしておきます。",
     "browserMenu": "ブラウザメニューを開く ⋮",
     "browserMenuHelp": "通常は右上隅または右下隅にあります。",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Same Page をインストールするには？",
-    "safari": "iPhone・iPad では Safari を使用",
+    "safari": "iPhone・iPad では Safari がおすすめです",
     "other": "その他の端末では Chrome や Edge などが使えます",
     "android": "Android · Chrome",
     "computer": "パソコン",
     "missing": "一部のブラウザや古いバージョンではインストールできません。その場合もブラウザで Same Page を利用できます。",
-    "androidNetwork": "中国本土から直接接続すると、Android 版 Chrome が Google Play に接続できず、インストールに失敗することがあります。Edge など別のブラウザをお試しください。"
+    "androidNetwork": "中国本土から直接接続すると、Android 版 Chrome が Google Play に接続できず、インストールに失敗することがあります。Edge など別のブラウザをお試しください。",
+    "more": "対応ブラウザと Android でのインストール方法",
+    "ios": "iOS・iPadOS 16.4 以降では、Chrome などの対応ブラウザの共有メニューからも追加できます。",
+    "pwa": "Android では普段使うブラウザからウェブアプリ（PWA）をインストールするのがおすすめです。どのブラウザで Same Page が開くかがわかります。",
+    "apk": "ダウンロードが表示される場合は Android 用の APK も選べます。実行には対応ブラウザが必要で、別のブラウザが使われることもあります。端末内のメモやオフラインの楽譜はブラウザ間で自動的には移行されません。"
   },
   "appearancePage": {
     "title": "外観"

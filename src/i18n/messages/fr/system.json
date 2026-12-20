@@ -254,7 +254,7 @@
     "shareHelp": "Pour certaines mises en page, vous devez d'abord cliquer sur \"Plus\".",
     "homeScreen": "Ajouter à l'écran d'accueil",
     "homeScreenHelp": "Recherchez cette option dans le menu de partage.",
-    "confirm": "Cliquez sur « Ajouter »",
+    "confirm": "Attendez que l’icône de Same Page apparaisse avant de toucher « Ajouter »",
     "confirmHelp": "S'il y a \"Ouvrir en tant qu'application Web\", laissez-le activé.",
     "browserMenu": "Ouvrir le menu du navigateur ⋮",
     "browserMenuHelp": "Généralement dans le coin supérieur ou inférieur droit.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Comment installer Same Page ?",
-    "safari": "Utilisez Safari sur iPhone ou iPad",
+    "safari": "iPhone ou iPad · Safari recommandé",
     "other": "Autres appareils · Chrome, Edge et autres navigateurs",
     "android": "Android · Chrome",
     "computer": "Ordinateur",
     "missing": "Certains navigateurs ou anciennes versions ne permettent pas l’installation. Vous pouvez utiliser Same Page dans votre navigateur.",
-    "androidNetwork": "En connexion directe en Chine continentale, l’installation dans Chrome pour Android peut échouer si Google Play est inaccessible. Essayez Edge ou un autre navigateur."
+    "androidNetwork": "En connexion directe en Chine continentale, l’installation dans Chrome pour Android peut échouer si Google Play est inaccessible. Essayez Edge ou un autre navigateur.",
+    "more": "Navigateurs compatibles et installation sur Android",
+    "ios": "Depuis iOS et iPadOS 16.4, vous pouvez aussi ajouter Same Page via le menu Partager de Chrome et d’autres navigateurs compatibles.",
+    "pwa": "Sur Android, nous recommandons d’installer l’application web (PWA) depuis votre navigateur habituel. Vous saurez ainsi quel navigateur ouvre Same Page.",
+    "apk": "Si le téléchargement du fichier Android (APK) est proposé, vous pouvez aussi le choisir. Il nécessite un navigateur compatible et peut en utiliser un autre. Les notes locales et les partitions hors ligne ne sont pas transférées automatiquement entre navigateurs."
   },
   "appearancePage": {
     "title": "Apparence"

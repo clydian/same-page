@@ -154,6 +154,12 @@ describe("AppRoutes", () => {
     fireEvent.click(link);
     await waitFor(() => expect(faq).toHaveFocus());
     expect(faq.scrollIntoView).toHaveBeenCalled();
+    const options = within(faq).getByText("浏览器支持与 Android 安装方式");
+    const apk = within(faq).getByText(/也可以选择 APK/);
+    expect(apk).not.toBeVisible();
+    fireEvent.click(options);
+    expect(apk).toBeVisible();
+    expect(within(faq).getByText(/常用浏览器安装（PWA）/)).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

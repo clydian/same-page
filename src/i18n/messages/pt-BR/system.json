@@ -254,7 +254,7 @@
     "shareHelp": "Para alguns layouts, você precisa clicar em \"Mais\" primeiro.",
     "homeScreen": "Adicionar à tela inicial",
     "homeScreenHelp": "Procure esta opção no menu de compartilhamento.",
-    "confirm": "Clique em “Adicionar”",
+    "confirm": "Espere o ícone do Same Page aparecer antes de tocar em “Adicionar”",
     "confirmHelp": "Se houver \"Abrir como Web App\", mantenha-o ativado.",
     "browserMenu": "Abra o menu do navegador ⋮",
     "browserMenuHelp": "Geralmente no canto superior ou inferior direito.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Como instalo o Same Page?",
-    "safari": "Use o Safari no iPhone ou iPad",
+    "safari": "iPhone ou iPad · Recomendamos o Safari",
     "other": "Outros dispositivos · Chrome, Edge e outros navegadores",
     "android": "Android · Chrome",
     "computer": "Computador",
     "missing": "Alguns navegadores e versões antigas não permitem a instalação. Você pode continuar usando o Same Page no navegador.",
-    "androidNetwork": "Em uma conexão direta na China continental, a instalação no Chrome para Android pode falhar se o Google Play estiver inacessível. Tente o Edge ou outro navegador."
+    "androidNetwork": "Em uma conexão direta na China continental, a instalação no Chrome para Android pode falhar se o Google Play estiver inacessível. Tente o Edge ou outro navegador.",
+    "more": "Navegadores compatíveis e instalação no Android",
+    "ios": "A partir do iOS e do iPadOS 16.4, também é possível adicionar o Same Page pelo menu Compartilhar do Chrome e de outros navegadores compatíveis.",
+    "pwa": "No Android, recomendamos instalar o app da Web (PWA) pelo navegador que você costuma usar. Assim você sabe qual navegador abre o Same Page.",
+    "apk": "Se disponível, você também pode baixar o pacote do Android (APK). Ele precisa de um navegador compatível e pode usar outro navegador. As anotações locais e as partituras offline não são transferidas automaticamente entre navegadores."
   },
   "appearancePage": {
     "title": "Aparência"

@@ -254,7 +254,7 @@
     "shareHelp": "Per alcuni layout, devi prima fare clic su \"Altro\".",
     "homeScreen": "Aggiungi alla schermata principale",
     "homeScreenHelp": "Cerca questa opzione nel menu di condivisione.",
-    "confirm": "Fai clic su \"Aggiungi\"",
+    "confirm": "Attendi che appaia l’icona di Same Page prima di toccare “Aggiungi”",
     "confirmHelp": "Se è presente \"Apri come app Web\", mantienilo abilitato.",
     "browserMenu": "Apri il menu del browser ⋮",
     "browserMenuHelp": "Di solito nell'angolo in alto o in basso a destra.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Come installo Same Page?",
-    "safari": "Usa Safari su iPhone o iPad",
+    "safari": "iPhone o iPad · Consigliamo Safari",
     "other": "Altri dispositivi · Chrome, Edge e altri browser",
     "android": "Android · Chrome",
     "computer": "Computer",
     "missing": "Alcuni browser e versioni meno recenti non consentono l’installazione. Puoi comunque usare Same Page nel browser.",
-    "androidNetwork": "Con una connessione diretta nella Cina continentale, l’installazione in Chrome per Android può fallire se Google Play non è raggiungibile. Prova Edge o un altro browser."
+    "androidNetwork": "Con una connessione diretta nella Cina continentale, l’installazione in Chrome per Android può fallire se Google Play non è raggiungibile. Prova Edge o un altro browser.",
+    "more": "Browser compatibili e installazione su Android",
+    "ios": "Da iOS e iPadOS 16.4 puoi aggiungere Same Page anche dal menu Condividi di Chrome e di altri browser compatibili.",
+    "pwa": "Su Android consigliamo di installare l’app web (PWA) dal browser abituale. Così sai quale browser apre Same Page.",
+    "apk": "Se disponibile, puoi anche scaricare il pacchetto Android (APK). Richiede un browser compatibile e potrebbe usarne uno diverso. Le annotazioni locali e gli spartiti offline non si trasferiscono automaticamente tra browser."
   },
   "appearancePage": {
     "title": "Aspetto"

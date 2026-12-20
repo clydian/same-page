@@ -254,7 +254,7 @@
     "shareHelp": "部分佈局需先點「更多」。",
     "homeScreen": "加入主畫面",
     "homeScreenHelp": "在分享選單中向下找這個選項。",
-    "confirm": "點“新增”",
+    "confirm": "建議等合譜圖示出現後再點「新增」",
     "confirmHelp": "如有“作為網頁 App 開啟”，保持開啟。",
     "browserMenu": "打開瀏覽器選單 ⋮",
     "browserMenuHelp": "通常在右上角或右下角。",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "怎麼安裝合譜？",
-    "safari": "iPhone 或 iPad 請用 Safari",
+    "safari": "iPhone 或 iPad 建議用 Safari",
     "other": "其他裝置可用 Chrome、Edge 等瀏覽器",
     "android": "Android · Chrome",
     "computer": "電腦",
     "missing": "部分瀏覽器或舊版本不支援安裝，仍可在瀏覽器中使用合譜。",
-    "androidNetwork": "在中國大陸直接連線時，Android 版 Chrome 可能無法連上 Google Play，導致安裝失敗。可試試 Edge 等其他瀏覽器。"
+    "androidNetwork": "在中國大陸直接連線時，Android 版 Chrome 可能無法連上 Google Play，導致安裝失敗。可試試 Edge 等其他瀏覽器。",
+    "more": "瀏覽器支援與 Android 安裝方式",
+    "ios": "從 iOS 和 iPadOS 16.4 起，也可用 Chrome 等瀏覽器從分享選單加入。",
+    "pwa": "Android 建議優先透過常用瀏覽器安裝（PWA），這樣就知道合譜會用哪個瀏覽器開啟。",
+    "apk": "若看到「下載 Android 安裝包」，也可選擇 APK。它仍需相容的瀏覽器執行，實際使用的瀏覽器可能不同。其他瀏覽器中的本機筆記和離線樂譜不會自動轉移。"
   },
   "appearancePage": {
     "title": "外觀"

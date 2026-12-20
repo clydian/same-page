@@ -254,7 +254,7 @@
     "shareHelp": "일부 레이아웃의 경우 먼저 '더보기'를 클릭해야 합니다.",
     "homeScreen": "홈 화면에 추가",
     "homeScreenHelp": "공유 메뉴에서 이 옵션을 찾아보세요.",
-    "confirm": "'추가'를 클릭하세요.",
+    "confirm": "Same Page 아이콘이 나타나면 ‘추가’를 탭하세요",
     "confirmHelp": "'웹 앱으로 열기'가 있는 경우 활성화된 상태로 유지하세요.",
     "browserMenu": "브라우저 메뉴 열기 ⋮",
     "browserMenuHelp": "일반적으로 오른쪽 위 또는 아래 모서리에 있습니다.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Same Page는 어떻게 설치하나요?",
-    "safari": "iPhone 또는 iPad에서는 Safari를 사용하세요",
+    "safari": "iPhone 또는 iPad에서는 Safari를 권장합니다",
     "other": "다른 기기에서는 Chrome, Edge 등을 사용할 수 있어요",
     "android": "Android · Chrome",
     "computer": "컴퓨터",
     "missing": "일부 브라우저나 이전 버전은 설치를 지원하지 않아요. 브라우저에서 계속 Same Page를 사용할 수 있어요.",
-    "androidNetwork": "중국 본토에서 직접 연결할 때 Android용 Chrome이 Google Play에 연결되지 않아 설치에 실패할 수 있어요. Edge 등 다른 브라우저를 사용해 보세요."
+    "androidNetwork": "중국 본토에서 직접 연결할 때 Android용 Chrome이 Google Play에 연결되지 않아 설치에 실패할 수 있어요. Edge 등 다른 브라우저를 사용해 보세요.",
+    "more": "지원 브라우저와 Android 설치 방법",
+    "ios": "iOS 및 iPadOS 16.4부터는 Chrome 등 지원 브라우저의 공유 메뉴에서도 추가할 수 있어요.",
+    "pwa": "Android에서는 평소 쓰는 브라우저에서 웹 앱(PWA)을 설치하는 것을 권장해요. 그러면 어떤 브라우저로 Same Page가 열리는지 알 수 있어요.",
+    "apk": "다운로드 옵션이 있으면 Android 설치 파일(APK)을 선택해도 돼요. 호환되는 브라우저가 필요하며 다른 브라우저로 열릴 수 있어요. 기기에 저장한 메모와 오프라인 악보는 브라우저 간에 자동으로 옮겨지지 않아요."
   },
   "appearancePage": {
     "title": "외모"

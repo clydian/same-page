@@ -23,7 +23,8 @@ import { useProductIntro } from "../components/use-product-intro";
 import { LanguageSelect } from "../components/language-select";
 import { InstallButton } from "../install/install-entry";
 import screens from "../assets/home/choir-devices.webp";
-import { Menu as MenuIcon } from "lucide-react";
+import { assetUrl } from "../../shared/asset-url";
+import { Menu as MenuIcon, Share, SquarePlus } from "lucide-react";
 import { MenuTrigger, Popover, MenuItem } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
 import { HomeFeatures } from "./home-features";
@@ -252,12 +253,27 @@ function InstallFaq() {
           <h2 id="faq-title">{t("installFaq.question")}</h2>
         </div>
         <h3>{t("installFaq.safari")}</h3>
-        <p>{t("installSteps.share")} → {t("installSteps.homeScreen")} → {t("installSteps.confirmHelp")} {t("installSteps.confirm")}</p>
+        <p className="home-faq-actions">
+          <span><Share size={19} aria-hidden="true" />{t("installSteps.share")}</span>
+          <span aria-hidden="true">→</span>
+          <span><SquarePlus size={19} aria-hidden="true" />{t("installSteps.homeScreen")}</span>
+        </p>
+        <p>{t("installSteps.confirmHelp")} {t("installSteps.confirm")}</p>
         <h3>{t("installFaq.other")}</h3>
         <p><strong>{t("installFaq.android")}</strong> {t("installSteps.installAndroidHelp")}</p>
         <p>{t("installFaq.androidNetwork")}</p>
         <p><strong>{t("installFaq.computer")}</strong> {t("installSteps.installDesktopHelp")}</p>
-        <p className="home-faq-note">{t("installSteps.launch")} {t("installFaq.missing")}</p>
+        <p className="home-faq-note">
+          <img src={assetUrl("icon-192.png")} width="32" height="32" alt="" />
+          {t("installSteps.launch")}
+        </p>
+        <details>
+          <summary>{t("installFaq.more")}</summary>
+          <p>{t("installFaq.ios")}</p>
+          <p>{t("installFaq.missing")}</p>
+          <p>{t("installFaq.pwa")}</p>
+          <p>{t("installFaq.apk")}</p>
+        </details>
       </div>
     </section>
   );

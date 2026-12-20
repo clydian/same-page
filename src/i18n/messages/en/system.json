@@ -254,7 +254,7 @@
     "shareHelp": "For some layouts, you need to click \"More\" first.",
     "homeScreen": "Add to Home Screen",
     "homeScreenHelp": "Look down in the share menu for this option.",
-    "confirm": "Tap “Add”",
+    "confirm": "Wait for the Same Page icon to appear before tapping “Add”",
     "confirmHelp": "If you see “Open as Web App”, turn it on.",
     "browserMenu": "Open browser menu ⋮",
     "browserMenuHelp": "Usually in the upper or lower right corner.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "How do I install Same Page?",
-    "safari": "Use Safari on iPhone or iPad",
+    "safari": "iPhone or iPad · Safari recommended",
     "other": "Other devices · Chrome, Edge and more",
     "android": "Android · Chrome",
     "computer": "Computer",
     "missing": "Some browsers and older versions don’t support installation. You can still use Same Page in your browser.",
-    "androidNetwork": "In mainland China, Chrome for Android may be unable to reach Google Play directly. If installation fails, try Edge or another browser."
+    "androidNetwork": "In mainland China, Chrome for Android may be unable to reach Google Play directly. If installation fails, try Edge or another browser.",
+    "more": "Browser support and Android install options",
+    "ios": "On iOS and iPadOS 16.4 or later, you can also add Same Page from the Share menu in Chrome and other supported browsers.",
+    "pwa": "On Android, we recommend installing the web app (PWA) from your usual browser so you know which browser opens Same Page.",
+    "apk": "If offered, you can also download the Android package (APK). It still needs a compatible browser and may use a different one. Local notes and offline scores don’t transfer between browsers automatically."
   },
   "appearancePage": {
     "title": "Appearance"

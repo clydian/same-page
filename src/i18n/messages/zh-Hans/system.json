@@ -254,7 +254,7 @@
     "shareHelp": "部分布局需先点“更多”。",
     "homeScreen": "添加到主屏幕",
     "homeScreenHelp": "在分享菜单中向下找这个选项。",
-    "confirm": "点“添加”",
+    "confirm": "建议等合谱图标显示后再点“添加”",
     "confirmHelp": "如有“作为网页 App 打开”，请开启。",
     "browserMenu": "打开浏览器菜单 ⋮",
     "browserMenuHelp": "通常在右上角或右下角。",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "怎么安装合谱？",
-    "safari": "iPhone 或 iPad 用 Safari",
+    "safari": "iPhone 或 iPad 推荐用 Safari",
     "other": "其他设备可用 Chrome、Edge 等浏览器",
     "android": "Android · Chrome",
     "computer": "电脑",
     "missing": "部分浏览器或旧版本不支持安装，仍可在浏览器里使用合谱。",
-    "androidNetwork": "在中国大陆直连时，Android 版 Chrome 可能连不上 Google Play，导致安装失败。可试用 Edge 等其他浏览器。"
+    "androidNetwork": "在中国大陆直连时，Android 版 Chrome 可能连不上 Google Play，导致安装失败。可试用 Edge 等其他浏览器。",
+    "more": "浏览器支持与 Android 安装方式",
+    "ios": "iOS 和 iPadOS 16.4 起，也可以用 Chrome 等浏览器从分享菜单添加。",
+    "pwa": "Android 上建议优先通过常用浏览器安装（PWA），这样就知道合谱用哪个浏览器打开。",
+    "apk": "如果看到“下载 Android 安装包”，也可以选择 APK。它仍需兼容的浏览器运行，实际使用的浏览器可能不同。其他浏览器里的本机笔记和离线乐谱不会自动转过来。"
   },
   "appearancePage": {
     "title": "外观"

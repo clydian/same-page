@@ -394,7 +394,29 @@
   color: #435e55;
 }
 .home-faq .home-faq-note {
+  margin-top: 1rem;
+}
+.home-faq-actions,
+.home-faq-actions span,
+.home-faq-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.home-faq-actions {
+  flex-wrap: wrap;
+}
+.home-faq-actions svg,
+.home-faq-note img {
+  flex-shrink: 0;
+}
+.home-faq details {
+  margin-top: 1rem;
   border-top: 1px solid var(--rule);
-  margin-top: 1.25rem;
-  padding-top: 1rem;
+}
+.home-faq summary {
+  padding-block: 0.65rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--brand);
 }

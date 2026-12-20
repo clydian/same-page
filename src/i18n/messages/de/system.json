@@ -254,7 +254,7 @@
     "shareHelp": "Bei einigen Layouts müssen Sie zuerst auf „Mehr“ klicken.",
     "homeScreen": "Zum Startbildschirm hinzufügen",
     "homeScreenHelp": "Suchen Sie im Teilen-Menü nach dieser Option.",
-    "confirm": "Klicken Sie auf „Hinzufügen“",
+    "confirm": "Warte auf das Same Page-Symbol, bevor du auf „Hinzufügen“ tippst",
     "confirmHelp": "Wenn „Als Web-App öffnen“ vorhanden ist, lassen Sie es aktiviert.",
     "browserMenu": "Browser-Menü öffnen ⋮",
     "browserMenuHelp": "Normalerweise in der oberen oder unteren rechten Ecke.",
@@ -268,12 +268,16 @@
   "installFaq": {
     "label": "FAQ",
     "question": "Wie installiere ich Same Page?",
-    "safari": "Safari auf dem iPhone oder iPad",
+    "safari": "iPhone oder iPad · Safari empfohlen",
     "other": "Andere Geräte · Chrome, Edge und weitere Browser",
     "android": "Android · Chrome",
     "computer": "Computer",
     "missing": "Manche Browser und ältere Versionen unterstützen keine Installation. Du kannst Same Page auch im Browser nutzen.",
-    "androidNetwork": "Bei einer Direktverbindung in Festlandchina kann die Installation in Chrome für Android scheitern, wenn Google Play nicht erreichbar ist. Probiere Edge oder einen anderen Browser."
+    "androidNetwork": "Bei einer Direktverbindung in Festlandchina kann die Installation in Chrome für Android scheitern, wenn Google Play nicht erreichbar ist. Probiere Edge oder einen anderen Browser.",
+    "more": "Browserunterstützung und Installation unter Android",
+    "ios": "Ab iOS und iPadOS 16.4 kannst du Same Page auch in Chrome und anderen unterstützten Browsern über „Teilen“ hinzufügen.",
+    "pwa": "Unter Android empfehlen wir die Installation als Web-App (PWA) über deinen gewohnten Browser. So weißt du, welcher Browser Same Page öffnet.",
+    "apk": "Falls angeboten, kannst du auch das Android-Paket (APK) herunterladen. Es benötigt einen kompatiblen Browser und verwendet eventuell einen anderen. Lokale Notizen und Offline-Noten werden nicht automatisch zwischen Browsern übertragen."
   },
   "appearancePage": {
     "title": "Aussehen"
