@@ -45,8 +45,8 @@ for (const previewEntry of [false, true]) {
       };
     });
     const ids = [];
-    context.on("request", request => {
-      if (request.url() === manifestId + "api/quality") ids.push(request.postDataJSON().id);
+    context.on("response", response => {
+      if (response.url() === manifestId + "api/quality") ids.push(response.request().postDataJSON().id);
     });
     await context.setOffline(true);
     async function launch() {
@@ -58,7 +58,10 @@ for (const previewEntry of [false, true]) {
     }
     await (await launch()).close();
     const app = await launch();
-    await app.waitForFunction(() => JSON.parse(localStorage.getItem("quality-pending-v1")).length === 2);
+    await app.waitForFunction(() => {
+      const queue = JSON.parse(localStorage.getItem("quality-pending-v1") ?? "[]");
+      return queue.length === 2 && queue.every(item => item.attempts === 1);
+    });
     assert.equal(ids.length, 0);
     await context.setOffline(false);
     await app.waitForFunction(() => !localStorage.getItem("quality-pending-v1"), null, { timeout: 50000 });

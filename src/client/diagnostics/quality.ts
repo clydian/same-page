@@ -67,6 +67,13 @@ function enabled() {
   return import.meta.env.VITE_QUALITY_ENABLED === "true" && !stopped && qualityConsent() === true;
 }
 
+// An offline hint can be stale. Spend only the first attempt in a visible
+// window, keeping two attempts for reconnect and a lost acknowledgement.
+function nextItem(queue: Queue) {
+  if (navigator.onLine) return queue[0];
+  if (document.visibilityState === "visible") return queue.find(item => item.attempts === 0);
+}
+
 function scheduleSend() {
   window.clearTimeout(wake);
   if (sending || !enabled()) return;
@@ -74,15 +81,15 @@ function scheduleSend() {
     const queue = read();
     if (!queue.length) return;
     const expires = Math.min(...queue.map(item => item.expires));
-    wake = window.setTimeout(() => void send(), Math.max(0, (navigator.onLine ? Math.min(nextSend, expires) : expires) - Date.now()));
+    wake = window.setTimeout(() => void send(), Math.max(0, (nextItem(queue) ? Math.min(nextSend, expires) : expires) - Date.now()));
   } catch { clear(); }
 }
 async function send() {
   if (!enabled()) return clear();
-  if (!navigator.onLine || nextSend > Date.now() || sending) return scheduleSend();
+  if (nextSend > Date.now() || sending) return scheduleSend();
   try {
     const queue = read();
-    const item = queue[0];
+    const item = nextItem(queue);
     if (!item) return;
     nextSend = Date.now() + 15000;
     item.attempts++;
@@ -169,6 +176,7 @@ export function initQuality(startup: boolean) {
   window.addEventListener("online", () => { if (enabled()) { recoveries++; scheduleSend(); } });
   window.addEventListener("pagehide", () => { if (active) close(active); });
   window.addEventListener("pageshow", scheduleSend);
+  document.addEventListener("visibilitychange", scheduleSend);
   if (!enabled()) return clear();
   scheduleSend();
   if (startup && enabled()) launch = observe("launch");
