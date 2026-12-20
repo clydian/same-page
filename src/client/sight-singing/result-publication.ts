@@ -1,7 +1,7 @@
 import { rhythmLeaderboardSchema, rhythmResultsResponseSchema, type RhythmResultSubmission } from '../../shared/rhythm-results';
 import type { PracticeQuestionType } from '../../shared/sight-singing';
 import {
-  sightSingingLeaderboardSchema, sightSingingResultResponseSchema, sightSingingResultsResponseSchema,
+  singingPartName, sightSingingLeaderboardSchema, sightSingingResultResponseSchema, sightSingingResultsResponseSchema,
   type SightSingingResultSubmission,
 } from '../../shared/sight-singing-results';
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
@@ -41,23 +41,28 @@ export async function savePracticeResult(choirId: string, questionId: string, us
   return receipt?.status === 204;
 }
 
-export type SightSingingResultFilters = { version?: number; voice?: string; voiceId?: string; speed?: SightSingingResultSubmission['speed'] };
+export type SightSingingResultFilters = { version?: number; partName?: string; partId?: string; speed?: SightSingingResultSubmission['speed'] };
 
 export async function readSightSingingResults(choirId: string, questionId: string,
-  { version, voice, voiceId, speed }: SightSingingResultFilters, signal?: AbortSignal) {
+  { version, partName, partId, speed }: SightSingingResultFilters, signal?: AbortSignal) {
   const query = new URLSearchParams({ badges: '1' });
   if (version !== undefined) query.set('version', String(version));
-  if (voice) query.set('voice', voice);
-  if (voiceId) query.set('voiceId', voiceId);
+  if (partName) query.set('partName', partName);
+  if (partId) query.set('partId', partId);
   if (speed !== undefined) query.set('speed', String(speed));
   const results = await readSightSinging(`${resultPath(choirId, questionId)}?${query}`, sightSingingResultsResponseSchema, signal);
-  // Older Workers ignore the ID filter. An unfiltered rank would give the wrong position.
-  if (voiceId && results.voiceId !== voiceId) throw new Error('Voice ranking unavailable');
-  return results;
+  // Older Workers ignore part filters. An unfiltered rank would give the wrong position.
+  if (results.partId !== partId || results.partName !== partName) throw new Error('Part ranking unavailable');
+  return { ...results, results: results.results.map(withPartName), voices: [...new Set(results.voices.map(singingPartName))] };
+}
+
+function withPartName<T extends { voiceName: string }>(row: T) {
+  return { ...row, voiceName: singingPartName(row.voiceName) };
 }
 
 export async function readSightSingingLeaderboard(choirId: string, signal?: AbortSignal) {
-  return readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/sight-singing/leaderboard?badges=1`, sightSingingLeaderboardSchema, signal);
+  const board = await readSightSinging(`/api/choirs/${encodeURIComponent(choirId)}/sight-singing/leaderboard?badges=1`, sightSingingLeaderboardSchema, signal);
+  return { ...board, results: board.results.map(withPartName) };
 }
 
 export function readRhythmLeaderboard(choirId: string, signal?: AbortSignal) {

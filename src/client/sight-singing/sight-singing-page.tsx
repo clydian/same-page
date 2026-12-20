@@ -528,7 +528,7 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
   const voice = voices.find(item => item.id === selectedVoice);
   const historicalVoice = selectedVoice.startsWith('name:') ? selectedVoice.slice(5) : undefined;
   const filters: SightSingingResultFilters = { version: edition, speed: rate,
-    ...(edition ? { voiceId: selectedVoice || undefined } : { voice: voice?.label ?? historicalVoice }) };
+    ...(edition ? { partId: selectedVoice || undefined } : { partName: voice?.label ?? historicalVoice }) };
   const [removing, setRemoving] = useState<PublishedPracticeRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [withdrawFailed, setWithdrawFailed] = useState(false);
@@ -539,8 +539,8 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
     : readSightSingingResults(choirId, questionId, filters, signal));
   const rows = results.data?.results;
   const matchesAttempt = attempt && (!filters.version || filters.version === attempt.version)
-    && (!filters.voiceId || filters.voiceId === attempt.voiceId)
-    && (!filters.voice || filters.voice === attempt.voiceName)
+    && (!filters.partId || filters.partId === (rhythm ? attempt.voiceId : attempt.voiceId.split(':', 1)[0]))
+    && (!filters.partName || filters.partName === attempt.voiceName)
     && (rate === undefined || rate === attempt.speed);
   const projected: PublishedPracticeRow | undefined = completion && matchesAttempt && (
     attempt.status === 'preview' || attempt.status === 'saving')
@@ -746,7 +746,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
       voice, timeline: buildRhythmTimeline(document, voice, first, last, beats),
     })) : [];
   }, [loaded.document, first, last, beats, rhythm]);
-  const voiceLabel = (voice: MelodyVoice) => {
+  const rhythmVoiceLabel = (voice: MelodyVoice) => {
     const name = voice.name || t('sight.part', { number: voice.track + 1 });
     return voice.multiple ? t('sight.voiceDetail', { name, staff: voice.staff + 1, voice: voice.voice + 1 }) : name;
   };
@@ -758,7 +758,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
     return item ? [{ ...part, tag: item.tag }] : [];
   }) : singingParts;
   const allTapVoices: RhythmOption[] = rhythmOptions.flatMap(({ voice, timeline }) =>
-    typeof timeline === 'string' ? [] : [{ voice, timeline, label: voiceLabel(voice) }]);
+    typeof timeline === 'string' ? [] : [{ voice, timeline, label: rhythmVoiceLabel(voice) }]);
   const tapVoices = !editing && saved?.singing ? allTapVoices.filter(({ voice }) =>
     saved.singing?.parts.some(part => part.voices.includes(voice.id))) : allTapVoices;
   const allParts = rhythm ? [...new Map(allTapVoices.map(({ voice }) => [voice.track, {
@@ -941,7 +941,7 @@ function QuestionWorkspace({ driveName, catalog, exerciseType, owner, choirId, s
       reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
       version={version} rhythm={rhythm} voiceId={voiceId} completion={completion} attempt={attempt}
       voices={rhythm ? tapVoices.map(({ voice, label }) => ({ id: voice.id, label }))
-        : singingParts.flatMap(part => part.lines.map(({ voice }) => ({ id: voice.id, label: voiceLabel(voice) })))} />,
+        : singingParts} />,
   } : undefined;
   const titleField = <div className="challenge-form-field">
     <label htmlFor={`${id}-name`}>{t('sight.name')}</label>

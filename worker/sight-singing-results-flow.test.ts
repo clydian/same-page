@@ -261,6 +261,15 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
     nearby: [{ score: 92 }, { score: 81 }],
   } });
 
+  const secondLine = { ...partTake(90, 2), voiceId: '0:1:0', voiceName: 'Alto · Staff 2 · Voice 1' };
+  expect((await send(secondLine, owner, owner.id, bestPath)).status).toBe(200);
+  const samePart = await (await read(listing + '?version=2&partId=0')).json();
+  expect(samePart).toMatchObject({ partId: '0', results: [{ id: secondLine.id }, { score: 89.4 }] });
+  const allEditions = await (await read(listing + '?partName=Alto')).json<{ results: object[] }>();
+  expect(allEditions).toMatchObject({ partName: 'Alto', results: [{ id: replacement.id }, { id: secondLine.id }, { id: otherV2.id }] });
+  expect(allEditions.results[0]).not.toHaveProperty('memberKey');
+  expect((await read(listing + '?partId=*')).status).toBe(400);
+
   await env.DB.prepare("UPDATE memberships SET status = 'removed' WHERE choir_id = ? AND user_id = ?").bind(choirId, singer.id).run();
   expect((await read(listPath)).status).toBe(403);
   expect((await send()).status).toBe(403);

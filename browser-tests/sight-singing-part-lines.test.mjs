@@ -114,6 +114,8 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const grade = resultSheet.locator('.practice-result-grade strong');
   await sing('short');
   await expect(grade).toHaveText(/9[45]/);
+  await expect(resultSheet).toContainText('Tenor · 全部速度');
+  await expect(resultSheet).toContainText('85.00');
   const sharp = shortHeads.and(run.locator('[data-midi="67"]'));
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
   await expect(run.locator('.challenge-pitch-labels [data-status="sharp"]')).toHaveCount(1);
@@ -147,7 +149,13 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(button('最佳成绩')).toBeFocused();
   await button('最佳成绩').click();
   const board = page.getByRole('dialog', { name: '最佳成绩', exact: true });
-  await expect(board.getByLabel('成绩声部')).toHaveValue('0:0:1');
+  const filter = board.getByLabel('成绩声部');
+  await expect(filter).toHaveValue('0');
+  await expect(filter.getByRole('option')).toHaveText(['全部声部', 'Tenor', 'Alto']);
+  await expect(board).toContainText('85.00');
+  await filter.selectOption('');
+  await expect(board.locator('.challenge-score-list li')).toHaveCount(2);
+  await expect(board).not.toContainText('行谱');
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(button('回听')).toBeEnabled();
@@ -161,7 +169,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   assert.equal(published.status(), 200, await published.text());
   const submitted = published.request().postDataJSON();
   assert.equal(submitted.voiceId, '0:0:1');
-  assert.equal(submitted.voiceName, 'Tenor · 第 1 行谱 · 声部 2');
+  assert.equal(submitted.voiceName, 'Tenor');
   assert.equal(submitted.writtenOctave, true);
   const historical = await context.request.get(`${results}?voice=${encodeURIComponent(old.voiceName)}`);
   assert.equal(historical.status(), 200, await historical.text());
