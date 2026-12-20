@@ -69,3 +69,17 @@ GitHub 发布、D1 登记及 Stable 提升审计。 [#609 治理讨论](https://
 隔离回归运行 `npm run test:unit -- scripts/frontend-cleanup.test.js`。
 `npm run test:release-channels` 在 Chromium 和 WebKit 上模拟旧 Beta 源文件与浏览器
 版本缓存都已缺失，验证重新联网打开、切到新 Beta，及业务 IndexedDB 里的离线批注草稿。
+
+## alphaTab 源码快照的只读兼容
+
+当前发布仍逐版本复制，未标记的封存清单只读原版本路径。仅当经核验的清单含
+`"alphaTabSources": "shared-v1"` 时，Worker 与保护审计才按
+`sharedAlphaTabKey` 查找 `third-party/alphatab/` 下的资料。每套必须同时列出
+源码归档、对应 JSON、许可证和归属通知，归档摘要须与文件名一致。按上述顺序将各文件的
+`[相对路径, SHA256, 字节数, MIME]` 组成数组，对紧凑 JSON 的 UTF-8 字节取 SHA256，
+使用 `alphatab/v1/<摘要>/<相对路径>`。共享对象缺失或校验失败时禁止用其他副本代替。
+此目录在版本清理范围外，预览标为 review。
+
+切换写入须另行评审。先核对每个保留的 Worker 回滚目标及审计工具都能读取共享格式，
+或验证能在回退前按原封存清单恢复并逐文件核验全部版本副本。只回滚通道指针无法恢复
+旧 Worker 对新版固定链接的读取能力。未满足条件时保持复制，历史文件和清单保持原样。

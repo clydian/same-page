@@ -1,5 +1,5 @@
 import { connectionOrigins } from "../connection/config";
-import { releasePrefix } from "../../src/shared/release-channels";
+import { releasePrefix, releaseSha256, sharedAlphaTabKey } from "../../src/shared/release-channels";
 import type { Env } from "../env";
 import { appShellPermissions } from "../../src/shared/app-shell-permissions";
 import { manifest, preference, selectChannelRelease } from "./catalog";
@@ -40,8 +40,11 @@ async function releaseAssetResponse(request: Request, env: Env): Promise<Respons
   const entry = release?.files[file];
   if (!release || !entry) return !fixed && file !== "index.html" ? await legacyAsset(request, env) ?? unavailable(404) : unavailable(404);
   const id = release.buildId;
-  const object = await env.FRONTEND_RELEASES!.get(`releases/${id}/${file}`);
+  const shared = await sharedAlphaTabKey(release, file);
+  const object = await env.FRONTEND_RELEASES!.get(shared ?? `releases/${id}/${file}`);
   if (!object || object.size !== entry.bytes || object.customMetadata?.sha256 !== entry.sha256) return unavailable(404);
+  const verified = shared ? await object.arrayBuffer() : null;
+  if (verified && (verified.byteLength !== entry.bytes || await releaseSha256(verified) !== entry.sha256)) return unavailable(404);
   const headers = new Headers({ ...security, "Content-Type": entry.contentType, "Content-Length": String(object.size), ETag: object.httpEtag,
     "Cache-Control": fixed ? "public, max-age=31536000, immutable" : "private, no-store", "X-Same-Page-Frontend": id });
   if (file === "sw.js") { headers.set("Service-Worker-Allowed", "/"); headers.set("Cache-Control", "private, no-store"); }
@@ -50,5 +53,5 @@ async function releaseAssetResponse(request: Request, env: Env): Promise<Respons
     headers.set("Content-Location", releasePrefix(id) + "index.html");
     headers.set("Permissions-Policy", appShellPermissions(url));
   }
-  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+  return new Response(request.method === "HEAD" ? null : verified ?? object.body, { headers });
 }

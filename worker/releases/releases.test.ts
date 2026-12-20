@@ -4,7 +4,7 @@ import { env } from "cloudflare:workers";
 import { beforeEach, expect, it, vi } from "vitest";
 import worker from "../index";
 import type { Env } from "../env";
-import { releaseContract, type ReleaseManifest } from "../../src/shared/release-channels";
+import { releaseContract, releaseSha256, sharedAlphaTabKey, type ReleaseManifest } from "../../src/shared/release-channels";
 import { extendedVerification, readAdminReleaseCatalog } from "./catalog";
 const A = "a".repeat(40), B = "b".repeat(40), C = "c".repeat(40);
 const digest = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))), b => b.toString(16).padStart(2, "0")).join("");
@@ -490,4 +490,62 @@ it("invalidates warm fixed reads on fresh verification failures, digest changes,
   expect((await call(path)).status).toBe(200);
   await bucket.delete(seal);
   expect((await call(path)).status).toBe(404);
+});
+
+it("keeps copied and shared alphaTab downloads isolated across channel rollback", async () => {
+  const digestBytes = async (response: Response) => releaseSha256(await response.arrayBuffer());
+  const archiveHash = await digest("archive");
+  const stem = `third-party/alphatab/${C}-${archiveHash}`;
+  const parts = [
+    [".tgz", "archive", "application/gzip"], [".json", "{}", "application/json"],
+    ["-LICENSE.txt", "license", "text/plain"], ["-LICENSE.header.txt", "notices", "text/plain"],
+  ];
+  const bucket = env.FRONTEND_RELEASES!;
+  for (const id of [A, B]) {
+    const manifest = await (await bucket.get(`releases/${id}/sealed.json`))!.json<ReleaseManifest>();
+    if (id === B) manifest.alphaTabSources = "shared-v1";
+    for (const [suffix, body, contentType] of parts) {
+      manifest.files[stem + suffix] = { bytes: body.length, sha256: await digest(body), contentType };
+    }
+    for (const [suffix, body] of parts) {
+      const file = stem + suffix;
+      const key = await sharedAlphaTabKey(manifest, file) ?? `releases/${id}/${file}`;
+      await bucket.put(key, body, { customMetadata: { sha256: await digest(body) } });
+    }
+    const seal = JSON.stringify(manifest);
+    await bucket.put(`releases/${id}/sealed.json`, seal);
+    await env.DB.prepare("UPDATE frontend_releases SET manifest_digest=? WHERE build_id=?").bind(await digest(seal), id).run();
+  }
+  const beta = { headers: { Cookie: `same-page-channel=beta.${crypto.randomUUID()}` } };
+  for (const [suffix, body, mime] of parts) {
+    const path = "/" + stem + suffix;
+    for (const [url, init, id] of [[path, {}, A], [path, beta, B], [`/_releases/${A}${path}`, {}, A], [`/_releases/${B}${path}`, {}, B]] as const) {
+      const res = await call(url, init);
+      expect(res.headers.get("X-Same-Page-Frontend")).toBe(id);
+      expect(res.headers.get("Content-Type")).toBe(mime);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(new TextEncoder().encode(body));
+    }
+  }
+  const file = stem + ".tgz";
+  const fixed = `/_releases/${B}/${file}`;
+  const context = createExecutionContext();
+  const backup = await worker.fetch(new Request("https://backup.test" + fixed, {
+    headers: { Origin: "https://same-page.test" },
+  }), { ...env, RELEASE_CHANNELS_ENABLED: "true", CONNECTIONS_ENABLED: "true",
+    CONNECTION_PRIMARY_ORIGIN: "https://same-page.test", CONNECTION_BACKUP_ORIGIN: "https://backup.test" }, context);
+  await waitOnExecutionContext(context);
+  expect(backup.headers.get("Access-Control-Allow-Origin")).toBe("https://same-page.test");
+  expect(await digestBytes(backup)).toBe(archiveHash);
+  await env.DB.prepare("UPDATE release_channels SET beta=stable,revision=revision+1").run();
+  expect((await call("/" + file, beta)).headers.get("X-Same-Page-Frontend")).toBe(A);
+  expect((await call(fixed, { method: "HEAD" })).status).toBe(200);
+  const manifest = await (await bucket.get(`releases/${B}/sealed.json`))!.json<ReleaseManifest>();
+  const key = (await sharedAlphaTabKey(manifest, file))!;
+  const metadata = { customMetadata: { sha256: archiveHash } };
+  await bucket.put(`releases/${B}/${file}`, "archive", metadata);
+  await bucket.put(key, "corrupt", metadata);
+  expect((await call(fixed)).status).toBe(404);
+  await bucket.delete(key);
+  expect((await call(fixed)).status).toBe(404);
+  expect(await digestBytes(await call(`/_releases/${A}/${file}`))).toBe(archiveHash);
 });
