@@ -1,0 +1,6 @@
+/assets/sight-singing.wav
+/fonts/
+/output/
+*.mp4
+*.part.mp4
+__pycache__/
