@@ -190,8 +190,8 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByText("暂时无法确认云盘目录，请连接网络后重试。");
-  expect(screen.getByRole("button", { name: "重试" })).toBeEnabled();
+  await screen.findByText("连接后即可查看云盘。离线时也可以使用节拍器等工具。");
+  expect(screen.getByRole("button", { name: "重试连接" })).toBeEnabled();
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
   expect(currentStartup()).toMatchObject({ entry: "app", identity: "unreachable", outcome: "unavailable" });
   expectPath("/app");

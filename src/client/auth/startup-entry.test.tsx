@@ -118,9 +118,23 @@ it("rechecks the session on retry when no local directory can open", async () =>
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   render(<MemoryRouter><StartupEntry identity={disconnected}><p>欢迎</p></StartupEntry></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "重试" }));
+  fireEvent.click(await screen.findByRole("button", { name: "重试连接" }));
   expect(refetch).toHaveBeenCalledTimes(1);
-  await screen.findByText("暂时无法确认云盘目录，请连接网络后重试。");
+  await screen.findByText("连接后即可查看云盘。离线时也可以使用节拍器等工具。");
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.queryByText("欢迎")).not.toBeInTheDocument();
+});
+
+it("retries a failed membership request on reconnect without a second launch", async () => {
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([]);
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ memberships: memberships.slice(0, 1) }));
+  vi.stubGlobal("fetch", fetch);
+  open();
+  await screen.findByRole("heading", { name: "我的云盘" });
+  expect(screen.getByRole("link", { name: "工具" })).toHaveAttribute("href", "/tools");
+  expect(screen.getByRole("link", { name: "我的" })).toHaveAttribute("href", "/mine");
+  fireEvent(window, new Event("online"));
+  await screen.findByText("乐谱库");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

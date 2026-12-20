@@ -2,12 +2,14 @@ import { useMessages } from "../../i18n";
 import { libraryRoute } from "../score-library/library-route";
 import { LoadingStatus } from "../components/loading-status";
 import { DrivePage } from "../score-library/drive-page";
+import { DriveRecovery } from "../drive-entry/drive-recovery";
+import { BottomNavigation } from "../components/bottom-navigation";
 import { AppHeader } from "../components/app-header";
 import { guestSessionResponseSchema } from "../../shared/choirs";
 import { activateGuestLocalOwner } from "../platform/local-workspace";
 import { useInstall } from "../install/install-context";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { choirMembershipsResponseSchema } from "../../shared/choirs";
 import { diagnosticFetch, diagnosticScope, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
@@ -17,7 +19,8 @@ import { rememberStartup, type StartupFacts } from "../diagnostics/startup";
 import type { ApplicationIdentity } from "./application-identity";
 
 type Destination = { path: string; missingLastDrive?: boolean };
-type EntryResult = Destination | "failed" | "timeout";
+type LocalResult = Destination | "storage-error" | null;
+type EntryResult = NonNullable<LocalResult> | "failed" | "timeout";
 
 function destination(userId: string, driveIds: string[]): Destination {
   const lastDrive = readLastDrive(userId);
@@ -38,7 +41,7 @@ export function StartupEntry({ identity, children, entry = "app" }: {
   const online = !!identity.authenticatedUserId;
   const checking = restoring || onlineState === "checking";
   const guest = !userId && !checking && onlineState === "signed-out";
-  const [result, setResult] = useState<{ userId: string | null; value: EntryResult } | null>(null);
+  const [result, setResult] = useState<{ userId: string | null; value: EntryResult; attempt: number } | null>(null);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function StartupEntry({ identity, children, entry = "app" }: {
       if (controller.signal.aborted) return;
       clearTimeout(timer);
       rememberStartup({ entry, mode, identity: onlineState, localOwner: !!ownerId, outcome });
-      setResult({ userId: ownerId, value });
+      setResult({ userId: ownerId, value, attempt: retry });
       // Fence late local reads and cancel an unnecessary cloud request after
       // a saved directory wins. Never cancel or clear business storage.
       controller.abort();
@@ -74,14 +77,14 @@ export function StartupEntry({ identity, children, entry = "app" }: {
       const local = localDestination(ownerId, lastDrive);
       // Code only. The directory still decides whether this drive can open.
       void libraryRoute.preload().catch(() => undefined);
-      const finishLocal = (value: Destination | null) => {
-        if (value) finish(value, value.path === "/drives" ? "local-picker" : "local-drive");
-        else finish("failed", "unavailable");
+      const finishLocal = (value: LocalResult) => {
+        if (value && value !== "storage-error") finish(value, value.path === "/drives" ? "local-picker" : "local-drive");
+        else finish(value ?? "failed", "unavailable");
       };
       void local.then(value => {
         localSettled = true;
         // A local miss while auth is pending is not a failed startup.
-        if (value || (!online && !checking)) finishLocal(value);
+        if ((value && value !== "storage-error") || (!online && !checking)) finishLocal(value);
       });
       if (online) void (async () => {
         try {
@@ -104,6 +107,14 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [userId, online, retry, checking, guest, onlineState, mode, entry]);
 
+  // Session recovery already watches connectivity for unauthenticated users.
+  useEffect(() => {
+    if (!online || !result || result.userId !== userId || typeof result.value === "object") return;
+    const reconnect = () => setRetry(value => value + 1);
+    window.addEventListener("online", reconnect, { once: true });
+    return () => window.removeEventListener("online", reconnect);
+  }, [online, result, userId]);
+
   if (guest) return <GuestStartupEntry entry={entry}>{children}</GuestStartupEntry>;
   if ((!result || result.userId !== userId) && userId) {
     const lastDrive = readLastDrive(userId);
@@ -117,27 +128,20 @@ export function StartupEntry({ identity, children, entry = "app" }: {
       <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />
     </>;
   }
-  const message = result.value === "timeout" || online ? "startup.loadError"
-    : onlineState === "local-unavailable" ? "identity.localUnavailable"
-    : onlineState === "signed-out" ? "identity.signedOut" : "drive.directoryError";
-  return <div className="app-page">
+  return <div className="app-page drive-entry-page">
     <AppHeader />
-    <main className="page-shell">
-      <p role="status">{t(message)}</p>
-      <div className="startup-recovery-actions">
-        {onlineState === "signed-out" ? <Link className="primary-button" to="/login">{t("identity.loginAgain")}</Link>
-          : <button type="button" className="primary-button" disabled={!online && identity.session.isRefetching} onClick={() => {
-            if (!online) void identity.session.refetch().catch(() => undefined);
-            setResult(null);
-            setRetry(value => value + 1);
-          }}>{t("startup.retry")}</button>}
-        <Link className="secondary-link" to="/diagnostics">{t("startup.feedback")}</Link>
-      </div>
+    <main className="drive-entry-main">
+      <DriveRecovery identity={identity} timeout={result.value === "timeout"} localFailure={result.value === "storage-error"}
+        pending={result.attempt !== retry} retry={() => {
+          if (!online) void identity.session.refetch().catch(() => undefined);
+          setRetry(value => value + 1);
+        }} />
     </main>
+    <BottomNavigation active="home" />
   </div>;
 }
 
-async function localDestination(userId: string, lastDrive: string | null): Promise<Destination | null> {
+async function localDestination(userId: string, lastDrive: string | null): Promise<LocalResult> {
   try {
     if (lastDrive) {
       const [entry] = await readLocalDriveDirectories(userId, lastDrive);
@@ -146,7 +150,7 @@ async function localDestination(userId: string, lastDrive: string | null): Promi
     }
     const drives = (await readLocalDriveDirectories(userId)).filter(entry => entry.membership && !entry.accessRevoked && !entry.choir.isPreviewEntry);
     return drives.length ? destination(userId, drives.map(entry => entry.choirId)) : null;
-  } catch { return null; }
+  } catch { return "storage-error"; }
 }
 
 function GuestStartupEntry({ children, entry }: { children: ReactNode; entry: "app" | "legacy-root" }) {

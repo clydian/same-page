@@ -186,18 +186,27 @@ test("installed Chromium keeps preview-only members in the app across offline la
     await app.waitForLoadState();
     assert.equal(await app.evaluate(() => matchMedia("(display-mode: standalone)").matches), true);
     if (offline) {
-      await expect(app.getByText("暂时无法确认云盘目录，请连接网络后重试。")).toBeVisible();
-      await expect(app.getByRole("button", { name: "重试" })).toBeEnabled();
+      await expect(app.getByText("连接后即可查看云盘。离线时也可以使用节拍器等工具。")).toBeVisible();
+      await expect(app.getByRole("button", { name: "重试连接" })).toBeEnabled();
     } else await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
     assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
     return app;
   }
   await (await launch(false)).close();
-  await (await launch(true)).close();
+  const offline = await launch(true);
+  const tabs = offline.getByRole("navigation", { name: "主导航" });
+  await tabs.getByRole("link", { name: "工具" }).click();
+  await offline.getByRole("link", { name: "节拍器", exact: true }).click();
+  await offline.getByRole("button", { name: "开始", exact: true }).click();
+  await offline.getByRole("button", { name: "停止", exact: true }).click();
+  await offline.getByRole("button", { name: "返回" }).click();
+  await tabs.getByRole("link", { name: "首页" }).click();
+  await expect(offline.getByRole("heading", { name: "我的云盘" })).toBeVisible();
+  await expect(offline.getByRole("button", { name: "重试连接" })).toBeEnabled();
+  assert.equal(await offline.evaluate(() => !!window.sawMarketing), false);
+  await offline.close();
   const app = await launch(true);
   await context.setOffline(false);
-  const retry = app.getByRole("button", { name: "重试" });
-  if (await retry.isVisible()) await retry.click();
   await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
   assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
   await app.close();

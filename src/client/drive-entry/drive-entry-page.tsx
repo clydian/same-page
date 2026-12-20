@@ -15,7 +15,7 @@ import { InstallButton } from "../install/install-entry";
 import { MembershipDirectoryList } from "../score-library/membership-list";
 import { readLastDrive } from "../score-library/last-drive";
 import { useMembershipDirectory } from "../score-library/use-membership-directory";
-import "./drive-entry.css";
+import { DriveRecovery } from "./drive-recovery";
 
 export default function DriveEntryPage() {
   const identity = useApplicationIdentity();
@@ -47,22 +47,24 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
   const create = userId
     ? <Button className="text-button" onPress={() => { setManualEntry(true); setCreateOpen(true); }}><Plus size={16} aria-hidden="true" />{t("drive.create")}</Button>
     : <Link className="text-button" to={loginHref(createDriveHref)}>{t("drive.loginToCreate")}</Link>;
+  const disconnected = identity.onlineState === "unreachable";
+  const retrySession = () => void identity.session.refetch().catch(() => undefined);
   const finishJoin = () => { finishInvitation(); setJoinOpen(false); };
   return <div className="app-page drive-entry-page">
-    <AppHeader actions={identity.session.data?.user ? <InstallButton className="header-action" /> : !identity.session.isPending && <Link className="header-action" to="/login">{t("drive.login")}</Link>} />
+    <AppHeader actions={identity.session.data?.user ? <InstallButton className="header-action" /> : !disconnected && !identity.session.isPending && <Link className="header-action" to="/login">{t("drive.login")}</Link>} />
     <main className="drive-entry-main">
       <IdentityNotice identity={identity} showConnectionIssue={false} />
       {identity.localUserId ? <MemberEntry identity={identity} userId={identity.localUserId} create={create} onJoin={() => { setManualEntry(true); setJoinOpen(true); }} admissionOpen={manualEntry || joinOpen || createOpen} />
         : firstDriveShown ? <FirstDrive identity={identity} create={create} />
         : identity.restoring || identity.onlineState === "checking" ? <p role="status">{t("drive.restoreLocal")}</p>
-        : <p role="status">{t("drive.directoryError")}</p>}
+        : disconnected && <DriveRecovery identity={identity} retry={retrySession} />}
     </main>
     <JoinDriveDialog open={joinOpen} onClose={finishJoin} identity={identity} invitation={invitation} />
     {userId && <CreateDriveDialog userId={userId} open={createOpen} onOpenChange={open => {
       setCreateOpen(open);
       if (!open && createRequested) void navigate("/drives", { replace: true });
     }} />}
-    {identity.localUserId && <BottomNavigation active="home" />}
+    {(identity.localUserId || disconnected) && <BottomNavigation active="home" />}
   </div>;
 }
 
@@ -85,6 +87,12 @@ function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {
   const target = missingLastDrive ? null : available.find(row => row.choir.id === lastDrive) ?? (available.length === 1 ? available[0] : null);
   const openHome = location.state?.workspaceHome === true;
   if (target && !admissionOpen) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}`} replace />;
+  const offlineEmpty = identity.onlineState === "unreachable" && (membership.knownEmpty || membership.localFailure);
+  if (!admissionOpen && !membership.rows.length && (offlineEmpty || membership.failed)) {
+    return <DriveRecovery identity={identity} localFailure={membership.localFailure}
+      pending={membership.directory.request === "pending"}
+      retry={() => void (localOnly ? identity.session.refetch() : membership.directory.refresh()).catch(() => undefined)} />;
+  }
   return <section className="drive-entry-chooser" aria-labelledby="drive-entry-title">
     <h1 id="drive-entry-title">{t("drive.choose")}</h1>
     <p className="drive-entry-copy">{t("drive.chooseHint")}</p>
