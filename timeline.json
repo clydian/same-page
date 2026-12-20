@@ -1,5 +1,5 @@
 {
-  "commit": "a8ede7bb02e6e6c4d67eb006c3e9cae312b44386",
+  "commit": "5151e0912dadc62d49df2882dda2ddc9556b988a",
   "environment": "Installed desktop Chromium PWA, synthetic local accounts, production build. Relative milliseconds since navigation, requestAnimationFrame samples on text changes (first 62 characters).",
   "conditions": {
     "baseline": "online",
@@ -13,22 +13,22 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          105,
+          133,
           "/app",
           ""
         ],
         [
-          211,
+          243,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          215,
+          246,
           "session",
           true
         ],
         [
-          362,
+          421,
           "/drives",
           "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
         ]
@@ -52,22 +52,22 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          109,
+          105,
           "/app",
           ""
         ],
         [
-          245,
+          256,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          253,
+          263,
           "session",
           true
         ],
         [
-          2192,
+          2255,
           "/drives",
           "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
         ]
@@ -91,31 +91,31 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          126,
+          96,
           "/app",
           ""
         ],
         [
-          271,
+          181,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          276,
+          184,
           "session",
           false
         ],
         [
-          731,
+          660,
           "online"
         ],
         [
-          736,
+          662,
           "session",
           true
         ],
         [
-          846,
+          741,
           "/drives",
           "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
         ]
@@ -143,27 +143,27 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          112,
+          103,
           "/app",
           ""
         ],
         [
-          257,
+          200,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          262,
+          204,
           "session",
           true
         ],
         [
-          1026,
+          962,
           "session",
           true
         ],
         [
-          1140,
+          1043,
           "/drives",
           "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
         ]
@@ -187,52 +187,52 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          130,
+          122,
           "/app",
           ""
         ],
         [
-          265,
+          242,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          271,
+          246,
           "session",
           true
         ],
         [
-          10332,
+          10297,
           "/app",
           "我的云盘\n\n暂时无法加载已加入的云盘。\n\n正在重试…\n反馈问题"
         ],
         [
-          11484,
+          11580,
           "/app",
           "我的云盘\n\n暂时无法加载已加入的云盘。\n\n重试\n反馈问题"
         ],
         [
-          12229,
+          12333,
           "session",
           true
         ],
         [
-          12233,
+          12339,
           "/app",
           "我的云盘\n\n暂时无法加载已加入的云盘。\n\n正在重试…\n反馈问题"
         ],
         [
-          12270,
+          12390,
           "/app",
           "我的云盘\n\n暂时无法加载已加入的云盘。\n\n重试\n反馈问题"
         ],
         [
-          12304,
+          12422,
           "/drives",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          12337,
+          12447,
           "/drives",
           "先加入你的云盘\n\n使用管理员发来的邀请卡或邀请码加入。\n\n扫一扫\n从相册识别\n邀请码\n进入云盘\n\n想为团队创建云盘？\n\n创建"
         ]
@@ -258,27 +258,27 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          163,
+          94,
           "/app",
           ""
         ],
         [
-          341,
+          199,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          348,
+          202,
           "session",
           true
         ],
         [
-          421,
+          261,
           "/app",
           "正在加载乐谱…"
         ],
         [
-          548,
+          346,
           "/choirs/synthetic-drive",
           "本地链路测试\n19 KB"
         ]
@@ -306,36 +306,36 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          185,
+          88,
           "/app",
           ""
         ],
         [
-          402,
+          180,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          406,
+          183,
           "session",
           false
         ],
         [
-          488,
+          236,
           "/app",
           "正在加载乐谱…"
         ],
         [
-          629,
+          313,
           "/choirs/synthetic-drive",
           "本地链路测试\n19 KB"
         ],
         [
-          844,
+          656,
           "online"
         ],
         [
-          854,
+          663,
           "session",
           true
         ]
@@ -367,32 +367,32 @@
       "standalone": true,
       "frames_and_requests_ms": [
         [
-          137,
+          119,
           "/app",
           ""
         ],
         [
-          431,
+          350,
           "/app",
-          "合谱\nSame Page\n\n正在恢复云盘…\n\n使用手册\n关于与更新\n隐私政策\nzh-Hans"
+          "合谱\nSame Page\n\n正在恢复云盘…"
         ],
         [
-          438,
+          353,
           "session",
           true
         ],
         [
-          523,
+          421,
           "/app",
           "正在加载乐谱…"
         ],
         [
-          1190,
+          492,
           "/choirs/synthetic-drive",
           "本地链路测试\n19 KB"
         ],
         [
-          1208,
+          1114,
           "session",
           true
         ]
