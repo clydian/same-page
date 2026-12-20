@@ -1,40 +1,15 @@
 import type { Context } from "hono";
 
 import type { AppEnvironment } from "../env";
-import { AuthorizationError, requireChoirRead } from "./authorization";
+import { requireChoirReadForCandidates } from "./authorization";
 import { measureServerTiming } from "../performance/server-timing";
-import {
-  resolveContextGuestPrincipal,
-  resolveContextPrincipal,
-} from "./context-principal";
+import { resolveContextPrincipalCandidates } from "./context-principal";
 
 export async function resolveContextChoirReadAccess(
   context: Context<AppEnvironment>,
   choirId: string,
 ) {
-  const { DB: db } = context.env;
-  const userOrGuest = await resolveContextPrincipal(context);
-  if (userOrGuest) {
-    try {
-      return {
-        principal: userOrGuest,
-        access: await measureServerTiming(context, "access", () =>
-          requireChoirRead(db, userOrGuest, choirId)),
-      };
-    } catch (error) {
-      if (userOrGuest.kind === "user" && await db.prepare(
-        "SELECT id FROM memberships WHERE choir_id = ? AND user_id = ? AND status = 'removed'",
-      ).bind(choirId, userOrGuest.userId).first()) throw error;
-      if (!(error instanceof AuthorizationError) || userOrGuest.kind !== "user") {
-        throw error;
-      }
-    }
-  }
-
-  const guest = await resolveContextGuestPrincipal(context);
-  return {
-    principal: guest,
-    access: await measureServerTiming(context, "access", () =>
-      requireChoirRead(db, guest, choirId)),
-  };
+  const candidates = await resolveContextPrincipalCandidates(context);
+  return measureServerTiming(context, "access", () =>
+    requireChoirReadForCandidates(context.env.DB, choirId, candidates));
 }
