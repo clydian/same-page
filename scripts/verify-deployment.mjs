@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import {
+  immutableScriptCache,
   isReleaseScriptPath,
   shellJavaScriptAssets,
 } from "./deployment-identity.mjs";
@@ -14,6 +15,7 @@ export async function verifyDeployment({
   expectedBuildId,
   assetManifest,
   fetchImpl = fetch,
+  beforeAdmission = false,
   attempts = 12,
   retryDelayMs = 3_000,
 }) {
@@ -22,9 +24,14 @@ export async function verifyDeployment({
   assert.ok(typeof expectedBuildId === "string" && expectedBuildId.trim(), "expected buildId is required");
   assert.equal(assetManifest?.buildId, expectedBuildId, "verified asset manifest must match expected buildId");
   const prefix = assetManifest.assetBase?.startsWith("/_releases/") ? assetManifest.assetBase : "/";
+  if (beforeAdmission) {
+    assert.match(expectedBuildId, /^[a-f0-9]{40}$/);
+    assert.equal(prefix, `/_releases/${expectedBuildId}/`, "admission requires a fixed release");
+  }
   const scriptHashes = Object.entries(assetManifest.scripts ?? {});
   assert.ok(scriptHashes.length > 0, "verified script manifest is empty");
   for (const [scriptPath, hash] of scriptHashes) {
+    if (beforeAdmission) assert.ok(scriptPath.startsWith(prefix), "script outside candidate release");
     assert.ok(isReleaseScriptPath(scriptPath), `unrecognized release script path: ${scriptPath}`);
     assert.match(hash, /^[a-f0-9]{64}$/);
   }
@@ -79,10 +86,13 @@ export async function verifyDeployment({
     for (const scriptPath of scriptPaths) {
       assert.ok(Object.hasOwn(assetManifest.scripts, scriptPath), "shell references a script outside the verified release");
     }
+    // Only CI immediately followed by admission can defer these downloads.
+    // The standalone command must still verify every script itself.
+    if (beforeAdmission) return;
     await Promise.all(scriptHashes.map(async ([scriptPath, hash]) => {
       const script = await request(scriptPath);
       assert.equal(script.status, 200, "application script must return 200");
-      assert.match(script.headers.get("cache-control") || "", /max-age=31536000.*immutable/, "hashed application assets must be immutable");
+      assert.match(script.headers.get("cache-control") || "", immutableScriptCache, "hashed application assets must be immutable");
       const actual = createHash("sha256").update(new Uint8Array(await script.arrayBuffer())).digest("hex");
       assert.equal(actual, hash, `application script differs from verified release: ${scriptPath}`);
     }));
@@ -165,8 +175,10 @@ export async function verifyDeployment({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [, , baseUrl, expectedBuildId, manifestPath = "dist/client/build.json"] = process.argv;
+  const [, , baseUrl, expectedBuildId, argument] = process.argv;
+  const beforeAdmission = argument === "--before-admission";
+  const manifestPath = beforeAdmission || !argument ? "dist/client/build.json" : argument;
   const assetManifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  await verifyDeployment({ baseUrl, expectedBuildId, assetManifest });
-  process.stdout.write(`Verified deployment ${expectedBuildId} at ${new URL(baseUrl).origin}\n`);
+  await verifyDeployment({ baseUrl, expectedBuildId, assetManifest, beforeAdmission });
+  process.stdout.write(`Verified ${beforeAdmission ? "deployment preflight" : "deployment"} ${expectedBuildId} at ${new URL(baseUrl).origin}\n`);
 }

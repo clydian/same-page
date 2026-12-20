@@ -496,7 +496,7 @@ jobs:
 
       - name: Verify production deployment
         if: steps.admission.outputs.proceed == 'true'
-        run: npm run verify:deployment -- https://samepage.clyapps.com "$GITHUB_SHA"
+        run: npm run verify:deployment -- https://samepage.clyapps.com "$GITHUB_SHA" --before-admission
 
       - name: Admit verified frontend to beta
         id: admit

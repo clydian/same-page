@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readReleaseObject, releaseOperation, releaseRequest } from './release-request.mjs';
 import { forEachReleaseFile } from './release-files.mjs';
+import { immutableScriptCache, isReleaseScriptPath } from './deployment-identity.mjs';
 import { verifyRelease } from './release-artifact.mjs';
 import { assertStorageCompatibility } from './release-contract.mjs';
 const hash = data => createHash('sha256').update(data instanceof ArrayBuffer ? new Uint8Array(data) : data).digest('hex');
@@ -108,11 +109,17 @@ export async function verifyOnlineFrontend({origin,sha,files,fetchImpl=fetch,sle
     }
   }, { timeoutMs: 60_000 });
   await forEachReleaseFile(Object.entries(files), async ([file,entry]) => {
-    const bytes = await releaseRequest(`Candidate resource ${file}`, new URL(`/_releases/${sha}/${file}`,origin), {
+    const {bytes, cacheControl} = await releaseRequest(`Candidate resource ${file}`, new URL(`/_releases/${sha}/${file}`,origin), {
       init: {redirect:'error'}, retryRead: true, fetchImpl,
-      read: async response => { assert.equal(response.status,200); return response.arrayBuffer(); },
+      read: async response => {
+        assert.equal(response.status,200);
+        return {bytes: await response.arrayBuffer(), cacheControl: response.headers.get('cache-control')};
+      },
     });
     assert.equal(hash(new Uint8Array(bytes)),entry.sha256, `candidate resource hash mismatch: ${file}`);
+    if (isReleaseScriptPath('/' + file)) {
+      assert.match(cacheControl ?? '', immutableScriptCache, `hashed script must be immutable: ${file}`);
+    }
   });
 }
 export async function openFrontendReleaseBucket({ account, token }) {
@@ -213,7 +220,7 @@ async function main() {
   }
   const record=(await query('SELECT manifest_digest FROM frontend_releases WHERE build_id=?',[sha])).results[0];
   assert.equal(record?.manifest_digest,hash(JSON.stringify(manifest)),'candidate catalog mismatch');
-  // This command is only called after online verification; it verifies every fixed byte again.
+  // Verify all sealed files and script caching before advancing the channel.
   const origin=process.env.SAME_PAGE_RELEASE_ORIGIN??'https://samepage.clyapps.com';
   await verifyOnlineFrontend({origin,sha,files:manifest.files});
   const proof=(await query('SELECT * FROM release_compatibility WHERE candidate=? AND stable=?',[sha,pointer.stable])).results[0];assert.ok(proof,'artifact compatibility proof missing for current stable');

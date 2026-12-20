@@ -92,3 +92,52 @@ it("rejects script paths outside the built asset namespaces", async () => {
     await expect(verify(deployment(), { assetManifest })).rejects.toThrow();
   }
 });
+
+it("downloads fixed scripts once across CI preflight and admission, preserving both checks", async () => {
+  const { verifyOnlineFrontend } = await import("./frontend-release.mjs");
+  const sha = "a".repeat(40), prefix = `/_releases/${sha}/`;
+  const files = {
+    "assets/app.js": "entry",
+    "assets/lazy.js": "lazy",
+    "pdfjs/6.3.289/wasm/openjpeg_nowasm_fallback.js": "decoder",
+  };
+  const scripts = Object.fromEntries(Object.entries(files).map(([name, body]) =>
+    [prefix + name, createHash("sha256").update(body).digest("hex")]));
+  const assetManifest = { buildId: sha, assetBase: prefix, scripts };
+  const live = deployment({ worker: sha, build: sha });
+  const calls = [];
+  let broken = "";
+  const fetchImpl = async url => {
+    const path = url.pathname;
+    calls.push(path);
+    if (path === prefix + "index.html") {
+      const response = await live("https://example.invalid/");
+      return new Response((await response.text()).replace("new-sha", sha).replace("/assets/", prefix + "assets/"), response);
+    }
+    if (Object.hasOwn(scripts, path)) {
+      return new Response(broken === "bytes" ? "stale" : files[path.slice(prefix.length)], {
+        status: broken === "missing" ? 404 : 200,
+        headers: { "cache-control": broken === "cache" ? "no-store" : "max-age=31536000,immutable" },
+      });
+    }
+    return live(path.startsWith(prefix) ? new URL("/" + path.slice(prefix.length), url) : url);
+  };
+  const options = { expectedBuildId: sha, beforeAdmission: true, assetManifest };
+  await verify(fetchImpl, options);
+  expect(calls.filter(path => Object.hasOwn(scripts, path))).toEqual([]);
+  const admit = () => verifyOnlineFrontend({
+    origin: "https://example.invalid", sha, fetchImpl,
+    files: Object.fromEntries(Object.keys(files).map(name => [name, { sha256: scripts[prefix + name] }])),
+  });
+  await admit();
+  expect(calls.filter(path => path === "/api/health")).toHaveLength(2);
+  for (const path of Object.keys(scripts)) expect(calls.filter(p => p === path)).toHaveLength(1);
+  broken = "cache";
+  await expect(admit()).rejects.toThrow(/immutable/);
+  broken = "bytes";
+  await expect(admit()).rejects.toThrow(/hash mismatch/);
+  broken = "missing";
+  await expect(admit()).rejects.toThrow(/Candidate resource/);
+  await expect(verify(fetchImpl, { beforeAdmission: true, expectedBuildId: sha,
+    assetManifest: { ...assetManifest, assetBase: "/" } })).rejects.toThrow(/fixed release/);
+});

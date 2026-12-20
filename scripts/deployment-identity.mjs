@@ -1,5 +1,7 @@
 // Release verification also runs before npm ci. Keep this path policy free of
 // package imports while covering Vite chunks and versioned runtime decoders.
+export const immutableScriptCache = /max-age=31536000.*immutable/;
+
 export function isReleaseScriptPath(scriptPath) {
   scriptPath = scriptPath.replace(/^\/_releases\/[a-f0-9]{40}\//, "/");
   return /^\/assets\/[^/]+\.m?js$/.test(scriptPath)

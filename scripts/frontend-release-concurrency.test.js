@@ -91,7 +91,7 @@ it('bounds online verification through full body consumption, after backend iden
   calls.push(url.pathname);
   if (url.pathname === '/api/health') return Response.json({ buildId: sha });
   active++; peak = Math.max(peak, active);
-  return { status: 200, async arrayBuffer() { try { await gate.promise; return Buffer.from(bytes); } finally { active--; } } };
+  return { status: 200, headers: new Headers({'cache-control':'max-age=31536000,immutable'}), async arrayBuffer() { try { await gate.promise; return Buffer.from(bytes); } finally { active--; } } };
  }});
  try {
   await setImmediate();
@@ -109,7 +109,7 @@ it('waits for active HTTP bodies on integrity failure and stops scheduling furth
  const outcome = verifyOnlineFrontend({ origin: 'https://example.test', sha, files, fetchImpl: async url => {
   if (url.pathname === '/api/health') return Response.json({ buildId: sha });
   calls.push(url.pathname);
-  return { status: 200, async arrayBuffer() { if (!url.pathname.endsWith('/0.js')) await gate.promise; return Buffer.from('corrupt'); } };
+  return { status: 200, headers: new Headers({'cache-control':'max-age=31536000,immutable'}), async arrayBuffer() { if (!url.pathname.endsWith('/0.js')) await gate.promise; return Buffer.from('corrupt'); } };
  }}).then(() => ({ ok: true }), error => ({ error })).finally(() => { settled = true; });
  try { await setImmediate(); expect(settled).toBe(false); }
  finally { gate.resolve(); }

@@ -138,7 +138,7 @@ it('rechecks backend identity and every sealed resource after a transient downlo
   calls.push(url.pathname);
   if (url.pathname === '/api/health') return Response.json({buildId:sha});
   if (calls.length === 2) throw new DOMException('private response', 'TimeoutError');
-  return new Response(bytes);
+  return new Response(bytes, {headers:{'cache-control':'max-age=31536000,immutable'}});
  }});
  expect(calls).toEqual(['/api/health',`/_releases/${sha}/assets/example.js`,`/_releases/${sha}/assets/example.js`]);
  let downloads = 0;
@@ -161,7 +161,7 @@ it('waits three seconds for an old backend to become the expected build before d
    sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),fetchImpl:async url => {
    calls.push(url.pathname);
    if (url.pathname === '/api/health') return Response.json({buildId:++healthReads === 1 ? 'b'.repeat(40) : sha});
-   return new Response(bytes);
+   return new Response(bytes, {headers:{'cache-control':'max-age=31536000,immutable'}});
   }});
   await vi.advanceTimersByTimeAsync(2_999);
   expect(calls).toEqual(['/api/health']);
