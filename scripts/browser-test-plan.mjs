@@ -49,7 +49,7 @@ const specialties = [
     smoke: [
       "appearance", "attachment-revision-cors", "attachments-smoke", "reader-practice-exit",
       "musicxml-audio-clock", "musicxml-audio-session", "musicxml-audio-suspension", "musicxml-solfege",
-      "opus-playback", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
+      "opus-playback", "practice-catalog", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
       "sight-singing-audio", "sight-singing-continuity", "sight-singing-layout", "sight-singing-part-lines",
       "sight-singing-question-range", "sight-singing-result-marks", "sight-singing-solfege",
       "sight-singing-upload-validation", "standalone-metronome", "piano", "transcription", "connections",

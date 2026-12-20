@@ -444,6 +444,12 @@
     "onTime": "정확"
   },
   "sight": {
+    "pickScore": "악보",
+    "naming": "곡과 제목",
+    "release": "게시",
+    "nextStep": "다음",
+    "previousStep": "이전",
+    "renamePiece": "곡 이름 변경",
     "piece": "곡",
     "unfiled": "미분류",
     "bySource": "악보별로 묶기",

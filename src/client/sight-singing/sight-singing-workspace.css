@@ -153,10 +153,10 @@
 .challenge-version-filter select { min-height: 44px; padding: .35rem .4rem; border: 1px solid var(--line);
   border-radius: .6rem; background: var(--surface); color: var(--ink); font: inherit; font-size: 1rem; }
 
-.challenge-library[data-singing] .task-header {
+.challenge-library .task-header {
   max-inline-size: 52rem; margin-inline: auto; border: 0; padding-block: 1.25rem .75rem;
 }
-.challenge-library[data-singing] .challenge-page { max-width: 50rem; padding-block-start: .5rem; }
+.challenge-library .challenge-page { max-width: 50rem; padding-block-start: .5rem; }
 .singing-piece {
   --gutter: clamp(.875rem, 3vw, 1.25rem);
   --inset: clamp(.5rem, 1.5vw, .875rem);
@@ -283,7 +283,7 @@
 @media (width < 45rem) {
   .singing-editor .challenge-form-sources { gap: 0; padding-block: .25rem; }
   .singing-editor .challenge-form-field {
-    grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr); align-items: center; padding-block: .25rem;
+    grid-template-columns: minmax(4rem, 34%) minmax(0, 1fr); align-items: center; padding-block: .25rem;
   }
   .singing-editor .challenge-form-field + .challenge-form-field { border-block-start: 1px solid var(--line); }
   .singing-editor .challenge-form-field > :is(input, select) { background: transparent; padding-inline: .1rem; }
@@ -296,3 +296,24 @@
     flex: none; contain: inline-size; min-block-size: 8rem; max-block-size: max(24rem, 48svh);
   }
 }
+
+.singing-editor .challenge-form-sources[hidden] { display: none; }
+.question-steps {
+  list-style: none; display: flex; align-items: stretch; gap: .5rem; padding: 0; margin: 0;
+  color: var(--muted); font-size: .9rem;
+}
+.question-steps li {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: .35rem; overflow-wrap: anywhere;
+  border-block-end: 3px solid var(--line); padding-block: .6rem;
+}
+.question-steps span {
+  display: grid; place-items: center; flex: none; width: 1.4rem; height: 1.4rem;
+  border-radius: 50%; background: var(--line);
+}
+.question-steps [aria-current] { color: var(--brand); font-weight: 650; border-color: currentColor; }
+.question-steps [aria-current] span { background: var(--brand); color: var(--surface); }
+.piece-heading, .piece-rename { display: flex; align-items: center; flex-wrap: wrap; }
+.piece-heading h2 { flex: 1; min-width: 0; }
+.piece-heading > .icon-button { margin-inline-end: var(--gutter); }
+.piece-rename { flex: 1 0 100%; padding: 0 var(--gutter) 1rem; gap: .5rem; }
+.piece-rename input { flex: 1 1 9rem; min-width: 0; border: 1px solid var(--line); border-radius: .75rem; padding: .65rem; font: inherit; }

@@ -51,6 +51,7 @@ test('a first offline local score selection can be retried after reconnecting', 
     'score.musicxml': xml,
   }));
   const file = page.locator('input[name="upload"]');
+  const next = page.getByRole('button', { name: '下一步' });
   const submit = page.getByRole('button', { name: '发布到云盘', exact: true });
   const retry = page.getByRole('button', { name: '重新读取', exact: true });
   const offlineMessage = '当前无法检查乐谱，请联网后重试。';
@@ -77,7 +78,7 @@ test('a first offline local score selection can be retried after reconnecting', 
   await expect(invalid).toHaveCount(0);
   await expect(retry).toBeDisabled();
   await expect(form.getByRole('button', { name: '重试连接', exact: true })).toHaveCount(0);
-  await expect(submit).toBeDisabled();
+  await expect(next).toBeDisabled();
   await expect(notation).toHaveCount(0);
   if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
     path: join(process.env.SIGHT_UPLOAD_EVIDENCE, 'after.png'), animations: 'disabled',
@@ -105,7 +106,7 @@ test('a first offline local score selection can be retried after reconnecting', 
   await retry.click();
   await expect(notation).toBeVisible();
   await expect(file).toHaveValue(/合成练习\.mxl$/);
-  await expect(submit).toBeEnabled();
+  await expect(next).toBeEnabled();
   await expect(offlineToast).toHaveCount(0);
   await expect(invalid).toHaveCount(0);
   if (process.env.SIGHT_UPLOAD_EVIDENCE) await page.screenshot({
@@ -113,11 +114,14 @@ test('a first offline local score selection can be retried after reconnecting', 
   });
 
   await context.setOffline(true);
-  await expect(submit).toBeDisabled();
   await expect(notation).toBeVisible();
+  await next.click();
   await form.getByLabel('题目名称', { exact: true }).press('Enter');
+  await expect(submit).toBeDisabled();
   await context.setOffline(false);
   await expect(submit).toBeEnabled();
+  await form.getByRole('button', { name: '上一步' }).click();
+  await form.getByRole('button', { name: '上一步' }).click();
 
   for (const damaged of [
     { ...xmlFile, name: '损坏.musicxml', buffer: Buffer.from('<score-partwise><part-list>') },
@@ -129,7 +133,7 @@ test('a first offline local score selection can be retried after reconnecting', 
     await expect(file).toHaveAccessibleDescription('请选择有效的 MusicXML 或 MXL 文件。');
     await expect(offlineToast).toHaveCount(0);
     await expect(retry).toHaveCount(0);
-    await expect(submit).toBeDisabled();
+    await expect(next).toBeDisabled();
     await expect(notation).toHaveCount(0);
   }
   assert.equal(await page.evaluate(() => window.validationWorkerErrors), 3);
@@ -137,8 +141,10 @@ test('a first offline local score selection can be retried after reconnecting', 
 
   await file.setInputFiles(xmlFile);
   await expect(notation).toBeVisible();
+  await next.click();
   const title = '本机上传练习';
   await form.getByLabel('题目名称', { exact: true }).fill(title);
+  await next.click();
   const [published] = await Promise.all([
     page.waitForResponse(response => response.request().method() === 'PUT' && response.url().includes('/sight-singing/questions/')),
     submit.click(),
