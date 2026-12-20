@@ -422,13 +422,21 @@ it('publishes voice-neutral challenges only to active drive members and fences s
   expect(await (await call(otherPath, { headers: { cookie: readerCookie } })).json()).toEqual({ questions: [] });
   expect((await call(`${otherPath}/${ownId}/score`, { headers: { cookie: readerCookie } })).status).toBe(404);
   expect((await call(`${otherPath}/${ownId}/results`, { headers: { cookie: readerCookie } })).status).toBe(404);
+  // Even a member of both drives cannot use a published question from the first drive as a destination.
+  const crossDrive = { title: '跨盘', first: 0, last: 0, expectedVersion: null, destination: { questionId: id, editToken: original.question.snapshot.editToken } };
+  const form = new FormData();
+  form.append('fields', JSON.stringify(crossDrive));
+  form.append('file', new File([musicXml], 'local.musicxml'));
+  expect((await call(`${otherPath}/${crypto.randomUUID()}`, { method: 'PUT', body: form,
+    headers: { cookie: readerCookie, 'x-same-page-owner-user-id': reader } })).status).toBe(409);
   expect((await publishOwn(memberFields, reader, readerCookie, `${otherPath}/${crypto.randomUUID()}`)).status).toBe(409);
 
   await env.DB.prepare('UPDATE memberships SET permissions = ? WHERE user_id = ? AND choir_id = ?')
     .bind(JSON.stringify({ operations: ['editDriveInfo'], sharedLayers: [] }), reader, choirId).run();
   expect((await publish({ ...fields, voice: '0:0:0' })).status).toBe(400);
   expect((await publish({ ...fields, ...officialVersion, revision: 2 }, reader, readerCookie)).status).toBe(409);
-  expect(await (await publish({ ...fields, ...officialVersion, title: '更新题' }, reader, readerCookie)).json()).toMatchObject({ question: { title: '更新题', version: 2 } });
+  expect(await (await publish({ ...fields, ...officialVersion, title: '更新题' }, reader, readerCookie)).json()).toMatchObject({ question: { title: '更新题', version: 1 } });
+  expect((await publish({ ...fields, ...officialVersion, title: '旧令牌' })).status).toBe(409);
   expect((await publish({ ...fields, expectedVersion: 1, title: '旧版本' })).status).toBe(409);
 });
 

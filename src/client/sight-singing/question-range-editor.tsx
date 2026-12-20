@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
 import type { QuestionBeats } from '../../shared/sight-singing';
@@ -7,6 +8,7 @@ import { QuestionRangeScore } from './question-range-score';
 import './question-range-editor.css';
 
 type Props = {
+  rhythm: boolean;
   document: MelodyScore | null;
   first: number;
   last: number;
@@ -17,7 +19,7 @@ type Props = {
 };
 type Drag = { pointerId: number; endpoint?: number; draft?: number[]; cancelled?: boolean };
 
-export function QuestionRangeEditor({ document, first, last, beats, disabled, formatMeasure, onRangeChange }: Props) {
+export function QuestionRangeEditor({ rhythm, document, first, last, beats, disabled, formatMeasure, onRangeChange }: Props) {
   const t = useMessages('practice');
   const id = useId();
   const [draft, setDraft] = useState<number[] | null>(null);
@@ -88,9 +90,24 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
       previous: t('sight.previousBeat'), next: t('sight.nextBeat'), step: stepBeat },
   ];
 
+  const tuning = document && <details className="challenge-range-advanced">
+    <summary>{!rhythm && <SlidersHorizontal size={16} aria-hidden="true" />}{t(rhythm ? 'sight.rangeAdvanced' : 'sight.rangeFineTune')}</summary>
+    <div className="challenge-range-tune">
+      <div className="challenge-range-endpoints" role="group" aria-label={t('adjustByMeasure')}>
+        {[t('startA'), t('endB')].map((name, index) => <button key={name} type="button"
+          aria-pressed={endpoint === index} disabled={disabled} onClick={() => setEndpoint(index)}>{name}</button>)}
+      </div>
+      {steps.map(({ value, limits, text, previous, next, step }) => <div key={previous} className="challenge-range-step">
+        <button type="button" aria-label={previous} disabled={disabled || value <= limits[0]} onClick={() => step(-1)}>−</button>
+        <output>{text}</output>
+        <button type="button" aria-label={next} disabled={disabled || value >= limits[1]} onClick={() => step(1)}>+</button>
+      </div>)}
+    </div>
+  </details>;
+  const heading = <h2 id={id}>{t('sight.measureRange')}</h2>;
   return <section className="challenge-range-editor" aria-labelledby={id}>
-    <h2 id={id}>{t('sight.measureRange')}</h2>
-    {document && <p className="challenge-range-summary" role="status">{summary}</p>}
+    {rhythm ? heading : <div className="singing-range-header">{heading}{tuning}</div>}
+    {document && <p className={rhythm ? 'challenge-range-summary' : 'challenge-range-summary visually-hidden'} role="status">{summary}</p>}
     {document && document.visits.length > 1 && <div
       onPointerDownCapture={event => {
         if (disabled || !event.isPrimary || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -122,19 +139,6 @@ export function QuestionRangeEditor({ document, first, last, beats, disabled, fo
         }} />
     </div>}
     <QuestionRangeScore document={document} first={range[0]} last={range[1]} active={range[endpoint]} beats={previewBeats} />
-    {document && <details className="challenge-range-advanced">
-      <summary>{t('sight.rangeAdvanced')}</summary>
-      <div className="challenge-range-tune">
-        <div className="challenge-range-endpoints" role="group" aria-label={t('adjustByMeasure')}>
-          {[t('startA'), t('endB')].map((name, index) => <button key={name} type="button"
-            aria-pressed={endpoint === index} disabled={disabled} onClick={() => setEndpoint(index)}>{name}</button>)}
-        </div>
-        {steps.map(({ value, limits, text, previous, next, step }) => <div key={previous} className="challenge-range-step">
-          <button type="button" aria-label={previous} disabled={disabled || value <= limits[0]} onClick={() => step(-1)}>−</button>
-          <output>{text}</output>
-          <button type="button" aria-label={next} disabled={disabled || value >= limits[1]} onClick={() => step(1)}>+</button>
-        </div>)}
-      </div>
-    </details>}
+    {rhythm && tuning}
   </section>;
 }

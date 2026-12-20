@@ -17,7 +17,21 @@ const attachmentFields = z.object({
 export type PracticeQuestionType = 'sight-singing' | 'rhythm';
 const publicationKind = z.enum(['official', 'member']);
 export type QuestionPublication = z.infer<typeof publicationKind>;
-const publication = rangeFields.extend({ expectedVersion: z.number().int().positive().nullable(),
+export const PART_TAG_MAX_LENGTH = 16;
+const partTag = z.string().trim().min(1).max(PART_TAG_MAX_LENGTH).regex(/^[^\p{Cc}\p{Zl}\p{Zp}\u202a-\u202e\u2066-\u2069]+$/u);
+const manifest = z.object({
+  restricted: z.boolean(),
+  parts: z.array(z.object({ track: z.number(), name: z.string(), tag: partTag.optional(), voices: z.array(z.string()) })),
+});
+export type SingingManifest = z.infer<typeof manifest>;
+const catalogFields = z.object({
+  tags: z.record(z.string().regex(/^(0|[1-9]\d*)$/), partTag).optional(),
+  tracks: z.array(z.number().int().nonnegative()).min(1).refine(ids => new Set(ids).size === ids.length).optional(),
+  destination: z.union([z.object({ name: z.string().trim().min(1).max(80) }).strict(),
+    z.object({ questionId: z.uuid(), editToken: z.uuid() }).strict()]).nullish(),
+});
+export type CatalogFields = z.infer<typeof catalogFields>;
+const publication = rangeFields.extend({ ...catalogFields.shape, expectedVersion: z.number().int().positive().nullable(),
   expectedEditToken: z.uuid().optional(), publication: publicationKind.optional(),
   firstBeat: beatNumber.nullish(), lastBeat: beatNumber.nullish() });
 const validRange = ({ first, last, firstBeat, lastBeat }: { first: number; last: number } & QuestionBeats) =>
@@ -30,7 +44,8 @@ const publisher = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('official') }),
   z.object({ kind: z.literal('member'), name: z.string(), own: z.boolean() }),
 ]);
-const publishedFields = rangeFields.extend({ id: z.uuid(), version: z.number().int().positive(),
+const publishedFields = rangeFields.extend({
+  piece: z.object({ id: z.string(), name: z.string() }).nullable().optional(), singing: manifest.optional(), id: z.uuid(), version: z.number().int().positive(),
   firstBeat: beatNumber.optional(), lastBeat: beatNumber.optional(),
   exerciseType: z.literal('rhythm').optional(), publisher, canEdit: z.boolean() });
 const snapshotFields = z.object({ name: attachmentNameSchema, editToken: z.uuid() });
@@ -41,3 +56,25 @@ export const publishedQuestionSchema = z.union([
 export const publishedQuestionResponseSchema = z.object({ question: publishedQuestionSchema });
 export const publishedQuestionsSchema = z.object({ questions: z.array(publishedQuestionSchema) });
 export type PublishedQuestion = z.infer<typeof publishedQuestionSchema>;
+
+export function questionPiece(question: PublishedQuestion) {
+  if (question.piece !== undefined) return question.piece;
+  return libraryPiece(question.scoreId, question.attachmentId, question.snapshot.name);
+}
+
+export function libraryPiece(scoreId: string | null, attachmentId: string | null, name: string) {
+  return scoreId && attachmentId ? { id: JSON.stringify([scoreId, attachmentId]),
+    name: name.replace(/\.(?:mxl|xml|musicxml)$/i, '').trim() || name } : null;
+}
+
+export function pieceGroups(questions: PublishedQuestion[]) {
+  const groups = new Map<string, { name: string; items: PublishedQuestion[] }>();
+  for (const question of questions) {
+    const piece = questionPiece(question);
+    const key = piece?.id ?? '';
+    const group = groups.get(key) ?? { name: piece?.name ?? '', items: [] };
+    group.items.push(question);
+    groups.set(key, group);
+  }
+  return [...groups].map(([id, group]) => ({ id, ...group }));
+}

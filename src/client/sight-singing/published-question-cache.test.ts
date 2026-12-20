@@ -1,6 +1,6 @@
 import { Blob as NodeBlob } from 'node:buffer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { PublishedQuestion } from '../../shared/sight-singing';
+import { pieceGroups, type PublishedQuestion } from '../../shared/sight-singing';
 import { beginLogout } from '../auth/logout-fence';
 import { storeOfflineSession } from '../auth/offline-session';
 import { clearLocalFiles } from '../offline/local-files';
@@ -166,4 +166,23 @@ it('discards copies on a replacement session and when another user signs in', as
   await activateAuthenticatedLocalOwner('other-user');
   expect(await publishedQuestionFiles('user:singer').count()).toBe(0);
   expect(await readPublishedQuestionCopies({ ...scope, userId: 'other-user', sessionId: 'other-session' })).toBeNull();
+});
+
+it('keeps same-version edits through a late download and a catalog refresh', async () => {
+  const pending = await capturePublishedQuestionCopy(scope, score, signal());
+  const moved = { ...score, title: 'Coda', piece: { id: 'manual', name: 'Song' } };
+  await recordPublishedQuestionChange(scope, 'sight-singing', score.id, moved, signal());
+  await pending.save(bytes, signal());
+  const cached = async () => (await readPublishedQuestionCopies(scope))?.copies[0].question;
+  expect(await cached()).toMatchObject({ title: 'Coda', piece: moved.piece, canEdit: false });
+  await (await capturePublishedCatalog(scope, 'sight-singing', signal()))([{ ...moved, piece: null }]);
+  expect(await cached()).toMatchObject({ piece: null, canEdit: false });
+  expect(await pending.read()).toEqual(bytes);
+});
+
+it('groups only by stable library identity within a drive, never by filename', () => {
+  const linked = { ...score, scoreId: 'score', attachmentId: 'a', revision: 1 };
+  const groups = pieceGroups([linked, { ...linked, id: 'two', revision: 2, first: 4, last: 6 },
+    { ...linked, id: 'three', attachmentId: 'b' }, score, { ...linked, id: 'four', piece: null }]);
+  expect(groups.map(group => group.items.map(item => item.id))).toEqual([[linked.id, 'two'], ['three'], [score.id, 'four']]);
 });
