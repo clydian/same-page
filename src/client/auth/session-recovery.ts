@@ -13,7 +13,7 @@ export function recoverSession(): Promise<void> {
   return recovery;
 }
 
-const delays = [2_000, 5_000, 15_000];
+const delays = [750, 5_000, 15_000];
 export function useSessionRecovery(onlineState: OnlineIdentityState, isRefetching: boolean, status?: number) {
   const attempts = useRef(0);
   // Network errors lack an HTTP status. Do not retry permission/validation or
@@ -36,7 +36,12 @@ export function useSessionRecovery(onlineState: OnlineIdentityState, isRefetchin
       else schedule();
     };
     const reconnect = () => {
-      if (transient) attempts.current = 0;
+      if (transient && navigator.onLine && document.visibilityState === "visible") {
+        clearTimeout(timer);
+        attempts.current = 0;
+        void recoverSession().catch(() => undefined);
+        return;
+      }
       resume();
     };
     schedule();

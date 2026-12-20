@@ -92,7 +92,7 @@ it("shows a retry instead of using cached metadata as membership authorization",
   let fail = true;
   vi.mocked(fetch).mockImplementation((input, init) => input === "/api/choirs" && fail ? Promise.resolve(new Response(null, { status: 503 })) : original(input, init));
   render(tree());
-  await screen.findByText("暂时无法加载已加入的云盘。");
+  await screen.findByText("暂时无法加载已加入的云盘。", {}, { timeout: 3000 });
   expectPath("/app");
   expect(screen.queryByRole("link", { name: /云盘 one/ })).not.toBeInTheDocument();
   fail = false;
@@ -190,7 +190,7 @@ it("does not put a saved public preview into offline drive selection or default 
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
   vi.mocked(fetch).mockRejectedValue(new TypeError("offline"));
   render(tree());
-  await screen.findByText("连接后即可查看云盘。离线时也可以使用节拍器等工具。");
+  await screen.findByText("恢复连接后会自动加载云盘。离线时可以先用这些工具。", {}, { timeout: 4000 });
   expect(screen.getByRole("button", { name: "重试连接" })).toBeEnabled();
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
   expect(currentStartup()).toMatchObject({ entry: "app", identity: "unreachable", outcome: "unavailable" });

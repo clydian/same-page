@@ -10,9 +10,10 @@ import { activateGuestLocalOwner } from "../platform/local-workspace";
 import { useInstall } from "../install/install-context";
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
-import { choirMembershipsResponseSchema } from "../../shared/choirs";
+import { loadMembershipDirectory, membershipDirectoryKey, type MembershipEntry } from "../score-library/membership-directory";
+import { getReadResource } from "../settings/read-resource";
+import { SettingsRequestError } from "../settings/settings-request";
 import { diagnosticFetch, diagnosticScope, parseDiagnosticResponse } from "../diagnostics/diagnostics";
-import { driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
 import { readLastDrive } from "../score-library/last-drive";
 import { readLocalDriveDirectories } from "../score-library/local-drive-directory";
 import { rememberStartup, type StartupFacts } from "../diagnostics/startup";
@@ -20,7 +21,7 @@ import type { ApplicationIdentity } from "./application-identity";
 
 type Destination = { path: string; missingLastDrive?: boolean };
 type LocalResult = Destination | "storage-error" | null;
-type EntryResult = NonNullable<LocalResult> | "failed" | "timeout";
+type EntryResult = NonNullable<LocalResult> | "connection" | "failed" | "timeout";
 
 function destination(userId: string, driveIds: string[]): Destination {
   const lastDrive = readLastDrive(userId);
@@ -55,21 +56,30 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     const report = diagnosticScope();
     let localSettled = false;
     let cloudSettled = !online;
+    let finished = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = (value: EntryResult, outcome: StartupFacts["outcome"]) => {
-      if (controller.signal.aborted) return;
+      if (finished || controller.signal.aborted) return;
+      finished = true;
       clearTimeout(timer);
+      clearTimeout(retryTimer);
       rememberStartup({ entry, mode, identity: onlineState, localOwner: !!ownerId, outcome });
       setResult({ userId: ownerId, value, attempt: retry });
-      // Fence late local reads and cancel an unnecessary cloud request after
-      // a saved directory wins. Never cancel or clear business storage.
-      controller.abort();
+      // Allow a successful directory read to finish saving its snapshot.
+      if (!cloudSettled) controller.abort();
     };
     const timer = setTimeout(() => {
       if (!localSettled) report({ operation: "storage", category: "internal", stage: "prepare", errorType: "TimeoutError" });
       if (!cloudSettled) report({ operation: "drive", category: "network", stage: "request", errorType: "TimeoutError" });
       finish("timeout", "timeout");
     }, 10_000);
-    if (!ownerId && !checking) finish("failed", "unavailable");
+    // Only failures wait. The shared session recovery loop can settle a
+    // transient failure during this window without ever showing an error.
+    const unavailable = () => {
+      if (onlineState !== "unreachable") return finish("failed", "unavailable");
+      retryTimer = setTimeout(() => finish("connection", "unavailable"), 2_000);
+    };
+    if (!ownerId && !checking) unavailable();
     if (ownerId) {
       // Independent reads: a stalled IndexedDB transaction must not prevent an
       // authenticated user from asking the server for their memberships.
@@ -79,32 +89,51 @@ export function StartupEntry({ identity, children, entry = "app" }: {
       void libraryRoute.preload().catch(() => undefined);
       const finishLocal = (value: LocalResult) => {
         if (value && value !== "storage-error") finish(value, value.path === "/drives" ? "local-picker" : "local-drive");
-        else finish(value ?? "failed", "unavailable");
+        else if (value === "storage-error" && !online) finish(value, "unavailable");
+        else unavailable();
       };
       void local.then(value => {
         localSettled = true;
         // A local miss while auth is pending is not a failed startup.
         if ((value && value !== "storage-error") || (!online && !checking)) finishLocal(value);
       });
-      if (online) void (async () => {
-        try {
-          const response = await diagnosticFetch("/api/choirs", { signal: controller.signal });
-          if (!response.ok) throw new Error("memberships_failed");
-          const { memberships } = await parseDiagnosticResponse(response, choirMembershipsResponseSchema);
-          if (controller.signal.aborted) return;
-          const drives = memberships.filter(({ choir }) => !choir.isPreviewEntry);
-          drives.forEach(({ choir }) => rememberDriveSummary(driveCacheOwnerKey(ownerId, choir.id), choir));
-          cloudSettled = true;
-          const target = destination(ownerId, drives.map(({ choir }) => choir.id));
-          finish(target, !drives.length ? "join" : target.path === "/drives" ? "cloud-picker" : "cloud-drive");
-        } catch {
-          if (controller.signal.aborted) return;
-          cloudSettled = true;
-          finishLocal(await local);
-        }
-      })();
+      if (online) {
+        const load = async (secondAttempt: boolean) => {
+          try {
+            const drives = await loadMembershipDirectory(ownerId, controller.signal);
+            if (finished || controller.signal.aborted) return;
+            cloudSettled = true;
+            const target = destination(ownerId, drives.map(({ choir }) => choir.id));
+            if (target.path === "/drives") {
+              // The picker and first-join page share this exact confirmed read.
+              getReadResource<MembershipEntry[]>(membershipDirectoryKey(ownerId)).confirm(drives);
+            }
+            finish(target, !drives.length ? "join" : target.path === "/drives" ? "cloud-picker" : "cloud-drive");
+          } catch (error) {
+            if (finished || controller.signal.aborted) return;
+            const transient = error instanceof TypeError || (error instanceof SettingsRequestError && error.status >= 500);
+            if (transient && !secondAttempt) {
+              const resume = () => {
+                clearTimeout(retryTimer);
+                window.removeEventListener("online", resume);
+                void load(true);
+              };
+              window.addEventListener("online", resume, { signal: controller.signal });
+              retryTimer = setTimeout(resume, navigator.onLine ? 750 : 2_000);
+              return;
+            }
+            cloudSettled = true;
+            finishLocal(await local);
+          }
+        };
+        void load(false);
+      }
     }
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(retryTimer);
+      if (!finished || !cloudSettled) controller.abort();
+    };
   }, [userId, online, retry, checking, guest, onlineState, mode, entry]);
 
   // Session recovery already watches connectivity for unauthenticated users.
@@ -120,18 +149,19 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     const lastDrive = readLastDrive(userId);
     if (lastDrive) return <DrivePage choirId={lastDrive} />;
   }
-  if (!result || result.userId !== userId) return <div className="app-page"><AppHeader /><LoadingStatus className="page-shell">{t("startup.restore")}</LoadingStatus></div>;
+  const loading = <div className="app-page"><AppHeader /><LoadingStatus className="page-shell">{t("startup.restore")}</LoadingStatus></div>;
+  if (!result || result.userId !== userId) return loading;
   if (typeof result.value === "object") {
     const drive = result.value.path.match(/^\/choirs\/([^/]+)$/)?.[1];
     return <>
-      {drive && <DrivePage choirId={drive} />}
+      {drive ? <DrivePage choirId={drive} /> : loading}
       <Navigate to={result.value.path} replace state={{ missingLastDrive: result.value.missingLastDrive }} />
     </>;
   }
   return <div className="app-page drive-entry-page">
     <AppHeader />
     <main className="drive-entry-main">
-      <DriveRecovery identity={identity} timeout={result.value === "timeout"} localFailure={result.value === "storage-error"}
+      <DriveRecovery identity={identity} connectionIssue={result.value === "connection"} timeout={result.value === "timeout"} localFailure={result.value === "storage-error"}
         pending={result.attempt !== retry} retry={() => {
           if (!online) void identity.session.refetch().catch(() => undefined);
           setRetry(value => value + 1);

@@ -4,7 +4,7 @@
     "loginToCreate": "登录后创建云盘",
     "login": "登录",
     "restoreLocal": "正在恢复本机内容…",
-    "directoryError": "连接后即可查看云盘。离线时也可以使用节拍器等工具。",
+    "directoryError": "恢复连接后会自动加载云盘。离线时可以先用这些工具。",
     "choose": "选择云盘",
     "chooseHint": "选择要打开的云盘。",
     "lastUnavailable": "上次使用的云盘已不在可访问列表中，请选择其他云盘。",

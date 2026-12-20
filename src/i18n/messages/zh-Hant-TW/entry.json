@@ -4,7 +4,7 @@
     "loginToCreate": "登入後建立雲端硬碟",
     "login": "登入",
     "restoreLocal": "正在恢復本機內容…",
-    "directoryError": "連線後即可查看雲端硬碟。離線時也可以使用節拍器等工具。",
+    "directoryError": "恢復連線後會自動載入雲端硬碟。離線時可以先使用這些工具。",
     "choose": "選擇雲端硬碟",
     "chooseHint": "選擇要開啟的雲端硬碟。",
     "lastUnavailable": "上次使用的雲端硬碟已不在可存取清單中，請選擇其他雲端硬碟。",

@@ -2,7 +2,7 @@ import { useApplicationIdentity } from "./auth/application-identity";
 import { FeedbackToastProvider } from "./components/feedback-toast";
 import { DriveVisitReporter } from "./drives/drive-visit-reporter";
 import { AppearanceProvider } from "./appearance/appearance";
-import { usePianoDisplay } from "./piano/use-piano-display";
+import { PianoLinkContext, usePianoDisplay } from "./piano/use-piano-display";
 import { PlaybackGate } from "./playback/playback-gate";
 import { ConnectionControl, ConnectionHelpProvider } from "./connection/connection-control";
 import { reloadAfterJoin } from "./connection/connection";
@@ -77,6 +77,7 @@ export function AppRoutes() {
       <RouteScrollReset />
       <DriveVisitReporter />
 
+        <PianoLinkContext.Provider value={pianoLink}>
         <Routes>
           <Route element={<OrdinaryPageLayout />}>
             <Route path="/admin" element={<RouteContent><AdminPage /></RouteContent>} />
@@ -97,7 +98,7 @@ export function AppRoutes() {
               </Route>
               {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route
                 key={`${scope}/${page}`} path={`${scope}/${page}`}
-                element={<RouteContent><WorkspacePage page={page} pianoLink={pianoLink} /></RouteContent>} />))}
+                element={<RouteContent><WorkspacePage page={page} /></RouteContent>} />))}
             </Route>
             {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
               <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />
@@ -150,6 +151,7 @@ export function AppRoutes() {
             element={<PreloadedRoute key={location.pathname} route={readerRoute} />}
           />
         </Routes>
+        </PianoLinkContext.Provider>
       <PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
 
     </>

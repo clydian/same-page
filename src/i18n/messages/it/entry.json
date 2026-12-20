@@ -4,7 +4,7 @@
     "loginToCreate": "Accedi per creare un drive",
     "login": "Accedi",
     "restoreLocal": "Ripristino del contenuto locale…",
-    "directoryError": "Riconnettiti per vedere le tue unità. Puoi usare strumenti come il metronomo anche offline.",
+    "directoryError": "Le tue unità verranno caricate automaticamente al ripristino della connessione. Puoi usare questi strumenti offline.",
     "choose": "Scegli un drive",
     "chooseHint": "Scegli il drive da aprire.",
     "lastUnavailable": "L'ultimo drive utilizzato non è più nell'elenco accessibile, seleziona un altro drive.",

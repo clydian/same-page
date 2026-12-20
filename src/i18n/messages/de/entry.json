@@ -4,7 +4,7 @@
     "loginToCreate": "Zum Erstellen einer Ablage anmelden",
     "login": "Anmelden",
     "restoreLocal": "Lokale Inhalte werden wiederhergestellt…",
-    "directoryError": "Sobald du wieder verbunden bist, siehst du deine Laufwerke. Werkzeuge wie das Metronom kannst du auch offline nutzen.",
+    "directoryError": "Deine Laufwerke werden automatisch geladen, sobald du wieder verbunden bist. Diese Werkzeuge kannst du offline nutzen.",
     "choose": "Ablage auswählen",
     "chooseHint": "Wähle die Ablage aus, die du öffnen möchtest.",
     "lastUnavailable": "Die zuletzt verwendete Ablage befindet sich nicht mehr in der Liste der verfügbaren Geräte. Bitte wählen Sie eine andere Ablage aus.",
