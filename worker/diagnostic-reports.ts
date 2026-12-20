@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
-import { diagnosticReportMaxBytes, diagnosticReportRetentionMs, diagnosticReportSchema } from "../src/shared/diagnostic-report";
+import { diagnosticReportRetentionMs, diagnosticReportSchema } from "../src/shared/diagnostic-report";
+import { readDiagnosticBody } from "./diagnostic-body";
 import type { AppEnvironment } from "./env";
 import { consumeRateLimit, hashRateLimitIdentity } from "./security/rate-limit";
 
@@ -19,34 +20,9 @@ diagnosticReportRoutes.post("/diagnostic-reports", async (context) => {
     context.header("Retry-After", String(limit.retryAfterSeconds));
     return context.json({ error: "rate_limited" }, 429);
   }
-  // Count actual streamed bytes, even with no or misleading Content-Length.
-  const reader = context.req.raw.body?.getReader();
-  if (!reader) return context.json({ error: "invalid_report" }, 400);
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      length += chunk.value.byteLength;
-      if (length > diagnosticReportMaxBytes) {
-        await reader.cancel();
-        return context.json({ error: "report_too_large" }, 413);
-      }
-      chunks.push(chunk.value);
-    }
-  } catch {
-    return context.json({ error: "invalid_report" }, 400);
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  let input: unknown;
-  try { input = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes)); }
-  catch { return context.json({ error: "invalid_report" }, 400); }
-  const parsed = diagnosticReportSchema.safeParse(input);
+  const body = await readDiagnosticBody(context.req.raw, "report");
+  if ("error" in body) return context.json({ error: body.error === 413 ? "report_too_large" : "invalid_report" }, body.error);
+  const parsed = diagnosticReportSchema.safeParse(body.value);
   if (!parsed.success) return context.json({ error: "invalid_report" }, 400);
   const report = parsed.data;
   const payload = JSON.stringify(report);

@@ -101,6 +101,27 @@ it("checks origin, media type and actual UTF-8 streamed byte limit", async () =>
   expect(response.status).toBe(413);
 });
 
+it("accepts a full-size report split inside a UTF-8 character and rejects malformed UTF-8", async () => {
+  const value = report();
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const split = bytes.findIndex(byte => byte >= 0x80) + 1;
+  const send = (body: Uint8Array) => worker.fetch(new Request("https://same-page.test/api/diagnostic-reports", {
+    method: "POST", headers: { Origin: "https://same-page.test", "Content-Type": "application/json" },
+    body: new ReadableStream<Uint8Array>({ start(controller) {
+      controller.enqueue(body.slice(0, split));
+      controller.enqueue(body.slice(split));
+      controller.close();
+    } }),
+  }), env, createExecutionContext());
+  const padded = new Uint8Array(diagnosticReportMaxBytes).fill(32);
+  padded.set(bytes);
+  expect((await send(padded)).status).toBe(201);
+  const row = await env.DB.prepare("SELECT payload FROM diagnostic_reports WHERE id=?").bind(value.id).first<string>("payload");
+  expect(JSON.parse(row!).description).toBe(value.description);
+  bytes[split] = 0xff;
+  expect((await send(bytes)).status).toBe(400);
+});
+
 it("rate limits submissions and offers Retry-After without storing raw IP", async () => {
   for (let index = 0; index < 20; index++) expect((await submit(report())).ok).toBe(true);
   const response = await submit(report());
