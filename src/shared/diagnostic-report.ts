@@ -59,6 +59,13 @@ export const diagnosticReportSchema = z.object({
     serviceWorkerControlled: z.boolean(),
     onlineHint: z.boolean(),
   }).strict(),
+  startup: z.object({
+    entry: z.enum(["app", "legacy-root", "public-root"]),
+    mode: z.enum(["browser", "standalone", "minimal-ui", "window-controls-overlay", "fullscreen", "android-referrer"]),
+    identity: z.enum(["checking", "authenticated", "signed-out", "unreachable", "local-unavailable"]),
+    localOwner: z.boolean(),
+    outcome: z.enum(["public", "restoring", "welcome", "guest-drive", "local-drive", "local-picker", "cloud-drive", "cloud-picker", "join", "unavailable", "timeout"]),
+  }).strict().optional(),
   reader: diagnosticReaderSchema.nullable(),
   update: updateDiagnosticsSchema.optional(),
   records: z.array(z.object({

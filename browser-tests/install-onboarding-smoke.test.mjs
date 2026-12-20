@@ -153,3 +153,90 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   assert.equal(revokedReads, 1);
   for (const context of [wechat, safari, installed, fresh, revoked]) await context.close();
 });
+
+test("installed Chromium keeps preview-only members in the app across offline launches", { timeout: 120_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: true });
+  t.after(() => fixture.stop());
+  // Full Chromium supports the PWA domain. An emulated viewport overrides the
+  // window display mode, so verify the installed window without emulation.
+  const context = await chromium.launchPersistentContext("", { channel: "chromium", viewport: null, locale: "zh-CN" });
+  t.after(() => context.close());
+  const cdp = await context.browser().newBrowserCDPSession();
+  const manifestId = fixture.origin + "/";
+  const { email, password } = fixture.accounts[0];
+  const login = await context.request.post(manifestId + "api/auth/sign-in/email", {
+    headers: { origin: fixture.origin }, data: { email, password },
+  });
+  assert.equal(login.status(), 200);
+  const page = context.pages()[0];
+  await page.goto(manifestId + "choirs/" + fixture.choirId);
+  await expect(page.getByRole("link", { name: "本地链路测试" })).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app" });
+  await cdp.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
+  await page.goto("about:blank");
+  await context.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector(".marketing-hero")) window.sawMarketing = true;
+      if (document.querySelector(".app-footer")) window.sawFooter = true;
+      const heading = document.querySelector("main h1")?.textContent;
+      if (heading === "我的云盘" || heading === "选择云盘") window.sawIntermediate = true;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  async function launch(offline, brief = false) {
+    await context.setOffline(offline);
+    const [app] = await Promise.all([context.waitForEvent("page"), cdp.send("PWA.launch", { manifestId })]);
+    await app.waitForLoadState();
+    assert.equal(await app.evaluate(() => matchMedia("(display-mode: standalone)").matches), true);
+    if (brief) {
+      await app.waitForTimeout(500);
+      await context.setOffline(false);
+    }
+    if (offline && !brief) {
+      await expect(app.getByText("暂时无法连接。恢复连接后会自动加载云盘。")).toBeVisible();
+      await expect(app.getByRole("button", { name: "重试连接" })).toHaveCount(0);
+      await expect(app.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
+      await expect(app.getByRole("contentinfo")).toHaveCount(0);
+      assert.equal(await app.evaluate(() => !!window.sawFooter), false);
+    } else {
+      await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
+      assert.equal(await app.evaluate(() => !!window.sawIntermediate), false);
+    }
+    assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
+    return app;
+  }
+  await (await launch(false)).close();
+  await (await launch(true, true)).close();
+  const offline = await launch(true);
+  const tabs = offline.getByRole("navigation", { name: "主导航" });
+  await tabs.getByRole("link", { name: "工具" }).click();
+  await offline.getByRole("link", { name: "节拍器", exact: true }).click();
+  await offline.getByRole("button", { name: "开始", exact: true }).click();
+  await offline.getByRole("button", { name: "停止", exact: true }).click();
+  await offline.getByRole("button", { name: "返回" }).click();
+  await tabs.getByRole("link", { name: "首页" }).click();
+  await expect(offline.getByRole("heading", { name: "我的云盘" })).toBeVisible();
+  await expect(offline.getByRole("contentinfo")).toHaveCount(0);
+  await expect(offline.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
+  await tabs.getByRole("link", { name: "我的", exact: true }).click();
+  for (const href of ["/help", "/about", "/privacy"]) {
+    await expect(offline.locator(`a[href="${href}"]`)).toBeVisible();
+  }
+  await tabs.getByRole("link", { name: "工具" }).click();
+  await offline.getByRole("link", { name: "钢琴", exact: true }).click();
+  const keyboard = offline.getByRole("button", { name: "C4", exact: true }).first();
+  await expect(keyboard).toBeVisible();
+  await keyboard.click();
+  const recovered = offline.waitForResponse(r => r.url().includes("/api/auth/get-session") && r.ok());
+  await context.setOffline(false);
+  await recovered;
+  await expect(keyboard).toBeVisible();
+  assert.equal(await offline.evaluate(() => !!window.sawMarketing), false);
+  await offline.close();
+  const app = await launch(true);
+  await context.setOffline(false);
+  await expect(app.getByRole("heading", { name: "先加入你的云盘" })).toBeVisible();
+  assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
+  await app.close();
+  await (await launch(false)).close();
+});

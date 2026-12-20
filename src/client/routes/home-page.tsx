@@ -6,6 +6,7 @@ import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useInstall } from "../install/install-context";
 import { createDriveHref, loginHref } from "../auth/login-return";
 import { useApplicationIdentity } from "../auth/application-identity";
+import { rememberStartup } from "../diagnostics/startup";
 import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
@@ -31,6 +32,7 @@ import "./marketing-home.css";
 import {
   clearPreviewGuestSession,
 } from "../auth/preview-guest-session";
+import { AppFooter } from "../components/app-footer";
 import { AppHeader } from "../components/app-header";
 import { startLoadingJourney } from "../performance/loading-performance";
 import "../drive-entry/drive-entry.css";
@@ -45,20 +47,32 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
   const location = useLocation();
   const { invitation, finishInvitation } = useDriveInvitation();
   const t = useMessages("entry");
-  const legacyAppLaunch = useInstall()?.legacyAppLaunch === true;
-  const startupIntent = (startup || (legacyLaunch && legacyAppLaunch)) && !location.search && !location.hash;
-  const inviteEntry = new URLSearchParams(location.search).get("join") === "1" || Boolean(invitation.link && location.hash);
+  const install = useInstall();
+  const mode = install?.launchMode ?? "browser";
+  const params = new URLSearchParams(location.search);
+  const inviteEntry = params.get("join") === "1" || Boolean(invitation.link && location.hash);
+  // /app always belongs to the app. Only a fresh installed root can be an old
+  // icon. Desktop browser fullscreen, explicit home visits and logout stay public.
+  const startupIntent = startup || (legacyLaunch && install?.legacyAppLaunch === true && params.get("signedOut") !== "1");
   const session = identity.session;
   const userId = session.data?.user.id;
   useEffect(() => {
     if (!inviteEntry && !session.isPending && userId) void clearPreviewGuestSession();
   }, [inviteEntry, session.isPending, userId]);
+  useEffect(() => {
+    if (legacyLaunch && !startupIntent && !inviteEntry) rememberStartup({
+      entry: "public-root", mode, identity: identity.onlineState, localOwner: !!identity.localUserId, outcome: "public",
+    });
+  }, [legacyLaunch, startupIntent, inviteEntry, mode, identity.onlineState, identity.localUserId]);
   if (!inviteEntry && invitation.link) finishInvitation();
   // Explicit admission owns its lifetime even when it replaces the local owner.
   const owner = startupIntent && !invitation.link
     ? identity.localUserId : identity.session.data?.user.id;
+  // Keep the website footer with the public and admission screens. A launch
+  // URL can also render a workspace, including while recovery is pending.
+  const footer = <AppFooter showPolicies={location.pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId} />;
   if (inviteEntry) {
-    return <div className="app-page drive-entry-page startup-entry">
+    return <><div className="app-page drive-entry-page startup-entry">
       <AppHeader />
       <main className="drive-entry-main">
         <section className="drive-entry-welcome" aria-labelledby="invite-entry-title">
@@ -67,14 +81,15 @@ export function HomePage({ startup = false, legacyLaunch = false }: { startup?: 
           <JoinDrivePanel key={`${owner ?? "guest"}:${invitation.version}`} identity={identity} invitation={invitation.link} onClose={finishInvitation} focused />
         </section>
       </main>
-    </div>;
+    </div>{footer}</>;
   }
-  const home = <HomeContent key={owner ?? "guest"} identity={identity} startup={startupIntent} />;
-  // Restoring a drive never needs the public preview catalog.
-  return startupIntent ? <StartupEntry key={owner ?? "guest"} identity={identity}>{home}</StartupEntry> : home;
+  if (!startupIntent) return <><HomeContent key={owner ?? "guest"} identity={identity} appEntry={false} />{footer}</>;
+  return <StartupEntry key={owner ?? "guest"} identity={identity} entry={startup ? "app" : "legacy-root"}>
+    <HomeContent identity={identity} appEntry />{footer}
+  </StartupEntry>;
 }
 
-function HomeContent({ identity, startup }: { identity: ApplicationIdentity; startup: boolean }) {
+function HomeContent({ identity, appEntry }: { identity: ApplicationIdentity; appEntry: boolean }) {
   const { session } = identity;
   const t = useMessages("entry");
   const navigate = useNavigate();
@@ -84,7 +99,6 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   const { setMessage: setPreviewMessage, dismiss: dismissPreviewMessage } = previewFeedback;
   const openPreviewOnLoad = useRef(false);
   const hasDriveIdentity = Boolean(identity.authenticatedUserId || identity.localUserId);
-  const appEntry = startup && !hasDriveIdentity;
   const showsPreview = appEntry || hasDriveIdentity;
   const userId = session.data?.user.id;
   useEffect(() => {
@@ -153,7 +167,7 @@ function HomeContent({ identity, startup }: { identity: ApplicationIdentity; sta
   </>;
 }
 
-// This child only mounts once StartupEntry has chosen the homepage.
+// Only an explicit public visit renders the marketing site.
 function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   session: ApplicationIdentity["session"];
   hasDriveIdentity: boolean;

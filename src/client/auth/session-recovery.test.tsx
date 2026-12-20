@@ -42,9 +42,11 @@ it("suspends retries offline or hidden and cancels the timer when identity settl
   expect(session.refetch).not.toHaveBeenCalled();
   online.mockReturnValue(true);
   act(() => window.dispatchEvent(new Event("online")));
+  expect(session.refetch).toHaveBeenCalledTimes(1);
   rerender({ state: "signed-out" });
   await act(() => vi.advanceTimersByTimeAsync(30_000));
-  expect(session.refetch).not.toHaveBeenCalled();
+  expect(session.refetch).toHaveBeenCalledTimes(1);
+  session.refetch.mockClear();
   rerender({ state: "unreachable" }); unmount();
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(session.refetch).not.toHaveBeenCalled();

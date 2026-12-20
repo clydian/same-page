@@ -206,3 +206,14 @@ it('stores optional bounded render facts while rejecting private or invalid nest
     expect((await submit({ ...value, id: crypto.randomUUID(), records: [{ ...value.records[0], render: invalid }] })).status).toBe(400);
   }
 });
+
+it("stores bounded launch facts without accepting a launch URL or drive identifier", async () => {
+  const startup = { entry: "app", mode: "standalone", identity: "unreachable", localOwner: true, outcome: "unavailable" };
+  const value = { ...report(), startup };
+  expect((await submit(value)).status).toBe(201);
+  const payload = await env.DB.prepare("SELECT payload FROM diagnostic_reports WHERE id = ?").bind(value.id).first<string>("payload");
+  expect(JSON.parse(payload!).startup).toEqual(startup);
+  for (const extra of [{ url: "/#invite=secret" }, { driveId: "private" }, { mode: "arbitrary" }]) {
+    expect((await submit({ ...report(), startup: { ...startup, ...extra } })).status).toBe(400);
+  }
+});

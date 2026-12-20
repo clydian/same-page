@@ -4,6 +4,7 @@ export const InstallContext = createContext<{
   hidden: boolean;
   runningInApp: boolean;
   legacyAppLaunch: boolean;
+  launchMode: import("../diagnostics/startup").StartupFacts["mode"];
   requested: boolean;
   nativeAvailable: boolean;
   suggest: boolean;

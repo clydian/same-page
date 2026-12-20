@@ -1,4 +1,3 @@
-import { useApplicationIdentity } from "./auth/application-identity";
 import { FeedbackToastProvider } from "./components/feedback-toast";
 import { DriveVisitReporter } from "./drives/drive-visit-reporter";
 import { AppearanceProvider } from "./appearance/appearance";
@@ -18,7 +17,6 @@ import { useMessages } from "../i18n";
 import { appLaunchPath } from "./pwa-navigation";
 import { isPublicJoinPage } from "../shared/app-shell-permissions";
 
-import { AppFooter } from "./components/app-footer";
 import { ReloadPrompt } from "./components/reload-prompt";
 import { markRouteTransitionMilestones } from "./performance/loading-performance";
 import { LocalIdentityObserver } from "./platform/local-identity-observer";
@@ -81,7 +79,7 @@ export function AppRoutes() {
       <DriveVisitReporter />
 
         <Routes>
-          <Route element={<OrdinaryPageLayout />}>
+          <Route element={<OrdinaryPage><Outlet /></OrdinaryPage>}>
             <Route path="/admin" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/releases" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/reports" element={<RouteContent><AdminPage /></RouteContent>} />
@@ -169,16 +167,6 @@ function WorkspaceConnectionLayout() {
 function DriveFilesRoute() {
   const { choirId } = useParams();
   return <PreloadedRoute key={choirId} route={libraryRoute} resetKey={choirId} />;
-}
-
-function OrdinaryPageLayout() {
-  const { pathname } = useLocation();
-  const identity = useApplicationIdentity();
-  const showPolicies = pathname === "/" && identity.onlineState === "signed-out" && !identity.localUserId;
-  const showsFooter = ["/", appLaunchPath, "/drives"].includes(pathname);
-  return <OrdinaryPage><Outlet />
-    {showsFooter && <AppFooter showPolicies={showPolicies} />}
-  </OrdinaryPage>;
 }
 
 function RouteScrollReset() {

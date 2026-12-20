@@ -4,7 +4,7 @@
     "loginToCreate": "Se connecter pour créer un espace",
     "login": "Se connecter",
     "restoreLocal": "Restaurer le contenu local…",
-    "directoryError": "Le répertoire du espace ne peut pas être confirmé temporairement. Veuillez vous connecter à Internet et réessayer.",
+    "directoryError": "Connexion impossible pour le moment. Vos espaces de stockage se chargeront automatiquement dès le retour de la connexion.",
     "choose": "Choisir un espace",
     "chooseHint": "Choisissez l’espace à ouvrir.",
     "lastUnavailable": "Le dernier espace utilisé n'est plus dans la liste accessible, veuillez sélectionner un autre espace.",

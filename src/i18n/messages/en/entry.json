@@ -4,7 +4,7 @@
     "loginToCreate": "Log in to create a Drive",
     "login": "Log in",
     "restoreLocal": "Restoring local content…",
-    "directoryError": "Could not check your Drives. Connect to the internet and try again.",
+    "directoryError": "Unable to connect. Your drives will load automatically when the connection returns.",
     "choose": "Choose a Drive",
     "chooseHint": "Choose the Drive you want to open.",
     "lastUnavailable": "You can no longer access the last Drive you used. Choose another one.",

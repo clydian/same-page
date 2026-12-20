@@ -10,7 +10,10 @@ import { readLocalDriveDirectories } from "../score-library/local-drive-director
 vi.mock("../score-library/local-drive-directory", () => ({ readLocalDriveDirectories: vi.fn() }));
 vi.mock("../score-library/drive-page", () => ({ DrivePage: () => <p>正在加载乐谱…</p> }));
 
-const identity = { authenticatedUserId: "user-a", localUserId: "user-a", onlineState: "authenticated", restoring: false } as ApplicationIdentity;
+const identity: ApplicationIdentity = {
+  authenticatedUserId: "user-a", authenticatedSessionId: "session-a", localUserId: "user-a", onlineState: "authenticated", restoring: false,
+  session: { data: null, error: null, isPending: false, isRefetching: false, refetch: async () => {} },
+};
 const memberships = ["one", "two"].map(id => ({ id: `membership-${id}`, isOwner: false, displayName: "歌者", choir: { id, name: id, guestAdmissionMode: "invite" } }));
 function open() {
   return render(<MemoryRouter><Routes>
@@ -106,4 +109,60 @@ it("never restores a revoked remembered drive even with a stale membership flag"
   open();
   expect(await screen.findByText("云盘列表")).toBeInTheDocument();
   expect(screen.queryByText("乐谱库")).not.toBeInTheDocument();
+});
+
+it("rechecks the session on retry when no local directory can open", async () => {
+  const refetch = vi.fn(async () => {});
+  const disconnected: ApplicationIdentity = { ...identity, session: { ...identity.session, refetch }, authenticatedUserId: null, authenticatedSessionId: null, onlineState: "unreachable" };
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([]);
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  render(<MemoryRouter><StartupEntry identity={disconnected}><p>欢迎</p></StartupEntry></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "重试连接" }, { timeout: 4000 }));
+  expect(refetch).toHaveBeenCalledTimes(1);
+  await screen.findByText("暂时无法连接。恢复连接后会自动加载云盘。");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByText("欢迎")).not.toBeInTheDocument();
+});
+
+it("retries a failed membership request on reconnect without a second launch", async () => {
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([]);
+  const fetch = vi.fn().mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ memberships: memberships.slice(0, 1) }));
+  vi.stubGlobal("fetch", fetch);
+  open();
+  await screen.findByRole("heading", { name: "我的云盘" }, { timeout: 3000 });
+  expect(screen.getByRole("link", { name: "工具" })).toHaveAttribute("href", "/tools");
+  expect(screen.getByRole("link", { name: "我的" })).toHaveAttribute("href", "/mine");
+  fireEvent(window, new Event("online"));
+  await screen.findByText("乐谱库");
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it("silently retries a transient directory failure without showing the recovery page", async () => {
+  vi.useFakeTimers();
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([]);
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ memberships: [] }));
+  vi.stubGlobal("fetch", fetch);
+  open();
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(screen.getByText("正在恢复云盘…")).toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(500));
+  expect(screen.getByText("云盘列表")).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("cancels pending directory recovery when the user leaves startup", async () => {
+  vi.useFakeTimers();
+  vi.mocked(readLocalDriveDirectories).mockResolvedValue([]);
+  const fetch = vi.fn().mockRejectedValue(new TypeError("offline"));
+  vi.stubGlobal("fetch", fetch);
+  const view = open();
+  await act(() => vi.advanceTimersByTimeAsync(100));
+  view.unmount();
+  fireEvent(window, new Event("online"));
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
