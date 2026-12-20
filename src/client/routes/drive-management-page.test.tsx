@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { noCapabilities, emptyPermissions } from "../../shared/drive-permissions";
-import DriveManagementPage from "./drive-management-page";
+import DriveManagementPage from "./drive-management-route";
 vi.mock("../auth/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "member" } } }) } }));
 afterEach(() => vi.unstubAllGlobals());
 const page = () => <MemoryRouter initialEntries={["/choirs/drive/settings/admission"]}><Routes><Route path="/choirs/:choirId/settings/:section" element={<DriveManagementPage section="admission" />} /></Routes></MemoryRouter>;

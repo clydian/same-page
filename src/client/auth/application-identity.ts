@@ -44,6 +44,8 @@ export type ApplicationIdentity = ReturnType<typeof useApplicationIdentity>;
 export function useSettingsIdentity() {
   const identity = useApplicationIdentity();
   return { userId: identity.localUserId,
+    previewUserId: identity.onlineState === "checking" || identity.onlineState === "unreachable"
+      ? identity.localUserId : identity.authenticatedUserId,
     ready: !identity.restoring && (identity.onlineState === "authenticated" || identity.onlineState === "signed-out") };
 }
 

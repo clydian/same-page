@@ -201,10 +201,11 @@ it("fences delayed identity activation and an old session until a new login succ
 });
 
 
-it("clears retired practice questions and takes for the signing-out owner", async () => {
+it("clears usage summaries and retired practice records only for the signing-out owner", async () => {
   const keys = (userId: string) => {
     const owner = encodeURIComponent(authenticatedLocalOwnerKey(userId));
-    return [`same-page:sight-singing:v1:${owner}:drive:question`, `same-page:sight-singing-takes:v1:${owner}:drive:take`];
+    return [JSON.stringify(["drive-usage-v1", authenticatedLocalOwnerKey(userId), "drive"]),
+      `same-page:sight-singing:v1:${owner}:drive:question`, `same-page:sight-singing-takes:v1:${owner}:drive:take`];
   };
   const [own, other] = [keys("user-1"), keys("user-10")];
   const blob = new NodeBlob(["synthetic score"]) as Blob;
@@ -212,6 +213,6 @@ it("clears retired practice questions and takes for the signing-out owner", asyn
 
   await clearPrivateLocalDataAfterLogout();
 
-  expect(await localDatabase.system.bulkGet(own)).toEqual([undefined, undefined]);
+  expect(await localDatabase.system.bulkGet(own)).toEqual(own.map(() => undefined));
   expect((await localDatabase.system.bulkGet(other)).map(record => record?.key)).toEqual(other);
 });

@@ -342,6 +342,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const can = (operation: Operation) => capabilities.operations.operations.includes(operation);
   const managementVisible = hasManagement(capabilities) || access.managementVisible;
   const localFilesOnly = Boolean(access.local);
+  // The install suggestion is device-local. Only a confirmed response can offer joining.
+  const showPreparation = choir.isPreviewEntry || (!identity.restoring && !access.retained &&
+    (access.local ? online && access.rememberedMembership && identity.onlineState !== "signed-out"
+      : identity.onlineState === "authenticated" || identity.onlineState === "signed-out"));
   const openUpload = () => {
     setFirstScoreUpload(result.scores.length === 0);
     setUploadOpen(true);
@@ -373,9 +377,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
-        {(choir.isPreviewEntry || (!identity.restoring && !access.retained && !access.local &&
-          (identity.onlineState === "authenticated" || identity.onlineState === "signed-out"))) &&
-          <DrivePreparation joinChoirId={!choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
+        {showPreparation && <DrivePreparation
+          joinChoirId={!access.local && !choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
 
