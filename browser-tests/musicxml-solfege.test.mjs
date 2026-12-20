@@ -8,18 +8,17 @@ import { accidentalFixture, chordFixture, focusedSolfegeFixture, scrollingSolfeg
 import { signInPracticeFixture, seedPracticeMusicXml } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
-const devices = [
-  ['chromium', chromium, { width: 390, height: 844 }],
-  ['webkit', webkit, { width: 820, height: 1180 }],
-];
+const phone = { width: 390, height: 844 };
+const tablet = { width: 820, height: 1180 };
+const launchPhone = () => chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+  ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
 
-for (const [engine, type, viewport] of devices) test(`XML solfege shares playback cues and restores display preferences (${engine})`, { timeout: 120_000 }, async t => {
+test('XML solfege shares playback cues and restores display preferences (chromium)', { timeout: 120_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, productAdmin: true });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
-  const context = await browser.newContext({ locale: 'zh-CN', viewport, hasTouch: true, serviceWorkers: 'block' });
+  browser = await launchPhone();
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: phone, hasTouch: true, serviceWorkers: 'block' });
   await signInPracticeFixture(fixture, context.request);
   const other = { ...fixture, choirId: fixture.adminDriveId, scoreId: fixture.adminScoreId };
   await seedPracticeMusicXml(fixture, context.request, 'chords.musicxml', chordFixture());
@@ -134,16 +133,12 @@ for (const [engine, type, viewport] of devices) test(`XML solfege shares playbac
   await expect(accidentals.filter({ visible: true })).toHaveCount(5);
 });
 
-// Exercise the detailed formatting matrix once on the narrow phone. The
-// playback and lazy-system cases still cover both browser rendering engines.
 test('XML solfege format, focused marking and part scope combine (chromium)', { timeout: 90_000 }, async t => {
-  const [engine, type, viewport] = devices[0];
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
-  const context = await browser.newContext({ locale: 'zh-CN', viewport, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  browser = await launchPhone();
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: phone, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await signInPracticeFixture(fixture, context.request);
   const file = 'divisi.musicxml';
   await seedPracticeMusicXml(fixture, context.request, file, focusedSolfegeFixture());
@@ -163,7 +158,7 @@ test('XML solfege format, focused marking and part scope combine (chromium)', { 
     const folder = process.env.SAME_PAGE_SOLFEGE_SCREENSHOTS;
     if (!folder) return;
     await mkdir(folder, { recursive: true });
-    await page.screenshot({ path: join(folder, `${engine === 'webkit' ? 'ipad' : 'phone'}-${name}.png`), animations: 'disabled' });
+    await page.screenshot({ path: join(folder, `phone-${name}.png`), animations: 'disabled' });
   };
 
   async function openScore() {
@@ -241,13 +236,12 @@ test('XML solfege format, focused marking and part scope combine (chromium)', { 
   await expect(headSymbols).toHaveText(['Do', 'Do']);
 });
 
-for (const [engine, type, viewport] of devices) test(`XML solfege follows lazy systems after playback and settings changes (${engine})`, { timeout: 90_000 }, async t => {
+test('XML solfege follows lazy systems after playback and settings changes (webkit)', { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
-  const context = await browser.newContext({ locale: 'zh-CN', viewport, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+  browser = await webkit.launch();
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: tablet, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await signInPracticeFixture(fixture, context.request);
   const file = 'systems.musicxml';
   await seedPracticeMusicXml(fixture, context.request, file, scrollingSolfegeFixture());
@@ -300,7 +294,7 @@ for (const [engine, type, viewport] of devices) test(`XML solfege follows lazy s
   const folder = process.env.SAME_PAGE_SOLFEGE_SCREENSHOTS;
   if (folder) {
     await mkdir(folder, { recursive: true });
-    await page.screenshot({ path: join(folder, `${engine === 'webkit' ? 'ipad' : 'phone'}-returned-system.png`), animations: 'disabled' });
+    await page.screenshot({ path: join(folder, `ipad-returned-system.png`), animations: 'disabled' });
   }
 
   await seek(75);

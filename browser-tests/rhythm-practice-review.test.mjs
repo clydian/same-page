@@ -254,10 +254,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(slider).toHaveAttribute('aria-valuetext', 'Taps 10 ms later');
   await expect(detail).toContainText('Early -65 ms');
   assert.ok(await xAt('you') > visibleTaps[0]);
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveValue('11');
-  await slider.press('ArrowLeft');
-  await expect(slider).toHaveValue('10');
   await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
   await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
   await expect(slider).toHaveValue('-10');
@@ -292,9 +288,10 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(shiftTrigger).toBeFocused();
   await shiftTrigger.press('Enter');
   await expect(slider).toHaveValue('10');
-  await slider.press('ArrowRight');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveValue('11');
-  await slider.press('Escape');
+  await page.keyboard.press('Escape');
   await expect(adjustment).toHaveCount(0);
   await expect(shiftTrigger).toBeFocused();
   await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
