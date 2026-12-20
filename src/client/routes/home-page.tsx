@@ -258,12 +258,16 @@ function InstallFaq() {
           <span aria-hidden="true">→</span>
           <span><SquarePlus size={19} aria-hidden="true" />{t("installSteps.homeScreen")}</span>
         </p>
-        <p>{t("installSteps.confirmHelp")} {t("installSteps.confirm")}</p>
+        <p>{t("installSteps.confirmHelp")}</p>
+        <p className="home-faq-icon">
+          <img src={assetUrl("icon-192.png")} width="32" height="32" alt="" />
+          {t("installSteps.confirm")}
+        </p>
         <h3>{t("installFaq.other")}</h3>
         <p><strong>{t("installFaq.android")}</strong> {t("installSteps.installAndroidHelp")}</p>
         <p>{t("installFaq.androidNetwork")}</p>
         <p><strong>{t("installFaq.computer")}</strong> {t("installSteps.installDesktopHelp")}</p>
-        <p className="home-faq-note">
+        <p className="home-faq-icon home-faq-note">
           <img src={assetUrl("icon-192.png")} width="32" height="32" alt="" />
           {t("installSteps.launch")}
         </p>

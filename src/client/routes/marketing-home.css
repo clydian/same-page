@@ -398,7 +398,7 @@
 }
 .home-faq-actions,
 .home-faq-actions span,
-.home-faq-note {
+.home-faq-icon {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -407,7 +407,7 @@
   flex-wrap: wrap;
 }
 .home-faq-actions svg,
-.home-faq-note img {
+.home-faq-icon img {
   flex-shrink: 0;
 }
 .home-faq details {

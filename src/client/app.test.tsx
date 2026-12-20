@@ -154,6 +154,8 @@ describe("AppRoutes", () => {
     fireEvent.click(link);
     await waitFor(() => expect(faq).toHaveFocus());
     expect(faq.scrollIntoView).toHaveBeenCalled();
+    const confirmation = within(faq).getByText(/建议等合谱图标显示后/);
+    expect(confirmation.querySelector("img")).toHaveAttribute("src", "/icon-192.png");
     const options = within(faq).getByText("浏览器支持与 Android 安装方式");
     const apk = within(faq).getByText(/也可以选择 APK/);
     expect(apk).not.toBeVisible();
