@@ -3,7 +3,7 @@ import test from "node:test";
 import { chromium, devices, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
-test("language menu dismisses without leaving settings, and product introduction returns to those settings", { timeout: 90_000 }, async t => {
+test("language menu dismisses without leaving settings, and old product links still return to settings", { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   t.after(() => fixture.stop());
   const browser = await chromium.launch();
@@ -67,8 +67,10 @@ test("language menu dismisses without leaving settings, and product introduction
   await page.goBack();
 
   const product = page.getByRole("link", { name: "Explore Same Page" });
-  await product.tap();
-  await expect(page).toHaveURL(`${settings}/product`);
+  await expect(page.getByRole("heading", { name: "App settings" })).toBeVisible();
+  await expect(product).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Install Same Page" })).toHaveCount(0);
+  await page.goto(`${settings}/product`);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await expect(page.getByRole("heading", { level: 1, name: "Explore Same Page" })).toBeVisible();
   for (const name of ["Score notes", "MusicXML player", "Practice"]) {
@@ -84,17 +86,6 @@ test("language menu dismisses without leaving settings, and product introduction
 
   await page.getByRole("button", { name: "Back", exact: true }).tap();
   await expect(page).toHaveURL(settings);
-  await product.tap();
-  await page.goBack();
-  await expect(page).toHaveURL(settings);
-  await expect(product).toBeVisible();
-
-  const direct = await context.newPage();
-  await direct.goto(`${settings}/product`);
-  await expect(direct.getByRole("heading", { level: 2, name: "Score notes" })).toBeVisible();
-  await direct.getByRole("button", { name: "Back", exact: true }).tap();
-  await expect(direct).toHaveURL(settings);
-
   await page.goto(fixture.origin);
   const home = page.locator(".marketing-page[data-public-home]");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
