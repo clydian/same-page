@@ -40,6 +40,7 @@ for (const engine of [chromium, webkit]) {
       await viewport.click({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
     }
     await page.getByRole("button", { name: "编辑", exact: true }).click();
+    await page.getByRole("button", { name: "文字", exact: true }).click();
     const paper = page.getByLabel("第 2 页笔记层", { exact: true });
     const paperBox = await paper.boundingBox();
     await page.mouse.click(paperBox.x + paperBox.width / 2, paperBox.y + paperBox.height / 2);
