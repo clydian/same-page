@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMessages } from '../../i18n';
 import { detectInstallGuide } from '../install/install-context';
@@ -48,18 +49,27 @@ function BlockedMicrophone() {
 }
 
 function MicrophoneHelp({ expanded = false }: { expanded?: boolean }) {
+  const guide = new URL('/help/mic', location.origin);
   const t = useMessages('practice');
-  const platform = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
   return <details open={expanded}>
     <summary>{t('sight.microphoneHelp')}</summary>
-    <ol>
-      {platform.startsWith('android') ? <>
-        <li>{t('sight.microphoneAndroidSite', { site: location.host })}</li>
-        <li>{t('sight.microphoneAndroidApp')}</li>
-        <li>{t('sight.microphoneAndroidSwitch')}</li>
-      </> : <li>{t(platform === 'desktop' ? 'sight.microphoneDesktop' : 'sight.microphoneIOS', { site: location.host })}</li>}
-    </ol>
+    <a className="microphone-guide-link" href={guide.href} target="_blank" rel="noopener noreferrer">
+      {t('sight.microphoneGuide')} <ArrowUpRight size={16} aria-hidden="true" /><br />{guide.host}{guide.pathname}
+    </a>
+    <MicrophoneSettings />
   </details>;
+}
+
+export function MicrophoneSettings() {
+  const t = useMessages('practice');
+  const platform = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
+  return <ol>
+    {platform.startsWith('android') ? <>
+      <li>{t('sight.microphoneAndroidSite', { site: location.host })}</li>
+      <li>{t('sight.microphoneAndroidApp')}</li>
+      <li>{t('sight.microphoneAndroidSwitch')}</li>
+    </> : <li>{t(platform === 'desktop' ? 'sight.microphoneDesktop' : 'sight.microphoneIOS', { site: location.host })}</li>}
+  </ol>;
 }
 
 export function MicrophoneNotice({ error, minimized }: {

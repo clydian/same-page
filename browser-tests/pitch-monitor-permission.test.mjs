@@ -15,7 +15,7 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   const permission = setting => cdp.send('Browser.setPermission', {
     permission: { name: 'microphone' }, setting, origin: fixture.origin, browserContextId,
   });
-  await page.addInitScript(() => {
+  await context.addInitScript(() => {
     const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     window.requests = 0;
     navigator.mediaDevices.getUserMedia = constraints => {
@@ -36,6 +36,17 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   } else {
     await expect(page.locator('.microphone-notice ol')).toBeVisible();
   }
+  const guideLink = page.getByRole('link', { name: /打开麦克风恢复教程/ });
+  if (!await guideLink.isVisible()) await page.locator('.microphone-notice summary').click();
+  const [guide] = await Promise.all([context.waitForEvent('page'), guideLink.click()]);
+  await expect(guide).toHaveURL(`${fixture.origin}/help/mic`);
+  await expect(guide.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
+  await expect(guide.getByRole('textbox')).toHaveValue(`${fixture.origin}/help/mic`);
+  assert.equal(await guide.evaluate(() => window.requests), 0);
+  await guide.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
+  await guide.getByRole('button', { name: '复制链接' }).click();
+  assert.equal(await guide.evaluate(() => window.copied), `${fixture.origin}/help/mic`);
+  await guide.close();
   await permission('granted');
   await expect(alert).toContainText('权限已更新');
   await expect(page.locator('microphone')).toHaveCount(0);

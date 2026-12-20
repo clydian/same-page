@@ -1,0 +1,28 @@
+.microphone-guide {
+  margin: auto;
+  max-inline-size: 34rem;
+  padding: 1.5rem 1.25rem 3rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.microphone-guide h1 { font-size: 1.4rem; margin: 0 0 1.25rem; }
+.microphone-address {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .5rem .75rem;
+  border-radius: 2rem;
+  background: var(--brand-soft);
+}
+.microphone-address svg {
+  color: var(--brand);
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 50%;
+  margin: .25rem;
+}
+.microphone-guide ol { padding-inline-start: 1.5rem; }
+.microphone-guide li { padding-inline-start: .25rem; margin-block: .75rem; }
+.microphone-guide li::marker { font-weight: 700; color: var(--brand); }
+.microphone-guide section { padding: 1rem; background: var(--brand-soft); border-radius: .9rem; }
+.microphone-guide summary { padding-block: 1rem; cursor: pointer; font-weight: 600; }

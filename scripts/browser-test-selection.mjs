@@ -78,6 +78,7 @@ const smokeCosts = {
   "pdf-codecs-smoke": 45,
   "pdf-replacement-trash": 20,
   "piano": 20,
+  "pitch-monitor-permission": 10,
   "pitch-monitor-spectrogram": 10,
   "playback-load-failure": 80,
   "playback-preparation": 45,

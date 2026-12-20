@@ -56,6 +56,7 @@ const SharedLayerDetailsPage = lazy(
 );
 const LocalStoragePage = lazy(() => import("./routes/local-storage-page"));
 const PolicyPage = lazy(() => import("./routes/policy-pages"));
+const MicrophoneGuide = lazy(() => import("./routes/microphone-guide"));
 const PrivacyPage = lazy(() => import("./routes/privacy-page"));
 const DiagnosticsPage = lazy(() => import("./diagnostics/diagnostics-page"));
 
@@ -114,6 +115,7 @@ export function AppRoutes() {
               element={<RouteContent showHeader={false}><TranscriptionPage /></RouteContent>} />
             <Route path="/choirs/:choirId/me" element={<RouteContent><LeaveDrivePage /></RouteContent>} />
             <Route path="/install" element={<RouteContent><InstallPage /></RouteContent>} />
+            <Route path="/help/mic" element={<RouteContent showHeader={false}><MicrophoneGuide /></RouteContent>} />
             <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
             <Route path="/choirs/:choirId/settings" element={<DriveInfoRoute index />} />
             <Route path="/choirs/:choirId/settings/info" element={<DriveInfoRoute />} />
