@@ -6,8 +6,8 @@ import type { PianoRow, usePianoVoices } from './use-piano-voices';
 const activationKey = (key: string) => key === ' ' || key === 'Enter';
 const noteAt = (element: Element | null) => element?.closest<HTMLButtonElement>('.piano-key')?.dataset.midi;
 
-export function PianoKeyboard({ start, width, row, single, voices }: {
-  start: number; width: number; row: PianoRow; single: boolean; voices: ReturnType<typeof usePianoVoices>;
+export function PianoKeyboard({ start, width, row, single, voices, marked }: {
+  marked?: ReadonlySet<number>; start: number; width: number; row: PianoRow; single: boolean; voices: ReturnType<typeof usePianoVoices>;
 }) {
   const t = useMessages('practice');
   const { first, last, keys } = keyboardRange(start, width);
@@ -48,7 +48,7 @@ export function PianoKeyboard({ start, width, row, single, voices }: {
     onPointerCancel={event => voices.cancel(event.pointerId)}
     onLostPointerCapture={event => voices.cancel(event.pointerId)}>
     {keys.map((key, index) => <button className="piano-key" type="button" key={key.midi} data-midi={key.midi}
-      data-black={key.black || undefined} data-active={voices.pressed[row].has(key.midi) || undefined}
+      data-marked={marked?.has(key.midi) || undefined} data-black={key.black || undefined} data-active={voices.pressed[row].has(key.midi) || undefined}
       aria-label={key.name} tabIndex={key.midi === tabKey ? 0 : -1}
       style={{ left: `${key.position}%` }}
       onFocus={() => setFocused(key.midi)} onBlur={() => voices.cancel('keyboard')}

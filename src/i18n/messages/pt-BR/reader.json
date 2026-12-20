@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "Assistente de partituras",
+    "measure": "Compasso {n}",
+    "region": "Área",
+    "submit": "Perguntar",
+    "play": "Ouvir",
+    "parse": "Não foi possível ler a notação. Confira a seleção.",
+    "denied": "Partitura ou anexo inacessível.",
+    "limit": "Limite atingido. Tente depois.",
+    "error": "Falha na análise. Tente novamente.",
+    "visual": "Leitura visual",
+    "insufficient": "Falta contexto",
+    "voices": "Voz",
+    "numbers": "Um ou dois números de compasso separados por vírgula",
+    "privacy": "A pergunta e as notas ou a imagem selecionada serão enviadas à OpenAI. Compartilhe apenas com autorização.",
+    "invalid": "Confira os números. Cada compasso deve ser único e legível.",
+    "off": "Assistente desativado."
+  },
   "selectedNotesVisibleToRecipients": "As notas selecionadas serão incluídas no PDF e poderão ser vistas por quem receber o arquivo.",
   "signInRequiredForScore": "Use uma conta que tenha acesso a esta partitura.",
   "signInToOpenScore": "Entre para ver a partitura",

@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "Assistente musicale",
+    "measure": "Battuta {n}",
+    "region": "Area",
+    "submit": "Chiedi",
+    "play": "Ascolta",
+    "parse": "Notazione illeggibile. Controlla la selezione.",
+    "denied": "Spartito o allegato non accessibile.",
+    "limit": "Limite raggiunto. Riprova più tardi.",
+    "error": "Analisi non riuscita. Riprova.",
+    "visual": "Stima visiva",
+    "insufficient": "Contesto incompleto",
+    "voices": "Voce",
+    "numbers": "Uno o due numeri di battuta separati da una virgola",
+    "privacy": "La domanda e le note o l’immagine selezionata verranno inviate a OpenAI. Condividi solo con autorizzazione.",
+    "invalid": "Verifica i numeri. Ogni battuta deve essere univoca e leggibile.",
+    "off": "Assistente disattivato."
+  },
   "selectedNotesVisibleToRecipients": "Le note selezionate vengono incluse nel PDF e sono visibili a chiunque lo riceva.",
   "signInRequiredForScore": "Usa un account con accesso a questa partitura.",
   "signInToOpenScore": "Accedi per vedere la partitura",

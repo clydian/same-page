@@ -91,6 +91,7 @@ import { useEditingTool } from "../reader/use-editing-tool";
 import { useFingerWriting } from "../reader/use-finger-writing";
 import { useToolStyle } from "../reader/use-tool-style";
 
+const ScoreAssistant = import.meta.env.VITE_SCORE_ASSISTANT === "1" ? lazy(() => import("../reader/score-assistant")) : null;
 const ReaderEditingControls = lazy(() =>
   import("../reader/reader-editing-controls").then((module) => ({
     default: module.ReaderEditingControls,
@@ -140,6 +141,7 @@ function ReaderPageContent() {
   const { color: toolColor, setColor: setToolColor } = useToolColor(preferenceOwner, tool);
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  const [assistant, setAssistant] = useState(false);
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
   const [layerPanelTab, setLayerPanelTab] = useState<"shared" | "personal">("shared");
@@ -412,6 +414,7 @@ function ReaderPageContent() {
     if (xmlPracticing) return;
     setPlaybackEntryOpen(false);
     setMoreOpen(false);
+    setAssistant(false);
     setChromeVisible((visible) => !visible);
   };
   const openReaderPanel = (panel: ReaderPanel) => {
@@ -472,6 +475,9 @@ function ReaderPageContent() {
             <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
               <ArrowLeft aria-hidden="true" size={21} />
             </Button>
+            {ScoreAssistant && cloudState === "active" && online && !guestReadOnly &&
+              <Button className="reader-icon-button" aria-label={t("assistant.title")} aria-expanded={assistant}
+                onPress={() => setAssistant(!assistant)}><strong>{t("assistant.badge")}</strong></Button>}
             {!compact && <TooltipTrigger>
               <Button aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
                 <Share aria-hidden="true" size={21} />
@@ -632,6 +638,11 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
+      {ScoreAssistant && assistant && !guestReadOnly && chromeVisible && !editing && !practicing && online && cloudState === "active" && !reader.snapshot.accessDenied &&
+        !readerPanel && !moreOpen && !playbackEntryOpen && !exportOpen && !guide.visible &&
+        <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, score.currentVersion.id, currentPage])}
+          pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
+          title={scoreDisplayName(score.fileName)} onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
         onRead={() => setChromeVisible(false)} />}

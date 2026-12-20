@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "Asistente de partituras",
+    "measure": "Compás {n}",
+    "region": "Área",
+    "submit": "Preguntar",
+    "play": "Escuchar",
+    "parse": "No se pudo leer la notación. Revisa la selección.",
+    "denied": "Partitura o adjunto inaccesible.",
+    "limit": "Límite alcanzado. Inténtalo luego.",
+    "error": "Falló el análisis. Vuelve a intentarlo.",
+    "visual": "Lectura visual",
+    "insufficient": "Falta contexto",
+    "voices": "Voz",
+    "numbers": "Uno o dos números de compás separados por una coma",
+    "privacy": "Se enviarán a OpenAI la pregunta y las notas o la imagen seleccionada. Comparte solo con permiso.",
+    "invalid": "Verifica los números. Cada compás debe ser único y legible.",
+    "off": "El asistente está desactivado."
+  },
   "selectedNotesVisibleToRecipients": "Las notas que selecciones se incorporarán al PDF y serán visibles para quien lo reciba.",
   "signInRequiredForScore": "Usa una cuenta con acceso a esta partitura.",
   "signInToOpenScore": "Inicia sesión para ver la partitura",

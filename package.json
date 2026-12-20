@@ -10,6 +10,7 @@
     "dev": "vite",
     "preview:drive-entry": "node scripts/preview-drive-entry.mjs",
     "build": "npm run build:player && npm run copy:native-source && tsc -b && npm run build:artifacts",
+    "build:assistant": "VITE_SCORE_ASSISTANT=1 npm run build",
     "build:artifacts": "vite build && node scripts/verify-precache.mjs && node scripts/release-contract.mjs && node scripts/build-storage-probe.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -118,7 +119,8 @@
   },
   "license": "AGPL-3.0-only",
   "workspaces": [
-    "packages/player"
+    "packages/player",
+    "packages/assistant-ui"
   ],
   "overrides": {
     "@eslint/config-array@0.23.5": {

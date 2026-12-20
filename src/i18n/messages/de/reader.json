@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "Notenassistent",
+    "measure": "Takt {n}",
+    "region": "Bereich",
+    "submit": "Fragen",
+    "play": "Akkord spielen",
+    "parse": "Noten nicht lesbar. Bildausschnitt prüfen.",
+    "denied": "Partitur oder Anhang gesperrt.",
+    "limit": "Limit erreicht. Später versuchen.",
+    "error": "Analyse fehlgeschlagen. Bitte erneut versuchen.",
+    "visual": "Bilddeutung",
+    "insufficient": "Bildkontext fehlt",
+    "voices": "Stimme",
+    "numbers": "Eine oder zwei Taktnummern mit Komma getrennt",
+    "privacy": "Die Frage und die Noten oder das Vorschaubild werden an OpenAI gesendet. Nur mit Erlaubnis teilen.",
+    "invalid": "Bitte eindeutige, lesbare Takte auswählen.",
+    "off": "Der Notenassistent ist deaktiviert."
+  },
   "selectedNotesVisibleToRecipients": "Ausgewählte Notizen werden in das PDF übernommen und sind für alle sichtbar, die es erhalten.",
   "signInRequiredForScore": "Melde dich mit einem Konto an, das Zugriff auf diese Partitur hat.",
   "signInToOpenScore": "Anmelden, um die Partitur zu sehen",

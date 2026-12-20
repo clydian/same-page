@@ -1,0 +1,66 @@
+import { env } from "cloudflare:workers";
+import { expect, test, vi } from "vitest";
+import { configuration, analyze } from "./responses";
+
+test("assistant requires its own key, explicit enablement and a positive limit", () => {
+  const configured = {
+    ...env,
+    ASSISTANT_ENABLED: "1",
+    ASSISTANT_DAILY_REQUESTS: "5",
+    TRANSCRIPTION_OPENAI_KEY: "test-transcription",
+  };
+  expect(configuration(configured)).toBeNull();
+  expect(configuration({ ...configured, ASSISTANT_OPENAI_KEY: "test-transcription" })).toBeNull();
+  const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
+  expect(configuration({ ...ready, ASSISTANT_ENABLED: "0" })).toBeNull();
+  expect(configuration({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toBeNull();
+  expect(configuration(ready)?.daily).toBe(5);
+});
+
+test("image analysis sends only the crop and question, rejects invented playback and arbitrary actions", async () => {
+  const config = { key: "test", daily: 1, model: "fixture" };
+  const image = "data:image/jpeg;base64,/9j/test";
+  const answer = {
+    basis: "visual",
+    headline: "Chord",
+    explanation: "Check clef",
+    evidence: [{ label: "Staff", detail: "Two notes" }],
+    blocks: ["Summary", "Findings"],
+    voice: null,
+  };
+  const send = () =>
+    analyze(config, "What chord?", { source: "pdf", reason: "absent" }, image, new AbortController().signal);
+  let output: unknown = answer;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    expect(url).toBe("https://api.openai.com/v1/responses");
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({
+      model: "fixture",
+      store: false,
+      tools: [],
+      text: { format: { strict: true } },
+    });
+    expect(body.input).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "input_text", text: "What chord?" },
+          { type: "input_image", image_url: image, detail: "high" },
+        ],
+      },
+    ]);
+    return Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
+    });
+  });
+  try {
+    expect(await send()).toEqual(answer);
+    output = { ...answer, blocks: ["Summary", "Keyboard"] };
+    await expect(send()).rejects.toThrow("image_capability");
+    output = { ...answer, action: "open" };
+    await expect(send()).rejects.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "樂譜助理",
+    "measure": "第 {n} 小節",
+    "region": "選取譜面",
+    "submit": "提問",
+    "play": "試聽和弦",
+    "parse": "無法解析樂譜資料，請確認下方選取範圍。",
+    "denied": "無法存取此譜版或附件。",
+    "limit": "已超過限制，請稍後再試。",
+    "error": "分析失敗，請重試。",
+    "visual": "圖像推斷",
+    "insufficient": "圖像線索不足",
+    "voices": "聲部",
+    "numbers": "輸入一到兩個小節號，以逗號分隔",
+    "privacy": "提問會將問題和所選音符或預覽圖傳送給 OpenAI。請確認有權分享。",
+    "invalid": "找不到唯一且可解析的小節，請核對編號。",
+    "off": "樂譜助理尚未啟用。"
+  },
   "selectedNotesVisibleToRecipients": "勾選的筆記會寫入 PDF，收到檔案的人都能看到。",
   "signInRequiredForScore": "請用有存取權限的帳號登入。",
   "signInToOpenScore": "登入後查看樂譜",

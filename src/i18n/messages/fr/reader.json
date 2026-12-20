@@ -1,4 +1,23 @@
 {
+  "assistant": {
+    "badge": "AI",
+    "title": "Assistant de partition",
+    "measure": "Mesure {n}",
+    "region": "Zone",
+    "submit": "Demander",
+    "play": "Écouter",
+    "parse": "Notation illisible. Vérifiez la sélection ci-dessous.",
+    "denied": "Partition ou pièce jointe inaccessible.",
+    "limit": "Limite atteinte. Réessayez plus tard.",
+    "error": "Échec de l’analyse. Réessayez.",
+    "visual": "Lecture visuelle",
+    "insufficient": "Contexte incomplet",
+    "voices": "Voix",
+    "numbers": "Un ou deux numéros de mesure séparés par une virgule",
+    "privacy": "La question et les notes ou l’image sélectionnée seront envoyées à OpenAI. Vérifiez vos droits de partage.",
+    "invalid": "Vérifiez les numéros des mesures. Chacune doit être unique et lisible.",
+    "off": "Assistant de partition désactivé."
+  },
   "selectedNotesVisibleToRecipients": "Les notes sélectionnées sont intégrées au PDF et visibles par toute personne qui reçoit le fichier.",
   "signInRequiredForScore": "Utilisez un compte qui a accès à cette partition.",
   "signInToOpenScore": "Connectez-vous pour voir la partition",
