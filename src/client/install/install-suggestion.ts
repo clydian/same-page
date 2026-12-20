@@ -1,12 +1,16 @@
-// A painted score qualifies this tab. Only dismissal follows the browser across visits.
-export function rememberScoreRead() {
-  try { sessionStorage.setItem("install-score-read", "yes"); } catch { /* Optional hint. */ }
-}
-
+// Suppress repeat suggestions in tabs sharing this origin. A new native
+// install offer can supersede an earlier app launch, never an explicit ×.
 export function canSuggestInstall() {
   try {
-    return sessionStorage.getItem("install-score-read") === "yes" && localStorage.getItem("install-dismissed") !== "yes";
+    return localStorage.getItem("install-dismissed") !== "yes" && localStorage.getItem("install-app-seen") !== "yes";
   } catch { return false; }
+}
+
+export function rememberAppSeen(seen: boolean) {
+  try {
+    if (seen) localStorage.setItem("install-app-seen", "yes");
+    else localStorage.removeItem("install-app-seen");
+  } catch { /* Browser storage is optional. */ }
 }
 
 export function dismissInstallSuggestion() {

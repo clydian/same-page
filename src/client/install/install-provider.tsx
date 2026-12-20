@@ -12,6 +12,7 @@ import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { detectInstallGuide, InstallContext } from "./install-context";
+import { rememberAppSeen } from "./install-suggestion";
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
@@ -48,8 +49,20 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
   useEffect(() => {
-    const ready = (event: Event) => { event.preventDefault(); if (!deviceGuide.endsWith("external")) { promptRef.current = event as InstallPromptEvent; setPrompt(promptRef.current); } };
-    const complete = () => { promptRef.current = null; setInstalled(true); setRequested(true); setPrompt(null); };
+    const ready = (event: Event) => {
+      event.preventDefault();
+      if (deviceGuide.endsWith("external") || inAppMode()) return;
+      rememberAppSeen(false);
+      promptRef.current = event as InstallPromptEvent;
+      setPrompt(promptRef.current);
+    };
+    const complete = () => {
+      rememberAppSeen(true);
+      promptRef.current = null;
+      setInstalled(true);
+      setRequested(true);
+      setPrompt(null);
+    };
     const queries = [...appModes, "browser"].map(mode => window.matchMedia?.(`(display-mode: ${mode})`));
     const modeChanged = () => {
       // Fullscreen API use while reading does not change the launch mode.
@@ -57,7 +70,10 @@ export function InstallProvider({ children }: { children: ReactNode }) {
       const app = inAppMode();
       setRunningInApp(app);
       setBrowser(!app && document.visibilityState === "visible" && window.matchMedia?.("(display-mode: browser)").matches);
-      if (app) setOpen(false);
+      if (app) {
+        rememberAppSeen(true);
+        setOpen(false);
+      }
     };
     window.addEventListener("pageshow", modeChanged);
     document.addEventListener("visibilitychange", modeChanged);

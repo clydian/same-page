@@ -105,10 +105,6 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
       assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
       await tab(page, "我的").click();
-      await page.getByRole("link", { name: /^产品介绍/ }).click();
-      await expect(page.getByRole("heading", { name: "产品介绍", exact: true })).toBeVisible();
-      await expect(page).toHaveURL(`${drive}/mine/product`);
-      await historyBack();
       await expect(tab(page, "我的")).toHaveAttribute("aria-current", "page");
       await tab(page, "文件").click();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
@@ -211,9 +207,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(page.getByRole("heading", { name: "应用版本", exact: true })).toBeVisible();
       await expect(page.getByRole("main").getByRole("link", { name: /使用手册|问题反馈|产品介绍|隐私政策|服务条款/ })).toHaveCount(0);
       await page.getByRole("button", { name: "返回", exact: true }).click();
-      await settings.getByRole("link", { name: "产品介绍", exact: true }).press("Enter");
-      await expect(page.getByRole("heading", { name: "产品介绍", exact: true })).toBeVisible();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/mine/product`);
+      await expect(settings.getByRole("link", { name: "产品介绍", exact: true })).toHaveCount(0);
+      await expect(settings.getByRole("button", { name: "安装合谱" })).toHaveCount(0);
     });
     await scenario("drive-tab-and-admission-keyboard-focus", async page => {
       await page.goto(`${app.origin}/choirs/visual-choir`);

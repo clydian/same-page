@@ -13,7 +13,6 @@ import type { AttachmentChanged } from "../score-library/attachments/use-attachm
 import { AttachmentEntry } from "../score-library/attachments/attachment-entry";
 import { LibraryTaskLoading } from "../score-library/library-task-dialog";
 import { AttachmentCount, AttachmentPending, AttachmentRows, type AttachmentSelection } from "../score-library/attachments/attachment-list";
-import { InstallSuggestion } from "../install/install-entry";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { hasManagement, type Operation } from "../../shared/drive-permissions";
 import { BackButton } from "../navigation/back-button";
@@ -375,10 +374,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
         {(choir.isPreviewEntry || (!identity.restoring && !access.retained && !access.local &&
-          (identity.onlineState === "authenticated" || identity.onlineState === "signed-out"))) && <>
-          <InstallSuggestion />
-          {!choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) && <DrivePreparation choirId={choirId} />}
-        </>}
+          (identity.onlineState === "authenticated" || identity.onlineState === "signed-out"))) &&
+          <DrivePreparation joinChoirId={!choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
 

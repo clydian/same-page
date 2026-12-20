@@ -21,18 +21,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   const browser = await chromium.launch(); t.after(() => browser.close());
   const wechat = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0" });
   const page = await wechat.newPage();
-  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   await page.goto(`${fixture.origin}/?join=1#${new URLSearchParams({ invite: fixture.joinCode })}`);
   await expect(page.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "排练准备" })).toBeVisible();
   await mkdir("artifacts/verification/install-onboarding", { recursive: true });
   await page.screenshot({ path: "artifacts/verification/install-onboarding/01-drive.png" });
-  await expect(page.getByRole("button", { name: "怎么安装" })).toHaveCount(0);
-  await page.locator(".file-row__open").click();
-  await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
-  await page.locator(".page-reader__viewport").click({ position: { x: 195, y: 340 } });
-  await page.getByRole("button", { name: "返回云盘", exact: true }).click();
-  await page.getByRole("button", { name: "怎么安装" }).click();
+  await page.getByRole("button", { name: "怎么安装", exact: true }).click();
   await expect(page.getByText("点右上角 ···", { exact: false })).toBeVisible();
   // Keep bearer URLs in memory only; screenshots and assertion output omit them.
   const bridge = page.url();
@@ -50,8 +44,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await external.screenshot({ path: "artifacts/verification/install-onboarding/03-safari.png" });
   await external.getByRole("link", { name: "先看乐谱" }).click();
   await expect(external.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
-  await external.getByRole("link", { name: "我的", exact: true }).click();
-  await external.getByRole("button", { name: "安装合谱", exact: true }).click();
+  await external.getByRole("button", { name: "怎么安装", exact: true }).click();
   await external.getByText("添加时遇到问题？", { exact: true }).click();
   await expect(external.getByRole("textbox", { name: "合谱网址" })).toHaveValue(/\/install\?drive=.*#handoff=/);
   const cookies = (await safari.cookies()).filter(cookie => cookie.name === "same_page_guest");
@@ -87,7 +80,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(launched.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible({ timeout: 10000 });
   assert.deepEqual(statuses.slice(0, 2), [503, 200]);
   assert.equal(documentLoads, 1, "the installed window must recover without reloading");
-  await expect(launched.getByRole("button", { name: "添加到桌面", exact: true })).toHaveCount(0);
+  await expect(launched.getByRole("button", { name: "怎么安装", exact: true })).toHaveCount(0);
   await expect(launched.getByRole("link", { name: "登录或注册", exact: true })).toBeVisible();
   await expect(launched.locator(".file-row__open")).toHaveCount(1);
   // Explicit home navigation must still stay home.

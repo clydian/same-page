@@ -21,7 +21,7 @@ test("real Worker D1/R2 score survives a browser restart offline via IndexedDB",
     await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.getByRole("link").filter({ hasText: fixture.fileName.replace(/\.pdf$/i, "") }).waitFor();
-    await expect(page.getByRole("complementary", { name: "安装建议" })).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "安装建议" })).toBeVisible();
     stage = "verified download";
     await page.getByRole("button", { name: /^离线副本：/ }).click();
     await page.getByRole("button", { name: "保存供离线使用", exact: true }).click();
