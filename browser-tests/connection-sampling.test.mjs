@@ -186,14 +186,15 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  // A regular member has no owner-only expiry reminder whose late response
+  // could supersede the offline event even after all identities are ready.
+  const member = fixture.accounts[1];
   await page.goto(fixture.origins.direct + '/login');
   assert.equal(await page.evaluate(async account => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
-  })).status, fixture.accounts[0]), 200);
+  })).status, member), 200);
   await page.goto(`${fixture.origins.direct}/choirs/${fixture.choirId}`);
   await expect(page.locator('.file-row__open').first()).toBeVisible();
-  // Let startup responses settle before emitting offline. A later successful
-  // response would legitimately clear the floating warning before the click.
   await waitForReadyRoutes(page);
   const offline = () => page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
@@ -202,21 +203,26 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   await offline();
   const fab = page.locator('.connection-fab');
   await expect(fab).toHaveAccessibleName(/浏览器离线/);
-  await fab.click();
-  await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
+  // Opening the panel would itself probe the routes and clear the warning.
+  // First prove that the business response alone restores the UI.
   assert.equal(await page.evaluate(async () => {
     const { connections } = await import('/src/client/connection/connection.ts');
     return (await connections.fetch('/api/choirs')).status;
   }), 200);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
-  await expect.poll(async () => (await snapshot()).checking).toBe(false);
-  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
-  await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
   await expect(fab).toHaveCount(0);
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+
+  await waitForReadyRoutes(page);
   await offline();
   await expect(fab).toHaveAccessibleName(/浏览器离线/);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(fab).toHaveCount(0);
+
+  await page.getByRole('link', { name: '我的', exact: true }).click();
+  await page.getByRole('button', { name: '连接线路', exact: true }).click();
+  await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
+  await waitForReadyRoutes(page);
+  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
+  await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
 });
