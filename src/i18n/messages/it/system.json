@@ -269,10 +269,11 @@
     "label": "FAQ",
     "question": "Come installo Same Page?",
     "safari": "Usa Safari su iPhone o iPad",
-    "other": "Usa Chrome sugli altri dispositivi o Edge sul computer",
+    "other": "Altri dispositivi · Chrome, Edge e altri browser",
     "android": "Android · Chrome",
     "computer": "Computer",
-    "missing": "Non trovi l’opzione di installazione? Prova il browser consigliato o usa Same Page nel browser."
+    "missing": "Alcuni browser e versioni meno recenti non consentono l’installazione. Puoi comunque usare Same Page nel browser.",
+    "androidNetwork": "Con una connessione diretta nella Cina continentale, l’installazione in Chrome per Android può fallire se Google Play non è raggiungibile. Prova Edge o un altro browser."
   },
   "appearancePage": {
     "title": "Aspetto"

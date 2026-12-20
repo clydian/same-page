@@ -269,10 +269,11 @@
     "label": "FAQ",
     "question": "怎麼安裝合譜？",
     "safari": "iPhone 或 iPad 請用 Safari",
-    "other": "其他裝置建議用 Chrome，電腦也可用 Edge",
+    "other": "其他裝置可用 Chrome、Edge 等瀏覽器",
     "android": "Android · Chrome",
     "computer": "電腦",
-    "missing": "找不到安裝選項？請改用上述建議的瀏覽器，或直接在瀏覽器中使用合譜。"
+    "missing": "部分瀏覽器或舊版本不支援安裝，仍可在瀏覽器中使用合譜。",
+    "androidNetwork": "在中國大陸直接連線時，Android 版 Chrome 可能無法連上 Google Play，導致安裝失敗。可試試 Edge 等其他瀏覽器。"
   },
   "appearancePage": {
     "title": "外觀"

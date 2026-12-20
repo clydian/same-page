@@ -259,7 +259,7 @@
     "browserMenu": "Open browser menu ⋮",
     "browserMenuHelp": "Usually in the upper or lower right corner.",
     "installAndroid": "Choose Install",
-    "installAndroidHelp": "⋮ → Install and create shortcut (or Add to Home screen) → Install. If you only see Create shortcut, you can only add a shortcut.",
+    "installAndroidHelp": "⋮ → Install and create shortcut (or Add to Home screen) → Install. Create shortcut only adds a link.",
     "installDesktop": "Click the install icon in the address bar if available",
     "installDesktopHelp": "Chrome ⋮ → Cast, save, and share → Install page as app. Edge … → More tools → Apps → Install this site as an app.",
     "safariDock": "Mac Safari: File → Add to Dock",
@@ -269,10 +269,11 @@
     "label": "FAQ",
     "question": "How do I install Same Page?",
     "safari": "Use Safari on iPhone or iPad",
-    "other": "Use Chrome on other devices, or Edge on a computer",
+    "other": "Other devices · Chrome, Edge and more",
     "android": "Android · Chrome",
     "computer": "Computer",
-    "missing": "Can’t find Install? Try the recommended browser or keep using Same Page in your browser."
+    "missing": "Some browsers and older versions don’t support installation. You can still use Same Page in your browser.",
+    "androidNetwork": "In mainland China, Chrome for Android may be unable to reach Google Play directly. If installation fails, try Edge or another browser."
   },
   "appearancePage": {
     "title": "Appearance"

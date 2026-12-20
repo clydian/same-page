@@ -269,10 +269,11 @@
     "label": "FAQ",
     "question": "怎么安装合谱？",
     "safari": "iPhone 或 iPad 用 Safari",
-    "other": "其他设备推荐 Chrome，电脑也可用 Edge",
+    "other": "其他设备可用 Chrome、Edge 等浏览器",
     "android": "Android · Chrome",
     "computer": "电脑",
-    "missing": "没找到安装选项？换用上面推荐的浏览器，或直接在浏览器里使用合谱。"
+    "missing": "部分浏览器或旧版本不支持安装，仍可在浏览器里使用合谱。",
+    "androidNetwork": "在中国大陆直连时，Android 版 Chrome 可能连不上 Google Play，导致安装失败。可试用 Edge 等其他浏览器。"
   },
   "appearancePage": {
     "title": "外观"

@@ -269,10 +269,11 @@
     "label": "FAQ",
     "question": "Same Page는 어떻게 설치하나요?",
     "safari": "iPhone 또는 iPad에서는 Safari를 사용하세요",
-    "other": "다른 기기에서는 Chrome을, 컴퓨터에서는 Edge도 사용할 수 있어요",
+    "other": "다른 기기에서는 Chrome, Edge 등을 사용할 수 있어요",
     "android": "Android · Chrome",
     "computer": "컴퓨터",
-    "missing": "설치 항목이 없나요? 위에서 추천한 브라우저를 사용하거나 브라우저에서 바로 Same Page를 이용하세요."
+    "missing": "일부 브라우저나 이전 버전은 설치를 지원하지 않아요. 브라우저에서 계속 Same Page를 사용할 수 있어요.",
+    "androidNetwork": "중국 본토에서 직접 연결할 때 Android용 Chrome이 Google Play에 연결되지 않아 설치에 실패할 수 있어요. Edge 등 다른 브라우저를 사용해 보세요."
   },
   "appearancePage": {
     "title": "외모"

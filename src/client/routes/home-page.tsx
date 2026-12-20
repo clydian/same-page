@@ -255,6 +255,7 @@ function InstallFaq() {
         <p>{t("installSteps.share")} → {t("installSteps.homeScreen")} → {t("installSteps.confirmHelp")} {t("installSteps.confirm")}</p>
         <h3>{t("installFaq.other")}</h3>
         <p><strong>{t("installFaq.android")}</strong> {t("installSteps.installAndroidHelp")}</p>
+        <p>{t("installFaq.androidNetwork")}</p>
         <p><strong>{t("installFaq.computer")}</strong> {t("installSteps.installDesktopHelp")}</p>
         <p className="home-faq-note">{t("installSteps.launch")} {t("installFaq.missing")}</p>
       </div>
