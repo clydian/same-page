@@ -1099,7 +1099,9 @@ describe("AppRoutes", () => {
 
   it("reuses the home summary while one member bootstrap loads the drive", async () => {
     // AppRoutes excludes LocalIdentityObserver; establish the accepted local owner
-    // before asserting a successful empty-directory read during the pending bootstrap.
+    // before checking a local miss during the pending bootstrap.
+    const storage = await import("./score-library/local-drive-directory");
+    const local = vi.spyOn(storage, "readLocalDriveDirectories");
     await activateAuthenticatedLocalOwner("user-1");
     vi.mocked(authClient.useSession).mockReturnValue({
       data: { user: { id: "user-1", email: "member@example.test" } },
@@ -1134,7 +1136,10 @@ describe("AppRoutes", () => {
       await screen.findByRole("heading", { name: "已知云盘名称" }),
     ).toBeInTheDocument();
     // Let the real local-directory read finish while bootstrap is still pending.
-    await screen.findByText("本机尚未保存这个云盘的目录或乐谱，请联网后下载。");
+    await waitFor(() => expect(local).toHaveResolvedWith([]));
+    local.mockRestore();
+    expect(screen.queryByText("本机尚未保存这个云盘的目录或乐谱，请联网后下载。")).not.toBeInTheDocument();
+    expect(screen.getByText("正在加载乐谱…")).toBeVisible();
     expect(screen.getByRole("heading", { name: "已知云盘名称" })).toBeInTheDocument();
     // The library shares one bootstrap while restoring the saved drive summary.
     expect(fetchMock.mock.calls.map(([input]) => input).filter(input => input !== "/api/choirs").sort()).toEqual([

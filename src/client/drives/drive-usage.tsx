@@ -1,7 +1,7 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useCallback } from "react";
 import { catalogBillingVersion, drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
-import { SettingsRequestError } from "../settings/settings-request";
+import { isSettingsReadDenied, SettingsRequestError } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
 import { Button } from "react-aria-components";
@@ -9,30 +9,38 @@ import { Link, useLocation } from "react-router-dom";
 import { TaskHeader } from "../components/task-header";
 import { useReadResource } from "../settings/use-read-resource";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
-import { formatBytes } from "../score-library/library-format";
+import { UsageMetrics } from "./drive-info-preview";
+import { denyDriveInfo, saveDriveUsageSummary, usageTotals, type DriveUsageSummary } from "./drive-usage-summary";
+import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace } from "../platform/local-workspace";
 import { DriveSubscription } from "./drive-subscription";
 import { SandboxDriveUpgrade } from "./sandbox-drive-upgrade";
 
 const freePlanName = "Free";
-const schema = z.object({ plan: z.enum(["free", "configured"]), usedBytes: z.number(), limitBytes: z.number(),
-  scoreCount: z.number(), scoreLimit: z.number().nullable(), memberCount: z.number(), memberLimit: z.number().nullable(),
-  storageBreakdown: z.object({ scoresBytes: z.number(), materialsBytes: z.number() }).nullable().optional(),
+const schema = usageTotals.extend({ plan: z.enum(["free", "configured"]),
   sandboxUpgrade: sandboxUpgradeSchema.optional(), billing: driveBillingSchema.optional() });
 function useDriveUsage(choirId: string, userId: string, enabled = true) {
   return useReadResource({ owner: userId, driveId: choirId, kind: "usage" }, async signal => {
+    const requestedAt = Date.now();
+    const workspace = captureLocalWorkspaceSession(createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, "")).catch(() => null);
     const response = await diagnosticFetch(`/api/choirs/${choirId}/usage?billing=${catalogBillingVersion}`, { signal, headers: { "x-same-page-owner-user-id": userId } });
-    if (!response.ok) throw new SettingsRequestError(response.status);
-    return parseDiagnosticResponse(response, schema);
+    if (!response.ok) {
+      const error = new SettingsRequestError(response.status);
+      if (isSettingsReadDenied(error)) void denyDriveInfo(userId, choirId, signal).catch(() => undefined);
+      throw error;
+    }
+    const usage = await parseDiagnosticResponse(response, schema);
+    void workspace.then(scope => scope && saveDriveUsageSummary(scope, usage, requestedAt, signal)).catch(() => undefined);
+    return usage;
   }, undefined, NAVIGATION_FRESH_MS, enabled);
 }
 
-export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; userId: string; isOwner: boolean }) {
+export function DriveUsage({ choirId, userId, isOwner, preview }: { choirId: string; userId: string; isOwner: boolean; preview?: DriveUsageSummary }) {
   const t = useMessages("entry");
-  const library = useMessages("library");
   const { locale } = useAppLocale();
   const { state } = useLocation();
   const resource = useDriveUsage(choirId, userId);
   const data = resource.data;
+  const metrics = data ?? (resource.authority === "unconfirmed" ? preview : undefined);
   const upgrade = isOwner ? data?.sandboxUpgrade : undefined;
   const sandboxPlan = upgrade?.state === "active" ? upgrade.selected : undefined;
   const billing = data?.billing;
@@ -60,26 +68,7 @@ export function DriveUsage({ choirId, userId, isOwner }: { choirId: string; user
           </Link>}
         </div>
       </div>
-      {data ? <>
-        <dl className="drive-usage-metrics">
-          <div className="drive-usage-storage">
-            <dt>{t("usage.storage")}</dt>
-            <dd>{formatBytes(data.usedBytes)} <span className="drive-usage-limit">/ {formatBytes(data.limitBytes)}</span>
-              {data.limitBytes > 0 && <span className="drive-usage-bar" aria-hidden="true">
-                <span style={{ width: `${Math.min(100, Math.max(0, data.usedBytes / data.limitBytes * 100))}%` }} />
-              </span>}
-              {data.storageBreakdown && <dl className="drive-usage-breakdown">
-                <div><dt>{library("score")}</dt><dd>{formatBytes(data.storageBreakdown.scoresBytes)}</dd></div>
-                <div><dt>{library("materials.title")}</dt><dd>{formatBytes(data.storageBreakdown.materialsBytes)}</dd></div>
-              </dl>}
-              {data.storageBreakdown === null && <p className="drive-usage-breakdown-note">{t("usage.breakdownUnavailable")}</p>}
-            </dd>
-          </div>
-          <div><dt>{t("usage.scores")}</dt><dd>{data.scoreCount}{data.scoreLimit !== null && <span className="drive-usage-limit"> / {data.scoreLimit}</span>}</dd></div>
-          <div><dt>{t("usage.members")}</dt><dd>{data.memberCount}{data.memberLimit !== null && <span className="drive-usage-limit"> / {data.memberLimit}</span>}</dd></div>
-        </dl>
-        <p className="drive-usage-note">{t("usage.trash")}</p>
-      </> : <p className="drive-usage-note" role="status">{resource.error ? t("usage.error") : t("usage.working")}</p>}
+      {metrics ? <UsageMetrics data={metrics} /> : <p className="drive-usage-note" role="status">{resource.error ? t("usage.error") : t("usage.working")}</p>}
     </section>
     {upgrade && <SandboxDriveUpgrade key={`${userId}:${choirId}`} userId={userId} choirId={choirId} upgrade={upgrade} />}
   </>;

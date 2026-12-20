@@ -110,9 +110,13 @@ for (const [engine, browserType, width] of [["chromium", chromium, 1280], ["webk
     await page.getByRole("link", { name: "云盘设置", exact: true }).click(); await module.wait();
     const heading = page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 });
     await heading.waitFor();
+    // Neither the management chunk nor its response gates navigation.
+    await data.wait();
+    await page.getByRole("link", { name: "基本信息", exact: true }).click();
+    await expect(page.locator(".drive-info-name p")).toHaveText("本地链路云盘");
+    await expect(page.locator(".drive-usage-storage")).toContainText("存储空间");
+    await expect(page.getByRole("button", { name: "修改云盘名称" })).toHaveCount(0);
     await module.release();
-    await page.getByRole("link", { name: "基本信息", exact: true }).click(); await data.wait();
-    await page.getByText("正在读取云盘设置…", { exact: true }).waitFor();
     await data.release(); await page.getByRole("button", { name: "修改云盘名称", exact: true }).waitFor();
     await page.getByRole("button", { name: "返回", exact: true }).click();
     // Phone details return to the directory; the tablet task returns to the drive page.

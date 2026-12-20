@@ -1,6 +1,7 @@
 import { rememberOfflineSession, readOfflineSession } from "./offline-session";
 import { publishedQuestionFiles } from "../platform/published-question-files";
 import { clearUserAppearance } from "../appearance/appearance-store";
+import { isDriveUsageKey } from "../drives/drive-usage-summary";
 import { membershipSnapshotKey } from "../score-library/membership-directory";
 import { clearPdfUploadJournal } from "../score-library/pdf-upload-recovery";
 import { isMusicXmlFileKey } from "../platform/musicxml-files";
@@ -80,7 +81,7 @@ export async function clearPrivateLocalDataAfterLogout() {
     async () => {
       if (ownerKey === `user:${(await readOfflineSession())?.userId}`) await rememberOfflineSession(null);
       else await publishedQuestionFiles(ownerKey).delete();
-      await localDatabase.system.filter(record => owners.some(owner => record.key === membershipSnapshotKey(owner) || isAttachmentDirectoryKey(record.key, owner) || isMaterialCacheKey(record.key, owner) || isMusicXmlFileKey(record.key, owner) || isRetiredPracticeKey(record.key, owner) || record.key.startsWith(JSON.stringify(["reading-defaults", owner]).slice(0, -1)) || record.key.startsWith(JSON.stringify(["reading-preference-version", owner]).slice(0, -1)))).delete();
+      await localDatabase.system.filter(record => owners.some(owner => record.key === membershipSnapshotKey(owner) || isDriveUsageKey(record.key, owner) || isAttachmentDirectoryKey(record.key, owner) || isMaterialCacheKey(record.key, owner) || isMusicXmlFileKey(record.key, owner) || isRetiredPracticeKey(record.key, owner) || record.key.startsWith(JSON.stringify(["reading-defaults", owner]).slice(0, -1)) || record.key.startsWith(JSON.stringify(["reading-preference-version", owner]).slice(0, -1)))).delete();
       await localDatabase.readingPreferences.where("ownerKey").anyOf(owners).delete();
       await localDatabase.driveDirectories.where("ownerKey").anyOf(owners).delete();
       const offlineScores = await localDatabase.offlineScores

@@ -1,3 +1,5 @@
+import { useSettingsIdentity } from "../auth/application-identity";
+import { cachedDriveName, driveCacheOwnerKey } from "./drive-library-cache";
 import { useMessages } from "../../i18n";
 import type { ReactNode } from "react";
 import { Info, UsersRound, Layers, KeyRound, Trash2, ChevronRight } from "lucide-react";
@@ -21,6 +23,8 @@ export function DriveSettingsContent({ choirId, name, section, index = false, ch
   wideSection?: boolean; detail?: { title: string; backLabel: string; onBack(): void };
 }) {
   const t = useMessages("library");
+  const { previewUserId } = useSettingsIdentity();
+  const subtitle = name ?? (previewUserId ? cachedDriveName(driveCacheOwnerKey(previewUserId, choirId), choirId) : undefined);
   const compact = useCompactLayout();
   const { state } = useLocation();
   const Layout = compact && index ? "main" : "div";
@@ -28,21 +32,23 @@ export function DriveSettingsContent({ choirId, name, section, index = false, ch
   const driveSettingsReturn = driveSettingsParent(choirId, state?.driveSettingsReturn);
   const returnState = driveSettingsReturn === state?.driveSettingsReturn ? { driveSettingsReturn } : undefined;
   const current = sections.find(item => item.id === section)!;
-  if (index && !compact) return <Navigate to={`/choirs/${choirId}/settings/info`} state={returnState} replace />;
-  return <div className={`app-page drive-settings-page${index ? " drive-settings-index" : ""}${wideSection ? " drive-settings-wide" : ""}`}>
-    <TaskHeader title={detail?.title ?? (inSection ? t(current.titleKey) : t("driveSettings"))} subtitle={name} backBehavior="parent"
+
+  return <div className={`app-page drive-settings-page${compact && index ? " drive-settings-index" : ""}${wideSection ? " drive-settings-wide" : ""}`}>
+    {index && !compact && <Navigate to={`/choirs/${choirId}/settings/info`} state={returnState} replace />}
+    <TaskHeader title={detail?.title ?? (inSection ? t(current.titleKey) : t("driveSettings"))} subtitle={subtitle} backBehavior="parent"
       onBack={detail?.onBack} backLabel={detail?.backLabel}
       backTo={inSection ? `/choirs/${choirId}/settings` : driveSettingsReturn} backState={inSection ? returnState : undefined} />
     <Layout className="drive-settings-layout page-shell">
       {((!compact && !wideSection) || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
         {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} state={returnState} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}
           aria-label={t(titleKey)} aria-description={t(descriptionKey)} aria-current={!index && section === id ? "page" : undefined}>
-          <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong>{(index || section !== "trash") && <small>{t(descriptionKey)}</small>}</span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
+          <Icon size={19} aria-hidden="true" /><span><strong>{t(titleKey)}</strong>{((compact && index) || section !== "trash") && <small>{t(descriptionKey)}</small>}</span><ChevronRight className="drive-setting-chevron" size={17} aria-hidden="true" />
         </Link>)}
       </nav>}
       {(!compact || !index) && <main className={`drive-settings-main settings-page settings-ux ${className}`}>
         {!compact && !wideSection && <h2 className="drive-settings-content-title">{t(current.titleKey)}</h2>}
-        {children}
+        {/* The wide index redirects to info. Mount usage and credits only at the destination. */}
+        {!index && children}
       </main>}
     </Layout>
   </div>;

@@ -352,6 +352,7 @@ export class DriveLibrary {
     if (!this.isActive()) return Promise.resolve();
     if (this.request) return this.request.done;
     const controller = new AbortController();
+    const requestedAt = Date.now();
     // Register before calling the adapter, including an adapter that throws.
     const ownerSignal = this.ownerSignal;
     const workspace = this.workspace;
@@ -377,7 +378,7 @@ export class DriveLibrary {
           const captured = await workspace;
           if (!captured && requirePersistence) throw new Error("local_directory_unavailable");
           if (captured) {
-            const persisted = rememberLocalDriveDirectory(captured, access.choir, access.result.scores, signal, access.isMember && !access.choir.isPreviewEntry, access.result.permissions.capabilities, access.result.storage);
+            const persisted = rememberLocalDriveDirectory(captured, access.choir, access.result.scores, signal, access.isMember && !access.choir.isPreviewEntry, access.result.permissions.capabilities, access.result.storage, requestedAt);
             if (requirePersistence) await persisted;
             else await persisted.catch(() => undefined);
           }
@@ -470,6 +471,8 @@ export class DriveLibrary {
         result: { scores, permissions: { capabilities: noCapabilities() }, storage: { usedBytes: 0, limitBytes: 1 } },
       };
     }
+    // A missing row is not a known empty directory during a first online visit.
+    if (!directory && this.authenticated) return null;
     return { kind: "opened", local: true, isMember: false,
       rememberedMembership: directory?.membership ?? false,
       managementVisible: hasManagement(directory?.capabilities ?? noCapabilities()), rememberedCapabilities: directory?.capabilities,

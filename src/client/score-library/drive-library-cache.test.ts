@@ -2,6 +2,7 @@ import { noCapabilities } from "../../shared/drive-permissions";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  cachedDriveName,
   clearDriveLibraryCache,
   driveCacheOwnerKey,
   getDriveLibraryCacheDiagnostics,
@@ -35,6 +36,9 @@ describe("drive library cache", () => {
     });
 
     const secondOwner = driveCacheOwnerKey("user-2", "drive-1");
+    expect(cachedDriveName(secondOwner, "drive-1")).toBeUndefined();
+    expect(cachedDriveName(firstOwner, "drive-2")).toBeUndefined();
+    expect(cachedDriveName(firstOwner, "drive-1")).toBe("排练云盘");
     expect(readDriveLibrary(secondOwner, "drive-1")).toBeNull();
     expect(readDriveLibrary(firstOwner, "drive-1")).toBeNull();
   });

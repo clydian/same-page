@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { effectiveCapabilities, emptyPermissions } from "../../shared/drive-permissions";
-import SharedLayerManagementPage from "./shared-layer-management-page";
+import { SharedLayerManagementPage } from "./drive-management-route";
 vi.mock("../auth/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "owner" } }, isPending: false }) } }));
 afterEach(() => vi.unstubAllGlobals());
 it("keeps warm layer rows and retries the failed authority read before reenabling mutations", async () => {

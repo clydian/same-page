@@ -1,35 +1,27 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { permissionMessageKeys } from "../settings/permission-messages";
-import { useSettingsIdentity } from "../auth/application-identity";
-import { driveManagementSchema } from "../../shared/drive-management";
-import { useReadResource } from "../settings/use-read-resource";
+import type { MemberProps } from "./drive-management-route";
 import { useUnsavedChanges } from "../settings/use-unsaved-changes";
 import { SettingsFeedback } from "../settings/settings-feedback";
 import { useSettingsMutation } from "../settings/settings-mutation";
-import { SettingsRequestError } from "../settings/settings-request";
 import { settingsError } from "../settings/settings-error";
 import { PermissionMatrix } from "../settings/permission-matrix";
 import { ConfirmDialog, type Confirmation } from "../settings/confirm-dialog";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import { useLocation, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
-import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 type State = ReturnType<typeof managedMembershipsSchema.parse>;
 type Member = State["memberships"][number];
 type Layer = { slot: string; name: string };
-export default function MembershipManagementPage() {
-  const { choirId = "" } = useParams();
-  const { userId, ready } = useSettingsIdentity();
-  return <MembershipManagement key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId ?? "guest"} ready={ready} />;
-}
-function MembershipManagement({ choirId, userId, ready }: { choirId: string; userId: string; ready: boolean }) {
+export default function MembershipManagementPage({ choirId, resource }: MemberProps) {
   const t = useMessages("library");
   const compact = useCompactLayout();
   const navigation = useAppNavigation();
@@ -46,19 +38,6 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
   const [editingMember, setEditingMember] = useState("");
   const [drafts, setDrafts] = useState<Record<string, { operations: PermissionSet; management: PermissionSet }>>({});
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const load = useCallback(async (signal: AbortSignal) => {
-    const overviewResponse = await diagnosticFetch(`/api/choirs/${choirId}/management`, { signal });
-    if (!overviewResponse.ok) throw new SettingsRequestError(overviewResponse.status);
-    const overview = await parseDiagnosticResponse(overviewResponse, driveManagementSchema);
-    if (!overview.isMember) return { next: null, layers: [], overview };
-    const response = await diagnosticFetch(`/api/choirs/${choirId}/memberships?credits=1`, { signal });
-    if (!response.ok) throw new SettingsRequestError(response.status);
-    const next = await parseDiagnosticResponse(response, managedMembershipsSchema);
-    const definitions = await diagnosticFetch(`/api/choirs/${choirId}/permission-layers`, { signal });
-    if (!definitions.ok) throw new SettingsRequestError(definitions.status);
-    return { next, layers: (await definitions.json()).layers as Layer[], overview };
-  }, [choirId]);
-  const resource = useReadResource({ owner: userId, driveId: choirId, kind: "memberships" }, load, undefined, 0, ready);
   const state = resource.data?.next ?? null;
   const layers = resource.data?.layers ?? [];
   const loading = resource.request === "pending";
@@ -160,7 +139,7 @@ function MembershipManagement({ choirId, userId, ready }: { choirId: string; use
     </>}
     {dirtyMembers.some(member => member.id !== selected?.id) && <p role="status">{t("memberPermissionPendingCount", { count: dirtyMembers.length })}</p>}
     <SettingsFeedback loading={resource.loading} loadError={resource.error ? settingsError(resource.error, t("membershipManagementMemberListUpdateFailed")) : null} message={message} retry={() => void reload().catch(() => undefined)} />
-    {(!resource.data || needsRefresh) && <Button className="secondary-button" isDisabled={busy || loading} onPress={() => void reload().catch(() => undefined)}>{t("membershipManagementRereadMemberList")}</Button>}
+    {(Boolean(resource.error) || needsRefresh) && <Button className="secondary-button" isDisabled={busy || loading} onPress={() => void reload().catch(() => undefined)}>{t("membershipManagementRereadMemberList")}</Button>}
     <ConfirmDialog confirmation={confirmation} busy={busy} onClose={() => setConfirmation(null)} />
   </DriveSettingsContent>;
 }

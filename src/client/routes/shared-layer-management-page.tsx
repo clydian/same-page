@@ -1,8 +1,7 @@
 import { useAppLocale, useMessages } from "../../i18n";
-import { useSettingsIdentity } from "../auth/application-identity";
+import type { LayerAccessProps } from "./drive-management-route";
 import { ViewSelector } from "../components/view-selector";
 import { useReadResource } from "../settings/use-read-resource";
-import { driveManagementSchema } from "../../shared/drive-management";
 import { useSettingsMutation } from "../settings/settings-mutation";
 import { captureLocalWorkspaceSession, resolveLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
 import { applySharedLayerAvailability } from "../annotations/annotation-state";
@@ -10,7 +9,7 @@ import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { sharedLayerAvailabilitySchema, sharedLayerManagementResponseSchema, type SharedLayerManagementSummary } from "../../shared/annotations";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
@@ -18,16 +17,8 @@ import { SettingsFeedback } from "../settings/settings-feedback";
 import { settingsResponse } from "../settings/settings-request";
 import { settingsError } from "../settings/settings-error";
 
-export default function SharedLayerManagementPage() {
-  const { choirId = "" } = useParams();
-  const { userId, ready } = useSettingsIdentity();
-  return <SharedLayerAccess key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId} ready={ready} />;
-}
-
-function SharedLayerAccess({ choirId, userId, ready }: { choirId: string; userId: string | null; ready: boolean }) {
+export default function SharedLayerManagementPage({ choirId, userId, resource }: LayerAccessProps) {
   const t = useMessages("library");
-  const resource = useReadResource({ owner: userId, driveId: choirId, kind: "layer-access" }, async signal =>
-    driveManagementSchema.parse(await settingsResponse(await diagnosticFetch(`/api/choirs/${choirId}/management`, { signal }))), undefined, 0, ready);
   const overview = resource.data;
   const error = resource.error ? settingsError(resource.error, t("sharedLayerManagementFailedUpdateSharedLayer")) : null;
   if (overview?.capabilities.operations.operations.includes("configureLayers")) return <SharedLayerManagement choirId={choirId} userId={userId} authorized={resource.canMutate} accessError={error} retryAccess={resource.refresh} />;
@@ -56,7 +47,7 @@ function SharedLayerManagement({ choirId, userId, authorized, accessError, retry
     return body;
   });
   const layers = resource.data?.layers ?? [];
-  const driveName = resource.data?.drive.name ?? "";
+  const driveName = resource.data?.drive.name;
   const mutation = useSettingsMutation({
     enabled: authorized && resource.canMutate,
     refresh: async () => { await Promise.all([retryAccess(), resource.refresh()]); },
