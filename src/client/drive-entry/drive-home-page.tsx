@@ -14,10 +14,15 @@ import "./drive-entry.css";
 export default function DriveHomePage() {
   const { choirId = "" } = useParams();
   const identity = useApplicationIdentity();
-  return <DriveHome key={JSON.stringify([choirId, identity.localUserId])} choirId={choirId} identity={identity} />;
+  // A session can resolve between pointerdown and pointerup on a tab.
+  // Reset member content without replacing the pressed link.
+  return <div key={choirId} className="app-page drive-home-page" data-no-native-selection>
+    <DriveHomeContent key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} />
+    <BottomNavigation choirId={choirId} active="home" />
+  </div>;
 }
 
-function DriveHome({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
+function DriveHomeContent({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
   const t = useMessages("library");
   const common = useMessages("common");
   const settingsHint = useId();
@@ -34,7 +39,7 @@ function DriveHome({ choirId, identity }: { choirId: string; identity: Applicati
   const loading = restoring || access.kind === "loading";
   const choirName = ("choir" in access ? access.choir?.name : undefined) ?? t("drive");
 
-  return <div className="app-page drive-home-page" data-no-native-selection>
+  return <>
     <ConnectionHelp />
     <header className="drive-header">
       <div className="drive-context-row">
@@ -63,6 +68,5 @@ function DriveHome({ choirId, identity }: { choirId: string; identity: Applicati
         </div>
       </section>
     </main>
-    <BottomNavigation choirId={choirId} active="home" />
-  </div>;
+  </>;
 }

@@ -971,6 +971,20 @@ describe("AppRoutes", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps the Files link mounted while the drive home session resolves", async () => {
+    vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: true } as ReturnType<typeof authClient.useSession>);
+    const view = () => <MemoryRouter initialEntries={["/choirs/choir-1/drives"]}><AppRoutes /></MemoryRouter>;
+    const { rerender } = render(view());
+    const files = await screen.findByRole("link", { name: "文件" });
+
+    vi.mocked(authClient.useSession).mockReturnValue({
+      data: { user: { id: "viewer", email: "viewer@example.test" }, session: { id: "viewer-session" } },
+      isPending: false,
+    } as ReturnType<typeof authClient.useSession>);
+    rerender(view());
+    expect(screen.getByRole("link", { name: "文件" })).toBe(files);
+  });
+
   it.each(["checking", "unreachable"])("retains the attachment form through %s but permanently retires it on a new session", async state => {
     await activateAuthenticatedLocalOwner("user-1");
     const session = (id: string, uncertain = false) => ({
