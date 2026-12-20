@@ -4,16 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { NavigationProvider } from "../navigation/navigation";
 import { InstallProvider } from "./install-provider";
 import { InstallButton, InstallSuggestion } from "./install-entry";
+import { rememberScoreRead } from "./install-suggestion";
 import { detectInstallGuide } from "./install-context";
 
 function mount() {
   return render(<MemoryRouter><NavigationProvider><InstallProvider><InstallButton /><InstallSuggestion /></InstallProvider></NavigationProvider></MemoryRouter>);
 }
 beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), { matches: query === "(display-mode: browser)" }));
   const values = new Map<string, string>();
   vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), clear: () => values.clear() });
 });
-afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { sessionStorage.clear(); window.localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("keeps manual help available without a native prompt, and copies no invite or auth data", () => {
   mount();
@@ -24,6 +27,8 @@ it("keeps manual help available without a native prompt, and copies no invite or
 });
 
 it("consumes a deferred prompt once and keeps help after cancellation", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Chrome/125");
+  rememberScoreRead();
   mount();
   const prompt = vi.fn().mockResolvedValue({ outcome: "dismissed" });
   const event = new Event("beforeinstallprompt", { cancelable: true });
@@ -32,7 +37,9 @@ it("consumes a deferred prompt once and keeps help after cancellation", async ()
   expect(event.defaultPrevented).toBe(true);
   expect(prompt).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]);
+  fireEvent.click(screen.getByRole("button", { name: "怎么安装" }));
+  expect(prompt).not.toHaveBeenCalled();
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" }));
   await act(async () => {});
   expect(prompt).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("status")).toHaveTextContent("已取消安装");
@@ -43,15 +50,38 @@ it("consumes a deferred prompt once and keeps help after cancellation", async ()
   expect(screen.queryByRole("button", { name: "添加到桌面" })).not.toBeInTheDocument();
 });
 
-it("dismisses a suggestion for this visit and shows it on the next open, even after a legacy dismissal", () => {
-  window.localStorage.setItem("install-dismissed", "yes");
+it("waits for reading, remembers dismissal and keeps manual help", () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone Safari");
+  const first = mount();
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  first.unmount();
+  rememberScoreRead();
   const view = mount();
-  fireEvent.click(screen.getByRole("button", { name: "暂时不用，关闭安装建议" }));
-  expect(screen.queryByRole("complementary", { name: "安装建议" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "关闭安装建议" }));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
   view.unmount();
   mount();
-  expect(screen.getByRole("complementary", { name: "安装建议" })).toBeInTheDocument();
-  expect(screen.getAllByRole("button", { name: "添加到桌面" })[0]).toBeInTheDocument();
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "添加到桌面" })).toBeInTheDocument();
+});
+
+it("checks mode after subscription and on resume, requiring a usable guide", () => {
+  rememberScoreRead();
+  let mode = "browser";
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === `(display-mode: ${mode})`,
+    addEventListener() { mode = "standalone"; }, removeEventListener() {},
+  }));
+  mount();
+  expect(screen.queryByRole("button", { name: "添加到桌面" })).not.toBeInTheDocument();
+  mode = "browser";
+  act(() => window.dispatchEvent(new Event("pageshow")));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+  act(() => window.dispatchEvent(new Event("beforeinstallprompt")));
+  expect(screen.getByRole("complementary")).toBeInTheDocument();
+  mode = "unknown";
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
 it("hides promotion in the manifest fullscreen display mode", () => {
@@ -70,7 +100,7 @@ it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently",
 
 it.each(["iPhone MicroMessenger", "Android MicroMessenger"])("only shows WeChat guidance after an install click in %s", (userAgent) => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
-  window.localStorage.setItem("install-seen-score", "yes");
+  rememberScoreRead();
   mount();
   expect(screen.getByRole("complementary")).toBeInTheDocument();
   expect(screen.queryByText(/请先.*打开/)).not.toBeInTheDocument();
@@ -111,13 +141,14 @@ it("recovers from a failed prompt with manual help and consumes a newly offered 
   const event = new Event("beforeinstallprompt", { cancelable: true });
   Object.defineProperty(event, "prompt", { value: failed });
   act(() => window.dispatchEvent(event));
-  await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]));
+  fireEvent.click(screen.getByRole("button", { name: "添加到桌面" }));
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
   expect(screen.getByRole("status")).toHaveTextContent("暂时无法打开安装窗口");
   const accepted = vi.fn().mockResolvedValue({ outcome: "accepted" });
   const next = new Event("beforeinstallprompt", { cancelable: true });
   Object.defineProperty(next, "prompt", { value: accepted });
   act(() => window.dispatchEvent(next));
-  await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]));
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
   expect(failed).toHaveBeenCalledTimes(1);
   expect(accepted).toHaveBeenCalledTimes(1);
   expect(screen.getByText("桌面没有合谱图标？")).toBeInTheDocument();

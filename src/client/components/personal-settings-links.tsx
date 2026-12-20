@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FileText, Globe, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, ChevronRight, Download, FileText, Globe, HardDrive, Info, Layers, LogIn, LogOut, MessageSquare, Palette, ShieldCheck, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, type LinkProps } from "react-router-dom";
@@ -9,6 +9,7 @@ import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
 import { useLogout } from "../auth/logout-context";
 import { ConnectionSettings } from "../connection/connection-control";
+import { useInstall } from "../install/install-context";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { LanguageSelect } from "./language-select";
 
@@ -20,6 +21,8 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
 }) {
   const t = useMessages("common");
   const entry = useMessages("entry");
+  const system = useMessages("system");
+  const install = useInstall();
   const { search } = useLocation();
   const logout = useLogout();
   const online = useNetworkStatus();
@@ -42,6 +45,9 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
           : signedOut && <SettingLink to={choirId ? loginHref(`/choirs/${choirId}`) : "/login"} icon={LogIn}>{t("signIn")}</SettingLink>}
         <LanguageSelect settings />
         {identity.localUserId && <SettingLink to={experience ? "/appearance?experience=1" : "/appearance"} icon={Palette}>{t("appearance")}</SettingLink>}
+        {install && !install.hidden && <Button className="workspace-settings-row" onPress={install.open}>
+          <Download size={18} aria-hidden="true" /><span>{system("installEntry.install")}</span><ChevronRight size={16} aria-hidden="true" />
+        </Button>}
         <ConnectionSettings />
         <SettingLink to="/help" icon={BookOpen}>{t("help")}</SettingLink>
         <SettingLink to="/diagnostics" icon={MessageSquare}>{t("feedback")}</SettingLink>

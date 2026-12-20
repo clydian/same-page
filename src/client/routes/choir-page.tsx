@@ -374,9 +374,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
-        {choir.isPreviewEntry ? <InstallSuggestion /> : !identity.restoring && !access.retained &&
-          !access.local && (identity.onlineState === "authenticated" || identity.onlineState === "signed-out") &&
-          <DrivePreparation choirId={choirId} accountReady={Boolean(identity.authenticatedUserId) && access.isMember} />}
+        {(choir.isPreviewEntry || (!identity.restoring && !access.retained && !access.local &&
+          (identity.onlineState === "authenticated" || identity.onlineState === "signed-out"))) && <>
+          <InstallSuggestion />
+          {!choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) && <DrivePreparation choirId={choirId} />}
+        </>}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
 

@@ -9,6 +9,7 @@ import { playbackStore, playbackViewStore } from "../playback/playback-store";
 import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
 import { ReaderLayerPanel } from "../reader/reader-layer-panel";
+import { rememberScoreRead } from "../install/install-suggestion";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
 import { MAX_READER_ZOOM } from "../reader/reader-zoom";
@@ -232,6 +233,9 @@ function ReaderPageContent() {
     });
   const signInToAnnotate = loginHref(scorePath, { page: currentPage, action: "annotate" });
   const presentation = useReaderPresentation(reader.presentation, document, currentPage, editing);
+  useEffect(() => {
+    if (presentation.status === "visible" && !showingPlayback && !comparing) rememberScoreRead();
+  }, [presentation.status, showingPlayback, comparing]);
   const pager = usePagedReader({
     currentPage,
     pageCount: document?.numPages ?? 1,

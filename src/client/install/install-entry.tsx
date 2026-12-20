@@ -2,6 +2,7 @@ import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useMessages } from "../../i18n";
 import { DriveSuggestion } from "../components/drive-suggestion";
+import { canSuggestInstall, dismissInstallSuggestion } from "./install-suggestion";
 import { prepareInstallLink } from "./install-transfer";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
@@ -18,9 +19,10 @@ export function InstallButton({ className }: { className?: string }) {
 export function InstallSuggestion() {
   const t = useMessages("system");
   const install = useInstall();
-  if (!install?.suggest) return null;
+  if (!install?.suggest || !canSuggestInstall()) return null;
   return <DriveSuggestion id="install" label={t("installEntry.suggestion")} title={t("installEntry.addApp")}
-    closeLabel={t("installEntry.dismiss")} action={<InstallButton className="secondary-button" />}>
+    closeLabel={t("installEntry.dismiss")} onDismiss={dismissInstallSuggestion}
+    action={<Button className="secondary-button" onPress={install.open}>{t("installEntry.how")}</Button>}>
     <p>{t("installEntry.rehearse")}</p>
   </DriveSuggestion>;
 }
