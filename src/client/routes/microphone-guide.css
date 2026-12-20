@@ -5,6 +5,15 @@
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
+.microphone-guide .microphone-guide-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-block-size: 44px;
+  margin-block-end: .5rem;
+  font-weight: 600;
+  text-decoration: none;
+}
 .microphone-guide h1 { font-size: 1.4rem; margin: 0 0 1.25rem; }
 .microphone-address {
   display: flex;
