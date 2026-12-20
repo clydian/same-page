@@ -136,41 +136,41 @@ attachmentRoutes.on(["GET", "HEAD"], base + "/:attachmentId/file", async context
     headers: { "X-Attachment-Revision": String(row.revision), "Content-Disposition": `${disposition}; filename*=UTF-8''${encodeURIComponent(row.name).replace(/'/g, "%27")}` } });
 });
 
-attachmentRoutes.patch(base + "/:attachmentId", async context => {
-  const { choirId, scoreId, member } = await requireWrite(context, "modifyFiles");
-  const input = attachmentPatchSchema.safeParse(await context.req.json().catch(() => null));
-  const row = await loadAttachment(context);
-  if (!row) return context.json({ error: "attachment_not_found" }, 404);
-  if (!input.success) return context.json({ error: "invalid_attachment" }, 400);
-  const { name, url, expectedRevision } = input.data;
-  if (row.kind !== "link" && (url || attachmentFormat(name)?.extension !== attachmentFormat(row.name)?.extension)) return context.json({ error: "attachment_type_unsupported" }, 415);
-  const result = await context.env.DB.prepare(`UPDATE score_attachments SET name = ?, url = ?, revision = revision + 1, updated_at = ?
-    WHERE id = ? AND choir_id = ? AND score_id = ? AND revision = ? AND trashed_at IS NULL AND purged_at IS NULL
-    AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL AND purged_at IS NULL) AND ${operationPredicate("modifyFiles")} RETURNING id`)
-    .bind(name, row.kind === "link" ? url ?? row.url : null, Date.now(), row.id, choirId, scoreId, expectedRevision, scoreId, member.id).all();
-  return result.results.length === 1 ? context.body(null, 204) : context.json({ error: "attachment_conflict" }, 409);
-});
+attachmentRoutes.patch(base + "/:attachmentId", context => updateAttachment(context, "edit"));
+attachmentRoutes.delete(base + "/:attachmentId", context => updateAttachment(context, "trash"));
+attachmentRoutes.post(base + "/:attachmentId/restore", context => updateAttachment(context, "restore"));
 
-attachmentRoutes.delete(base + "/:attachmentId", async context => {
-  const { choirId, scoreId, member } = await requireWrite(context, "trashFiles");
-  const revision = Number(context.req.query("expectedRevision"));
-  if (!Number.isSafeInteger(revision) || revision < 1) return context.json({ error: "invalid_revision" }, 400);
-  const now = Date.now();
-  const result = await context.env.DB.prepare(`UPDATE score_attachments SET trashed_at = ?, trash_expires_at = ?, revision = revision + 1, updated_at = ?
-    WHERE id = ? AND choir_id = ? AND score_id = ? AND revision = ? AND trashed_at IS NULL AND purged_at IS NULL
-    AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL AND purged_at IS NULL) AND ${operationPredicate("trashFiles")} RETURNING id`)
-    .bind(now, now + 30 * 86400000, now, context.req.param("attachmentId"), choirId, scoreId, revision, scoreId, member.id).all();
-  return result.results.length === 1 ? context.body(null, 204) : context.json({ error: "attachment_conflict" }, 409);
-});
+async function updateAttachment(context: Context<AppEnvironment>, action: "edit" | "trash" | "restore") {
+  const operation = action === "edit" ? "modifyFiles" : "trashFiles";
+  const { choirId, scoreId, member } = await requireWrite(context, operation);
 
-attachmentRoutes.post(base + "/:attachmentId/restore", async context => {
-  const { choirId, scoreId, member } = await requireWrite(context, "trashFiles");
-  const result = await context.env.DB.prepare(`UPDATE score_attachments SET trashed_at = NULL, trash_expires_at = NULL, revision = revision + 1, updated_at = ?
-    WHERE id = ? AND choir_id = ? AND score_id = ? AND trashed_at IS NOT NULL AND trash_expires_at > ? AND purged_at IS NULL
-    AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL AND purged_at IS NULL) AND ${operationPredicate("trashFiles")} RETURNING id`)
-    .bind(Date.now(), context.req.param("attachmentId"), choirId, scoreId, Date.now(), scoreId, member.id).all();
-  return result.results.length === 1 ? context.body(null, 204) : context.json({ error: "attachment_not_found" }, 404);
-});
+  if (action === "edit") {
+    const input = attachmentPatchSchema.safeParse(await context.req.json().catch(() => null));
+    const row = await loadAttachment(context);
+    if (!row) return context.json({ error: "attachment_not_found" }, 404);
+    if (!input.success) return context.json({ error: "invalid_attachment" }, 400);
+    const { name, url } = input.data;
+    if (row.kind !== "link" && (url || attachmentFormat(name)?.extension !== attachmentFormat(row.name)?.extension)) return context.json({ error: "attachment_type_unsupported" }, 415);
+    return commit("name = ?, url = ?", [name, row.kind === "link" ? url ?? row.url : null], input.data.expectedRevision);
+  }
+  if (action === "trash") {
+    const revision = Number(context.req.query("expectedRevision"));
+    if (!Number.isSafeInteger(revision) || revision < 1) return context.json({ error: "invalid_revision" }, 400);
+    const now = Date.now();
+    return commit("trashed_at = ?, trash_expires_at = ?", [now, now + 30 * 86400000], revision, now);
+  }
+  return commit("trashed_at = NULL, trash_expires_at = NULL", [], "restore");
+
+  async function commit(change: string, values: (string | number | null)[], revision: number | "restore", now = Date.now()) {
+    const condition = revision === "restore" ? "trashed_at IS NOT NULL AND trash_expires_at > ?" : "trashed_at IS NULL AND revision = ?";
+    const result = await context.env.DB.prepare(`UPDATE score_attachments SET ${change}, revision = revision + 1, updated_at = ?
+      WHERE id = ? AND choir_id = ? AND score_id = ? AND purged_at IS NULL AND ${condition}
+      AND EXISTS (SELECT 1 FROM scores WHERE id = ? AND trashed_at IS NULL AND purged_at IS NULL) AND ${operationPredicate(operation)} RETURNING id`)
+      .bind(...values, now, context.req.param("attachmentId"), choirId, scoreId, revision === "restore" ? Date.now() : revision, scoreId, member.id).all();
+    if (result.results.length === 1) return context.body(null, 204);
+    return revision === "restore" ? context.json({ error: "attachment_not_found" }, 404) : context.json({ error: "attachment_conflict" }, 409);
+  }
+}
 
 async function loadAttachment(context: Context<AppEnvironment>) {
   return context.env.DB.prepare(`SELECT ${attachmentColumns} ${readableAttachments}
