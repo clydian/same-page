@@ -444,6 +444,12 @@
     "onTime": "En rythme"
   },
   "sight": {
+    "pickScore": "Partition",
+    "naming": "Œuvre et titre",
+    "release": "Publier",
+    "nextStep": "Suivant",
+    "previousStep": "Retour",
+    "renamePiece": "Renommer l’œuvre",
     "piece": "Morceau",
     "unfiled": "Non classé",
     "bySource": "Grouper par source",

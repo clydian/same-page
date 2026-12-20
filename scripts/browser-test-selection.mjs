@@ -86,6 +86,7 @@ const smokeCosts = {
   "practice-compare": 60,
   "practice-focus": 60,
   "practice-loop": 35,
+  "practice-catalog": 25,
   "practice-panel-safe-area": 25,
   "practice-reader-layout": 35,
   "practice-rhythm": 50,

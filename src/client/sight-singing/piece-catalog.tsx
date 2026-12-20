@@ -1,5 +1,8 @@
-import { Check, ChevronDown, Pencil, RotateCcw } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal, Pencil, RotateCcw } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { Menu } from '../navigation/overlays';
+import { buildRhythmTimeline } from '../rhythm-practice/timeline';
 import { useMessages } from '../../i18n';
 import { PART_TAG_MAX_LENGTH, pieceGroups, type PublishedQuestion, type SingingManifest } from '../../shared/sight-singing';
 import { buildMelody, type MelodyScore } from './melody';
@@ -10,7 +13,42 @@ type PartLabels = Pick<SingingManifest['parts'][number], 'track' | 'name' | 'tag
 const maxSummaries = 64;
 const SummaryCache = createContext<RefObject<Map<string, PartLabels>> | null>(null);
 
-export function PieceCatalog({ questions, hasRanking, render }: {
+type Rename = (anchor: PublishedQuestion, name: string) => Promise<boolean>;
+
+function PieceMenu({ anchor, name, rename }: { anchor: PublishedQuestion; name: string; rename: Rename }) {
+  const t = useMessages('practice');
+  const [draft, setDraft] = useState<{ anchor: PublishedQuestion; name: string }>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const label = t('sight.renamePiece');
+  const submit = async () => {
+    if (!draft || busy || !draft.name.trim()) return;
+    setBusy(true);
+    const ok = await rename(draft.anchor, draft.name.trim()).catch(() => false);
+    setBusy(false);
+    setFailed(!ok);
+    if (ok) setDraft(undefined);
+  };
+  if (draft) return <form className="piece-rename" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <input aria-label={t('sight.pieceName')} value={draft.name} maxLength={80} required disabled={busy}
+      ref={focusTag} onChange={event => setDraft({ ...draft, name: event.target.value })}
+      onKeyDown={event => { if (event.key === 'Escape' && !busy) setDraft(undefined); }} />
+    <button type="submit" className="primary-button" disabled={busy || !draft.name.trim()}>{label}</button>
+    <button type="button" className="text-button" disabled={busy} onClick={() => setDraft(undefined)}>{t('cancel')}</button>
+    {failed && <small role="alert">{t('sight.changed')}</small>}
+  </form>;
+  return <MenuTrigger>
+    <Button className="icon-button" aria-label={label + ' · ' + name}><MoreHorizontal size={20} /></Button>
+    <Popover className="file-menu-popover" placement="bottom end">
+      <Menu aria-label={label} onAction={() => { setFailed(false); setDraft({ anchor, name }); }}>
+        <MenuItem id="rename"><Pencil size={16} />{label}</MenuItem>
+      </Menu>
+    </Popover>
+  </MenuTrigger>;
+}
+
+export function PieceCatalog({ questions, hasRanking, render, rename }: {
+  rename?: Rename;
   questions: PublishedQuestion[]; hasRanking: (question: PublishedQuestion) => boolean; render: (items: PublishedQuestion[]) => ReactNode;
 }) {
   const t = useMessages('practice');
@@ -21,11 +59,13 @@ export function PieceCatalog({ questions, hasRanking, render }: {
   return <SummaryCache value={summaries}>{groups.map(({ id, name, items }) => {
     const open = expanded[id] ?? (groups.length === 1 || items.some(hasRanking));
     return <section key={id} className="singing-piece">
-      <h2><button type="button" aria-expanded={open} onClick={() => setExpanded({ ...expanded, [id]: !open })}>
+      <div className="piece-heading"><h2><button type="button" aria-expanded={open} onClick={() => setExpanded({ ...expanded, [id]: !open })}>
         <span>{name || t('sight.unfiled')}</span>
         <small>{t('sight.exerciseCount', { count: items.length })}</small>
         <ChevronDown size={18} aria-hidden="true" />
       </button></h2>
+        {id && rename && <PieceMenu anchor={items[0]} name={name} rename={rename} />}
+      </div>
       {open && render([...items].sort((a, b) => a.first - b.first || a.last - b.last))}
     </section>;
   })}</SummaryCache>;
@@ -123,8 +163,9 @@ function LegacySummary({ question, access }: { question: PublishedQuestion; acce
 
   const preview = (document: MelodyScore) => {
     const tracks = new Map<number, PartLabels[number]>();
-    for (const voice of document.singingVoices) {
-      if (tracks.has(voice.track) || typeof buildMelody(document, voice, question.first, question.last, question) === 'string') continue;
+    const rhythm = question.exerciseType === 'rhythm';
+    for (const voice of rhythm ? document.rhythmVoices : document.singingVoices) {
+      if (tracks.has(voice.track) || typeof (rhythm ? buildRhythmTimeline : buildMelody)(document, voice, question.first, question.last, question) === 'string') continue;
       tracks.set(voice.track, { track: voice.track, name: voice.name });
     }
     const parts = [...tracks.values()];

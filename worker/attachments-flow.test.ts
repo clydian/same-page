@@ -378,6 +378,25 @@ it('publishes voice-neutral challenges only to active drive members and fences s
     method: 'PUT', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': author, cookie: session },
     body: JSON.stringify(body),
   });
+  // Pre-catalog rhythm clients publish no piece or track metadata.
+  const rhythm = path.replace('sight-singing', 'rhythm');
+  const legacy = [crypto.randomUUID(), crypto.randomUUID()];
+  for (const questionId of legacy) {
+    expect((await publishOwn(memberFields, reader, readerCookie, `${rhythm}/${questionId}`)).status).toBe(200);
+  }
+  const readRhythm = async () => (await call(rhythm)).json<{ questions: { id: string; snapshot: { editToken: string } }[] }>();
+  const before = await readRhythm();
+  expect(before.questions).toMatchObject(legacy.map(() => ({ piece: { name: '主谱' }, version: 1 })));
+  const rename = (user = owner, session = cookie) => call(`${rhythm}/${legacy[0]}/piece`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': user, cookie: session },
+    body: JSON.stringify({ name: '合唱组曲', editToken: before.questions.find(q => q.id === legacy[0])!.snapshot.editToken }),
+  });
+  expect((await rename(reader, readerCookie)).status).toBe(403);
+  expect((await rename()).status).toBe(204);
+  expect((await rename()).status).toBe(409);
+  expect((await readRhythm()).questions).toMatchObject(legacy.map(() => ({
+    piece: { name: '合唱组曲' }, title: memberFields.title, version: 1,
+  })));
   expect((await publishOwn({ ...memberFields, publication: 'official' })).status).toBe(403);
   expect((await publishOwn({ ...memberFields, publication: 'public' })).status).toBe(400);
   expect((await publishOwn({ ...memberFields, publisherName: '自称官方' })).status).toBe(400);

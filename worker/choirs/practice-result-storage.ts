@@ -298,7 +298,7 @@ function publishPracticeResult(kind: PracticeQuestionType) {
     if (limited) return limited;
 
     // Gate only new claims. Existing receipts remain verifiable after a part is removed.
-    const claim = kind === 'rhythm' ? edition : {
+    const claim = {
       sql: `${edition.sql} AND EXISTS (SELECT 1 FROM sight_singing_question_versions v
         WHERE v.choir_id = ? AND v.question_id = ? AND v.version = ? AND (v.singing_parts IS NULL OR EXISTS (
           SELECT 1 FROM json_each(v.singing_parts, '$.parts') part, json_each(part.value, '$.voices') lane WHERE lane.value = ?)))`,

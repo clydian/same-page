@@ -95,7 +95,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(to).toHaveValue('23');
   await expect(advanced).not.toHaveAttribute('open');
   await expect(editor.locator('select')).toHaveCount(0);
-  await expect(title).toHaveValue(/ 全曲$/);
+  const next = () => page.getByRole('button', { name: '下一步' }).click();
 
   await page.setViewportSize({ width: 320, height: 585 });
   const narrowPreview = await notation.boundingBox();
@@ -154,11 +154,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await from.press('ArrowRight');
   await expect(active).toHaveAttribute('data-bar', String(moved + 1));
   await expect(advanced.locator('summary')).toHaveText('微调');
-  await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
-  await page.getByRole('button', { name: /编辑Soprano标签/ }).click();
-  const tag = page.getByRole('textbox', { name: '编辑Soprano标签' });
-  await tag.fill('高声部');
-  await tag.press('Enter');
   await advanced.locator('summary').click();
   await expect(startEndpoint).toHaveAttribute('aria-pressed', 'true');
   await previousMeasure.click();
@@ -173,7 +168,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(previousBeat).toBeDisabled();
   await expect(summary).toContainText('含第 1 拍');
   const measureLabel = `第 ${moved + 2} 小节`;
-  await expect(title).toHaveValue(new RegExp(` ${measureLabel}$`));
   assert.ok((await active.boundingBox()).width < wholeWidth / 2);
   assert.equal(fileReads.length, 1, 'range changes reuse the current source bytes');
   assert.equal(await page.evaluate(() => window.audioContexts), 0);
@@ -188,6 +182,14 @@ test('choosing a sight-singing range follows the loaded score and saves only com
     await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'idle');
     return (await response.json()).question;
   };
+  await next();
+  await expect(title).toHaveValue(measureLabel);
+  await next();
+  await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
+  await page.getByRole('button', { name: /编辑Soprano标签/ }).click();
+  const tag = page.getByRole('textbox', { name: '编辑Soprano标签' });
+  await tag.fill('高声部');
+  await tag.press('Enter');
   const question = await publish();
   assert.deepEqual([question.first, question.last, question.lastBeat], [moved + 1, moved + 1, 1]);
   await expect(page.getByRole('button', { name: '开始唱', exact: true })).toBeVisible();
@@ -211,10 +213,14 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await page.getByRole('button', { name: '编辑题目', exact: true }).click();
   await expect(summary).toContainText('含第 1 拍');
   await expect(advanced).not.toHaveAttribute('open');
+  await next();
+  await next();
   await page.getByRole('button', { name: /编辑Soprano标签/ }).click();
   await expect(tag).toHaveValue('高声部');
   await page.getByRole('button', { name: '恢复默认标签 S' }).click();
   await expect(page.locator('.singing-parts .singing-tag')).toHaveText(['S', 'A']);
+  await page.locator('form').getByRole('button', { name: '上一步' }).click();
+  await page.locator('form').getByRole('button', { name: '上一步' }).click();
   await page.getByRole('button', { name: '返回题目列表', exact: true }).click();
   await expect(page.locator('.challenge-card-open strong')).toHaveText(question.title);
 
@@ -225,7 +231,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(marks).toHaveCount(24);
   const tabletNotation = await notation.boundingBox();
   assert.ok(tabletNotation.width > 920 && tabletNotation.height > 360, JSON.stringify(tabletNotation));
-  assert.ok((await title.boundingBox()).width <= 34 * 16);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 1040);
   assert.equal(metadataReads.length, previousMetadataReads + 1, 'reopening verifies this exact attachment again');
   assert.equal(fileReads.length, 1, 'reopening the authorized revision reuses its original bytes');
@@ -237,7 +242,10 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await advanced.getByRole('button', { name: '后一拍', exact: true }).click();
   await endEndpoint.click();
   for (let step = 0; step < 3; step++) await previousBeat.click();
-  await expect(title).toHaveValue(/ 2–3 小节$/);
+  await next();
+  await expect(title).toHaveValue('第 2–3 小节');
+  assert.ok((await title.boundingBox()).width <= 34 * 16);
+  await next();
   await publish();
   await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await page.getByRole('switch', { name: '音高轨迹', exact: true }).press('Space');
