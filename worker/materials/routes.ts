@@ -140,16 +140,24 @@ materialsRoutes.get(`${root}/file/:id`, async context => {
   const entry = await context.env.DB.prepare(`SELECT name, object_key, updated_at FROM drive_materials
     WHERE choir_id = ? AND id = ? AND kind = 'file' AND ready = 1 AND ${activeMember}`)
     .bind(choirId, context.req.param("id"), reader.id).first<{ name: string; object_key: string; updated_at: number }>();
-  const body = entry && await context.env.SCORES_BUCKET.get(entry.object_key);
-  if (!entry || !body) return context.json({ error: "not_found" }, 404);
-  return context.body(body.body, 200, {
+  if (!entry) return context.json({ error: "not_found" }, 404);
+
+  // A cached preview still needs the live object's existence and length.
+  // Hono dispatches HEAD to GET, so choose the R2 read before opening a stream.
+  const bucket = context.env.SCORES_BUCKET;
+  const metadataOnly = context.req.method === "HEAD";
+  const download = metadataOnly ? null : await bucket.get(entry.object_key);
+  const object = metadataOnly ? await bucket.head(entry.object_key) : download;
+  if (!object) return context.json({ error: "not_found" }, 404);
+  const headers = {
     "Content-Type": "application/octet-stream",
-    "Content-Length": String(body.size),
+    "Content-Length": String(object.size),
     "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(entry.name).replace(/['()*]/g, char => "%" + char.charCodeAt(0).toString(16))}`,
     "X-Content-Type-Options": "nosniff",
     "X-Same-Page-Material-Revision": String(entry.updated_at),
     "Cache-Control": "private, no-store",
-  });
+  };
+  return download ? context.body(download.body, 200, headers) : context.body(null, 200, headers);
 });
 
 materialsRoutes.put(`${root}/order`, async context => {
