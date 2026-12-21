@@ -24,6 +24,10 @@ const buildVersion = formatBuildVersion(builtAt);
 
 const buildRunId = process.env.GITHUB_RUN_ID ?? "";
 
+const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && !!process.env.ASSISTANT_DAILY_REQUESTS;
+const gemma = process.env.ASSISTANT_GEMMA === "1";
+const dictation = process.env.ASSISTANT_DICTATION === "1";
+
 const testState = process.env.SAME_PAGE_TEST_STATE;
 const testHeaders = testState ? { "x-same-page-test-server": process.env.SAME_PAGE_TEST_RUN! } : undefined;
 // Vite handles development preflights ahead of workerd. HTTPS sibling-host
@@ -41,9 +45,6 @@ const connections = { enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", 
 } };
 
 export default defineConfig(({ isPreview, command }) => {
-  const assistant = command === "build" && process.env.VITE_SCORE_ASSISTANT === "1" && !!process.env.ASSISTANT_DAILY_REQUESTS;
-  const gemma = process.env.ASSISTANT_GEMMA === "1";
-  const dictation = process.env.ASSISTANT_DICTATION === "1";
   const assetBase = command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
   return ({
   base: assetBase,
@@ -124,7 +125,7 @@ export default defineConfig(({ isPreview, command }) => {
     react(),
     cloudflare(testState ? {
       persistState: { path: testState }, inspectorPort: false, remoteBindings: false,
-    } : assistant ? {
+    } : command === "build" && assistant ? {
       config: (config) => ({
         ...(gemma || dictation ? { ai: { binding: "AI" } } : {}),
         vars: {
