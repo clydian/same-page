@@ -207,6 +207,7 @@ export default function ScoreAssistant(
     const controller = new AbortController();
     active.current = controller;
     setPending(true);
+    focus(false);
     configure(false);
     fail(undefined);
     show(undefined);
