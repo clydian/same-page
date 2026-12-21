@@ -4,7 +4,7 @@ import { Catalog, MessageProcessor } from "@a2ui/web_core";
 import { ColumnApi, TextApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
 
-type Layout = { headline: string; explanation: string; blocks: string[] };
+type Layout = { blocks: Array<{ type: string; text?: string }> };
 export default function renderer(widgets: Record<string, ComponentType>) {
   const column = createComponentImplementation(ColumnApi, ({ props, buildChild }) => (
     <div className="sa-stack">
@@ -30,16 +30,25 @@ export default function renderer(widgets: Record<string, ComponentType>) {
       return p;
     });
     useLayoutEffect(() => {
+      const components = answer.blocks.map((block, index) => {
+        const id = "block" + index;
+        return block.text !== undefined
+          ? {
+              id,
+              component: "Text",
+              ...(block.type === "Heading" ? { variant: "caption" } : {}),
+              text: block.text,
+            }
+          : { id, component: block.type };
+      });
       processor.processMessages([
         {
           version: "1.0",
           updateComponents: {
             surfaceId,
             components: [
-              { id: "root", component: "Column", children: ["title", "body", ...answer.blocks.slice(1)] },
-              { id: "title", component: "Text", variant: "caption", text: answer.headline },
-              { id: "body", component: "Text", text: answer.explanation },
-              ...answer.blocks.slice(1).map((name) => ({ id: name, component: name })),
+              { id: "root", component: "Column", children: components.map((c) => c.id) },
+              ...components,
             ],
           },
         },

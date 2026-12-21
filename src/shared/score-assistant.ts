@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export const questionLimit = 2000;
 export const dictationSeconds = 60;
 export const measureNumber = z.string().regex(/^[\w.-]{1,12}$/);
 const jpeg = z.string().max(600000).startsWith("data:image/jpeg;base64,/9j/");
@@ -33,12 +34,11 @@ const history = z.array(turn).refine((items) => JSON.stringify(items).length <= 
 export type History = z.infer<typeof history>;
 
 export function appendTurn(previous: History, question: string, answer: Answer): History {
-  const summary = [
-    answer.headline,
-    answer.explanation,
-    ...answer.evidence.map((e) => e.label + " " + e.detail),
-  ].join(" · ");
-  const turns = [...previous, { question, summary }];
+  const summary = answer.blocks
+    .flatMap((b) => ("text" in b ? [b.text] : []))
+    .join(" · ")
+    .slice(0, 800);
+  const turns = [...previous, { question: question.slice(0, 400), summary }];
   if (JSON.stringify(turns).length <= textBudget) return turns;
   // Compress in batches so the prefix stays stable between reductions.
   let size = 0,
@@ -76,7 +76,7 @@ export const selection = z.strictObject({
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
   measures: z.array(measureNumber).min(1).max(2).optional(),
-  question: z.string().trim().min(1).max(400).optional(),
+  question: z.string().trim().min(1).max(questionLimit).optional(),
   image: jpeg.optional(),
   materials: z.array(choice).max(100).optional(),
   call: sourceCall.optional(),
@@ -118,29 +118,24 @@ export const probe = z
   .or(evidence.options[1].extend(features));
 export type Evidence = z.infer<typeof evidence>;
 
-// Only plain text and a bounded list of observations. All controls, notes and
-// locations are owned by the reader, never supplied by the response.
-const plain = (length: number) =>
-  z
-    .string()
-    .min(1)
-    .max(length)
-    .regex(/^[^<>\r\n]+$/);
-export const widget = z.enum(["Summary", "Findings", "Movement", "Keyboard", "Voice", "Pitch", "Practice"]);
-export type Widget = z.infer<typeof widget>;
+// The model orders plain text and named reader widgets. Only the app supplies actions and notes.
+const block = z.union([
+  z.strictObject({
+    type: z.enum(["Text", "Heading"]),
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(6000)
+      .regex(/^[^<>]+$/),
+  }),
+  z.strictObject({ type: z.enum(["Movement", "Keyboard", "Pitch", "Practice"]) }),
+  z.strictObject({ type: z.literal("Voice"), voice: z.string().regex(/^[\w.-]{1,16}$/) }),
+]);
+export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading">;
 export const answer = z.strictObject({
-  blocks: z.array(widget).min(1).max(6),
-  voice: z
-    .string()
-    .regex(/^[1-9][0-9]?$/)
-    .nullable(),
   basis: z.enum(["events", "visual", "insufficient", "materials"]),
-  headline: plain(42),
-  explanation: plain(160),
-  evidence: z
-    .array(z.strictObject({ label: plain(16), detail: plain(90) }))
-    .min(1)
-    .max(4),
+  blocks: z.array(block).min(1).max(24),
 });
 export type Answer = z.infer<typeof answer>;
 
@@ -161,19 +156,12 @@ export function decodeResponse(response: unknown, source: Evidence["source"]): A
   const messages = envelope.output.filter((o) => o.type === "message");
   if (messages.length !== 1) throw Error("message");
   const [block] = z
-    .tuple([z.object({ type: z.literal("output_text"), text: z.string().max(2048) })])
+    .tuple([z.object({ type: z.literal("output_text"), text: z.string().max(12000) })])
     .parse(messages[0].content);
   const result = answer.parse(JSON.parse(block.text));
   if ((source === "xml") !== (result.basis === "events")) throw Error("source");
-  const { blocks, voice } = result;
-  if (blocks[0] !== "Summary" || new Set(blocks).size !== blocks.length) throw Error("layout");
   if (source === "pdf" && result.basis === "materials") throw Error("source");
-  if (source !== "xml" && blocks.some((b) => b !== "Summary" && b !== "Findings"))
-    throw Error("image_capability");
-  if (
-    blocks.includes("Voice") !== (voice !== null) ||
-    (blocks.includes("Keyboard") && blocks.includes("Voice"))
-  )
-    throw Error("voice");
+  if (!result.blocks.some((b) => "text" in b)) throw Error("empty answer");
+  if (source !== "xml" && result.blocks.some((b) => !("text" in b))) throw Error("image_capability");
   return result;
 }

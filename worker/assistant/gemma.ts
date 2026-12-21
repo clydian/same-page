@@ -74,7 +74,7 @@ export async function gemma(ai: Ai, body: unknown, schema: Record<string, unknow
     messages,
     stream: false,
     chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: max_output_tokens ?? 1024,
+    max_completion_tokens: max_output_tokens ?? 2048,
     ...(tools
       ? {
           tools: tools.map((fn) => ({ type: "function" as const, function: fn })),

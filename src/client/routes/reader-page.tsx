@@ -662,7 +662,7 @@ function ReaderPageContent() {
         </div>
         {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, score.currentVersion.id, currentPage])}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
-          title={scoreDisplayName(score.fileName)} onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
+          onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}

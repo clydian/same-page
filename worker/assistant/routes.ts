@@ -83,7 +83,7 @@ assistantRoutes.post(
       new Set(materials.map((m) => m.id)).size !== materials.length ||
       materials.some((m, i) =>
         m.kind === "pdf" && call?.refs.includes(i + 1)
-          ? !m.page || m.page !== call.pdfPage || !m.image || !validCrop(m.image, 1280)
+          ? !m.page || m.page !== call.pdfPage || !m.image || !validCrop(m.image)
           : !!(m.page || m.image),
       ) ||
       (measures && new Set(measures).size !== measures.length)
@@ -153,7 +153,7 @@ assistantRoutes.post(
         dictation: dictationEnabled(c.env),
       });
     if (info.source === "pdf" && !image) return c.body(null, 409);
-    if (image && !validCrop(image, region ? 1280 : 512)) return c.body(null, 400);
+    if (image && !validCrop(image)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.
     const lock = await hashRateLimitIdentity("assistant-busy:" + user, c.env.INVITE_SECRET);
     const now = Date.now(),
@@ -224,7 +224,7 @@ assistantRoutes.post(
 );
 
 // Only small baseline/progressive JPEGs. Treat the client crop as untrusted visual evidence.
-function validCrop(url: string, maxHeight = 512) {
+function validCrop(url: string) {
   try {
     const bytes = atob(url.slice(23));
     if (!bytes.endsWith("\xff\xd9")) return false;
@@ -233,7 +233,7 @@ function validCrop(url: string, maxHeight = 512) {
       const marker = bytes.charCodeAt(i + 1),
         size = word(i + 2);
       if (size < 2 || i + 2 + size > bytes.length) return false;
-      if (marker === 192 || marker === 194) return word(i + 5) <= maxHeight && word(i + 7) <= 1280;
+      if (marker === 192 || marker === 194) return word(i + 5) <= 1280 && word(i + 7) <= 1280;
       i += 2 + size;
     }
   } catch {

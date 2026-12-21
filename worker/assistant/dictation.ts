@@ -1,4 +1,4 @@
-import { dictationSeconds } from "../../src/shared/score-assistant";
+import { dictationSeconds, questionLimit } from "../../src/shared/score-assistant";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment, Env } from "../env";
@@ -68,7 +68,7 @@ dictationRoutes.post(
         vad_filter: true,
       });
       const text = output.text?.trim();
-      if (!text || text.length > 400) return c.body(null, 422);
+      if (!text || text.length > questionLimit) return c.body(null, 422);
       return c.json({ text });
     } catch {
       return c.body(null, 502);

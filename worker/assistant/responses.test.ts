@@ -28,11 +28,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   const image = "data:image/jpeg;base64,/9j/test";
   const answer = {
     basis: "visual",
-    headline: "Chord",
-    explanation: "Check clef",
-    evidence: [{ label: "Staff", detail: "Two notes" }],
-    blocks: ["Summary", "Findings"],
-    voice: null,
+    blocks: [{ type: "Text", text: "Check the clef before identifying these two notes." }],
   };
   const send = () =>
     analyze(config, "What chord?", { source: "pdf", reason: "absent" }, image, new AbortController().signal);
@@ -63,7 +59,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   try {
     expect(await send()).toEqual(answer);
     expect(config.spend).toHaveBeenCalledWith(4);
-    output = { ...answer, blocks: ["Summary", "Keyboard"] };
+    output = { ...answer, blocks: [...answer.blocks, { type: "Keyboard" }] };
     await expect(send()).rejects.toThrow("image_capability");
     output = { ...answer, action: "open" };
     await expect(send()).rejects.toThrow();
@@ -123,11 +119,7 @@ test("read_sources rejects unlisted references before reading and closes tools a
     });
     const answer = {
       basis: "materials",
-      headline: "Practice",
-      explanation: "Start slowly [1]",
-      evidence: [{ label: "Note", detail: "Slow" }],
-      blocks: ["Summary", "Findings"],
-      voice: null,
+      blocks: [{ type: "Text", text: "Start slowly [1]" }],
     };
     return Response.json({
       status: "completed",
@@ -200,11 +192,11 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
 test("follow-ups append a stable prefix and reduce long histories in batches", () => {
   let history: History = [];
   const answer = {
-    headline: "G7 → C",
-    explanation: "B3 → C4",
-    evidence: [{ label: "Bass", detail: "G3 → C3" }],
-    blocks: [],
-    voice: null,
+    blocks: [
+      { type: "Heading" as const, text: "G7 → C" },
+      { type: "Movement" as const },
+      { type: "Text" as const, text: "B3 → C4" },
+    ],
     basis: "events" as const,
   };
   for (let i = 0; i < 5; i++) history = appendTurn(history, "Bar " + i, answer);

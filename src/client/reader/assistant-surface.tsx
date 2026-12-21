@@ -110,20 +110,6 @@ function useLesson() {
   return lesson;
 }
 
-function Findings() {
-  const { answer } = useLesson();
-  return (
-    <dl>
-      {answer.evidence.map((item, i) => (
-        <div key={i}>
-          <dt>{item.label}</dt>
-          <dd>{item.detail}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 // Only single, unambiguous, same-part events are playable by voice.
 function Voice() {
   const { bars, answer } = useLesson();
@@ -132,7 +118,8 @@ function Voice() {
   const piano = usePianoVoices();
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  const matches = bars?.map((b) => b.notes.filter((n) => n.voice === answer.voice));
+  const voice = answer.blocks.find((b) => b.type === "Voice")?.voice;
+  const matches = bars?.map((b) => b.notes.filter((n) => n.voice === voice));
   if (
     !matches ||
     matches.length !== 2 ||
@@ -209,8 +196,7 @@ function fromBars(View: ComponentType<{ bars: Bars }>) {
 
 // Adapters only receive these zero-argument views and whitelisted names.
 // Score data, capabilities and permission prompts never enter layout messages.
-const widgets: Record<Exclude<Widget, "Summary">, ComponentType> = {
-  Findings,
+const widgets: Record<Widget, ComponentType> = {
   Movement: fromBars(Movement),
   Keyboard: fromBars(Keyboard),
   Voice,
@@ -223,15 +209,13 @@ export function AnswerSurface(props: Lesson & { archived?: boolean }) {
   const t = useMessages("reader");
   return (
     <current.Provider value={props}>
-      {props.answer.basis !== "events" && (
+      {(props.answer.basis === "visual" || props.answer.basis === "insufficient") && (
         <small className="sa-basis">{t(`assistant.${props.answer.basis}`)}</small>
       )}
       {props.archived ? (
-        <>
-          <h2>{props.answer.headline}</h2>
-          <p>{props.answer.explanation}</p>
-          <Findings />
-        </>
+        props.answer.blocks.map((b, i) =>
+          "text" in b ? b.type === "Heading" ? <h2 key={i}>{b.text}</h2> : <p key={i}>{b.text}</p> : null,
+        )
       ) : (
         <Render answer={props.answer} />
       )}

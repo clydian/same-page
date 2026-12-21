@@ -1,4 +1,4 @@
-import { dictationSeconds } from "../../shared/score-assistant";
+import { dictationSeconds, questionLimit } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Check, X } from "lucide-react";
 import { useMessages } from "../../i18n";
@@ -133,7 +133,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
       controller.signal.throwIfAborted();
       if (typeof text !== "string" || !text.trim()) throw Error();
       const next = [question.trimEnd(), text.trim()].filter(Boolean).join(" ");
-      if (next.length > 400) throw Error();
+      if (next.length > questionLimit) throw Error();
       edit(next);
     } catch (e) {
       if (!controller.signal.aborted)
