@@ -25,25 +25,28 @@ export function ReloadPrompt() {
   const [attempt, setAttempt] = useState(0);
   const [schedule] = useState(() => new UpdateCheckSchedule());
   const retryRegistration = useCallback(() => setAttempt(value => value + 1), []);
-  return <><PageRecovery /><RegisteredReloadPrompt key={attempt} retryRegistration={retryRegistration} schedule={schedule} /><UpdateNotice /></>;
+  const { reload, checkShell } = usePageRecovery();
+  return <>
+    <RegisteredReloadPrompt key={attempt} reload={reload} checkShell={checkShell} retryRegistration={retryRegistration} schedule={schedule} />
+    <UpdateNotice />
+  </>;
 }
 
-function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistration(): void; schedule: UpdateCheckSchedule }) {
+function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedule }: {
+  reload(): void; checkShell(): void; retryRegistration(): void; schedule: UpdateCheckSchedule;
+}) {
   const { pathname } = useLocation();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
-  const reloadState = useRef<"idle" | "pending" | "reloading">("idle");
+  const pending = useRef(false);
   const requested = useRef(false);
   const [registrationError, setRegistrationError] = useState(false);
   const reloadWhenSafe = useCallback((manual = false) => {
-    if (reloadState.current !== "pending" || !canApplyUpdate(manual)) return;
-    // The old document can keep running while its replacement is in flight.
-    // Another reload would cancel that navigation in WebKit.
-    reloadState.current = "reloading";
-    window.location.reload();
-  }, []);
+    if (!pending.current || !canApplyUpdate(manual)) return;
+    pending.current = false;
+    reload();
+  }, [reload]);
   const onNeedReload = useCallback(() => {
-    if (reloadState.current !== "idle") return;
-    reloadState.current = "pending";
+    pending.current = true;
     // Activation may come from another window. Recheck after the worker's probe.
     reloadWhenSafe(requested.current);
   }, [reloadWhenSafe]);
@@ -59,7 +62,7 @@ function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistra
   useLayoutEffect(() => setUpdateRoute(pathname), [pathname]);
   useEffect(() => watchControllerChanges(onNeedReload), [onNeedReload]);
   useEffect(() => {
-    const controller = new UpdateController(registration, registrationError, retryRegistration, value => { requested.current = value; }, schedule);
+    const controller = new UpdateController(registration, registrationError, retryRegistration, value => { requested.current = value; }, schedule, checkShell);
     controller.start();
     const visible = () => { if (document.visibilityState === "visible") { noteUpdateInteraction(); controller.foregroundCheck(); } };
     const idle = setInterval(controller.tick, updateTickMs);
@@ -74,7 +77,7 @@ function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistra
       window.removeEventListener("same-page-check-update", controller.check);
       window.removeEventListener("same-page-apply-update", controller.apply);
     };
-  }, [registration, registrationError, retryRegistration, schedule]);
+  }, [registration, registrationError, retryRegistration, schedule, checkShell]);
   useEffect(() => {
     const events = ["pointerdown", "pointerup", "keydown", "input", "focusin", "wheel", "scroll"] as const;
     events.forEach(event => document.addEventListener(event, noteUpdateInteraction, true));
@@ -91,28 +94,41 @@ function RegisteredReloadPrompt({ retryRegistration, schedule }: { retryRegistra
   return <ReleaseChannelMonitor />;
 }
 
-function PageRecovery() {
+function usePageRecovery() {
+  // A late controllerchange and a shell audit can finish together. A second
+  // reload would cancel the first navigation in WebKit.
+  const reloading = useRef(false);
+  const reload = useCallback(() => {
+    if (reloading.current) return;
+    reloading.current = true;
+    window.location.reload();
+  }, []);
+  const { pathname } = useLocation();
+  const current = useRef<ShellRecovery | null>(null);
+  const check = useCallback(() => { if (!reloading.current) void current.current?.check(); }, [reloading]);
   // Page recovery belongs to this document, not to an SW registration attempt.
   // A late registration must not lose an explicitly requested, deferred reload.
   useEffect(() => {
-    const recovery = new ShellRecovery(() => window.location.reload());
-    const visible = () => { if (document.visibilityState === "visible") void recovery.check(); };
-    const restored = (event: PageTransitionEvent) => { if (event.persisted) void recovery.check(); };
-    const preloadFailed = () => { void recovery.check(); };
+    const recovery = new ShellRecovery(reload);
+    current.current = recovery;
+    const visible = () => { if (document.visibilityState === "visible") check(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) check(); };
+    const signals = ["vite:preloadError", "same-page-check-update", "same-page-apply-update", "online"] as const;
     const timer = setInterval(recovery.tick, updateTickMs);
     window.addEventListener("pageshow", restored);
-    window.addEventListener("vite:preloadError", preloadFailed);
+    signals.forEach(event => window.addEventListener(event, check));
     window.addEventListener("same-page-recover-page", recovery.requestReload);
     document.addEventListener("visibilitychange", visible);
     return () => {
       recovery.dispose(); clearInterval(timer);
       window.removeEventListener("pageshow", restored);
-      window.removeEventListener("vite:preloadError", preloadFailed);
+      signals.forEach(event => window.removeEventListener(event, check));
       window.removeEventListener("same-page-recover-page", recovery.requestReload);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, []);
-  return null;
+  }, [check, reload]);
+  useEffect(() => { if (pathname === "/about") check(); }, [pathname, check]);
+  return { reload, checkShell: check };
 }
 
 export function UpdateDetails() {

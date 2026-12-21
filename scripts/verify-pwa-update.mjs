@@ -270,6 +270,17 @@ async function verifyConfirmedUpdate(browser, origin) {
   try {
     await context.addInitScript(observeInitialUpdateCheck);
     const page = await context.newPage();
+    // Suspend the old document at takeover and drop its controller notification.
+    // The browser still performs the real installation, vote override and activation.
+    await page.addInitScript(() => {
+      navigator.serviceWorker.addEventListener("controllerchange", event => {
+        if (!window.candidate) return;
+        event.stopImmediatePropagation();
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.missedHandover = window.candidate;
+      }, { capture: true });
+    });
     await page.goto(origin);
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     const silent = await context.newPage();
@@ -300,8 +311,18 @@ async function verifyConfirmedUpdate(browser, origin) {
     await expect(page.locator(".app-version-status button")).toHaveCount(1);
     await apply.click();
     await expect(details).toHaveJSProperty("open", false);
+    await page.evaluate(async () => { window.candidate = (await navigator.serviceWorker.getRegistration()).waiting; });
     await dialog.getByRole("button", { name: "立即更新" }).click();
+    await page.waitForFunction(() => window.missedHandover?.state === "activated" &&
+      navigator.serviceWorker.controller === window.missedHandover);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
+    await page.evaluate(() => {
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
     await page.waitForFunction(id => document.documentElement.dataset.buildId === id, buildIds.second);
+    await expect(button("检查更新")).toBeEnabled();
+    await expect(button("更新中…")).toHaveCount(0);
   } finally {
     await context.close();
     activeBuild = builds.first;
