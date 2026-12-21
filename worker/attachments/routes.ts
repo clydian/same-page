@@ -14,7 +14,6 @@ export const attachmentRoutes = new Hono<AppEnvironment>();
 const base = "/choirs/:choirId/scores/:scoreId/attachments";
 const publicColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
   a.trash_expires_at AS trashExpiresAt, s.file_name AS scoreName, COALESCE(f.size_bytes, 0) AS sizeBytes`;
-const attachmentColumns = `${publicColumns}, a.trashed_at, a.purged_at, f.object_key, f.content_type, f.etag`;
 const readyFileJoin = `LEFT JOIN score_attachment_files f ON f.id = a.current_file_id AND f.state = 'ready' AND f.purged_at IS NULL`;
 const readableAttachments = `FROM score_attachments a JOIN scores s ON s.id = a.score_id ${readyFileJoin}
   WHERE a.purged_at IS NULL AND s.purged_at IS NULL AND s.trashed_at IS NULL AND (a.kind = 'link' OR f.id IS NOT NULL)`;
@@ -23,13 +22,6 @@ function listSelection(context: Context<AppEnvironment>) {
   return `SELECT ${publicColumns} ${readableAttachments} AND a.choir_id = ?
     ${supportsMusicXml(context) ? "" : "AND a.kind <> 'musicxml'"}`;
 }
-
-interface AttachmentRow extends Required<ScoreAttachment> {
-  object_key: string | null; content_type: string | null; etag: string | null;
-  trashed_at: number | null; purged_at: number | null;
-}
-const serialize = (row: AttachmentRow) => ({ id: row.id, scoreId: row.scoreId, name: row.name, kind: row.kind, source: row.source, url: row.url,
-  revision: row.revision, updatedAt: row.updatedAt, trashExpiresAt: row.trashExpiresAt, scoreName: row.scoreName, sizeBytes: row.sizeBytes });
 
 attachmentRoutes.get("/choirs/:choirId/attachments/capabilities", async context => {
   const choirId = context.req.param("choirId");
@@ -93,8 +85,8 @@ attachmentRoutes.on(["POST", "PUT"], base + "/:attachmentId/file", async context
 
 attachmentRoutes.get(base + "/:attachmentId", async context => {
   await resolveContextChoirReadAccess(context, context.req.param("choirId")!);
-  const row = await loadAttachment(context);
-  return row ? context.json({ attachment: serialize(row) }) : context.json({ error: "attachment_not_found" }, 404);
+  const row = await activeAttachment(context, publicColumns).first<ScoreAttachment>();
+  return row ? context.json({ attachment: row }) : context.json({ error: "attachment_not_found" }, 404);
 });
 
 // An active-file 404 cannot distinguish an unfinished upload from a completed
@@ -108,24 +100,32 @@ attachmentRoutes.get(base + "/:attachmentId/recovery", async context => {
   const permission = { create: "uploadFiles", modify: "modifyFiles", trash: "trashFiles" } as const;
   await requireOperation(context.env.DB, await resolveContextPrincipal(context), choirId, permission[operation.data]);
   // A live score with no matching attachment still has a row in this snapshot.
-  const row = await context.env.DB.prepare(`SELECT ${attachmentColumns} FROM scores s
+  const row = await context.env.DB.prepare(`SELECT ${publicColumns},
+    (a.purged_at IS NOT NULL OR a.trashed_at IS NOT NULL) AS deleted,
+    (COALESCE(f.object_key, '') <> '') AS hasFile
+    FROM scores s
     LEFT JOIN score_attachments a ON a.id = ? AND a.choir_id = s.choir_id AND a.score_id = s.id
     ${readyFileJoin}
     WHERE s.id = ? AND s.choir_id = ? AND s.trashed_at IS NULL AND s.purged_at IS NULL AND s.current_version_id IS NOT NULL`)
-    .bind(context.req.param("attachmentId"), scoreId, choirId).first<AttachmentRow | { id: null }>();
+    .bind(context.req.param("attachmentId"), scoreId, choirId).first<(ScoreAttachment & { deleted: number; hasFile: number }) | { id: null }>();
   if (!row) return context.json({ error: "resource_deleted" }, 404);
   if (row.id === null) return context.json({ state: "absent" });
-  if (row.purged_at !== null || row.trashed_at !== null) {
+  const { deleted, hasFile, ...attachment } = row;
+  if (deleted) {
     if (operation.data === "trash") return context.json({ state: "trashed" });
     return context.json({ error: "resource_deleted" }, 404);
   }
-  if (row.kind !== "link" && !row.object_key) return context.json({ state: "pending" });
-  return context.json({ state: "available", attachment: serialize(row) });
+  if (attachment.kind !== "link" && !hasFile) return context.json({ state: "pending" });
+  return context.json({ state: "available", attachment });
 });
 
 attachmentRoutes.on(["GET", "HEAD"], base + "/:attachmentId/file", async context => {
   await resolveContextChoirReadAccess(context, context.req.param("choirId")!);
-  const row = await loadAttachment(context);
+  const row = await activeAttachment(context, `a.name, a.revision, COALESCE(f.size_bytes, 0) AS sizeBytes,
+    f.object_key, f.content_type, f.etag`).first<{
+      name: string; revision: number; sizeBytes: number;
+      object_key: string | null; content_type: string | null; etag: string | null;
+    }>();
   if (!row || !row.object_key || !row.etag || !row.content_type) return context.json({ error: "attachment_not_found" }, 404);
   const revision = context.req.query("revision");
   if (revision && Number(revision) !== row.revision) {
@@ -146,7 +146,7 @@ async function updateAttachment(context: Context<AppEnvironment>, action: "edit"
 
   if (action === "edit") {
     const input = attachmentPatchSchema.safeParse(await context.req.json().catch(() => null));
-    const row = await loadAttachment(context);
+    const row = await activeAttachment(context, "a.kind, a.name, a.url").first<Pick<ScoreAttachment, "kind" | "name" | "url">>();
     if (!row) return context.json({ error: "attachment_not_found" }, 404);
     if (!input.success) return context.json({ error: "invalid_attachment" }, 400);
     const { name, url } = input.data;
@@ -172,10 +172,10 @@ async function updateAttachment(context: Context<AppEnvironment>, action: "edit"
   }
 }
 
-async function loadAttachment(context: Context<AppEnvironment>) {
-  return context.env.DB.prepare(`SELECT ${attachmentColumns} ${readableAttachments}
+function activeAttachment(context: Context<AppEnvironment>, columns: string) {
+  return context.env.DB.prepare(`SELECT ${columns} ${readableAttachments}
     AND a.id = ? AND a.choir_id = ? AND a.score_id = ? AND a.trashed_at IS NULL`)
-    .bind(context.req.param("attachmentId"), context.req.param("choirId"), context.req.param("scoreId")).first<AttachmentRow>();
+    .bind(context.req.param("attachmentId"), context.req.param("choirId"), context.req.param("scoreId"));
 }
 async function requireWrite(context: Context<AppEnvironment>, operation: "uploadFiles" | "modifyFiles" | "trashFiles") {
   const choirId = context.req.param("choirId")!;
