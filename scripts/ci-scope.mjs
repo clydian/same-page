@@ -58,6 +58,7 @@ function withoutPublicCopy(json) {
 
 export function determineCiScope({ cwd, eventName, event }) {
   const full = (reason) => ({ full: true, ...allChecks(), browserGroup: "all", reason });
+  if (eventName === "workflow_dispatch") return full("Revalidate current main for Beta.");
   const baseSha = eventName === "pull_request"
     ? event?.pull_request?.base?.sha
     : eventName === "push" ? event?.before : undefined;

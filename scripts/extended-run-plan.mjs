@@ -42,7 +42,7 @@ export async function sourceArtifact({ repository, runId, sha, token, fetchImpl 
 async function main() {
   const event = JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH, 'utf8'));
   const run = event.workflow_run;
-  const allowed = run?.event === 'push' && run.head_branch === 'main' && run.conclusion === 'success' &&
+  const allowed = ['push', 'workflow_dispatch'].includes(run?.event) && run.path === '.github/workflows/ci.yml' && run.head_branch === 'main' && run.conclusion === 'success' &&
     run.head_repository?.full_name === process.env.GITHUB_REPOSITORY && /^[a-f0-9]{40}$/.test(run.head_sha ?? '');
   const proceed = allowed && await wasBetaAdmitted({ repository: process.env.GITHUB_REPOSITORY, runId: run.id, attempt: run.run_attempt, token: process.env.GITHUB_TOKEN });
   const artifact = proceed ? await sourceArtifact({ repository: process.env.GITHUB_REPOSITORY, runId: run.id, sha: run.head_sha, token: process.env.GITHUB_TOKEN }) : null;

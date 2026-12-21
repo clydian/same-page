@@ -356,7 +356,7 @@ describe('admission audit', () => {
   ];
   const iso = time => new Date(time).toISOString();
 
-  function fixtureAudit({ state = {}, headBranch = 'main', initialization = {}, ledger = records, jobCount } = {}) {
+  function fixtureAudit({ state = {}, headBranch = 'main', initialization = {}, event = 'push', ledger = records, jobCount } = {}) {
     const requests = [];
     const get = async path => {
       requests.push(path);
@@ -367,7 +367,7 @@ describe('admission audit', () => {
       if (path.startsWith('/deployments/')) return [{ state: 'in_progress', created_at: iso(bootstrap.time),
         log_url: `https://github.com/${repository}/actions/runs/${bootstrap.run}` }];
       const identity = ({ run, build }, isBootstrap) => ({
-        id: run, head_sha: build, head_branch: headBranch, event: isBootstrap ? 'workflow_dispatch' : 'push',
+        id: run, head_sha: build, head_branch: headBranch, event: isBootstrap ? 'workflow_dispatch' : event,
         repository: { full_name: repository }, head_repository: { full_name: repository },
         path: `.github/workflows/${isBootstrap ? 'bootstrap-release-channels' : 'ci'}.yml`,
       });
@@ -406,6 +406,11 @@ describe('admission audit', () => {
     expect(await readAudit()).toEqual(audit);
     expect(requests.filter(path => path.startsWith('/actions/runs/11/'))).toHaveLength(1);
     expect(requests.filter(path => path.startsWith('/actions/runs/13/'))).toHaveLength(2);
+  });
+
+  it('accepts manual CI admissions and rejects PR evidence', async () => {
+    expect((await fixtureAudit({ event: 'workflow_dispatch' }).readAudit()).attempts).toHaveLength(3);
+    await expect(fixtureAudit({ event: 'pull_request' }).readAudit()).rejects.toThrow('Untrusted production admission');
   });
 
   it('stops on an incomplete ledger, missing jobs or an untrusted run', async () => {

@@ -336,6 +336,18 @@ test("deployment follows the successful verification gate even when an ancestor 
     needs: { verify: { result: "success", outputs: { deploy: "true" } } },
     ...overrides,
   });
+  const manual = { github: { event_name: "workflow_dispatch", ref: "refs/heads/main" }, inputs: { publish_beta: true } };
+  const dispatch = determineCiScope({ eventName: "workflow_dispatch", event: {} });
+  for (const key of ["full", "client", "worker", "migration", "build", "visual", "smoke", "pwa", "performance", "deploy"]) {
+    assert.equal(dispatch[key], true, key);
+  }
+  assert.equal(evaluate(manual), true);
+  assert.equal(evaluate({ ...manual, inputs: { publish_beta: false } }), false);
+  assert.equal(evaluate({ ...manual, vars: { RELEASE_CHANNELS_ENABLED: "false" } }), false);
+  assert.equal(evaluate({ ...manual, needs: { verify: { result: "failure", outputs: { deploy: "true" } } } }), false);
+  for (const ref of ["refs/tags/main", "refs/heads/other"]) {
+    assert.equal(evaluate({ ...manual, github: { ...manual.github, ref } }), false);
+  }
   assert.equal(evaluate(), true, "a skipped unselected ancestor must not suppress a verified release");
   assert.equal(evaluate({ cancelled: () => true }), false);
   for (const enabled of ["false", "", undefined]) {
@@ -402,6 +414,10 @@ test("container deployment trusts only its workspace before real Git release adm
     globalThis.fetch = async (url, init = {}) => {
       const target = new URL(url);
       assert.equal(target.origin, "https://api.github.com");
+      if (target.pathname === "/repos/fixture/repo/git/ref/heads/main") {
+        assert.equal(init.method, "GET");
+        return Response.json({ object: { sha: process.env.MAIN_SHA } });
+      }
       assert.match(target.pathname, /^\\/repos\\/fixture\\/repo\\/deployments(?:\\/42\\/statuses)?$/);
       const body = init.body ? JSON.parse(init.body) : undefined;
       appendFileSync(process.env.CALLS_FILE, JSON.stringify({ method: init.method, body }) + "\\n");
@@ -413,13 +429,13 @@ test("container deployment trusts only its workspace before real Git release adm
     };
   `);
   const admission = fileURLToPath(new URL("./release-admission.mjs", import.meta.url));
-  const admit = (sha = current, previous = base) => {
+  const admit = (sha = current, previous = base, manual = {}) => {
     const output = path.join(root, "github-output");
     writeFileSync(output, "");
     writeFileSync(callsFile, "");
     const result = spawnSync(process.execPath, ["--import", hook, admission, "admit"], {
       cwd, encoding: "utf8", env: {
-        ...env, GITHUB_SHA: sha, PREVIOUS_SHA: previous, GITHUB_RUN_ID: "42",
+        ...env, ...manual, GITHUB_SHA: sha, PREVIOUS_SHA: previous, GITHUB_RUN_ID: "42",
         GITHUB_REPOSITORY: "fixture/repo", GITHUB_TOKEN: "fixture", GITHUB_OUTPUT: output, CALLS_FILE: callsFile,
       },
     });
@@ -441,6 +457,14 @@ test("container deployment trusts only its workspace before real Git release adm
   const trusted = execFileSync("git", ["config", "--global", "--get-all", "safe.directory"], { cwd, env, encoding: "utf8" });
   assert.equal(trusted, `${cwd}\n`);
   assert.match(rawGit(sibling).stderr, /detected dubious ownership/);
+
+  const manual = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/main", MAIN_SHA: current };
+  assert.equal(admit(current, base, manual).status, 0);
+  for (const override of [{ MAIN_SHA: old }, { GITHUB_REF: "refs/tags/main" }]) {
+    const blocked = admit(current, base, { ...manual, ...override });
+    assert.notEqual(blocked.status, 0);
+    assert.deepEqual(blocked.calls, []);
+  }
 
   const wrongSha = admit(base);
   assert.notEqual(wrongSha.status, 0);
