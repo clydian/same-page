@@ -9,6 +9,12 @@ import { Context, type Exit, type RootOptions } from "./navigation-context";
 
 type HistoryTarget = { key: string; delta: number };
 
+// Download links in Aria menus address the API outside the App router.
+function useMenuHref(href: string) {
+  const route = useHref(href);
+  return href.startsWith("/api/") || /^https?:\/\//.test(href) ? href : route;
+}
+
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const t = useMessages("common");
   const entries = useRef<Exit[]>([]);
@@ -127,7 +133,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     else if (entries.current.length) afterEditing(() => replaceAt(target, path, state));
     else replaceAt(target, path, state);
   };
-  return <AriaRouterProvider navigate={(to, options) => { void navigate(to, options); }} useHref={useHref}><Context value={{ register, back, afterEditing, returnState, replaceRoot }}>
+  return <AriaRouterProvider navigate={(to, options) => { void navigate(to, options); }} useHref={useMenuHref}><Context value={{ register, back, afterEditing, returnState, replaceRoot }}>
     {dataRouter && <HistoryExit routeExit={formsOnly} active={activeCount > 0} consume={consume} setRetry={setRetry}
       isReplacementTarget={key => pendingReplace.current?.key === key} />}
     {!obsoleteDrive && children}

@@ -349,7 +349,7 @@ async function verifyAnimationCaching(browser, origin) {
   try {
     const page = await context.newPage();
     const requestStart = animationRequests.length;
-    // An explicit landing-page visit skips drive restoration, which can remount the demos.
+    // The offline product guide is part of the App. The public home is outside its scope.
     await page.goto(`${origin}/app/mine/product`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -386,12 +386,14 @@ async function verifyAnimationCaching(browser, origin) {
 
     await page.goBack();
     await shared.waitFor();
-    // Back navigation can restore the footer with the practice animations in view.
-    // Return to the top while motion is reduced before testing one visible WebP.
+    // This guide starts directly with the notes section. Keep just its
+    // heading and copy in view until the first illustration enters.
+    await page.setViewportSize({ width: 320, height: 160 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await expect(shared).not.toBeInViewport();
     assert.equal(animationRequests.length, requestStart, "returning with reduced motion must not fetch animations");
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 320, height: 320 });
     // Motion changes remount the illustration. Scroll its stable slide into view.
     await activeNote.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect(shared).toBeInViewport({ ratio: 0.5 });

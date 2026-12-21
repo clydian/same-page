@@ -4,7 +4,7 @@ import { defaultAppShellPermissions, withAppShellPermissions } from "../src/shar
 import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackCachePrefix } from '../src/shared/playback-assets';
 import { isPublicIntroMedia, publicIntroMedia } from "./public-intro-media";
-import { isApiPath } from '../src/client/pwa-navigation';
+import { isApiPath, workerAssetPath } from '../src/client/pwa-navigation';
 import { appWindows, ShellRuntime, type ManifestEntry } from './shell-runtime';
 import { updateFailureReason } from '../src/shared/update-diagnostics';
 declare const __SAME_PAGE_BUILD_ID__: string;
@@ -181,6 +181,8 @@ async function animation(event: FetchEvent, entry?: ManifestEntry) {
 scope.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== scope.location.origin) return;
+  const worker = workerAssetPath(url.pathname);
+  if (worker) url.pathname = worker;
   const entry = !url.search && event.request.mode !== 'navigate' && !event.request.headers.has('range')
     ? assets.get(url.pathname) : undefined;
   if (entry && (bootstrap !== null || entry.optional)) {
@@ -195,7 +197,7 @@ scope.addEventListener('fetch', event => {
   if (isApiPath(url.pathname)) return;
   const staticAsset = url.pathname.startsWith("/_releases/") || /^\/(?:assets|pdfjs|font|soundfont|playback)\//.test(url.pathname) || /\.(?:m?js|css|wasm|pdf|xml|musicxml|mxl|png|webp|ico|woff2?|json|webmanifest|tgz|txt|map)$/i.test(url.pathname) || manifest.some(entry => new URL(entry.url, scope.registration.scope).pathname === url.pathname && url.pathname !== new URL(scope.registration.scope).pathname);
   if (animations.test(url.pathname)) event.respondWith(animation(event));
-  else if (staticAsset) event.respondWith(playbackAsset(event.request));
+  else if (staticAsset) event.respondWith(playbackAsset(worker ? new Request(url, { signal: event.request.signal }) : event.request));
   else if (event.request.mode === 'navigate') {
     // Preserve the host's explicit index URL canonicalization, also offline.
     // This is a new redirect response, never a fetched redirected HTML body.

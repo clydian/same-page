@@ -1,24 +1,25 @@
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useHref, useLocation } from 'react-router-dom';
 
 // Request from the link's activation. The route owns cleanup even while the
 // lazy piano bundle is loading, or if the user immediately goes back.
 export function usePianoDisplay() {
   const { key, pathname } = useLocation();
+  const href = useHref(pathname);
   const link = useRef<HTMLAnchorElement>(null);
   const session = useRef<{ target: string; from: string; top: number; release: () => void } | null>(null);
 
   useLayoutEffect(() => () => session.current?.release(), []);
   useLayoutEffect(() => {
     const current = session.current;
-    if (!current || pathname === current.target) return;
+    if (!current || href === current.target) return;
     session.current = null;
     current.release();
     if (key === current.from) {
       link.current?.focus({ preventScroll: true });
       document.documentElement.scrollTop = current.top;
     }
-  }, [key, pathname]);
+  }, [key, href]);
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

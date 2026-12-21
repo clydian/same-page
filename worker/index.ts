@@ -1,7 +1,7 @@
 import { appTransition, website } from "./website";
 import { publicIntroPath } from "../src/shared/public-intro-paths";
 import { servePublicIntro } from "./public-intro";
-import { isApiPath } from "../src/client/pwa-navigation";
+import { isApiPath, workerAssetPath } from "../src/client/pwa-navigation";
 import { legacyAsset, serveReleaseAsset } from "./releases/assets";
 import { releaseRoutes } from "./releases/routes";
 import { serveStaticAppShell, serveStaticAsset } from "./static-assets";
@@ -57,6 +57,13 @@ const app = new Hono<AppEnvironment>();
 app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   if (path === publicIntroPath || path.startsWith(publicIntroPath + "/")) return servePublicIntro(c.req.raw, c.env.FRONTEND_RELEASES);
+  const worker = workerAssetPath(path);
+  if (worker) {
+    const request = new Request(new URL(worker, c.req.url), c.req.raw);
+    if (c.env.RELEASE_CHANNELS_ENABLED === "true") return serveReleaseAsset(request, c.env);
+    const local = worker.replace(/^\/_releases\/[a-f0-9]{40}\//, "/");
+    return serveStaticAsset(new Request(new URL(local, c.req.url), request), c.env.ASSETS);
+  }
   const site = await website(c.req.raw, c.env);
   if (site) return site;
   if ((c.env.RELEASE_CHANNELS_ENABLED === "true" || path.startsWith("/_releases/") && Boolean(c.env.FRONTEND_RELEASES) && !c.env.PERFORMANCE_TEST_DELAY_MS) && !isApiPath(path) && !path.startsWith("/.well-known/")) return serveReleaseAsset(c.req.raw, c.env);

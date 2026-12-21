@@ -43,7 +43,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ action: body.action, revision: layerRevision, sharedLayerRevision: layerRevision, activeSharedSlots: deletedAt === null ? ["E", "S", "A", "T", "B"] : ["S", "A", "T", "B"] }) });
       }
       const response = fixture.resolve({ pathname, method, body, identity, cookie: request.headers().cookie ?? "" });
-      if (pathname === `${drive.replace("/choirs/", "/api/choirs/")}/shared-layers`) {
+      if (pathname === `${drive.replace("/app/", "/api/")}/shared-layers`) {
         const payload = JSON.parse(response.body);
         payload.sharedLayerRevision = layerRevision;
         payload.activeSharedSlots = deletedAt === null ? ["E", "S", "A", "T", "B"] : ["S", "A", "T", "B"];

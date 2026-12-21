@@ -22,7 +22,7 @@ it("keeps manual help available without a native prompt, and copies no invite or
   fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "已了解，打开安装提示" })).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "合谱网址", hidden: true })).toHaveValue(`${location.origin}/`);
+  expect(screen.getByRole("textbox", { name: "合谱网址", hidden: true })).toHaveValue(`${location.origin}/app/install`);
 });
 
 it("consumes a deferred prompt once and keeps help after cancellation", async () => {

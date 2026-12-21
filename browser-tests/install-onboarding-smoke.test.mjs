@@ -118,14 +118,13 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/04-android.png" });
   await androidPage.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
-    Object.defineProperty(event, "prompt", { value: async () => ({ outcome: "accepted" }) });
+    Object.defineProperty(event, "prompt", { value: async () => { window.prompted = navigator.userActivation.isActive; return { outcome: "accepted" }; } });
     window.dispatchEvent(event);
   });
   await androidPage.getByRole("button", { name: "安装合谱", exact: true }).click();
-  await androidPage.getByRole("dialog").getByRole("button", { name: "添加到主屏幕", exact: true }).click();
-  await expect(androidPage.getByRole("dialog").getByText("桌面没有合谱图标？")).toBeVisible();
+  assert.equal(await androidPage.evaluate(() => window.prompted), true);
+  await expect(androidPage.getByText("桌面没有合谱图标？")).toBeVisible();
   await androidPage.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
-  await androidPage.getByRole("button", { name: "关闭安装引导" }).click();
   const recovery = androidPage.getByText("桌面没有合谱图标？");
   await expect(recovery).toBeVisible();
   await expect(recovery.locator("..")).not.toHaveAttribute("open");

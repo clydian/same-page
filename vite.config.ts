@@ -64,6 +64,13 @@ export default defineConfig(({ isPreview, command, mode }) => {
   };
   return ({
   base: assetBase,
+  // Dedicated workers are new clients. Their entry URLs must be inside the
+  // registration scope to start offline, including the PDF and music workers.
+  experimental: {
+    renderBuiltUrl(file: string) {
+      if (/\.worker-[\w-]+\.m?js$/.test(file)) return "/app" + assetBase + file;
+    },
+  },
   ...(testState && isPreview ? { root: testState } : {}),
   ...(testState ? { cacheDir: `${testState}/vite-cache`, envDir: testState } : {}),
   server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },

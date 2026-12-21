@@ -7,7 +7,8 @@ import { AppLocaleProvider } from "../i18n/provider";
 import { MarketingHome } from "./routes/marketing-home";
 import HelpPage from "./routes/help-page";
 import PolicyPage from "./routes/policy-pages";
-import PrivacyPage from "./routes/privacy-page";
+import { lazy, Suspense } from "react";
+import { LoadingStatus } from "./components/loading-status";
 import MicrophoneGuide from "./routes/microphone-guide";
 import { OrdinaryPage } from "./components/ordinary-page";
 import { NavigationProvider } from "./navigation/navigation";
@@ -17,14 +18,20 @@ import { useMessages } from "../i18n";
 import "./styles.css";
 import "./appearance/appearance.css";
 
+const PrivacyPage = lazy(() => import("./routes/privacy-page"));
+
 export function Website() {
+  const common = useMessages("common");
   const t = useMessages("language");
   return <FeedbackToastProvider><OrdinaryPage><Routes>
     <Route path="/" element={<MarketingHome />} />
     <Route path="/help" element={<HelpPage />} />
     <Route path="/help/mic" element={<MicrophoneGuide />} />
     <Route path="/privacy" element={<div className="privacy-page">
-      <TaskHeader title={t("privacy")} backTo="/" /><PrivacyPage />
+      <TaskHeader title={t("privacy")} backTo="/" />
+      <Suspense fallback={<LoadingStatus>{common("routeLoading", { title: t("privacy") })}</LoadingStatus>}>
+        <PrivacyPage />
+      </Suspense>
     </div>} />
     {(["pricing", "terms", "refunds"] as const).map(kind =>
       <Route key={kind} path={"/" + kind} element={<PolicyPage kind={kind} />} />)}

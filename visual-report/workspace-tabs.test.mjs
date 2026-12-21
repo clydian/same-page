@@ -114,7 +114,7 @@ for (const [name, engine, viewport] of [
   const settings = page.getByRole("region", { name: "应用设置" });
   await expect(drive.getByRole("link", { name: "云盘内身份" })).toHaveAttribute("href", "/app" + primary + "/me");
   await expect(settings.getByRole("link", { name: "使用手册" })).toHaveAttribute("href", "/help");
-  await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
+  await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/app/diagnostics");
   await expect(settings.getByRole("link", { name: "视唱练习", exact: true })).toHaveCount(0);
   if (tablet) expect(await edges(page.locator(".workspace-settings"))).toEqual(workspaceEdges);
   await tab("文件").click();

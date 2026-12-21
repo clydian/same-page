@@ -52,7 +52,7 @@ try {
   );
   await page.goto(origin + appLaunchPath, { waitUntil: "domcontentloaded" });
   // A single confirmed membership enters directly from the app launcher.
-  await page.waitForURL(`${origin}/choirs/visual-choir`);
+  await page.waitForURL(`${origin}/app/choirs/visual-choir`);
   await page.locator(".file-list").waitFor({ state: "visible" });
   const enterRequests = [...requestOrder];
   assert.equal(
@@ -67,7 +67,7 @@ try {
   );
   await page.locator("html[data-reader-runtime='ready']").waitFor();
   await pdfWorkerPrepared;
-  await page.locator('.file-row__open[href="/choirs/visual-choir/scores/visual-score"]').click();
+  await page.locator('.file-row__open[href="/app/choirs/visual-choir/scores/visual-score"]').click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({
     state: "visible",
   });
@@ -79,7 +79,7 @@ try {
     window.__SAME_PAGE_DIAGNOSTICS__?.loadingPerformance().records.some(
       (record) => record.name === "exit-score:duration",
     ));
-  await page.locator('.file-row__open[href="/choirs/visual-choir/scores/visual-score"]').click();
+  await page.locator('.file-row__open[href="/app/choirs/visual-choir/scores/visual-score"]').click();
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({
     state: "visible",
   });
