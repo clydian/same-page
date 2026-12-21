@@ -90,7 +90,7 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
       <output>
         <span>{visitLabel(selected.visit)}</span>{' · '}
         {note?.errorBeats != null && note.errorMs !== null
-          ? <>{t(note.errorMs < 0 ? 'rhythm.early' : note.errorMs > 0 ? 'rhythm.late' : 'rhythm.onTime')}{' '}
+          ? <>{t(`rhythm.${note.status}`)}{' '}
             <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
             <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>
           : t(`rhythm.${selected.status}`)}

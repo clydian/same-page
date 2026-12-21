@@ -3,8 +3,9 @@ import { scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetT
 
 const minimumAlignmentPairs = 6;
 const maximumDriftMs = 18;
-const minimumPairMarginMs = 12;
-const tailFraction = .2;
+const ambiguityMarginMs = 12;
+const consensusMs = 40;
+const epsilonMs = 1e-7;
 
 export type TakeAlignment = { kind: 'aligned'; delay: number; shift: number; score: RhythmScore } |
   { kind: 'insufficientRhythmEvents' | 'unclear' | 'outOfRange' };
@@ -18,22 +19,20 @@ function fitOffset(score: RhythmScore, seed: number) {
   const pairs = score.targets.flatMap(({ errorMs, tapTime }, index) =>
     errorMs === null || tapTime === null ? [] : [{ index, errorMs, tapTime }]);
   if (pairs.length < Math.max(minimumAlignmentPairs, .5 * score.targets.length, .5 * score.taps.length)) return;
-  // Trim by signed residual, keeping the original pairs in score order for the drift check.
-  const errors = pairs.map(pair => pair.errorMs).sort((a, b) => a - b);
-  const tail = Math.floor(errors.length * tailFraction);
-  const middle = errors.slice(tail, errors.length - tail);
-  const center = medianOffset(middle);
-  const mad = medianOffset(middle.map(error => Math.abs(error - center)));
-  if (mad > maximumDriftMs) return;
-  const radius = Math.max(minimumPairMarginMs, Math.min(35, mad * 2.5));
-  const inliers = pairs.filter(pair => Math.abs(pair.errorMs - center) <= radius);
-  if (inliers.length < middle.length) return;
-  // Compare both halves before trimming so a steady timing drift can't look constant.
+  // Fit a constant delay, independently of how many points each match earns.
+  const center = medianOffset(pairs.map(pair => pair.errorMs));
+  const inliers = pairs.filter(pair => Math.abs(pair.errorMs - center) <= consensusMs + epsilonMs);
+  if (inliers.length < .6 * pairs.length || inliers.length <= score.taps.length / 2) return;
+  // Compare corresponding taps half a take apart. A steady drift moves
+  // most of them in the same direction, unlike alternating early/late taps.
   const half = Math.floor(pairs.length / 2);
-  const first = medianOffset(pairs.slice(0, half).map(pair => pair.errorMs));
-  const last = medianOffset(pairs.slice(half).map(pair => pair.errorMs));
-  if (Math.abs(first - last) > maximumDriftMs) return;
-  return { seed, inliers, pairs: pairs.length, effective: seed + center };
+  let direction = 0;
+  for (let i = 0; i < half; i++) {
+    const change = pairs[pairs.length - half + i].errorMs - pairs[i].errorMs;
+    if (Math.abs(change) > maximumDriftMs + epsilonMs) direction += Math.sign(change);
+  }
+  const drifting = Math.abs(direction) > half / 2;
+  return { seed, inliers, drifting, pairs: pairs.length, effective: seed + center };
 }
 
 export function alignRhythmTake(targets: readonly RhythmTargetTiming[], taps: readonly number[], timing: RhythmRunTiming,
@@ -51,12 +50,13 @@ export function alignRhythmTake(targets: readonly RhythmTargetTiming[], taps: re
     return fit ? [fit] : [];
   }).sort((a, b) => b.inliers.length - a.inliers.length || b.pairs - a.pairs);
   const best = fits[0];
-  // Compare all pairs here. A probe can gain a match by putting a stray tap in the window.
-  if (!best || best.pairs < .8 * mostPairs ||
+  // Reject drift on the strongest fit instead of falling through to a
+  // weaker fit shifted by a beat. A stray tap can also inflate the pair count.
+  if (!best || best.drifting || best.pairs < .8 * mostPairs ||
     fits.some(fit => fit.inliers.length === best.inliers.length && fit.pairs === best.pairs &&
-      Math.abs(fit.effective - best.effective) > minimumPairMarginMs)) return { kind: 'unclear' };
+      Math.abs(fit.effective - best.effective) > ambiguityMarginMs)) return { kind: 'unclear' };
   const { effective, inliers, seed } = best;
-  if (Math.abs(effective) > rhythmLatencyLimit + 1e-7) return { kind: 'outOfRange' };
+  if (Math.abs(effective) > rhythmLatencyLimit + epsilonMs) return { kind: 'outOfRange' };
   const delay = Math.round(effective) || 0;
   const shift = delay - baseline;
   const score = delay === baseline ? original : scoreRhythm(targets, taps, timing, delay);
