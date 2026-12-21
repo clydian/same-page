@@ -2,6 +2,13 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_beta:
+        description: 重新验证当前 main 并发布 Beta（含生产 Worker，不切换 Stable）
+        type: boolean
+        required: true
+        default: false
   push:
     branches: [main]
 
@@ -16,6 +23,7 @@ concurrency:
 
 jobs:
   scope:
+    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.publish_beta)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -362,7 +370,7 @@ jobs:
     # bootstrap workflow may deploy. Later main pushes cannot replace its baseline.
     # Unselected checks may be skipped. The verify gate decides whether every
     # selected check passed; do not inherit success() across skipped ancestors.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
     needs: verify
     runs-on: ubuntu-latest
     # Channel publication runs the same browser compatibility probe as platform.

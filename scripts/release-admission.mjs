@@ -4,11 +4,11 @@ import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-function github({ repository, token, fetchImpl = fetch }) {
+function github({ repository, token, fetchImpl = fetch }, endpoint = "deployments") {
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/);
   assert.ok(token, "GitHub token is required");
   return async (suffix, body) => {
-    const response = await fetchImpl(`https://api.github.com/repos/${repository}/deployments${suffix}`, {
+    const response = await fetchImpl(`https://api.github.com/repos/${repository}/${endpoint}${suffix}`, {
       method: body ? "POST" : "GET",
       headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "content-type": "application/json", "X-GitHub-Api-Version": "2022-11-28" },
       body: body ? JSON.stringify(body) : undefined,
@@ -62,6 +62,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const options = { cwd: process.cwd(), sha: process.env.GITHUB_SHA, runId: process.env.GITHUB_RUN_ID, repository: process.env.GITHUB_REPOSITORY, token: process.env.GITHUB_TOKEN };
   if (process.argv[2] === "admit") {
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(), options.sha);
+    if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") {
+      assert.equal(process.env.GITHUB_REF, "refs/heads/main");
+      const main = await github(options, "git/ref/heads/main")("");
+      assert.equal(main.object?.sha, options.sha, "main moved while waiting for production admission");
+    }
     const result = await admitRelease(options);
     appendFileSync(process.env.GITHUB_OUTPUT, `proceed=${result.proceed}\ndeployment_id=${result.deploymentId ?? ""}\n`);
     console.log(result.proceed ? `Admitted ${options.sha}` : `Skipped ancestor of ${result.previous}`);
