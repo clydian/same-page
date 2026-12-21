@@ -340,3 +340,42 @@
   background: #12634f;
 }
 .score-assistant form:has(time) { flex-wrap: nowrap; }
+dialog.score-assistant {
+  top: auto;
+  left: auto;
+  margin: 0;
+  max-width: none;
+}
+.score-assistant[data-full][open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.score-assistant[data-full] > * {
+  flex: none;
+  width: min(100%, 680px);
+}
+.score-assistant[data-full] > .sa-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.score-assistant[data-full] section {
+  padding: 18px 0;
+}
+@media (max-width: 430px) {
+  .score-assistant .sa-row { gap: 1px; }
+  .score-assistant .sa-row strong { font-size: 15px; }
+  .score-assistant .sa-row select { max-width: 29%; font-size: 13px; }
+}

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowUp, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp, Maximize2, Minimize2, SlidersHorizontal, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
@@ -127,6 +127,14 @@ export default function ScoreAssistant(
   const [image, setImage] = useState("");
   const [selected, pick] = useState<Material[]>([]);
   const [provider, setProvider] = useState<Provider>("openai");
+  const [full, expand] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const panel = dialog.current!;
+    if (full) panel.showModal();
+    else panel.show();
+    return () => panel.close();
+  }, [full]);
   const [settings, configure] = useState(false);
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
@@ -146,7 +154,8 @@ export default function ScoreAssistant(
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
   useExitLayer(true, "overlay", () => {
-    onClose();
+    if (full) expand(false);
+    else onClose();
     return true;
   });
   useEffect(() => {
@@ -271,12 +280,22 @@ export default function ScoreAssistant(
     pick(next);
   }
   return (
-    <aside
+    <dialog
+      ref={dialog}
       className="score-assistant"
-      role="dialog"
+      data-full={full || undefined}
+      onCancel={(e) => {
+        e.preventDefault();
+        expand(false);
+      }}
       aria-label={t("assistant.title")}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          e.preventDefault();
+          if (full) expand(false);
+          else onClose();
+        }
       }}
     >
       <div className="sa-row">
@@ -307,6 +326,9 @@ export default function ScoreAssistant(
             </button>
           </>
         )}
+        <button aria-label={full ? t("exitFullScreen") : t("readFullScreen")} onClick={() => expand(!full)}>
+          {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        </button>
         <button aria-label={t("close")} onClick={onClose}>
           <X size={19} />
         </button>
@@ -314,102 +336,104 @@ export default function ScoreAssistant(
       {error && <p role="alert">{t(`assistant.${error}`)}</p>}
       {source && error !== "denied" && error !== "off" && (
         <>
-          {settings && (
-            <div className="sa-materials">
-              <div className="sa-meta">
-                {props.title} · {t("pageNumber", { pageNumber: page })}
+          <div className="sa-body">
+            {settings && (
+              <div className="sa-materials">
+                <div className="sa-meta">
+                  {props.title} · {t("pageNumber", { pageNumber: page })}
+                </div>
+                {source.materials.length > 0 && (
+                  <>
+                    <small>{t("assistant.scope")}</small>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selected.length > 0}
+                        disabled={pending}
+                        onChange={(e) => {
+                          clear();
+                          pick(e.target.checked ? source.materials : []);
+                        }}
+                      />
+                      {t("assistant.include")}
+                    </label>
+                    {source.materials.map((m) => {
+                      const checked = selected.some((x) => x.id === m.id);
+                      return (
+                        <label key={m.id}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={pending}
+                            onChange={(e) => toggle(m, e.target.checked)}
+                          />
+                          {label(m)}
+                        </label>
+                      );
+                    })}
+                  </>
+                )}
+                <small className="sa-privacy">
+                  {t("assistant.privacy")} {source.dictation && t("assistant.voiceNotice")}
+                </small>
               </div>
-              {source.materials.length > 0 && (
+            )}
+            {source.source === "pdf" &&
+              (previewing || settings || result || question || source.reason === "parse") &&
+              !dictating && (
                 <>
-                  <small>{t("assistant.scope")}</small>
-                  <label>
+                  {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
+                  <label className="sa-selection">
+                    {t("assistant.region")}
                     <input
-                      type="checkbox"
-                      checked={selected.length > 0}
+                      type="range"
+                      min="0"
+                      max="100"
                       disabled={pending}
+                      value={position}
                       onChange={(e) => {
-                        clear();
-                        pick(e.target.checked ? source.materials : []);
+                        setImage("");
+                        move(Number(e.target.value));
+                        show(undefined);
+                        fail(undefined);
                       }}
                     />
-                    {t("assistant.include")}
                   </label>
-                  {source.materials.map((m) => {
-                    const checked = selected.some((x) => x.id === m.id);
-                    return (
-                      <label key={m.id}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          disabled={pending}
-                          onChange={(e) => toggle(m, e.target.checked)}
-                        />
-                        {label(m)}
-                      </label>
-                    );
-                  })}
+                  {image && <img src={image} alt={t("assistant.region")} />}
                 </>
               )}
-              <small className="sa-privacy">
-                {t("assistant.privacy")} {source.dictation && t("assistant.voiceNotice")}
-              </small>
-            </div>
-          )}
-          {source.source === "pdf" &&
-            (previewing || settings || result || question || source.reason === "parse") &&
-            !dictating && (
-              <>
-                {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
-                <label className="sa-selection">
-                  {t("assistant.region")}
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    disabled={pending}
-                    value={position}
-                    onChange={(e) => {
-                      setImage("");
-                      move(Number(e.target.value));
-                      show(undefined);
-                      fail(undefined);
-                    }}
-                  />
-                </label>
-                {image && <img src={image} alt={t("assistant.region")} />}
-              </>
+            {result && (
+              <section aria-live="polite">
+                <p ref={responseStart} className="sa-user">
+                  {result.question}
+                </p>
+                <AnswerSurface answer={result.answer} bars={result.bars} onPractice={props.onPractice} />
+                {result.bars && (
+                  <small>{result.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}</small>
+                )}
+                {result.used.length > 0 && (
+                  <div className="sa-used">
+                    <b>{t("assistant.used")}</b>
+                    {result.used.map((i) => {
+                      const m = selected[i];
+                      return (
+                        m && (
+                          <div key={i}>
+                            [{i + 1}] {label(m)}
+                            {m.kind !== "markdown" &&
+                              " · " +
+                                t("pageNumber", {
+                                  pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
+                                })}
+                          </div>
+                        )
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             )}
-          {result && (
-            <section aria-live="polite">
-              <p ref={responseStart} className="sa-user">
-                {result.question}
-              </p>
-              <AnswerSurface answer={result.answer} bars={result.bars} onPractice={props.onPractice} />
-              {result.bars && (
-                <small>{result.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}</small>
-              )}
-              {result.used.length > 0 && (
-                <div className="sa-used">
-                  <b>{t("assistant.used")}</b>
-                  {result.used.map((i) => {
-                    const m = selected[i];
-                    return (
-                      m && (
-                        <div key={i}>
-                          [{i + 1}] {label(m)}
-                          {m.kind !== "markdown" &&
-                            " · " +
-                              t("pageNumber", {
-                                pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
-                              })}
-                        </div>
-                      )
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
+          </div>
           {!settings && (focused || question.trim()) && !dictating && (
             <small className="sa-privacy">{t("assistant.privacy")}</small>
           )}
@@ -462,6 +486,6 @@ export default function ScoreAssistant(
           )}
         </>
       )}
-    </aside>
+    </dialog>
   );
 }

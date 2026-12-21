@@ -2,6 +2,8 @@
 
 默认关闭。前端使用 `npm ci` 和 `npm run build:assistant` 构建，等同于为现有构建设置 `VITE_SCORE_ASSISTANT=1`。A2UI 工作区单独使用 Zod 3，应用和 Worker 继续使用 Zod 4。普通构建隐藏入口。
 
+在阅读器右下角点击 XML 播放入口上方的 AI 圆钮。面板右上角的斜箭头可在小窗和应用内全屏之间切换，全屏时按 Esc 返回小窗。切换保留草稿、当前回答和录音状态。
+
 Worker 的运行配置如下。任何密钥都不能放进 Vite 变量。
 
 | 配置 | 用途 |
