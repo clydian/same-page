@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
   probe,
+  sourceCall,
   reply,
   selection,
   type Answer,
@@ -74,6 +75,25 @@ function failure(error: unknown): Failure {
   return code === "limit" || code === "denied" || code === "off" || code === "invalid" ? code : "error";
 }
 
+async function attachmentImage(path: string, attachment: Choice, page: number, signal: AbortSignal) {
+  const task = loadPdfDocument(async (signal) => {
+    const res = await fetch(
+      path + "/attachments/" + encodeURIComponent(attachment.id) + "/file?revision=" + attachment.revision,
+      { signal, redirect: "error", cache: "no-store" },
+    );
+    if (!res.ok || res.headers.get("X-Attachment-Revision") !== String(attachment.revision))
+      throw Error("denied");
+    return res.arrayBuffer();
+  });
+  signal.addEventListener("abort", () => void task.destroy(), { once: true });
+  try {
+    const { document } = await task.promise;
+    return await crop(document, page, null, signal);
+  } finally {
+    await task.destroy();
+  }
+}
+
 export default function ScoreAssistant(
   props: Source & { title: string; onClose: () => void; onPractice: () => void },
 ) {
@@ -83,48 +103,15 @@ export default function ScoreAssistant(
   const [position, move] = useState(50);
   const [image, setImage] = useState("");
   const [selected, pick] = useState<Material[]>([]);
-  const [includeScore, include] = useState(false);
-  const withScore = !selected.length || includeScore;
-  const attachment = selected.find((m) => m.kind === "pdf");
-  const [attachmentPage, turn] = useState("1");
-  const [preview, display] = useState("");
-  const [previewError, previewFail] = useState(false);
-  useEffect(() => {
-    if (!attachment) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const task = loadPdfDocument(async (signal) => {
-        const res = await fetch(
-          path +
-            "/attachments/" +
-            encodeURIComponent(attachment.id) +
-            "/file?revision=" +
-            attachment.revision,
-          { signal, redirect: "error", cache: "no-store" },
-        );
-        if (!res.ok || res.headers.get("X-Attachment-Revision") !== String(attachment.revision))
-          throw Error("denied");
-        return res.arrayBuffer();
-      });
-      controller.signal.addEventListener("abort", () => void task.destroy(), { once: true });
-      try {
-        const { document } = await task.promise;
-        const url = await crop(document, Number(attachmentPage), null, controller.signal);
-        if (!controller.signal.aborted) display(url);
-      } catch {
-        if (!controller.signal.aborted) previewFail(true);
-      } finally {
-        await task.destroy();
-      }
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [path, attachment, attachmentPage]);
   const [measures, select] = useState("");
   const [question, edit] = useState("");
-  const [result, show] = useState<{ question: string; answer: Answer; bars: Bars | null; used: number[] }>();
+  const [result, show] = useState<{
+    question: string;
+    answer: Answer;
+    bars: Bars | null;
+    used: number[];
+    attachmentPage: number | null;
+  }>();
   const responseStart = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     responseStart.current?.scrollIntoView({ block: "nearest" });
@@ -142,7 +129,9 @@ export default function ScoreAssistant(
     void request({ pdf, version, path, page }, signal)
       .then((data) => {
         signal.throwIfAborted();
-        setSource(probe.parse(data));
+        const current = probe.parse(data);
+        setSource(current);
+        pick(current.materials);
       })
       .catch((e) => {
         if (!controller.signal.aborted) fail(failure(e));
@@ -153,7 +142,7 @@ export default function ScoreAssistant(
     };
   }, [pdf, version, path, page]);
   useEffect(() => {
-    if (!withScore || source?.source !== "pdf") return;
+    if (source?.source !== "pdf") return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void crop(pdf, page, position, controller.signal)
@@ -168,7 +157,7 @@ export default function ScoreAssistant(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [pdf, page, position, source, withScore]);
+  }, [pdf, page, position, source]);
   const xml = source?.source === "xml";
   const numbers = measures
     .trim()
@@ -180,20 +169,15 @@ export default function ScoreAssistant(
       id,
       kind,
       revision,
-      ...(kind === "pdf" ? { page: Number(attachmentPage), image: preview } : {}),
     }));
     const payload = {
-      measures: withScore && xml && numbers.length ? numbers : undefined,
-      image: withScore && !xml ? image : undefined,
+      measures: xml && numbers.length ? numbers : undefined,
+      image: !xml ? image : undefined,
       materials,
     };
-    if ((payload.image?.length ?? 0) + preview.length > 600000) {
-      fail("limit");
-      return;
-    }
     if (
       !selection.safeParse({ version, page, question, ...payload }).success ||
-      (withScore && xml && new Set(numbers).size !== numbers.length)
+      (xml && new Set(numbers).size !== numbers.length)
     ) {
       fail("invalid");
       return;
@@ -205,10 +189,26 @@ export default function ScoreAssistant(
     show(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
-      const { info, answer, used } = reply.parse(await request(props, signal, { ...payload, question }));
+      const send = (call?: typeof sourceCall._output) =>
+        request(props, signal, { ...payload, question, call });
+      let data = await send();
+      let attachmentPage: number | null = null;
+      if (data?.call) {
+        const call = sourceCall.parse(data.call);
+        const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
+        if (!call.pdfPage || pdfs.length !== 1) throw Error("denied");
+        attachmentPage = call.pdfPage;
+        const file = pdfs[0];
+        file.page = attachmentPage;
+        file.image = await attachmentImage(path, file, attachmentPage, signal);
+        if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
+        data = await send(call);
+      }
+      const { info, answer, used } = reply.parse(data);
       signal.throwIfAborted();
-      if (info.source !== (withScore ? source.source : "materials")) throw Error("denied");
-      show({ question, answer, used, bars: info.source === "xml" ? info.bars : null });
+      if (info.source !== (payload.measures || payload.image ? source.source : "materials"))
+        throw Error("denied");
+      show({ question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null });
       edit("");
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -237,13 +237,7 @@ export default function ScoreAssistant(
   }
   function toggle(m: Material, checked: boolean) {
     clear();
-    if (m.kind === "pdf") {
-      display("");
-      turn("1");
-      previewFail(false);
-    }
     const next = checked ? [...selected, m] : selected.filter((x) => x.id !== m.id);
-    if (!next.length) include(false);
     pick(next);
   }
   return (
@@ -270,9 +264,21 @@ export default function ScoreAssistant(
           {source.materials.length > 0 && (
             <details className="sa-materials">
               <summary>
-                {t("assistant.materials")} · {selected.length}/3
+                {t("assistant.materials")} · {selected.length}
               </summary>
               <small>{t("assistant.scope")}</small>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={selected.length > 0}
+                  disabled={pending}
+                  onChange={(e) => {
+                    clear();
+                    pick(e.target.checked ? source.materials : []);
+                  }}
+                />
+                {t("assistant.include")}
+              </label>
               {source.materials.map((m) => {
                 const checked = selected.some((x) => x.id === m.id);
                 return (
@@ -280,9 +286,7 @@ export default function ScoreAssistant(
                     <input
                       type="checkbox"
                       checked={checked}
-                      disabled={
-                        pending || (!checked && (selected.length === 3 || (!!attachment && m.kind === "pdf")))
-                      }
+                      disabled={pending}
                       onChange={(e) => toggle(m, e.target.checked)}
                     />
                     {label(m)}
@@ -291,86 +295,48 @@ export default function ScoreAssistant(
               })}
             </details>
           )}
-          {selected.length > 0 && (
-            <div className="sa-chosen">
-              {selected.map((m) => (
-                <span key={m.id}>{label(m)}</span>
-              ))}
-              {attachment && (
-                <label>
-                  {t("assistant.pdfPage")}
-                  <input
-                    type="number"
-                    min={1}
-                    max={10000}
-                    value={attachmentPage}
-                    disabled={pending}
-                    onChange={(e) => {
-                      display("");
-                      previewFail(false);
-                      turn(e.target.value);
-                      clear();
-                    }}
-                  />
-                  {previewError && <small role="alert">{t("assistant.error")}</small>}
-                  {preview && <img src={preview} alt={attachment.name} />}
-                </label>
-              )}
-              <label>
-                <input
-                  type="checkbox"
-                  disabled={pending}
-                  checked={includeScore}
-                  onChange={(e) => {
-                    include(e.target.checked);
-                    clear();
-                  }}
-                />
-                {t("assistant.include")}
-              </label>
-            </div>
-          )}
-          {withScore &&
-            (xml ? (
+          {xml ? (
+            <label className="sa-selection">
+              {"MusicXML"} · {t("assistant.numbers")}
+              <input
+                disabled={pending}
+                value={measures}
+                maxLength={28}
+                placeholder="12, 13"
+                onChange={(e) => {
+                  select(e.target.value);
+                  show(undefined);
+                  fail(undefined);
+                }}
+              />
+            </label>
+          ) : (
+            <>
+              {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
               <label className="sa-selection">
-                {"MusicXML"} · {t("assistant.numbers")}
+                {t("assistant.region")}
                 <input
+                  type="range"
+                  min="0"
+                  max="100"
                   disabled={pending}
-                  value={measures}
-                  maxLength={28}
-                  placeholder="12, 13"
+                  value={position}
                   onChange={(e) => {
-                    select(e.target.value);
+                    setImage("");
+                    move(Number(e.target.value));
                     show(undefined);
                     fail(undefined);
                   }}
                 />
               </label>
-            ) : (
-              <>
-                {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
-                <label className="sa-selection">
-                  {t("assistant.region")}
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    disabled={pending}
-                    value={position}
-                    onChange={(e) => {
-                      setImage("");
-                      move(Number(e.target.value));
-                      show(undefined);
-                      fail(undefined);
-                    }}
-                  />
-                </label>
-                {image && <img src={image} alt={t("assistant.region")} />}
-              </>
-            ))}
+              {image && <img src={image} alt={t("assistant.region")} />}
+            </>
+          )}
           {result && (
             <section aria-live="polite">
-              <p ref={responseStart} className="sa-user">{result.question}</p>
+              <p ref={responseStart} className="sa-user">
+                {result.question}
+              </p>
               <AnswerSurface answer={result.answer} bars={result.bars} onPractice={props.onPractice} />
               {result.used.length > 0 && (
                 <div className="sa-used">
@@ -384,7 +350,7 @@ export default function ScoreAssistant(
                           {m.kind !== "markdown" &&
                             " · " +
                               t("pageNumber", {
-                                pageNumber: m.kind === "pdf" ? Number(attachmentPage) : page,
+                                pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
                               })}
                         </div>
                       )
@@ -415,11 +381,7 @@ export default function ScoreAssistant(
               />
               <button
                 className="sa-primary"
-                disabled={
-                  !question.trim() ||
-                  (!!attachment && !preview) ||
-                  (withScore && (xml ? !numbers.length : !image))
-                }
+                disabled={!question.trim() || (xml ? !numbers.length && !selected.length : !image)}
                 aria-label={t("assistant.submit")}
               >
                 <ArrowUp size={18} />

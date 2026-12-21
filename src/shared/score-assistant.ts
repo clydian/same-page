@@ -14,13 +14,20 @@ export const choice = ref.extend({
   image: jpeg.optional(),
 });
 export type Choice = z.infer<typeof choice>;
+export const sourceCall = z.strictObject({
+  call_id: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),
+  refs: z.array(z.number().int().min(1).max(100)).max(3),
+  pdfPage: z.number().int().min(1).max(10000).nullable(),
+});
+export type SourceCall = z.infer<typeof sourceCall>;
 export const selection = z.strictObject({
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
   measures: z.array(measureNumber).min(1).max(2).optional(),
   question: z.string().trim().min(1).max(400).optional(),
   image: jpeg.optional(),
-  materials: z.array(choice).max(3).optional(),
+  materials: z.array(choice).max(100).optional(),
+  call: sourceCall.optional(),
 });
 const tone = z.strictObject({
   part: z.string().regex(/^P[0-9]{1,3}$/),
@@ -78,7 +85,7 @@ export type Answer = z.infer<typeof answer>;
 export const reply = z.strictObject({
   answer,
   info: evidence,
-  used: z.array(z.number().int().min(0).max(2)).max(3),
+  used: z.array(z.number().int().min(0).max(99)).max(3),
 });
 export function decodeResponse(response: unknown, source: Evidence["source"]): Answer {
   const envelope = z

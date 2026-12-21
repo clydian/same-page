@@ -272,27 +272,16 @@
   font-weight: 600;
   color: #12634f;
 }
-.sa-materials label,
-.sa-chosen label {
+.sa-materials label {
   display: block;
   padding: 9px 0;
   cursor: pointer;
 }
-.sa-materials input,
-.sa-chosen input {
+.sa-materials input {
   accent-color: #12634f;
   margin-inline-end: 8px;
   vertical-align: middle;
 }
-.sa-chosen input[type="number"] {
-  width: 5em;
-  padding: 6px;
-  margin-inline-start: 8px;
-  border: 1px solid #ccd9d3;
-  border-radius: 8px;
-  font-size: 16px;
-}
-.sa-chosen span,
 .sa-used {
   display: block;
   border-radius: 8px;

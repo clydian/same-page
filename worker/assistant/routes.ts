@@ -6,7 +6,7 @@ import { limitDriveMutation } from "../security/drive-rate-limit";
 import { supportsMusicXml } from "../attachments/protocol";
 import { selection, type Evidence } from "../../src/shared/score-assistant";
 import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
-import { analyze, configuration, type Reading } from "./responses";
+import { analyze, configuration, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore } from "./passage";
 
@@ -27,13 +27,15 @@ assistantRoutes.post(
     if (limited) return limited;
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
-    const { page, version, measures, image, question, materials = [] } = input.data;
+    const { page, version, measures, image, question, call, materials = [] } = input.data;
     if (
-      (!question && (measures || image || materials.length)) ||
+      (!question && (measures || image || materials.length || call)) ||
+      (call && !materials.length) ||
       new Set(materials.map((m) => m.id)).size !== materials.length ||
-      materials.filter((m) => m.kind === "pdf").length > 1 ||
-      materials.some((m) =>
-        m.kind === "pdf" ? !m.page || !m.image || !validCrop(m.image, 1280) : !!(m.page || m.image),
+      materials.some((m, i) =>
+        m.kind === "pdf" && call?.refs.includes(i + 1)
+          ? !m.page || m.page !== call.pdfPage || !m.image || !validCrop(m.image, 1280)
+          : !!(m.page || m.image),
       ) ||
       (question && !measures && !image && !materials.length) ||
       (measures && new Set(measures).size !== measures.length)
@@ -102,26 +104,32 @@ assistantRoutes.post(
       const reserve = () => limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
       const reading: Reading | undefined = materials.length
         ? {
+            resume: call,
             entries: authorize(rows, materials).map(({ kind, name }, i) => ({
               kind,
               name,
-              page: kind === "markdown" ? undefined : (materials[i].page ?? page),
+              page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
             })),
             used: [],
             read: async (indices) => {
-              const output = await readMaterials(c.env, scope, materials, indices);
+              const output = indices.length
+                ? await readMaterials(c.env, scope, materials, indices)
+                : [{ type: "input_text", text: "No sources requested." }];
               const limited = await reserve();
               if (limited) throw limited;
               return output;
             },
           }
         : undefined;
-      const exhausted = await reserve();
-      if (exhausted) return exhausted;
+      if (!call) {
+        const exhausted = await reserve();
+        if (exhausted) return exhausted;
+      }
       const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
       const answer = await analyze(config, question, info, image, signal, reading);
       return c.json({ answer, info, used: reading?.used ?? [] });
     } catch (error) {
+      if (error instanceof PageNeeded) return c.json({ call: error.call });
       if (error instanceof SourceDenied) return c.body(null, 403);
       if (error instanceof Response) return error;
       return c.body(null, 502);

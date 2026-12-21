@@ -103,7 +103,7 @@ test("read_sources rejects unlisted references before reading and closes tools a
             type: "function_call",
             name: "read_sources",
             call_id: "call_1",
-            arguments: JSON.stringify({ refs }),
+            arguments: JSON.stringify({ refs, pdfPage: null }),
           },
         ],
       });
