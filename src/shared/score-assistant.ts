@@ -103,8 +103,12 @@ export const evidence = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("materials") }),
 ]);
 export type Bars = z.infer<typeof passage>[];
+export const pointBalance = z.strictObject({
+  remaining: z.number().int().nonnegative(),
+  total: z.number().int().positive(),
+});
 const features = {
-  remaining: z.number().int().nonnegative().optional(),
+  quota: pointBalance.optional(),
   materials: z.array(material),
   dictation: z.boolean().optional(),
   providers: z.array(provider).min(1).max(2),
@@ -142,7 +146,7 @@ export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
   checkpoint: checkpoint.optional(),
-  remaining: z.number().int().nonnegative().optional(),
+  quota: pointBalance.optional(),
   answer,
   info: evidence,
   used: z.array(z.number().int().min(0).max(99)).max(3),

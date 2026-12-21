@@ -5,6 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
   probe,
+  pointBalance,
   sourceCall,
   reply,
   selection,
@@ -25,7 +26,12 @@ import "./score-assistant.css";
 
 type Source = { pdf: PDFDocumentProxy; page: number; version: string; path: string };
 const modelNames = { gemma: "Gemma 4", openai: "OpenAI" };
-type Failure = "denied" | "limit" | "error" | "invalid" | "off";
+class InsufficientPoints extends Error {
+  constructor(readonly quota: typeof pointBalance._output) {
+    super("insufficientPoints");
+  }
+}
+type Failure = "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
 
 async function request({ path, version, page }: Source, signal: AbortSignal, payload = {}) {
   const response = await fetch(path + "/assistant", {
@@ -38,6 +44,11 @@ async function request({ path, version, page }: Source, signal: AbortSignal, pay
   });
   if (!response.ok) {
     const status = response.status;
+    if (status === 429) {
+      const data = await response.json().catch(() => null);
+      const quota = pointBalance.safeParse(data?.quota);
+      if (quota.success) throw new InsufficientPoints(quota.data);
+    }
     if (status === 415) throw Error("parse");
     throw Error(
       status === 503
@@ -120,6 +131,10 @@ function questionMeasures(text: string) {
   return [...found];
 }
 
+function barRange(bars?: Bars | null) {
+  return bars?.map((bar) => bar.number).join(",");
+}
+
 export default function ScoreAssistant(
   props: Source & { title: string; onClose: () => void; onPractice: () => void },
 ) {
@@ -136,7 +151,7 @@ export default function ScoreAssistant(
   const [clip, attach] = useState("");
   const [history, remember] = useState<History>([]);
   const [checkpoint, setCheckpoint] = useState<Checkpoint>();
-  const [remaining, balance] = useState<number>();
+  const [quota, balance] = useState<typeof pointBalance._output>();
   const modal = full || selecting;
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -186,7 +201,7 @@ export default function ScoreAssistant(
       .then((data) => {
         signal.throwIfAborted();
         const current = probe.parse(data);
-        balance(current.remaining);
+        balance(current.quota);
         setSource(current);
         setProvider(current.providers[0]);
         pick(current.materials);
@@ -262,11 +277,11 @@ export default function ScoreAssistant(
         if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
         data = await send(call);
       }
-      const { info, answer, used, remaining, checkpoint: next } = reply.parse(data);
+      const { info, answer, used, quota, checkpoint: next } = reply.parse(data);
       signal.throwIfAborted();
       if (info.source !== (payload.image ? "pdf" : payload.measures ? "xml" : "materials"))
         throw Error("denied");
-      balance(remaining);
+      balance(quota);
       if (next) setCheckpoint(next);
       remember(appendTurn(next ? [] : history, question, answer));
       show([
@@ -276,7 +291,10 @@ export default function ScoreAssistant(
       edit("");
     } catch (e) {
       if (controller.signal.aborted) return;
-      if (xml && e instanceof Error && e.message === "parse") {
+      if (e instanceof InsufficientPoints) {
+        balance(e.quota);
+        fail("insufficientPoints");
+      } else if (xml && e instanceof Error && e.message === "parse") {
         setSource({
           source: "pdf",
           reason: "parse",
@@ -395,7 +413,9 @@ export default function ScoreAssistant(
                     <div className="sa-meta">
                       {props.title} · {t("pageNumber", { pageNumber: page })}
                     </div>
-                    {remaining !== undefined && <div>{t("assistant.points", { count: remaining })}</div>}
+                    {quota && (
+                      <div>{t("assistant.points", { count: quota.remaining, total: quota.total })}</div>
+                    )}
                     {result && (
                       <button
                         disabled={pending}
@@ -480,7 +500,7 @@ export default function ScoreAssistant(
                       bars={turn.bars}
                       onPractice={props.onPractice}
                     />
-                    {turn.bars && (
+                    {turn.bars && barRange(turn.bars) !== barRange(turns[index - 1]?.bars) && (
                       <small>
                         {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
                       </small>

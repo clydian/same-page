@@ -47,17 +47,18 @@ assistantRoutes.post(
     const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 0);
     if (!Number.isSafeInteger(cap) || cap < 0) return c.body(null, 503);
     const account = cap ? await hashRateLimitIdentity("assistant-points:" + user, c.env.INVITE_SECRET) : null;
-    let remaining: number | undefined;
-    if (account) {
+    async function readBalance() {
+      if (!account) return;
       const usage = await c.env.DB.prepare(
         "SELECT count FROM rate_limits WHERE key=? AND window_expires_at>?",
       )
         .bind(account, Date.now())
         .first<number>("count");
-      remaining = Math.max(0, cap - (usage ?? 0));
+      return { remaining: Math.max(0, cap - (usage ?? 0)), total: cap };
     }
+    let quota = await readBalance();
     config.spend = async (points) => {
-      if (remaining !== undefined && points > remaining) throw c.body(null, 429);
+      if (quota && points > quota.remaining) throw c.json({ quota }, 429);
       const limited = await limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
       if (limited) throw limited;
       if (!account) return;
@@ -71,8 +72,8 @@ assistantRoutes.post(
       )
         .bind(account, points, midnight, now, now, cap)
         .first<number>("count");
-      if (spent === null) throw c.body(null, 429);
-      remaining = cap - spent;
+      if (spent === null) throw c.json({ quota: await readBalance() }, 429);
+      quota = { remaining: cap - spent, total: cap };
     };
     const providers = (["openai", "gemma"] as const).filter((p) => configuration(c.env, p));
     if (
@@ -129,7 +130,7 @@ assistantRoutes.post(
               source: "xml",
               materials: options,
               providers,
-              remaining,
+              quota,
               dictation: dictationEnabled(c.env),
             });
           if (!measures) return c.body(null, 409);
@@ -148,7 +149,7 @@ assistantRoutes.post(
         ...info,
         materials: options,
         providers,
-        remaining,
+        quota,
         dictation: dictationEnabled(c.env),
       });
     if (info.source === "pdf" && !image) return c.body(null, 409);
@@ -208,7 +209,7 @@ assistantRoutes.post(
         item: config.next,
         signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
       };
-      return c.json({ answer, info, checkpoint: next, remaining, used: reading?.used ?? [] });
+      return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
     } catch (error) {
       if (error instanceof PageNeeded) return c.json({ call: error.call });
       if (error instanceof SourceDenied) return c.body(null, 403);
