@@ -205,6 +205,7 @@
     "webAddress": "Adresse web de Same Page"
   },
   "installPage": {
+    "firstOpen": "Après l’ajout, ouvrez l’application une première fois en ligne et attendez que les ressources hors ligne soient prêtes.",
     "expired": "Le lien a expiré ou n'est pas valide. Veuillez revenir au disque cloud d'origine et cliquez à nouveau sur « Ajouter au bureau ».",
     "resumeFailed": "Le disque cloud ne peut pas être récupéré temporairement, veuillez réessayer. Vous pouvez également revenir au disque cloud d'origine pour continuer à lire la partition.",
     "brand": "Same Page",
@@ -304,7 +305,6 @@
     "switchFailed": "Le changement n'est pas terminé, veuillez vérifier le réseau et réessayer. La version actuelle continue de fonctionner."
   },
   "resourcePreparation": {
-    "background": "Les ressources hors ligne se préparent en arrière-plan.",
     "ready": "Les ressources de l'application et du lecteur sont prêtes. La partition musicale doit toujours être enregistrée séparément sur la machine locale.",
     "finishing": "Vérification des ressources terminée, l'installation est en cours de réalisation...",
     "verifying": "Vérifier et sauvegarder les ressources...",

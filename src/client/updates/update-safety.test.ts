@@ -34,3 +34,15 @@ it('manual requests bypass idle time but keep task and hidden-page safety', () =
   expect(canApplyUpdate(true)).toBe(false);
   expect(canAcceptUpdate(true)).toBe(true);
 });
+
+it('lets an idle asset-only install guide vote without reloading it or bypassing work', () => {
+  setUpdateRoute('/install');
+  expect(canAcceptUpdate(false, true)).toBe(false);
+  vi.advanceTimersByTime(1000);
+  expect(canAcceptUpdate(false, true)).toBe(true);
+  expect(canAcceptUpdate()).toBe(false);
+  expect(canApplyUpdate(true)).toBe(false);
+  const release = holdUpdate();
+  try { expect(canAcceptUpdate(true, true)).toBe(false); }
+  finally { release(); }
+});

@@ -205,6 +205,7 @@
     "webAddress": "Webadresse von Same Page"
   },
   "installPage": {
+    "firstOpen": "Öffne die App nach dem Hinzufügen einmal mit Internetverbindung und warte, bis die Offline-Dateien bereit sind.",
     "expired": "Der Link ist abgelaufen oder ungültig. Bitte kehren Sie zur ursprünglichen Cloud-Festplatte zurück und klicken Sie erneut auf „Zum Desktop hinzufügen“.",
     "resumeFailed": "Die Cloud-Festplatte kann vorübergehend nicht abgerufen werden. Bitte versuchen Sie es erneut. Sie können auch zur ursprünglichen Cloud-Festplatte zurückkehren, um mit dem Lesen der Partitur fortzufahren.",
     "brand": "Same Page",
@@ -304,7 +305,6 @@
     "switchFailed": "Der Wechsel ist nicht abgeschlossen. Bitte überprüfen Sie das Netzwerk und versuchen Sie es erneut. Die aktuelle Version läuft weiterhin."
   },
   "resourcePreparation": {
-    "background": "Die Offline-Dateien werden im Hintergrund vorbereitet.",
     "ready": "Anwendungs- und Player-Ressourcen sind bereit. Die Musikpartitur muss noch separat auf dem lokalen Computer gespeichert werden.",
     "finishing": "Ressourcenüberprüfung abgeschlossen, Installation wird abgeschlossen...",
     "verifying": "Ressourcen prüfen und sparen...",

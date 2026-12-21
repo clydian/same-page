@@ -205,6 +205,7 @@
     "webAddress": "合谱网址"
   },
   "installPage": {
+    "firstOpen": "添加后，请先联网打开一次合谱，等待离线资源准备完成。",
     "expired": "链接已过期或失效，请回原云盘重新打开安装指引。",
     "resumeFailed": "暂时没能接回云盘，请重试。也可以回原云盘继续看谱。",
     "brand": "合谱",
@@ -304,7 +305,6 @@
     "switchFailed": "切换未完成，请检查网络后重试。当前版本继续运行。"
   },
   "resourcePreparation": {
-    "background": "正在后台准备离线资源。",
     "ready": "应用和播放器资源已准备好。乐谱仍需另行保存到本机。",
     "finishing": "资源校验完成，正在完成安装…",
     "verifying": "正在校验并保存资源…",

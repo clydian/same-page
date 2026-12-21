@@ -205,6 +205,7 @@
     "webAddress": "Same Page web address"
   },
   "installPage": {
+    "firstOpen": "After adding the app, open it online once and let it finish preparing offline resources.",
     "expired": "The link has expired or is invalid. Please go back to the original drive and click \"Add to Desktop\" again.",
     "resumeFailed": "The drive cannot be retrieved temporarily, please try again. You can also return to the original drive to continue reading the score.",
     "brand": "Same Page",
@@ -304,7 +305,6 @@
     "switchFailed": "The switch is not completed, please check the network and try again. The current version continues to run."
   },
   "resourcePreparation": {
-    "background": "Offline resources are being prepared in the background.",
     "ready": "Application and player resources are ready. The score still needs to be saved to the local machine separately.",
     "finishing": "Resource verification completed, installation is being completed...",
     "verifying": "Verifying and saving resources...",

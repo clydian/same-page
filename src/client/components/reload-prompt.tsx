@@ -5,7 +5,7 @@ import { useReleaseChannel } from "../updates/release-channel";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ConfirmDialog } from "../settings/confirm-dialog";
-import { useLocation } from "react-router-dom";
+import { useLocation, useMatch } from "react-router-dom";
 
 import { canAcceptUpdate, canApplyUpdate, noteUpdateInteraction, setUpdateRoute } from "../updates/update-safety";
 import { useUpdateStatus } from "../updates/use-update-status";
@@ -13,7 +13,7 @@ import { buildId, buildVersion } from "../../shared/build";
 import { UpdateCheckSchedule } from "../updates/update-check-schedule";
 import { UpdateController } from "../updates/update-controller";
 import { ShellRecovery } from "../updates/shell-recovery";
-import { requestWorker, watchControllerChanges } from "../updates/worker-request";
+import { isAssetBootstrap, requestWorker, watchControllerChanges } from "../updates/worker-request";
 import { rememberUpdateFailure } from "../updates/update-diagnostics";
 import { ResourcePreparation } from "../updates/resource-preparation";
 import { UpdateNotice } from "../updates/update-notice";
@@ -37,6 +37,9 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
 }) {
   const { pathname } = useLocation();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
+  // The install guide only needs the manifest and the existing asset router.
+  // Entering the App starts offline preparation, including via client navigation.
+  const deferOffline = Boolean(useMatch("/install")) && !registration;
   const pending = useRef(false);
   const requested = useRef(false);
   const [registrationError, setRegistrationError] = useState(false);
@@ -52,16 +55,17 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
   }, [reloadWhenSafe]);
   const onRegisteredSW = useCallback((_url: string, value?: ServiceWorkerRegistration) => setRegistration(value), []);
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
+    if (deferOffline || !("serviceWorker" in navigator)) return;
     let disposed = false;
     navigator.serviceWorker.register("/app/sw.js", { scope: "/app/", updateViaCache: "none" })
       .then(value => { if (!disposed) onRegisteredSW("/app/sw.js", value); })
       .catch(() => { if (!disposed) setRegistrationError(true); });
     return () => { disposed = true; };
-  }, [onRegisteredSW]);
+  }, [deferOffline, onRegisteredSW]);
   useLayoutEffect(() => setUpdateRoute(pathname), [pathname]);
   useEffect(() => watchControllerChanges(onNeedReload), [onNeedReload]);
   useEffect(() => {
+    if (deferOffline) return;
     const controller = new UpdateController(registration, registrationError, retryRegistration, value => { requested.current = value; }, schedule, checkShell);
     controller.start();
     const visible = () => { if (document.visibilityState === "visible") { noteUpdateInteraction(); controller.foregroundCheck(); } };
@@ -77,14 +81,17 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
       window.removeEventListener("same-page-check-update", controller.check);
       window.removeEventListener("same-page-apply-update", controller.apply);
     };
-  }, [registration, registrationError, retryRegistration, schedule, checkShell]);
+  }, [deferOffline, registration, registrationError, retryRegistration, schedule, checkShell]);
   useEffect(() => {
     const events = ["pointerdown", "pointerup", "keydown", "input", "focusin", "wheel", "scroll"] as const;
     events.forEach(event => document.addEventListener(event, noteUpdateInteraction, true));
     const probe = (event: MessageEvent) => {
       if (event.data?.type === "SAME_PAGE_UPDATE_FAILURE") rememberUpdateFailure(event.data);
       if (event.data?.type === "SAME_PAGE_SHELL_PROBE") event.ports[0]?.postMessage({ buildId, cacheName: "" });
-      if (event.data?.type === "SAME_PAGE_UPDATE_PROBE") event.ports[0]?.postMessage(event.data.requested === true && canAcceptUpdate(event.data.automatic !== true && requested.current));
+      if (event.data?.type === "SAME_PAGE_UPDATE_PROBE") {
+        const manual = event.data.automatic !== true && requested.current;
+        event.ports[0]?.postMessage(event.data.requested === true && canAcceptUpdate(manual, isAssetBootstrap(navigator.serviceWorker.controller)));
+      }
     };
     navigator.serviceWorker?.addEventListener("message", probe);
     // Only complete an already-authorized handover; idle time never starts one.

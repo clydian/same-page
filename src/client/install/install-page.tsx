@@ -1,5 +1,4 @@
 import { useMessages } from "../../i18n";
-import { ResourcePreparation } from "../updates/resource-preparation";
 import { connectionFetch } from "../connection/connection";
 import { assetUrl } from "../../shared/asset-url";
 import { InstallCompletion } from "./install-completion";
@@ -114,7 +113,7 @@ export default function InstallPage() {
       {complete && !inApp && ready && !error && <InstallCompletion guide={guide} />}
       <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
         to={destination ?? (driveId ? `/choirs/${encodeURIComponent(driveId)}` : "/")} state={{ home: true }}>{t("installPage.skip")}</Link>
-      {showGuide && !external && <ResourcePreparation install compact />}
+      {ready && !error && !external && !inApp && <p className="install-note">{t("installPage.firstOpen")}</p>}
       {showGuide && <details className="install-fallback">
         <summary>{t(external ? "installPage.missingBrowser" : "installPage.trouble")}</summary>
         {external ? <>

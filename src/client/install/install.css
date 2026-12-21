@@ -24,7 +24,6 @@
 .install-brand img { border-radius: 12px; }
 .install-page-card { margin-top: 28px; padding: 28px; border: 1px solid var(--ui-line, #d1e3df); border-radius: 20px; background: var(--ui-surface, #fff); }
 .install-continue { display: flex; justify-content: center; margin-top: 20px; }
-.install-page .resource-preparation { color: var(--ui-muted, #52666b); line-height: 1.6; }
 .install-page h1 { font-size: 25px; line-height: 1.4; margin: 0 0 24px; text-wrap: balance; }
 .install-page .install-steps { margin: 28px 0; gap: 24px; }
 .install-steps li > span { width: 44px; height: 44px; border-radius: 12px; }

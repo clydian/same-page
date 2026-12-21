@@ -38,16 +38,23 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   external.on("request", request => {
     if (new URL(request.url()).pathname === "/api/guest/install-handoff/redeem") assert.equal(new URL(external.url()).hash, "");
   });
+  const heavy = [];
+  safari.on("request", request => {
+    if (/\/(?:pdf\.worker-|musicxml-engine-|sonivox\.sf2)/.test(new URL(request.url()).pathname)) heavy.push(request.resourceType());
+  });
   await external.goto(fixture.origin);
   await external.locator("#faq").getByRole("link", { name: "打开安装页" }).click();
   await expect(external).toHaveURL(fixture.origin + "/app/install");
   await expect(external.getByText(/点分享按钮/)).toBeVisible();
   await expect(external.getByRole("alert")).toHaveCount(0);
+  await expect(external.getByText(/请先联网打开一次合谱/)).toBeVisible();
   await external.goto(bridge);
   await expect(external.getByText("点分享按钮", { exact: false })).toBeVisible();
   assert.equal(new URL(external.url()).hash, "");
   await external.screenshot({ path: "artifacts/verification/install-onboarding/03-safari.png" });
+  assert.deepEqual(heavy, []);
   await external.getByRole("link", { name: "先看谱" }).click();
+  await expect.poll(() => heavy.length).toBeGreaterThan(0);
   await expect(external.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
   await external.getByRole("button", { name: "怎么安装", exact: true }).click();
   await external.getByText("添加时遇到问题？", { exact: true }).click();
