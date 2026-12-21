@@ -178,7 +178,7 @@ try {
   await page.getByLabel("密码", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(page.locator(".file-row__open").first()).toBeVisible();
-  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), { timeout: 30_000 }).toBe("activated");
   const initialSession = await session(page);
   assert.ok(initialSession.data?.session?.id && initialSession.data?.user?.id === account.id);
   const readCookie = async name => (await context.cookies(canonical.origin)).find(cookie => name(cookie.name));
@@ -223,7 +223,7 @@ try {
   assertStatus(await open(fresh, "/drives"), 200, "backup");
   const displayedBuild = currentPage => currentPage.locator('meta[name="same-page-build-id"]').getAttribute("content");
   assert.equal(await displayedBuild(fresh), buildId);
-  await fresh.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
+  await expect.poll(() => fresh.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), { timeout: 30_000 }).toBe("activated");
   assert.ok(workerRequest("backup"), "cold Chromium must have fetched the SW from backup");
   const coldChoice = await selected(fresh);
   assert.equal(coldChoice.entry, "backup");

@@ -78,6 +78,7 @@ export function MarketingHome() {
 }
 
 function InstallFaq() {
+  const intro = useMessages("public-intro");
   const t = useMessages("system");
   const { hash, key } = useLocation();
   const section = useRef<HTMLElement>(null);
@@ -94,7 +95,8 @@ function InstallFaq() {
           <strong>{t("installFaq.label")}</strong>
           <h2 id="faq-title">{t("installFaq.question")}</h2>
         </div>
-        <a href="/app/install">{t("installEntry.install")}</a>
+        <a className="primary-button" href="/app/install">{t("installEntry.install")}</a>
+        <p>{intro("home.installFirst")}</p>
         <h3>{t("installFaq.safari")}</h3>
         <p className="home-faq-actions">
           <span><Share size={19} aria-hidden="true" />{t("installSteps.share")}</span>
