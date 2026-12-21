@@ -51,6 +51,7 @@ export class UpdateController {
     private retryRegistration: () => void,
     private setRequested: (value: boolean) => void,
     private schedule = new UpdateCheckSchedule(),
+    private checkShell?: () => void,
   ) {}
 
   start() {
@@ -310,12 +311,14 @@ export class UpdateController {
         accepted = true;
         this.deferred = undefined;
         this.show("applying", "updateController.applying");
+        if (waiting.state === "activated") this.checkShell?.();
       }
     };
     // A page deadline cannot cancel skipWaiting or the browser's activation.
     // Keep observing the same attempt so a late approval is not discarded.
     const timeout = setTimeout(() => {
       if (!active || this.disposed) return;
+      this.checkShell?.();
       if (accepted) this.show("applying", "updateController.switchSlow");
       else {
         this.autoRetryAt = Date.now() + 10000;

@@ -1,6 +1,6 @@
 import { buildId } from '../../shared/build';
 import { canApplyUpdate, pageReloadBlocker } from './update-safety';
-import { setUpdateStatus } from './update-status';
+import { readUpdateStatus, setUpdateStatus } from './update-status';
 import { setPageRecoveryStatus } from './page-recovery-status';
 import { requestWorker } from './worker-request';
 const offlineRecoveryMessage = "shellRecovery.offline";
@@ -10,7 +10,8 @@ const offlineRecoveryMessage = "shellRecovery.offline";
 // business state by itself, nor requires saved drafts to finish cloud upload.
 export class ShellRecovery {
   private disposed = false;
-  private checking = false;
+  private checking?: ServiceWorker;
+  private replacement?: ServiceWorker;
   private pending: string | null = null;
   private requested = false;
   private verifyingReload = false;
@@ -27,22 +28,41 @@ export class ShellRecovery {
     this.tick();
   };
 
+  private unavailable() {
+    this.pending = null;
+    setUpdateStatus({ phase: 'error', message: "", messageKey: "shellRecovery.unavailable" });
+  }
+
   check = async () => {
     const worker = navigator.serviceWorker?.controller;
-    if (this.disposed || this.requested || this.checking || document.visibilityState !== 'visible' || !worker) return;
-    this.checking = true;
+    if (this.disposed || this.requested || this.checking === worker || document.visibilityState !== 'visible' || !worker) return;
+    this.checking = worker;
     try {
-      const reply = await requestWorker(worker, { type: 'SAME_PAGE_CHECK_SHELL', buildId });
-      if (this.disposed || this.requested || navigator.serviceWorker?.controller !== worker || !reply || typeof reply !== 'object' || !('available' in reply)) return;
-      if (reply.available === true) { this.pending = null; return; }
-      if (reply.available !== false) return;
-      this.pending = 'activeReady' in reply && reply.activeReady === true && 'activeBuild' in reply &&
+      const reply = await requestWorker(worker, { type: 'SAME_PAGE_CHECK_SHELL', buildId }, 20_000);
+      if (this.disposed || this.requested || navigator.serviceWorker?.controller !== worker) return;
+      if (!reply || typeof reply !== 'object' || !('available' in reply) || typeof reply.available !== 'boolean') {
+        if (worker.state === 'activated' && readUpdateStatus().phase === 'applying') this.unavailable();
+        return;
+      }
+      // Retaining this document's assets is intentional. It says nothing about
+      // which verified shell the controller will serve on the next navigation.
+      const target = 'activeBuild' in reply &&
         typeof reply.activeBuild === 'string' && /^(?:[a-f0-9]{7,40}|development)$/.test(reply.activeBuild) ? reply.activeBuild : null;
-      setUpdateStatus({ phase: 'error', message: "", messageKey: this.pending
-        ? "shellRecovery.expired"
-        : "shellRecovery.unavailable" });
+      if (target && target !== buildId && !('activeReady' in reply && reply.activeReady === true)) {
+        this.unavailable();
+        return;
+      }
+      this.pending = target !== buildId ? target : null;
+      this.replacement = worker;
+      if (!reply.available) {
+        setUpdateStatus({ phase: 'error', message: "", messageKey: this.pending
+          ? "shellRecovery.expired"
+          : "shellRecovery.unavailable" });
+      } else if (this.pending) {
+        setUpdateStatus({ phase: 'applying', message: "", messageKey: "updateController.applying" });
+      }
       this.tick();
-    } finally { this.checking = false; }
+    } finally { if (this.checking === worker) this.checking = undefined; }
   };
 
   tick = () => {
@@ -56,14 +76,14 @@ export class ShellRecovery {
         return;
       }
       this.offlineFailed = false;
-    } else if (!canApplyUpdate()) return;
+    } else if (this.replacement !== navigator.serviceWorker?.controller || !canApplyUpdate()) return;
     if (!this.requested) try {
       const key = `same-page-shell-recovery:${this.pending}`;
       // Persist before reload. If storage is unavailable, offer recovery rather
       // than risk a reload loop; one attempt per target build per browser tab.
-      if (sessionStorage.getItem(key)) return;
+      if (sessionStorage.getItem(key)) return this.unavailable();
       sessionStorage.setItem(key, 'attempted');
-    } catch { return; }
+    } catch { return this.unavailable(); }
     this.pending = null;
     if (this.requested) setPageRecoveryStatus({ phase: 'reloading', message: "", messageKey: "shellRecovery.reloading" });
     this.reload();
