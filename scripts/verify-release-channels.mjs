@@ -31,7 +31,7 @@ for(const id of ids){
  const html=`<!doctype html><meta name="same-page-build-id" content="${id}"><h1>${id}</h1><script>
  window.fixtureBuild=${JSON.stringify(id)};window.safe=true;
  navigator.serviceWorker.addEventListener('message',e=>{if(e.data.type==='SAME_PAGE_SHELL_PROBE')e.ports[0]?.postMessage({buildId:window.fixtureBuild,cacheName:''});if(e.data.type==='SAME_PAGE_UPDATE_PROBE')e.ports[0]?.postMessage(window.safe)});
- navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
+ navigator.serviceWorker.register('/app/sw.js',{scope:'/app/',updateViaCache:'none'});
  </script>`;
  data.set(id,{html,js:`window.chunk=${JSON.stringify(id)}`});
 }
@@ -43,8 +43,8 @@ const server=createServer((req,res)=>{
  if(url.pathname==='/api/select'){res.setHeader('Set-Cookie',`same-page-channel=${url.searchParams.get('channel')}; Path=/; Max-Age=31536000; SameSite=Lax`);res.end('ok');return}
  if (url.pathname === '/draft-probe.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(draftProbe); return; }
  if (url.pathname === `/_releases/${B}/lazy.js` && data.has(B)) { res.setHeader('Content-Type', 'text/javascript'); res.end('export default true;'); return; }
- if(url.pathname==='/sw.js'){
-  const d=data.get(target),entries=[{url:'/',networkUrl:`/_releases/${target}/index.html`,revision:null,integrity:integrity(d.html),bytes:Buffer.byteLength(d.html)},{url:`/_releases/${target}/app.js`,revision:null,integrity:integrity(d.js),bytes:Buffer.byteLength(d.js)}];
+ if(url.pathname==='/app/sw.js'){
+  const d=data.get(target),entries=[{url:'/app/',networkUrl:`/_releases/${target}/index.html`,revision:null,integrity:integrity(d.html),bytes:Buffer.byteLength(d.html)},{url:`/_releases/${target}/app.js`,revision:null,integrity:integrity(d.js),bytes:Buffer.byteLength(d.js)}];
   res.setHeader('Content-Type','text/javascript');res.end(`const __SAME_PAGE_BUILD_ID__=${JSON.stringify(target)},__SAME_PAGE_RELEASE_CHANNELS__=true;self.__WB_MANIFEST=${JSON.stringify(entries)};\n${code}`);return;
  }
  const fixed=/^\/_releases\/([a-f0-9]{40})\/(index.html|app.js)$/.exec(url.pathname);
@@ -63,7 +63,7 @@ async function verifyRetiredBeta(browser) {
     beta = B;
     await context.addCookies([{ name: 'same-page-channel', value: 'beta', url: origin }]);
     const oldPage = await context.newPage();
-    await oldPage.goto(origin + '/drives');
+    await oldPage.goto(origin + '/app/drives');
     await oldPage.evaluate(() => navigator.serviceWorker.ready);
     await oldPage.reload();
     await oldPage.waitForFunction(id => navigator.serviceWorker.controller && window.fixtureBuild === id, B);
@@ -83,7 +83,7 @@ async function verifyRetiredBeta(browser) {
     assert.equal(removed, true);
     await oldPage.close();
     const reopened = await context.newPage();
-    await reopened.goto(origin + '/drives');
+    await reopened.goto(origin + '/app/drives');
     const retry = reopened.getByRole('button', { name: '重试' });
     const newShell = reopened.getByRole('heading', { name: C });
     await retry.or(newShell).waitFor();
@@ -101,10 +101,10 @@ try{
   beta=B; const browser=await type.launch({headless:true});
   try{
    const context=await browser.newContext({ locale: "zh-CN" }),page=await context.newPage();
-   await page.goto(origin+'/drives');await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();
+   await page.goto(origin+'/app/drives');await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();
    await page.waitForFunction(()=>navigator.serviceWorker.controller&&window.fixtureBuild==='a'.repeat(40));
    const beforeNavigation=releaseReads;
-   const cachedNavigation=await page.goto(origin+'/drives');
+   const cachedNavigation=await page.goto(origin+'/app/drives');
    assert.equal(cachedNavigation.status(),200);
    assert.equal(await page.evaluate(()=>window.fixtureBuild),A);
    assert.equal(releaseReads-beforeNavigation,1,'cached navigation should verify the release only once');
@@ -122,15 +122,15 @@ try{
    },channel);
    const apply=()=>page.evaluate(async()=>{const waiting=window.waitingWorker;return await new Promise(resolve=>{const m=new MessageChannel();m.port1.onmessage=e=>resolve(e.data);waiting.postMessage({type:'SAME_PAGE_SAFE_UPDATE',requested:true},[m.port2])})});
    const active=async id=>{await page.waitForFunction(async id=>{const c=navigator.serviceWorker.controller;if(!c)return false;return await new Promise(resolve=>{const m=new MessageChannel();m.port1.onmessage=e=>resolve(e.data?.buildId===id);c.postMessage({type:'SAME_PAGE_SHELL_IDENTITY'},[m.port2])})},id);await page.reload();await page.waitForFunction(id=>window.fixtureBuild===id,id)};
-   const other=await context.newPage();await other.goto(origin+'/drives');await other.evaluate(()=>window.safe=false);
+   const other=await context.newPage();await other.goto(origin+'/app/drives');await other.evaluate(()=>window.safe=false);
    await stage('beta');assert.equal(await page.evaluate(()=>window.fixtureBuild),A);
    assert.equal((await apply()).safe,false);await other.close();
    assert.equal((await apply()).safe,true);await active(B);
    // Cookie expiry with no retained stable shell must recover without closing
    // windows, and the recovery document must respect another editor's veto.
-   const busy=await context.newPage();await busy.goto(origin+'/drives');await busy.evaluate(()=>window.safe=false);
+   const busy=await context.newPage();await busy.goto(origin+'/app/drives');await busy.evaluate(()=>window.safe=false);
    await page.evaluate(async()=>{for(const name of await caches.keys())if(name.startsWith('same-page-shell-v2:')&&name.includes('a'.repeat(40)))await caches.delete(name);await fetch('/api/select?channel=stable')});
-   await page.goto(origin+'/drives');await page.getByRole('heading',{name:'暂时无法打开合谱'}).waitFor();
+   await page.goto(origin+'/app/drives');await page.getByRole('heading',{name:'暂时无法打开合谱'}).waitFor();
    await page.getByRole('button',{name:'重试'}).click();
    await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('保存其他窗口'));
    assert.equal(await busy.evaluate(()=>window.fixtureBuild),B);
@@ -139,9 +139,9 @@ try{
 
    await stage('beta');await page.evaluate(()=>fetch('/api/select?channel=stable'));assert.equal((await apply()).safe,false);
    // Force automatic activation of the now-stale beta by removing all clients.
-   await page.close();const recovered=await context.newPage();await recovered.goto(origin+'/drives');
+   await page.close();const recovered=await context.newPage();await recovered.goto(origin+'/app/drives');
    await recovered.waitForFunction(()=>window.fixtureBuild==='a'.repeat(40));
-   beta=C;const cold=await browser.newContext({ locale: "zh-CN" }),p=await cold.newPage();await p.goto(origin+'/choirs/new');await p.waitForFunction(()=>window.fixtureBuild==='a'.repeat(40));
+   beta=C;const cold=await browser.newContext({ locale: "zh-CN" }),p=await cold.newPage();await p.goto(origin+'/app/choirs/new');await p.waitForFunction(()=>window.fixtureBuild==='a'.repeat(40));
    await cold.close();await context.close();
    await verifyRetiredBeta(browser);
    results.push({browser:name,version:browser.version(),coldStable:true,roundtrip:true,busyWindowVeto:true,missingStableRecovery:true,recoveryBusyVeto:true,staleCandidateRejected:true,staleAutomaticActivationCannotDisplayBeta:true,retiredBetaReopen:true,offlineDraftPreserved:true});

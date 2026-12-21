@@ -42,7 +42,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       )).toBe(true);
       await page.goto(`${app.origin}/app`);
       await expect(page.getByRole("heading", { name: "先加入你的云盘", exact: true })).toBeVisible();
-      assert.equal(new URL(page.url()).pathname, "/drives");
+      assert.equal(new URL(page.url()).pathname, "/app/drives");
       await expect(page.getByRole("button", { name: "扫一扫", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "从相册识别", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "进入云盘", exact: true })).toBeDisabled();
@@ -52,23 +52,23 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       assert.deepEqual(admission, { admission: "invite", joinCode: "ABCDEFGH" });
       await page.getByRole("textbox", { name: "显示名", exact: true }).fill("小花");
       await page.getByRole("button", { name: "加入并进入", exact: true }).click();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir`);
       await waitForRememberedDrive();
       // Reopening /drives with a valid remembered target also skips selection.
       await page.goto(`${app.origin}/drives`);
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir`);
       // A missing remembered target requires an explicit choice even with one remaining drive.
       await page.evaluate(key => sessionStorage.setItem(key, "pending"), missingDriveSeed);
       await page.goto(`${app.origin}/drives`);
       await expect(page.getByRole("heading", { name: "选择云盘", exact: true })).toBeVisible();
-      await page.locator('a[href="/choirs/visual-choir"]').click();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await page.locator('a[href="/app/choirs/visual-choir"]').click();
+      await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir`);
       await waitForRememberedDrive();
       await page.evaluate(key => sessionStorage.setItem(key, "pending"), missingDriveSeed);
       failed = true;
       await page.goto(`${app.origin}/drives`);
       await expect(page.getByText("暂时无法加载已加入的云盘。", { exact: false })).toBeVisible();
-      await expect(page.locator('a[href="/choirs/visual-choir"]')).toBeVisible();
+      await expect(page.locator('a[href="/app/choirs/visual-choir"]')).toBeVisible();
     });
   });
 }

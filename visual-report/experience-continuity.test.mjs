@@ -66,7 +66,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await expect(attachment).toBeEnabled();
       await attachment.click();
       await expect(page.getByText("连接网络后可打开此附件。", { exact: true })).toBeVisible();
-      await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir`);
+      await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir`);
       await expect(page.getByRole("link", { name: "我的", exact: true }).locator(".lucide-user-round")).toBeVisible();
       await page.screenshot({ path: `${evidence}/offline-attachments.png` });
       holdMetadata = true;

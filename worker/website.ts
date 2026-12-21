@@ -53,5 +53,12 @@ export async function website(request: Request, env: Env) {
   const type = asset.headers.get("Content-Type") ?? "";
   if (!asset.ok || html !== type.includes("text/html")) return new Response(null, { status: 404 });
   headers.set("Content-Type", type);
-  return new Response(request.method === "HEAD" ? null : asset.body, { headers });
+  if (!html) return new Response(request.method === "HEAD" ? null : asset.body, { headers });
+  // Vite dev serves the source template. Reject a production SPA fallback
+  // if the website build is missing from a local preview.
+  const document = (await asset.text()).replace('src="/src/client/main.tsx"', 'src="/src/client/website.tsx"');
+  if (!document.includes("/site/assets/") && !document.includes("/src/client/website.tsx")) {
+    return new Response(null, { status: 503, headers: noStore });
+  }
+  return new Response(request.method === "HEAD" ? null : document, { headers });
 }

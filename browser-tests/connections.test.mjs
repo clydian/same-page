@@ -108,7 +108,7 @@ test('chromium: identity and practice share entry recovery through to the saved 
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const drive = `${origins.direct}/choirs/${choirId}`;
+  const drive = `${origins.direct}/app/choirs/${choirId}`;
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),

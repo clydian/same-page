@@ -26,7 +26,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
           return route.fulfill(result);
         });
         await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-        const drive = `${app.origin}/choirs/visual-choir`;
+        const drive = `${app.origin}/app/choirs/visual-choir`;
         await run(page, drive);
       });
     }

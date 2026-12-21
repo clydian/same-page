@@ -13,7 +13,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
     finally { await fixture.stop(); }
   });
   browser = await chromium.launch();
-  const root = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const root = `${fixture.origin}/app/choirs/${fixture.choirId}`;
   const api = `${fixture.origin}/api/choirs/${fixture.choirId}`;
 
   async function signIn(account) {
@@ -146,7 +146,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(page).toHaveURL(folderUrl);
 
   const reference = page.getByRole("link", { name: /^本地链路测试/ });
-  await expect(reference).toHaveAttribute("href", `/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
+  await expect(reference).toHaveAttribute("href", `/app/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await reference.click();
   await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
   await page.goBack();

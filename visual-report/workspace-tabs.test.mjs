@@ -50,7 +50,7 @@ for (const [name, engine, viewport] of [
   await expect(tab("文件")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "云盘设置" })).toHaveCount(0);
   await tab("首页").click();
-  await expect(page).toHaveURL(app.origin + primary + "/drives");
+  await expect(page).toHaveURL(app.origin + "/app" + primary + "/drives");
   await expect(tab("首页")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("button", { name: /^切换云盘/ })).toBeVisible();
   const home = page.getByRole("main", { name: "首页", exact: true });
@@ -72,17 +72,17 @@ for (const [name, engine, viewport] of [
   await tab("文件").click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
   await tab("工具").click();
-  await expect(page).toHaveURL(app.origin + primary + "/tools");
+  await expect(page).toHaveURL(app.origin + "/app" + primary + "/tools");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   const challenge = page.getByRole("link", { name: "视唱练习", exact: true });
-  await expect(challenge).toHaveAttribute("href", primary + "/sight-singing");
+  await expect(challenge).toHaveAttribute("href", "/app" + primary + "/sight-singing");
   const rhythm = page.getByRole("link", { name: "节奏练习", exact: true });
-  await expect(rhythm).toHaveAttribute("href", primary + "/rhythm");
+  await expect(rhythm).toHaveAttribute("href", "/app" + primary + "/rhythm");
   const tools = page.locator(".workspace-tools");
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
   const metronome = page.getByRole("link", { name: "节拍器", exact: true });
-  await expect(metronome).toHaveAttribute("href", primary + "/tools/metronome");
+  await expect(metronome).toHaveAttribute("href", "/app" + primary + "/tools/metronome");
   // Exercise rotation in place instead of replaying the full drive journey.
   // The grid can change without breaking reachability or hiding the challenge.
   for (const size of tablet ? [viewport, { width: 1180, height: 820 }] : [viewport]) {
@@ -98,21 +98,21 @@ for (const [name, engine, viewport] of [
   }
   if (tablet) await page.setViewportSize(viewport);
   await challenge.click();
-  await expect(page).toHaveURL(app.origin + primary + "/sight-singing");
+  await expect(page).toHaveURL(app.origin + "/app" + primary + "/sight-singing");
   await expect(page.locator(".challenge-empty")).toBeVisible();
   await expect(navigation).toHaveCount(0);
   await page.getByRole("button", { name: "返回", exact: true }).click();
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
-  await expect(tab("工具")).toHaveAttribute("href", primary + "/tools");
+  await expect(tab("工具")).toHaveAttribute("href", "/app" + primary + "/tools");
 
   await tab("我的").click();
-  await expect(page).toHaveURL(app.origin + primary + "/mine");
+  await expect(page).toHaveURL(app.origin + "/app" + primary + "/mine");
   await expect(tab("我的")).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "云盘设置" })).toHaveCount(0);
   await expect(page.getByRole("menu")).toHaveCount(0);
   const drive = page.getByRole("region", { name: "当前云盘" });
   const settings = page.getByRole("region", { name: "应用设置" });
-  await expect(drive.getByRole("link", { name: "云盘内身份" })).toHaveAttribute("href", primary + "/me");
+  await expect(drive.getByRole("link", { name: "云盘内身份" })).toHaveAttribute("href", "/app" + primary + "/me");
   await expect(settings.getByRole("link", { name: "使用手册" })).toHaveAttribute("href", "/help");
   await expect(settings.getByRole("link", { name: "问题反馈" })).toHaveAttribute("href", "/diagnostics");
   await expect(settings.getByRole("link", { name: "视唱练习", exact: true })).toHaveCount(0);
@@ -131,7 +131,7 @@ for (const [name, engine, viewport] of [
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools?experience=1");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
   await expect(challenge).toHaveCount(0);
-  await expect(metronome).toHaveAttribute("href", "/choirs/visual-preview-choir/tools/metronome?experience=1");
+  await expect(metronome).toHaveAttribute("href", "/app/choirs/visual-preview-choir/tools/metronome?experience=1");
   if (tablet) {
     const pitchEdges = await edges(pitch);
     const metronomeEdges = await edges(metronome);

@@ -8,7 +8,7 @@ import { startVisualServer } from "./setup.mjs";
 import { createVisualFixtureSession } from "./fixtures.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
-const drive = "/choirs/visual-choir";
+const drive = "/app/choirs/visual-choir";
 let server;
 let origin = process.env.LAYOUT_TEST_ORIGIN;
 before(async () => {

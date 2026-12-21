@@ -100,6 +100,13 @@ try {
         return { names, count: (await (await caches.open(name)).keys()).length };
       });
       assert.equal(seededRegistry.count, 4, JSON.stringify(seededRegistry));
+      // The support document no longer holds an App registration open.
+      // Keep the old client alive until the two normal update votes.
+      const app = await context.newPage();
+      await app.goto(origin + '/app/');
+      await app.evaluate(() => navigator.serviceWorker.addEventListener('message', event => {
+        if (event.data?.type === 'SAME_PAGE_UPDATE_PROBE') event.ports[0]?.postMessage(event.data.requested === true);
+      }));
       await page.goto(origin + '/api/support/update');
       await page.waitForFunction(() => !document.getElementById('send').disabled);
       assert.equal(await page.getByRole('heading', { name: '旧应用' }).count(), 0, 'old shell intercepted support navigation');

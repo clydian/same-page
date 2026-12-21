@@ -98,7 +98,7 @@ test('Home Screen help keeps the original window and copies only the current sit
   await expect(tutorial.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
   assert.deepEqual(await tutorial.evaluate(() => [window.requests.length, document.referrer]), [0, '']);
   await returnFromGuide(tutorial);
-  await expect(page).toHaveURL(fixture.origin + '/tools/pitch-monitor?private=example#fragment');
+  await expect(page).toHaveURL(fixture.origin + '/app/tools/pitch-monitor?private=example#fragment');
   await expect(notice).toBeVisible();
   await expect(notice.getByRole('textbox')).toHaveValue(guide);
   await notice.getByRole('button', { name: '复制链接' }).click();

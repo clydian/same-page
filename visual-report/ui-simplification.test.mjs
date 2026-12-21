@@ -23,7 +23,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     const assertFits = async () => {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     };
-    const drive = `${app.origin}/choirs/visual-choir`;
+    const drive = `${app.origin}/app/choirs/visual-choir`;
     await page.goto(`${drive}/memberships`);
     await page.getByText("周宁", { exact: true }).click();
     await page.getByText("编辑权限", { exact: true }).click();

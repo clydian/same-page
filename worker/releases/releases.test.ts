@@ -16,6 +16,8 @@ const call = async (path: string, init?: RequestInit, bindings: Partial<Pick<Env
 async function release(id: string, ready = 1, identity: { buildId: string; version?: string } | null = { buildId: id, version: id === A ? "v26.10.22.1200" : "v26.10.22.1530" }) {
   const html = `<meta name="same-page-build-id" content="${id}">`;
   const files: Record<string, { sha256: string; bytes: number; contentType: string }> = { "index.html": { sha256: await digest(html), bytes: html.length, contentType: "text/html" }, "app.js": { sha256: await digest(id), bytes: id.length, contentType: "text/javascript" }, "sw.js": { sha256: await digest(id), bytes: id.length, contentType: "text/javascript" } };
+  // Stable A predates the scope migration. Beta and later builds use /app/.
+  if (id !== A) files["app-scope.json"] = { ...files["app.js"], contentType: "application/json" };
   const build = identity ? JSON.stringify(identity) : null;
   if (build) files["build.json"] = { sha256: await digest(build), bytes: build.length, contentType: "application/json" };
   const sealed = JSON.stringify({ probeDigest: "0".repeat(64), storageDigest: "0".repeat(64), buildId: id, contract: releaseContract, files });
@@ -30,13 +32,19 @@ beforeEach(async () => {
   await env.DB.prepare("INSERT INTO release_channels VALUES(1,?,?,1)").bind(A,B).run();
 });
 it("keeps cold navigation stable while beta advances and selects one matching SW", async () => {
+  expect((await call("/")).status).toBe(503);
+  await env.FRONTEND_RELEASES!.put("public-intro/site/index.html", "website");
+  const home = await call("/");
+  expect(await home.text()).toBe("website");
+  expect(home.headers.get("permissions-policy")).toBe("camera=(), geolocation=(), microphone=()");
   expect(await (await call("/choirs/deep")).text()).toContain(A);
   await release(C); await env.DB.prepare("UPDATE release_channels SET beta=?,revision=2").bind(C).run();
-  expect(await (await call("/")).text()).toContain(A);
+  expect(await (await call("/app")).text()).toContain(A);
   const intent = crypto.randomUUID();
-  const beta = await call("/sw.js",{headers:{Cookie:`same-page-channel=beta.${intent}`}});
+  const beta = await call("/app/sw.js",{headers:{Cookie:`same-page-channel=beta.${intent}`}});
+  expect(beta.headers.get("service-worker-allowed")).toBe("/app/");
   expect(await beta.text()).toBe(C);expect(beta.headers.get("cache-control")).toBe("private, no-store");
-  expect((await call("/" )).headers.get("cache-control")).toBe("private, no-store");
+  expect((await call("/app")).headers.get("cache-control")).toBe("private, no-store");
   const target = await (await call("/api/client-release",{headers:{Cookie:`same-page-channel=beta.${intent}`}})).json();
   expect(target).toMatchObject({channel:"beta",target:C,intent});
 });
@@ -77,7 +85,7 @@ it("uses one primary D1 lookup per current channel request", async () => {
   const beta = { headers: { Cookie: `same-page-channel=beta.${intent}` } };
   for (const [path, status, init] of [
     ["/app", 200],
-    ["/sw.js", 200, beta],
+    ["/app/sw.js", 200, beta],
     ["/api/client-release", 200, beta],
     ["/api/client-release", 204, selectBeta],
     ["/api/release-storage-baseline", 200, beta],
@@ -91,7 +99,7 @@ it("uses one primary D1 lookup per current channel request", async () => {
 });
 it("allows a same-origin camera prompt only on the public join page, not the shared PWA shell", async () => {
   expect((await call("/?join=1")).headers.get("permissions-policy")).toBe("camera=(self), geolocation=(), microphone=(self)");
-  for (const path of ["/", "/?join=0", "/?join=1&join=1", "/login?join=1", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
+  for (const path of ["/app", "/?join=0", "/?join=1&join=1", "/login?join=1", "/choirs/deep/sight-singing", `/_releases/${A}/index.html`]) {
     expect((await call(path)).headers.get("permissions-policy")).toBe("camera=(), geolocation=(), microphone=(self)");
   }
   for (const path of ["/sw.js", `/_releases/${A}/app.js`, "/missing.js"]) {
@@ -123,9 +131,10 @@ it("retains archived third-party resources while bridge routing is disabled", as
     await waitOnExecutionContext(context);
     return response;
   };
-  const shell = await bridgeCall('choirs/deep');
+  expect((await bridgeCall('choirs/deep')).headers.get('location')).toBe('/app/choirs/deep');
+  const shell = await bridgeCall('app/choirs/deep');
   expect(shell.headers.get('permissions-policy')).toBe('camera=(), geolocation=(), microphone=(self)');
-  expect((await bridgeCall('?join=1')).headers.get('permissions-policy')).toBe('camera=(self), geolocation=(), microphone=(self)');
+  expect((await bridgeCall('app/?join=1')).headers.get('permissions-policy')).toBe('camera=(self), geolocation=(), microphone=(self)');
   const response = await bridgeCall(file);
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('text/javascript');
@@ -140,7 +149,7 @@ it("allows fixed staged verification but never selects it through a pointer", as
   await release(C,0);
   expect((await call(`/_releases/${C}/app.js`)).status).toBe(200);
   await env.DB.prepare("UPDATE release_channels SET beta=?").bind(C).run();
-  expect((await call("/sw.js",{headers:{Cookie:`same-page-channel=beta.${crypto.randomUUID()}`}})).status).toBe(404);
+  expect((await call("/app/sw.js",{headers:{Cookie:`same-page-channel=beta.${crypto.randomUUID()}`}})).status).toBe(404);
   expect((await call("/api/client-release",{headers:{Cookie:`same-page-channel=beta.${crypto.randomUUID()}`}})).status).toBe(503);
   const selection = await call("/api/client-release", {
     method: "POST",
@@ -158,10 +167,10 @@ it("requires same-origin explicit selection with a durable separate cookie", asy
 });
 it("fails closed for a missing or corrupt stable release",async()=>{
   await env.FRONTEND_RELEASES!.put(`releases/${A}/sealed.json`,"{}");
-  expect((await call("/")).status).toBe(404);
+  expect((await call("/app")).status).toBe(404);
   expect((await call("/api/client-release")).status).toBe(503);
   await env.DB.prepare("DELETE FROM release_channels").run();
-  expect((await call("/")).status).toBe(503);
+  expect((await call("/app")).status).toBe(503);
 });
 it("uses a single SQL operation to reject stale promotions and recheck product admin authority",async()=>{
   const id=crypto.randomUUID(),session=crypto.randomUUID(),now=Date.now();

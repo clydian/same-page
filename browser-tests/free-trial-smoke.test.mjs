@@ -13,7 +13,7 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   assert.equal(login.status(),200);
   assert.equal((await login.json()).user.id, account.id);
   const page=await context.newPage();
-  const libraryPath = `/choirs/${fixture.choirId}`;
+  const libraryPath = `/app/choirs/${fixture.choirId}`;
   await page.goto(`${fixture.origin}/drives`);
   // While the membership directory loads, /drives already marks its own Home tab as current.
   await expect(page).toHaveURL(`${fixture.origin}${libraryPath}`);

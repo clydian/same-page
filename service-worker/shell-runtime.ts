@@ -21,11 +21,12 @@ export async function digest(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) {
 }
 // Include uncontrolled App tabs and pre-migration editors. Public documents
 // have no update listener and must never be counted as a failed vote.
-export async function appWindows(scope: ServiceWorkerGlobalScope) {
+export async function appWindows(scope: ServiceWorkerGlobalScope, includeSupport = false) {
   const clients = await scope.clients.matchAll({ type: "window", includeUncontrolled: true });
   return clients.filter(client => {
     const { pathname, searchParams } = new URL(client.url);
-    return pathname.startsWith(appLaunchPath) || legacyAppPath.test(pathname) ||
+    return (includeSupport && pathname === "/api/support/update") ||
+      pathname.startsWith(appLaunchPath) || legacyAppPath.test(pathname) ||
       pathname === "/app" || (pathname === "/" && searchParams.has("join"));
   });
 }

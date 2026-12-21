@@ -33,7 +33,7 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
   })));
   await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   const page = await context.newPage();
-  const drive = `${server.origin}/choirs/visual-choir`;
+  const drive = `${server.origin}/app/choirs/visual-choir`;
   await page.goto(drive);
   await page.getByRole("link", { name: "我的", exact: true }).tap();
   // Drive settings populate above Appearance when bootstrap resolves.

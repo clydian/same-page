@@ -63,7 +63,7 @@ scope.addEventListener('install', event => {
     const message = download.signal.aborted
       ? { type: 'SAME_PAGE_INSTALL_CANCELLED', buildId: __SAME_PAGE_BUILD_ID__ }
       : { type: 'SAME_PAGE_UPDATE_FAILURE', buildId: __SAME_PAGE_BUILD_ID__, reason: updateFailureReason(error) };
-    const notification = scope.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+    const notification = appWindows(scope, true).then(clients => {
       for (const client of clients) {
         try { client.postMessage(message); }
         catch { /* A closing window must not prevent another page's diagnosis. */ }

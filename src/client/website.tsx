@@ -10,10 +10,12 @@ import PolicyPage from "./routes/policy-pages";
 import PrivacyPage from "./routes/privacy-page";
 import MicrophoneGuide from "./routes/microphone-guide";
 import { OrdinaryPage } from "./components/ordinary-page";
+import { NavigationProvider } from "./navigation/navigation";
 import { FeedbackToastProvider } from "./components/feedback-toast";
 import { TaskHeader } from "./components/task-header";
 import { useMessages } from "../i18n";
 import "./styles.css";
+import "./appearance/appearance.css";
 
 export function Website() {
   const t = useMessages("language");
@@ -29,13 +31,22 @@ export function Website() {
   </Routes></OrdinaryPage></FeedbackToastProvider>;
 }
 
+// A pasted fragment on an already open home page skips the HTML bootstrap.
+window.addEventListener("hashchange", () => {
+  const url = new URL(location.href);
+  if (url.pathname !== "/" || !new URLSearchParams(url.hash.slice(1)).has("invite")) return;
+  url.pathname = "/app/";
+  url.searchParams.set("join", "1");
+  location.replace(url);
+});
+
 const preferred = getInitialLocale();
 void loadLocale(preferred).then(loaded => {
   const locale = loaded ? preferred : sourceLocale;
   applyLocale(locale);
   createRoot(document.getElementById("root")!).render(
     <AppLocaleProvider initialLocale={locale} initialLoadFailed={!loaded}>
-      <BrowserRouter><Website /></BrowserRouter>
+      <BrowserRouter><NavigationProvider><Website /></NavigationProvider></BrowserRouter>
     </AppLocaleProvider>,
   );
 });
