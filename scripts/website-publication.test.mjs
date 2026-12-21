@@ -101,6 +101,37 @@ test("later website pushes cannot bypass missing Worker, failed deployment, or l
   await check();
 });
 
+test("only the legacy Stable install redirect defers before writes, then a compatible Stable catches up", async t => {
+  const f = fixture(t);
+  f.render("old");
+  await f.publish(f.base);
+  const count = f.writes.length;
+  f.render("new");
+  const api = async path => path.startsWith("deployments?") ? [{ sha: f.app, id: 1 }] : [{ state: "success" }];
+  const publish = install => f.publish(f.website, sha => checkWebsiteRoutes(sha, {
+    cwd: f.cwd, api, request: async (url, options) => {
+      const path = new URL(url).pathname;
+      assert.equal(options.redirect, path === "/app/install" ? "manual" : "error");
+      if (path === "/api/health") return Response.json({ status: "ok", buildId: f.app });
+      if (path === "/app/install") return install();
+      return new Response(readFileSync(f.cwd + path), { headers: { "content-type": "text/javascript" } });
+    },
+  }));
+  const redirect = (location, status = 307) => () => new Response(null, { status, headers: { location } });
+  assert.match(await publish(redirect("/install")), /^deferred/);
+  for (const response of [
+    redirect("/install", 302), redirect("/other"), redirect("/install?next=/"),
+    redirect("//other.example/install"), redirect("http://samepage.clyapps.com/install"),
+    () => new Response(null, { status: 307 }), () => new Response(null, { status: 503 }),
+  ]) await assert.rejects(publish(response), /Website preflight failed/);
+  await assert.rejects(publish(() => { throw new Error("network failure"); }), /network failure/);
+  const headers = { "x-same-page-frontend": f.app };
+  await assert.rejects(publish(() => new Response("wrong shell", { headers })), assert.AssertionError);
+  assert.equal(f.writes.length, count);
+  assert.equal(f.store.get("public-intro/site/index.html").customMetadata.source, f.base);
+  assert.equal(await publish(() => new Response(`<meta name="same-page-build-id" content="${f.app}">`, { headers })), "published");
+});
+
 test("all production writers queue and only successful main CI can wake automatic publication", () => {
   const workflow = name => readFileSync(new URL("../.github/workflows/" + name + ".yml", import.meta.url), "utf8");
   for (const name of ["ci", "frontend-cleanup", "website"]) {

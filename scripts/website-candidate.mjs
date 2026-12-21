@@ -46,10 +46,14 @@ export async function latestWebsite(api, repository, head, cwd) {
 // Require a successfully recorded Worker with the necessary routing changes.
 export async function checkWebsiteRoutes(sha, { api = github, request = fetch, cwd = process.cwd() } = {}) {
   const get = async path => {
+    const install = path === "/app/install";
     const response = await request("https://samepage.clyapps.com" + path, {
-      redirect: "error", signal: AbortSignal.timeout(15000), cache: "no-store",
+      redirect: install ? "manual" : "error", signal: AbortSignal.timeout(15000), cache: "no-store",
     });
-    assert.equal(response.status, 200, `Website preflight failed: ${path}`);
+    // Only the exact legacy appTransition response can defer publication.
+    // Never follow Location, even on the same origin.
+    if (install && response.status === 307 && response.headers.get("location") === "/install") return null;
+    assert.equal(response.status, 200, `Website preflight failed: ${path} (HTTP ${response.status})`);
     return response;
   };
   const { buildId, status } = await (await get("/api/health")).json();
@@ -70,6 +74,7 @@ export async function checkWebsiteRoutes(sha, { api = github, request = fetch, c
     ["show", `${rev}:src/i18n/messages/zh-Hans/${name}.json`], { cwd, encoding: "utf8" }));
   if (catalog(sha, "public-intro").home?.openInstall) {
     const response = await get("/app/install");
+    if (response === null) return null;
     const stable = response.headers.get("x-same-page-frontend");
     assert.match(stable, /^[0-9a-f]{40}$/);
     assert.ok((await response.text()).includes(`name="same-page-build-id" content="${stable}"`));

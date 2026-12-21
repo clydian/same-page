@@ -20,7 +20,12 @@ export async function publishWebsite(bucket, root = "dist/client/site", initial 
   assert.match(html.toString(), /src="\/site\/assets\/[^"]+\.js"/);
   assert.doesNotMatch(html.toString(), /same-page-build-id|manifest\.webmanifest/);
   if (previous && html.equals(Buffer.from(await previous.arrayBuffer()))) return "unchanged";
-  const get = sha && !initial ? await preflight(sha) : null;
+  let get;
+  if (sha && !initial) {
+    get = await preflight(sha);
+    if (get === null) return "deferred (Stable redirects /app/install to /install, website unchanged)";
+    assert.equal(typeof get, "function", "Missing website asset verifier");
+  }
   for (const name of await readdir(root + "/assets")) {
     assert.match(name, /^[\w.-]+$/);
     const file = "assets/" + name;
