@@ -58,7 +58,9 @@ export class ShellRecovery {
         setUpdateStatus({ phase: 'error', message: "", messageKey: this.pending
           ? "shellRecovery.expired"
           : "shellRecovery.unavailable" });
-      } else if (this.pending) {
+      } else if (this.pending && readUpdateStatus().messageKey !== 'updateController.switchSlow') {
+        // The activation deadline also audits the shell. Its successful reply
+        // must not replace the more specific slow handover message.
         setUpdateStatus({ phase: 'applying', message: "", messageKey: "updateController.applying" });
       }
       this.tick();

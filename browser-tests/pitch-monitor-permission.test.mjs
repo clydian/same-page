@@ -3,11 +3,17 @@ import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 
-async function returnFromGuide(guide) {
+async function returnFromGuide(guide, original) {
   await Promise.all([
     guide.waitForEvent('close', { timeout: 5000 }),
-    guide.getByRole('button', { name: '返回', exact: true }).click(),
+    guide.getByRole('button', { name: '返回', exact: true }).click().catch(error => {
+      // The button calls window.close() synchronously. Chromium can close this
+      // target before Playwright acknowledges the click. Still require the
+      // guide's close event and a live original page, and propagate other errors.
+      if (!error.message.includes('Target page, context or browser has been closed')) throw error;
+    }),
   ]);
+  assert.equal(original.isClosed(), false);
 }
 
 test('pitch monitor retries a dismissal and waits for a click after permission recovery', { timeout: 45_000 }, async t => {
@@ -53,7 +59,7 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   await guide.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
   await guide.getByRole('button', { name: '复制链接' }).click();
   assert.equal(await guide.evaluate(() => window.copied), `${fixture.origin}/help/mic`);
-  await returnFromGuide(guide);
+  await returnFromGuide(guide, page);
   await permission('granted');
   await expect(alert).toContainText('权限已更新');
   await expect(page.locator('microphone')).toHaveCount(0);
@@ -97,7 +103,7 @@ test('Home Screen help keeps the original window and copies only the current sit
   await expect(tutorial).toHaveURL(guide);
   await expect(tutorial.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
   assert.deepEqual(await tutorial.evaluate(() => [window.requests.length, document.referrer]), [0, '']);
-  await returnFromGuide(tutorial);
+  await returnFromGuide(tutorial, page);
   await expect(page).toHaveURL(fixture.origin + '/tools/pitch-monitor?private=example#fragment');
   await expect(notice).toBeVisible();
   await expect(notice.getByRole('textbox')).toHaveValue(guide);
