@@ -1,3 +1,4 @@
+import legacyRoot from "./legacy-root.js?raw";
 import legacyLaunch from "./legacy-launch.js?raw";
 import retirement from "./retire-sw.js?raw";
 import { legacyAppPath } from "../src/client/pwa-navigation";
@@ -11,12 +12,17 @@ export function appTransition(url: URL, scoped: boolean) {
   const { pathname, search } = url;
   // A Location without a fragment inherits the original fragment in the browser.
   const redirect = (path: string) => new Response(null, { status: 307, headers: { ...noStore, Location: path + search } });
+  if (pathname === "/legacy-root.js" && scoped) {
+    return new Response(legacyRoot, {
+      headers: { ...noStore, "Content-Type": "text/javascript", "X-Content-Type-Options": "nosniff" },
+    });
+  }
   if (pathname === "/legacy-launch.js") {
     return new Response(legacyLaunch, {
       headers: { ...noStore, "Content-Type": "text/javascript", "Service-Worker-Allowed": "/app", "X-Content-Type-Options": "nosniff" },
     });
   }
-  if (pathname === (scoped ? "/sw.js" : "/app/sw.js")) {
+  if (pathname === (scoped ? "/sw.js" : "/app/sw.js") || pathname === "/legacy-root.js") {
     return new Response(`const legacyAppPath = ${legacyAppPath};\n${retirement}`, {
       headers: { ...noStore, "Content-Type": "text/javascript", "X-Content-Type-Options": "nosniff", "X-Same-Page-Retire": "1" },
     });
