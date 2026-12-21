@@ -4,10 +4,11 @@ import { contentType, immutablePut, openFrontendReleaseBucket } from "./frontend
 
 // Only the small HTML entry is mutable. A failed upload leaves the current
 // site usable, including lazy imports in already open pages.
-export async function publishWebsite(bucket, root = "dist/client/site") {
+export async function publishWebsite(bucket, root = "dist/client/site", initial = false) {
   const prefix = "public-intro/site/";
   const key = prefix + "index.html";
   const previous = await bucket.get(key);
+  if (initial && previous) return;
   const html = await readFile(root + "/index.html");
   assert.match(html.toString(), /src="\/site\/assets\/[^"]+\.js"/);
   assert.doesNotMatch(html.toString(), /same-page-build-id|manifest\.webmanifest/);
@@ -29,5 +30,5 @@ if (import.meta.main) {
   const bucket = await openFrontendReleaseBucket({
     account: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN,
   });
-  try { await publishWebsite(bucket); } finally { bucket.close(); }
+  try { await publishWebsite(bucket, "dist/client/site", process.argv[2] === "--initial"); } finally { bucket.close(); }
 }

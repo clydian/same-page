@@ -4,7 +4,7 @@
 
 ## 首次切换
 
-1. 在 main 的 **Publish website** 工作流中先准备官网。它只运行官网构建并使用原有 R2 发布凭据。先写入并回读 `public-intro/site/assets/` 下带哈希的文件，再按旧 ETag 切换 `public-intro/site/index.html`。不改旧的 `public-intro/v1`。旧 Worker 忽略新对象。首次部署需在新路由对外生效前完成此步骤，否则公开页面会返回 503。
+1. 首次部署在 App 上传后、切换 Worker 前执行 `publish-website.mjs --initial`。如果已有官网入口则跳过，后续 App 部署不会覆盖官网。先写入并回读 `public-intro/site/assets/` 下带哈希的文件，再按旧 ETag 切换 `public-intro/site/index.html`。不改旧的 `public-intro/v1`。旧 Worker 忽略新对象。
 2. 走原来的 Worker、Beta、Stable 发布流程。按各渠道封存清单中的 `app-scope.json` 区分新旧入口。校验登录、邀请、已分享乐谱、付款返回、备用线路和冷启动。新 App 用 `/app/sw.js`，不可变资源仍从 `/_releases/<sha>/` 读取。确认 Stable 后再单独更新 Android 包。
 3. 旧根 Worker 的替换脚本等旧窗口全部关闭后自动注销。正在编辑时先保存并同步，再关闭所有旧窗口，联网打开 `/app/`，等离线准备完成后再断网。旧图标可能需要重新添加。不要删除站点数据。旧版未联网更新前，仍可能看到旧壳。
 

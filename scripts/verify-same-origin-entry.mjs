@@ -285,7 +285,9 @@ try {
     return { status: response.status, entry: response.headers.get("X-Fixture-Entry") };
   }, { id: randomUUID(), expectedBeta: candidate, expectedRevision: preference.revision });
   assert.deepEqual(promote, { status: 204, entry: "backup" });
-  await check.click();
+  // Startup can already be downloading B when the promotion returns, replacing
+  // the check button. Use the same check event without racing its label.
+  await page.evaluate(() => window.dispatchEvent(new Event("same-page-check-update")));
   await expect.poll(() => workerBuild(page, "waiting"), { timeout: 30_000 }).toBe(candidate);
   assert.ok(workerRequest("backup"));
   assert.ok(traffic.some(item => item.entry === "backup" && item.path.startsWith("/_releases/" + candidate + "/")));
