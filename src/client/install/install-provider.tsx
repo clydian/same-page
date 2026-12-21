@@ -32,6 +32,18 @@ function displayMode(): StartupFacts["mode"] {
 }
 function inAppMode() { return displayMode() !== "browser"; }
 
+// Keep the App registration and its offline cache keyed to /app/. An older
+// installed icon can still navigate to /app, outside that scope.
+async function supportLegacyLaunch() {
+  const workers = navigator.serviceWorker;
+  if (!workers || (await workers.ready).scope !== location.origin + "/app/") return;
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const redirectedHome = navigation?.redirectCount && new URL(navigation.name).pathname === "/app/";
+  if (!redirectedHome && !await caches.has("same-page-shell-registry-v1:" + encodeURIComponent(location.origin + "/"))) return;
+  if ((await workers.getRegistration("/app"))?.scope === location.origin + "/app") return;
+  await workers.register("/legacy-launch.js", { scope: "/app" });
+}
+
 export function InstallProvider({ children }: { children: ReactNode }) {
   const t = useMessages("system");
   const { pathname } = useLocation();
@@ -54,6 +66,10 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
+  useEffect(() => {
+    if (legacyAppLaunch) void supportLegacyLaunch().catch(() => { /* Optional, never block the main App. */ });
+  }, [legacyAppLaunch]);
+
   useEffect(() => {
     const ready = (event: Event) => {
       if (deviceGuide.endsWith("external") || inAppMode()) return;

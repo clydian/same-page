@@ -204,7 +204,20 @@ test("installed Chromium keeps preview-only members in the app across offline la
     assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
     return app;
   }
-  await (await launch(false)).close();
+  const fresh = await launch(false);
+  assert.equal(await fresh.evaluate(async () => !!await navigator.serviceWorker.getRegistration("/app")), false);
+  // An installed profile can still have the original root shell registry
+  // and a shortcut saved without the trailing slash.
+  await fresh.evaluate(async () => { await caches.open("same-page-shell-registry-v1:" + encodeURIComponent(location.origin + "/")); });
+  await fresh.close();
+  const migrated = await launch(false);
+  await expect.poll(() => migrated.evaluate(async () => (await navigator.serviceWorker.getRegistration("/app"))?.active?.state)).toBe("activated");
+  assert.equal(await migrated.evaluate(async () => !!await navigator.serviceWorker.getRegistration("/pricing")), false);
+  await context.setOffline(true);
+  await migrated.goto(manifestId + "app?from=legacy#keep");
+  await expect(migrated).toHaveURL(manifestId + "app/?from=legacy#keep");
+  assert.equal(await migrated.evaluate(() => navigator.serviceWorker.controller?.scriptURL), manifestId + "app/sw.js");
+  await migrated.close();
   await (await launch(true, true)).close();
   const offline = await launch(true);
   const tabs = offline.getByRole("navigation", { name: "主导航" });
