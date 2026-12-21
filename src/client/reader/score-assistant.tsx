@@ -358,6 +358,9 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       ref={dialog}
       className="score-assistant"
       data-full={modal || undefined}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
+      }}
       onCancel={(e) => {
         e.preventDefault();
         if (selecting) select(false);
@@ -567,9 +570,6 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                 </button>
               ) : (
                 <form
-                  onBlur={(e) => {
-                    if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
-                  }}
                   onSubmit={(e) => {
                     e.preventDefault();
                     void submit();
