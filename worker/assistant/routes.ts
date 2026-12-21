@@ -45,7 +45,7 @@ assistantRoutes.post(
     } = input.data;
     const config = model ? available.find((option) => option.model === model) : available[0];
     if (!config) return c.body(null, 400);
-    const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 0);
+    const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 100);
     if (!Number.isSafeInteger(cap) || cap < 0) return c.body(null, 503);
     const account = cap ? await hashRateLimitIdentity("assistant-points:" + user, c.env.INVITE_SECRET) : null;
     async function readBalance() {

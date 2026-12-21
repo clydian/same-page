@@ -26,7 +26,13 @@ export const openAIModels = {
   "gpt-6-luna": "GPT-6 Luna",
   "gpt-6.1-terra": "GPT-6.1 Terra",
 };
-const model = z.string().min(1).max(128);
+export const gemmaModel = "@cf/google/gemma-4-26b-a4b-it";
+export const assistantModels = { [gemmaModel]: "Gemma 4", ...openAIModels };
+export type AssistantModel = keyof typeof assistantModels;
+const model = z.enum(Object.keys(assistantModels) as AssistantModel[]);
+export function pointMultiplier(id: string) {
+  return id === "gpt-6.1-terra" ? 10 : 1;
+}
 // Conversation text has its own budget. Never replay raw files or tool outputs.
 const turn = z.strictObject({
   question: z.string().min(1).max(400),

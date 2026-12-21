@@ -255,15 +255,6 @@
 .sa-row strong {
   margin-inline-end: auto;
 }
-.sa-row select {
-  max-width: 36%;
-  border: 0;
-  background: transparent;
-  color: #385f50;
-  font: inherit;
-  min-height: 40px;
-}
-.sa-row select:disabled { opacity: 1; }
 .score-assistant form:focus-within { border-color: #12634f; box-shadow: 0 0 0 1px #12634f; }
 .score-assistant .sa-wave {
   flex: 1;
@@ -327,7 +318,6 @@ dialog.score-assistant {
 @media (max-width: 430px) {
   .score-assistant .sa-row { gap: 1px; }
   .score-assistant .sa-row strong { font-size: 15px; }
-  .score-assistant .sa-row select { max-width: 36%; font-size: 13px; }
 }
 .score-assistant[data-full] > .sa-sheet {
   width: 100%;
@@ -360,7 +350,7 @@ dialog.score-assistant {
   background: #edf2ef;
   border-radius: 12px;
 }
-.score-assistant .sa-images {
+.score-assistant :is(.sa-images, .sa-models) {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -373,7 +363,7 @@ dialog.score-assistant {
   border-radius: 16px;
   box-shadow: 0 8px 30px #17352922;
 }
-.score-assistant .sa-images button {
+.score-assistant :is(.sa-images, .sa-models) button {
   justify-content: flex-start;
   gap: 12px;
   padding: 0 14px;
@@ -381,4 +371,11 @@ dialog.score-assistant {
   font-weight: 500;
   border-radius: 10px;
 }
-.sa-images button:is(:hover, :focus-visible) { background: #e3f3eb; }
+:is(.sa-images, .sa-models) button:is(:hover, :focus-visible) { background: #e3f3eb; }
+
+.score-assistant .sa-models button { min-height: 58px; text-align: start; }
+.sa-models span { min-width: 144px; margin-inline-end: auto; }
+.sa-models small { display: block; font-weight: 400; }
+.sa-models b { font-variant-numeric: tabular-nums; font-size: 13px; }
+.sa-models [aria-pressed="true"] { background: #edf7f2; }
+.sa-models [aria-pressed="false"] svg { visibility: hidden; }

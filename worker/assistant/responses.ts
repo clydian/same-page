@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   answer,
   openAIModels,
+  gemmaModel,
+  pointMultiplier,
   decodeResponse,
   sourceCall,
   type SourceCall,
@@ -45,7 +47,7 @@ export function configurations(env: Env): Config[] {
     }
   }
   if (env.ASSISTANT_GEMMA === "1" && env.AI)
-    options.push({ ai: env.AI, daily, model: "@cf/google/gemma-4-26b-a4b-it" });
+    options.unshift({ ai: env.AI, daily, model: gemmaModel });
   return options;
 }
 
@@ -70,7 +72,7 @@ async function complete(config: Config, signal: AbortSignal, body: Record<string
       }
       return value;
     });
-    await config.spend(Math.ceil(chars / 1000) + images * 3);
+    await config.spend((Math.ceil(chars / 1000) + images * 3) * pointMultiplier(config.model));
     signal.throwIfAborted();
   }
   if (config.ai) return gemma(config.ai, body, schema, signal);

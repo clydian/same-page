@@ -13,11 +13,11 @@
 | `ASSISTANT_MODEL` | 留空时依次开放 [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 和 [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)。可填 `gpt-6-luna` 或 `gpt-6.1-terra` 限定单个模型，也可用英文逗号排列两者。其他名称无效，请检查已有配置和项目权限 |
 | `ASSISTANT_COMPACTION` | 可选。设为 `1` 仅对显式配置的首个 OpenAI 模型启用，须确认该模型兼容 |
 | `ASSISTANT_DAILY_REQUESTS` | 必填正整数，所有用户合计，从首次预留起计算 24 小时窗口 |
-| `ASSISTANT_DAILY_POINTS` | 可选正整数，个人每日对话点数，留空或 0 不设个人上限 |
+| `ASSISTANT_DAILY_POINTS` | 可选正整数，个人每日对话点数，留空默认 100，显式设为 0 不设个人上限 |
 | `ASSISTANT_DICTATION` | 设为 `1` 开启语音输入 |
 | `ASSISTANT_ENABLED` | 仅 `1` 启用，移除或设为 `0` 可停止新请求 |
 
-至少启用一家服务。面板顶部直接选择具体模型，默认使用列表首项，Gemma 排在 OpenAI 模型之后。服务器复核所选模型，不会查询项目的模型列表或自动验证可用性。仅提供服务端允许的模型，失败时不自动切换。Responses 查阅资料时使用 `none`，生成回答时使用 `low` 推理强度。不同模型共用点数规则，实际 API 单价不同。Gemma 使用 Workers AI Chat Completions，OpenAI 使用 Responses。两者共用只读工具、权限、回答校验和应用的每日请求上限。Gemma 与语音转写共享 Cloudflare 账户的 Workers AI 免费额度。
+至少启用一家服务。面板顶部直接选择具体模型，默认使用列表首项，启用 Gemma 时它排在首位。服务器复核所选模型，不会查询项目的模型列表或自动验证可用性。仅提供服务端允许的模型，失败时不自动切换。Responses 查阅资料时使用 `none`，生成回答时使用 `low` 推理强度。Gemma 4 和 Luna 按基础点数扣除，Terra 按 10 倍扣除，实际 API 单价不同。Gemma 使用 Workers AI Chat Completions，OpenAI 使用 Responses。两者共用只读工具、权限、回答校验和应用的每日请求上限。Gemma 与语音转写共享 Cloudflare 账户的 Workers AI 免费额度。
 
 个人点数按账号跨云盘、跨模型共享，每天 UTC 零点（北京时间 08:00）刷新。启用个人额度后，标题下显示剩余点数和每日总量。点数不足时显示恢复时间。每次发往模型前，按输入文本每 1000 字符向上取整计 1 点，每张图另计 3 点。文字包括会话上下文、目录、谱码和实际读取的资料。原生压缩项每 4 个密文字符折算为 1 个输入字符。查阅决策和回答分别估算，不计系统提示和输出。预扣后失败或取消不退，余额不足时拒绝该次调用。语音转写和打开面板不扣个人点。点数只用于分配资源，与账单无固定换算比例。
 

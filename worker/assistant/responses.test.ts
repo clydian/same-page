@@ -36,7 +36,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   const config = {
     key: "test",
     daily: 1,
-    model: "fixture",
+    model: "gpt-6.1-terra",
     spend: vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined),
   };
   const image = "data:image/jpeg;base64,/9j/test";
@@ -51,7 +51,7 @@ test("image analysis sends only the crop and question, rejects invented playback
     expect(url).toBe("https://api.openai.com/v1/responses");
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
-      model: "fixture",
+      model: "gpt-6.1-terra",
       reasoning: { effort: "low" },
       store: false,
       tools: [],
@@ -73,7 +73,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   });
   try {
     expect(await send()).toEqual(answer);
-    expect(config.spend).toHaveBeenCalledWith(4);
+    expect(config.spend).toHaveBeenCalledWith(40);
     output = { ...answer, blocks: [...answer.blocks, { type: "Keyboard" }] };
     await expect(send()).rejects.toThrow("image_capability");
     output = { ...answer, action: "open" };

@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
-import { Camera, Image, Scan, Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
+import { Check, ChevronDown, Camera, Image, Scan, Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
   probe,
-  openAIModels,
+  assistantModels,
+  type AssistantModel,
+  pointMultiplier,
   questionLimit,
   pointBalance,
   sourceCall,
@@ -32,9 +34,11 @@ type Source = {
   path: string;
 };
 
-function modelName(id: string) {
-  return openAIModels[id as keyof typeof openAIModels] ?? "Gemma 4";
-}
+const descriptions = {
+  "@cf/google/gemma-4-26b-a4b-it": "assistant.basic",
+  "gpt-6-luna": "assistant.everyday",
+  "gpt-6.1-terra": "assistant.deep",
+} as const;
 
 class InsufficientPoints extends Error {
   constructor(readonly quota: typeof pointBalance._output) {
@@ -154,7 +158,8 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
   const { pdf, version, path, page, onClose } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
-  const [model, setModel] = useState("");
+  const [model, setModel] = useState<AssistantModel>();
+  const picker = useRef<HTMLDivElement>(null);
   const [full, expand] = useState(false);
   const [selecting, select] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -361,7 +366,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       aria-label={t("assistant.title")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (menu.current?.matches(":popover-open")) {
+          if (dialog.current?.querySelector(":popover-open")) {
             e.stopPropagation();
             return;
           }
@@ -394,22 +399,46 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                 <small>{t("assistant.points", { count: quota.remaining, total: quota.total })}</small>
               )}
             </div>
-            {source && (
-              <select
-                aria-label={t("assistant.model")}
-                value={model}
-                disabled={pending || dictating || source.models.length < 2}
-                onChange={(e) => {
-                  setModel(e.target.value);
-                  clear();
-                }}
-              >
-                {source.models.map((p) => (
-                  <option key={p} value={p}>
-                    {modelName(p)}
-                  </option>
-                ))}
-              </select>
+            {source && model && (
+              <>
+                <button
+                  className="sa-model"
+                  type="button"
+                  aria-label={t("assistant.model") + " · " + assistantModels[model]}
+                  disabled={pending || dictating}
+                  popoverTarget="sa-models"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const style = picker.current!.style;
+                    style.right = Math.max(12, innerWidth - rect.right - 68) + "px";
+                    const below = innerHeight - rect.bottom > 215;
+                    style.top = below ? rect.bottom + 4 + "px" : "auto";
+                    style.bottom = below ? "auto" : innerHeight - rect.top + 4 + "px";
+                  }}
+                >
+                  {assistantModels[model].replace(/^GPT-[\d.]+ /, "")}
+                  <ChevronDown size={14} />
+                </button>
+                <div id="sa-models" popover="auto" ref={picker} className="sa-models" role="group" aria-label={t("assistant.model")}>
+                  {source.models.map((id) => (
+                    <button
+                      type="button"
+                      key={id}
+                      aria-pressed={id === model}
+                      onClick={() => {
+                        picker.current!.hidePopover();
+                        if (id === model) return;
+                        setModel(id);
+                        clear();
+                      }}
+                    >
+                      <span>{assistantModels[id]}<small>{t(descriptions[id])}</small></span>
+                      <b>{pointMultiplier(id)}×</b>
+                      <Check size={16} />
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
             <button
               aria-label={full ? t("exitFullScreen") : t("readFullScreen")}
