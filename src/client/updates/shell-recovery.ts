@@ -58,7 +58,9 @@ export class ShellRecovery {
         setUpdateStatus({ phase: 'error', message: "", messageKey: this.pending
           ? "shellRecovery.expired"
           : "shellRecovery.unavailable" });
-      } else if (this.pending) {
+      } else if (this.pending && readUpdateStatus().phase !== 'applying') {
+        // A successful shell audit can arrive while activation is still held.
+        // Keep the controller's more specific handover status until it finishes.
         setUpdateStatus({ phase: 'applying', message: "", messageKey: "updateController.applying" });
       }
       this.tick();
