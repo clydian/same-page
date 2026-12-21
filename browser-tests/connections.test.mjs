@@ -23,7 +23,7 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
   }
   const context = await browser.newContext(contextOptions);
   const page = await signIn(context, fixture.accounts[0]);
-  const library = `${origins.direct}/choirs/${fixture.choirId}`;
+  const library = `${origins.direct}/app/choirs/${fixture.choirId}`;
   const reader = `${library}/scores/${fixture.scoreId}`;
   const score = page.getByRole('link', { name: '本地链路测试', exact: true });
   const versionedPdf = `/scores/${fixture.scoreId}/versions/${fixture.versionId}/pdf`;
@@ -210,7 +210,7 @@ test('chromium: the VPS spare recovers a signed-in library and its PDF on the or
   assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
   })).status, fixture.accounts[0]), 200);
-  const library = `${origins.direct}/choirs/${fixture.choirId}`;
+  const library = `${origins.direct}/app/choirs/${fixture.choirId}`;
   const score = page.getByRole('link', { name: '本地链路测试', exact: true });
   await page.goto(library);
   await expect(score).toBeVisible();

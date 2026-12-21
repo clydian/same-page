@@ -19,7 +19,7 @@ export function appTransition(url: URL, scoped: boolean) {
   if (!scoped) {
     // Stable may still be an old release while Beta migrates, or after rollback.
     if (pathname === "/app/") return redirect(url.searchParams.has("join") ? "/" : "/app");
-    if (pathname.startsWith("/app/") && !pathname.startsWith("/app//")) return redirect(pathname.slice(4));
+    if (pathname.startsWith("/app/") && legacyAppPath.test(pathname.slice(4))) return redirect(pathname.slice(4));
     return;
   }
   if (pathname === "/app" || (pathname === "/" && url.searchParams.has("join"))) return redirect("/app/");
