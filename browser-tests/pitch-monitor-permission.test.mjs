@@ -3,6 +3,13 @@ import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 
+async function returnFromGuide(guide) {
+  await Promise.all([
+    guide.waitForEvent('close', { timeout: 5000 }),
+    guide.getByRole('button', { name: '返回', exact: true }).click(),
+  ]);
+}
+
 test('pitch monitor retries a dismissal and waits for a click after permission recovery', { timeout: 45_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: false, previewEntry: false });
   t.after(() => fixture.stop());
@@ -46,7 +53,7 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   await guide.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
   await guide.getByRole('button', { name: '复制链接' }).click();
   assert.equal(await guide.evaluate(() => window.copied), `${fixture.origin}/help/mic`);
-  await guide.close();
+  await returnFromGuide(guide);
   await permission('granted');
   await expect(alert).toContainText('权限已更新');
   await expect(page.locator('microphone')).toHaveCount(0);
@@ -54,4 +61,70 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   await retry.click();
   await expect(page.getByRole('button', { name: '定格' })).toBeEnabled();
   assert.equal(await page.evaluate(() => window.requests), 3);
+});
+
+test('Home Screen help keeps the original window and copies only the current site’s public guide', { timeout: 45_000 }, async t => {
+  const fixture = await startStorageFixture({ authenticated: false, previewEntry: false });
+  t.after(() => fixture.stop());
+  const browser = await chromium.launch({ channel: 'chromium', args: ['--use-fake-device-for-media-stream'] });
+  t.after(() => browser.close());
+  const context = await browser.newContext({
+    locale: 'zh-CN', serviceWorkers: 'block', viewport: { width: 390, height: 780 },
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+  const page = await context.newPage();
+  await context.addInitScript(() => {
+    Object.defineProperties(navigator, { standalone: { value: true }, maxTouchPoints: { value: 5 } });
+    delete window.HTMLMicrophoneElement;
+    navigator.clipboard.writeText = async text => { window.copied = text; };
+    const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    window.requests = [];
+    navigator.mediaDevices.getUserMedia = constraints => {
+      window.requests.push(navigator.userActivation.isActive);
+      return capture(constraints);
+    };
+  });
+  await context.grantPermissions([], { origin: fixture.origin });
+  await page.goto(fixture.origin + '/tools/pitch-monitor?private=example#fragment');
+  const notice = page.locator('.microphone-notice');
+  await expect(notice).toContainText('隐私与安全性');
+  await expect(notice).toContainText('回到刚才的合谱窗口');
+  await expect(notice).toContainText('不一定适用于主屏幕版');
+  const guide = fixture.origin + '/help/mic';
+  const link = notice.getByRole('link', { name: '打开麦克风恢复教程' });
+  await expect(link).toHaveAttribute('href', guide);
+  const [tutorial] = await Promise.all([context.waitForEvent('page'), link.click()]);
+  await expect(tutorial).toHaveURL(guide);
+  await expect(tutorial.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
+  assert.deepEqual(await tutorial.evaluate(() => [window.requests.length, document.referrer]), [0, '']);
+  await returnFromGuide(tutorial);
+  await expect(page).toHaveURL(fixture.origin + '/tools/pitch-monitor?private=example#fragment');
+  await expect(notice).toBeVisible();
+  await expect(notice.getByRole('textbox')).toHaveValue(guide);
+  await notice.getByRole('button', { name: '复制链接' }).click();
+  assert.equal(await page.evaluate(() => window.copied), guide);
+
+  // Also cover a host that reuses the current window for a new-tab link.
+  const sameTab = await context.newPage();
+  await sameTab.goto(page.url());
+  const sameTabLink = sameTab.getByRole('link', { name: '打开麦克风恢复教程' });
+  await sameTabLink.evaluate(anchor => { anchor.target = '_self'; });
+  await sameTabLink.click();
+  await expect(sameTab).toHaveURL(guide);
+  await context.grantPermissions(['microphone'], { origin: fixture.origin });
+  await sameTab.getByRole('button', { name: '返回', exact: true }).click();
+  await expect(sameTab).toHaveURL(page.url());
+  const listen = sameTab.getByRole('button', { name: '开始监听', exact: true });
+  await expect(listen).toBeVisible();
+  assert.deepEqual(await sameTab.evaluate(() => window.requests), []);
+  await listen.click();
+  await expect(sameTab.getByRole('button', { name: '定格' })).toBeEnabled();
+  assert.deepEqual(await sameTab.evaluate(() => window.requests), [true]);
+  await sameTab.close();
+
+  await expect(page.getByRole('alert')).toContainText('权限已更新');
+  assert.equal(await page.evaluate(() => window.requests.length), 1);
+  await page.getByRole('button', { name: '重试', exact: true }).click();
+  await expect(page.getByRole('button', { name: '定格' })).toBeEnabled();
+  assert.deepEqual(await page.evaluate(() => window.requests.slice(1)), [true]);
 });

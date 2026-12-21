@@ -116,6 +116,10 @@ export default function PitchMonitorPage() {
   };
   const startListeningOnEntry = useEffectEvent(() => { resetSpectrum(); void start(); });
   useEffect(() => {
+    // Back from a same-tab guide can recreate this document. Wait for a
+    // deliberate start even if permission changed while the guide was open.
+    const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (entry?.type === 'back_forward' && new URL(entry.name).pathname === location.pathname) return;
     // Avoid requesting the microphone during a discarded StrictMode effect.
     let mounted = true;
     queueMicrotask(() => { if (mounted) startListeningOnEntry(); });
@@ -188,9 +192,9 @@ export default function PitchMonitorPage() {
       <button type="button" className="pitch-monitor-action pitch-monitor-hold" aria-pressed={held}
         disabled={status !== 'live'} onClick={toggleHold}>{t('pitchMonitor.hold')}</button>
     </div>
-    {(status === 'starting' || error) && <div className="pitch-monitor-message">
+    {(status === 'starting' || (status === 'idle' && !playing) || error) && <div className="pitch-monitor-message">
       {error && <MicrophoneNotice error={error} />}
-      {resumeListening || (error && status === 'idle')
+      {resumeListening || status === 'idle'
         ? <button className="secondary-button" type="button"
             onClick={resumeListening ?? (() => { resetSpectrum(); void start(); })}>{t(error === 'inputStalled' ? 'pitchMonitor.restart' : error ? 'retry' : 'pitchMonitor.listen')}</button>
         : status === 'starting' && <LoadingStatus>{t('pitchMonitor.connecting')}</LoadingStatus>}

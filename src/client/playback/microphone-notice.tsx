@@ -1,7 +1,8 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMessages } from '../../i18n';
-import { detectInstallGuide } from '../install/install-context';
+import { CopyInstallLink } from '../install/install-entry';
+import { detectInstallGuide, useInstall } from '../install/install-context';
 import { checkMicrophoneSupport, type MicrophoneError } from './microphone';
 import './microphone-notice.css';
 
@@ -49,27 +50,46 @@ function BlockedMicrophone() {
 }
 
 function MicrophoneHelp({ expanded = false }: { expanded?: boolean }) {
+  const installed = useInstall()?.runningInApp;
   const guide = new URL('/help/mic', location.origin);
   const t = useMessages('practice');
   return <details open={expanded}>
     <summary>{t('sight.microphoneHelp')}</summary>
     <a className="microphone-guide-link" href={guide.href} target="_blank" rel="noopener noreferrer">
-      {t('sight.microphoneGuide')} <ArrowUpRight size={16} aria-hidden="true" /><br />{guide.host}{guide.pathname}
+      {t('sight.microphoneGuide')} <ArrowUpRight size={16} aria-hidden="true" />
+      {!installed && <><br />{guide.host}{guide.pathname}</>}
     </a>
-    <MicrophoneSettings />
+    <MicrophoneSettings installed={installed} />
   </details>;
 }
 
-export function MicrophoneSettings() {
+export function MicrophoneSettings({ installed = false }: { installed?: boolean }) {
   const t = useMessages('practice');
   const platform = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
-  return <ol>
-    {platform.startsWith('android') ? <>
-      <li>{t('sight.microphoneAndroidSite', { site: location.host })}</li>
-      <li>{t('sight.microphoneAndroidApp')}</li>
-      <li>{t('sight.microphoneAndroidSwitch')}</li>
-    </> : <li>{t(platform === 'desktop' ? 'sight.microphoneDesktop' : 'sight.microphoneIOS', { site: location.host })}</li>}
-  </ol>;
+  const android = platform.startsWith('android');
+  const homeScreen = installed && (platform === 'safari' || platform.startsWith('ios-'));
+  return <>
+    <ol>
+      {android ? <>
+        <li>{t('sight.microphoneAndroidSite', { site: location.host })}</li>
+        <li>{t('sight.microphoneAndroidApp')}</li>
+        <li>{t('sight.microphoneAndroidSwitch')}</li>
+      </> : <>
+        <li>{homeScreen ? t('sight.microphoneHomeScreen')
+          : t(platform === 'desktop' ? 'sight.microphoneDesktop' : 'sight.microphoneIOS', { site: location.host })}</li>
+        {installed && <li>{t('sight.microphoneReturn')}</li>}
+      </>}
+    </ol>
+    {installed && <MicrophoneGuideCopy homeScreen={homeScreen} />}
+  </>;
+}
+
+export function MicrophoneGuideCopy({ homeScreen = false }: { homeScreen?: boolean }) {
+  const t = useMessages('practice');
+  return <section>
+    {t(homeScreen ? 'sight.microphoneSafariFallback' : 'sight.microphoneCopy')}
+    <CopyInstallLink url={new URL('/help/mic', location.origin).href} />
+  </section>;
 }
 
 export function MicrophoneNotice({ error, minimized }: {
