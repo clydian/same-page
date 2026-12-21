@@ -552,3 +552,12 @@ it("recognizes the old Android package in a custom tab", async () => {
   await waitFor(() => expectPath("/choirs/one"));
   expect(currentStartup()).toMatchObject({ entry: "legacy-root", mode: "android-referrer" });
 });
+
+it("keeps the homepage usable when the on-demand overview image fails", async () => {
+  render(tree(["/#home"]));
+  const title = await screen.findByRole("heading", { name: "一份谱，一起练" });
+  const hero = title.closest(".marketing-hero")!;
+  fireEvent.error(hero.querySelector(".home-screens")!);
+  expect(hero.querySelector(".home-screens")).toBeNull();
+  expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/drives");
+});

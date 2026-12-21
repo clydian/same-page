@@ -58,6 +58,10 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await writeFile(path.join(output, animation), "animation pixels");
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, animation]));
     await expect(verifyPrecache(output, design)).rejects.toThrow("Homepage animations must remain on demand");
+    const hero = "assets/choir-devices-test.webp";
+    await writeFile(path.join(output, hero), "hero pixels");
+    await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, hero]));
+    await expect(verifyPrecache(output, design)).rejects.toThrow("Homepage hero must remain on demand");
     const illustration = "shared-layers-current.webp";
     await writeFile(path.join(output, illustration), "static pixels");
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));

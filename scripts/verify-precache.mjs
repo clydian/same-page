@@ -65,8 +65,12 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   assert.ok(!entries.some(file => /^third-party\//.test(file)), "Third-party sources must remain on demand");
   assert.ok(!entries.some(file => /(?:^|\/)admin-/.test(file)), "Product admin resources must remain on demand");
   assert.ok(!entries.some(file => /-animation-[^/]+\.webp$/.test(file)), "Homepage animations must remain on demand");
+  const homeHero = /^assets\/choir-devices-[^/]+\.webp$/;
+  assert.ok(!entries.some(file => homeHero.test(file)), "Homepage hero must remain on demand");
   for (const file of published.filter(file => /\.webp$/.test(file) && !/-animation-[^/]+\.webp$/.test(file))) {
-    assert.ok(entries.includes(path.relative(root, file)), `Static illustration not precached: ${file}`);
+    const relative = path.relative(root, file).split(path.sep).join("/");
+    if (homeHero.test(relative)) continue;
+    assert.ok(entries.includes(relative), `Static illustration not precached: ${file}`);
   }
   const bytes = (await Promise.all(entries.map(async (file) => (await stat(path.join(root, file))).size))).reduce((a, b) => a + b, 0);
   assert.ok(bytes <= precacheBudgetBytes, `Precache exceeds byte budget: ${bytes} > ${precacheBudgetBytes}`);

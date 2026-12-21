@@ -43,6 +43,9 @@
   text-align: center;
   padding-top: clamp(32px, 6vh, 76px);
 }
+.marketing-hero__content:last-child {
+  padding-bottom: clamp(32px, 6vh, 76px);
+}
 .marketing-hero h1 {
   font-size: clamp(2.35rem, 5.6vw, 5.3rem);
 }

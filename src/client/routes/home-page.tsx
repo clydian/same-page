@@ -178,6 +178,7 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
   const { pathname } = useLocation();
   const install = useInstall();
   const content = useProductIntro();
+  const [showScreens, setShowScreens] = useState(true);
   const common = useMessages("common");
   const system = useMessages("system");
   const intro = useMessages("public-intro");
@@ -219,7 +220,10 @@ function MarketingHome({ session, hasDriveIdentity, previewAction }: {
               )}
             </div>
           </div>
-          <img className="home-screens" src={screens} width={2520} height={1440} alt={content.overview.alt} fetchPriority="high" />
+          {showScreens && (
+            <img className="home-screens" src={screens} width={2520} height={1440}
+              alt={content.overview.alt} fetchPriority="high" onError={() => setShowScreens(false)} />
+          )}
         </section>
         <HomeFeatures content={content} />
         <InstallFaq />
