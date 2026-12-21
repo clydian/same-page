@@ -706,7 +706,3 @@ body:has(.annotation-group-properties) .reader-shell .annotation-controls { disp
 .reader-shell .reader-assistant-entry {
   bottom: calc(var(--reader-entry-bottom) + 54px);
 }
-.reader-shell .reader-assistant-entry strong {
-  font-size: 15px;
-  letter-spacing: -.04em;
-}

@@ -98,6 +98,19 @@ const ReaderEditingControls = lazy(() =>
   })),
 );
 
+// The middle singer from the app mark, simplified for the reader's 44px button.
+function AssistantIcon() {
+  return (
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 28 28" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 4.5Q14 1.5 16.5 1.5M11 4.4C6 7 7.4 14 11 15Q8 15.5 7 18M16.6 4.2C22 6 21 13.5 17 15Q20 15.5 21 18" />
+      <path d="M10.5 9q1 1.4 2 0m3 0q1 1.4 2 0" />
+      <ellipse cx="14" cy="12.8" rx="1" ry="1.4" strokeWidth="1.3" />
+      <path d="M14 20Q9 17.5 2 18L3.5 25Q9 24.2 14 26.5Q19 24.2 24.5 25L26 18Q19 17.5 14 20V24" />
+    </svg>
+  );
+}
+
 export default function ReaderPage() {
   const { choirId, scoreId } = useParams();
   const location = useLocation();
@@ -639,8 +652,13 @@ function ReaderPageContent() {
         !readerPanel && !moreOpen && !playbackEntryOpen && !exportOpen && !guide.visible &&
         <>
         <div className="reader-playback-entries reader-assistant-entry">
-          <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={assistant}
-            onPress={() => setAssistant(!assistant)}><strong>{t("assistant.badge")}</strong></Button>
+          <TooltipTrigger>
+            <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={assistant}
+              onPress={() => setAssistant(!assistant)}>
+              <AssistantIcon />
+            </Button>
+            <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
+          </TooltipTrigger>
         </div>
         {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, score.currentVersion.id, currentPage])}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
