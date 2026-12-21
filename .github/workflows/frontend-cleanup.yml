@@ -33,6 +33,7 @@ jobs:
     concurrency:
       # A daily preview must never replace a pending production deploy.
       group: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'apply' && 'same-page-production' || 'same-page-frontend-cleanup-preview' }}
+      queue: max
       cancel-in-progress: false
     environment: production
     permissions:

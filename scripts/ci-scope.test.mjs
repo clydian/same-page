@@ -499,3 +499,28 @@ test('production beta admission fixes exercise the deploy job after merge', t =>
     assert.equal(scope.build, true, name);
   }
 });
+
+test("public documents keep browser checks without App publication; mixed changes deploy", t => {
+  const repo = repository(t);
+  const path = "src/i18n/messages/zh-Hans/entry.json";
+  repo.put(path, JSON.stringify({ help: {}, pricing: { heading: "A", region: "X" } }));
+  const before = repo.commit();
+  const scope = () => repo.scope("push", { before });
+  for (const file of ["src/client/routes/marketing-home.tsx", "src/i18n/messages/en/public-intro.json",
+    "src/client/assets/home/choir-devices.webp", "src/client/routes/help-page.tsx"]) {
+    repo.put(file);
+    repo.commit();
+    assert.equal(scope().deploy, false);
+    assert.ok(scope().build && scope().smoke && scope().client);
+  }
+  repo.put(path, JSON.stringify({ help: { lead: "B" }, pricing: { heading: "B", region: "X" } }));
+  repo.commit();
+  assert.equal(scope().deploy, false);
+  repo.put(path, JSON.stringify({ help: { lead: "B" }, pricing: { heading: "B", region: "Y" } }));
+  repo.commit();
+  assert.equal(scope().deploy, true);
+  repo.git("restore", "--source=" + before, path);
+  repo.put("worker/website.ts");
+  repo.commit();
+  assert.equal(scope().deploy, true);
+});
