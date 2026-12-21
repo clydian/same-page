@@ -103,10 +103,40 @@ for (const [engine, type] of [
       await expect(page.getByText("没有符合条件的反馈。", { exact: true })).toBeVisible();
       await mkdir("artifacts/verification/admin", { recursive: true });
       await page.screenshot({ path: `artifacts/verification/admin/${engine}-reports.png`, fullPage: true });
-      await page.getByRole("link", { name: "乐谱工作台", exact: true }).click();
-      await expect(
-        page.getByRole("link", { name: "打开", exact: true }),
-      ).toHaveCount(2);
+      // Keep the original UI deadline. Only report the reads for this navigation.
+      const started = Date.now();
+      const reads = new Map();
+      const requested = request => {
+        const path = new URL(request.url()).pathname;
+        if (/^\/api\/admin\/(session|drives|scores)$/.test(path))
+          reads.set(request, { path, start: Date.now() - started });
+      };
+      const responded = response => {
+        const read = reads.get(response.request());
+        if (read) read.status = response.status();
+      };
+      const ended = request => {
+        const read = reads.get(request);
+        if (read) Object.assign(read, { end: Date.now() - started, failure: request.failure()?.errorText });
+      };
+      page.on("request", requested).on("response", responded).on("requestfinished", ended).on("requestfailed", ended);
+      try {
+        await page.getByRole("link", { name: "乐谱工作台", exact: true }).click();
+        await expect(
+          page.getByRole("link", { name: "打开", exact: true }),
+        ).toHaveCount(2);
+      } catch (error) {
+        t.diagnostic(JSON.stringify({
+          route: new URL(page.url()).pathname,
+          reads: [...reads.values()],
+          pageErrors: errors.length,
+          alerts: await page.getByRole("alert").count(),
+          rows: await page.locator(".admin-table tbody tr").count(),
+        }));
+        throw error;
+      } finally {
+        page.off("request", requested).off("response", responded).off("requestfinished", ended).off("requestfailed", ended);
+      }
       await mkdir("artifacts/verification/admin", { recursive: true });
       await page.screenshot({ path: `artifacts/verification/admin/${engine}-directory.png`, fullPage: true });
       await page
