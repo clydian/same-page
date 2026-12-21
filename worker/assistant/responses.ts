@@ -6,7 +6,6 @@ import {
   sourceCall,
   type SourceCall,
   type Evidence,
-  type Provider,
   type History,
   compactItem,
   type Checkpoint,
@@ -30,20 +29,23 @@ type Config = {
   daily: number;
   model: string;
 } & ({ key: string; ai?: never } | { ai: Ai; key?: never });
-export function configuration(env: Env, provider?: Provider): Config | null {
+export function configurations(env: Env): Config[] {
   const daily = Number(env.ASSISTANT_DAILY_REQUESTS);
-  if (env.ASSISTANT_ENABLED !== "1" || !Number.isSafeInteger(daily) || daily < 1) return null;
+  if (env.ASSISTANT_ENABLED !== "1" || !Number.isSafeInteger(daily) || daily < 1) return [];
+  const options: Config[] = [];
   const key = env.ASSISTANT_OPENAI_KEY?.trim();
-  if (provider !== "gemma" && key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim())
-    return {
-      key,
-      daily,
-      compact: env.ASSISTANT_COMPACTION === "1" && !!env.ASSISTANT_MODEL?.trim(),
-      model: env.ASSISTANT_MODEL?.trim() || "gpt-4.1-mini",
-    };
-  if (provider !== "openai" && env.ASSISTANT_GEMMA === "1" && env.AI)
-    return { ai: env.AI, daily, model: "@cf/google/gemma-4-26b-a4b-it" };
-  return null;
+  if (key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim()) {
+    const configured = env.ASSISTANT_MODEL?.trim();
+    const names = (configured || "gpt-4.1-mini").split(",").map((name) => name.trim());
+    for (const model of new Set(names)) {
+      if (!/^(?:gpt-|o[1-9])[-.a-zA-Z0-9_]{1,120}$/.test(model)) continue;
+      const compact = env.ASSISTANT_COMPACTION === "1" && !!configured && model === names[0];
+      options.push({ key, daily, compact, model });
+    }
+  }
+  if (env.ASSISTANT_GEMMA === "1" && env.AI)
+    options.push({ ai: env.AI, daily, model: "@cf/google/gemma-4-26b-a4b-it" });
+  return options;
 }
 
 export type Reading = {

@@ -8,7 +8,7 @@ import { supportsMusicXml } from "../attachments/protocol";
 import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
 import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
-import { analyze, configuration, PageNeeded, type Reading } from "./responses";
+import { analyze, configurations, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore } from "./passage";
 
@@ -20,7 +20,8 @@ assistantRoutes.post(
   bodyLimit({ maxSize: 604096, onError: (c) => c.body(null, 413) }),
   async (c) => {
     c.header("Cache-Control", "private, no-store");
-    if (!configuration(c.env)) return c.body(null, 503);
+    const available = configurations(c.env);
+    if (!available.length) return c.body(null, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
@@ -37,13 +38,13 @@ assistantRoutes.post(
       question,
       call,
       materials = [],
-      provider,
+      model,
       history,
       checkpoint,
       region,
     } = input.data;
-    const config = configuration(c.env, provider);
-    if (!config) return c.body(null, 503);
+    const config = model ? available.find((option) => option.model === model) : available[0];
+    if (!config) return c.body(null, 400);
     const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 0);
     if (!Number.isSafeInteger(cap) || cap < 0) return c.body(null, 503);
     const account = cap ? await hashRateLimitIdentity("assistant-points:" + user, c.env.INVITE_SECRET) : null;
@@ -75,7 +76,7 @@ assistantRoutes.post(
       if (spent === null) throw c.json({ quota: await readBalance() }, 429);
       quota = { remaining: cap - spent, total: cap };
     };
-    const providers = (["openai", "gemma"] as const).filter((p) => configuration(c.env, p));
+    const models = available.map((option) => option.model);
     if (
       (!question && (measures || image || materials.length || call || history || checkpoint || region)) ||
       (region && (!image || measures)) ||
@@ -103,7 +104,12 @@ assistantRoutes.post(
       ORDER BY a.source='generated' DESC, a.updated_at DESC LIMIT 1`,
     )
       .bind(choirId, scoreId, version, page)
-      .first<{ id: string | null; object_key: string | null; size_bytes: number; etag: string }>();
+      .first<{
+        id: string | null;
+        object_key: string | null;
+        size_bytes: number;
+        etag: string;
+      }>();
     if (!row) return c.body(null, 403);
     const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
     const rows = !question || materials.length ? await catalog(c.env, scope) : [];
@@ -111,7 +117,7 @@ assistantRoutes.post(
     const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
     if (region) {
-      // A user-selected PDF rectangle is always visual evidence, even on a score with XML.
+      // A user-selected picture or PDF rectangle is always visual evidence, even on a score with XML.
       if (row.id && (!row.object_key || !row.etag)) return c.body(null, 403);
       info = { source: "pdf", reason: "region" };
     } else if (onlyMaterials) info = { source: "materials" };
@@ -129,7 +135,7 @@ assistantRoutes.post(
             return c.json({
               source: "xml",
               materials: options,
-              providers,
+              models,
               quota,
               dictation: dictationEnabled(c.env),
             });
@@ -148,7 +154,7 @@ assistantRoutes.post(
       return c.json({
         ...info,
         materials: options,
-        providers,
+        models,
         quota,
         dictation: dictationEnabled(c.env),
       });

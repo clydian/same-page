@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
 import { appendTurn, selection, type History } from "../../src/shared/score-assistant";
-import { configuration, analyze } from "./responses";
+import { configurations, analyze } from "./responses";
 
 test("assistant requires its own key, explicit enablement and a positive limit", () => {
   const configured = {
@@ -10,12 +10,29 @@ test("assistant requires its own key, explicit enablement and a positive limit",
     ASSISTANT_DAILY_REQUESTS: "5",
     TRANSCRIPTION_OPENAI_KEY: "test-transcription",
   };
-  expect(configuration(configured)).toBeNull();
-  expect(configuration({ ...configured, ASSISTANT_OPENAI_KEY: "test-transcription" })).toBeNull();
+  expect(configurations(configured)).toEqual([]);
+  expect(
+    configurations({
+      ...configured,
+      ASSISTANT_OPENAI_KEY: "test-transcription",
+    }),
+  ).toEqual([]);
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
-  expect(configuration({ ...ready, ASSISTANT_ENABLED: "0" })).toBeNull();
-  expect(configuration({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toBeNull();
-  expect(configuration(ready)?.daily).toBe(5);
+  expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
+  expect(configurations({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toEqual([]);
+  expect(configurations(ready)[0]).toMatchObject({
+    daily: 5,
+    model: "gpt-4.1-mini",
+  });
+  const options = configurations({
+    ...ready,
+    ASSISTANT_MODEL: "gpt-4.1-mini, gpt-4.1,gpt-4.1,sk-secret",
+    ASSISTANT_COMPACTION: "1",
+  });
+  expect(options.map(({ model, compact }) => [model, compact])).toEqual([
+    ["gpt-4.1-mini", true],
+    ["gpt-4.1", false],
+  ]);
 });
 
 test("image analysis sends only the crop and question, rejects invented playback and arbitrary actions", async () => {
@@ -172,8 +189,8 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
     ASSISTANT_GEMMA: "1",
     AI: { run } as unknown as Ai,
   };
-  expect(configuration(configured, "openai")).toBeNull();
-  const config = configuration(configured, "gemma")!;
+  expect(configurations(configured)).toHaveLength(1);
+  const config = configurations(configured)[0]!;
   const read = vi.fn();
   await expect(
     analyze(config, "Notes?", { source: "materials" }, undefined, new AbortController().signal, {

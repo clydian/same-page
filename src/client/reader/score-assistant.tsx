@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
-import { Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
+import { Camera, Image, Scan, Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
@@ -16,7 +16,6 @@ import {
   type Answer,
   type Bars,
   type Material,
-  type Provider,
   type Choice,
 } from "../../shared/score-assistant";
 import { useExitLayer } from "../navigation/navigation-context";
@@ -25,14 +24,23 @@ import { loadPdfDocument } from "./pdf-document";
 import { Dictation } from "./assistant-dictation";
 import "./score-assistant.css";
 
-type Source = { pdf: PDFDocumentProxy; page: number; version: string; path: string };
-const modelNames = { gemma: "Gemma 4", openai: "OpenAI" };
+type Source = {
+  pdf: PDFDocumentProxy;
+  page: number;
+  version: string;
+  path: string;
+};
+
+function modelName(id: string) {
+  return id.startsWith("@cf/") ? "Gemma 4" : id.replace(/^gpt-/, "GPT-");
+}
+
 class InsufficientPoints extends Error {
   constructor(readonly quota: typeof pointBalance._output) {
     super("insufficientPoints");
   }
 }
-type Failure = "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
+type Failure = "badImage" | "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
 
 async function request({ path, version, page }: Source, signal: AbortSignal, payload = {}) {
   const response = await fetch(path + "/assistant", {
@@ -83,6 +91,10 @@ async function pageImage(pdf: PDFDocumentProxy, page: number, signal: AbortSigna
   });
   signal.addEventListener("abort", () => task.cancel(), { once: true });
   await task.promise;
+  return jpeg(canvas);
+}
+
+function jpeg(canvas: HTMLCanvasElement) {
   for (const quality of [0.86, 0.65, 0.45]) {
     const image = canvas.toDataURL("image/jpeg", quality);
     if (image.length <= 600000 && image.startsWith("data:image/jpeg;base64,")) return image;
@@ -141,9 +153,13 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
   const { pdf, version, path, page, onClose } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
-  const [provider, setProvider] = useState<Provider>("openai");
+  const [model, setModel] = useState("");
   const [full, expand] = useState(false);
   const [selecting, select] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const album = useRef<HTMLInputElement>(null);
+  const [loadingImage, loading] = useState(false);
   const [clip, attach] = useState("");
   const [history, remember] = useState<History>([]);
   const [checkpoint, setCheckpoint] = useState<Checkpoint>();
@@ -198,7 +214,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
         const current = probe.parse(data);
         balance(current.quota);
         setSource(current);
-        setProvider(current.providers[0]);
+        setModel(current.models[0]);
       })
       .catch((e) => {
         if (!controller.signal.aborted) fail(failure(e));
@@ -211,7 +227,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
   const xml = source?.source === "xml";
   const numbers = xml && !clip ? questionMeasures(question) : [];
   async function submit() {
-    if (dictating || !source || active.current || !question.trim()) return;
+    if (loadingImage || dictating || !source || active.current || !question.trim()) return;
     const materials: Choice[] = source.materials.map(({ id, kind, revision }) => ({
       id,
       kind,
@@ -221,7 +237,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       history: history.length ? history : undefined,
       checkpoint,
       region: clip ? (true as const) : undefined,
-      provider,
+      model,
       measures:
         xml && numbers.length ? numbers : !clip && xml ? result?.bars?.map((b) => b.number) : undefined,
       image: clip || undefined,
@@ -277,7 +293,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
           reason: "parse",
           materials: source.materials,
           dictation: source.dictation,
-          providers: source.providers,
+          models: source.models,
         });
       } else fail(failure(e));
     } finally {
@@ -295,6 +311,35 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
             ? "PDF"
             : "Markdown";
     return kind + " · " + m.name;
+  }
+  async function addPhoto(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp|heic|heif|avif)$/i.test(file.type) || file.size > 20 * 1024 * 1024)
+      return fail("badImage");
+    loading(true);
+    try {
+      const bitmap = await createImageBitmap(file);
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = "white";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        attach(jpeg(canvas));
+        clear();
+      } finally {
+        bitmap.close();
+      }
+    } catch {
+      fail("badImage");
+    } finally {
+      loading(false);
+    }
   }
   function clear() {
     remember([]);
@@ -315,6 +360,10 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       aria-label={t("assistant.title")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
+          if (menu.current?.matches(":popover-open")) {
+            e.stopPropagation();
+            return;
+          }
           e.stopPropagation();
           e.preventDefault();
           if (selecting) select(false);
@@ -347,16 +396,16 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
             {source && (
               <select
                 aria-label={t("assistant.model")}
-                value={provider}
-                disabled={pending || dictating || source.providers.length < 2}
+                value={model}
+                disabled={pending || dictating || source.models.length < 2}
                 onChange={(e) => {
-                  setProvider(e.target.value as Provider);
+                  setModel(e.target.value);
                   clear();
                 }}
               >
-                {source.providers.map((p) => (
+                {source.models.map((p) => (
                   <option key={p} value={p}>
-                    {modelNames[p]}
+                    {modelName(p)}
                   </option>
                 ))}
               </select>
@@ -435,6 +484,53 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                   </button>
                 </div>
               )}
+              <input
+                hidden
+                ref={camera}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(e) => void addPhoto(e.currentTarget)}
+              />
+              <input
+                hidden
+                ref={album}
+                type="file"
+                accept="image/*"
+                onChange={(e) => void addPhoto(e.currentTarget)}
+              />
+              <div id="sa-images" popover="auto" ref={menu} className="sa-images">
+                <button
+                  type="button"
+                  onClick={() => {
+                    menu.current!.hidePopover();
+                    camera.current!.click();
+                  }}
+                >
+                  <Camera size={18} />
+                  {t("assistant.camera")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    menu.current!.hidePopover();
+                    album.current!.click();
+                  }}
+                >
+                  <Image size={18} />
+                  {t("assistant.album")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    menu.current!.hidePopover();
+                    select(true);
+                  }}
+                >
+                  <Scan size={18} />
+                  {t("assistant.crop")}
+                </button>
+              </div>
               {pending ? (
                 <button className="sa-primary" onClick={() => active.current?.abort()}>
                   {t("cancel")}
@@ -450,7 +546,18 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                   }}
                 >
                   {!dictating && (
-                    <button type="button" aria-label={t("assistant.clip")} onClick={() => select(true)}>
+                    <button
+                      type="button"
+                      aria-label={t("assistant.add")}
+                      popoverTarget="sa-images"
+                      disabled={loadingImage}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const panel = menu.current!;
+                        panel.style.left = rect.left + "px";
+                        panel.style.bottom = innerHeight - rect.top + 6 + "px";
+                      }}
+                    >
                       <Plus size={19} />
                     </button>
                   )}
@@ -478,7 +585,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                   {!dictating && (focused || question.length > 0 || !source.dictation) && (
                     <button
                       className="sa-primary"
-                      disabled={!question.trim()}
+                      disabled={loadingImage || !question.trim()}
                       aria-label={t("assistant.submit")}
                     >
                       <ArrowUp size={18} />

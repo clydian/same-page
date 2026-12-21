@@ -327,7 +327,7 @@ dialog.score-assistant {
 @media (max-width: 430px) {
   .score-assistant .sa-row { gap: 1px; }
   .score-assistant .sa-row strong { font-size: 15px; }
-  .score-assistant .sa-row select { max-width: 29%; font-size: 13px; }
+  .score-assistant .sa-row select { max-width: 36%; font-size: 13px; }
 }
 .score-assistant[data-full] > .sa-sheet {
   width: 100%;
@@ -351,7 +351,7 @@ dialog.score-assistant {
   pointer-events: none;
 }
 .sa-clip { position: relative; }
-.sa-clip img { max-height: 100px; }
+.sa-clip img { max-height: 100px; max-width: 100%; }
 .score-assistant .sa-clip button {
   position: absolute;
   top: 0;
@@ -360,3 +360,25 @@ dialog.score-assistant {
   background: #edf2ef;
   border-radius: 12px;
 }
+.score-assistant .sa-images {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  max-width: 80vw;
+  background: #fcfdfb;
+  color: #193931;
+  padding: 6px;
+  border: 1px solid #dbe4de;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #17352922;
+}
+.score-assistant .sa-images button {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 14px;
+  width: 100%;
+  font-weight: 500;
+  border-radius: 10px;
+}
+.sa-images button:is(:hover, :focus-visible) { background: #e3f3eb; }

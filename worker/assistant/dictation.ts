@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment, Env } from "../env";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
-import { configuration } from "./responses";
+import { configurations } from "./responses";
 
 export function dictationEnabled(env: Env) {
   return env.ASSISTANT_DICTATION === "1" && !!env.AI;
@@ -40,7 +40,7 @@ dictationRoutes.post(
   async (c) => {
     c.header("Cache-Control", "private, no-store");
     const ai = c.env.AI;
-    if (!ai || !dictationEnabled(c.env) || !configuration(c.env)) return c.body(null, 503);
+    if (!ai || !dictationEnabled(c.env) || !configurations(c.env).length) return c.body(null, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership") return c.body(null, 403);

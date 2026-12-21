@@ -22,8 +22,7 @@ export const sourceCall = z.strictObject({
   pdfPage: z.number().int().min(1).max(10000).nullable(),
 });
 export type SourceCall = z.infer<typeof sourceCall>;
-const provider = z.enum(["openai", "gemma"]);
-export type Provider = z.infer<typeof provider>;
+const model = z.string().min(1).max(128);
 // Conversation text has its own budget. Never replay raw files or tool outputs.
 const turn = z.strictObject({
   question: z.string().min(1).max(400),
@@ -69,7 +68,7 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
-  provider: provider.optional(),
+  model: model.optional(),
   history: history.optional(),
   checkpoint: checkpoint.optional(),
   region: z.literal(true).optional(),
@@ -111,7 +110,7 @@ const features = {
   quota: pointBalance.optional(),
   materials: z.array(material),
   dictation: z.boolean().optional(),
-  providers: z.array(provider).min(1).max(2),
+  models: z.array(model).min(1),
 };
 export const probe = z
   .strictObject({ source: z.literal("xml"), ...features })
