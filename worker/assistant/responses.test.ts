@@ -18,7 +18,12 @@ test("assistant requires its own key, explicit enablement and a positive limit",
 });
 
 test("image analysis sends only the crop and question, rejects invented playback and arbitrary actions", async () => {
-  const config = { key: "test", daily: 1, model: "fixture" };
+  const config = {
+    key: "test",
+    daily: 1,
+    model: "fixture",
+    spend: vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined),
+  };
   const image = "data:image/jpeg;base64,/9j/test";
   const answer = {
     basis: "visual",
@@ -56,6 +61,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   });
   try {
     expect(await send()).toEqual(answer);
+    expect(config.spend).toHaveBeenCalledWith(4);
     output = { ...answer, blocks: ["Summary", "Keyboard"] };
     await expect(send()).rejects.toThrow("image_capability");
     output = { ...answer, action: "open" };

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, Maximize2, Minimize2, SlidersHorizontal, X } from "lucide-react";
+import { AssistantRegion } from "./assistant-region";
+import { Plus, ArrowUp, Maximize2, Minimize2, SlidersHorizontal, X } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
@@ -7,6 +8,7 @@ import {
   sourceCall,
   reply,
   selection,
+  type RecentTurns,
   type Answer,
   type Bars,
   type Material,
@@ -128,13 +130,18 @@ export default function ScoreAssistant(
   const [selected, pick] = useState<Material[]>([]);
   const [provider, setProvider] = useState<Provider>("openai");
   const [full, expand] = useState(false);
+  const [selecting, select] = useState(false);
+  const [clip, attach] = useState("");
+  const [history, remember] = useState<RecentTurns>([]);
+  const [remaining, balance] = useState<number>();
+  const modal = full || selecting;
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const panel = dialog.current!;
-    if (full) panel.showModal();
+    if (modal) panel.showModal();
     else panel.show();
     return () => panel.close();
-  }, [full]);
+  }, [modal]);
   const [settings, configure] = useState(false);
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
@@ -154,7 +161,8 @@ export default function ScoreAssistant(
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
   useExitLayer(true, "overlay", () => {
-    if (full) expand(false);
+    if (selecting) select(false);
+    else if (full) expand(false);
     else onClose();
     return true;
   });
@@ -165,6 +173,7 @@ export default function ScoreAssistant(
       .then((data) => {
         signal.throwIfAborted();
         const current = probe.parse(data);
+        balance(current.remaining);
         setSource(current);
         setProvider(current.providers[0]);
         pick(current.materials);
@@ -195,7 +204,7 @@ export default function ScoreAssistant(
     };
   }, [pdf, page, position, source]);
   const xml = source?.source === "xml";
-  const numbers = xml ? questionMeasures(question) : [];
+  const numbers = xml && !clip ? questionMeasures(question) : [];
   async function submit() {
     if (dictating || !source || active.current || !question.trim()) return;
     const materials: Choice[] = selected.map(({ id, kind, revision }) => ({
@@ -203,10 +212,28 @@ export default function ScoreAssistant(
       kind,
       revision,
     }));
+    const prior = result
+      ? [
+          ...history,
+          {
+            question: result.question,
+            summary: [
+              result.answer.headline,
+              result.answer.explanation,
+              ...result.answer.evidence.map((e) => e.label + " " + e.detail),
+            ]
+              .join(" · ")
+              .slice(0, 500),
+          },
+        ].slice(-3)
+      : history;
     const payload = {
+      history: prior.length ? prior : undefined,
+      region: clip ? (true as const) : undefined,
       provider,
-      measures: xml && numbers.length ? numbers : undefined,
-      image: !xml ? image : undefined,
+      measures:
+        xml && numbers.length ? numbers : !clip && xml ? result?.bars?.map((b) => b.number) : undefined,
+      image: clip || (!xml ? image : undefined),
       materials,
     };
     if (!selection.safeParse({ version, page, question, ...payload }).success) {
@@ -219,7 +246,6 @@ export default function ScoreAssistant(
     focus(false);
     configure(false);
     fail(undefined);
-    show(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
       const send = (call?: typeof sourceCall._output) =>
@@ -237,10 +263,12 @@ export default function ScoreAssistant(
         if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
         data = await send(call);
       }
-      const { info, answer, used } = reply.parse(data);
+      const { info, answer, used, remaining } = reply.parse(data);
       signal.throwIfAborted();
-      if (info.source !== (payload.measures || payload.image ? source.source : "materials"))
+      if (info.source !== (payload.image ? "pdf" : payload.measures ? "xml" : "materials"))
         throw Error("denied");
+      balance(remaining);
+      remember(prior);
       show({ question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null });
       edit("");
     } catch (e) {
@@ -271,6 +299,7 @@ export default function ScoreAssistant(
     return kind + " · " + m.name;
   }
   function clear() {
+    remember([]);
     show(undefined);
     fail(undefined);
   }
@@ -283,209 +312,278 @@ export default function ScoreAssistant(
     <dialog
       ref={dialog}
       className="score-assistant"
-      data-full={full || undefined}
+      data-full={modal || undefined}
       onCancel={(e) => {
         e.preventDefault();
-        expand(false);
+        if (selecting) select(false);
+        else expand(false);
       }}
       aria-label={t("assistant.title")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
           e.preventDefault();
-          if (full) expand(false);
+          if (selecting) select(false);
+          else if (full) expand(false);
           else onClose();
         }
       }}
     >
-      <div className="sa-row">
-        <strong>{t("assistant.title")}</strong>
-        {source && (
-          <>
-            <select
-              aria-label={t("assistant.model")}
-              value={provider}
-              disabled={pending || dictating || source.providers.length < 2}
-              onChange={(e) => {
-                setProvider(e.target.value as Provider);
-                clear();
-              }}
-            >
-              {source.providers.map((p) => (
-                <option key={p} value={p}>
-                  {modelNames[p]}
-                </option>
-              ))}
-            </select>
-            <button
-              aria-label={t("assistant.options")}
-              aria-expanded={settings}
-              onClick={() => configure(!settings)}
-            >
-              <SlidersHorizontal size={17} />
-            </button>
-          </>
-        )}
-        <button aria-label={full ? t("exitFullScreen") : t("readFullScreen")} onClick={() => expand(!full)}>
-          {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-        </button>
-        <button aria-label={t("close")} onClick={onClose}>
-          <X size={19} />
-        </button>
-      </div>
-      {error && <p role="alert">{t(`assistant.${error}`)}</p>}
-      {source && error !== "denied" && error !== "off" && (
+      {selecting ? (
+        <AssistantRegion
+          pdf={pdf}
+          page={page}
+          finish={(value) => {
+            select(false);
+            if (value) {
+              clear();
+              attach(value);
+              configure(false);
+            }
+          }}
+        />
+      ) : (
         <>
-          <div className="sa-body">
-            {settings && (
-              <div className="sa-materials">
-                <div className="sa-meta">
-                  {props.title} · {t("pageNumber", { pageNumber: page })}
-                </div>
-                {source.materials.length > 0 && (
-                  <>
-                    <small>{t("assistant.scope")}</small>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={selected.length > 0}
+          <div className="sa-row">
+            <strong>{t("assistant.title")}</strong>
+            {source && (
+              <>
+                <select
+                  aria-label={t("assistant.model")}
+                  value={provider}
+                  disabled={pending || dictating || source.providers.length < 2}
+                  onChange={(e) => {
+                    setProvider(e.target.value as Provider);
+                    clear();
+                  }}
+                >
+                  {source.providers.map((p) => (
+                    <option key={p} value={p}>
+                      {modelNames[p]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  aria-label={t("assistant.options")}
+                  aria-expanded={settings}
+                  onClick={() => configure(!settings)}
+                >
+                  <SlidersHorizontal size={17} />
+                </button>
+              </>
+            )}
+            <button
+              aria-label={full ? t("exitFullScreen") : t("readFullScreen")}
+              onClick={() => expand(!full)}
+            >
+              {full ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
+            <button aria-label={t("close")} onClick={onClose}>
+              <X size={19} />
+            </button>
+          </div>
+          {error && <p role="alert">{t(`assistant.${error}`)}</p>}
+          {source && error !== "denied" && error !== "off" && (
+            <>
+              <div className="sa-body">
+                {settings && (
+                  <div className="sa-materials">
+                    <div className="sa-meta">
+                      {props.title} · {t("pageNumber", { pageNumber: page })}
+                    </div>
+                    {remaining !== undefined && <div>{t("assistant.points", { count: remaining })}</div>}
+                    {result && (
+                      <button
                         disabled={pending}
-                        onChange={(e) => {
+                        onClick={() => {
                           clear();
-                          pick(e.target.checked ? source.materials : []);
+                          attach("");
+                          configure(false);
                         }}
-                      />
-                      {t("assistant.include")}
-                    </label>
-                    {source.materials.map((m) => {
-                      const checked = selected.some((x) => x.id === m.id);
-                      return (
-                        <label key={m.id}>
+                      >
+                        {t("assistant.clearChat")}
+                      </button>
+                    )}
+                    {source.materials.length > 0 && (
+                      <>
+                        <small>{t("assistant.scope")}</small>
+                        <label>
                           <input
                             type="checkbox"
-                            checked={checked}
+                            checked={selected.length > 0}
                             disabled={pending}
-                            onChange={(e) => toggle(m, e.target.checked)}
+                            onChange={(e) => {
+                              clear();
+                              pick(e.target.checked ? source.materials : []);
+                            }}
                           />
-                          {label(m)}
+                          {t("assistant.include")}
                         </label>
-                      );
-                    })}
-                  </>
-                )}
-                <small className="sa-privacy">
-                  {t("assistant.privacy")} {source.dictation && t("assistant.voiceNotice")}
-                </small>
-              </div>
-            )}
-            {source.source === "pdf" &&
-              (previewing || settings || result || question || source.reason === "parse") &&
-              !dictating && (
-                <>
-                  {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
-                  <label className="sa-selection">
-                    {t("assistant.region")}
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      disabled={pending}
-                      value={position}
-                      onChange={(e) => {
-                        setImage("");
-                        move(Number(e.target.value));
-                        show(undefined);
-                        fail(undefined);
-                      }}
-                    />
-                  </label>
-                  {image && <img src={image} alt={t("assistant.region")} />}
-                </>
-              )}
-            {result && (
-              <section aria-live="polite">
-                <p ref={responseStart} className="sa-user">
-                  {result.question}
-                </p>
-                <AnswerSurface answer={result.answer} bars={result.bars} onPractice={props.onPractice} />
-                {result.bars && (
-                  <small>{result.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}</small>
-                )}
-                {result.used.length > 0 && (
-                  <div className="sa-used">
-                    <b>{t("assistant.used")}</b>
-                    {result.used.map((i) => {
-                      const m = selected[i];
-                      return (
-                        m && (
-                          <div key={i}>
-                            [{i + 1}] {label(m)}
-                            {m.kind !== "markdown" &&
-                              " · " +
-                                t("pageNumber", {
-                                  pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
-                                })}
-                          </div>
-                        )
-                      );
-                    })}
+                        {source.materials.map((m) => {
+                          const checked = selected.some((x) => x.id === m.id);
+                          return (
+                            <label key={m.id}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={pending}
+                                onChange={(e) => toggle(m, e.target.checked)}
+                              />
+                              {label(m)}
+                            </label>
+                          );
+                        })}
+                      </>
+                    )}
+                    <small className="sa-privacy">
+                      {t("assistant.privacy")} {source.dictation && t("assistant.voiceNotice")}
+                    </small>
                   </div>
                 )}
-              </section>
-            )}
-          </div>
-          {!settings && (focused || question.trim()) && !dictating && (
-            <small className="sa-privacy">{t("assistant.privacy")}</small>
-          )}
-          {pending ? (
-            <button className="sa-primary" onClick={() => active.current?.abort()}>
-              {t("cancel")}
-            </button>
-          ) : (
-            <form
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
-              }}
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submit();
-              }}
-            >
-              <input
-                aria-label={t("assistant.submit")}
-                placeholder={t("assistant.submit")}
-                onFocus={() => {
-                  focus(true);
-                  preview(true);
-                }}
-                hidden={dictating}
-                disabled={dictating}
-                value={question}
-                maxLength={400}
-                onChange={(e) => edit(e.target.value)}
-              />
-              {source.dictation && (
-                <Dictation
-                  path={path}
-                  version={version}
-                  question={question}
-                  edit={edit}
-                  busy={setDictating}
-                />
+                {!clip &&
+                  source.source === "pdf" &&
+                  (previewing || settings || result || question || source.reason === "parse") &&
+                  !dictating && (
+                    <>
+                      {source.reason === "parse" && <small>{t("assistant.parse")}</small>}
+                      <label className="sa-selection">
+                        {t("assistant.region")}
+                        <input
+                          type="range"
+                          min="0"
+                          max="100"
+                          disabled={pending}
+                          value={position}
+                          onChange={(e) => {
+                            setImage("");
+                            move(Number(e.target.value));
+                            clear();
+                            fail(undefined);
+                          }}
+                        />
+                      </label>
+                      {image && <img src={image} alt={t("assistant.region")} />}
+                    </>
+                  )}
+                {history.map((h, i) => (
+                  <div key={i}>
+                    <p className="sa-user">{h.question}</p>
+                    <p>{h.summary}</p>
+                  </div>
+                ))}
+                {result && (
+                  <section aria-live="polite">
+                    <p ref={responseStart} className="sa-user">
+                      {result.question}
+                    </p>
+                    <AnswerSurface
+                      key={result.question}
+                      answer={result.answer}
+                      bars={result.bars}
+                      onPractice={props.onPractice}
+                    />
+                    {result.bars && (
+                      <small>
+                        {result.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
+                      </small>
+                    )}
+                    {result.used.length > 0 && (
+                      <div className="sa-used">
+                        <b>{t("assistant.used")}</b>
+                        {result.used.map((i) => {
+                          const m = selected[i];
+                          return (
+                            m && (
+                              <div key={i}>
+                                [{i + 1}] {label(m)}
+                                {m.kind !== "markdown" &&
+                                  " · " +
+                                    t("pageNumber", {
+                                      pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
+                                    })}
+                              </div>
+                            )
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+              </div>
+              {!settings && (focused || question.trim()) && !dictating && (
+                <small className="sa-privacy">{t("assistant.privacy")}</small>
               )}
-              {!dictating && (focused || question.length > 0 || !source.dictation) && (
-                <button
-                  className="sa-primary"
-                  disabled={!question.trim() || (!xml && !image)}
-                  aria-label={t("assistant.submit")}
-                >
-                  <ArrowUp size={18} />
+              {clip && (
+                <div className="sa-clip">
+                  <img src={clip} alt={t("assistant.region")} />
+                  <button
+                    aria-label={t("close")}
+                    disabled={pending}
+                    onClick={() => {
+                      attach("");
+                      clear();
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
+              {pending ? (
+                <button className="sa-primary" onClick={() => active.current?.abort()}>
+                  {t("cancel")}
                 </button>
+              ) : (
+                <form
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
+                  }}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submit();
+                  }}
+                >
+                  {!dictating && (
+                    <button type="button" aria-label={t("assistant.clip")} onClick={() => select(true)}>
+                      <Plus size={19} />
+                    </button>
+                  )}
+                  <input
+                    aria-label={t("assistant.submit")}
+                    placeholder={t("assistant.submit")}
+                    onFocus={() => {
+                      focus(true);
+                      preview(true);
+                    }}
+                    hidden={dictating}
+                    disabled={dictating}
+                    value={question}
+                    maxLength={400}
+                    onChange={(e) => edit(e.target.value)}
+                  />
+                  {source.dictation && (
+                    <Dictation
+                      path={path}
+                      version={version}
+                      question={question}
+                      edit={edit}
+                      busy={setDictating}
+                    />
+                  )}
+                  {!dictating && (focused || question.length > 0 || !source.dictation) && (
+                    <button
+                      className="sa-primary"
+                      disabled={!question.trim() || (!xml && !image && !clip)}
+                      aria-label={t("assistant.submit")}
+                    >
+                      <ArrowUp size={18} />
+                    </button>
+                  )}
+                </form>
               )}
-            </form>
+            </>
           )}
         </>
-      )}
+      )}{" "}
     </dialog>
   );
 }

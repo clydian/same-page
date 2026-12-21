@@ -6,6 +6,7 @@ export interface Env {
   ASSISTANT_OPENAI_KEY?: string;
   ASSISTANT_MODEL?: string;
   ASSISTANT_DAILY_REQUESTS?: string;
+  ASSISTANT_DAILY_POINTS?: string;
   ASSETS: Fetcher;
   FRONTEND_RELEASES?: R2Bucket;
   RELEASE_CHANNELS_ENABLED?: string;

@@ -41,6 +41,9 @@ const connections = { enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", 
 } };
 
 export default defineConfig(({ isPreview, command }) => {
+  const assistant = command === "build" && process.env.VITE_SCORE_ASSISTANT === "1" && !!process.env.ASSISTANT_DAILY_REQUESTS;
+  const gemma = process.env.ASSISTANT_GEMMA === "1";
+  const dictation = process.env.ASSISTANT_DICTATION === "1";
   const assetBase = command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
   return ({
   base: assetBase,
@@ -121,6 +124,19 @@ export default defineConfig(({ isPreview, command }) => {
     react(),
     cloudflare(testState ? {
       persistState: { path: testState }, inspectorPort: false, remoteBindings: false,
+    } : assistant ? {
+      config: (config) => ({
+        ...(gemma || dictation ? { ai: { binding: "AI" } } : {}),
+        vars: {
+          ...config.vars,
+          ASSISTANT_ENABLED: "1",
+          ASSISTANT_GEMMA: gemma ? "1" : "0",
+          ASSISTANT_DICTATION: dictation ? "1" : "0",
+          ASSISTANT_DAILY_REQUESTS: process.env.ASSISTANT_DAILY_REQUESTS!,
+          ASSISTANT_DAILY_POINTS: process.env.ASSISTANT_DAILY_POINTS ?? "",
+        },
+      }),
+      remoteBindings: false,
     } : {}),
     VitePWA({
       base: "/",

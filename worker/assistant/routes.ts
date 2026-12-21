@@ -28,12 +28,54 @@ assistantRoutes.post(
     if (limited) return limited;
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
-    const { page, version, measures, image, question, call, materials = [], provider } = input.data;
+    const {
+      page,
+      version,
+      measures,
+      image,
+      question,
+      call,
+      materials = [],
+      provider,
+      history,
+      region,
+    } = input.data;
     const config = configuration(c.env, provider);
     if (!config) return c.body(null, 503);
+    const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 0);
+    if (!Number.isSafeInteger(cap) || cap < 0) return c.body(null, 503);
+    const account = cap ? await hashRateLimitIdentity("assistant-points:" + user, c.env.INVITE_SECRET) : null;
+    let remaining: number | undefined;
+    if (account) {
+      const usage = await c.env.DB.prepare(
+        "SELECT count FROM rate_limits WHERE key=? AND window_expires_at>?",
+      )
+        .bind(account, Date.now())
+        .first<number>("count");
+      remaining = Math.max(0, cap - (usage ?? 0));
+    }
+    config.spend = async (points) => {
+      if (remaining !== undefined && points > remaining) throw c.body(null, 429);
+      const limited = await limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
+      if (limited) throw limited;
+      if (!account) return;
+      const now = Date.now(),
+        midnight = (Math.floor(now / 86400000) + 1) * 86400000;
+      const spent = await c.env.DB.prepare(
+        `INSERT INTO rate_limits(key,count,window_expires_at) VALUES (?,?,?)
+          ON CONFLICT(key) DO UPDATE SET count=CASE WHEN rate_limits.window_expires_at<=? THEN excluded.count ELSE rate_limits.count+excluded.count END,
+          window_expires_at=excluded.window_expires_at
+          WHERE rate_limits.window_expires_at<=? OR rate_limits.count+excluded.count<=? RETURNING count`,
+      )
+        .bind(account, points, midnight, now, now, cap)
+        .first<number>("count");
+      if (spent === null) throw c.body(null, 429);
+      remaining = cap - spent;
+    };
     const providers = (["openai", "gemma"] as const).filter((p) => configuration(c.env, p));
     if (
-      (!question && (measures || image || materials.length || call)) ||
+      (!question && (measures || image || materials.length || call || history || region)) ||
+      (region && (!image || measures)) ||
       (call && !materials.length) ||
       new Set(materials.map((m) => m.id)).size !== materials.length ||
       materials.some((m, i) =>
@@ -65,7 +107,11 @@ assistantRoutes.post(
     const options = rows.map(({ id, kind, revision, name }) => ({ id, kind, revision, name }));
     const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
-    if (onlyMaterials) info = { source: "materials" };
+    if (region) {
+      // A user-selected PDF rectangle is always visual evidence, even on a score with XML.
+      if (row.id && (!row.object_key || !row.etag)) return c.body(null, 403);
+      info = { source: "pdf", reason: "region" };
+    } else if (onlyMaterials) info = { source: "materials" };
     else if (row.id) {
       if (!row.object_key || !row.etag) return c.body(null, 403);
       info = { source: "pdf", reason: "parse" };
@@ -81,6 +127,7 @@ assistantRoutes.post(
               source: "xml",
               materials: options,
               providers,
+              remaining,
               dictation: dictationEnabled(c.env),
             });
           if (!measures) return c.body(null, 409);
@@ -95,9 +142,15 @@ assistantRoutes.post(
       }
     }
     if (!question)
-      return c.json({ ...info, materials: options, providers, dictation: dictationEnabled(c.env) });
+      return c.json({
+        ...info,
+        materials: options,
+        providers,
+        remaining,
+        dictation: dictationEnabled(c.env),
+      });
     if (info.source === "pdf" && !image) return c.body(null, 409);
-    if (image && !validCrop(image)) return c.body(null, 400);
+    if (image && !validCrop(image, region ? 1280 : 512)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.
     const lock = await hashRateLimitIdentity("assistant-busy:" + user, c.env.INVITE_SECRET);
     const now = Date.now(),
@@ -111,7 +164,6 @@ assistantRoutes.post(
       .run();
     if (!lease.meta.changes) return c.body(null, 429);
     try {
-      const reserve = () => limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
       const reading: Reading | undefined = materials.length
         ? {
             resume: call,
@@ -122,22 +174,15 @@ assistantRoutes.post(
             })),
             used: [],
             read: async (indices) => {
-              const output = indices.length
-                ? await readMaterials(c.env, scope, materials, indices)
+              return indices.length
+                ? readMaterials(c.env, scope, materials, indices)
                 : [{ type: "input_text", text: "No sources requested." }];
-              const limited = await reserve();
-              if (limited) throw limited;
-              return output;
             },
           }
         : undefined;
-      if (!call) {
-        const exhausted = await reserve();
-        if (exhausted) return exhausted;
-      }
       const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
-      const answer = await analyze(config, question, info, image, signal, reading);
-      return c.json({ answer, info, used: reading?.used ?? [] });
+      const answer = await analyze(config, question, info, image, signal, reading, history);
+      return c.json({ answer, info, remaining, used: reading?.used ?? [] });
     } catch (error) {
       if (error instanceof PageNeeded) return c.json({ call: error.call });
       if (error instanceof SourceDenied) return c.body(null, 403);

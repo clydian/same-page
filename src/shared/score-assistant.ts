@@ -23,8 +23,19 @@ export const sourceCall = z.strictObject({
 export type SourceCall = z.infer<typeof sourceCall>;
 const provider = z.enum(["openai", "gemma"]);
 export type Provider = z.infer<typeof provider>;
+export const recentTurns = z
+  .array(
+    z.strictObject({
+      question: z.string().min(1).max(400),
+      summary: z.string().min(1).max(500),
+    }),
+  )
+  .max(3);
+export type RecentTurns = z.infer<typeof recentTurns>;
 export const selection = z.strictObject({
   provider: provider.optional(),
+  history: recentTurns.optional(),
+  region: z.literal(true).optional(),
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
   measures: z.array(measureNumber).min(1).max(2).optional(),
@@ -51,11 +62,12 @@ export const passage = z.strictObject({
 });
 export const evidence = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("xml"), bars: z.array(passage).min(1).max(2) }),
-  z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse"]) }),
+  z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse", "region"]) }),
   z.strictObject({ source: z.literal("materials") }),
 ]);
 export type Bars = z.infer<typeof passage>[];
 const features = {
+  remaining: z.number().int().nonnegative().optional(),
   materials: z.array(material),
   dictation: z.boolean().optional(),
   providers: z.array(provider).min(1).max(2),
@@ -92,6 +104,7 @@ export const answer = z.strictObject({
 export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
+  remaining: z.number().int().nonnegative().optional(),
   answer,
   info: evidence,
   used: z.array(z.number().int().min(0).max(99)).max(3),

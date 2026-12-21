@@ -379,3 +379,34 @@ dialog.score-assistant {
   .score-assistant .sa-row strong { font-size: 15px; }
   .score-assistant .sa-row select { max-width: 29%; font-size: 13px; }
 }
+.score-assistant[data-full] > .sa-sheet {
+  width: 100%;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  background: #edf2ef;
+}
+.sa-sheet > div { position: relative; overflow: hidden; max-width: 100%; }
+.sa-sheet canvas {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+  touch-action: none;
+  cursor: crosshair;
+}
+.sa-sheet span {
+  position: absolute;
+  border: 2px solid #168365;
+  box-shadow: 0 0 0 3000px #15292366;
+  pointer-events: none;
+}
+.sa-clip { position: relative; }
+.sa-clip img { max-height: 100px; }
+.score-assistant .sa-clip button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 36px;
+  background: #edf2ef;
+  border-radius: 12px;
+}
