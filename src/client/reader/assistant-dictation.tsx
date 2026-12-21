@@ -152,6 +152,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         <button
           className="sa-mic"
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           title={t("assistant.voiceNotice")}
           aria-label={t("assistant.dictate")}
           onClick={() => void start()}

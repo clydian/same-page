@@ -418,6 +418,9 @@ export default function ScoreAssistant(
             </button>
           ) : (
             <form
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) focus(false);
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 void submit();
@@ -430,7 +433,6 @@ export default function ScoreAssistant(
                   focus(true);
                   preview(true);
                 }}
-                onBlur={() => focus(false)}
                 hidden={dictating}
                 disabled={dictating}
                 value={question}
