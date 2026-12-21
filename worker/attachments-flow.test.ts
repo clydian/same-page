@@ -297,7 +297,11 @@ it("distinguishes absent, pending, saved and trashed results without hiding auth
     return put(...args);
   });
   expect((await upload("笔记.md", "hello", id)).response.status).toBe(201);
-  expect(await (await recovery()).json()).toMatchObject({ state: "available", attachment: { id, revision: 1 } });
+  const { attachments } = await (await list()).json<{ attachments: { id: string }[] }>();
+  const attachment = attachments.find(item => item.id === id);
+  expect(attachment).toMatchObject({ id, revision: 1 });
+  expect(await (await call(`${base()}/${id}`)).json()).toEqual({ attachment });
+  expect(await (await recovery()).json()).toEqual({ state: "available", attachment });
   await call(`${base()}/${id}?expectedRevision=1`, { method: "DELETE" });
   expect((await recovery()).status).toBe(404);
   expect(await (await recovery("trash")).json()).toEqual({ state: "trashed" });
