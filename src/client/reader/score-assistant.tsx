@@ -5,6 +5,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
   probe,
+  openAIModels,
   questionLimit,
   pointBalance,
   sourceCall,
@@ -32,7 +33,7 @@ type Source = {
 };
 
 function modelName(id: string) {
-  return id.startsWith("@cf/") ? "Gemma 4" : id.replace(/^gpt-/, "GPT-");
+  return openAIModels[id as keyof typeof openAIModels] ?? "Gemma 4";
 }
 
 class InsufficientPoints extends Error {

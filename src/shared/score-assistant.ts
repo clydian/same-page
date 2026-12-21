@@ -22,6 +22,10 @@ export const sourceCall = z.strictObject({
   pdfPage: z.number().int().min(1).max(10000).nullable(),
 });
 export type SourceCall = z.infer<typeof sourceCall>;
+export const openAIModels = {
+  "gpt-6-luna": "GPT-6 Luna",
+  "gpt-6.1-terra": "GPT-6.1 Terra",
+};
 const model = z.string().min(1).max(128);
 // Conversation text has its own budget. Never replay raw files or tool outputs.
 const turn = z.strictObject({

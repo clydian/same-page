@@ -2,6 +2,7 @@ import { gemma } from "./gemma";
 import { z } from "zod";
 import {
   answer,
+  openAIModels,
   decodeResponse,
   sourceCall,
   type SourceCall,
@@ -36,9 +37,9 @@ export function configurations(env: Env): Config[] {
   const key = env.ASSISTANT_OPENAI_KEY?.trim();
   if (key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim()) {
     const configured = env.ASSISTANT_MODEL?.trim();
-    const names = (configured || "gpt-4.1-mini").split(",").map((name) => name.trim());
+    const names = configured ? configured.split(",").map((name) => name.trim()) : Object.keys(openAIModels);
     for (const model of new Set(names)) {
-      if (!/^(?:gpt-|o[1-9])[-.a-zA-Z0-9_]{1,120}$/.test(model)) continue;
+      if (!Object.hasOwn(openAIModels, model)) continue;
       const compact = env.ASSISTANT_COMPACTION === "1" && !!configured && model === names[0];
       options.push({ key, daily, compact, model });
     }
@@ -78,7 +79,15 @@ async function complete(config: Config, signal: AbortSignal, body: Record<string
     redirect: "error",
     signal,
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + config.key },
-    body: JSON.stringify({ model: config.model, store: false, tools: [], max_output_tokens: 2048, ...body }),
+    body: JSON.stringify({
+      model: config.model,
+      store: false,
+      tools: [],
+      max_output_tokens: 2048,
+      // Keep the single directory lookup stateless and leave room for the final explanation.
+      reasoning: { effort: body.tool_choice ? "none" : "low" },
+      ...body,
+    }),
   });
   if (!response.ok) throw Error("provider");
   const data = await response.json<{

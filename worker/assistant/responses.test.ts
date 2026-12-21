@@ -20,18 +20,15 @@ test("assistant requires its own key, explicit enablement and a positive limit",
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
   expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toEqual([]);
-  expect(configurations(ready)[0]).toMatchObject({
-    daily: 5,
-    model: "gpt-4.1-mini",
-  });
+  expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
   const options = configurations({
     ...ready,
-    ASSISTANT_MODEL: "gpt-4.1-mini, gpt-4.1,gpt-4.1,sk-secret",
+    ASSISTANT_MODEL: "gpt-6-luna, gpt-6.1-terra,gpt-6.1-terra,gpt-other",
     ASSISTANT_COMPACTION: "1",
   });
   expect(options.map(({ model, compact }) => [model, compact])).toEqual([
-    ["gpt-4.1-mini", true],
-    ["gpt-4.1", false],
+    ["gpt-6-luna", true],
+    ["gpt-6.1-terra", false],
   ]);
 });
 
@@ -55,6 +52,7 @@ test("image analysis sends only the crop and question, rejects invented playback
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
       model: "fixture",
+      reasoning: { effort: "low" },
       store: false,
       tools: [],
       text: { format: { strict: true } },
