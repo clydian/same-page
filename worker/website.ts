@@ -49,7 +49,9 @@ export async function website(request: Request, env: Env) {
   if (env.RELEASE_CHANNELS_ENABLED === "true") {
     const object = await env.FRONTEND_RELEASES?.get("public-intro/site/" + file);
     if (!object) return new Response(null, { status: html ? 503 : 404, headers: noStore });
-    headers.set("Content-Type", html ? "text/html; charset=utf-8" : object.customMetadata?.contentType ?? "application/octet-stream");
+    // S3 preserves the HTTP type but lowercases custom metadata keys in R2.
+    const type = object.httpMetadata?.contentType ?? object.customMetadata?.contentType ?? object.customMetadata?.contenttype;
+    headers.set("Content-Type", html ? "text/html; charset=utf-8" : type ?? "application/octet-stream");
     headers.set("ETag", object.httpEtag);
     if (request.headers.get("If-None-Match") === object.httpEtag) return new Response(null, { status: 304, headers });
     return new Response(request.method === "HEAD" ? null : object.body, { headers });
