@@ -24,7 +24,7 @@ export async function frontendManifest(cwd, sha) {
     files[file] = {sha256, bytes:(await readFile(path.join(cwd,name))).length, contentType:contentType(file)};
   }
   for(const required of ['index.html','sw.js','build.json','shell-manifest.json','manifest.webmanifest']) assert.ok(files[required],`missing ${required}`);
-  return { probeDigest: hash(await readFile(path.join(cwd,'dist/release-storage-probe.js'))), storageDigest: hash(await readFile(path.join(cwd,'dist/release-storage.json'))), buildId:sha, contract:'same-page-storage-v15-sync-v1', files };
+  return { alphaTabSources:'shared-v1', probeDigest: hash(await readFile(path.join(cwd,'dist/release-storage-probe.js'))), storageDigest: hash(await readFile(path.join(cwd,'dist/release-storage.json'))), buildId:sha, contract:'same-page-storage-v15-sync-v1', files };
 }
 // Adapter is also used by the local R2 tests. Every key, including claim/seal, is immutable.
 export async function immutablePut(bucket,key,body,metadata={}) {
@@ -35,14 +35,53 @@ export async function immutablePut(bucket,key,body,metadata={}) {
   assert.equal(hash(await existing.arrayBuffer()),sha256,'immutable release collision');
   return object;
 }
+// Never overwrite a corrupt object or fall back to a different snapshot.
+async function checkedSource(object, entry, key) {
+  assert.ok(object, `Missing alphaTab object: ${key}`);
+  const bytes = Buffer.from(await object.arrayBuffer());
+  assert.equal(bytes.length, entry.bytes, `Wrong alphaTab size: ${key}`);
+  assert.equal(hash(bytes), entry.sha256, `Wrong alphaTab digest: ${key}`);
+  assert.equal(object.customMetadata?.sha256, entry.sha256, `Wrong alphaTab metadata: ${key}`);
+  return bytes;
+}
+
+async function ensureSource(bucket, key, body, entry) {
+  let object = await bucket.get(key);
+  if (!object) {
+    await bucket.put(key, body, {
+      onlyIf: { etagDoesNotMatch: '*' },
+      customMetadata: { sha256: entry.sha256, contentType: entry.contentType },
+    });
+    // Includes a concurrent winner. A failed conditional write proves nothing about its bytes.
+    object = await bucket.get(key);
+  }
+  await checkedSource(object, entry, key);
+}
+
 export async function uploadFrontend({bucket,cwd,manifest,contract}) {
   const base=`releases/${manifest.buildId}/`, bytes=JSON.stringify(manifest);
   assert.equal(hash(JSON.stringify(contract)),manifest.storageDigest,'storage contract not sealed');
+  // Extended verification computes frontendManifest before installing dependencies.
+  const { releaseManifestSchema, sharedAlphaTabKey } = await import('../src/shared/release-channels.ts');
+  const release = releaseManifestSchema.parse(manifest);
+  assert.ok(Buffer.byteLength(bytes) <= 512 * 1024, 'Oversized release manifest');
   await immutablePut(bucket,base+'claim.json',bytes);
   await forEachReleaseFile(Object.entries(manifest.files), async ([file,entry]) => {
     const body=await readFile(path.join(cwd,'dist/client',file));
     assert.equal(hash(body),entry.sha256);
-    await immutablePut(bucket,base+file,body,{contentType:entry.contentType});
+    assert.equal(body.length,entry.bytes);
+    const shared = await sharedAlphaTabKey(release, file);
+    if (!shared) return immutablePut(bucket,base+file,body,{contentType:entry.contentType});
+    if (file.endsWith('.json')) {
+      const source = JSON.parse(body);
+      const stem = path.posix.basename(file, '.json');
+      assert.equal(source.packageName, '@coderline/alphatab');
+      assert.equal(stem, `${source.sourceCommit}-${source.sha256}`);
+      assert.equal(source.archive, stem + '.tgz');
+      assert.equal(source.license, stem + '-LICENSE.txt');
+      assert.equal(source.notices, stem + '-LICENSE.header.txt');
+    }
+    await ensureSource(bucket, shared, body, entry);
   });
   await immutablePut(bucket,base+'storage.json',JSON.stringify(contract));
   const probe=await readFile(path.join(cwd,'dist/release-storage-probe.js'));assert.equal(hash(probe),manifest.probeDigest);
@@ -154,13 +193,71 @@ export async function openFrontendReleaseBucket({ account, token }) {
   };
 }
 
+// Offline maintenance only, under the release freeze. Include staged and
+// historical fixed URLs, even when neither channel currently points at them.
+export async function restoreAlphaTab({ bucket, query, pointer, apply = false }) {
+  const { releaseManifestSchema, sharedAlphaTabKey } = await import('../src/shared/release-channels.ts');
+  async function catalog() {
+    const rows = [];
+    for (;;) {
+      const page = (await query('SELECT build_id,manifest_digest FROM frontend_releases WHERE build_id>? ORDER BY build_id LIMIT 100',
+        [rows.at(-1)?.build_id ?? ''])).results;
+      if (!page.length) break;
+      for (const row of page) {
+        assert.match(row.build_id, /^[a-f0-9]{40}$/);
+        assert.ok(row.build_id > (rows.at(-1)?.build_id ?? ''));
+        rows.push(row);
+      }
+    }
+    return rows;
+  }
+  const rows = await catalog();
+  const required = new Set([pointer.stable, pointer.beta]);
+  const report = { apply, sharedBuilds: 0, files: 0, missingCopies: 0, absentSeals: [] };
+  for (const { build_id: id, manifest_digest: digest } of rows) {
+    const base = `releases/${id}/`;
+    const seal = await bucket.get(base + 'sealed.json');
+    if (!seal) {
+      // Retired builds may retain a D1 registration after their prefix is gone.
+      assert.ok(!required.has(id) && !await bucket.get(base + 'claim.json'), `Missing seal: ${id}`);
+      report.absentSeals.push(id);
+      continue;
+    }
+    required.delete(id);
+    const bytes = Buffer.from(await seal.arrayBuffer());
+    assert.equal(hash(bytes), digest, `Modified seal: ${id}`);
+    const release = releaseManifestSchema.parse(JSON.parse(bytes));
+    assert.equal(release.buildId, id);
+    if (!release.alphaTabSources) continue;
+    report.sharedBuilds++;
+    await forEachReleaseFile(Object.entries(release.files), async ([file, entry]) => {
+      const key = await sharedAlphaTabKey(release, file);
+      if (!key) return;
+      const body = await checkedSource(await bucket.get(key), entry, key);
+      const copy = await bucket.get(base + file);
+      if (copy) await checkedSource(copy, entry, base + file);
+      else {
+        report.missingCopies++;
+        if (apply) await ensureSource(bucket, base + file, body, entry);
+      }
+      report.files++;
+    });
+  }
+  assert.equal(required.size, 0, 'Channel release missing');
+  assert.deepEqual(await catalog(), rows, 'Release catalog changed');
+  assert.deepEqual((await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0], pointer, 'Channels changed');
+  return report;
+}
+
 async function main() {
   const [action,sha,option,...extra]=process.argv.slice(2);
-  assert.ok(['preflight','upload','admit','stop-beta'].includes(action), 'Unknown frontend release action');
+  assert.ok(['preflight','upload','admit','stop-beta','restore-alphatab'].includes(action), 'Unknown frontend release action');
   assert.equal(extra.length,0,'Unexpected frontend release arguments');
   if(action==='preflight') assert.equal(sha,undefined,'Bucket preflight takes no build SHA');
+  else if(action==='restore-alphatab') assert.match(sha??'',/^--expected-revision=[1-9]\d*$/);
   else assert.match(sha??'',/^[a-f0-9]{40}$/);
   if(action==='stop-beta') assert.match(option??'',/^--expected-revision=[1-9]\d*$/,'Pass the observed channel revision explicitly');
+  else if(action==='restore-alphatab') assert.ok(option===undefined || option==='--apply');
   else assert.equal(option,undefined,'Unexpected frontend release option');
   const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
   assert.match(account??'',/^[a-f0-9]{32}$/);assert.ok(token);
@@ -187,6 +284,13 @@ async function main() {
   const pointer=(await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0];
   assert.ok(pointer,'Stable and Beta must already be initialized');
   const bucket = await openFrontendReleaseBucket({ account, token });
+  if (action === 'restore-alphatab') {
+    try {
+      assert.equal(pointer.revision, Number(sha.split('=')[1]), 'Channel revision changed');
+      console.log(JSON.stringify(await restoreAlphaTab({ bucket, query, pointer, apply: option === '--apply' })));
+    } finally { bucket.close(); }
+    return;
+  }
   const manifest=await frontendManifest(process.cwd(),sha),contract=JSON.parse(await readFile('dist/release-storage.json','utf8'));
   assert.equal(contract.contract,manifest.contract);
   const stableBase=`releases/${pointer.stable}/`;
