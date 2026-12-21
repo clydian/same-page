@@ -8,7 +8,7 @@ import { AppHeader } from "../components/app-header";
 import { guestSessionResponseSchema } from "../../shared/choirs";
 import { activateGuestLocalOwner } from "../platform/local-workspace";
 import { useInstall } from "../install/install-context";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { loadMembershipDirectory, membershipDirectoryKey, type MembershipEntry } from "../score-library/membership-directory";
 import { getReadResource } from "../settings/read-resource";
@@ -136,8 +136,9 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     };
   }, [userId, online, retry, checking, guest, onlineState, mode, entry]);
 
-  // Session recovery already watches connectivity for unauthenticated users.
-  useEffect(() => {
+  // Subscribe in the same commit as the recovery page. A single online event
+  // can otherwise arrive before passive effects run. Guests use session recovery.
+  useLayoutEffect(() => {
     if (!online || !result || result.userId !== userId || typeof result.value === "object") return;
     const reconnect = () => setRetry(value => value + 1);
     window.addEventListener("online", reconnect, { once: true });

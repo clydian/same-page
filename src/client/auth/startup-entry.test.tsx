@@ -1,5 +1,5 @@
 import { authenticatedLocalOwnerKey } from "../platform/local-workspace";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { rememberLastDrive } from "../score-library/last-drive";
@@ -132,10 +132,14 @@ it("retries a failed membership request on reconnect without a second launch", a
     .mockResolvedValueOnce(Response.json({ memberships: memberships.slice(0, 1) }));
   vi.stubGlobal("fetch", fetch);
   open();
-  await screen.findByRole("heading", { name: "我的云盘" }, { timeout: 3000 });
-  expect(screen.getByRole("link", { name: "工具" })).toHaveAttribute("href", "/tools");
-  expect(screen.getByRole("link", { name: "我的" })).toHaveAttribute("href", "/mine");
-  fireEvent(window, new Event("online"));
+  // Deliver the one reconnect at the first observation of the recovery page.
+  // Awaiting findByRole first gives passive effects an extra turn to subscribe.
+  await waitFor(() => {
+    expect(screen.getByRole("heading", { name: "我的云盘" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "工具" })).toHaveAttribute("href", "/tools");
+    expect(screen.getByRole("link", { name: "我的" })).toHaveAttribute("href", "/mine");
+    fireEvent(window, new Event("online"));
+  }, { timeout: 3000 });
   await screen.findByText("乐谱库");
   expect(fetch).toHaveBeenCalledTimes(3);
 });
