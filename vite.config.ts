@@ -55,7 +55,15 @@ export default defineConfig(({ isPreview, command, mode }) => {
   };
   if (site) return {
     base: "/site/", publicDir: false, define,
-    build: { outDir: "dist/client/site", emptyOutDir: true },
+    build: {
+      outDir: "dist/client/site", emptyOutDir: true,
+      // Give JS and CSS fresh URLs for browsers that cached immutable octet-stream responses.
+      rolldownOptions: { output: {
+        entryFileNames: "assets/site-[name]-[hash].js",
+        assetFileNames: asset => asset.names.some(name => name.endsWith(".css"))
+          ? "assets/site-[name]-[hash][extname]" : "assets/[name]-[hash][extname]",
+      } },
+    },
     plugins: [react(), {
       name: "website-entry",
       transformIndexHtml: { order: "pre" as const, handler: (html: string) =>

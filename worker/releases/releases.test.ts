@@ -31,6 +31,17 @@ beforeEach(async () => {
   await release(A); await release(B);
   await env.DB.prepare("INSERT INTO release_channels VALUES(1,?,?,1)").bind(A,B).run();
 });
+it("serves executable website assets after S3 normalizes R2 metadata keys", async () => {
+  for (const [file, type] of [["entry.js", "text/javascript"], ["entry.css", "text/css"]]) {
+    await env.FRONTEND_RELEASES!.put("public-intro/site/assets/" + file, "asset", {
+      httpMetadata: { contentType: type }, customMetadata: { contenttype: type },
+    });
+    const response = await call("/site/assets/" + file);
+    expect(response.headers.get("Content-Type")).toBe(type);
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  }
+});
+
 it("keeps cold navigation stable while beta advances and selects one matching SW", async () => {
   expect((await call("/")).status).toBe(503);
   await env.FRONTEND_RELEASES!.put("public-intro/site/index.html", "website");
