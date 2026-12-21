@@ -35,11 +35,23 @@ function inAppMode() { return displayMode() !== "browser"; }
 // Keep the App registration and its offline cache keyed to /app/. An older
 // installed icon can still navigate to /app, outside that scope.
 async function supportLegacyLaunch() {
+  let rootLaunch = false;
+  if ("standalone" in navigator && navigator.standalone === true) {
+    try {
+      rootLaunch = sessionStorage.getItem("same-page:root-launch") === "1";
+      sessionStorage.removeItem("same-page:root-launch");
+    } catch { /* Storage is optional. */ }
+  }
   const workers = navigator.serviceWorker;
   if (!workers || (await workers.ready).scope !== location.origin + "/app/") return;
   const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
   const redirectedHome = navigation?.redirectCount && new URL(navigation.name).pathname === "/app/";
   if (!redirectedHome && !await caches.has("same-page-shell-registry-v1:" + encodeURIComponent(location.origin + "/"))) return;
+  // A root launch uses location.replace, never an HTTP redirect. Require the
+  // old shell registry and leave any pending root retirement alone.
+  if (rootLaunch && !redirectedHome && !await workers.getRegistration("/")) {
+    await workers.register("/legacy-root.js", { scope: "/" }).catch(() => { /* Still support /app. */ });
+  }
   if ((await workers.getRegistration("/app"))?.scope === location.origin + "/app") return;
   await workers.register("/legacy-launch.js", { scope: "/app" });
 }

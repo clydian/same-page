@@ -251,4 +251,15 @@ test("installed Chromium keeps preview-only members in the app across offline la
   assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
   await app.close();
   await (await launch(false)).close();
+
+  // Simulate the Apple standalone signal on a retained, bare-root Home Screen icon.
+  const legacy = await context.newPage();
+  await legacy.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await legacy.goto(manifestId);
+  await expect(legacy).toHaveURL(manifestId + "app/");
+  await expect.poll(() => legacy.evaluate(async () => (await navigator.serviceWorker.getRegistration("/"))?.active?.state)).toBe("activated");
+  await context.setOffline(true);
+  await legacy.goto(manifestId);
+  await expect(legacy).toHaveURL(manifestId + "app/");
+  assert.equal(await legacy.evaluate(() => navigator.serviceWorker.controller?.scriptURL), manifestId + "app/sw.js");
 });

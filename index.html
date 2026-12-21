@@ -37,6 +37,10 @@
         // Fragments never reach the server. Forward old icons and invitations
         // before rendering the website or starting any session work.
         if (location.pathname === "/" && !publicHome && location.hash !== "#faq" && search.get("signedOut") !== "1" && search.get("home") !== "1") {
+          // Only the bare legacy Home Screen entry, never an invitation or website link.
+          if (navigator.standalone === true && !location.search && !location.hash) {
+            try { sessionStorage.setItem("same-page:root-launch", "1"); } catch { /* Optional offline shortcut. */ }
+          }
           if (new URLSearchParams(location.hash.slice(1)).has("invite") && !search.has("join")) search.set("join", "1");
           location.replace("/app/" + (search.size ? "?" + search : "") + location.hash);
         }
