@@ -1,7 +1,7 @@
 .score-assistant {
   position: absolute;
-  right: max(16px, var(--safe-right));
-  top: calc(130px + var(--safe-top));
+  right: calc(max(16px, env(safe-area-inset-right)) + 56px);
+  bottom: var(--reader-entry-bottom);
   z-index: 46;
   width: min(404px, calc(100% - 32px));
   max-height: calc(100% - 190px - var(--safe-top) - var(--reader-entry-bottom));
@@ -47,8 +47,7 @@
   font-weight: 600;
 }
 .sa-row button {
-  margin-left: auto;
-  min-width: 40px;
+  min-width: 36px;
 }
 .sa-options {
   background: #edf2ef;
@@ -108,14 +107,15 @@
   border: 1px solid #ccd9d3;
   border-radius: 16px;
   background: white;
-  margin-top: 12px;
+  margin-top: 6px;
 }
 .score-assistant form input {
   min-width: 0;
   flex: 1;
   color: #14382e;
-  font-size: 14px;
+  font-size: 16px;
   border: 0;
+  outline: none;
   background: transparent;
 }
 .score-assistant form button.sa-primary {
@@ -140,13 +140,14 @@
 @media (max-width: 650px) {
   .score-assistant {
     top: auto;
-    bottom: calc(58px + var(--reader-entry-bottom));
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(108px + var(--reader-entry-bottom));
     max-height: calc(100% - 190px - var(--safe-top) - var(--reader-entry-bottom));
   }
 }
-@media (max-height: 545px) {
+@media (max-height: 545px) and (min-width: 560px) {
   .score-assistant {
-    top: calc(72px + var(--safe-top));
+    bottom: var(--reader-entry-bottom);
     right: 86px;
     width: min(366px, calc(100% - 176px));
     max-height: calc(100% - 88px - var(--safe-top) - var(--reader-entry-bottom));
@@ -266,12 +267,6 @@
   margin-top: 4px;
   font-size: 16px;
 }
-.sa-materials summary {
-  cursor: pointer;
-  padding: 10px 0;
-  font-weight: 600;
-  color: #12634f;
-}
 .sa-materials label {
   display: block;
   padding: 9px 0;
@@ -309,3 +304,39 @@
   flex-basis: 100%;
   color: #97432b;
 }
+.sa-row strong {
+  margin-inline-end: auto;
+}
+.sa-row select {
+  max-width: 36%;
+  border: 0;
+  background: transparent;
+  color: #385f50;
+  font: inherit;
+  min-height: 40px;
+}
+.sa-row select:disabled { opacity: 1; }
+.score-assistant form:focus-within { border-color: #12634f; box-shadow: 0 0 0 1px #12634f; }
+.score-assistant .sa-wave {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  overflow: hidden;
+}
+.sa-wave i {
+  flex: 1;
+  border-radius: 4px;
+  background: #14694f;
+}
+.score-assistant time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.score-assistant form time + .sa-mic {
+  color: white;
+  border-radius: 50%;
+  background: #12634f;
+}
+.score-assistant form:has(time) { flex-wrap: nowrap; }

@@ -148,3 +148,44 @@ test("dictation stays off without its own switch and caps untrusted audio at 60 
   expect((await send(1920000)).status).toBe(503);
   expect((await send(1920001)).status).toBe(413);
 });
+
+test("Gemma runs without an OpenAI key and cannot call tools outside the reader", async () => {
+  const run = vi.fn(async () => ({
+    choices: [
+      {
+        finish_reason: "tool_calls",
+        message: {
+          tool_calls: [
+            {
+              type: "function",
+              id: "call_1",
+              function: { name: "other_tool", arguments: '{"refs":[1],"pdfPage":null}' },
+            },
+          ],
+        },
+      },
+    ],
+  }));
+  const configured = {
+    ...env,
+    ASSISTANT_ENABLED: "1",
+    ASSISTANT_DAILY_REQUESTS: "2",
+    ASSISTANT_GEMMA: "1",
+    AI: { run } as unknown as Ai,
+  };
+  expect(configuration(configured, "openai")).toBeNull();
+  const config = configuration(configured, "gemma")!;
+  const read = vi.fn();
+  await expect(
+    analyze(config, "Notes?", { source: "materials" }, undefined, new AbortController().signal, {
+      entries: [{ kind: "personal", name: "Notes" }],
+      read,
+      used: [],
+    }),
+  ).rejects.toThrow();
+  expect(run).toHaveBeenCalledWith(
+    "@cf/google/gemma-4-26b-a4b-it",
+    expect.objectContaining({ tool_choice: "required" }),
+  );
+  expect(read).not.toHaveBeenCalled();
+});

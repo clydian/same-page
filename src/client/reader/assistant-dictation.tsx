@@ -1,6 +1,6 @@
 import { dictationSeconds } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square } from "lucide-react";
+import { Mic, Check, X } from "lucide-react";
 import { useMessages } from "../../i18n";
 import { checkMicrophoneSupport, requestMicrophone } from "../playback/microphone";
 import workletUrl from "../sight-singing/capture-processor.js?url&no-inline";
@@ -9,7 +9,7 @@ const rate = 16000;
 async function capture(
   signal: AbortSignal,
   onReady: (finish: () => void) => void,
-  onTime: (seconds: number) => void,
+  onTime: (seconds: number, level: number) => void,
 ) {
   checkMicrophoneSupport();
   const context = new AudioContext({ sampleRate: rate });
@@ -53,7 +53,9 @@ async function capture(
       node.port.onmessage = ({ data }) => {
         for (const value of data.samples)
           samples[count++] = Math.round(Math.min(1, Math.max(-1, value)) * 32767);
-        onTime(Math.floor(count / rate));
+        let peak = 0;
+        for (const value of data.samples) peak = Math.max(peak, Math.abs(value));
+        onTime(Math.floor(count / rate), Math.min(1, Math.sqrt(peak)));
         if (data.done) resolve(samples.slice(0, count));
       };
       context.createMediaStreamSource(opened).connect(node).connect(context.destination);
@@ -76,6 +78,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
   const t = useMessages("reader");
   const current = useRef<AbortController | null>(null);
   const [phase, setPhase] = useState<"start" | "record" | "convert">();
+  const [levels, wave] = useState<number[]>([]);
   const [seconds, time] = useState(0);
   const [error, fail] = useState<"voiceError" | "limit">();
   const stop = useRef<() => void>(undefined);
@@ -96,6 +99,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
     busy(true);
     fail(undefined);
     time(0);
+    wave([]);
     setPhase("start");
     try {
       const signal = AbortSignal.any([
@@ -108,7 +112,10 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
           stop.current = finish;
           setPhase("record");
         },
-        time,
+        (second, level) => {
+          time(second);
+          wave((v) => [...v.slice(-39), level]);
+        },
       );
       signal.throwIfAborted();
       if (pcm.length < rate / 4) throw Error();
@@ -145,6 +152,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         <button
           className="sa-mic"
           type="button"
+          title={t("assistant.voiceNotice")}
           aria-label={t("assistant.dictate")}
           onClick={() => void start()}
         >
@@ -152,13 +160,23 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         </button>
       ) : (
         <>
-          <span role="status">
-            {phase === "record"
-              ? t("assistant.recording") + " · " + seconds + "/" + dictationSeconds
-              : phase === "convert"
-                ? t("assistant.converting")
-                : "…"}
-          </span>
+          <button type="button" aria-label={t("cancel")} onClick={() => current.current?.abort()}>
+            <X size={18} />
+          </button>
+          {phase === "record" ? (
+            <>
+              <span className="sa-wave" aria-label={t("assistant.recording")}>
+                {Array.from({ length: 40 }, (_, i) => (
+                  <i key={i} style={{ height: 3 + 25 * (levels[i + levels.length - 40] ?? 0) }} />
+                ))}
+              </span>
+              <time>
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              </time>
+            </>
+          ) : (
+            <span role="status">{phase === "convert" ? t("assistant.converting") : "…"}</span>
+          )}
           {phase === "record" && (
             <button
               type="button"
@@ -166,12 +184,9 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
               aria-label={t("assistant.stop")}
               onClick={() => stop.current?.()}
             >
-              <Square size={17} fill="currentColor" />
+              <Check size={19} />
             </button>
           )}
-          <button type="button" onClick={() => current.current?.abort()}>
-            {t("cancel")}
-          </button>
         </>
       )}
       {error && <small role="alert">{t(`assistant.${error}`)}</small>}

@@ -702,3 +702,11 @@ body:has(.annotation-group-properties) .reader-shell .annotation-controls { disp
 .annotation-group-properties .annotation-property-back { padding: 0; }
 .annotation-group-properties .annotation-object-controls { flex-wrap: nowrap; }
 .annotation-group-properties .annotation-property-history { display: flex; }
+
+.reader-shell .reader-assistant-entry {
+  bottom: calc(var(--reader-entry-bottom) + 54px);
+}
+.reader-shell .reader-assistant-entry strong {
+  font-size: 15px;
+  letter-spacing: -.04em;
+}

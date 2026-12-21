@@ -21,7 +21,10 @@ export const sourceCall = z.strictObject({
   pdfPage: z.number().int().min(1).max(10000).nullable(),
 });
 export type SourceCall = z.infer<typeof sourceCall>;
+const provider = z.enum(["openai", "gemma"]);
+export type Provider = z.infer<typeof provider>;
 export const selection = z.strictObject({
+  provider: provider.optional(),
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
   measures: z.array(measureNumber).min(1).max(2).optional(),
@@ -52,9 +55,14 @@ export const evidence = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("materials") }),
 ]);
 export type Bars = z.infer<typeof passage>[];
+const features = {
+  materials: z.array(material),
+  dictation: z.boolean().optional(),
+  providers: z.array(provider).min(1).max(2),
+};
 export const probe = z
-  .strictObject({ source: z.literal("xml"), materials: z.array(material), dictation: z.boolean().optional() })
-  .or(evidence.options[1].extend({ materials: z.array(material), dictation: z.boolean().optional() }));
+  .strictObject({ source: z.literal("xml"), ...features })
+  .or(evidence.options[1].extend(features));
 export type Evidence = z.infer<typeof evidence>;
 
 // Only plain text and a bounded list of observations. All controls, notes and

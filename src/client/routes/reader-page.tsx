@@ -475,9 +475,6 @@ function ReaderPageContent() {
             <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
               <ArrowLeft aria-hidden="true" size={21} />
             </Button>
-            {ScoreAssistant && cloudState === "active" && online && !guestReadOnly &&
-              <Button className="reader-icon-button" aria-label={t("assistant.title")} aria-expanded={assistant}
-                onPress={() => setAssistant(!assistant)}><strong>{t("assistant.badge")}</strong></Button>}
             {!compact && <TooltipTrigger>
               <Button aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
                 <Share aria-hidden="true" size={21} />
@@ -638,11 +635,17 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
-      {ScoreAssistant && assistant && !guestReadOnly && chromeVisible && !editing && !practicing && online && cloudState === "active" && !reader.snapshot.accessDenied &&
+      {ScoreAssistant && !guestReadOnly && chromeVisible && !editing && !practicing && online && cloudState === "active" && !reader.snapshot.accessDenied &&
         !readerPanel && !moreOpen && !playbackEntryOpen && !exportOpen && !guide.visible &&
-        <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, score.currentVersion.id, currentPage])}
+        <>
+        <div className="reader-playback-entries reader-assistant-entry">
+          <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={assistant}
+            onPress={() => setAssistant(!assistant)}><strong>{t("assistant.badge")}</strong></Button>
+        </div>
+        {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, score.currentVersion.id, currentPage])}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           title={scoreDisplayName(score.fileName)} onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
+        </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
         onRead={() => setChromeVisible(false)} />}

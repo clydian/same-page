@@ -1,4 +1,5 @@
 export interface Env {
+  ASSISTANT_GEMMA?: string;
   ASSISTANT_DICTATION?: string;
   AI?: Ai;
   ASSISTANT_ENABLED?: string;

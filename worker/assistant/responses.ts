@@ -1,3 +1,4 @@
+import { gemma } from "./gemma";
 import { z } from "zod";
 import {
   answer,
@@ -5,6 +6,7 @@ import {
   sourceCall,
   type SourceCall,
   type Evidence,
+  type Provider,
 } from "../../src/shared/score-assistant";
 import type { Env } from "../env";
 
@@ -17,21 +19,18 @@ const schema = z.toJSONSchema(answer, {
 });
 delete schema.$schema;
 
-export function configuration(env: Env) {
+type Config = { daily: number; model: string } & ({ key: string; ai?: never } | { ai: Ai; key?: never });
+export function configuration(env: Env, provider?: Provider): Config | null {
   const daily = Number(env.ASSISTANT_DAILY_REQUESTS);
+  if (env.ASSISTANT_ENABLED !== "1" || !Number.isSafeInteger(daily) || daily < 1) return null;
   const key = env.ASSISTANT_OPENAI_KEY?.trim();
-  if (
-    env.ASSISTANT_ENABLED !== "1" ||
-    !key ||
-    key === env.TRANSCRIPTION_OPENAI_KEY?.trim() ||
-    !Number.isSafeInteger(daily) ||
-    daily < 1
-  )
-    return null;
-  return { key, daily, model: env.ASSISTANT_MODEL?.trim() || "gpt-4.1-mini" };
+  if (provider !== "gemma" && key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim())
+    return { key, daily, model: env.ASSISTANT_MODEL?.trim() || "gpt-4.1-mini" };
+  if (provider !== "openai" && env.ASSISTANT_GEMMA === "1" && env.AI)
+    return { ai: env.AI, daily, model: "@cf/google/gemma-4-26b-a4b-it" };
+  return null;
 }
 
-type Config = NonNullable<ReturnType<typeof configuration>>;
 export type Reading = {
   resume?: SourceCall;
   entries: { kind: string; name: string; page?: number }[];
@@ -40,6 +39,7 @@ export type Reading = {
 };
 async function complete(config: Config, signal: AbortSignal, body: Record<string, unknown>) {
   signal.throwIfAborted();
+  if (config.ai) return gemma(config.ai, body, schema, signal);
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     redirect: "error",
@@ -167,7 +167,7 @@ export async function analyze(
       (info.source === "xml"
         ? "Use basis events. Bars are explicitly selected by number, unrelated to PDF pagination. Onset and duration are in divisions per quarter. Only pitched notes are supplied. Follow part, staff and voice. Optionally choose Movement for unambiguous voice motion across two bars, Keyboard for simultaneous chords or Voice for a single numeric voice present exactly once in each of two measures (never together with Keyboard). Pitch and Practice are for practice requests."
         : info.source === "materials"
-          ? "Use only Summary and Findings. Use basis materials for text, visual for image estimates, insufficient if the sources do not answer the question."
+          ? "No score excerpt is available. For score-specific questions without evidence, ask for the bar number in the question. Use only Summary and Findings. Use basis materials for text, visual for image estimates, insufficient if the sources do not answer the question."
           : "Only Summary and Findings. Use basis visual or insufficient. Cite visible features and missing clefs or key signature. Do not claim precise pitches without context."),
     input,
     text: { format: { type: "json_schema", name: "score_answer", strict: true, schema } },

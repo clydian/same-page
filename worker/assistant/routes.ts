@@ -19,8 +19,7 @@ assistantRoutes.post(
   bodyLimit({ maxSize: 604096, onError: (c) => c.body(null, 413) }),
   async (c) => {
     c.header("Cache-Control", "private, no-store");
-    const config = configuration(c.env);
-    if (!config) return c.body(null, 503);
+    if (!configuration(c.env)) return c.body(null, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
@@ -29,7 +28,10 @@ assistantRoutes.post(
     if (limited) return limited;
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
-    const { page, version, measures, image, question, call, materials = [] } = input.data;
+    const { page, version, measures, image, question, call, materials = [], provider } = input.data;
+    const config = configuration(c.env, provider);
+    if (!config) return c.body(null, 503);
+    const providers = (["openai", "gemma"] as const).filter((p) => configuration(c.env, p));
     if (
       (!question && (measures || image || materials.length || call)) ||
       (call && !materials.length) ||
@@ -39,7 +41,6 @@ assistantRoutes.post(
           ? !m.page || m.page !== call.pdfPage || !m.image || !validCrop(m.image, 1280)
           : !!(m.page || m.image),
       ) ||
-      (question && !measures && !image && !materials.length) ||
       (measures && new Set(measures).size !== measures.length)
     )
       return c.body(null, 400);
@@ -76,7 +77,12 @@ assistantRoutes.post(
         try {
           const parts = parseScore(bytes);
           if (!question)
-            return c.json({ source: "xml", materials: options, dictation: dictationEnabled(c.env) });
+            return c.json({
+              source: "xml",
+              materials: options,
+              providers,
+              dictation: dictationEnabled(c.env),
+            });
           if (!measures) return c.body(null, 409);
           const bars = measures.map((n) => extract(parts, n));
           if (bars.some((b) => !b)) return c.body(null, 422);
@@ -88,7 +94,8 @@ assistantRoutes.post(
         }
       }
     }
-    if (!question) return c.json({ ...info, materials: options, dictation: dictationEnabled(c.env) });
+    if (!question)
+      return c.json({ ...info, materials: options, providers, dictation: dictationEnabled(c.env) });
     if (info.source === "pdf" && !image) return c.body(null, 409);
     if (image && !validCrop(image)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.
