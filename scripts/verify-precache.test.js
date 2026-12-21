@@ -39,6 +39,9 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     const manifest = files => `precacheAndRoute([${files.map(url => `{url:"${url}",revision:null}`).join(",")}])`;
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     await expect(verifyPrecache(output, design)).resolves.toMatchObject({ entries: required.length + decoders.length });
+    await writeFile(path.join(output, viewer[1]), "a{cursor:url(/_releases/version/assets/cursor.svg),text}");
+    await expect(verifyPrecache(output, design)).rejects.toThrow("PDF preview CSS must be independent");
+    await writeFile(path.join(output, viewer[1]), "runtime asset");
     for (const asset of viewer) {
       await writeFile(path.join(output, "sw.js"), manifest([...required.filter(file => file !== asset), ...decoders]));
       await expect(verifyPrecache(output, design)).rejects.toThrow("Offline PDF material viewer not precached");

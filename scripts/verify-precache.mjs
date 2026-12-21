@@ -39,6 +39,10 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   for (const viewer of [/pdf-preview-.*\.js$/, /pdf-preview-.*\.css$/, /pdf_viewer-.*\.js$/]) {
     assert.ok(entries.some(file => viewer.test(file)), `Offline PDF material viewer not precached: ${viewer}`);
   }
+  for (const file of entries.filter(file => /pdf-preview-.*\.css$/.test(file))) {
+    const css = await readFile(path.join(root, file), "utf8");
+    assert.ok(!css.includes("/_releases/"), "PDF preview CSS must be independent of the release ID");
+  }
   for (const name of pdfJsDecoderFiles) {
     assert.ok(entries.includes(pdfJsWasmDirectory + name), `PDF decoder not precached: ${name}`);
   }

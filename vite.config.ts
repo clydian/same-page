@@ -77,6 +77,8 @@ export default defineConfig(({ isPreview, command, mode }) => {
   preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   define,
   build: {
+    // Keep the PDF.js highlight cursor in its stylesheet across release roots.
+    assetsInlineLimit: file => file.replaceAll("\\", "/").endsWith("/pdfjs-dist/web/images/cursor-editorTextHighlight.svg") ? true : undefined,
     modulePreload: {
       // WebKit can retain a failed modulepreload even across page reloads.
       // Native imports keep the optional player graph recoverable; Vite still
