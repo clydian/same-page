@@ -293,3 +293,19 @@
 .sa-used {
   padding: 10px;
 }
+.score-assistant form {
+  flex-wrap: wrap;
+}
+.score-assistant form .sa-mic {
+  width: 44px;
+  color: #12634f;
+}
+.score-assistant form [role="status"] {
+  flex: 1;
+  color: #97432b;
+}
+.score-assistant form [role="alert"] {
+  order: 1;
+  flex-basis: 100%;
+  color: #97432b;
+}

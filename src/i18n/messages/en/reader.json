@@ -1,5 +1,11 @@
 {
   "assistant": {
+    "dictate": "Dictate",
+    "recording": "Recording",
+    "stop": "Stop and transcribe",
+    "converting": "Transcribing…",
+    "voiceError": "Dictation failed. Check your microphone or type instead.",
+    "voiceNotice": "Cloudflare transcribes recordings of up to 30 seconds when recording stops.",
     "badge": "AI",
     "title": "Score assistant",
     "measure": "Bar {n}",

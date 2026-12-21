@@ -1,5 +1,11 @@
 {
   "assistant": {
+    "dictate": "Diktieren",
+    "recording": "Aufnahme",
+    "stop": "Stoppen und transkribieren",
+    "converting": "Transkription…",
+    "voiceError": "Diktat fehlgeschlagen. Mikrofon prüfen oder tippen.",
+    "voiceNotice": "Cloudflare transkribiert die Aufnahme nach dem Stopp (max. 30 s).",
     "badge": "AI",
     "title": "Notenassistent",
     "measure": "Takt {n}",

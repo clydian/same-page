@@ -1,3 +1,4 @@
+import { dictationEnabled, dictationRoutes } from "./dictation";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment } from "../env";
@@ -11,6 +12,7 @@ import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore } from "./passage";
 
 export const assistantRoutes = new Hono<AppEnvironment>();
+assistantRoutes.route("/", dictationRoutes);
 
 assistantRoutes.post(
   "/choirs/:choirId/scores/:scoreId/assistant",
@@ -73,7 +75,8 @@ assistantRoutes.post(
         const bytes = new Uint8Array(await object.arrayBuffer());
         try {
           const parts = parseScore(bytes);
-          if (!question) return c.json({ source: "xml", materials: options });
+          if (!question)
+            return c.json({ source: "xml", materials: options, dictation: dictationEnabled(c.env) });
           if (!measures) return c.body(null, 409);
           const bars = measures.map((n) => extract(parts, n));
           if (bars.some((b) => !b)) return c.body(null, 422);
@@ -85,7 +88,7 @@ assistantRoutes.post(
         }
       }
     }
-    if (!question) return c.json({ ...info, materials: options });
+    if (!question) return c.json({ ...info, materials: options, dictation: dictationEnabled(c.env) });
     if (info.source === "pdf" && !image) return c.body(null, 409);
     if (image && !validCrop(image)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.

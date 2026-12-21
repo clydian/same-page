@@ -52,8 +52,8 @@ export const evidence = z.discriminatedUnion("source", [
 ]);
 export type Bars = z.infer<typeof passage>[];
 export const probe = z
-  .strictObject({ source: z.literal("xml"), materials: z.array(material) })
-  .or(evidence.options[1].extend({ materials: z.array(material) }));
+  .strictObject({ source: z.literal("xml"), materials: z.array(material), dictation: z.boolean().optional() })
+  .or(evidence.options[1].extend({ materials: z.array(material), dictation: z.boolean().optional() }));
 export type Evidence = z.infer<typeof evidence>;
 
 // Only plain text and a bounded list of observations. All controls, notes and

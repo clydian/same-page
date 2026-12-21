@@ -1,5 +1,11 @@
 {
   "assistant": {
+    "dictate": "Dictar",
+    "recording": "Grabando",
+    "stop": "Detener y transcribir",
+    "converting": "Transcribiendo…",
+    "voiceError": "Falló el dictado. Revisa el micrófono o escribe.",
+    "voiceNotice": "Cloudflare transcribe el audio al terminar la grabación (máx. 30 s).",
     "badge": "AI",
     "title": "Asistente de partituras",
     "measure": "Compás {n}",

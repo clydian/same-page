@@ -1,5 +1,11 @@
 {
   "assistant": {
+    "dictate": "音声入力",
+    "recording": "録音中",
+    "stop": "停止して文字起こし",
+    "converting": "文字起こし中…",
+    "voiceError": "音声入力に失敗しました。マイクを確認するか、文字で入力してください。",
+    "voiceNotice": "録音は最長 30 秒で、終了後に Cloudflare が文字に変換します。",
     "badge": "AI",
     "title": "楽譜アシスタント",
     "measure": "第{n}小節",

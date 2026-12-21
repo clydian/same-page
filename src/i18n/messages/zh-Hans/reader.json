@@ -1,5 +1,11 @@
 {
   "assistant": {
+    "dictate": "语音输入",
+    "recording": "录音中",
+    "stop": "停止并转文字",
+    "converting": "正在转文字…",
+    "voiceError": "语音输入失败，请检查麦克风或改用打字。",
+    "voiceNotice": "录音最长 30 秒，结束后由 Cloudflare 转成文字。",
     "badge": "AI",
     "title": "乐谱助理",
     "measure": "第 {n} 小节",

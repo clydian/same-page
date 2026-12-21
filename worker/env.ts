@@ -1,4 +1,6 @@
 export interface Env {
+  ASSISTANT_DICTATION?: string;
+  AI?: Ai;
   ASSISTANT_ENABLED?: string;
   ASSISTANT_OPENAI_KEY?: string;
   ASSISTANT_MODEL?: string;

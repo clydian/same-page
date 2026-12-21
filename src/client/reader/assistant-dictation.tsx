@@ -1,0 +1,171 @@
+import { useEffect, useRef, useState } from "react";
+import { Mic, Square } from "lucide-react";
+import { useMessages } from "../../i18n";
+import { checkMicrophoneSupport, requestMicrophone } from "../playback/microphone";
+import workletUrl from "../sight-singing/capture-processor.js?url&no-inline";
+
+const rate = 16000;
+async function capture(
+  signal: AbortSignal,
+  onReady: (finish: () => void) => void,
+  onTime: (seconds: number) => void,
+) {
+  checkMicrophoneSupport();
+  const context = new AudioContext({ sampleRate: rate });
+  let stream: MediaStream | undefined;
+  const close = () => {
+    stream?.getTracks().forEach((track) => track.stop());
+    if (context.state !== "closed") void context.close();
+  };
+  signal.addEventListener("abort", close, { once: true });
+  try {
+    const microphone = requestMicrophone().then((opened) => {
+      stream = opened;
+      if (signal.aborted || context.state === "closed") close();
+      return opened;
+    });
+    const [opened] = await Promise.race([
+      Promise.all([microphone, context.resume(), context.audioWorklet.addModule(workletUrl)]),
+      new Promise<never>((_, reject) =>
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+      ),
+    ]);
+    signal.throwIfAborted();
+    if (context.sampleRate !== rate) throw Error();
+    const node = new AudioWorkletNode(context, "sight-singing-capture", {
+      channelCount: 1,
+      channelCountMode: "explicit",
+      outputChannelCount: [1],
+      processorOptions: { beatFrames: 0, beats: 0, durationFrames: rate * 30, chunkFrames: 800 },
+    });
+    const samples = new Int16Array(rate * 30);
+    let count = 0;
+    return await new Promise<Int16Array<ArrayBuffer>>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      node.onprocessorerror = reject;
+      opened.getAudioTracks()[0].onended = reject;
+      node.port.onmessage = ({ data }) => {
+        for (const value of data.samples)
+          samples[count++] = Math.round(Math.min(1, Math.max(-1, value)) * 32767);
+        onTime(Math.floor(count / rate));
+        if (data.done) resolve(samples.slice(0, count));
+      };
+      context.createMediaStreamSource(opened).connect(node).connect(context.destination);
+      onReady(() => node.port.postMessage({ finishAt: 0 }));
+    });
+  } finally {
+    signal.removeEventListener("abort", close);
+    close();
+  }
+}
+
+type Props = {
+  path: string;
+  version: string;
+  question: string;
+  edit: (text: string) => void;
+  busy: (active: boolean) => void;
+};
+export function Dictation({ path, version, question, edit, busy }: Props) {
+  const t = useMessages("reader");
+  const current = useRef<AbortController | null>(null);
+  const [phase, setPhase] = useState<"start" | "record" | "convert">();
+  const [seconds, time] = useState(0);
+  const [error, fail] = useState<"voiceError" | "limit">();
+  const stop = useRef<() => void>(undefined);
+  useEffect(() => {
+    const cancel = () => {
+      if (document.hidden) current.current?.abort();
+    };
+    document.addEventListener("visibilitychange", cancel);
+    return () => {
+      document.removeEventListener("visibilitychange", cancel);
+      current.current?.abort();
+    };
+  }, []);
+  async function start() {
+    if (current.current) return;
+    const controller = new AbortController();
+    current.current = controller;
+    busy(true);
+    fail(undefined);
+    time(0);
+    setPhase("start");
+    try {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]);
+      const pcm = await capture(
+        signal,
+        (finish) => {
+          stop.current = finish;
+          setPhase("record");
+        },
+        time,
+      );
+      signal.throwIfAborted();
+      if (pcm.length < rate / 4) throw Error();
+      setPhase("convert");
+      const response = await fetch(path + "/assistant/dictate", {
+        method: "POST",
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+        body: pcm,
+        headers: { "Content-Type": "application/octet-stream", "X-Score-Version": version },
+        redirect: "error",
+        cache: "no-store",
+      });
+      if (!response.ok) throw Error(response.status === 429 ? "limit" : "voiceError");
+      const { text } = await response.json();
+      controller.signal.throwIfAborted();
+      if (typeof text !== "string" || !text.trim()) throw Error();
+      const next = [question.trimEnd(), text.trim()].filter(Boolean).join(" ");
+      if (next.length > 400) throw Error();
+      edit(next);
+    } catch (e) {
+      if (!controller.signal.aborted)
+        fail(e instanceof Error && e.message === "limit" ? "limit" : "voiceError");
+    } finally {
+      if (current.current === controller) {
+        current.current = null;
+        setPhase(undefined);
+        busy(false);
+      }
+    }
+  }
+  return (
+    <>
+      {!phase ? (
+        <button
+          className="sa-mic"
+          type="button"
+          aria-label={t("assistant.dictate")}
+          onClick={() => void start()}
+        >
+          <Mic size={20} />
+        </button>
+      ) : (
+        <>
+          <span role="status">
+            {phase === "record"
+              ? t("assistant.recording") + " · " + seconds + "/30"
+              : phase === "convert"
+                ? t("assistant.converting")
+                : "…"}
+          </span>
+          {phase === "record" && (
+            <button
+              type="button"
+              className="sa-mic"
+              aria-label={t("assistant.stop")}
+              onClick={() => stop.current?.()}
+            >
+              <Square size={17} fill="currentColor" />
+            </button>
+          )}
+          <button type="button" onClick={() => current.current?.abort()}>
+            {t("cancel")}
+          </button>
+        </>
+      )}
+      {error && <small role="alert">{t(`assistant.${error}`)}</small>}
+    </>
+  );
+}

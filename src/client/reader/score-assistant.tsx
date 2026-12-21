@@ -15,6 +15,7 @@ import {
 import { useExitLayer } from "../navigation/navigation-context";
 import { AnswerSurface } from "./assistant-surface";
 import { loadPdfDocument } from "./pdf-document";
+import { Dictation } from "./assistant-dictation";
 import "./score-assistant.css";
 
 type Source = { pdf: PDFDocumentProxy; page: number; version: string; path: string };
@@ -104,6 +105,7 @@ export default function ScoreAssistant(
   const [image, setImage] = useState("");
   const [selected, pick] = useState<Material[]>([]);
   const [measures, select] = useState("");
+  const [dictating, setDictating] = useState(false);
   const [question, edit] = useState("");
   const [result, show] = useState<{
     question: string;
@@ -164,7 +166,7 @@ export default function ScoreAssistant(
     .split(/[,，\s]+/)
     .filter(Boolean);
   async function submit() {
-    if (!source || active.current || !question.trim()) return;
+    if (dictating || !source || active.current || !question.trim()) return;
     const materials: Choice[] = selected.map(({ id, kind, revision }) => ({
       id,
       kind,
@@ -213,7 +215,12 @@ export default function ScoreAssistant(
     } catch (e) {
       if (controller.signal.aborted) return;
       if (xml && e instanceof Error && e.message === "parse") {
-        setSource({ source: "pdf", reason: "parse", materials: source.materials });
+        setSource({
+          source: "pdf",
+          reason: "parse",
+          materials: source.materials,
+          dictation: source.dictation,
+        });
       } else fail(failure(e));
     } finally {
       active.current = null;
@@ -360,7 +367,9 @@ export default function ScoreAssistant(
               )}
             </section>
           )}
-          <small className="sa-privacy">{t("assistant.privacy")}</small>
+          <small className="sa-privacy">
+            {t("assistant.privacy")} {source.dictation && t("assistant.voiceNotice")}
+          </small>
           {pending ? (
             <button className="sa-primary" onClick={() => active.current?.abort()}>
               {t("cancel")}
@@ -375,17 +384,30 @@ export default function ScoreAssistant(
               <input
                 aria-label={t("assistant.submit")}
                 placeholder={t("assistant.submit")}
+                hidden={dictating}
+                disabled={dictating}
                 value={question}
                 maxLength={400}
                 onChange={(e) => edit(e.target.value)}
               />
-              <button
-                className="sa-primary"
-                disabled={!question.trim() || (xml ? !numbers.length && !selected.length : !image)}
-                aria-label={t("assistant.submit")}
-              >
-                <ArrowUp size={18} />
-              </button>
+              {source.dictation && (
+                <Dictation
+                  path={path}
+                  version={version}
+                  question={question}
+                  edit={edit}
+                  busy={setDictating}
+                />
+              )}
+              {!dictating && (
+                <button
+                  className="sa-primary"
+                  disabled={!question.trim() || (xml ? !numbers.length && !selected.length : !image)}
+                  aria-label={t("assistant.submit")}
+                >
+                  <ArrowUp size={18} />
+                </button>
+              )}
             </form>
           )}
         </>
