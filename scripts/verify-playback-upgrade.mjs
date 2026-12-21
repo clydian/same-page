@@ -27,6 +27,9 @@ try {
   }
   const releases = await readBrowserBuildPair(paths, true);
   const ids = releases.map(release => release.buildId);
+  // A and B share the engine. Exercise cancellation with the release-specific
+  // playback manifest, which must still be fetched and verified on every upgrade.
+  const updateManifest = `playback/${ids[1]}/manifest.json`;
   const roots = new Map(releases.map(({ buildId, client }) => [buildId, client]));
   const fixtures = new Map(ids.map(buildId => [buildId, createVisualFixtureSession({ id: 'reader-practice-upgrade', buildId })]));
   let selected = ids[0];
@@ -49,7 +52,7 @@ try {
       if (prefix?.[1] === ids[1]) updateAssets.push(prefix[2]);
       const id = prefix?.[1] ?? selected;
       const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname === '/app/sw.js' ? 'sw.js' : pathname.slice(1));
-      if(failPlayer && id===ids[1] && /musicxml-engine-/.test(file)) { response.writeHead(503); response.end(); return; }
+      if(failPlayer && id===ids[1] && file===updateManifest) { response.writeHead(503); response.end(); return; }
       const root = roots.get(id), resolved = root && path.resolve(root,file);
       if(!resolved || !resolved.startsWith(root+path.sep)) { response.writeHead(404); response.end(); return; }
       const bytes = await readFile(resolved);
@@ -57,14 +60,15 @@ try {
       // The real ASSETS binding omits MIME for .sf2. Exercise that response
       // contract here too; installation must still verify its sealed bytes.
       response.writeHead(200,file.endsWith('.sf2') ? {} : {'Content-Type':type});
-      if (/musicxml-engine-/.test(file) && (id===ids[0] && holdInitial || id===ids[1] && holdUpdate)) {
+      if ((id===ids[0] && holdInitial && /musicxml-engine-/.test(file)) || (file===updateManifest && holdUpdate)) {
         if (id === ids[1]) {
           streaming = true;
           response.once('close', () => { interrupted = !response.writableEnded; });
         }
-        response.write(bytes.subarray(0,65536));
+        const split = Math.min(65536, Math.floor(bytes.length / 2));
+        response.write(bytes.subarray(0,split));
         await (id===ids[0]?initialGate:updateGate);
-        response.end(bytes.subarray(65536));
+        response.end(bytes.subarray(split));
       } else response.end(bytes);
     } catch { response.writeHead(404); response.end(); }
   });
@@ -201,7 +205,8 @@ try {
   holdUpdate=false; releaseUpdate();
   await page.setViewportSize({width:1024,height:768});
   await page.waitForFunction(expected=>document.documentElement.dataset.buildId===expected,ids[1],{timeout:60000});
-  assert.ok(updateAssets.slice(retryAt).some(file => /musicxml-engine-/.test(file)), 'retry must download the interrupted B player');
+  assert.ok(updateAssets.slice(retryAt).includes(updateManifest), 'retry must download the interrupted B playback manifest');
+  assert.ok(!updateAssets.some(file => /musicxml-engine-/.test(file)), 'B must reuse the verified engine without a network request');
   assert.deepEqual(await originalRecords(page),original,'upgrading preserves the exact saved MXL record');
   assert.equal(await page.evaluate(async()=> (await caches.keys()).some(name=>name.startsWith('same-page-playback-v1:'))),false,'no duplicate per-player bundle');
   console.log('B installed without reopening its player');
@@ -210,12 +215,18 @@ try {
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options }); await context.setOffline(true);
   await observeAudio(context);
   page=await context.newPage(); page.setDefaultTimeout(30000);
+  const workers = [];
+  page.on('worker', worker => workers.push(worker.url()));
   const coldNavigation = await page.goto(reader);
   assert.equal(coldNavigation?.status(), 200, 'B serves its application shell on the first offline navigation');
   assert.equal(coldNavigation?.fromServiceWorker(), true, 'the offline shell comes from the service worker');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[1]);
   await open();
   await playAndCheckAudio();
+  for (const name of ['alphaTab', 'prepare']) {
+    assert.ok(workers.some(url => url.startsWith(`${origin}/app/_releases/${ids[1]}/assets/${name}.worker-`)),
+      `${name} must start offline in B's /app/ scope`);
+  }
   assert.deepEqual(await originalRecords(page),original,'opening and playing offline still preserves the exact MXL record');
   console.log('Verified: interrupted player update retains A; complete B cold-starts offline, preserves MXL, renders and plays nonzero audio.');
 } catch(error) {

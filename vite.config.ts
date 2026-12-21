@@ -67,7 +67,15 @@ export default defineConfig(({ isPreview, command, mode }) => {
   // Dedicated workers are new clients. Their entry URLs must be inside the
   // registration scope to start offline, including the PDF and music workers.
   experimental: {
-    renderBuiltUrl(file: string) {
+    renderBuiltUrl(file, { hostType, hostId }) {
+      if (assetBase !== "/" && hostType === "js" && /^assets\/musicxml-engine-/.test(hostId)
+        && /^assets\/(?:alphaTab\.(?:worker|worklet)|prepare\.worker)-[^/]+\.js$/.test(file)) {
+        // Keep dedicated workers in /app/ while resolving their release from
+        // the engine module. The worklet uses the ordinary release URL.
+        if (file.includes(".worklet-")) return { relative: true };
+        const sibling = JSON.stringify(file.slice("assets/".length));
+        return { runtime: `"/app" + new URL(${sibling}, import.meta.url).pathname` };
+      }
       if (/\.worker-[\w-]+\.m?js$/.test(file)) return "/app" + assetBase + file;
     },
   },

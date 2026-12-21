@@ -7,7 +7,8 @@ import { playbackAssets, playbackFontDirectory } from './playback-assets.ts';
 import { shellManifest } from './shell-manifest.ts';
 const directories=[];
 afterEach(async()=>{await Promise.all(directories.splice(0).map(dir=>rm(dir,{recursive:true,force:true})));});
-it.each(['/', '/_releases/release-one/'])('pins public roots under %s for the local workspace and fails when its resource contract changes',assetBase=>{
+it('pins public roots for non-channel builds and fails when the workspace resource contract changes',()=>{
+ const assetBase = '/';
  const plugin=playbackAssets('release-one',assetBase);
  const original="const settings={font:'/font/',sf:'/soundfont/sonivox.sf2'}";
  const code=plugin.transform(original,'/node_modules/@same-page/player/dist/session.js');
@@ -54,4 +55,22 @@ it.each(['/', '/_releases/release-one/'])('includes the static player closure un
  expect(shell.manifest.some(entry=>entry.url.endsWith('/assets/audio-player-one.js'))).toBe(true);
  expect(shell.manifest.filter(entry=>entry.url.endsWith('/assets/alphaTab.worker-one.js'))).toHaveLength(1);
  expect(shell.manifest.filter(entry=>entry.url.endsWith('/assets/common-one.js'))).toHaveLength(1);
+});
+
+it('uses the owning module release for fonts and audio even on a backup origin', () => {
+  const source = "return {font:'/font/',sf:'/soundfont/sonivox.sf2'}";
+  const compile = id => playbackAssets(id, `/_releases/${id}/`).transform(source, '/repo/packages/player/dist/session.js');
+  const code = compile('a'.repeat(40));
+  expect(playbackAssets('a', '/_releases/a/').transform(source, 'C:\\repo\\node_modules\\@same-page\\player\\dist\\session.js')).toBe(code);
+  expect(code).toBe(compile('b'.repeat(40)));
+  const settings = new Function('moduleUrl', code.replaceAll('import.meta.url', 'moduleUrl'));
+  for (const id of ['a'.repeat(40), 'b'.repeat(40)]) {
+    const base = `/_releases/${id}/`;
+    for (const origin of ['https://app.test', 'https://backup.test']) {
+      expect(settings(origin + base + 'assets/musicxml-engine-test.js')).toEqual({
+        font: playbackFontDirectory(id, base),
+        sf: `${base}playback/${id}/soundfont/sonivox.sf2`,
+      });
+    }
+  }
 });

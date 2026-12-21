@@ -18,6 +18,13 @@ export function playbackAssets(buildId: string, assetBase = "/"): Plugin {
     transform(code, id) {
       if (!/\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/session\.js$/.test(id.replaceAll('\\', '/'))) return;
       if (!code.includes("'/font/'") || !code.includes("'/soundfont/sonivox.sf2'")) throw new Error('player_resource_contract_changed');
+      if (assetBase === `/_releases/${buildId}/`) {
+        // Read the owning module's release, even when another tab selects a new channel.
+        const root = "new URL(import.meta.url).pathname.split('/')[2]";
+        const playback = `('/_releases/' + ${root} + '/playback/' + ${root} + '/')`;
+        return code.replace("'/font/'", playback + " + 'font/'")
+          .replace("'/soundfont/sonivox.sf2'", playback + " + 'soundfont/sonivox.sf2'");
+      }
       return code.replace("'/font/'", JSON.stringify(playbackFontDirectory(buildId, assetBase))).replace("'/soundfont/sonivox.sf2'", JSON.stringify(`${assetBase}${base}soundfont/sonivox.sf2`));
     },
     async writeBundle(options, bundle) {
