@@ -320,10 +320,21 @@ async function verifyConfirmedUpdate(browser, origin) {
     await publishOnCheck(page, button("检查更新"));
     const apply = button("重新加载并更新");
     const dialog = page.getByRole("dialog", { name: "立即更新合谱？" });
-    await apply.waitFor({ timeout: 45000 });
+    // The first ready button can become disabled between Playwright's hit
+    // test and pointerdown when the idle window starts its automatic vote.
+    // Let the silent tab block that vote before testing a real manual click.
+    await button("更新中…").waitFor({ timeout: 45000 });
+    await apply.waitFor({ timeout: 10000 });
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
     await expect(page.locator(".app-version-status button")).toHaveCount(1);
     await expect(dialog).toBeHidden();
-    await apply.click();
+    // A manual vote audits the cache and waits for the silent tab within
+    // the worker's 8s deadline. Wait for the dialog before testing its content.
+    const openConfirmation = async () => {
+      await apply.click();
+      await expect(dialog).toBeVisible({ timeout: 10000 });
+    };
+    await openConfirmation();
     const details = dialog.locator("details");
     await expect(details).toHaveJSProperty("open", false);
     await dialog.getByText("更新会影响什么？").click();
@@ -332,7 +343,7 @@ async function verifyConfirmedUpdate(browser, origin) {
     await expect(dialog).toBeHidden();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
     await expect(page.locator(".app-version-status button")).toHaveCount(1);
-    await apply.click();
+    await openConfirmation();
     await expect(details).toHaveJSProperty("open", false);
     await page.evaluate(async () => { window.candidate = (await navigator.serviceWorker.getRegistration()).waiting; });
     await dialog.getByRole("button", { name: "立即更新" }).click();
