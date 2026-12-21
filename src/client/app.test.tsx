@@ -172,15 +172,9 @@ describe("AppRoutes", () => {
     fireEvent.click(link);
     await waitFor(() => expect(faq).toHaveFocus());
     expect(faq.scrollIntoView).toHaveBeenCalled();
-    expect(within(faq).getByText(/别选“创建快捷方式”/)).toHaveTextContent(/添加到主屏幕.*选“安装”.*地址栏/);
-    const confirmation = within(faq).getByText(/建议等合谱图标显示后/);
-    expect(confirmation.querySelector("img")).toHaveAttribute("src", "/icon-192.png");
-    const options = within(faq).getByText("浏览器支持与 Android 安装方式");
-    const apk = within(faq).getByText(/也可以选择 APK/);
-    expect(apk).not.toBeVisible();
-    fireEvent.click(options);
-    expect(apk).toBeVisible();
-    expect(within(faq).getByText(/常用浏览器安装（PWA）/)).toBeVisible();
+    expect(within(faq).getByRole("link", { name: "打开安装页" })).toHaveAttribute("href", "/app/install");
+    expect(within(faq).getByText("先打开安装页，再按设备提示添加到主屏幕。")).toBeVisible();
+    expect(within(faq).queryByText(/点分享按钮|创建快捷方式/)).toBeNull();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

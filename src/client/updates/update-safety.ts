@@ -12,9 +12,11 @@ export function holdUpdate() {
 }
 export function noteUpdateInteraction() { lastInteraction = Date.now(); }
 export function setUpdateRoute(path: string) { pathname = path; noteUpdateInteraction(); }
-function operationBlocker() {
+function operationBlocker(assetOnly = false) {
   const candidate = pathname === "/" || pathname === appLaunchPath || pathname === "/drives" || pathname === "/about" || /^\/choirs\/[^/]+$/.test(pathname);
-  if (!candidate) return "updateSafety.leaveEditor";
+  // An idle install guide using the asset router can approve the first full
+  // shell in another window, even if the release changed since icon creation.
+  if (!candidate && !(assetOnly && /^\/install\/?$/.test(pathname))) return "updateSafety.leaveEditor";
   if (tasks.size) return "updateSafety.finishing";
   if (document.querySelector('[role="dialog"], [role="menu"], [data-update-busy]')) return "updateSafety.closeDialog";
   if (document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, select, [contenteditable="true"]')) return "updateSafety.finishTyping";
@@ -23,8 +25,8 @@ function operationBlocker() {
 export function pageReloadBlocker() {
   return document.visibilityState !== 'visible' ? "updateSafety.foreground" : operationBlocker();
 }
-export function canAcceptUpdate(requested = false) {
-  return !operationBlocker() && navigator.onLine && (requested || Date.now() - lastInteraction >= 1000);
+export function canAcceptUpdate(requested = false, assetOnly = false) {
+  return !operationBlocker(assetOnly) && navigator.onLine && (requested || Date.now() - lastInteraction >= 1000);
 }
 
 export function canApplyUpdate(requested = false) {

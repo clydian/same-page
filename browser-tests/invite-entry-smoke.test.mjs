@@ -27,6 +27,7 @@ test("invitations admit guests and members and retain the chosen language offlin
         await expect(page.locator("html")).toHaveAttribute("lang", "en");
         assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), false);
         await page.goto(fixture.origin + "/app/install");
+        await page.getByRole("link", { name: "Read the score first" }).click();
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
       }
       if (mode === "member" || mode === "new-member") {

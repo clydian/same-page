@@ -205,6 +205,7 @@
     "webAddress": "Endereço do site do Same Page"
   },
   "installPage": {
+    "firstOpen": "Depois de adicionar o app, abra-o pela primeira vez com acesso à internet e aguarde a preparação dos recursos offline.",
     "expired": "O link expirou ou é inválido. Volte para o disco da nuvem original e clique em \"Adicionar à área de trabalho\" novamente.",
     "resumeFailed": "O disco da nuvem não pode ser recuperado temporariamente, tente novamente. Você também pode retornar ao disco na nuvem original para continuar lendo a partitura.",
     "brand": "Same Page",

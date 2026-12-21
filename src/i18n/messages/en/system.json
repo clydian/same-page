@@ -205,6 +205,7 @@
     "webAddress": "Same Page web address"
   },
   "installPage": {
+    "firstOpen": "After adding the app, open it online once and let it finish preparing offline resources.",
     "expired": "The link has expired or is invalid. Please go back to the original drive and click \"Add to Desktop\" again.",
     "resumeFailed": "The drive cannot be retrieved temporarily, please try again. You can also return to the original drive to continue reading the score.",
     "brand": "Same Page",

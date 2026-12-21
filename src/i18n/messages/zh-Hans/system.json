@@ -205,6 +205,7 @@
     "webAddress": "合谱网址"
   },
   "installPage": {
+    "firstOpen": "添加后，请先联网打开一次合谱，等待离线资源准备完成。",
     "expired": "链接已过期或失效，请回原云盘重新打开安装指引。",
     "resumeFailed": "暂时没能接回云盘，请重试。也可以回原云盘继续看谱。",
     "brand": "合谱",
@@ -224,7 +225,7 @@
     "optionMissing": "没有看到添加选项？iPhone / iPad 可用 Safari 的分享菜单；Android 可换浏览器尝试。",
     "iconMissing": "Android 添加后没有图标？在系统设置中找到当前浏览器的权限，允许“创建桌面快捷方式”（如有）。Chrome 安装也可能受 Google Play 服务或网络影响。",
     "launched": "现在已从合谱应用打开，可以继续看谱。",
-    "skip": "先看乐谱"
+    "skip": "先看谱"
   },
   "installProvider": {
     "cancelled": "已取消安装。你可以继续使用合谱，稍后从菜单查看安装方法。",

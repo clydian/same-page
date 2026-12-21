@@ -205,6 +205,7 @@
     "webAddress": "Indirizzo web di Same Page"
   },
   "installPage": {
+    "firstOpen": "Dopo aver aggiunto l’app, aprila una prima volta con una connessione Internet e attendi che le risorse offline siano pronte.",
     "expired": "Il collegamento è scaduto o non è valido. Torna al disco cloud originale e fai nuovamente clic su \"Aggiungi al desktop\".",
     "resumeFailed": "Impossibile recuperare temporaneamente il disco cloud, riprova. Puoi anche tornare al disco cloud originale per continuare a leggere la partitura.",
     "brand": "Same Page",
