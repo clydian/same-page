@@ -416,3 +416,37 @@ describe('admission audit', () => {
     await expect(fixtureAudit({ initialization: { head_sha: old } }).readAudit()).rejects.toThrow('Untrusted channel initialization');
   });
 });
+
+it('verifies the sealed alphaTab quartet and never schedules its shared keys for deletion', async () => {
+  const f = fixture();
+  const manifest = f.manifests.get(beta);
+  manifest.alphaTabSources = 'shared-v1';
+  const stem = `third-party/alphatab/${source}-${digest('archive')}`;
+  const parts = [
+    ['.tgz', 'archive', 'application/gzip'], ['.json', '{}', 'application/json'],
+    ['-LICENSE.txt', 'license', 'text/plain'], ['-LICENSE.header.txt', 'notices', 'text/plain'],
+  ];
+  const identity = parts.map(([suffix, body, mime]) => [stem + suffix, digest(body), body.length, mime]);
+  const prefix = `alphatab/v1/${digest(JSON.stringify(identity))}/`;
+  for (const [suffix, body, contentType] of parts) {
+    manifest.files[stem + suffix] = { bytes: body.length, sha256: digest(body), contentType };
+    f.put(prefix + stem + suffix, body);
+  }
+  const seal = () => {
+    const bytes = JSON.stringify(manifest);
+    for (const file of ['sealed.json', 'claim.json']) f.put(`releases/${beta}/${file}`, bytes);
+    f.catalog.releases.find(row => row.build_id === beta).manifest_digest = digest(bytes);
+  };
+  seal();
+  const plan = await previewCleanup(f.store, source);
+  expect(plan.objects.filter(o => o.key.startsWith(prefix)).map(o => o.disposition)).toEqual(Array(4).fill('review'));
+  const notice = stem + '-LICENSE.header.txt';
+  f.put(prefix + notice, 'corrupt');
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('hash mismatch');
+  f.data.delete(prefix + notice);
+  f.put(`releases/${beta}/${notice}`, 'notices');
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('Missing protected object');
+  delete manifest.files[notice];
+  seal();
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('Invalid shared alphaTab source set');
+});
