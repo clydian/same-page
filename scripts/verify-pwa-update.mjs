@@ -206,6 +206,7 @@ try {
   activationGate = new Promise(resolve => { releaseActivation = resolve; });
   navigationGate = new Promise(resolve => { releaseNavigation = resolve; });
   const fastContext = await browser.newContext({ locale: "zh-CN", serviceWorkers: "allow" });
+  await fastContext.addInitScript(observeInitialUpdateCheck);
   await fastContext.addInitScript(() => {
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!window.holdUpdateReload) return;
@@ -220,19 +221,24 @@ try {
   await waitForPage(fast, async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
   await fast.reload({ waitUntil: "domcontentloaded" });
   await fast.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await fast.getByRole("button", { name: "检查更新", exact: true }).waitFor();
+  await waitForInitialUpdateCheck(fast, "slow handover");
   await fast.evaluate(async () => {
     window.holdUpdateReload = true;
     const registration = await navigator.serviceWorker.getRegistration();
     registration.addEventListener("updatefound", () => {
       const worker = registration.installing;
       worker.addEventListener("statechange", () => {
-        if (worker.state === "installed") window.dispatchEvent(new Event("same-page-apply-update"));
+        if (worker.state === "installed") {
+          window.dispatchEvent(new Event("same-page-apply-update"));
+          window.requestedHandover = true;
+        }
       });
     });
   });
-  activeBuild = builds.second;
-  await fast.getByRole("button", { name: "检查更新", exact: true }).click();
+  await publishOnCheck(fast, fast.getByRole("button", { name: "检查更新", exact: true }));
+  // Measure slow activation from the actual apply request, separately from
+  // downloading and verifying the new precache.
+  await fast.waitForFunction(() => window.requestedHandover === true, undefined, { timeout: 45000 });
   await fast.getByText("更新切换较慢，仍在进行，请稍候…", { exact: true }).waitFor({ timeout: 20000 });
   assert.equal(await fast.getByRole("button", { name: "更新中…", exact: true }).isDisabled(), true);
   assert.equal(await fast.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
@@ -264,6 +270,24 @@ try {
   } finally { await workspace?.dispose(); }
 }
 
+async function publishOnCheck(page, check) {
+  // An independent SW check before the click can repurpose Check as Cancel.
+  // Publish B for the update requested by the real click, keeping A until then.
+  await page.exposeFunction("publishConfirmedBuild", () => { activeBuild = builds.second; });
+  await check.evaluate(async element => {
+    const registration = await navigator.serviceWorker.ready;
+    element.addEventListener("click", () => {
+      const update = registration.update.bind(registration);
+      registration.update = async () => {
+        delete registration.update;
+        await window.publishConfirmedBuild();
+        return update();
+      };
+    }, { capture: true, once: true });
+  });
+  await check.click();
+}
+
 async function verifyConfirmedUpdate(browser, origin) {
   activeBuild = builds.first;
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 360, height: 680 } });
@@ -293,22 +317,7 @@ async function verifyConfirmedUpdate(browser, origin) {
     await page.goto(origin + "/app/about");
     await Promise.all([page, silent].map(tab => waitForInitialUpdateCheck(tab, "about")));
     const button = name => page.getByRole("button", { name, exact: true });
-    // An independent SW check before the click can repurpose Check as Cancel.
-    // Publish B for the update requested by the real click, keeping A until then.
-    await page.exposeFunction("publishConfirmedBuild", () => { activeBuild = builds.second; });
-    const check = button("检查更新");
-    await check.evaluate(async element => {
-      const registration = await navigator.serviceWorker.ready;
-      element.addEventListener("click", () => {
-        const update = registration.update.bind(registration);
-        registration.update = async () => {
-          delete registration.update;
-          await window.publishConfirmedBuild();
-          return update();
-        };
-      }, { capture: true, once: true });
-    });
-    await check.click();
+    await publishOnCheck(page, button("检查更新"));
     const apply = button("重新加载并更新");
     const dialog = page.getByRole("dialog", { name: "立即更新合谱？" });
     await apply.waitFor({ timeout: 45000 });
