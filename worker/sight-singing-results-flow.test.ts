@@ -461,7 +461,7 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   expect(await (await read(listing())).json()).toMatchObject({ results: [] });
 });
 
-it('organizes an existing edition without losing receipts or reopening removed voices', async () => {
+it('organizes an existing edition without losing receipts or reopening removed voices', async ({ onTestFinished }) => {
   const owner = await account('出题人', '192.0.2.87');
   const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '管理员', inviteSecret: env.INVITE_SECRET });
   const path = `/api/choirs/${choirId}/sight-singing/questions/${crypto.randomUUID()}`;
@@ -492,7 +492,15 @@ it('organizes an existing edition without losing receipts or reopening removed v
   expect((await send(result)).status).toBe(200);
   expect((await send({ ...result, id: crypto.randomUUID() })).status).toBe(409);
   expect((await send({ ...result, id: crypto.randomUUID(), voiceId: '1:0:0', voiceName: 'Bass' })).status).toBe(200);
-  const rename = await json({ ...edit, expectedEditToken: question.snapshot.editToken });
+  // A title edit must leave the edition untouched, even when the client resends the same parts.
+  await env.DB.prepare(`CREATE TRIGGER reject_redundant_parts BEFORE UPDATE OF singing_parts ON sight_singing_question_versions
+    WHEN NEW.singing_parts IS OLD.singing_parts BEGIN SELECT RAISE(ABORT, 'redundant parts update'); END`).run();
+  onTestFinished(async () => { await env.DB.exec('DROP TRIGGER reject_redundant_parts'); });
+  const retitle = await json({ ...edit, title: '序曲', expectedEditToken: question.snapshot.editToken, tracks: [1], tags: { 1: '低声部' } });
+  expect(retitle.status).toBe(200);
+  const updated = await retitle.json<typeof legacy>();
+  expect(updated.question).toMatchObject({ title: '序曲', version: 1 });
+  const rename = await json({ ...edit, expectedEditToken: updated.question.snapshot.editToken });
   const renamed = await rename.json<typeof legacy>();
   expect(renamed).toMatchObject({ question: { version: 1, piece: { name: '春日' }, singing: { restricted: true, parts: [{ tag: '低声部' }] } } });
   const reset = await json({ ...edit, expectedEditToken: renamed.question.snapshot.editToken, tracks: [1], tags: {} });

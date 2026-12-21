@@ -336,19 +336,23 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
     manifestJson = null;
   }
   if (unchanged && current) {
-    if (current.title === title && current.pieceJson === pieceJson && current.manifestJson === manifestJson) {
+    const partsChanged = current.manifestJson !== manifestJson;
+    if (!partsChanged && current.title === title && current.pieceJson === pieceJson) {
       return context.json({ question: serialize(current, actor) });
     }
     const token = crypto.randomUUID();
-    const [result] = await db.batch<QuestionRow>([
+    const updates = [
       db.prepare(`UPDATE sight_singing_questions SET title = ?, piece = ?, write_id = ?
         WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${permission} RETURNING ${columns}`)
         .bind(title, pieceJson, token, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
-      db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = ?
+    ];
+    if (partsChanged) {
+      updates.push(db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = ?
         WHERE choir_id = ? AND question_id = ? AND version = ? AND EXISTS
         (SELECT 1 FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?)`)
-        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, token),
-    ]);
+        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, token));
+    }
+    const [result] = await db.batch<QuestionRow>(updates);
     const renamed = result.results[0];
     return renamed ? context.json({ question: serialize({ ...current, ...renamed, manifestJson }, actor) }) : conflict();
   }
