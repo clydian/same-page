@@ -24,13 +24,13 @@ for (const [index, environment] of ['SAME_PAGE_LEGACY_A', 'SAME_PAGE_LEGACY_B'].
   const label = ['legacy-A', 'legacy-B'][index];
   await writeFile(path.join(roots[index], 'index.html'), `<!doctype html><meta name="same-page-build-id" content="${label}"><h1>${label}</h1><script src="/assets/${label}.js"></script>`);
   await writeFile(path.join(roots[index], 'assets', label + '.js'), `document.documentElement.dataset.buildId=${JSON.stringify(label)};
-    navigator.serviceWorker.register('/sw.js');
+    navigator.serviceWorker.register('/app/sw.js');
     navigator.serviceWorker.addEventListener('message',event=>{if(event.data?.type==='SAME_PAGE_UPDATE_PROBE')event.ports[0]?.postMessage(true)});
     window.addEventListener('same-page-apply-update',async()=>{window.requested=true;const reg=await navigator.serviceWorker.getRegistration();const c=new MessageChannel();reg.waiting.postMessage({type:'SAME_PAGE_SAFE_UPDATE',requested:true},[c.port2]);});
     `);
   await cp('public/update-coordination.js', path.join(roots[index], 'update-coordination.js'));
   await generateSW({ globDirectory: roots[index], swDest: path.join(roots[index], 'sw.js'), globPatterns: ['**/*.{js,html}'], cleanupOutdatedCaches: true,
-    importScripts: ['/update-coordination.js'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api(?:\/|$)/] });
+    modifyURLPrefix: { '': '/' }, importScripts: ['/update-coordination.js'], navigateFallback: '/index.html', navigateFallbackDenylist: [/^\/api(?:\/|$)/] });
 }
 const expected = await Promise.all(roots.map(async root => (await readFile(path.join(root, 'index.html'), 'utf8')).match(/name="same-page-build-id" content="([^"]+)"/)[1]));
 let active = 0, gate, release, blocked = false, offline = false;
@@ -41,7 +41,7 @@ let auditPhase = 'setup';
 const observe = entry => { if (lifecycleObservations.length < 500) lifecycleObservations.push({ time: Date.now(), phase: auditPhase, ...entry }); };
 const server = createServer(async (request, response) => {
   try {
-    if (request.url === '/sw.js') {
+    if (request.url === '/app/sw.js') {
       const requestOffline = offline, releaseIndex = active;
       observe({ type: 'worker-script-request', offline: requestOffline, release: releaseIndex });
       response.once('finish', () => observe({ type: 'worker-script-response', offline: requestOffline, release: releaseIndex, status: response.statusCode }));
@@ -61,7 +61,7 @@ const server = createServer(async (request, response) => {
       else { response.statusCode = 404; response.end('{"error":"not_found"}'); }
       return;
     }
-    let file = path.resolve(roots[active], '.' + url.pathname);
+    let file = path.resolve(roots[active], '.' + url.pathname.replace(/^\/app\//, '/'));
     if (!file.startsWith(roots[active] + path.sep)) file = path.join(roots[active], 'index.html');
     try { if (!(await stat(file)).isFile()) throw new Error('not_file'); }
     catch {
@@ -101,7 +101,7 @@ async function audit(page, role = 'active') {
     const cache = await caches.open(identity.cacheName);
     const failures = [];
     for (const entry of manifest) {
-      const response = await cache.match(new URL(entry.url, location.origin + '/').href);
+      const response = await cache.match(new URL(entry.url, location.origin + '/app/').href);
       if (!response) { failures.push({ url: entry.url, reason: 'missing' }); continue; }
       const hash = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()))));
       if (entry.integrity !== 'sha256-' + hash) failures.push({ url: entry.url, reason: 'integrity' });
@@ -129,7 +129,7 @@ try {
         context.on('serviceworker', worker => { workers.push(worker); void worker.evaluate(() => { self.__shellTestActivated = false; self.addEventListener('activate', () => { self.__shellTestActivated = true; }); }).catch(() => {}); });
         const page = await context.newPage();
         try {
-          await page.goto(origin + '/about'); await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); await page.reload();
+          await page.goto(origin + '/app/about'); await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); await page.reload();
           await poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), 'legacy controller');
           active = 1; await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
           await poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting)), 'B waiting');
@@ -149,7 +149,7 @@ try {
           // Legacy namespace cleanup and same-cache revision pruning have both run.
           const during = await (c ?? page).evaluate(async () => {
             const result = [];
-            for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) result.push({ name, root: Boolean(await (await caches.open(name)).match(location.origin + '/')) });
+            for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) result.push({ name, root: Boolean(await (await caches.open(name)).match(location.origin + '/app/')) });
             return result;
           });
           assert.ok(during.length && during.every(record => record.root), 'legacy activation must retain installing C root');
@@ -170,7 +170,7 @@ try {
             await page.close();
           }
           if (c) await poll(() => c.evaluate(() => self.__shellTestActivated && self.registration.active?.state === 'activated').catch(() => false), 'C activated');
-          const current = await context.newPage(); await current.goto(origin + '/about');
+          const current = await context.newPage(); await current.goto(origin + '/app/about');
           await poll(() => current.evaluate(build => document.documentElement.dataset.buildId === build, currentBuild), 'C displayed');
           auditPhase = 'initial-current-audit';
           const complete = await audit(current);
@@ -178,10 +178,10 @@ try {
           // an unfinished native startup check. Observe its original promise
           // before leaving each online document, as the handover fixture does.
           await waitForInitialUpdateCheck(current, 'initial current shell');
-          await current.goto(origin + '/index.html?canonical=1');
-          assert.equal(new URL(current.url()).pathname, '/'); assert.equal(new URL(current.url()).search, '?canonical=1');
+          await current.goto(origin + '/app/index.html?canonical=1');
+          assert.equal(new URL(current.url()).pathname, '/app/'); assert.equal(new URL(current.url()).search, '?canonical=1');
           await waitForInitialUpdateCheck(current, 'canonical shell');
-          await current.goto(origin + '/about');
+          await current.goto(origin + '/app/about');
           await waitForInitialUpdateCheck(current, 'about shell');
           // Chromium can replace an empty 404 document with its own error page;
           // this explicit missing static URL must never resolve to the SPA shell.
@@ -199,7 +199,7 @@ try {
           await current.goBack(); await current.getByRole('heading', { name: '应用版本', exact: true }).waitFor();
           await waitForInitialUpdateCheck(current, 'restored about shell');
           // Fault injection is recovery coverage, separate from the overlap above.
-          await current.evaluate(async () => { for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) await (await caches.open(name)).delete(location.origin + '/'); });
+          await current.evaluate(async () => { for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) await (await caches.open(name)).delete(location.origin + '/app/'); });
           auditPhase = 'root-repair-reload';
           await current.reload(); await audit(current);
           await waitForInitialUpdateCheck(current, 'repaired current shell');
@@ -207,7 +207,7 @@ try {
           auditPhase = 'first-offline-reload';
           offline = true; if (engine === chromium) await context.setOffline(true);
           await current.reload(); await current.getByRole('heading', { name: '应用版本', exact: true }).waitFor(); await audit(current);
-          await current.evaluate(async () => { for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) await (await caches.open(name)).delete(location.origin + '/'); });
+          await current.evaluate(async () => { for (const name of await caches.keys()) if (/^same-page-shell-v[12]:/.test(name)) await (await caches.open(name)).delete(location.origin + '/app/'); });
           const retry = await current.reload(); assert.equal(retry.status(), 503);
           await current.getByRole('heading', { name: '暂时无法打开合谱', exact: true }).waitFor();
           await current.screenshot({ path: `${output}/${engine.name()}-${explicit ? 'explicit' : 'automatic'}-offline-retry.png` });
@@ -238,7 +238,7 @@ try {
         active = 0;
         const context = await browser.newContext({ locale: "zh-CN", serviceWorkers: 'allow' });
         try {
-          const page = await context.newPage(); await page.goto(origin + '/about');
+          const page = await context.newPage(); await page.goto(origin + '/app/about');
           await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); await page.reload();
           active = 1; await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
           await poll(() => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration()).waiting)), 'quota fixture B ready');

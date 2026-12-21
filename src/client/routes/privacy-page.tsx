@@ -1,5 +1,5 @@
 import { useMessages } from "../../i18n";
-import { Link } from "react-router-dom";
+
 
 
 const CONTACT_EMAIL = "admin@clyapps.com";
@@ -88,7 +88,7 @@ export default function PrivacyPage() {
 
         <section aria-labelledby="privacy-diagnostics">
           <h2 id="privacy-diagnostics">{t("privacy.diagnostics.title")}</h2>
-          <p>{t.rich("privacy.diagnostics.local", { feedback: children => <Link to="/diagnostics">{children}</Link> })}</p>
+          <p>{t.rich("privacy.diagnostics.local", { feedback: children => <a href="/app/diagnostics">{children}</a> })}</p>
           <p>{t("privacy.diagnostics.report")}</p>
           <p>{t("privacy.diagnostics.retention")}</p>
           <p>{t("privacy.diagnostics.logs")}</p>

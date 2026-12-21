@@ -22,7 +22,7 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   let manifest;
   try { manifest = JSON.parse(await readFile(path.join(root, "shell-manifest.json"), "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
-  const localFile = url => url === "/" ? "index.html" : url.replace(/^\/_releases\/[a-f0-9]{7,40}\//, "").replace(/^\//, "");
+  const localFile = url => url === "/app/" || url === "/" ? "index.html" : url.replace(/^\/_releases\/[a-f0-9]{7,40}\//, "").replace(/^\//, "");
   if (manifest) for (const entry of manifest) {
     const bytes = await readFile(path.join(root, localFile(entry.url)));
     assert.equal(entry.integrity, `sha256-${createHash("sha256").update(bytes).digest("base64")}`, `Shell integrity mismatch: ${entry.url}`);

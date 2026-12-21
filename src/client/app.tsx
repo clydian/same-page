@@ -11,10 +11,9 @@ import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
 import { OrdinaryPage } from "./components/ordinary-page";
 import { PreloadedRoute, RouteContent } from "./components/route-content";
-import { TaskHeader } from "./components/task-header";
 import { lazy, useLayoutEffect, useState } from "react";
 import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useParams } from "react-router-dom";
-import { useMessages } from "../i18n";
+
 import { appLaunchPath } from "./pwa-navigation";
 import { isPublicJoinPage } from "../shared/app-shell-permissions";
 
@@ -34,7 +33,6 @@ import { libraryRoute } from "./score-library/library-route";
 
 const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
-const HelpPage = lazy(() => import("./routes/help-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
@@ -54,9 +52,6 @@ const SharedLayerDetailsPage = lazy(
   () => import("./routes/shared-layer-details-page"),
 );
 const LocalStoragePage = lazy(() => import("./routes/local-storage-page"));
-const PolicyPage = lazy(() => import("./routes/policy-pages"));
-const MicrophoneGuide = lazy(() => import("./routes/microphone-guide"));
-const PrivacyPage = lazy(() => import("./routes/privacy-page"));
 const DiagnosticsPage = lazy(() => import("./diagnostics/diagnostics-page"));
 
 // Keep the scoped preview alive between the settings list and its default detail.
@@ -71,13 +66,7 @@ export function AppRoutes() {
     if (choirId) return () => cancelScoreOpenings(choirId);
   }, [choirId]);
   const pianoLink = usePianoDisplay();
-  const t = useMessages("language");
   const location = useLocation();
-  // Existing home-screen icons can still open /. Only a fresh installed launch runs startup there.
-  const [rootEntryKey, setRootEntryKey] = useState<string | null>(() => location.pathname === "/" ? location.key : null);
-  if (rootEntryKey !== null && location.pathname !== "/") setRootEntryKey(null);
-  const publicFaq = location.pathname === "/" && !location.search && location.hash === "#faq";
-  const legacyLaunch = rootEntryKey === location.key && location.state?.home !== true && !publicFaq;
   return (
     <>
       <FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider><AppearanceProvider>
@@ -91,8 +80,7 @@ export function AppRoutes() {
             <Route path="/admin/reports" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/reports/:reportId" element={<RouteContent><AdminPage /></RouteContent>} />
             <Route path="/admin/scores/:scoreId" element={<RouteContent><AdminPage /></RouteContent>} />
-            <Route path="/" element={<RouteContent><HomePage legacyLaunch={legacyLaunch} /></RouteContent>} />
-            <Route path={appLaunchPath} element={<RouteContent><HomePage startup /></RouteContent>} />
+            <Route path="/" element={<RouteContent><HomePage /></RouteContent>} />
             <Route element={<WorkspaceConnectionLayout />}>
               <Route path="/user" element={<RouteContent><PersonalSettingsPage /></RouteContent>} />
               <Route path="/about" element={<RouteContent><AboutPage /></RouteContent>} />
@@ -119,8 +107,6 @@ export function AppRoutes() {
               element={<RouteContent showHeader={false}><TranscriptionPage /></RouteContent>} />
             <Route path="/choirs/:choirId/me" element={<RouteContent><LeaveDrivePage /></RouteContent>} />
             <Route path="/install" element={<RouteContent><InstallPage /></RouteContent>} />
-            <Route path="/help/mic" element={<RouteContent showHeader={false}><MicrophoneGuide /></RouteContent>} />
-            <Route path="/help" element={<RouteContent><HelpPage /></RouteContent>} />
             <Route path="/choirs/:choirId/settings" element={<DriveInfoRoute index />} />
             <Route path="/choirs/:choirId/settings/info" element={<DriveInfoRoute />} />
             {(["admission", "trash", "subscription"] as const).map(section => <Route key={section} path={`/choirs/:choirId/settings/${section}`} element={<RouteContent><DriveManagementPage section={section} /></RouteContent>} />)}
@@ -128,12 +114,6 @@ export function AppRoutes() {
             <Route path="/user/lifecycle" element={<RouteContent><UserLifecyclePage /></RouteContent>} />
             <Route path="/choirs/:choirId/memberships" element={<RouteContent><MembershipManagementPage /></RouteContent>} />
             <Route path="/login" element={<RouteContent><AuthPage /></RouteContent>} />
-            {(["pricing", "terms", "refunds"] as const).map(kind => <Route key={kind} path={`/${kind}`} element={<RouteContent showHeader={false}><PolicyPage kind={kind} /></RouteContent>} />)}
-            <Route path="/privacy" element={<div className="privacy-page">
-              {/* Keep the return control mounted while the policy body suspends. */}
-              <TaskHeader title={t("privacy")} backTo="/drives" />
-              <RouteContent showHeader={false}><PrivacyPage /></RouteContent>
-            </div>} />
             <Route path="/diagnostics" element={<RouteContent><DiagnosticsPage /></RouteContent>} />
             <Route
               path="/choirs/:choirId/preferences"
@@ -188,7 +168,7 @@ function RouteScrollReset() {
 }
 
 export function App() {
-  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <AppContent /> }]));
+  const [router] = useState(() => createBrowserRouter([{ path: "*", element: <AppContent /> }], { basename: appLaunchPath }));
   return <RouterProvider router={router} />;
 }
 

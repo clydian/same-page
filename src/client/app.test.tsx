@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider, Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MarketingHome } from "./routes/marketing-home";
 import { AppRoutes } from "./app";
 import { authClient } from "./auth/auth-client";
 import { localDatabase } from "./platform/local-database";
@@ -120,7 +121,7 @@ describe("AppRoutes", () => {
   it("introduces the three public features with login and drive creation as the public entry actions", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
-        <AppRoutes />
+        <MarketingHome />
       </MemoryRouter>,
     );
 
@@ -134,9 +135,9 @@ describe("AppRoutes", () => {
     expect(header.getByRole("link", { name: "价格与方案" })).toHaveAttribute("href", "/pricing");
     const notes = within(screen.getByRole("group", { name: "一起记谱" }));
     expect(notes.getByRole("button", { name: "分层共享" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("link", { name: "创建云盘" })).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
-    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/login");
-    expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/about");
+    expect(screen.getByRole("link", { name: "创建云盘" })).toHaveAttribute("href", "/app/login?returnTo=%2Fdrives%3Fcreate%3D1");
+    expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/app/login");
+    expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/app/about");
     expect(screen.queryByRole("link", { name: "打开示例乐谱" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "打开示例乐谱" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "输入邀请码" })).not.toBeInTheDocument();
@@ -148,7 +149,7 @@ describe("AppRoutes", () => {
     vi.stubGlobal("matchMedia", (query: string) => Object.assign(new EventTarget(), {
       matches: query === "(display-mode: browser)",
     }));
-    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/"]}><MarketingHome /></MemoryRouter>);
     await screen.findByRole("heading", { name: "一份谱，一起练" });
     const prompt = vi.fn();
     const event = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
@@ -158,11 +159,11 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("complementary", { name: "安装建议" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("link", { name: "FAQ" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/install");
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/app/install");
   });
 
   it("opens the public installation FAQ in place and moves focus to the answer", async () => {
-    render(<MemoryRouter initialEntries={["/"]}><AppRoutes /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/"]}><MarketingHome /></MemoryRouter>);
     const link = await screen.findByRole("link", { name: "FAQ" });
     const faq = screen.getByRole("region", { name: "怎么安装合谱？" });
     expect(link).toHaveAttribute("href", "/#faq");
@@ -514,7 +515,7 @@ describe("AppRoutes", () => {
     const original = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation((input, init) => input === "/api/guest/session" && !init?.method
       ? new Promise<Response>(resolve => { finish = resolve; }) : original(input, init));
-    render(<MemoryRouter initialEntries={["/app"]}><Link to="/?join=1">打开邀请入口</Link><AppRoutes /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/"]}><Link to="/?join=1">打开邀请入口</Link><AppRoutes /></MemoryRouter>);
     await waitFor(() => expect(finish).toBeDefined());
     fireEvent.click(screen.getByRole("link", { name: "打开邀请入口" }));
     const input = await screen.findByLabelText("邀请码");

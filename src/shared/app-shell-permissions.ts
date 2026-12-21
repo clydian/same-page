@@ -1,5 +1,5 @@
 export function isPublicJoinPage({ pathname, search }: Pick<URL, "pathname" | "search">) {
-  if (pathname !== "/") return false;
+  if (pathname !== "/" && pathname !== "/app/") return false;
   const join = new URLSearchParams(search).getAll("join");
   return join.length === 1 && join[0] === "1";
 }

@@ -37,7 +37,7 @@ export async function shellManifest(entries: Array<{ url: string; revision?: str
   entries = [...new Map(entries.map(entry => [entry.url, entry])).values()];
   const manifest = await Promise.all(entries.map(async entry => {
     const bytes = await readFile(path.join(root, entry.url));
-    return { ...entry, url: entry.url === 'index.html' ? '/' : assetBase + entry.url.replace(/^\//, ''),
+    return { ...entry, url: entry.url === 'index.html' ? '/app/' : assetBase + entry.url.replace(/^\//, ''),
       ...(entry.url === 'index.html' && assetBase !== '/' ? { networkUrl: assetBase + 'index.html' } : {}), revision: entry.revision ?? null,
       integrity: integrity(bytes), bytes: bytes.byteLength, size: bytes.byteLength };
   }));

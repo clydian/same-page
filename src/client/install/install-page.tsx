@@ -28,8 +28,9 @@ export default function InstallPage() {
   const external = guide.endsWith("external");
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("handoff"));
   const [driveId] = useState(() => new URLSearchParams(location.search).get("drive"));
-  const [link, setLink] = useState(token ? window.location.href : "");
-  const [destination, setDestination] = useState<string | null>(null);
+  const direct = !token && !driveId;
+  const [link, setLink] = useState(token || direct ? window.location.href : "");
+  const [destination, setDestination] = useState<string | null>(direct ? "/" : null);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -43,7 +44,7 @@ export default function InstallPage() {
   }, [external, driveId], false);
 
   useEffect(() => {
-    if (checking) return;
+    if (direct || checking) return;
     let active = true;
     const controller = new AbortController();
     async function prepare() {
@@ -55,12 +56,12 @@ export default function InstallPage() {
           if (!active) return;
           if (!prepared) {
             setNeedsLogin(true);
-            setLink(new URL(`/install?drive=${encodeURIComponent(driveId)}`, window.location.origin).href);
+            setLink(new URL(`/app/install?drive=${encodeURIComponent(driveId)}`, window.location.origin).href);
             return;
           }
           const url = new URL(prepared);
           // WeChat's menu must carry the bridge too, not just Copy.
-          await navigate(url.pathname + url.search + url.hash, { replace: true });
+          await navigate("/install" + url.search + url.hash, { replace: true });
           if (active) setLink(prepared);
           return;
         }
@@ -86,7 +87,7 @@ export default function InstallPage() {
     }
     void prepare();
     return () => { active = false; controller.abort(); };
-  }, [checking, external, token, driveId, localUserId, attempt, navigate]);
+  }, [direct, checking, external, token, driveId, localUserId, attempt, navigate]);
 
   const ready = external ? Boolean(link) : Boolean(destination);
   return <main className="install-page page-shell">
@@ -98,7 +99,7 @@ export default function InstallPage() {
       {!ready && !error && <p role="status">{t("installPage.preparing")}</p>}
       {error && <div role="alert"><p>{t(error)}</p><Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button></div>}
       {ready && !install?.hidden && !install?.requested && <>
-        {guide === "android" ? <><InstallButton className="primary-button install-native" />{!install?.nativeAvailable && <InstallSteps guide={guide} />}</> : external || !install?.nativeAvailable ? <InstallSteps guide={guide} /> : <InstallButton className="primary-button install-native" />}
+        {guide === "android" ? <><InstallButton native className="primary-button install-native" />{!install?.nativeAvailable && <InstallSteps guide={guide} />}</> : external || !install?.nativeAvailable ? <InstallSteps guide={guide} /> : <InstallButton native className="primary-button install-native" />}
         {external ? <><p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p><details className="install-fallback"><summary>{t("installPage.missingBrowser")}</summary><p>{t("install.copyInto", { browser: guide === "ios-external" ? " Safari " : t("install.systemBrowser") })}</p><CopyInstallLink url={link} /></details>{hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}</> : <><p className="install-note">{t("installPage.openApp")}</p><details className="install-fallback"><summary>{t("installPage.trouble")}</summary><p>{t("installPage.optionMissing")}</p><p>{t("installPage.iconMissing")}</p></details></>}
       </>}
       {install?.runningInApp ? <p>{t("installPage.launched")}</p> : (install?.requested || install?.hidden) && <InstallCompletion guide={guide} />}

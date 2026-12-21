@@ -18,7 +18,7 @@ const supportHtml = renderUpdateDiagnostics(
   applicationShellReleaseLimitBytes,
 );
 const supportScript = renderUpdateDiagnosticsScript(await readFile('worker/support/update-diagnostics-browser.js', 'utf8'), sourceMessages);
-const oldHtml = '<!doctype html><h1>旧应用</h1><script>navigator.serviceWorker.register("/sw.js")</script>';
+const oldHtml = '<!doctype html><h1>旧应用</h1><script>navigator.serviceWorker.register("/app/sw.js")</script>';
 const oldWorker = `self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(u.pathname.startsWith('/api/'))return;if(e.request.mode==='navigate')e.respondWith(Promise.resolve(new Response(${JSON.stringify(oldHtml)},{headers:{'Content-Type':'text/html'}})));});
@@ -38,11 +38,11 @@ const server = createServer(async (request, response) => {
       if (loseReceipt) { loseReceipt = false; response.statusCode = 503; response.end(); return; }
       response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ id: report.id })); return;
     }
-    if (pathname === '/sw.js') { response.setHeader('Content-Type', 'text/javascript'); response.end(candidate ? await readFile(path.join(clientRoot, 'sw.js')) : oldWorker); return; }
+    if (pathname === '/app/sw.js') { response.setHeader('Content-Type', 'text/javascript'); response.end(candidate ? await readFile(path.join(clientRoot, 'sw.js')) : oldWorker); return; }
     // The IndexedDB blocker needs a real same-origin document. An empty 404
     // can become the browser's own error page instead of this fixture origin.
     if (pathname === '/api/empty') { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><title>Diagnostic storage fixture</title>'); return; }
-    if (pathname === '/') { response.setHeader('Content-Type', 'text/html'); response.end(candidate ? await readFile(path.join(clientRoot, 'index.html')) : oldHtml); return; }
+    if (pathname === '/app/') { response.setHeader('Content-Type', 'text/html'); response.end(candidate ? await readFile(path.join(clientRoot, 'index.html')) : oldHtml); return; }
     const file = path.resolve(clientRoot, '.' + pathname);
     if (!file.startsWith(clientRoot + path.sep) || !(await stat(file)).isFile()) throw new Error('missing');
     response.setHeader('Content-Type', /\.m?js$/.test(pathname) ? 'text/javascript' : pathname.endsWith('.css') ? 'text/css' : 'application/octet-stream');
@@ -68,11 +68,11 @@ try {
     try {
       const context = await browser.newContext({ locale: "zh-CN", serviceWorkers: 'allow', viewport: { width: 369, height: 762 } });
       const page = await context.newPage();
-      await page.goto(origin);
+      await page.goto(origin + '/app/');
       await page.evaluate(async () => { await navigator.serviceWorker.ready; });
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
       await page.evaluate(async oldBuild => {
-        const scope = location.origin + '/';
+        const scope = location.origin + '/app/';
         const prefix = 'same-page-shell-v1:' + encodeURIComponent(scope) + ':';
         const records = [];
         const digest = async text => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))));
@@ -96,7 +96,7 @@ try {
       }, oldBuild);
       const seededRegistry = await page.evaluate(async () => {
         const names = await caches.keys();
-        const name = 'same-page-shell-registry-v1:' + encodeURIComponent(location.origin + '/');
+        const name = 'same-page-shell-registry-v1:' + encodeURIComponent(location.origin + '/app/');
         return { names, count: (await (await caches.open(name)).keys()).length };
       });
       assert.equal(seededRegistry.count, 4, JSON.stringify(seededRegistry));
@@ -111,7 +111,7 @@ try {
       assert.equal(reports.length, reportCount, 'opening diagnostics uploaded automatically');
       candidate = true;
       await page.getByRole('button', { name: '重试更新并记录原因' }).click();
-      await pollPage(page, async () => !!(await navigator.serviceWorker.getRegistration())?.waiting);
+      await pollPage(page, async () => !!(await navigator.serviceWorker.getRegistration('/app/'))?.waiting);
       await page.waitForFunction(() => !document.getElementById('send').disabled);
       await page.getByRole('button', { name: '重新检查', exact: true }).click();
       await page.waitForFunction(build => {
@@ -169,7 +169,7 @@ try {
       assert.equal(await empty.evaluate(async () => (await indexedDB.databases()).some(db => db.name === 'same-page')), false, 'read-only probe created an absent database');
       await fresh.close();
       await page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.getRegistration();
+        const registration = await navigator.serviceWorker.getRegistration('/app/');
         await new Promise((resolve, reject) => {
           const channel = new MessageChannel(); const timer = setTimeout(() => reject(new Error('handover timeout')), 10000);
           channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); event.data?.safe ? resolve() : reject(new Error('handover veto')); };
@@ -177,7 +177,7 @@ try {
         });
       });
       await pollPage(page, async build => {
-        const active = (await navigator.serviceWorker.getRegistration())?.active;
+        const active = (await navigator.serviceWorker.getRegistration('/app/'))?.active;
         if (!active || active.state !== 'activated') return false;
         return new Promise(resolve => { const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 1000); channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data?.buildId === build); }; active.postMessage({ type: 'SAME_PAGE_SHELL_IDENTITY' }, [channel.port2]); });
       }, candidateBuild);

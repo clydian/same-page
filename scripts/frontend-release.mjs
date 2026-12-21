@@ -19,7 +19,7 @@ export async function frontendManifest(cwd, sha) {
   const files = {};
   for (const [name,sha256] of Object.entries(sealed.files)) if(name.startsWith('dist/client/')) {
     const file = name.slice(12);
-    if(file === '_headers' || file.endsWith('.map')) continue;
+    if(file.startsWith('site/') || file === '_headers' || file.endsWith('.map')) continue;
     assert.match(file, /^(?!.*(?:^|\/)\.\.?\/)[a-zA-Z0-9_./@-]+$/);
     files[file] = {sha256, bytes:(await readFile(path.join(cwd,name))).length, contentType:contentType(file)};
   }

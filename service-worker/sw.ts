@@ -5,7 +5,7 @@ import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackCachePrefix } from '../src/shared/playback-assets';
 import { isPublicIntroMedia, publicIntroMedia } from "./public-intro-media";
 import { isApiPath } from '../src/client/pwa-navigation';
-import { ShellRuntime, type ManifestEntry } from './shell-runtime';
+import { appWindows, ShellRuntime, type ManifestEntry } from './shell-runtime';
 import { updateFailureReason } from '../src/shared/update-diagnostics';
 declare const __SAME_PAGE_BUILD_ID__: string;
 const scope = self as unknown as ServiceWorkerGlobalScope;
@@ -15,7 +15,7 @@ const assets = new Map(entries.filter(entry => entry.integrity && entry.url.star
   .map(entry => [entry.url, entry]));
 const readRelease = releaseAssets(scope);
 const bootstrap = new URLSearchParams(scope.location.search).get('assets');
-const bootstrapUrl = scope.location.origin + '/sw.js?assets=' + __SAME_PAGE_BUILD_ID__;
+const bootstrapUrl = scope.location.origin + '/app/sw.js?assets=' + __SAME_PAGE_BUILD_ID__;
 const firstInstall = () => scope.registration.active?.scriptURL === bootstrapUrl;
 declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 const permission = new ReleasePermission(scope.location.origin, __SAME_PAGE_BUILD_ID__, typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__);
@@ -27,7 +27,7 @@ function installationProgress(progress: ShellRuntime['installProgress']) {
 let progressNotifications = Promise.resolve();
 const runtime = new ShellRuntime(scope, manifest, __SAME_PAGE_BUILD_ID__, permission, undefined, progress => {
   progressNotifications = progressNotifications.then(async () => {
-    const clients = await scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const clients = await appWindows(scope);
     for (const client of clients) try { client.postMessage({ type: 'SAME_PAGE_INSTALL_PROGRESS', progress: installationProgress(progress) }); } catch { /* Closing window. */ }
   }).catch(() => undefined);
 });
@@ -109,7 +109,7 @@ scope.addEventListener('message', event => {
       const signal = AbortSignal.timeout(8_000);
       await permission.confirm();
       await runtime.ready(signal);
-      const clients = await scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const clients = await appWindows(scope);
       const confirm = async () => {
         const approvals = await Promise.all(clients.map(client => new Promise(resolve => {
           const channel = new MessageChannel();
@@ -117,7 +117,7 @@ scope.addEventListener('message', event => {
           channel.port1.onmessage = reply => { clearTimeout(timer); channel.port1.close(); resolve(reply.data === true); };
           client.postMessage({ type: 'SAME_PAGE_UPDATE_PROBE', requested: true, automatic: event.data.automatic === true }, [channel.port2]);
         })));
-        const current = await scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const current = await appWindows(scope);
         return !signal.aborted && approvals.every(Boolean) && current.every(client => clients.some(previous => previous.id === client.id));
       };
       // Reconfirm after every window answered: editing or a new window may have

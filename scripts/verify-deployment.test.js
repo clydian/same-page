@@ -9,11 +9,11 @@ function deployment({ worker = "new-sha", build = "new-sha", shell = "new-sha", 
     const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
     if (pathname === "/api/health") return json({ status: "ok", service: "same-page", runtime: "cloudflare-worker", buildId: worker });
     if (pathname === "/build.json") return json({ buildId: build });
-    if (pathname === "/") return new Response(`<title>合谱 · Same Page</title><meta name="same-page-build-id" content="${shell}"><script src="/assets/app.js"></script>${preload ? '<link rel="modulepreload" href="/assets/shared.js">' : ""}`, { headers: { "content-type": "text/html", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
+    if (pathname === "/app/" || pathname === "/") return new Response(`<title>合谱 · Same Page</title><meta name="same-page-build-id" content="${shell}"><script src="/assets/app.js"></script>${preload ? '<link rel="modulepreload" href="/assets/shared.js">' : ""}`, { headers: { "content-type": "text/html", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
     if (pathname === "/assets/app.js") return new Response(preload ? "entry without build identity" : script, { headers: { "cache-control": "public,max-age=31536000,immutable" } });
     if (pathname === "/assets/shared.js") return new Response(script, { headers: { "cache-control": "public,max-age=31536000,immutable" } });
     if (pathname === "/manifest.webmanifest") return Response.json({ name: "合谱 · Same Page", short_name: "合谱", display: "standalone" }, { headers: { "cache-control": "no-cache" } });
-    if (pathname === "/sw.js") return new Response("/* service worker */".repeat(10), { headers: { "content-type": "text/javascript", "cache-control": "no-cache" } });
+    if (pathname === "/app/sw.js" || pathname === "/sw.js") return new Response("/* service worker */".repeat(10), { headers: { "content-type": "text/javascript", "cache-control": "no-cache" } });
     if (pathname === "/api/auth/social-providers") return json({ providers: [] });
     if (pathname === "/api/choirs") return json({ error: "unauthorized" }, 401);
     throw new Error(`unexpected request ${pathname}`);

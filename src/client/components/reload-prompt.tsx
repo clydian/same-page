@@ -54,8 +54,8 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let disposed = false;
-    navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
-      .then(value => { if (!disposed) onRegisteredSW("/sw.js", value); })
+    navigator.serviceWorker.register("/app/sw.js", { scope: "/app/", updateViaCache: "none" })
+      .then(value => { if (!disposed) onRegisteredSW("/app/sw.js", value); })
       .catch(() => { if (!disposed) setRegistrationError(true); });
     return () => { disposed = true; };
   }, [onRegisteredSW]);

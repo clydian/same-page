@@ -40,15 +40,10 @@ const connections = { enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", 
   ...(backup2Origin ? { backup2: backup2Origin } : {}),
 } };
 
-export default defineConfig(({ isPreview, command }) => {
-  const assetBase = command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
-  return ({
-  base: assetBase,
-  ...(testState && isPreview ? { root: testState } : {}),
-  ...(testState ? { cacheDir: `${testState}/vite-cache`, envDir: testState } : {}),
-  server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
-  preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
-  define: {
+export default defineConfig(({ isPreview, command, mode }) => {
+  const assetBase = mode !== "website" && command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
+  const site = mode === "website";
+  const define = {
     __SAME_PAGE_BUILD_ID__: JSON.stringify(buildId),
     __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
@@ -57,7 +52,23 @@ export default defineConfig(({ isPreview, command }) => {
     __SAME_PAGE_BUILD_RUN_ID__: JSON.stringify(buildRunId),
     __SAME_PAGE_BUILD_PUBLISHED_DATE__: JSON.stringify(buildPublishedDate),
     __SAME_PAGE_BUILD_VERSION__: JSON.stringify(buildVersion),
-  },
+  };
+  if (site) return {
+    base: "/site/", publicDir: false, define,
+    build: { outDir: "dist/client/site", emptyOutDir: true },
+    plugins: [react(), {
+      name: "website-entry",
+      transformIndexHtml: { order: "pre" as const, handler: (html: string) =>
+        html.replace("/src/client/main.tsx", "/src/client/website.tsx") },
+    }],
+  };
+  return ({
+  base: assetBase,
+  ...(testState && isPreview ? { root: testState } : {}),
+  ...(testState ? { cacheDir: `${testState}/vite-cache`, envDir: testState } : {}),
+  server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
+  preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
+  define,
   build: {
     modulePreload: {
       // WebKit can retain a failed modulepreload even across page reloads.
@@ -124,7 +135,7 @@ export default defineConfig(({ isPreview, command }) => {
     } : {}),
     VitePWA({
       base: "/",
-      scope: "/",
+      scope: appLaunchPath,
       manifestFilename: "manifest.webmanifest",
       registerType: "prompt",
       injectRegister: false,
@@ -140,9 +151,9 @@ export default defineConfig(({ isPreview, command }) => {
         background_color: "#f8faf9",
         display: "standalone",
         id: "/",
-        scope: "/",
+        scope: appLaunchPath,
         start_url: appLaunchPath,
-        shortcuts: [{ name: "音高仪", url: "/tools/pitch-monitor" }],
+        shortcuts: [{ name: "音高仪", url: "/app/tools/pitch-monitor" }],
         icons: [
           {
             src: assetBase + "icon-192.png",

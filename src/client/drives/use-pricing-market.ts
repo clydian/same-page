@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { pricingMarketSchema } from "../../shared/drive-paid-plans";
 import { pricingMarketPath } from "../../shared/connection";
+import { useNetworkStatus } from "../platform/use-network-status";
 import { connectionFetch } from "../connection/connection";
 
 export const pricingRegions = ["auto", ...pricingMarketSchema.shape.market.options] as const;
@@ -19,7 +20,13 @@ function savedRegion(): PricingRegion {
 export function usePricingMarket(enabled = true, withCatalog = false) {
   const [region, setRegion] = useState(savedRegion);
   const [detected, setDetected] = useState<ReturnType<typeof pricingMarketSchema.parse>>();
-  const needsLookup = enabled && (withCatalog || region === "auto");
+  const online = useNetworkStatus();
+  const needsLookup = online && enabled && (withCatalog || region === "auto");
+  useEffect(() => {
+    const invalidate = () => setDetected(undefined);
+    window.addEventListener("offline", invalidate);
+    return () => window.removeEventListener("offline", invalidate);
+  }, []);
   useEffect(() => {
     if (!needsLookup) return;
     const request = new AbortController();
@@ -42,5 +49,5 @@ export function usePricingMarket(enabled = true, withCatalog = false) {
   }
 
   const market: Market | undefined = region === "auto" ? detected?.market : region;
-  return { market, region, selectRegion, catalog: withCatalog && !detected ? null : detected?.catalog };
+  return { market, region, selectRegion, catalog: withCatalog && (!online || !detected) ? null : detected?.catalog };
 }

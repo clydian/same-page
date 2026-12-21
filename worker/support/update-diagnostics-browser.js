@@ -10,7 +10,7 @@
   const safeBuild = value => typeof value === 'string' && /^(?:[0-9a-f]{7,40}|development)$/.test(value) ? value : null;
   const safeBytes = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
   const reasons = ['release-too-large', 'capacity-protected', 'quota-exceeded', 'integrity-mismatch', 'download-timeout', 'download-failed', 'storage-failed', 'unknown'];
-  const scope = location.origin + '/';
+  const scope = location.origin + '/app/';
   const prefixes = [1, 2].map(version => 'same-page-shell-v' + version + ':' + encodeURIComponent(scope) + ':');
   const registryName = 'same-page-shell-registry-v1:' + encodeURIComponent(scope);
   let registration, report, failure = null, frozen = null, busy = false;

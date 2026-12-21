@@ -78,6 +78,10 @@ export function determineCiScope({ cwd, eventName, event }) {
       ? "library" : "all";
     const selected = selectChecks(files);
     if (browserGroup === "library") selected.performance = false;
+    // Website-only edits keep their checks but never advance the App channel.
+    if (files.every(file => isDocumentation(file) ||
+      /^src\/client\/(?:website\.tsx|routes\/(?:marketing-home|home-features|help-page|policy-pages|pricing-document|privacy-page|microphone-guide)\.(?:tsx|css))$/.test(file) ||
+      /^src\/i18n\/messages\/[^/]+\/public-intro\.json$/.test(file))) selected.deploy = false;
     if (selected.deploy) selected.build = true;
     let focused;
     const directory = files[0].split("/")[0];

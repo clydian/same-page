@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { build } from "esbuild";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "../browser-tests/storage-fixture.mjs";
+import { publishWebsite } from "./publish-website.mjs";
 import { prepareSameOriginReleasePair } from "./same-origin-release-fixture.mjs";
 
 const host = "app.same-page.test";
@@ -100,7 +101,10 @@ try {
   const canonical = new URL("https://" + host + ":" + selector.port);
   fixture = await startStorageFixture({
     authenticated: true, previewEntry: false, productAdmin: true,
-    authOrigin: canonical.origin, cwd: releases.cwd, seedFrontendReleases: releases.seed,
+    authOrigin: canonical.origin, cwd: releases.cwd, async seedFrontendReleases(env, signal) {
+      await releases.seed(env, signal);
+      await publishWebsite(env.FRONTEND_RELEASES);
+    },
   });
   const local = new URL(fixture.origin);
   const originTLS = await certificate(temporary, "origin", originHost);
@@ -149,8 +153,8 @@ try {
     const response = await fetch("/api/auth/get-session", { cache: "no-store" });
     return { entry: response.headers.get("X-Fixture-Entry"), data: await response.json() };
   });
-  const workerRequest = entry => traffic.some(item => item.entry === entry && item.path === "/sw.js" && item.destination === "serviceworker");
-  const open = (page, path) => page.goto(new URL(path, canonical).href, { waitUntil: "domcontentloaded", timeout: 20_000 });
+  const workerRequest = entry => traffic.some(item => item.entry === entry && item.path === "/app/sw.js" && item.destination === "serviceworker");
+  const open = (page, path) => page.goto(new URL("/app" + path, canonical).href, { waitUntil: "domcontentloaded", timeout: 20_000 });
   const workerBuild = (page, slot) => page.evaluate(async slot => {
     const worker = (await navigator.serviceWorker.getRegistration())?.[slot];
     if (!worker) return null;
@@ -247,13 +251,18 @@ try {
     assert.equal(new URL(page.url()).origin, canonical.origin);
     const scopes = await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(registration =>
       [registration.scope, registration.active?.scriptURL]));
-    assert.deepEqual(scopes, [[canonical.href, new URL("/sw.js", canonical).href]]);
+    assert.deepEqual(scopes, [[new URL("/app/", canonical).href, new URL("/app/sw.js", canonical).href]]);
   };
   await verifyWarm("backup", preference);
 
   // Keep an actual reader open to veto a waiting worker. The main listener is
   // still stopped. A different browser profile publishes B to the same stable
   // channel through the local Workerd promotion API, using a synthetic admin.
+  const pricing = await context.newPage();
+  await pricing.goto(new URL("/pricing", canonical).href);
+  await expect(pricing.locator(".pricing-table")).toBeVisible();
+  assert.equal(await pricing.evaluate(() => !!navigator.serviceWorker.controller), false);
+  const pricingStart = await pricing.evaluate(() => performance.timeOrigin);
   const reader = await context.newPage();
   await open(reader, drivePath + "/scores/" + fixture.scoreId);
   await expect(reader.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
@@ -290,6 +299,8 @@ try {
   await expect.poll(() => displayedBuild(page), { timeout: 30_000 }).toBe(candidate);
   await expect.poll(() => workerBuild(page, "active")).toBe(candidate);
   assert.ok(traffic.every(item => item.entry === "backup"), "primary must stay down until the new build is active");
+  assert.equal(await pricing.evaluate(() => performance.timeOrigin), pricingStart);
+  await pricing.close();
   await adminContext.close();
   const updatedPreference = { ...preference, target: candidate, revision: preference.revision + 1 };
   await verifyWarm("backup", updatedPreference);

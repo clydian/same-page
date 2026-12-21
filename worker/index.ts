@@ -1,3 +1,4 @@
+import { appTransition, website } from "./website";
 import { publicIntroPath } from "../src/shared/public-intro-paths";
 import { servePublicIntro } from "./public-intro";
 import { isApiPath } from "../src/client/pwa-navigation";
@@ -56,7 +57,12 @@ const app = new Hono<AppEnvironment>();
 app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;
   if (path === publicIntroPath || path.startsWith(publicIntroPath + "/")) return servePublicIntro(c.req.raw, c.env.FRONTEND_RELEASES);
+  const site = await website(c.req.raw, c.env);
+  if (site) return site;
   if ((c.env.RELEASE_CHANNELS_ENABLED === "true" || path.startsWith("/_releases/") && Boolean(c.env.FRONTEND_RELEASES) && !c.env.PERFORMANCE_TEST_DELAY_MS) && !isApiPath(path) && !path.startsWith("/.well-known/")) return serveReleaseAsset(c.req.raw, c.env);
+  const transition = appTransition(new URL(c.req.url), true);
+  if (transition) return transition;
+  if (path === "/app/sw.js") return serveStaticAsset(new Request(new URL("/sw.js", c.req.url), c.req.raw), c.env.ASSETS);
   if (path.startsWith("/.well-known/")) return serveStaticAsset(c.req.raw, c.env.ASSETS);
   await next();
 });

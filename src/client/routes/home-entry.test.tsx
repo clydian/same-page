@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { currentStartup } from "../diagnostics/startup";
+import { MarketingHome } from "./marketing-home";
 import { AppRoutes } from "../app";
 import { authClient } from "../auth/auth-client";
 import { clearDriveLibraryCache, driveCacheOwnerKey, rememberDriveSummary } from "../score-library/drive-library-cache";
@@ -23,7 +24,8 @@ function NavigationProbe() {
   const navigate = useNavigate();
   return <><output aria-label="当前位置">{location.pathname}{location.search}</output><button onClick={() => void navigate(-1)}>返回测试</button><button onClick={() => void navigate("/drives")}>选择页测试</button></>;
 }
-function tree(entries = ["/app"]) { return <MemoryRouter initialEntries={entries}><AppRoutes /><NavigationProbe /></MemoryRouter>; }
+function website(entry = "/") { return <MemoryRouter initialEntries={[entry]}><MarketingHome /><NavigationProbe /></MemoryRouter>; }
+function tree(entries = ["/"]) { return <MemoryRouter initialEntries={entries}><AppRoutes /><NavigationProbe /></MemoryRouter>; }
 function expectPath(path: string) { expect(screen.getByLabelText("当前位置").textContent).toBe(path); }
 
 function simulateDisplayMode(mode: string) {
@@ -56,13 +58,13 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.clearAllMocks(
 
 it("replaces the default entry with the only membership, even with a remembered preview", async () => {
   rememberDriveSummary(driveCacheOwnerKey("user-a", "preview"), { id: "preview", name: "公开体验", guestAdmissionMode: "open" });
-  render(tree(["/privacy", "/app"]));
+  render(tree(["/about", "/"]));
   // This test verifies entry routing and history, not the destination's
   // independent asynchronous bootstrap.
   await waitFor(() => expectPath("/choirs/one"));
   fireEvent.click(screen.getByRole("button", { name: "返回测试" }));
-  await screen.findByRole("heading", { name: "隐私政策" });
-  expectPath("/privacy");
+  await screen.findByRole("heading", { name: "关于与更新" });
+  expectPath("/about");
 });
 
 it.each([0, 2])("offers first admission or a choice of joined drives (%i memberships)", async (count) => {
@@ -93,7 +95,7 @@ it("shows a retry instead of using cached metadata as membership authorization",
   vi.mocked(fetch).mockImplementation((input, init) => input === "/api/choirs" && fail ? Promise.resolve(new Response(null, { status: 503 })) : original(input, init));
   render(tree());
   await screen.findByText("暂时无法加载已加入的云盘。", {}, { timeout: 3000 });
-  expectPath("/app");
+  expectPath("/");
   expect(screen.queryByRole("link", { name: /云盘 one/ })).not.toBeInTheDocument();
   fail = false;
   fireEvent.click(screen.getByRole("button", { name: "重试" }));
@@ -136,15 +138,15 @@ it("continues a completed email login through the default entry without retainin
     session("user-a");
     return { data: null, error: null };
   });
-  render(tree(["/privacy", "/login"]));
+  render(tree(["/about", "/login"]));
   fireEvent.change(await screen.findByLabelText("邮箱"), { target: { value: "singer@example.test" } });
   fireEvent.click(screen.getByRole("button", { name: "继续" }));
   fireEvent.change(await screen.findByLabelText("密码"), { target: { value: "test-password" } });
   fireEvent.click(screen.getByRole("button", { name: "登录" }));
   await screen.findByRole("heading", { name: /^云盘 one/ });
   fireEvent.click(screen.getByRole("button", { name: "返回测试" }));
-  await screen.findByRole("heading", { name: "隐私政策" });
-  expectPath("/privacy");
+  await screen.findByRole("heading", { name: "关于与更新" });
+  expectPath("/about");
 });
 
 it("restores the last visited drive after leaving without opening a score", async () => {
@@ -196,7 +198,7 @@ it("does not put a saved public preview into offline drive selection or default 
   expect(screen.queryByRole("link", { name: /节拍器|钢琴/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
   expect(currentStartup()).toMatchObject({ entry: "app", identity: "unreachable", outcome: "unavailable" });
-  expectPath("/app");
+  expectPath("/");
   expect(screen.queryByRole("link", { name: /公开体验/ })).not.toBeInTheDocument();
 });
 
@@ -248,7 +250,7 @@ it.each(["browser", "standalone"])("opens /#faq directly without restoring the o
   const scroll = vi.fn();
   HTMLElement.prototype.scrollIntoView = scroll;
   try {
-    render(tree(["/#faq"]));
+    render(website("/#faq"));
     const faq = await screen.findByRole("region", { name: "怎么安装合谱？" });
     expect(faq).toHaveFocus();
     expect(scroll.mock.contexts).toContain(faq);
@@ -268,10 +270,10 @@ it("keeps a join request ahead of the FAQ in standalone mode", async () => {
 
 it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
   simulateDisplayMode(mode);
-  render(tree(["/"]));
+  render(website());
   const title = await screen.findByRole("heading", { name: "一份谱，一起练" });
   expect(title.closest(".marketing-page")).toHaveAttribute("data-public-home");
-  expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/drives");
+  expect(screen.getByRole("link", { name: "我的云盘" })).toHaveAttribute("href", "/app/drives");
   expectPath("/");
   expect(fetch).not.toHaveBeenCalledWith("/api/choirs", expect.anything());
 });
@@ -295,9 +297,11 @@ it("keeps the homepage when the user cancels startup before memberships resolve"
     finish = resolve;
     signal = init?.signal ?? undefined;
   }) : original(input, init));
-  render(tree());
+  const app = render(tree());
   await waitFor(() => expect(signal).toBeDefined());
-  fireEvent.click(screen.getByRole("link", { name: "合谱 Same Page 首页" }));
+  expect(screen.getByRole("link", { name: "合谱 Same Page 首页" })).toHaveAttribute("href", "/?home=1");
+  app.unmount();
+  render(website());
   expect(signal?.aborted).toBe(true);
   await act(async () => finish(Response.json({ memberships })));
   expectPath("/");
@@ -306,10 +310,10 @@ it("keeps the homepage when the user cancels startup before memberships resolve"
 
 it("keeps a first visitor on the homepage even when session checking fails", async () => {
   session(null, true);
-  const view = render(tree(["/"]));
+  const view = render(website());
   expect(await screen.findByRole("heading", { name: "一份谱，一起练" })).toBeInTheDocument();
   vi.mocked(authClient.useSession).mockReturnValue({ data: null, isPending: false, error: { status: 503 }, refetch: vi.fn() } as unknown as ReturnType<typeof authClient.useSession>);
-  view.rerender(tree(["/"]));
+  view.rerender(website());
   await act(async () => {});
   expectPath("/");
   expect(screen.getByRole("heading", { name: "一份谱，一起练" })).toBeInTheDocument();
@@ -528,10 +532,10 @@ it.each([
 
 
 it.each([
-  ["/app#home", "browser", "app"],
-  ["/app?source=home", "standalone", "app"],
-  ["/?source=home", "standalone", "legacy-root"],
-  ["/#home", "minimal-ui", "legacy-root"],
+  ["/#home", "browser", "app"],
+  ["/?source=home", "standalone", "app"],
+  ["/?source=home", "standalone", "app"],
+  ["/#home", "minimal-ui", "app"],
 ])("keeps %s in the app in %s mode", async (path, mode, entry) => {
   simulateDisplayMode(mode);
   render(tree([path]));
@@ -550,5 +554,5 @@ it("recognizes the old Android package in a custom tab", async () => {
   vi.spyOn(document, "referrer", "get").mockReturnValue("android-app://com.clyapps.samepage/");
   render(tree(["/"]));
   await waitFor(() => expectPath("/choirs/one"));
-  expect(currentStartup()).toMatchObject({ entry: "legacy-root", mode: "android-referrer" });
+  expect(currentStartup()).toMatchObject({ entry: "app", mode: "android-referrer" });
 });
