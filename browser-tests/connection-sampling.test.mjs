@@ -85,7 +85,7 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const drive = `${origins.direct}/choirs/${choirId}`;
+  const drive = `${origins.direct}/app/choirs/${choirId}`;
   const navigation = page.getByRole('navigation', { name: '主导航' });
   const tab = name => navigation.getByRole('link', { name, exact: true });
   const link = name => page.getByRole('link', { name, exact: true });

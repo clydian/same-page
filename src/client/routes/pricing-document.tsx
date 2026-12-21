@@ -1,18 +1,18 @@
 import { Check } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAppLocale, useMessages } from "../../i18n";
-import { drivePaidPlans, goRegionalPricing, plusRegionalPricing } from "../../shared/drive-paid-plans";
+import { drivePaidPlans, goRegionalPricing } from "../../shared/drive-paid-plans";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "../../shared/scores";
-import { useApplicationIdentity } from "../auth/application-identity";
+import { authClient } from "../auth/auth-client";
 import { createDriveHref, loginHref } from "../auth/login-return";
 import { formatPrice } from "../drives/format-price";
 import { PricingRegionPicker } from "../drives/pricing-region-picker";
 import { usePricingMarket } from "../drives/use-pricing-market";
 
 const comparisonPaidPlans = [
-  { id: "go", limits: drivePaidPlans.go, pricing: goRegionalPricing },
-  { id: "plus", limits: drivePaidPlans.plus, pricing: plusRegionalPricing },
+  { id: "go", limits: drivePaidPlans.go },
+  { id: "plus", limits: drivePaidPlans.plus },
 ] as const;
 
 const featureGroups = [
@@ -33,7 +33,7 @@ export function PricingDocument() {
   const t = useMessages("entry");
   const common = useMessages("common");
   const { locale } = useAppLocale();
-  const { authenticatedUserId } = useApplicationIdentity();
+  const authenticatedUserId = authClient.useSession().data?.user.id;
   const { market, region, selectRegion, catalog } = usePricingMarket(true, true);
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
@@ -41,8 +41,8 @@ export function PricingDocument() {
   const count = (amount: number) => t("pricing.count", { amount });
   const plans = [
     { id: "free", name: "Free", price: { currency: go.currency, amount: "0" }, storage: megabytes(storageMb), members: count(members), scores: count(scores) },
-    ...comparisonPaidPlans.map(({ id, limits: { name, storageGb, members }, pricing }) => {
-      const displayed = catalog === undefined ? pricing : catalog?.[id];
+    ...comparisonPaidPlans.map(({ id, limits: { name, storageGb, members } }) => {
+      const displayed = catalog?.[id];
       return {
         id, name, price: market === "china" ? displayed?.china : displayed?.base,
         storage: t("pricing.gigabytes", { amount: storageGb }), members: count(members),
@@ -100,7 +100,7 @@ export function PricingDocument() {
       </table>
       <div className="pricing-details">
         <p>{t("pricing.billing")}</p>
-        <Link className="pricing-create" to={authenticatedUserId ? createDriveHref : loginHref(createDriveHref)}>{t("pricing.create")}</Link>
+        <Link className="pricing-create" reloadDocument to={"/app" + (authenticatedUserId ? createDriveHref : loginHref(createDriveHref))}>{t("pricing.create")}</Link>
       </div>
     </div>
 

@@ -7,7 +7,7 @@ import { recoveryPage } from "./recovery-page";
 import { localeFromAcceptLanguage } from "../src/i18n/locales";
 import { ReleasePermission } from "./release-permission";
 import { assetValid, cachedPlaybackManifest, playbackAssetTypeValid, playbackCacheName, playbackCachePrefix, type PlaybackAsset } from '../src/shared/playback-assets';
-import { isApiPath } from '../src/client/pwa-navigation';
+import { isApiPath, appLaunchPath, legacyAppPath } from '../src/client/pwa-navigation';
 import { applicationShellReleaseLimitBytes } from '../src/shared/update-diagnostics';
 export interface ManifestEntry { url: string; revision: string | null; integrity: string; bytes: number; networkUrl?: string }
 export interface ShellRecord { cacheName: string; buildId: string; created: number; complete: boolean; installing?: number; activated?: number; candidateOnly?: boolean; entries: ManifestEntry[] }
@@ -19,6 +19,18 @@ const probeType = 'SAME_PAGE_SHELL_IDENTITY';
 export async function digest(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>) {
   return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))));
 }
+// Include uncontrolled App tabs and pre-migration editors. Public documents
+// have no update listener and must never be counted as a failed vote.
+export async function appWindows(scope: ServiceWorkerGlobalScope, includeSupport = false) {
+  const clients = await scope.clients.matchAll({ type: "window", includeUncontrolled: true });
+  return clients.filter(client => {
+    const { pathname, searchParams } = new URL(client.url);
+    return (includeSupport && pathname === "/api/support/update") ||
+      pathname.startsWith(appLaunchPath) || legacyAppPath.test(pathname) ||
+      pathname === "/app" || (pathname === "/" && searchParams.has("join"));
+  });
+}
+
 export async function valid(response: Response | undefined, entry: ManifestEntry) {
   const type = response?.headers.get('Content-Type') ?? '';
   if (response?.redirected) return false;
@@ -348,10 +360,10 @@ export class ShellRuntime {
     if (roles.some(role => role === undefined)) return null;
     const own = await this.identity;
     if (roles[0]?.cacheName !== own.cacheName) return null;
-    const clients = await this.scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const clients = await appWindows(this.scope);
     const pages = await Promise.all(clients.map(client => identify(client, 'SAME_PAGE_SHELL_PROBE')));
     const knownPages = pages.some(page => !page) ? null : pages as ShellIdentity[];
-    const current = await this.scope.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const current = await appWindows(this.scope);
     if (current.some(client => !clients.some(previous => previous.id === client.id))) return null;
     return { roles: roles.filter(Boolean) as ShellIdentity[], pages: knownPages };
   }

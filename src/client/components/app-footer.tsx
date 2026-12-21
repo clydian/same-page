@@ -1,6 +1,5 @@
 import { useMessages } from "../../i18n";
 import { LanguageSelect } from "./language-select";
-import { Link } from "react-router-dom";
 import { connectionsEnabled, connectionWebsites } from "../connection/connection";
 
 export function AppFooter({ showPolicies = false }: { showPolicies?: boolean }) {
@@ -8,14 +7,14 @@ export function AppFooter({ showPolicies = false }: { showPolicies?: boolean }) 
   return (
     <footer className="app-footer">
       <nav aria-label={t("productInfo")}>
-        <Link to="/help">{t("help")}</Link>
-        <Link to="/about">{t("about")}</Link>
+        <a href="/help">{t("help")}</a>
+        <a href="/app/about">{t("about")}</a>
         {showPolicies && <>
-          <Link to="/pricing">{t("pricing")}</Link>
-          <Link to="/terms">{t("terms")}</Link>
-          <Link to="/refunds">{t("refunds")}</Link>
+          <a href="/pricing">{t("pricing")}</a>
+          <a href="/terms">{t("terms")}</a>
+          <a href="/refunds">{t("refunds")}</a>
         </>}
-        <Link to="/privacy">{t("privacy")}</Link>
+        <a href="/privacy">{t("privacy")}</a>
         {connectionsEnabled && <a href={connectionWebsites.backup} target="_blank" rel="noopener noreferrer">{t("backup")}</a>}
       </nav>
       <LanguageSelect />

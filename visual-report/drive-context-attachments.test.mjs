@@ -64,9 +64,9 @@ for (const [engineName, engine, device, viewport] of [
       await page.goto(`${server.origin}/mine`);
       await page.locator(".workspace-main").waitFor();
       await tab("首页").click();
-      await expect(page).toHaveURL(`${server.origin}/drives`);
+      await expect(page).toHaveURL(`${server.origin}/app/drives`);
       await page.getByRole("link", { name: /爱情.*拥有者/ }).click();
-      await expect(page).toHaveURL(`${server.origin}/choirs/visual-choir/drives`);
+      await expect(page).toHaveURL(`${server.origin}/app/choirs/visual-choir/drives`);
       const switchDrive = page.getByRole("button", { name: /^切换云盘/ });
       const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
       const close = picker.getByRole("button", { name: "关闭云盘选择", exact: true });
@@ -96,7 +96,7 @@ for (const [engineName, engine, device, viewport] of [
       await page.getByRole("link", { name: "云盘设置", exact: true }).click();
       // Wide layouts replace the index entry. Back must start on the settled section.
       const settings = device === "tablet" ? "settings/info" : "settings";
-      await expect(page).toHaveURL(`${server.origin}/choirs/practice-drive/${settings}`);
+      await expect(page).toHaveURL(`${server.origin}/app/choirs/practice-drive/${settings}`);
       await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(/\/choirs\/practice-drive\/drives$/);

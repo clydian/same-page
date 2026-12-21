@@ -7,30 +7,30 @@ import { Button } from "react-aria-components";
 import { Download } from "lucide-react";
 import { detectInstallGuide, useInstall } from "./install-context";
 
-export function InstallButton({ className }: { className?: string }) {
+export function InstallButton({ className, native = false }: { className?: string; native?: boolean }) {
   const t = useMessages("system");
   const install = useInstall();
   if (!install || install.hidden) return null;
   const guide = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
   const label = guide === "android" ? t("installEntry.install")
     : guide === "desktop" ? t("installEntry.add") : t("installSteps.homeScreen");
-  return <Button className={`install-button ${className ?? (install.nativeAvailable ? "primary-button" : "secondary-button")}`} onPress={install.open}><Download size={18} aria-hidden="true" />{label}</Button>;
+  return <Button className={`install-button ${className ?? (install.nativeAvailable ? "primary-button" : "secondary-button")}`} onPress={native && install.promptInstall ? install.promptInstall : install.open}><Download size={18} aria-hidden="true" />{label}</Button>;
 }
 
 export function CopyInstallLink({ url }: { url?: string } = {}) {
   const t = useMessages("system");
   const feedback = useFeedbackMessage();
   const { message, setMessage } = feedback;
-  const drive = /^\/choirs\/([^/]+)/.exec(window.location.pathname)?.[1];
+  const drive = /^\/app\/choirs\/([^/]+)/.exec(window.location.pathname)?.[1];
   const [prepared, setPrepared] = useState<{ drive: string; url: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const link = url ?? (prepared?.drive === drive ? prepared?.url : null) ?? (drive ? "" : `${window.location.origin}/`);
+  const link = url ?? (prepared?.drive === drive ? prepared?.url : null) ?? (drive ? "" : `${window.location.origin}/app/install`);
   useEffect(() => {
     if (url || !drive) return;
     const controller = new AbortController();
     void prepareInstallLink(drive, controller.signal).then(value => {
       if (controller.signal.aborted) return;
-      setPrepared({ drive, url: value ?? new URL(`/choirs/${encodeURIComponent(drive)}`, window.location.origin).href });
+      setPrepared({ drive, url: value ?? new URL(`/app/choirs/${encodeURIComponent(drive)}`, window.location.origin).href });
       if (!value) setMessage("installEntry.signInAfterSwitch");
     }).catch(() => { if (!controller.signal.aborted) setMessage("installEntry.linkFailed"); });
     return () => controller.abort();

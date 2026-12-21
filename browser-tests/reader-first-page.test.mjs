@@ -10,7 +10,7 @@ test("an authorized score is readable before notes finish syncing and its layers
   t.after(() => fixture.stop());
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
-  const library = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
   const reader = `${library}/scores/${fixture.scoreId}`;
   const base = `${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
   const signIn = async (account) => {

@@ -30,7 +30,7 @@ for (const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`fai
  const failure=page.getByRole('complementary',{name:'播放器加载失败'});await expect(failure.getByRole('alert')).toContainText('播放器加载失败');
  assert.equal(await reader.evaluate(element=>element.isConnected),true,'reader root must not be unmounted by lazy rejection');await expect(canvas).toBeAttached();
  const before=navigations;await failure.getByRole('button',{name:'检查更新',exact:true}).click();await expect(failure.getByRole('status')).not.toBeEmpty();
- await expect(failure.getByRole('link',{name:'关于合谱与版本更新'})).toHaveAttribute('href','/about');assert.equal(navigations,before,'checking for update never reloads');
+ await expect(failure.getByRole('link',{name:'关于合谱与版本更新'})).toHaveAttribute('href','/app/about');assert.equal(navigations,before,'checking for update never reloads');
  await mkdir('artifacts/verification/playback-load-failure',{recursive:true});await page.screenshot({path:`artifacts/verification/playback-load-failure/${engine}.png`});
  await failure.getByRole('button',{name:'关闭播放器'}).click();await expect(failure).toHaveCount(0);await expect(canvas).toBeAttached();assert.equal(await reader.evaluate(element=>element.isConnected),true);
 });

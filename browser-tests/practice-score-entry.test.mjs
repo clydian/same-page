@@ -38,7 +38,7 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   const generated = await upload('后台文件名.musicxml', musicXmlFixture(), true);
   page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
-  const library = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
   const reader = `${library}/scores/${fixture.scoreId}`;
   // A legacy worker/cache summary has the total count but no new display fields.
   await page.route(url => url.pathname === `/api/choirs/${fixture.choirId}/bootstrap`, async route => {

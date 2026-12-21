@@ -2,7 +2,6 @@ import { useMessages } from "../../i18n";
 import { currentLocalOwnerKey } from "../platform/local-workspace";
 import { useRef, useState, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { useNavigate } from "react-router-dom";
 import { Dialog } from "../navigation/overlays";
 import { authClient } from "./auth-client";
 import { clearPrivateLocalDataAfterLogout, getLogoutLocalSummary, type LogoutLocalSummary } from "./logout-local-data";
@@ -19,7 +18,6 @@ export function LogoutProvider({ children }: { children: ReactNode }) {
 function useLogoutController() {
   const t = useMessages("entry");
   const session = authClient.useSession();
-  const navigate = useNavigate();
   const [summary, setSummary] = useState<LogoutLocalSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,7 +43,7 @@ function useLogoutController() {
       clearLibraryDeviceState();
       await completeLogout();
       setSummary(null);
-      await navigate("/?signedOut=1", { replace: true });
+      window.location.replace("/?signedOut=1");
     } catch {
       if (!serverSignedOut) await cancelLogout().catch(() => undefined);
       setMessage(serverSignedOut ? t("logout.cleanupError") : t("logout.logoutError"));

@@ -44,7 +44,7 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   const systemBar = page.locator('meta[name="theme-color"]');
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.getByRole('link', { name: '我的', exact: true }).click();
-  await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/appearance');
+  await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('link', { name: '外观', exact: true }).click();
   await expect(page.getByRole('heading', { name: '外观', level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: '深色', exact: true }).check();
@@ -106,7 +106,7 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   await page.locator('.page-reader__viewport').click();
   await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '更多', exact: true }).click();
-  await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/appearance');
+  await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('button', { name: '关闭更多阅读选项' }).click();
   await page.getByRole('button', { name: '练习谱', exact: true }).click();
   await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();

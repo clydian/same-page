@@ -144,7 +144,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   return <InstallContext value={{
     hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable, suggest, open: show, dismissSuggestion,
     // A fresh event after cancellation is still available from the manual guide.
-    promptInstall: suggest && nativeAvailable && !promptUsed ? () => void install() : null,
+    promptInstall: (pathname === "/install" || suggest) && nativeAvailable && !promptUsed ? () => void install() : null,
   }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>

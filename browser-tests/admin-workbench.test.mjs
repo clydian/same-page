@@ -75,7 +75,7 @@ for (const [engine, type] of [
       const entry = await visitor.newPage();
       await entry.goto(f.origin + "/admin");
       await expect(entry.getByRole("heading", { name: "登录产品后台" })).toBeVisible();
-      await expect(entry.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login?returnTo=%2Fadmin");
+      await expect(entry.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/app/login?returnTo=%2Fadmin");
       await visitor.close();
       const initialReleaseRead = assetBase === "/" ? null : page.waitForResponse(response =>
         new URL(response.url()).pathname === "/api/client-release" && response.request().method() === "GET");

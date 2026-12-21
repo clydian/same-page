@@ -26,7 +26,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
           return route.fulfill(result);
         });
         await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
-        const drive = `${app.origin}/choirs/visual-choir`;
+        const drive = `${app.origin}/app/choirs/visual-choir`;
         await run(page, drive);
       });
     }
@@ -117,7 +117,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await scenario("direct-help-fallback", async page => {
       await page.goto(`${app.origin}/help`);
       await page.getByRole("button", { name: "返回", exact: true }).click();
-      await expect(page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "文件", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(app.origin + "/");
+      await expect(page.locator(".marketing-hero h1")).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   });

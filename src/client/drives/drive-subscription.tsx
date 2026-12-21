@@ -36,7 +36,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const termsId = useId();
   const oneTime = billing.offers.some(offer => offer.oneTime);
   const resuming = oneTime && (billing.status === "ready" || billing.status === "confirming");
-  const { market, region, selectRegion } = usePricingMarket(billing.offers.length > 0 && !resuming);
+  const { market, region, selectRegion, catalog } = usePricingMarket(billing.offers.length > 0 && !resuming, oneTime);
   const quoteCurrency = (market === "china" ? goRegionalPricing.china : goRegionalPricing.base).currency;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
@@ -166,12 +166,12 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       {billing.offers.map(offer => {
         const plan = drivePaidPlans[offer.plan];
         const { storageGb, members } = offer.limits ?? plan;
-        const regional = offer.pricing ?? (offer.pricingModel && regionalPricingByModel[offer.pricingModel]);
+        const regional = offer.oneTime && offer.plan !== "pro" ? catalog?.[offer.plan] : offer.pricing ?? (offer.pricingModel && regionalPricingByModel[offer.pricingModel]);
         const quote = regional ? (market === "china" ? regional.china : regional.base) : offer;
         const label = quote.currency === quoteCurrency ? t(offer.taxMode === "internal" ? "billingLive.yearTaxIncluded" : "billingLive.yearBeforeTax", {
           price: formatPrice(quote, locale),
         }) : t("billingLive.priceAtCheckout");
-        const loading = !resuming && market === undefined;
+        const loading = !resuming && (market === undefined || Boolean(offer.oneTime && !regional));
         const limits = t("billingLive.planLimits", { storage: t("pricing.gigabytes", { amount: storageGb }), members });
         const checkoutLabel = resuming ? t("billingLive.resume") : t(offer.oneTime ? "billingLive.buyYear" : "billingLive.subscribe", { plan: plan.name, price: label });
         const terms = checkoutTermsVersion(offer.plan, Boolean(offer.oneTime));

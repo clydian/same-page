@@ -101,7 +101,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           if (/\/(annotations\/push|personal-layers)(?:\/|\?|$)/.test(new URL(request.url()).pathname) && !["GET", "HEAD"].includes(request.method())) mutations.push(request.url());
         });
         assert.equal((await context.request.post(`${fixture.origin}/api/guest/session`, { data: { admission: "open", choirId: fixture.choirId } })).status(), 200);
-        const library = `${fixture.origin}/choirs/${fixture.choirId}`;
+        const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
         const reader = `${library}/scores/${fixture.scoreId}`;
         const openLibrary = async () => {
           stage = "open-library";

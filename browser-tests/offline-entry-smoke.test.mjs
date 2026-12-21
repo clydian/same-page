@@ -19,7 +19,7 @@ test("chromium: a first-page-only PDF open finishes saving after returning to th
   }
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, pdf: Buffer.from(await document.save()), pageCount });
   t.after(() => fixture.stop());
-  const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
   const options = { headless: true, serviceWorkers: "allow", viewport: { width: 390, height: 844 }, locale: "zh-CN",
     ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) };
   const profile = await mkdtemp(path.join(tmpdir(), "same-page-offline-open-"));
@@ -97,7 +97,7 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
   test(`${engineName}: verified local score access`, async t => {
     const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
     t.after(() => fixture.stop());
-    const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+    const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
     const options = { headless: true, serviceWorkers: "allow", viewport: { width: 390, height: 844 } };
     async function scenario(label, run) {
       await t.test(label, { timeout: 120_000 }, async scenarioTest => {
@@ -157,12 +157,12 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         else await context.route("**/api/**", route => route.abort("internetdisconnected"));
         await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
         const offline = await context.newPage();
-        await offline.goto(`${fixture.origin}/app`);
+        await offline.goto(`${fixture.origin}/app/`);
         await offline.getByRole("link").filter({ hasText: fixture.fileName.replace(/\.pdf$/i, "") }).waitFor({ timeout: 10_000 });
-        assert.equal(new URL(offline.url()).pathname, `/choirs/${fixture.choirId}`);
+        assert.equal(new URL(offline.url()).pathname, `/app/choirs/${fixture.choirId}`);
         await offline.getByRole("searchbox", { name: /搜索.*中的乐谱/ }).waitFor();
-        await offline.goto(`${fixture.origin}/drives`);
-        await expect(offline).toHaveURL(`${fixture.origin}/choirs/${fixture.choirId}`);
+        await offline.goto(`${fixture.origin}/app/drives`);
+        await expect(offline).toHaveURL(`${fixture.origin}/app/choirs/${fixture.choirId}`);
         await offline.getByRole("heading", { name: "本地链路云盘" }).waitFor();
         await offline.getByRole("link").filter({ hasText: fixture.fileName.replace(/\.pdf$/i, "") }).click();
         await expectSampleScoreContent(offline);
@@ -251,8 +251,8 @@ test("chromium: drive actions stay in place offline on short landscape screens",
   const login = await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email, password } });
   assert.equal(login.status(), 200);
   const page = await context.newPage();
-  const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
-  const second = `${fixture.origin}/choirs/${fixture.adminDriveId}`;
+  const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
+  const second = `${fixture.origin}/app/choirs/${fixture.adminDriveId}`;
   await page.goto(second);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await page.getByRole("button", { name: /^离线副本：/ }).click();

@@ -33,8 +33,8 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     const missing = assetBase + viewer[0];
     await writeFile(path.join(output, "sw.js"), worker(shell.filter(entry => entry.url !== missing)));
     await expect(verifyPrecache(output, design)).rejects.toThrow(`Shell entry not injected: ${missing}`);
-    await writeFile(path.join(output, "sw.js"), worker(shell.map(entry => entry.url === "/" ? { ...entry, networkUrl: undefined } : entry)));
-    await expect(verifyPrecache(output, design)).rejects.toThrow("Shell entry not injected: /");
+    await writeFile(path.join(output, "sw.js"), worker(shell.map(entry => entry.url === "/app/" ? { ...entry, networkUrl: undefined } : entry)));
+    await expect(verifyPrecache(output, design)).rejects.toThrow("Shell entry not injected: /app/");
     await rm(shellFile);
     const manifest = files => `precacheAndRoute([${files.map(url => `{url:"${url}",revision:null}`).join(",")}])`;
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));

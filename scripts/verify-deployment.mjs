@@ -74,7 +74,7 @@ export async function verifyDeployment({
   }
 
   async function verifyAppShell(expectedBuildId) {
-    const response = await request(prefix === "/" ? "/" : prefix + "index.html");
+    const response = await request(prefix === "/" ? "/app/" : prefix + "index.html");
     assert.equal(response.status, 200, "application shell must return 200");
     assert.match(response.headers.get("content-type") || "", /text\/html/);
     assert.equal(response.headers.get("x-content-type-options"), "nosniff");
@@ -135,7 +135,7 @@ export async function verifyDeployment({
   }
 
   async function verifyServiceWorker() {
-    const response = await request(prefix + "sw.js");
+    const response = await request(prefix === "/" ? "/app/sw.js" : prefix + "sw.js");
     assert.equal(response.status, 200, "service worker must return 200");
     assert.match(
       response.headers.get("content-type") || "",

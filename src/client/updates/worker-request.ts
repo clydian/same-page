@@ -1,7 +1,7 @@
 import { buildId } from '../../shared/build';
 
 export function isAssetBootstrap(worker?: ServiceWorker | null) {
-  return worker?.scriptURL?.startsWith(location.origin + '/sw.js?assets=') === true;
+  return worker?.scriptURL?.startsWith(location.origin + '/app/sw.js?assets=') === true;
 }
 
 // Observe the browser directly: Workbox delays its waiting notification, so a

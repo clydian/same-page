@@ -77,7 +77,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         await expect(admission).toBeVisible();
         const back = admission.getByRole("button", { name: "返回切换云盘", exact: true });
         await expect(back).toBeVisible();
-        assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir/drives");
+        assert.equal(new URL(page.url()).pathname, "/app/choirs/visual-choir/drives");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         if (dismissal === "back") {
           await page.screenshot({ path: `artifacts/verification/issue-482/${name}-${width}-${action === "创建云盘" ? "create" : "join"}.png` });
@@ -103,7 +103,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.screenshot({ path: `artifacts/verification/issue-482/${name}-phone-switch.png` });
     await picker.getByRole("link", { name: /周末排练云盘/ }).click();
     await expect(page.getByRole("heading", { name: "周末排练云盘", exact: true })).toBeVisible();
-    await expect(page).toHaveURL(`${app.origin}/choirs/other-drive/drives`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/other-drive/drives`);
     await expect(tab(page, "首页")).toHaveAttribute("aria-current", "page");
     await tab(page, "文件").click();
     await expect(page.getByRole("searchbox")).toHaveValue("");
@@ -111,7 +111,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await tab(page, "首页").click();
     await switchDrive.click();
     await picker.getByRole("link", { name: /示例云盘/ }).click();
-    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir/drives`);
     await tab(page, "文件").click();
     await expect(page.getByRole("searchbox")).toHaveValue("秋日");
     await expect(page.getByRole("button", { name: "按名称排序，降序" })).toBeVisible();
@@ -177,19 +177,19 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole("heading", { name: "基本信息", exact: true, level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/settings`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir/settings`);
     await page.getByRole("link", { name: "成员与权限", exact: true }).click();
     await expect(page.getByRole("heading", { name: "成员与权限", exact: true, level: 1 })).toBeVisible();
     // Member management stays a standalone settings page on tablets.
     await page.setViewportSize({ width: 834, height: 1112 });
-    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/memberships`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir/memberships`);
     await expect(page.getByRole("heading", { name: "成员与权限", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("main").getByRole("searchbox", { name: "搜索成员", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/settings/info`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir/settings/info`);
     await expect(page.getByRole("navigation", { name: "云盘设置分类" })).toBeVisible();
     await page.getByRole("button", { name: "返回", exact: true }).click();
-    await expect(page).toHaveURL(`${app.origin}/choirs/visual-choir/drives`);
+    await expect(page).toHaveURL(`${app.origin}/app/choirs/visual-choir/drives`);
     assert.deepEqual(errors, []);
   });
 }

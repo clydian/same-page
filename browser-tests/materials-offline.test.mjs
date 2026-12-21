@@ -10,7 +10,7 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     t.after(async () => { try { await browser.close(); } finally { await fixture.stop(); } });
     const context = await browser.newContext({ locale: "zh-CN", viewport, serviceWorkers: "block" });
     const page = await context.newPage();
-    const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+    const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
     const api = `${fixture.origin}/api/choirs/${fixture.choirId}/materials`;
     const [owner, viewer] = fixture.accounts;
     async function signIn(account) {

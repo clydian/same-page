@@ -34,6 +34,12 @@
           && !["standalone", "minimal-ui", "window-controls-overlay"].some(mode => matchMedia(`(display-mode: ${mode})`).matches)
           && !(/Android/.test(navigator.userAgent) && matchMedia("(display-mode: fullscreen)").matches)
           && navigator.standalone !== true && !/^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer);
+        // Fragments never reach the server. Forward old icons and invitations
+        // before rendering the website or starting any session work.
+        if (location.pathname === "/" && !publicHome && location.hash !== "#faq" && search.get("signedOut") !== "1" && search.get("home") !== "1") {
+          if (new URLSearchParams(location.hash.slice(1)).has("invite") && !search.has("join")) search.set("join", "1");
+          location.replace("/app/" + (search.size ? "?" + search : "") + location.hash);
+        }
         if (publicHome) document.documentElement.dataset.publicHome = "";
         else if (dark) document.querySelector('meta[name="theme-color"]').content = "#000000";
       }

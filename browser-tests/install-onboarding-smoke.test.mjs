@@ -30,7 +30,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(page.getByText("点右上角 ···", { exact: false })).toBeVisible();
   // Keep bearer URLs in memory only; screenshots and assertion output omit them.
   const bridge = page.url();
-  assert.equal(new URL(bridge).pathname, "/install");
+  assert.equal(new URL(bridge).pathname, "/app/install");
   assert.ok(new URL(bridge).hash.startsWith("#handoff="));
   await page.screenshot({ path: "artifacts/verification/install-onboarding/02-wechat.png" });
   const safari = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
@@ -73,7 +73,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
     return route.continue();
   });
   const accountSession = launched.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/get-session");
-  await launched.goto(fixture.origin);
+  await launched.goto(fixture.origin + "/app/");
   assert.equal(await (await accountSession).json(), null);
   await expect(launched.getByRole("link", { name: "加入云盘", exact: true })).toBeVisible();
   releaseRetry();
@@ -85,7 +85,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(launched.locator(".file-row__open")).toHaveCount(1);
   // Explicit home navigation must still stay home.
   await launched.goto(`${fixture.origin}/drives`);
-  await expect(launched).toHaveURL(fixture.origin + "/drives");
+  await expect(launched).toHaveURL(fixture.origin + "/app/drives");
   // A guest cannot mint a bridge to an unrelated drive.
   assert.equal((await safari.request.post(`${fixture.origin}/api/guest/install-handoff`, { data: { choirId: "other" } })).status(), 401);
   const fresh = await browser.newContext({ locale: "zh-CN" });
@@ -96,8 +96,8 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await freshLaunch.goto(`${fixture.origin}/app`);
   assert.equal((await anonymousSession).status(), 401);
   await expect(freshLaunch.getByRole("heading", { name: "欢迎使用合谱", exact: true })).toBeVisible();
-  await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
-  await expect(freshLaunch.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveAttribute("href", /^\/login\?returnTo=/);
+  await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/app/login");
+  await expect(freshLaunch.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveAttribute("href", /^\/app\/login\?returnTo=/);
   await expect(freshLaunch.locator(".marketing-hero")).toHaveCount(0);
   await freshLaunch.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), false);
@@ -118,14 +118,13 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/04-android.png" });
   await androidPage.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
-    Object.defineProperty(event, "prompt", { value: async () => ({ outcome: "accepted" }) });
+    Object.defineProperty(event, "prompt", { value: async () => { window.prompted = navigator.userActivation.isActive; return { outcome: "accepted" }; } });
     window.dispatchEvent(event);
   });
   await androidPage.getByRole("button", { name: "安装合谱", exact: true }).click();
-  await androidPage.getByRole("dialog").getByRole("button", { name: "添加到主屏幕", exact: true }).click();
-  await expect(androidPage.getByRole("dialog").getByText("桌面没有合谱图标？")).toBeVisible();
+  assert.equal(await androidPage.evaluate(() => window.prompted), true);
+  await expect(androidPage.getByText("桌面没有合谱图标？")).toBeVisible();
   await androidPage.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
-  await androidPage.getByRole("button", { name: "关闭安装引导" }).click();
   const recovery = androidPage.getByText("桌面没有合谱图标？");
   await expect(recovery).toBeVisible();
   await expect(recovery.locator("..")).not.toHaveAttribute("open");
@@ -159,7 +158,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   t.after(() => fixture.stop());
   // Full Chromium supports the PWA domain. An emulated viewport overrides the
   // window display mode, so verify the installed window without emulation.
-  const context = await chromium.launchPersistentContext("", { channel: "chromium", viewport: null, locale: "zh-CN" });
+  const context = await chromium.launchPersistentContext("", { channel: "chromium", executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, viewport: null, locale: "zh-CN" });
   t.after(() => context.close());
   const cdp = await context.browser().newBrowserCDPSession();
   const manifestId = fixture.origin + "/";
@@ -172,7 +171,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await page.goto(manifestId + "choirs/" + fixture.choirId);
   await expect(page.getByRole("link", { name: "本地链路测试" })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app" });
+  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app/install" });
   await cdp.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
   await page.goto("about:blank");
   await context.addInitScript(() => {
@@ -219,7 +218,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await expect(offline.getByRole("contentinfo")).toHaveCount(0);
   await expect(offline.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
   await tabs.getByRole("link", { name: "我的", exact: true }).click();
-  for (const href of ["/help", "/about", "/privacy"]) {
+  for (const href of ["/help", "/app/about", "/privacy"]) {
     await expect(offline.locator(`a[href="${href}"]`)).toBeVisible();
   }
   await tabs.getByRole("link", { name: "工具" }).click();

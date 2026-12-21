@@ -72,8 +72,8 @@ async function scenario(t, fixture, engine, browserType, name, run) {
     await withBrowserEvidence(context, `artifacts/verification/file-touch-links/${engine}/${name}`, async () => {
       const page = await context.newPage();
       const errors = []; page.on("pageerror", error => errors.push(error.name));
-      const library = `${fixture.origin}/choirs/${fixture.choirId}`;
-      const scorePath = `/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
+      const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
+      const scorePath = `/app/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
       await page.goto(library);
       await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
       const file = page.getByRole("link", { name: "本地链路测试", exact: true });

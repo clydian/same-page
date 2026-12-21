@@ -60,7 +60,7 @@ try {
   await context.addInitScript(observeInitialUpdateCheck);
   const page = await context.newPage();
 
-  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.goto(origin + "/app/", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(
     (expected) => document.documentElement.dataset.buildId === expected,
     buildIds.first,
@@ -72,9 +72,9 @@ try {
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
 
   const editingWindow = await context.newPage();
-  await editingWindow.goto(`${origin}/login`, { waitUntil: "domcontentloaded" });
+  await editingWindow.goto(`${origin}/app/login`, { waitUntil: "domcontentloaded" });
   await editingWindow.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-  await page.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "检查更新", exact: true }).waitFor();
   // A controller may precede this window's application registration callback.
   // Finish both automatic checks against A before offering/gating candidate B.
@@ -101,7 +101,7 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
   assert.equal(await editingWindow.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
   assert.equal(await page.getByText("有新版本可用", { exact: true }).count(), 0);
-  await page.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "重新加载并更新" }).click();
   const blocked = page.getByRole("dialog", { name: "立即更新合谱？" });
   await blocked.waitFor();
@@ -144,13 +144,13 @@ try {
   activeBuild = builds.first;
   const automatic = await browser.newContext({ locale: "zh-CN", serviceWorkers: "allow" });
   const running = await automatic.newPage();
-  await running.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await running.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   await running.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await running.reload({ waitUntil: "domcontentloaded" });
   await running.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   assert.equal(await running.evaluate(() => document.documentElement.dataset.buildId), buildIds.first);
   const remaining = await automatic.newPage();
-  await remaining.goto(`${origin}/login`, { waitUntil: "domcontentloaded" });
+  await remaining.goto(`${origin}/app/login`, { waitUntil: "domcontentloaded" });
   await remaining.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   activeBuild = builds.second;
   // The product's foreground check discovers the new build automatically.
@@ -158,13 +158,13 @@ try {
   await running.getByRole("button", { name: "重新加载并更新", exact: true }).waitFor({ timeout: 45000 });
   await running.close();
   const stillRunning = await automatic.newPage();
-  await stillRunning.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await stillRunning.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   assert.equal(await stillRunning.evaluate(() => document.documentElement.dataset.buildId), buildIds.first,
     "another open application window must retain the current worker");
   await remaining.close();
   await stillRunning.close();
   const restarted = await automatic.newPage();
-  await restarted.goto(`${origin}/about`, { waitUntil: "domcontentloaded" });
+  await restarted.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   assert.equal(await restarted.evaluate(() => document.documentElement.dataset.buildId), buildIds.second,
     "a prepared update must apply automatically after all old windows exit");
   // WebKit can open B from the network while releasing the last A client,
@@ -217,7 +217,7 @@ try {
     });
   });
   const fast = await fastContext.newPage();
-  await fast.goto(`${origin}/about?slow-handover`, { waitUntil: "domcontentloaded" });
+  await fast.goto(`${origin}/app/about?slow-handover`, { waitUntil: "domcontentloaded" });
   await waitForPage(fast, async () => (await navigator.serviceWorker.getRegistration())?.active?.state === "activated");
   await fast.reload({ waitUntil: "domcontentloaded" });
   await fast.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -305,7 +305,7 @@ async function verifyConfirmedUpdate(browser, origin) {
         window.missedHandover = window.candidate;
       }, { capture: true });
     });
-    await page.goto(origin);
+    await page.goto(origin + "/app/");
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     const silent = await context.newPage();
     await silent.addInitScript(() => {
@@ -313,8 +313,8 @@ async function verifyConfirmedUpdate(browser, origin) {
         if (event.data?.type === "SAME_PAGE_UPDATE_PROBE") event.stopImmediatePropagation();
       });
     });
-    await silent.goto(origin + "/about");
-    await page.goto(origin + "/about");
+    await silent.goto(origin + "/app/about");
+    await page.goto(origin + "/app/about");
     await Promise.all([page, silent].map(tab => waitForInitialUpdateCheck(tab, "about")));
     const button = name => page.getByRole("button", { name, exact: true });
     await publishOnCheck(page, button("检查更新"));
@@ -358,8 +358,8 @@ async function verifyAnimationCaching(browser, origin) {
   try {
     const page = await context.newPage();
     const requestStart = animationRequests.length;
-    // An explicit landing-page visit skips drive restoration, which can remount the demos.
-    await page.goto(`${origin}/#home`, { waitUntil: "domcontentloaded" });
+    // The offline product guide is part of the App. The public home is outside its scope.
+    await page.goto(`${origin}/app/mine/product`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
@@ -371,15 +371,15 @@ async function verifyAnimationCaching(browser, origin) {
     const playPersonal = personal.getByRole("button", playControl);
     await playShared.waitFor();
     assert.equal(await illustrations.count(), 5);
-    const activeNote = page.locator("#feature-notes [data-note-feature]:not([inert])");
+    const activeNote = page.locator("#feature-notes [data-note-feature=shared]");
     await expect(activeNote).toHaveAttribute("data-note-feature", "shared");
-    await expect(illustrations.getByRole("button", playControl)).toHaveCount(1);
+    await expect(illustrations.getByRole("button", playControl)).toHaveCount(5);
     await shared.scrollIntoViewIfNeeded();
     await waitForImage(shared, false);
     assert.equal(animationRequests.length, requestStart, "install and reduced motion must not fetch animations");
 
     // Entering the viewport with motion enabled loads exactly the viewed demo.
-    await page.getByRole("link", { name: "关于与更新", exact: true }).click();
+    await page.goto(origin + "/app/about");
     await page.getByRole("heading", { name: "应用版本", exact: true }).waitFor();
     await page.setViewportSize({ width: 320, height: 640 });
     const status = page.getByRole("status");
@@ -393,14 +393,16 @@ async function verifyAnimationCaching(browser, origin) {
     await mkdir("artifacts/verification/update-feedback", { recursive: true });
     await page.screenshot({ path: `artifacts/verification/update-feedback/${browser.browserType().name()}-mobile.png`, fullPage: true });
 
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    await page.goBack();
     await shared.waitFor();
-    // Back navigation can restore the footer with the practice animations in view.
-    // Return to the top while motion is reduced before testing one visible WebP.
+    // This guide starts directly with the notes section. Keep just its
+    // heading and copy in view until the first illustration enters.
+    await page.setViewportSize({ width: 320, height: 160 });
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await expect(shared).not.toBeInViewport();
     assert.equal(animationRequests.length, requestStart, "returning with reduced motion must not fetch animations");
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 320, height: 320 });
     // Motion changes remount the illustration. Scroll its stable slide into view.
     await activeNote.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
     await expect(shared).toBeInViewport({ ratio: 0.5 });
@@ -421,7 +423,7 @@ async function verifyAnimationCaching(browser, origin) {
     assert.equal(animationRequests.length, requestStart + 1, "offline replay must use the runtime cache");
     await waitForImage(shared, false);
 
-    for (const [route, heading] of [["/", "一份谱，一起练"], ["/mine/product", "产品介绍"]]) {
+    for (const [route, heading] of [["/app/mine/product", "产品介绍"], ["/app/choirs/fixture/mine/product", "产品介绍"]]) {
       const offline = await context.newPage();
       const navigation = await offline.goto(origin + route, { waitUntil: "domcontentloaded" });
       assert.ok(navigation.fromServiceWorker());
@@ -432,9 +434,7 @@ async function verifyAnimationCaching(browser, origin) {
       await offline.close();
     }
 
-    await page.getByRole("button", { name: "个人笔记", exact: true }).click();
-    await expect(activeNote).toHaveAttribute("data-note-feature", "personal");
-    await expect(playShared).toHaveCount(0);
+    await expect(playShared).toHaveCount(1);
     await expect(playPersonal).toHaveCount(1);
     await personal.scrollIntoViewIfNeeded();
     const offlineFailure = page.waitForEvent("requestfailed", {
@@ -493,7 +493,7 @@ async function serveRequest(request, response, root) {
       response.setHeader("Cache-Control", "no-store");
       await navigationGate; response.end("ready"); return;
     }
-    if (activationGate && root === builds.second && requestUrl.pathname === "/sw.js") {
+    if (activationGate && root === builds.second && requestUrl.pathname === "/app/sw.js") {
       response.setHeader("Content-Type", "text/javascript");
       response.setHeader("Cache-Control", "no-store");
       response.end(await readFile(path.join(root, "sw.js"), "utf8") +
@@ -508,7 +508,7 @@ FetchEvent.prototype.respondWith = function(response) {
 };`);
       return;
     }
-    if (root === builds.second && requestUrl.pathname === "/") await preparationGate;
+    if (root === builds.second && requestUrl.pathname === "/app/") await preparationGate;
     if (requestUrl.pathname.startsWith("/api/")) {
       serveApi(requestUrl.pathname, response);
       return;
@@ -522,9 +522,9 @@ FetchEvent.prototype.respondWith = function(response) {
       }
     }
 
-    const requestedPath = requestUrl.pathname === "/"
+    const requestedPath = requestUrl.pathname === "/app/"
       ? "index.html"
-      : requestUrl.pathname.slice(1);
+      : requestUrl.pathname === "/app/sw.js" ? "sw.js" : requestUrl.pathname.slice(1);
     let filePath = safeAssetPath(root, requestedPath);
     try {
       if (!(await stat(filePath)).isFile()) throw new Error("not a file");

@@ -13,10 +13,10 @@
       event.ports[0]?.postMessage(mode?.expiresAt > Date.now() ? mode.route : null);
     });
     if (workers.controller) return;
-    const registration = await workers.getRegistration('/');
-    const script = '/sw.js?assets=' + build;
-    if (!registration) {
-      await workers.register(script, { scope: '/', updateViaCache: 'none' });
+    const registration = await workers.getRegistration('/app/');
+    const script = '/app/sw.js?assets=' + build;
+    if (!registration || registration.scope === location.origin + "/") {
+      await workers.register(script, { scope: '/app/', updateViaCache: 'none' });
     } else if (registration.active || registration.installing?.scriptURL !== location.origin + script) {
       return;
     }

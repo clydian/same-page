@@ -12,11 +12,12 @@ const workerCode = (await build({ entryPoints: ['service-worker/sw.ts'], bundle:
 const recoveryCode = (await build({ stdin: { contents: `
   import { ShellRecovery } from './src/client/updates/shell-recovery';
   import { setUpdateRoute, holdUpdate } from './src/client/updates/update-safety';
-  setUpdateRoute('/drives');
+  setUpdateRoute('/about');
   const recovery = new ShellRecovery(() => location.reload());
   let release;
   window.setRecoverySafe = safe => { release?.(); release = safe ? undefined : holdUpdate(); };
-  addEventListener('pageshow', event => { if (event.persisted) void recovery.check(); });
+  // About checks on mount as well as on a persisted return, after the new client can answer probes.
+  addEventListener('pageshow', () => void recovery.check());
   setInterval(() => recovery.tick(), 250);
 `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022' })).outputFiles[0].text;
 const digest = text => 'sha256-' + createHash('sha256').update(text).digest('base64');
@@ -30,7 +31,7 @@ function probes(own) {
   return `navigator.serviceWorker.addEventListener('message',async event=>{
     if(window.unknown)return;
     if(event.data?.type==='SAME_PAGE_SHELL_PROBE') {
-      const buildId=${own ? JSON.stringify(own) : "await new Promise(resolve=>{const c=new MessageChannel();c.port1.onmessage=e=>{c.port1.close();resolve(e.data.buildId)};navigator.serviceWorker.controller.postMessage({type:'SAME_PAGE_SHELL_IDENTITY'},[c.port2])})"};
+      const buildId=${JSON.stringify(own)};
       event.ports[0]?.postMessage({buildId,cacheName:''});
     }
     if(event.data?.type==='SAME_PAGE_UPDATE_PROBE'){window.probeCount=(window.probeCount||0)+1;event.ports[0]?.postMessage(event.data.requested===true&&window.safe!==false&&!(window.rejectSecond&&window.probeCount>=2));}
@@ -44,7 +45,7 @@ function release(number) {
     window.fixtureBuild=${JSON.stringify(id)};
     window.restores=[];addEventListener('pageshow',e=>{window.restores.push(e.persisted);const events=JSON.parse(localStorage.getItem('fixture-restores')||'[]');events.push({build:window.fixtureBuild,persisted:e.persisted});localStorage.setItem('fixture-restores',JSON.stringify(events))});
     ${probes(id)}
-    navigator.serviceWorker.register('/sw.js');
+    navigator.serviceWorker.register('/app/sw.js');
     ${recoveryCode}
   </script>`;
   return { id, html, script };
@@ -53,16 +54,16 @@ const server = createServer((request, response) => {
   const current = release(version);
   const pathname = new URL(request.url, 'http://localhost').pathname;
   response.setHeader('Cache-Control', 'no-cache');
-  if (pathname === '/sw.js') {
+  if (pathname === '/app/sw.js') {
     const entries = [
-      { url: '/', revision: current.id, bytes: Buffer.byteLength(current.html), integrity: digest(current.html) },
+      { url: '/app/', revision: current.id, bytes: Buffer.byteLength(current.html), integrity: digest(current.html) },
       { url: `/assets/${current.id}.js`, revision: current.id, bytes: Buffer.byteLength(current.script), integrity: digest(current.script) },
     ];
     response.setHeader('Content-Type', 'text/javascript');
     response.end(`const __SAME_PAGE_BUILD_ID__=${JSON.stringify(current.id)};self.__WB_MANIFEST=${JSON.stringify(entries)};\n${workerCode}`);
   } else if (pathname === '/api/outside') {
     response.setHeader('Content-Type', 'text/html');
-    response.end(`<!doctype html><h1>Outside shell</h1><script>${probes(null)}</script>`);
+    response.end('<!doctype html><h1>Outside shell</h1>');
   } else if (pathname.startsWith('/assets/')) {
     if (pathname !== `/assets/${current.id}.js`) { response.writeHead(404); response.end(); return; }
     response.setHeader('Content-Type', 'text/javascript'); response.end(current.script);
@@ -78,14 +79,14 @@ async function pollPage(page, predicate, argument) {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   throw new Error('Service worker lifecycle condition timed out: ' + JSON.stringify(await page.evaluate(async () => {
-    const reg = await navigator.serviceWorker.getRegistration();
-    return { active: reg?.active?.state, waiting: reg?.waiting?.state, installing: reg?.installing?.state, locks: await navigator.locks.query(), records: await Promise.all((await (await caches.open('same-page-shell-registry-v1:' + encodeURIComponent(location.origin + '/'))).keys()).map(async key => { const record = await (await caches.match(key)).json(); return { buildId: record.buildId, activated: record.activated }; })) };
+    const reg = await navigator.serviceWorker.getRegistration('/app/');
+    return { active: reg?.active?.state, waiting: reg?.waiting?.state, installing: reg?.installing?.state, locks: await navigator.locks.query(), records: await Promise.all((await (await caches.open('same-page-shell-registry-v1:' + encodeURIComponent(location.origin + '/app/'))).keys()).map(async key => { const record = await (await caches.match(key)).json(); return { buildId: record.buildId, activated: record.activated }; })) };
   })));
 }
 async function waiting(page, expected) {
-  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/app/')).update(); });
   await pollPage(page, async expected => {
-    const worker = (await navigator.serviceWorker.getRegistration())?.waiting;
+    const worker = (await navigator.serviceWorker.getRegistration('/app/'))?.waiting;
     if (!worker) return false;
     return new Promise(resolve => {
       const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 1000);
@@ -96,7 +97,7 @@ async function waiting(page, expected) {
 }
 async function apply(page) {
   return page.evaluate(async () => {
-    const waiting = (await navigator.serviceWorker.getRegistration()).waiting;
+    const waiting = (await navigator.serviceWorker.getRegistration('/app/')).waiting;
     return new Promise(resolve => {
       const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 10000);
       channel.port1.onmessage = event => { clearTimeout(timer); channel.port1.close(); resolve(event.data?.safe === true); };
@@ -106,7 +107,7 @@ async function apply(page) {
 }
 async function active(page, expected) {
   await pollPage(page, async expected => {
-    const worker = (await navigator.serviceWorker.getRegistration())?.active;
+    const worker = (await navigator.serviceWorker.getRegistration('/app/'))?.active;
     if (!worker || worker.state !== 'activated') return false;
     return new Promise(resolve => {
       const channel = new MessageChannel(); const timer = setTimeout(() => { channel.port1.close(); resolve(false); }, 1000);
@@ -123,7 +124,7 @@ try {
     try {
       const context = await browser.newContext({ serviceWorkers: 'allow' });
       const page = await context.newPage();
-      await page.goto(origin); await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+      await page.goto(origin + '/app/about'); await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
       await active(page, buildId(1)); await page.reload();
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
       await page.evaluate(() => new Promise((resolve, reject) => {
@@ -162,9 +163,16 @@ try {
       if (engine === chromium) assert.equal(baselineRestored, true, 'BFCache baseline did not really restore; do not count a fresh navigation as BFCache coverage');
       await page.evaluate(() => window.setRecoverySafe(false));
       await page.goto(origin + '/api/outside');
+      // The out-of-scope page cannot hold an update waiting. Drive the
+      // handover from another App tab while the original is in BFCache.
+      const updater = await context.newPage();
+      await updater.goto(origin + '/app/about');
+      await updater.waitForFunction(() => !!navigator.serviceWorker.controller);
       for (version = historyVersion + 1; version <= restoredVersion; version++) {
-        await waiting(page, buildId(version)); assert.equal(await apply(page), true); await active(page, buildId(version));
+        await waiting(updater, buildId(version)); assert.equal(await apply(updater), true); await active(updater, buildId(version));
       }
+      await updater.close();
+      await page.bringToFront();
       version = restoredVersion;
       await page.goBack({ waitUntil: 'commit' }); await page.waitForFunction(() => typeof window.fixtureBuild === 'string');
       const restoredBuild = await page.evaluate(() => window.fixtureBuild);

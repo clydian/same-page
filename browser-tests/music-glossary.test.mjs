@@ -94,7 +94,7 @@ test("Tools opens the music glossary on its first offline visit", { timeout: 90_
   await page.getByRole("button", { name: "返回", exact: true }).tap();
   await expect(page).toHaveURL(/\/tools$/);
 
-  const choirTools = `${fixture.origin}/choirs/${fixture.choirId}/tools`;
+  const choirTools = `${fixture.origin}/app/choirs/${fixture.choirId}/tools`;
   await page.goto(`${choirTools}?experience=1`);
   await glossary.tap();
   await expect(page).toHaveURL(`${choirTools}/music-glossary?experience=1`);

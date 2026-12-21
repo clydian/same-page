@@ -427,6 +427,7 @@ jobs:
         run: |
           npm ci --prefix android
           node scripts/frontend-release.mjs upload "$GITHUB_SHA"
+          node scripts/publish-website.mjs --initial
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

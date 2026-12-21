@@ -1,3 +1,4 @@
+import { appTransition } from "../website";
 import { connectionOrigins } from "../connection/config";
 import { releasePrefix, releaseSha256, sharedAlphaTabKey } from "../../src/shared/release-channels";
 import type { Env } from "../env";
@@ -32,11 +33,16 @@ async function releaseAssetResponse(request: Request, env: Env): Promise<Respons
   if (url.pathname.startsWith("/_releases/") && !fixed) return unavailable(404);
   const selected = fixed ? null : await selectChannelRelease(env, preference(request).channel);
   if (!fixed && !selected) return unavailable();
-  const name = url.pathname.slice(1);
+  const release = fixed ? await manifest(env, fixed[1], true) : await selected?.readManifest();
+  const scoped = Boolean(release?.files["app-scope.json"]);
+  if (!fixed && release) {
+    const transition = appTransition(url, scoped);
+    if (transition) return transition;
+  }
+  const name = url.pathname === "/app/sw.js" ? "sw.js" : url.pathname.slice(1);
   // Legacy public resources have exact names; unknown files are never HTML.
   const file = fixed?.[2] ?? (name === "sw.js" || name === "build.json" || name === "manifest.webmanifest" || /\.[a-z0-9]+$/i.test(name) || /^(?:assets|pdfjs|font|soundfont|playback|third-party)\//.test(name) ? name : "index.html");
   if (!file || file.includes("..") || file.includes("%") || file.startsWith("/") || file.startsWith("_")) return unavailable(404);
-  const release = fixed ? await manifest(env, fixed[1], true) : await selected?.readManifest();
   const entry = release?.files[file];
   if (!release || !entry) return !fixed && file !== "index.html" ? await legacyAsset(request, env) ?? unavailable(404) : unavailable(404);
   const id = release.buildId;
@@ -47,7 +53,7 @@ async function releaseAssetResponse(request: Request, env: Env): Promise<Respons
   if (verified && (verified.byteLength !== entry.bytes || await releaseSha256(verified) !== entry.sha256)) return unavailable(404);
   const headers = new Headers({ ...security, "Content-Type": entry.contentType, "Content-Length": String(object.size), ETag: object.httpEtag,
     "Cache-Control": fixed ? "public, max-age=31536000, immutable" : "private, no-store", "X-Same-Page-Frontend": id });
-  if (file === "sw.js") { headers.set("Service-Worker-Allowed", "/"); headers.set("Cache-Control", "private, no-store"); }
+  if (file === "sw.js") { headers.set("Service-Worker-Allowed", scoped ? "/app/" : "/"); headers.set("Cache-Control", "private, no-store"); }
   // Prefix paths are physical files, never directory/HTML redirects.
   if (file === "index.html") {
     headers.set("Content-Location", releasePrefix(id) + "index.html");

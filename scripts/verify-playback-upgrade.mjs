@@ -48,7 +48,7 @@ try {
       const prefix = /^\/_releases\/([a-f0-9]{40})\/(.+)$/.exec(pathname);
       if (prefix?.[1] === ids[1]) updateAssets.push(prefix[2]);
       const id = prefix?.[1] ?? selected;
-      const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname.slice(1));
+      const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname === '/app/sw.js' ? 'sw.js' : pathname.slice(1));
       if(failPlayer && id===ids[1] && /musicxml-engine-/.test(file)) { response.writeHead(503); response.end(); return; }
       const root = roots.get(id), resolved = root && path.resolve(root,file);
       if(!resolved || !resolved.startsWith(root+path.sep)) { response.writeHead(404); response.end(); return; }
@@ -69,7 +69,7 @@ try {
     } catch { response.writeHead(404); response.end(); }
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const origin=`http://127.0.0.1:${server.address().port}`, reader=`${origin}/choirs/visual-choir/scores/visual-score`;
+  const origin=`http://127.0.0.1:${server.address().port}`, reader=`${origin}/app/choirs/visual-choir/scores/visual-score`;
   const profile=path.join(temporary,'profile');
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options });
   await context.addInitScript(()=>localStorage.setItem('reader-gesture-hint-seen','true'));
@@ -89,7 +89,7 @@ try {
     await expect.poll(()=>page.evaluate(()=>window.__audioAnalysers.some(analyser=>{const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);return samples.some(value=>Math.abs(value)>.0001);})),{timeout:15000}).toBe(true);
     await page.getByRole('button',{name:'暂停',exact:true}).click();
   };
-  await page.goto(origin+'/about');
+  await page.goto(origin+'/app/about');
   const initialBar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(initialBar).toBeVisible();
   const cancel = page.getByRole('button', { name: '取消下载', exact: true });
@@ -126,7 +126,7 @@ try {
   await back.click();
   await page.getByRole('link', { name: '我的', exact: true }).click();
   await page.getByRole('link', { name: /^关于与更新/ }).click();
-  await expect(page).toHaveURL(origin+'/about');
+  await expect(page).toHaveURL(origin+'/app/about');
   const check = page.getByRole('button', { name: /^(重试)?检查更新$/ });
   await expect(check).toBeEnabled();
   console.log('A MXL is offline-ready');

@@ -151,7 +151,7 @@ test('Start requests the microphone from the click and explains actionable captu
     };
   });
   await page.goto(`${origin}/app`);
-  await page.waitForURL(`${origin}/choirs/${choirId}`);
+  await page.waitForURL(`${origin}/app/choirs/${choirId}`);
   await enterSightSinging(page);
   await page.getByRole('button', { name: title }).click();
   const run = page.locator('.challenge-run');
