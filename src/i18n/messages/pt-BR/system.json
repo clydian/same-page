@@ -304,6 +304,7 @@
     "switchFailed": "A troca não foi concluída, verifique a rede e tente novamente. A versão atual continua em execução."
   },
   "resourcePreparation": {
+    "background": "Os recursos offline estão sendo preparados em segundo plano.",
     "ready": "Os recursos do aplicativo e do jogador estão prontos. A partitura ainda precisa ser salva na máquina local separadamente.",
     "finishing": "Verificação de recursos concluída, instalação sendo concluída...",
     "verifying": "Verificando e economizando recursos...",

@@ -38,11 +38,16 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   external.on("request", request => {
     if (new URL(request.url()).pathname === "/api/guest/install-handoff/redeem") assert.equal(new URL(external.url()).hash, "");
   });
+  await external.goto(fixture.origin);
+  await external.locator("#faq").getByRole("link", { name: "打开安装页" }).click();
+  await expect(external).toHaveURL(fixture.origin + "/app/install");
+  await expect(external.getByText(/点分享按钮/)).toBeVisible();
+  await expect(external.getByRole("alert")).toHaveCount(0);
   await external.goto(bridge);
   await expect(external.getByText("点分享按钮", { exact: false })).toBeVisible();
   assert.equal(new URL(external.url()).hash, "");
   await external.screenshot({ path: "artifacts/verification/install-onboarding/03-safari.png" });
-  await external.getByRole("link", { name: "先看乐谱" }).click();
+  await external.getByRole("link", { name: "先看谱" }).click();
   await expect(external.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
   await external.getByRole("button", { name: "怎么安装", exact: true }).click();
   await external.getByText("添加时遇到问题？", { exact: true }).click();
@@ -113,7 +118,9 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   const androidPage = await android.newPage();
   await androidPage.goto(bridge);
   await expect(androidPage.getByText("打开浏览器菜单 ⋮", { exact: false })).toBeVisible();
-  await expect(androidPage.getByText("添加时遇到问题？").locator("..")).not.toHaveAttribute("open");
+  const trouble = androidPage.getByText("添加时遇到问题？").locator("..");
+  await expect(trouble).not.toHaveAttribute("open");
+  await expect(trouble).toContainText("Google Play");
   assert.equal(await androidPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/04-android.png" });
   await androidPage.evaluate(() => {
@@ -141,6 +148,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await simulateStandalone(revoked);
   await revoked.addCookies(cookies);
   const revokedLaunch = await revoked.newPage();
+  await revokedLaunch.goto(fixture.origin + "/app/install");
+  await expect(revokedLaunch.getByRole("heading", { name: /已从合谱应用打开/ })).toBeVisible();
+  await revokedLaunch.goto(bridge);
+  await expect(revokedLaunch.getByRole("alert")).toContainText("链接已过期或失效");
+  assert.equal(new URL(revokedLaunch.url()).hash, "");
+  await expect(revokedLaunch.getByText(/已从合谱应用打开/)).toHaveCount(0);
   await revokedLaunch.clock.install();
   let revokedReads = 0;
   revokedLaunch.on("request", request => { if (isGuestLookup(request)) revokedReads++; });

@@ -304,6 +304,7 @@
     "switchFailed": "Der Wechsel ist nicht abgeschlossen. Bitte überprüfen Sie das Netzwerk und versuchen Sie es erneut. Die aktuelle Version läuft weiterhin."
   },
   "resourcePreparation": {
+    "background": "Die Offline-Dateien werden im Hintergrund vorbereitet.",
     "ready": "Anwendungs- und Player-Ressourcen sind bereit. Die Musikpartitur muss noch separat auf dem lokalen Computer gespeichert werden.",
     "finishing": "Ressourcenüberprüfung abgeschlossen, Installation wird abgeschlossen...",
     "verifying": "Ressourcen prüfen und sparen...",

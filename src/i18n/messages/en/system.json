@@ -304,6 +304,7 @@
     "switchFailed": "The switch is not completed, please check the network and try again. The current version continues to run."
   },
   "resourcePreparation": {
+    "background": "Offline resources are being prepared in the background.",
     "ready": "Application and player resources are ready. The score still needs to be saved to the local machine separately.",
     "finishing": "Resource verification completed, installation is being completed...",
     "verifying": "Verifying and saving resources...",

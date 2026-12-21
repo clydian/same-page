@@ -304,6 +304,7 @@
     "switchFailed": "El cambio no se completa, verifique la red e inténtelo nuevamente. La versión actual continúa ejecutándose."
   },
   "resourcePreparation": {
+    "background": "Los recursos sin conexión se preparan en segundo plano.",
     "ready": "Los recursos de aplicación y reproductor están listos. La partitura aún debe guardarse en la máquina local por separado.",
     "finishing": "Se completó la verificación de recursos, se está completando la instalación...",
     "verifying": "Verificando y guardando recursos...",

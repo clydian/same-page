@@ -76,7 +76,7 @@ export default function InstallPage() {
           if (active) { setNeedsLogin(true); setDestination(`/choirs/${encodeURIComponent(driveId)}`); }
           return;
         }
-        if (!response.ok) throw new Error(response.status === 401 ? "expired" : "network");
+        if (!response.ok) throw new Error(token && response.status === 401 ? "expired" : "network");
         const guest = guestSessionResponseSchema.parse(await response.json());
         if (!active) return;
         if (!localUserId) await activateGuestLocalOwner(guest.choir.id, controller.signal);
@@ -90,20 +90,48 @@ export default function InstallPage() {
   }, [direct, checking, external, token, driveId, localUserId, attempt, navigate]);
 
   const ready = external ? Boolean(link) : Boolean(destination);
+  const inApp = install?.runningInApp;
+  const complete = install?.requested || install?.hidden;
+  const showGuide = ready && !error && !complete;
+  const android = guide === "android";
+  const title = inApp && ready && !error ? t("installPage.launched")
+    : external ? t(guide === "ios-external" ? "installPage.openSafari" : "installPage.openBrowser")
+    : t("installEntry.install");
   return <main className="install-page page-shell">
     <Link className="install-brand" to="/" state={{ home: true }}><img src={assetUrl("icon-192.png")} alt="" width="48" height="48" /><span>{t("installPage.brand")}</span></Link>
     <div className="install-page-card">
-      <p className="install-eyebrow">{external ? t("installPage.switchBrowser") : t("installPage.addIcon")}</p>
-      <h1>{external ? guide === "ios-external" ? t("installPage.openSafari") : t("installPage.openBrowser") : t("installPage.rehearse")}</h1>
-      {!external && <ResourcePreparation install />}
+      <h1>{title}</h1>
       {!ready && !error && <p role="status">{t("installPage.preparing")}</p>}
-      {error && <div role="alert"><p>{t(error)}</p><Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button></div>}
-      {ready && !install?.hidden && !install?.requested && <>
-        {guide === "android" ? <><InstallButton native className="primary-button install-native" />{!install?.nativeAvailable && <InstallSteps guide={guide} />}</> : external || !install?.nativeAvailable ? <InstallSteps guide={guide} /> : <InstallButton native className="primary-button install-native" />}
-        {external ? <><p className="install-note">{direct ? t("installSteps.launch") : needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p><details className="install-fallback"><summary>{t("installPage.missingBrowser")}</summary><p>{t("install.copyInto", { browser: guide === "ios-external" ? " Safari " : t("install.systemBrowser") })}</p><CopyInstallLink url={link} /></details>{hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}</> : <><p className="install-note">{direct ? t("installSteps.launch") : t("installPage.openApp")}</p><details className="install-fallback"><summary>{t("installPage.trouble")}</summary><p>{t("installPage.optionMissing")}</p><p>{t("installPage.iconMissing")}</p></details></>}
+      {error && <div role="alert">
+        <p>{t(error)}</p>
+        {error !== "installPage.expired" && <Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button>}
+      </div>}
+      {showGuide && <>
+        {install?.promptInstall ? <InstallButton native className="primary-button install-native" /> : <InstallSteps guide={guide} />}
+        {external && hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}
+        {!direct && <p className="install-note">{external ? needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume") : t("installPage.openApp")}</p>}
       </>}
-      {install?.runningInApp ? <p>{t("installPage.launched")}</p> : (install?.requested || install?.hidden) && <InstallCompletion guide={guide} />}
-      <Link className="install-skip" to={destination ?? (driveId ? `/choirs/${encodeURIComponent(driveId)}` : "/")} state={{ home: true }}>{t("installPage.skip")}</Link>
+      {complete && !inApp && ready && !error && <InstallCompletion guide={guide} />}
+      <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
+        to={destination ?? (driveId ? `/choirs/${encodeURIComponent(driveId)}` : "/")} state={{ home: true }}>{t("installPage.skip")}</Link>
+      {showGuide && !external && <ResourcePreparation install compact />}
+      {showGuide && <details className="install-fallback">
+        <summary>{t(external ? "installPage.missingBrowser" : "installPage.trouble")}</summary>
+        {external ? <>
+          <p>{t("install.copyInto", { browser: guide === "ios-external" ? " Safari " : t("install.systemBrowser") })}</p>
+          <CopyInstallLink url={link} />
+        </> : <>
+          {install?.promptInstall && <InstallSteps guide={guide} />}
+          {android ? <>
+            <p>{t("installFaq.androidNetwork")}</p>
+            <p>{t("installProvider.androidHelp")}</p>
+            {!install?.promptInstall && <InstallButton />}
+          </> : guide === "desktop" ? <p>{t("installFaq.missing")}</p> : <>
+            <p>{t("installProvider.safariHelp")}</p>
+            <p>{t("installFaq.ios")}</p>
+          </>}
+        </>}
+      </details>}
     </div>
   </main>;
 }

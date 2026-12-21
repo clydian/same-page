@@ -304,6 +304,7 @@
     "switchFailed": "Il passaggio non è stato completato, controlla la rete e riprova. La versione attuale continua a funzionare."
   },
   "resourcePreparation": {
+    "background": "Le risorse offline vengono preparate in background.",
     "ready": "Le risorse dell'applicazione e del giocatore sono pronte. La partitura musicale deve ancora essere salvata separatamente sul computer locale.",
     "finishing": "Verifica delle risorse completata, l'installazione è in fase di completamento...",
     "verifying": "Verifica e risparmio di risorse...",

@@ -304,6 +304,7 @@
     "switchFailed": "切換未完成，請檢查網路後重試。當前版本繼續運行。"
   },
   "resourcePreparation": {
+    "background": "正在背景準備離線資源。",
     "ready": "應用和播放器資源已準備好。樂譜仍需另行保存至本機。",
     "finishing": "資源校驗完成，正在完成安裝…",
     "verifying": "正在校驗並保存資源…",

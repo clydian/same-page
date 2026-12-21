@@ -2,7 +2,7 @@ import { useAppLocale, useMessages } from "../../i18n";
 import { useId } from 'react';
 import { useUpdateStatus } from './use-update-status';
 import './resource-preparation.css';
-export function ResourcePreparation({ install = false }: { install?: boolean }) {
+export function ResourcePreparation({ install = false, compact = false }: { install?: boolean; compact?: boolean }) {
   const t = useMessages("system");
   const { locale } = useAppLocale();
   const mb = (bytes: number) => `${(bytes / 1_000_000).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false })} MB`;
@@ -19,6 +19,11 @@ export function ResourcePreparation({ install = false }: { install?: boolean }) 
   // separately; receiving all bytes must never imply successful installation.
   const percent = progress ? Math.floor(progress.preparedBytes / progress.totalBytes * 100) : null;
   const determinate = progress && !verifying && progress.preparedBytes < progress.totalBytes;
+  if (compact) return <section className="resource-preparation">
+    <p role="status">{t("resourcePreparation.background")}</p>
+    <progress aria-label={t("resourcePreparation.offlineProgress")} max={progress?.totalBytes ?? 1}
+      value={determinate ? progress.preparedBytes : undefined} />
+  </section>;
   return <section className="resource-preparation" aria-label={install ? t("resourcePreparation.offline") : t("resourcePreparation.update")}>
     <p><span aria-live="polite">{title}</span>{determinate && <span className="resource-preparation-percent">{percent}%</span>}</p>
     <progress aria-label={install ? t("resourcePreparation.offlineProgress") : t("resourcePreparation.updateProgress")} aria-describedby={description}

@@ -17,9 +17,10 @@ export function InstallSteps({ guide }: { guide: InstallGuide }) {
   ] : guide === "android" ? [
     { icon: EllipsisVertical, title: t("installSteps.browserMenu"), detail: t("installSteps.browserMenuHelp") },
     { icon: Download, title: t("installSteps.installAndroid"), detail: t("installSteps.installAndroidHelp") },
+  ] : /Macintosh.*Version\/.*Safari\//.test(navigator.userAgent) ? [
+    { icon: SquarePlus, title: t("installSteps.safariDock"), detail: t("installSteps.launch") },
   ] : [
     { icon: Download, title: t("installSteps.installDesktop"), detail: t("installSteps.installDesktopHelp") },
-    { icon: SquarePlus, title: t("installSteps.safariDock"), detail: t("installSteps.launch") },
   ];
-  return <ol className="install-steps">{steps.map(({ icon: Icon, title, detail }, index) => <li key={title}><span aria-hidden="true"><Icon size={23} /></span><div><strong>{index + 1}. {title}</strong><p>{detail}</p></div></li>)}</ol>;
+  return <ol className="install-steps">{steps.map(({ icon: Icon, title, detail }, index) => <li key={title}><span aria-hidden="true"><Icon size={23} /></span><div><strong>{steps.length > 1 && `${index + 1}. `}{title}</strong><p>{detail}</p></div></li>)}</ol>;
 }

@@ -224,7 +224,7 @@
     "optionMissing": "没有看到添加选项？iPhone / iPad 可用 Safari 的分享菜单；Android 可换浏览器尝试。",
     "iconMissing": "Android 添加后没有图标？在系统设置中找到当前浏览器的权限，允许“创建桌面快捷方式”（如有）。Chrome 安装也可能受 Google Play 服务或网络影响。",
     "launched": "现在已从合谱应用打开，可以继续看谱。",
-    "skip": "先看乐谱"
+    "skip": "先看谱"
   },
   "installProvider": {
     "cancelled": "已取消安装。你可以继续使用合谱，稍后从菜单查看安装方法。",
@@ -304,6 +304,7 @@
     "switchFailed": "切换未完成，请检查网络后重试。当前版本继续运行。"
   },
   "resourcePreparation": {
+    "background": "正在后台准备离线资源。",
     "ready": "应用和播放器资源已准备好。乐谱仍需另行保存到本机。",
     "finishing": "资源校验完成，正在完成安装…",
     "verifying": "正在校验并保存资源…",
