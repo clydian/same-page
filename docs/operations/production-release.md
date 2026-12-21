@@ -151,7 +151,7 @@ PDF.js legacy 仍要求 `Promise.withResolvers`。发布验证包括缺失该 AP
 2. 下载失败或 artifact 过期：重跑包含 integration、verify 和 deploy 的完整工作流。相同 SHA 允许重试；不允许在部署阶段临时构建一份新产物。`npm run deploy` 仅供已获授权的手工恢复，要求 `SAME_PAGE_RELEASE_SHA` 与已校验的 release.json 一致，不构建、不迁移，也不替代完整发布流程；执行时须停止并发 CI 发布并单独记录。
 3. 迁移失败：使用本次步骤记录的 D1 Time Travel 恢复点和迁移前聚合结果，先确定哪些迁移已应用。保留非取消的部署锁，不要在迁移过程中启动另一次写入。修复幂等迁移后重试同 SHA 或发布后继修复。
 4. Worker/静态资源上传或线上身份验收失败：检查 expected SHA、上传 artifact、线上 health/build.json/HTML/脚本各自版本与 Actions 原始错误。传播超时不能写成功；可重试同 SHA 的 deploy，仍须重新执行恢复点和迁移核查。
-5. 代码回滚采用新的 `git revert` 提交，经过完整验证和同一发布链路向前发布，使发布顺序仍单调。先核对回滚代码与当前 schema 是否兼容；迁移不兼容时先设计明确的数据恢复/前向修复，不能直接用旧 Worker 覆盖新 schema。恢复 D1 是单独、明确授权的生产操作，应说明可能丢失恢复点之后的数据并核查 R2 一致性；本工作流不会自动恢复数据库。
+5. 回滚发布脚本时保留 #1085 的共享读取与审计。若目标 Worker 不支持共享读取，须先[恢复并核验 alphaTab 版本副本](frontend-release-cleanup.md#alphatab-源码快照的复用与回退)。代码回滚采用新的 `git revert` 提交，经过完整验证和同一发布链路向前发布，使发布顺序仍单调。先核对回滚代码与当前 schema 是否兼容；迁移不兼容时先设计明确的数据恢复/前向修复，不能直接用旧 Worker 覆盖新 schema。恢复 D1 是单独、明确授权的生产操作，应说明可能丢失恢复点之后的数据并核查 R2 一致性；本工作流不会自动恢复数据库。
 6. GitHub 发布记录缺失或历史分叉时，先重建可信版本证据并恢复正常 main 历史；正常发布不提供强制忽略开关。首次启用记录时只读核对线上 Worker SHA，必须能在完整 Git 历史中解析。
 
 默认通过 CI 发布。手工恢复完成后须记录源码、artifact、D1、Worker deployment ID 和独立线上验收；恢复点、流水线通过、外部身份提供方成功和实机验收各自独立。
