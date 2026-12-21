@@ -1,12 +1,26 @@
 import { z } from "zod";
 
 export const measureNumber = z.string().regex(/^[\w.-]{1,12}$/);
+const jpeg = z.string().max(600000).startsWith("data:image/jpeg;base64,/9j/");
+const ref = z.strictObject({
+  id: z.string().min(1).max(128),
+  revision: z.number().int().nonnegative(),
+  kind: z.enum(["personal", "shared", "markdown", "pdf"]),
+});
+export const material = ref.extend({ name: z.string().max(256) });
+export type Material = z.infer<typeof material>;
+export const choice = ref.extend({
+  page: z.number().int().min(1).max(10000).optional(),
+  image: jpeg.optional(),
+});
+export type Choice = z.infer<typeof choice>;
 export const selection = z.strictObject({
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
   measures: z.array(measureNumber).min(1).max(2).optional(),
   question: z.string().trim().min(1).max(400).optional(),
-  image: z.string().max(600000).startsWith("data:image/jpeg;base64,/9j/").optional(),
+  image: jpeg.optional(),
+  materials: z.array(choice).max(3).optional(),
 });
 const tone = z.strictObject({
   part: z.string().regex(/^P[0-9]{1,3}$/),
@@ -27,9 +41,12 @@ export const passage = z.strictObject({
 export const evidence = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("xml"), bars: z.array(passage).min(1).max(2) }),
   z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse"]) }),
+  z.strictObject({ source: z.literal("materials") }),
 ]);
 export type Bars = z.infer<typeof passage>[];
-export const probe = z.strictObject({ source: z.literal("xml") }).or(evidence.options[1]);
+export const probe = z
+  .strictObject({ source: z.literal("xml"), materials: z.array(material) })
+  .or(evidence.options[1].extend({ materials: z.array(material) }));
 export type Evidence = z.infer<typeof evidence>;
 
 // Only plain text and a bounded list of observations. All controls, notes and
@@ -48,7 +65,7 @@ export const answer = z.strictObject({
     .string()
     .regex(/^[1-9][0-9]?$/)
     .nullable(),
-  basis: z.enum(["events", "visual", "insufficient"]),
+  basis: z.enum(["events", "visual", "insufficient", "materials"]),
   headline: plain(42),
   explanation: plain(160),
   evidence: z
@@ -58,7 +75,11 @@ export const answer = z.strictObject({
 });
 export type Answer = z.infer<typeof answer>;
 
-export const reply = z.strictObject({ answer, info: evidence });
+export const reply = z.strictObject({
+  answer,
+  info: evidence,
+  used: z.array(z.number().int().min(0).max(2)).max(3),
+});
 export function decodeResponse(response: unknown, source: Evidence["source"]): Answer {
   const envelope = z
     .object({
@@ -75,7 +96,8 @@ export function decodeResponse(response: unknown, source: Evidence["source"]): A
   if ((source === "xml") !== (result.basis === "events")) throw Error("source");
   const { blocks, voice } = result;
   if (blocks[0] !== "Summary" || new Set(blocks).size !== blocks.length) throw Error("layout");
-  if (source === "pdf" && blocks.some((b) => b !== "Summary" && b !== "Findings"))
+  if (source === "pdf" && result.basis === "materials") throw Error("source");
+  if (source !== "xml" && blocks.some((b) => b !== "Summary" && b !== "Findings"))
     throw Error("image_capability");
   if (
     blocks.includes("Voice") !== (voice !== null) ||

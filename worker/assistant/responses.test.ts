@@ -77,3 +77,64 @@ test("oversized requests stop before authentication or model access", async () =
   );
   expect(response.status).toBe(413);
 });
+
+test("read_sources rejects unlisted references before reading and closes tools after one read", async () => {
+  const read = vi.fn(async () => [{ type: "input_text", text: "slow practice" }]);
+  const reading = { entries: [{ kind: "personal", name: "Practice" }], read, used: [] };
+  const send = () =>
+    analyze(
+      { key: "test", daily: 2, model: "fixture" },
+      "How?",
+      { source: "materials" },
+      undefined,
+      new AbortController().signal,
+      reading,
+    );
+  let refs = [2];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (body.tools.length) {
+      expect(body.input[0].content).toHaveLength(2);
+      expect(JSON.stringify(body.input)).not.toContain("slow practice");
+      return Response.json({
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            name: "read_sources",
+            call_id: "call_1",
+            arguments: JSON.stringify({ refs }),
+          },
+        ],
+      });
+    }
+    expect(body.tools).toEqual([]);
+    expect(body.input[2]).toEqual({
+      type: "function_call_output",
+      call_id: "call_1",
+      output: [{ type: "input_text", text: "slow practice" }],
+    });
+    const answer = {
+      basis: "materials",
+      headline: "Practice",
+      explanation: "Start slowly [1]",
+      evidence: [{ label: "Note", detail: "Slow" }],
+      blocks: ["Summary", "Findings"],
+      voice: null,
+    };
+    return Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(answer) }] }],
+    });
+  });
+  try {
+    await expect(send()).rejects.toThrow("invalid source");
+    expect(read).not.toHaveBeenCalled();
+    refs = [1];
+    expect((await send()).basis).toBe("materials");
+    expect(read).toHaveBeenCalledWith([0]);
+    expect(reading.used).toEqual([0]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -14,9 +14,14 @@
     "insufficient": "Falta contexto",
     "voices": "Voz",
     "numbers": "Um ou dois números de compasso separados por vírgula",
-    "privacy": "A pergunta e as notas ou a imagem selecionada serão enviadas à OpenAI. Compartilhe apenas com autorização.",
+    "privacy": "A pergunta, os nomes das fontes selecionadas e o conteúdo solicitado serão enviados à OpenAI. Compartilhe apenas com autorização.",
     "invalid": "Confira os números. Cada compasso deve ser único e legível.",
-    "off": "Assistente desativado."
+    "off": "Assistente desativado.",
+    "materials": "Fontes disponíveis",
+    "scope": "Notas de texto sincronizadas nesta página e anexos da partitura. Até 3 fontes, incluindo uma página PDF.",
+    "pdfPage": "Página do anexo",
+    "include": "Incluir a seleção da partitura",
+    "used": "Fontes consultadas"
   },
   "selectedNotesVisibleToRecipients": "As notas selecionadas serão incluídas no PDF e poderão ser vistas por quem receber o arquivo.",
   "signInRequiredForScore": "Use uma conta que tenha acesso a esta partitura.",

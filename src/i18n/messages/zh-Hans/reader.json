@@ -14,9 +14,14 @@
     "insufficient": "图像线索不足",
     "voices": "声部",
     "numbers": "输入一到两个小节号，用逗号分隔",
-    "privacy": "提问会将问题和所选音符或预览图发送给 OpenAI。请确认有权分享。",
+    "privacy": "提问会向 OpenAI 发送问题、勾选的资料名称及按需读取的内容。请确认有权分享。",
     "invalid": "未找到唯一且可解析的小节，请核对编号。",
-    "off": "乐谱助理尚未启用。"
+    "off": "乐谱助理尚未启用。",
+    "materials": "可用资料",
+    "scope": "本页已同步的文字批注和本谱附件。最多选 3 项，其中 PDF 限 1 页。",
+    "pdfPage": "附件页码",
+    "include": "同时分析当前谱面",
+    "used": "实际查阅"
   },
   "selectedNotesVisibleToRecipients": "勾选的笔记会写进 PDF，收到文件的人都能看到。",
   "signInRequiredForScore": "请用有访问权限的账号登录。",

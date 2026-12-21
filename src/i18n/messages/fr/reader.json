@@ -14,9 +14,14 @@
     "insufficient": "Contexte incomplet",
     "voices": "Voix",
     "numbers": "Un ou deux numéros de mesure séparés par une virgule",
-    "privacy": "La question et les notes ou l’image sélectionnée seront envoyées à OpenAI. Vérifiez vos droits de partage.",
+    "privacy": "La question, les noms des sources choisies et le contenu demandé seront envoyés à OpenAI. Vérifiez vos droits de partage.",
     "invalid": "Vérifiez les numéros des mesures. Chacune doit être unique et lisible.",
-    "off": "Assistant de partition désactivé."
+    "off": "Assistant de partition désactivé.",
+    "materials": "Sources disponibles",
+    "scope": "Notes textuelles synchronisées de cette page et pièces jointes de la partition. Jusqu’à 3 sources, dont une page PDF.",
+    "pdfPage": "Page de la pièce jointe",
+    "include": "Inclure la sélection de la partition",
+    "used": "Sources consultées"
   },
   "selectedNotesVisibleToRecipients": "Les notes sélectionnées sont intégrées au PDF et visibles par toute personne qui reçoit le fichier.",
   "signInRequiredForScore": "Utilisez un compte qui a accès à cette partition.",

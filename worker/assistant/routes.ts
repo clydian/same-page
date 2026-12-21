@@ -5,7 +5,8 @@ import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
 import { supportsMusicXml } from "../attachments/protocol";
 import { selection, type Evidence } from "../../src/shared/score-assistant";
-import { analyze, configuration } from "./responses";
+import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
+import { analyze, configuration, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore } from "./passage";
 
@@ -26,13 +27,20 @@ assistantRoutes.post(
     if (limited) return limited;
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
-    const { page, version, measures, image, question } = input.data;
+    const { page, version, measures, image, question, materials = [] } = input.data;
     if (
-      (!question && (measures || image)) ||
-      (question && !measures && !image) ||
+      (!question && (measures || image || materials.length)) ||
+      new Set(materials.map((m) => m.id)).size !== materials.length ||
+      materials.filter((m) => m.kind === "pdf").length > 1 ||
+      materials.some((m) =>
+        m.kind === "pdf" ? !m.page || !m.image || !validCrop(m.image, 1280) : !!(m.page || m.image),
+      ) ||
+      (question && !measures && !image && !materials.length) ||
       (measures && new Set(measures).size !== measures.length)
     )
       return c.body(null, 400);
+    if ((image?.length ?? 0) + materials.reduce((sum, m) => sum + (m.image?.length ?? 0), 0) > 600000)
+      return c.body(null, 413);
     const row = await c.env.DB.prepare(
       `SELECT a.id, f.object_key, f.size_bytes, f.etag
       FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
@@ -47,8 +55,13 @@ assistantRoutes.post(
       .bind(choirId, scoreId, version, page)
       .first<{ id: string | null; object_key: string | null; size_bytes: number; etag: string }>();
     if (!row) return c.body(null, 403);
+    const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
+    const rows = !question || materials.length ? await catalog(c.env, scope) : [];
+    const options = rows.map(({ id, kind, revision, name }) => ({ id, kind, revision, name }));
+    const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
-    if (row.id) {
+    if (onlyMaterials) info = { source: "materials" };
+    else if (row.id) {
       if (!row.object_key || !row.etag) return c.body(null, 403);
       info = { source: "pdf", reason: "parse" };
       if (row.size_bytes <= 262144) {
@@ -58,7 +71,7 @@ assistantRoutes.post(
         const bytes = new Uint8Array(await object.arrayBuffer());
         try {
           const parts = parseScore(bytes);
-          if (!question) return c.json({ source: "xml" });
+          if (!question) return c.json({ source: "xml", materials: options });
           if (!measures) return c.body(null, 409);
           const bars = measures.map((n) => extract(parts, n));
           if (bars.some((b) => !b)) return c.body(null, 422);
@@ -70,7 +83,7 @@ assistantRoutes.post(
         }
       }
     }
-    if (!question) return c.json(info);
+    if (!question) return c.json({ ...info, materials: options });
     if (info.source === "pdf" && !image) return c.body(null, 409);
     if (image && !validCrop(image)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.
@@ -86,12 +99,31 @@ assistantRoutes.post(
       .run();
     if (!lease.meta.changes) return c.body(null, 429);
     try {
-      const exhausted = await limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
+      const reserve = () => limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
+      const reading: Reading | undefined = materials.length
+        ? {
+            entries: authorize(rows, materials).map(({ kind, name }, i) => ({
+              kind,
+              name,
+              page: kind === "markdown" ? undefined : (materials[i].page ?? page),
+            })),
+            used: [],
+            read: async (indices) => {
+              const output = await readMaterials(c.env, scope, materials, indices);
+              const limited = await reserve();
+              if (limited) throw limited;
+              return output;
+            },
+          }
+        : undefined;
+      const exhausted = await reserve();
       if (exhausted) return exhausted;
       const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
-      const answer = await analyze(config, question, info, image, signal);
-      return c.json({ answer, info });
-    } catch {
+      const answer = await analyze(config, question, info, image, signal, reading);
+      return c.json({ answer, info, used: reading?.used ?? [] });
+    } catch (error) {
+      if (error instanceof SourceDenied) return c.body(null, 403);
+      if (error instanceof Response) return error;
       return c.body(null, 502);
     } finally {
       await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
@@ -102,7 +134,7 @@ assistantRoutes.post(
 );
 
 // Only small baseline/progressive JPEGs. Treat the client crop as untrusted visual evidence.
-function validCrop(url: string) {
+function validCrop(url: string, maxHeight = 512) {
   try {
     const bytes = atob(url.slice(23));
     if (!bytes.endsWith("\xff\xd9")) return false;
@@ -111,7 +143,7 @@ function validCrop(url: string) {
       const marker = bytes.charCodeAt(i + 1),
         size = word(i + 2);
       if (size < 2 || i + 2 + size > bytes.length) return false;
-      if (marker === 192 || marker === 194) return word(i + 5) <= 512 && word(i + 7) <= 1280;
+      if (marker === 192 || marker === 194) return word(i + 5) <= maxHeight && word(i + 7) <= 1280;
       i += 2 + size;
     }
   } catch {

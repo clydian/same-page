@@ -14,9 +14,14 @@
     "insufficient": "Bildkontext fehlt",
     "voices": "Stimme",
     "numbers": "Eine oder zwei Taktnummern mit Komma getrennt",
-    "privacy": "Die Frage und die Noten oder das Vorschaubild werden an OpenAI gesendet. Nur mit Erlaubnis teilen.",
+    "privacy": "Frage, ausgewählte Quellennamen und angeforderte Inhalte gehen an OpenAI. Nur mit Erlaubnis teilen.",
     "invalid": "Bitte eindeutige, lesbare Takte auswählen.",
-    "off": "Der Notenassistent ist deaktiviert."
+    "off": "Der Notenassistent ist deaktiviert.",
+    "materials": "Verfügbare Quellen",
+    "scope": "Synchronisierte Textnotizen dieser Seite und Anhänge dieser Partitur. Bis zu 3 Quellen, darunter eine PDF-Seite.",
+    "pdfPage": "Anhangseite",
+    "include": "Aktuellen Notenausschnitt einbeziehen",
+    "used": "Gelesene Quellen"
   },
   "selectedNotesVisibleToRecipients": "Ausgewählte Notizen werden in das PDF übernommen und sind für alle sichtbar, die es erhalten.",
   "signInRequiredForScore": "Melde dich mit einem Konto an, das Zugriff auf diese Partitur hat.",

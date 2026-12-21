@@ -14,9 +14,14 @@
     "insufficient": "Contesto incompleto",
     "voices": "Voce",
     "numbers": "Uno o due numeri di battuta separati da una virgola",
-    "privacy": "La domanda e le note o l’immagine selezionata verranno inviate a OpenAI. Condividi solo con autorizzazione.",
+    "privacy": "La domanda, i nomi delle fonti selezionate e i contenuti richiesti saranno inviati a OpenAI. Condividi solo con autorizzazione.",
     "invalid": "Verifica i numeri. Ogni battuta deve essere univoca e leggibile.",
-    "off": "Assistente disattivato."
+    "off": "Assistente disattivato.",
+    "materials": "Fonti disponibili",
+    "scope": "Note di testo sincronizzate della pagina e allegati dello spartito. Fino a 3 fonti, inclusa una pagina PDF.",
+    "pdfPage": "Pagina allegata",
+    "include": "Includi la selezione dello spartito",
+    "used": "Fonti consultate"
   },
   "selectedNotesVisibleToRecipients": "Le note selezionate vengono incluse nel PDF e sono visibili a chiunque lo riceva.",
   "signInRequiredForScore": "Usa un account con accesso a questa partitura.",

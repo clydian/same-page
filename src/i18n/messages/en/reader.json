@@ -14,9 +14,14 @@
     "insufficient": "Missing visual context",
     "voices": "Voice",
     "numbers": "Enter one or two measure numbers separated by a comma",
-    "privacy": "Asking sends your question and the selected notes or preview image to OpenAI. Share only with permission.",
+    "privacy": "Asking sends your question, selected source names and requested content to OpenAI. Share only with permission.",
     "invalid": "Check the measure numbers. Each must identify one readable measure.",
-    "off": "Score assistant is not enabled."
+    "off": "Score assistant is not enabled.",
+    "materials": "Available sources",
+    "scope": "Synced text notes on this page and attachments for this score. Choose up to 3 sources, including one PDF page.",
+    "pdfPage": "Attachment page",
+    "include": "Include the current score selection",
+    "used": "Sources read"
   },
   "selectedNotesVisibleToRecipients": "Selected notes are written into the PDF and visible to anyone who receives it.",
   "signInRequiredForScore": "Use an account that has access to this score.",
