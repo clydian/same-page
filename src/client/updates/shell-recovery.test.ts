@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import { usePageRecoveryStatus } from './use-update-status';
 import { ShellRecovery } from './shell-recovery';
 import { holdUpdate, setUpdateRoute } from './update-safety';
+import { readUpdateStatus, setUpdateStatus } from './update-status';
 
 let reply: unknown;
 let recovery: ShellRecovery;
@@ -24,6 +25,21 @@ beforeEach(() => {
   reload = vi.fn<() => void>(); recovery = new ShellRecovery(reload);
 });
 afterEach(() => { recovery.dispose(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('keeps the slow activation notice through a successful shell audit while reload is blocked', async () => {
+  const previous = readUpdateStatus();
+  const release = holdUpdate();
+  try {
+    setUpdateStatus({ phase: 'applying', message: '', messageKey: 'updateController.switchSlow' });
+    reply = { available: true, activeReady: true, activeBuild: 'abcdef1' };
+    await recovery.check();
+    expect(readUpdateStatus().messageKey).toBe('updateController.switchSlow');
+    expect(reload).not.toHaveBeenCalled();
+    release();
+    recovery.tick();
+    expect(reload).toHaveBeenCalledOnce();
+  } finally { release(); setUpdateStatus(previous); }
+});
 
 it('defers a lost-shell reload until guarded navigation leaves the reader and local work finishes', async () => {
   setUpdateRoute('/choirs/test/scores/score');
