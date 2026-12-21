@@ -263,7 +263,9 @@ export class UpdateController {
     if (this.phase === "ready" && this.deferred && this.deferred.worker !== this.registration?.waiting) {
       this.show(this.candidate ? "ready" : "error", this.candidate ? prepared : "updateController.unavailable");
     }
-    if (this.phase === "ready" && Date.now() >= this.autoRetryAt && canApplyUpdate()) this.beginApply(false);
+    // A missing reply is not a veto. Keep the original port for a late
+    // acknowledgment instead of automatically replacing a live attempt.
+    if (this.phase === "ready" && !this.stopApply && Date.now() >= this.autoRetryAt && canApplyUpdate()) this.beginApply(false);
   };
 
   apply = () => this.beginApply(true);
@@ -320,10 +322,7 @@ export class UpdateController {
       if (!active || this.disposed) return;
       this.checkShell?.();
       if (accepted) this.show("applying", "updateController.switchSlow");
-      else {
-        this.autoRetryAt = Date.now() + 10000;
-        this.show("ready", "updateController.approvalPending");
-      }
+      else this.show("ready", "updateController.approvalPending");
     }, 10000);
     waiting.addEventListener("statechange", changed);
     this.stopApply = () => { active = false; clearTimeout(timeout); waiting.removeEventListener("statechange", changed); channel.port1.close(); };

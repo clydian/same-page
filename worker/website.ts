@@ -1,3 +1,4 @@
+import retirement from "./retire-sw.js?raw";
 import { legacyAppPath } from "../src/client/pwa-navigation";
 import type { Env } from "./env";
 
@@ -10,10 +11,8 @@ export function appTransition(url: URL, scoped: boolean) {
   // A Location without a fragment inherits the original fragment in the browser.
   const redirect = (path: string) => new Response(null, { status: 307, headers: { ...noStore, Location: path + search } });
   if (pathname === (scoped ? "/sw.js" : "/app/sw.js")) {
-    // No skipWaiting, claim, cache cleanup or client navigation. Wait for old
-    // readers/editors to close before relinquishing the old registration.
-    return new Response('self.addEventListener("activate", e => e.waitUntil(self.registration.unregister()));', {
-      headers: { ...noStore, "Content-Type": "text/javascript", "X-Content-Type-Options": "nosniff" },
+    return new Response(`const legacyAppPath = ${legacyAppPath};\n${retirement}`, {
+      headers: { ...noStore, "Content-Type": "text/javascript", "X-Content-Type-Options": "nosniff", "X-Same-Page-Retire": "1" },
     });
   }
   if (!scoped) {
