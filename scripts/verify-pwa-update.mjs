@@ -292,9 +292,23 @@ async function verifyConfirmedUpdate(browser, origin) {
     await silent.goto(origin + "/about");
     await page.goto(origin + "/about");
     await Promise.all([page, silent].map(tab => waitForInitialUpdateCheck(tab, "about")));
-    activeBuild = builds.second;
     const button = name => page.getByRole("button", { name, exact: true });
-    await button("检查更新").click();
+    // An independent SW check before the click can repurpose Check as Cancel.
+    // Publish B for the update requested by the real click, keeping A until then.
+    await page.exposeFunction("publishConfirmedBuild", () => { activeBuild = builds.second; });
+    const check = button("检查更新");
+    await check.evaluate(async element => {
+      const registration = await navigator.serviceWorker.ready;
+      element.addEventListener("click", () => {
+        const update = registration.update.bind(registration);
+        registration.update = async () => {
+          delete registration.update;
+          await window.publishConfirmedBuild();
+          return update();
+        };
+      }, { capture: true, once: true });
+    });
+    await check.click();
     const apply = button("重新加载并更新");
     const dialog = page.getByRole("dialog", { name: "立即更新合谱？" });
     await apply.waitFor({ timeout: 45000 });

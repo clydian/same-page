@@ -36,6 +36,8 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
   const drive = `${server.origin}/choirs/visual-choir`;
   await page.goto(drive);
   await page.getByRole("link", { name: "我的", exact: true }).tap();
+  // Drive settings populate above Appearance when bootstrap resolves.
+  await expect(page.getByRole("link", { name: "阅读偏好", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "外观", exact: true }).tap();
   await page.getByRole("radio", { name: "深色", exact: true }).check();
   await page.getByRole("radio", { name: "深色界面下的谱面：反色" }).check();
