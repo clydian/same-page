@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export const dictationSeconds = 60;
 export const measureNumber = z.string().regex(/^[\w.-]{1,12}$/);
 const jpeg = z.string().max(600000).startsWith("data:image/jpeg;base64,/9j/");
 const ref = z.strictObject({

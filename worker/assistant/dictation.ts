@@ -1,3 +1,4 @@
+import { dictationSeconds } from "../../src/shared/score-assistant";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment, Env } from "../env";
@@ -35,7 +36,7 @@ export function wavAudio(pcm: Uint8Array) {
 export const dictationRoutes = new Hono<AppEnvironment>();
 dictationRoutes.post(
   "/choirs/:choirId/scores/:scoreId/assistant/dictate",
-  bodyLimit({ maxSize: 30 * bytesPerSecond, onError: (c) => c.body(null, 413) }),
+  bodyLimit({ maxSize: dictationSeconds * bytesPerSecond, onError: (c) => c.body(null, 413) }),
   async (c) => {
     c.header("Cache-Control", "private, no-store");
     const ai = c.env.AI;
@@ -57,12 +58,8 @@ dictationRoutes.post(
       return c.body(null, 403);
     if (c.req.header("Content-Type") !== "application/octet-stream") return c.body(null, 415);
     const pcm = new Uint8Array(await c.req.arrayBuffer());
-    if (pcm.length < bytesPerSecond / 4 || pcm.length % 2 || pcm.length > 30 * bytesPerSecond)
+    if (pcm.length < bytesPerSecond / 4 || pcm.length % 2 || pcm.length > dictationSeconds * bytesPerSecond)
       return c.body(null, 400);
-    // One reservation per attempt across all users, keyed by UTC calendar day.
-    const day = new Date().toISOString().slice(0, 10);
-    const exhausted = await limitDriveMutation(c, day, "assistant-dictation-budget", 300, 86400000);
-    if (exhausted) return exhausted;
     try {
       c.req.raw.signal.throwIfAborted();
       const output = await ai.run("@cf/openai/whisper-large-v3-turbo", {

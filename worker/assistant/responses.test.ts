@@ -139,11 +139,12 @@ test("read_sources rejects unlisted references before reading and closes tools a
   }
 });
 
-test("dictation stays off without its own switch and caps untrusted audio at 30 seconds", async () => {
+test("dictation stays off without its own switch and caps untrusted audio at 60 seconds", async () => {
   const { dictationRoutes } = await import("./dictation");
   const path = "/choirs/a/scores/b/assistant/dictate";
   const send = (bytes: number) =>
     dictationRoutes.request(path, { method: "POST", body: new Uint8Array(bytes) }, env);
   expect((await send(8000)).status).toBe(503);
-  expect((await send(960001)).status).toBe(413);
+  expect((await send(1920000)).status).toBe(503);
+  expect((await send(1920001)).status).toBe(413);
 });

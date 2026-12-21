@@ -5,7 +5,7 @@
     "stop": "Ferma e trascrivi",
     "converting": "Trascrizione…",
     "voiceError": "Dettatura non riuscita. Controlla il microfono o scrivi.",
-    "voiceNotice": "Cloudflare trascrive l’audio al termine della registrazione (max 30 s).",
+    "voiceNotice": "Cloudflare trascrive l’audio al termine della registrazione (max 60 s).",
     "badge": "AI",
     "title": "Assistente musicale",
     "measure": "Battuta {n}",

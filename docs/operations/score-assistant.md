@@ -31,6 +31,6 @@ Worker 的运行配置如下。任何密钥都不能放进 Vite 变量。
 
 默认关闭。需已开启乐谱助理，另外在目标 Worker 设置 Workers AI 绑定 `AI` 和变量 `ASSISTANT_DICTATION=1`。使用 Wrangler 时顶层绑定为 `"ai": { "binding": "AI" }`。本仓库不预设远程 AI 绑定，本地验证请使用替身。删除开关可停止转写，不影响打字。
 
-点击麦克风后才请求权限。停止录音或达到 30 秒时，浏览器把单声道 16 kHz PCM 发给 Worker，后者构造 WAV 并调用 `@cf/openai/whisper-large-v3-turbo`。转写只填入草稿，点击发送才向问答模型提问。录音中取消、离开面板或切到后台会丢弃录音。应用不持久保存音频。已发出的请求可能产生用量。
+点击麦克风后才请求权限。停止录音或达到 60 秒时，浏览器把单声道 16 kHz PCM 发给 Worker，后者构造 WAV 并调用 `@cf/openai/whisper-large-v3-turbo`。转写只填入草稿，点击发送才向问答模型提问。录音中取消、离开面板或切到后台会丢弃录音。应用不持久保存音频。已发出的请求可能产生用量。
 
-每用户每分钟最多 6 次，每个使用同一 D1 的实例组每天合计最多 300 次，按 UTC 零点分日。按每次 30 秒估算最多 150 分钟，约 6995 Neurons。服务端按请求预留，失败也占次数。该限制无法反映同账户其他服务的用量，不能保证付费账户零费用。[Cloudflare 计费说明](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+每用户每分钟最多 6 次，防止短时间重复提交。合谱不再设置全站每日转写次数上限。Workers AI 免费额度为同一账户每天合计 10,000 Neurons，北京时间 08:00 重置。Workers Free 耗尽后无法继续转写，Workers Paid 超出部分自动计费。启用前请核实套餐及账户其他用量。语音不可用时仍可打字，问答模型单独计费。[Cloudflare 计费说明](https://developers.cloudflare.com/workers-ai/platform/pricing/)

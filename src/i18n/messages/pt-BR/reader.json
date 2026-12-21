@@ -5,7 +5,7 @@
     "stop": "Parar e transcrever",
     "converting": "Transcrevendo…",
     "voiceError": "Falha no ditado. Verifique o microfone ou digite.",
-    "voiceNotice": "A Cloudflare transcreve o áudio ao fim da gravação (máx. 30 s).",
+    "voiceNotice": "A Cloudflare transcreve o áudio ao fim da gravação (máx. 60 s).",
     "badge": "AI",
     "title": "Assistente de partituras",
     "measure": "Compasso {n}",

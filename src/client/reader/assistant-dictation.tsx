@@ -1,3 +1,4 @@
+import { dictationSeconds } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { useMessages } from "../../i18n";
@@ -36,9 +37,14 @@ async function capture(
       channelCount: 1,
       channelCountMode: "explicit",
       outputChannelCount: [1],
-      processorOptions: { beatFrames: 0, beats: 0, durationFrames: rate * 30, chunkFrames: 800 },
+      processorOptions: {
+        beatFrames: 0,
+        beats: 0,
+        durationFrames: rate * dictationSeconds,
+        chunkFrames: 800,
+      },
     });
-    const samples = new Int16Array(rate * 30);
+    const samples = new Int16Array(rate * dictationSeconds);
     let count = 0;
     return await new Promise<Int16Array<ArrayBuffer>>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
@@ -92,7 +98,10 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
     time(0);
     setPhase("start");
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]);
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout((dictationSeconds + 15) * 1000),
+      ]);
       const pcm = await capture(
         signal,
         (finish) => {
@@ -145,7 +154,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         <>
           <span role="status">
             {phase === "record"
-              ? t("assistant.recording") + " · " + seconds + "/30"
+              ? t("assistant.recording") + " · " + seconds + "/" + dictationSeconds
               : phase === "convert"
                 ? t("assistant.converting")
                 : "…"}
