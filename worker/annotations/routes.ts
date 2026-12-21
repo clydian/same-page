@@ -512,15 +512,16 @@ function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreL
 }
 
 function serializePulledAnnotations(rows: PullResultRow[]) {
-  const latestById = new Map<string, AnnotationObjectRecord>();
+  // Page by operation, but decode only the last visible projection of each object.
+  const latestById = new Map<string, ObjectRow>();
   // The checkpoint is present even when there are no operations in the page.
   let nextCursor = rows[0].effective_cursor;
   for (const row of rows) {
     if (row.sequence === null) break;
     nextCursor = row.sequence;
-    latestById.set(row.id, serializeObject(row));
+    latestById.set(row.id, row);
   }
-  return { hasMore: rows.length === 500, cursor: nextCursor, objects: [...latestById.values()] };
+  return { hasMore: rows.length === 500, cursor: nextCursor, objects: Array.from(latestById.values(), serializeObject) };
 }
 
 async function resolveScoreAccess(

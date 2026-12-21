@@ -1,6 +1,6 @@
 import { cleanupAnnotationLayers } from "./annotations/cleanup";
 import { RECOVERY_PERIOD_MS } from "./lifecycle/cleanup";
-import type { SharedLayerManagementSummary } from "../src/shared/annotations";
+import { annotationPayloadSchema, type SharedLayerManagementSummary } from "../src/shared/annotations";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
 import {
@@ -17,6 +17,7 @@ import {
   describe,
   expect,
   it,
+  vi,
   type TestContext,
 } from "vitest";
 
@@ -1451,7 +1452,7 @@ it("reader sync preserves the cursor only for the same listed layer IDs", async 
   expect(await (await request()).json()).toMatchObject({ state: "trashed" });
 });
 
-it("pages repeated edits before deduplication and skips settled history on reader sync", async () => {
+it("pages repeated edits before deduplication and skips settled history on reader sync", async ({ onTestFinished }) => {
   const fixture = await createFixture();
   const id = crypto.randomUUID();
   expect((await push(fixture, [operation(id, fixture.layerId, 0, "笔记")])).status).toBe(200);
@@ -1489,7 +1490,10 @@ it("pages repeated edits before deduplication and skips settled history on reade
     expect(response.status).toBe(200);
     return response.json<{ layers: { layers: { id: string }[] }; annotations: { cursor: number } }>();
   };
+  const parse = vi.spyOn(annotationPayloadSchema, "parse");
+  onTestFinished(() => { parse.mockRestore(); });
   const first = await sync(999999, []);
+  expect(parse).toHaveBeenCalledTimes(1);
   expect(first.annotations).toMatchObject({ objects: [{ id }], hasMore: true });
   const layerIds = first.layers.layers.map(layer => layer.id);
   const last = await sync(first.annotations.cursor, layerIds);
