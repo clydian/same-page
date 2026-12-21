@@ -8,7 +8,9 @@ import {
   sourceCall,
   reply,
   selection,
-  type RecentTurns,
+  appendTurn,
+  type History,
+  type Checkpoint,
   type Answer,
   type Bars,
   type Material,
@@ -132,7 +134,8 @@ export default function ScoreAssistant(
   const [full, expand] = useState(false);
   const [selecting, select] = useState(false);
   const [clip, attach] = useState("");
-  const [history, remember] = useState<RecentTurns>([]);
+  const [history, remember] = useState<History>([]);
+  const [checkpoint, setCheckpoint] = useState<Checkpoint>();
   const [remaining, balance] = useState<number>();
   const modal = full || selecting;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,17 +149,27 @@ export default function ScoreAssistant(
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [question, edit] = useState("");
-  const [result, show] = useState<{
-    question: string;
-    answer: Answer;
-    bars: Bars | null;
-    used: number[];
-    attachmentPage: number | null;
-  }>();
+  const [turns, show] = useState<
+    {
+      question: string;
+      answer: Answer;
+      bars: Bars | null;
+      used: number[];
+      attachmentPage: number | null;
+    }[]
+  >([]);
+  const result = turns.at(-1);
   const responseStart = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    responseStart.current?.scrollIntoView({ block: "nearest" });
-  }, [result]);
+    // A2UI lays out the reply after the turn is added.
+    const frame = requestAnimationFrame(() => {
+      const body = dialog.current?.querySelector(".sa-body");
+      if (!body) return;
+      body.scrollTop = settings || !result ? 0 : body.scrollHeight;
+      if (!settings) responseStart.current?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [result, settings, selecting, full]);
   const [error, fail] = useState<Failure>();
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -212,23 +225,9 @@ export default function ScoreAssistant(
       kind,
       revision,
     }));
-    const prior = result
-      ? [
-          ...history,
-          {
-            question: result.question,
-            summary: [
-              result.answer.headline,
-              result.answer.explanation,
-              ...result.answer.evidence.map((e) => e.label + " " + e.detail),
-            ]
-              .join(" · ")
-              .slice(0, 500),
-          },
-        ].slice(-3)
-      : history;
     const payload = {
-      history: prior.length ? prior : undefined,
+      history: history.length ? history : undefined,
+      checkpoint,
       region: clip ? (true as const) : undefined,
       provider,
       measures:
@@ -263,13 +262,17 @@ export default function ScoreAssistant(
         if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
         data = await send(call);
       }
-      const { info, answer, used, remaining } = reply.parse(data);
+      const { info, answer, used, remaining, checkpoint: next } = reply.parse(data);
       signal.throwIfAborted();
       if (info.source !== (payload.image ? "pdf" : payload.measures ? "xml" : "materials"))
         throw Error("denied");
       balance(remaining);
-      remember(prior);
-      show({ question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null });
+      if (next) setCheckpoint(next);
+      remember(appendTurn(next ? [] : history, question, answer));
+      show([
+        ...turns,
+        { question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null },
+      ]);
       edit("");
     } catch (e) {
       if (controller.signal.aborted) return;
@@ -300,7 +303,8 @@ export default function ScoreAssistant(
   }
   function clear() {
     remember([]);
-    show(undefined);
+    setCheckpoint(undefined);
+    show([]);
     fail(undefined);
   }
   function toggle(m: Material, checked: boolean) {
@@ -465,32 +469,26 @@ export default function ScoreAssistant(
                       {image && <img src={image} alt={t("assistant.region")} />}
                     </>
                   )}
-                {history.map((h, i) => (
-                  <div key={i}>
-                    <p className="sa-user">{h.question}</p>
-                    <p>{h.summary}</p>
-                  </div>
-                ))}
-                {result && (
-                  <section aria-live="polite">
-                    <p ref={responseStart} className="sa-user">
-                      {result.question}
+                {turns.map((turn, index) => (
+                  <section key={index} aria-live={turn === result ? "polite" : undefined}>
+                    <p ref={turn === result ? responseStart : null} className="sa-user">
+                      {turn.question}
                     </p>
                     <AnswerSurface
-                      key={result.question}
-                      answer={result.answer}
-                      bars={result.bars}
+                      answer={turn.answer}
+                      archived={turn !== result}
+                      bars={turn.bars}
                       onPractice={props.onPractice}
                     />
-                    {result.bars && (
+                    {turn.bars && (
                       <small>
-                        {result.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
+                        {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
                       </small>
                     )}
-                    {result.used.length > 0 && (
+                    {turn.used.length > 0 && (
                       <div className="sa-used">
                         <b>{t("assistant.used")}</b>
-                        {result.used.map((i) => {
+                        {turn.used.map((i) => {
                           const m = selected[i];
                           return (
                             m && (
@@ -499,7 +497,7 @@ export default function ScoreAssistant(
                                 {m.kind !== "markdown" &&
                                   " · " +
                                     t("pageNumber", {
-                                      pageNumber: m.kind === "pdf" ? (result.attachmentPage ?? 1) : page,
+                                      pageNumber: m.kind === "pdf" ? (turn.attachmentPage ?? 1) : page,
                                     })}
                               </div>
                             )
@@ -508,7 +506,7 @@ export default function ScoreAssistant(
                       </div>
                     )}
                   </section>
-                )}
+                ))}
               </div>
               {!settings && (focused || question.trim()) && !dictating && (
                 <small className="sa-privacy">{t("assistant.privacy")}</small>

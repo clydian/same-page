@@ -22,7 +22,7 @@
     "insufficient": "Indices insuffisants",
     "voices": "Voix",
     "model": "Modèle",
-    "privacy": "Le service choisi reçoit la question, l’extrait, les noms des sources et le contenu consulté. Les relances incluent un résumé des trois derniers échanges au maximum.",
+    "privacy": "Le service choisi reçoit le contexte de cette discussion, l’extrait, les noms des sources et le contenu consulté.",
     "invalid": "Vérifiez les numéros des mesures. Chacune doit être unique et lisible.",
     "off": "Assistant de partition désactivé.",
     "options": "Réglages de l’assistant",

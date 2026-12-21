@@ -5,7 +5,8 @@ import type { AppEnvironment } from "../env";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
 import { supportsMusicXml } from "../attachments/protocol";
-import { selection, type Evidence } from "../../src/shared/score-assistant";
+import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
+import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
 import { analyze, configuration, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
@@ -38,6 +39,7 @@ assistantRoutes.post(
       materials = [],
       provider,
       history,
+      checkpoint,
       region,
     } = input.data;
     const config = configuration(c.env, provider);
@@ -74,7 +76,7 @@ assistantRoutes.post(
     };
     const providers = (["openai", "gemma"] as const).filter((p) => configuration(c.env, p));
     if (
-      (!question && (measures || image || materials.length || call || history || region)) ||
+      (!question && (measures || image || materials.length || call || history || checkpoint || region)) ||
       (region && (!image || measures)) ||
       (call && !materials.length) ||
       new Set(materials.map((m) => m.id)).size !== materials.length ||
@@ -180,9 +182,33 @@ assistantRoutes.post(
             },
           }
         : undefined;
+      // An opaque provider item must never carry information across a permission boundary.
+      const seal = (item: Checkpoint["item"]) =>
+        JSON.stringify([
+          scope,
+          config.model,
+          row.etag,
+          materials.map(({ id, kind, revision }) => [id, kind, revision]),
+          item,
+        ]);
+      const namespace = "score-assistant-compaction";
+      if (checkpoint) {
+        const signature = decodeBase64Url(checkpoint.signature);
+        if (
+          !config.compact ||
+          !signature ||
+          !(await verifyHmac(c.env.INVITE_SECRET, namespace, seal(checkpoint.item), signature))
+        )
+          return c.body(null, 403);
+        config.previous = checkpoint.item;
+      }
       const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
       const answer = await analyze(config, question, info, image, signal, reading, history);
-      return c.json({ answer, info, remaining, used: reading?.used ?? [] });
+      const next = config.next && {
+        item: config.next,
+        signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
+      };
+      return c.json({ answer, info, checkpoint: next, remaining, used: reading?.used ?? [] });
     } catch (error) {
       if (error instanceof PageNeeded) return c.json({ call: error.call });
       if (error instanceof SourceDenied) return c.body(null, 403);

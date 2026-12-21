@@ -23,18 +23,55 @@ export const sourceCall = z.strictObject({
 export type SourceCall = z.infer<typeof sourceCall>;
 const provider = z.enum(["openai", "gemma"]);
 export type Provider = z.infer<typeof provider>;
-export const recentTurns = z
-  .array(
-    z.strictObject({
-      question: z.string().min(1).max(400),
-      summary: z.string().min(1).max(500),
-    }),
-  )
-  .max(3);
-export type RecentTurns = z.infer<typeof recentTurns>;
+// Conversation text has its own budget. Never replay raw files or tool outputs.
+const turn = z.strictObject({
+  question: z.string().min(1).max(400),
+  summary: z.string().min(1).max(800),
+});
+const textBudget = 12000;
+const history = z.array(turn).refine((items) => JSON.stringify(items).length <= textBudget);
+export type History = z.infer<typeof history>;
+
+export function appendTurn(previous: History, question: string, answer: Answer): History {
+  const summary = [
+    answer.headline,
+    answer.explanation,
+    ...answer.evidence.map((e) => e.label + " " + e.detail),
+  ].join(" · ");
+  const turns = [...previous, { question, summary }];
+  if (JSON.stringify(turns).length <= textBudget) return turns;
+  // Compress in batches so the prefix stays stable between reductions.
+  let size = 0,
+    start = turns.length;
+  while (start) {
+    const next = size + JSON.stringify(turns[start - 1]).length + 1;
+    if (next > textBudget / 2) break;
+    size = next;
+    start--;
+  }
+  const earlier = turns.slice(0, start);
+  const excerpt = earlier
+    .slice(1)
+    .map((t) => t.question.slice(0, 60) + " → " + t.summary.split(" · ")[0].slice(0, 42))
+    .join(" / ");
+  const recap = {
+    question: turns[0].question.slice(0, 200),
+    summary: turns[0].summary.slice(0, 120) + " … " + excerpt.slice(-500),
+  };
+  return [recap, ...turns.slice(start)];
+}
+
+export const compactItem = z.object({
+  type: z.literal("compaction"),
+  id: z.string().min(1).max(160).optional(),
+  encrypted_content: z.string().min(1).max(64000),
+});
+const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
+export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
   provider: provider.optional(),
-  history: recentTurns.optional(),
+  history: history.optional(),
+  checkpoint: checkpoint.optional(),
   region: z.literal(true).optional(),
   version: z.string().min(1).max(80),
   page: z.number().int().positive().max(10000),
@@ -104,6 +141,7 @@ export const answer = z.strictObject({
 export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
+  checkpoint: checkpoint.optional(),
   remaining: z.number().int().nonnegative().optional(),
   answer,
   info: evidence,

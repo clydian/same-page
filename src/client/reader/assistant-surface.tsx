@@ -219,14 +219,22 @@ const widgets: Record<Exclude<Widget, "Summary">, ComponentType> = {
 };
 const Render = renderer(widgets);
 
-export function AnswerSurface(props: Lesson) {
+export function AnswerSurface(props: Lesson & { archived?: boolean }) {
   const t = useMessages("reader");
   return (
     <current.Provider value={props}>
       {props.answer.basis !== "events" && (
         <small className="sa-basis">{t(`assistant.${props.answer.basis}`)}</small>
       )}
-      <Render answer={props.answer} />
+      {props.archived ? (
+        <>
+          <h2>{props.answer.headline}</h2>
+          <p>{props.answer.explanation}</p>
+          <Findings />
+        </>
+      ) : (
+        <Render answer={props.answer} />
+      )}
     </current.Provider>
   );
 }

@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
+import { appendTurn, selection, type History } from "../../src/shared/score-assistant";
 import { configuration, analyze } from "./responses";
 
 test("assistant requires its own key, explicit enablement and a positive limit", () => {
@@ -194,4 +195,25 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
     expect.objectContaining({ tool_choice: "required" }),
   );
   expect(read).not.toHaveBeenCalled();
+});
+
+test("follow-ups append a stable prefix and reduce long histories in batches", () => {
+  let history: History = [];
+  const answer = {
+    headline: "G7 → C",
+    explanation: "B3 → C4",
+    evidence: [{ label: "Bass", detail: "G3 → C3" }],
+    blocks: [],
+    voice: null,
+    basis: "events" as const,
+  };
+  for (let i = 0; i < 5; i++) history = appendTurn(history, "Bar " + i, answer);
+  const prefix = history;
+  history = appendTurn(history, "Next?", answer);
+  expect(history.slice(0, -1)).toEqual(prefix);
+  for (let i = 0; i < 60; i++) history = appendTurn(history, String(i) + "?".repeat(350), answer);
+  expect(history[0].question).toBe("Bar 0");
+  expect(history.at(-1)?.question).toMatch(/^59/);
+  expect(history.length).toBeLessThan(66);
+  expect(selection.safeParse({ page: 1, version: "v", history }).success).toBe(true);
 });

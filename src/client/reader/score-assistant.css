@@ -365,11 +365,15 @@ dialog.score-assistant {
   flex: none;
   width: min(100%, 680px);
 }
+.score-assistant[open] {
+  display: flex;
+  flex-direction: column;
+}
+.score-assistant[open] > :not(.sa-body) { flex-shrink: 0; }
+.score-assistant .sa-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.score-assistant section + section { margin-top: 18px; }
 .score-assistant[data-full] > .sa-body {
   flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .score-assistant[data-full] section {
   padding: 18px 0;

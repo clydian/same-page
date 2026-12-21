@@ -22,7 +22,7 @@
     "insufficient": "Zu wenige Hinweise",
     "voices": "Stimme",
     "model": "Modell",
-    "privacy": "Der gewählte Dienst erhält Frage, Auswahl, Quellennamen und abgerufene Inhalte. Bei Rückfragen werden bis zu drei Gesprächsrunden zusammengefasst mitgesendet.",
+    "privacy": "Der gewählte Dienst erhält den Gesprächskontext, die Auswahl, die Quellennamen und die abgerufenen Inhalte.",
     "invalid": "Bitte eindeutige, lesbare Takte auswählen.",
     "off": "Der Notenassistent ist deaktiviert.",
     "options": "Assistenteneinstellungen",

@@ -22,7 +22,7 @@
     "insufficient": "Faltan indicios",
     "voices": "Voz",
     "model": "Modelo",
-    "privacy": "El servicio elegido recibe la pregunta, la selección, los nombres de las fuentes y el contenido consultado. Se incluye un resumen de hasta tres intercambios previos.",
+    "privacy": "El servicio elegido recibe el contexto del chat, el fragmento, los nombres de las fuentes y el contenido consultado.",
     "invalid": "Verifica los números. Cada compás debe ser único y legible.",
     "off": "El asistente está desactivado.",
     "options": "Ajustes del asistente",

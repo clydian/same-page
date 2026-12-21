@@ -22,7 +22,7 @@
     "insufficient": "Insufficient evidence",
     "voices": "Voice",
     "model": "Model",
-    "privacy": "The selected service receives your question, selection, source names and requested content. Follow-ups include summaries of up to three previous turns.",
+    "privacy": "The selected service receives this chat’s context, the excerpt, source names and requested content.",
     "invalid": "Check the measure numbers. Each must identify one readable measure.",
     "off": "Score assistant is not enabled.",
     "options": "Assistant settings",

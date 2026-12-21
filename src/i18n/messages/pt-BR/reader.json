@@ -22,7 +22,7 @@
     "insufficient": "Evidências insuficientes",
     "voices": "Voz",
     "model": "Modelo",
-    "privacy": "O serviço escolhido recebe a pergunta, o trecho, os nomes das fontes e o conteúdo consultado. As próximas perguntas incluem um resumo de até três trocas anteriores.",
+    "privacy": "O serviço escolhido recebe o contexto da conversa, o trecho, os nomes das fontes e o conteúdo consultado.",
     "invalid": "Confira os números. Cada compasso deve ser único e legível.",
     "off": "Assistente desativado.",
     "options": "Configurações do assistente",

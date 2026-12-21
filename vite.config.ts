@@ -131,6 +131,8 @@ export default defineConfig(({ isPreview, command }) => {
         vars: {
           ...config.vars,
           ASSISTANT_ENABLED: "1",
+          ASSISTANT_MODEL: process.env.ASSISTANT_MODEL ?? "",
+          ASSISTANT_COMPACTION: process.env.ASSISTANT_COMPACTION ?? "0",
           ASSISTANT_GEMMA: gemma ? "1" : "0",
           ASSISTANT_DICTATION: dictation ? "1" : "0",
           ASSISTANT_DAILY_REQUESTS: process.env.ASSISTANT_DAILY_REQUESTS!,
