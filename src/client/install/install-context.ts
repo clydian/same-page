@@ -29,6 +29,6 @@ export function detectInstallGuide(userAgent: string, touchPoints: number): Inst
 
 export function desktopInstallGuide(userAgent: string) {
   if (/Macintosh.*Version\/.*Safari\//.test(userAgent) && !/Chrome\//.test(userAgent)) return "safari";
-  if (/\b(?:Chrome|Edg)(?:\/|$)/.test(userAgent)) return "chromium";
+  if (/\b(?:HeadlessChrome|Chrome|Edg)(?:\/|$)/.test(userAgent)) return "chromium";
   return "other";
 }

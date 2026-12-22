@@ -165,11 +165,11 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await revoked.addCookies(cookies);
   const revokedLaunch = await revoked.newPage();
   await revokedLaunch.goto(fixture.origin + "/app/install");
-  await expect(revokedLaunch.getByRole("heading", { name: /已从合谱应用打开/ })).toBeVisible();
+  await expect(revokedLaunch.getByRole("heading", { name: "已在合谱应用中打开", exact: true })).toBeVisible();
   await revokedLaunch.goto(bridge);
   await expect(revokedLaunch.getByRole("alert")).toContainText("链接已过期或失效");
   assert.equal(new URL(revokedLaunch.url()).hash, "");
-  await expect(revokedLaunch.getByText(/已从合谱应用打开/)).toHaveCount(0);
+  await expect(revokedLaunch.getByRole("heading", { name: "已在合谱应用中打开", exact: true })).toHaveCount(0);
   await revokedLaunch.clock.install();
   let revokedReads = 0;
   revokedLaunch.on("request", request => { if (isGuestLookup(request)) revokedReads++; });

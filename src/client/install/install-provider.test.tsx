@@ -5,7 +5,7 @@ import { NavigationProvider } from "../navigation/navigation";
 import { InstallProvider } from "./install-provider";
 import { InstallButton } from "./install-entry";
 import { DrivePreparation } from "../score-library/drive-preparation";
-import { detectInstallGuide } from "./install-context";
+import { desktopInstallGuide, detectInstallGuide } from "./install-context";
 
 function mount() {
   return render(<MemoryRouter><NavigationProvider><InstallProvider><InstallButton /><DrivePreparation /></InstallProvider></NavigationProvider></MemoryRouter>);
@@ -86,6 +86,10 @@ it("keeps manual installation and native offers available in a fullscreen browse
   fireEvent.click(screen.getByRole("button", { name: "添加到桌面" }));
   await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
   expect(prompt).toHaveBeenCalledTimes(1);
+});
+
+it.each(["Chrome/131.0", "HeadlessChrome/131.0", "Edg/131.0"])("recognizes desktop %s without a native install offer", token => {
+  expect(desktopInstallGuide(`Mozilla/5.0 AppleWebKit/537.36 ${token} Safari/537.36`)).toBe("chromium");
 });
 
 it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently", () => {
