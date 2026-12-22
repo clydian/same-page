@@ -14,7 +14,7 @@ import type { AppEnvironment } from '../env';
 import { memberCapabilities, operationPredicate, type PermissionMember } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
-import { assertPracticeUser, readOrdinaryPracticeMember } from './practice-result-storage';
+import { readPracticeMember } from './practice-member';
 
 const base = '/choirs/:choirId/:exerciseType{sight-singing|rhythm}/questions';
 const exerciseType = (value: string): PracticeQuestionType => value === 'rhythm' ? 'rhythm' : 'sight-singing';
@@ -190,8 +190,7 @@ sightSingingRoutes.use(`${base}/*`, async (context, next) => { context.header('C
 sightSingingRoutes.get(base, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'optional');
+  const member = await readPracticeMember(context, choirId, 'optional');
   const actor = actorFor(member);
   const rows = await db.prepare(`${questionSelection} WHERE q.choir_id = ? AND q.exercise_type = ?
     AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?) ORDER BY q.title, q.id`)
@@ -202,8 +201,7 @@ sightSingingRoutes.get(base, async context => {
 sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'optional');
+  const member = await readPracticeMember(context, choirId, 'optional');
   const id = z.uuid().safeParse(context.req.param('id'));
   const version = z.coerce.number().int().positive().optional().safeParse(context.req.query('version'));
   if (!id.success || !version.success) return context.json({ error: 'invalid_question' }, 400);
@@ -223,8 +221,7 @@ sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
 sightSingingRoutes.patch(`${base}/:id/piece`, bodyLimit({ maxSize: 2048 }), async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'required');
+  const member = await readPracticeMember(context, choirId, 'required');
   if (!actorFor(member).canPublishOfficial) throw new AuthorizationError();
   const id = z.uuid().safeParse(context.req.param('id'));
   const input = z.object({ editToken: z.uuid(), name: z.string().trim().min(1).max(80) }).strict()
@@ -249,8 +246,7 @@ sightSingingRoutes.patch(`${base}/:id/piece`, bodyLimit({ maxSize: 2048 }), asyn
 sightSingingRoutes.put(`${base}/:id`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'required');
+  const member = await readPracticeMember(context, choirId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   if (!id.success) return context.json({ error: 'invalid_question' }, 400);
   const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-question', 30);
@@ -422,8 +418,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
 sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'required');
+  const member = await readPracticeMember(context, choirId, 'required');
   const id = z.uuid().safeParse(context.req.param('id'));
   const request = z.object({ editToken: z.uuid() }).strict().safeParse(await context.req.json().catch(() => null));
   if (!id.success || !request.success) return context.json({ error: 'invalid_question' }, 400);

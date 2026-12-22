@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import type { PublishedRhythmResult, RhythmBadge, RhythmLeaderboard } from '../../src/shared/rhythm-results';
 import type { AppEnvironment } from '../env';
-import { activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember } from './practice-result-storage';
+import { readPracticeMember } from './practice-member';
+import { activeResultActor, practiceResultRoutes } from './practice-result-storage';
 
 import { practiceLeaderboard } from './practice-leaderboard';
 
@@ -14,7 +15,7 @@ async function leaderboard(context: Context<AppEnvironment>) {
   if (context.req.query('scope') === 'overall') return practiceLeaderboard(context, 'rhythm');
   context.header('Cache-Control', 'no-store');
   const { choirId } = context.req.param(), db = context.env.DB;
-  const member = await readOrdinaryPracticeMember(context, choirId);
+  const member = await readPracticeMember(context, choirId, 'optional');
   const allSpeeds = context.req.query('speed') === 'all';
   // Each current edition and voice has its own bests and participant count.
   const listing = await db.prepare(`WITH bests AS (
