@@ -50,7 +50,7 @@ export async function openPitchInput(signal: AbortSignal, onChunk: (chunk: Pitch
     };
     reader.onerror = reader.onmessageerror = () => { if (!signal.aborted) onEnded(); };
     reader.postMessage(sampleRate);
-    microphone = requestMicrophone();
+    microphone = requestMicrophone(onEnded);
     const { stream } = microphone;
     const ready = Promise.all([stream, context.audioWorklet.addModule(workletUrl)]).then(([opened]) => {
       signal.throwIfAborted();
@@ -69,7 +69,6 @@ export async function openPitchInput(signal: AbortSignal, onChunk: (chunk: Pitch
       reader.postMessage(samples, [samples.buffer]);
     };
     node.onprocessorerror = onEnded;
-    opened.getAudioTracks().forEach(track => track.addEventListener('ended', onEnded, { once: true }));
     // The worklet outputs silence; microphone audio is never monitored back.
     context.createMediaStreamSource(opened).connect(node).connect(context.destination);
     return opened;
