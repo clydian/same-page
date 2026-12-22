@@ -24,6 +24,11 @@ const buildVersion = formatBuildVersion(builtAt);
 
 const buildRunId = process.env.GITHUB_RUN_ID ?? "";
 
+const gemma = (process.env.ASSISTANT_GEMMA || "1") === "1";
+const openai = process.env.ASSISTANT_OPENAI === "1";
+const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && (gemma || openai);
+const dictation = (process.env.ASSISTANT_DICTATION || "1") === "1";
+
 const testState = process.env.SAME_PAGE_TEST_STATE;
 const testHeaders = testState ? { "x-same-page-test-server": process.env.SAME_PAGE_TEST_RUN! } : undefined;
 // Vite handles development preflights ahead of workerd. HTTPS sibling-host
@@ -48,6 +53,7 @@ export default defineConfig(({ isPreview, command, mode }) => {
     __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
     __SAME_PAGE_NOTATION_FONT_DIRECTORY__: JSON.stringify(command === "build" ? playbackFontDirectory(buildId, assetBase) : "/font/"),
+    "import.meta.env.VITE_SCORE_ASSISTANT": JSON.stringify(command === "build" && assistant ? "1" : "0"),
     __SAME_PAGE_RELEASE_CHANNELS__: JSON.stringify(process.env.SAME_PAGE_RELEASE_CHANNELS === "1"),
     __SAME_PAGE_BUILD_RUN_ID__: JSON.stringify(buildRunId),
     __SAME_PAGE_BUILD_PUBLISHED_DATE__: JSON.stringify(buildPublishedDate),
@@ -157,6 +163,21 @@ export default defineConfig(({ isPreview, command, mode }) => {
     react(),
     cloudflare(testState ? {
       persistState: { path: testState }, inspectorPort: false, remoteBindings: false,
+    } : command === "build" && assistant ? {
+      config: (config) => ({
+        ...(gemma || dictation ? { ai: { binding: "AI" } } : {}),
+        vars: {
+          ...config.vars,
+          ASSISTANT_ENABLED: "1",
+          ASSISTANT_OPENAI: openai ? "1" : "0",
+          ASSISTANT_MODEL: process.env.ASSISTANT_MODEL ?? "",
+          ASSISTANT_COMPACTION: process.env.ASSISTANT_COMPACTION ?? "0",
+          ASSISTANT_GEMMA: gemma ? "1" : "0",
+          ASSISTANT_DICTATION: dictation ? "1" : "0",
+          ASSISTANT_DAILY_POINTS: process.env.ASSISTANT_DAILY_POINTS ?? "",
+        },
+      }),
+      remoteBindings: false,
     } : {}),
     VitePWA({
       base: "/",

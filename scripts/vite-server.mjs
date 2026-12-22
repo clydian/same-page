@@ -47,6 +47,8 @@ export async function startViteServer({ script, port, cwd = process.cwd(), env =
       if (config.main) config.main = path.resolve(path.dirname(sourceConfig), config.main);
       if (config.assets?.directory) config.assets.directory = path.resolve(path.dirname(sourceConfig), config.assets.directory);
       delete config.configPath; delete config.userConfigPath;
+      // Workers AI is remote-only. Never give local browser fixtures a live inference binding.
+      delete config.ai;
       for (const db of config.d1_databases ?? []) db.migrations_dir = path.resolve(path.dirname(sourceConfig), db.migrations_dir ?? "migrations");
       config.vars = { PERFORMANCE_TEST_DELAY_MS: "0", ...config.vars, BETTER_AUTH_URL: origin, AUTH_EMAIL_FROM: "Fixture <fixture@example.invalid>", BETTER_AUTH_SECRET: "same-page-local-test-secret-only", INVITE_SECRET: "same-page-local-test-invite-only" };
       config.routes = []; config.triggers = {}; config.observability = { enabled: false };

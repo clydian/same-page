@@ -1,0 +1,259 @@
+import { dictationEnabled, dictationRoutes } from "./dictation";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import type { AppEnvironment } from "../env";
+import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
+import { limitDriveMutation } from "../security/drive-rate-limit";
+import { supportsMusicXml } from "../attachments/protocol";
+import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
+import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
+import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
+import { analyze, configurations, freeAllocationExhausted, PageNeeded, type Reading } from "./responses";
+import { hashRateLimitIdentity } from "../security/rate-limit";
+import { extract, parseScore } from "./passage";
+
+export const assistantRoutes = new Hono<AppEnvironment>();
+assistantRoutes.route("/", dictationRoutes);
+
+assistantRoutes.post(
+  "/choirs/:choirId/scores/:scoreId/assistant",
+  bodyLimit({ maxSize: 604096, onError: (c) => c.body(null, 413) }),
+  async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const available = configurations(c.env);
+    if (!available.length) return c.body(null, 503);
+    const { choirId, scoreId } = c.req.param();
+    const { access } = await resolveContextChoirReadAccess(c, choirId);
+    if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
+    const user = access.membership.userId;
+    const limited = await limitDriveMutation(c, user, "assistant", 10);
+    if (limited) return limited;
+    const input = selection.safeParse(await c.req.json().catch(() => null));
+    if (!input.success) return c.body(null, 400);
+    const {
+      page,
+      version,
+      measures,
+      image,
+      question,
+      call,
+      materials = [],
+      model,
+      history,
+      checkpoint,
+      region,
+    } = input.data;
+    const config = model ? available.find((option) => option.model === model) : available[0];
+    if (!config) return c.body(null, 400);
+    const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 100);
+    if (!Number.isSafeInteger(cap) || cap < 0) return c.body(null, 503);
+    const account = cap ? await hashRateLimitIdentity("assistant-points:" + user, c.env.INVITE_SECRET) : null;
+    async function readBalance() {
+      if (!account) return;
+      const usage = await c.env.DB.prepare(
+        "SELECT count FROM rate_limits WHERE key=? AND window_expires_at>?",
+      )
+        .bind(account, Date.now())
+        .first<number>("count");
+      return { remaining: Math.max(0, cap - (usage ?? 0)), total: cap };
+    }
+    let quota = await readBalance();
+    let lastCharge: { points: number; midnight: number } | undefined;
+    config.spend = async (points) => {
+      if (quota && points > quota.remaining) throw c.json({ quota }, 429);
+      if (!account) return;
+      const now = Date.now(),
+        midnight = (Math.floor(now / 86400000) + 1) * 86400000;
+      const spent = await c.env.DB.prepare(
+        `INSERT INTO rate_limits(key,count,window_expires_at) VALUES (?,?,?)
+          ON CONFLICT(key) DO UPDATE SET count=CASE WHEN rate_limits.window_expires_at<=? THEN excluded.count ELSE rate_limits.count+excluded.count END,
+          window_expires_at=excluded.window_expires_at
+          WHERE rate_limits.window_expires_at<=? OR rate_limits.count+excluded.count<=? RETURNING count`,
+      )
+        .bind(account, points, midnight, now, now, cap)
+        .first<number>("count");
+      if (spent === null) throw c.json({ quota: await readBalance() }, 429);
+      lastCharge = { points, midnight };
+      quota = { remaining: cap - spent, total: cap };
+    };
+    const models = available.map((option) => option.model);
+    if (
+      (!question && (measures || image || materials.length || call || history || checkpoint || region)) ||
+      (region && (!image || measures)) ||
+      (call && !materials.length) ||
+      new Set(materials.map((m) => m.id)).size !== materials.length ||
+      materials.some((m, i) =>
+        m.kind === "pdf" && call?.refs.includes(i + 1)
+          ? !m.page || m.page !== call.pdfPage || !m.image || !validCrop(m.image)
+          : !!(m.page || m.image),
+      ) ||
+      (measures && new Set(measures).size !== measures.length)
+    )
+      return c.body(null, 400);
+    if ((image?.length ?? 0) + materials.reduce((sum, m) => sum + (m.image?.length ?? 0), 0) > 600000)
+      return c.body(null, 413);
+    const row = await c.env.DB.prepare(
+      `SELECT a.id, f.object_key, f.size_bytes, f.etag
+      FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
+      LEFT JOIN score_attachments a ON a.score_id=s.id AND a.choir_id=s.choir_id
+        AND a.source_pdf_version_id=v.id AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
+      LEFT JOIN score_attachment_files f ON f.id=a.current_file_id AND f.attachment_id=a.id
+        AND f.choir_id=s.choir_id AND f.state='ready' AND f.purged_at IS NULL
+      WHERE s.choir_id=? AND s.id=? AND s.trashed_at IS NULL AND s.purged_at IS NULL
+        AND v.id=? AND v.state='ready' AND v.page_count>=?
+      ORDER BY a.source='generated' DESC, a.updated_at DESC LIMIT 1`,
+    )
+      .bind(choirId, scoreId, version, page)
+      .first<{
+        id: string | null;
+        object_key: string | null;
+        size_bytes: number;
+        etag: string;
+      }>();
+    if (!row) return c.body(null, 403);
+    const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
+    const rows = !question || materials.length ? await catalog(c.env, scope) : [];
+    const options = rows.map(({ id, kind, revision, name }) => ({ id, kind, revision, name }));
+    const onlyMaterials = !!question && !image && !measures;
+    let info: Evidence = { source: "pdf", reason: "absent" };
+    if (region) {
+      // A user-selected picture or PDF rectangle is always visual evidence, even on a score with XML.
+      if (row.id && (!row.object_key || !row.etag)) return c.body(null, 403);
+      info = { source: "pdf", reason: "region" };
+    } else if (onlyMaterials) info = { source: "materials" };
+    else if (row.id) {
+      if (!row.object_key || !row.etag) return c.body(null, 403);
+      info = { source: "pdf", reason: "parse" };
+      if (row.size_bytes <= 262144) {
+        const object = await c.env.SCORES_BUCKET.get(row.object_key);
+        if (!object || object.size !== row.size_bytes || ![object.etag, object.httpEtag].includes(row.etag))
+          return c.body(null, 403);
+        const bytes = new Uint8Array(await object.arrayBuffer());
+        try {
+          const parts = parseScore(bytes);
+          if (!question)
+            return c.json({
+              source: "xml",
+              materials: options,
+              models,
+              quota,
+              dictation: dictationEnabled(c.env),
+            });
+          if (!measures) return c.body(null, 409);
+          const bars = measures.map((n) => extract(parts, n));
+          if (bars.some((b) => !b)) return c.body(null, 422);
+          if (image) return c.body(null, 409);
+          info = { source: "xml", bars: bars.filter((b) => b !== null) };
+        } catch {
+          // Only parsing errors can trigger a new, explicitly confirmed image request.
+          if (question && !image) return c.body(null, 415);
+        }
+      }
+    }
+    if (!question)
+      return c.json({
+        ...info,
+        materials: options,
+        models,
+        quota,
+        dictation: dictationEnabled(c.env),
+      });
+    if (info.source === "pdf" && !image) return c.body(null, 409);
+    if (image && !validCrop(image)) return c.body(null, 400);
+    // A short per-account lease across isolates. Never remove a newer request's lease.
+    const lock = await hashRateLimitIdentity("assistant-busy:" + user, c.env.INVITE_SECRET);
+    const now = Date.now(),
+      expires = now + 45000;
+    const lease = await c.env.DB.prepare(
+      `INSERT INTO rate_limits (key,count,window_expires_at) VALUES (?,1,?)
+      ON CONFLICT(key) DO UPDATE SET window_expires_at=excluded.window_expires_at
+      WHERE rate_limits.window_expires_at<=?`,
+    )
+      .bind(lock, expires, now)
+      .run();
+    if (!lease.meta.changes) return c.body(null, 429);
+    try {
+      const reading: Reading | undefined = materials.length
+        ? {
+            resume: call,
+            entries: authorize(rows, materials).map(({ kind, name }, i) => ({
+              kind,
+              name,
+              page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
+            })),
+            used: [],
+            read: async (indices) => {
+              return indices.length
+                ? readMaterials(c.env, scope, materials, indices)
+                : [{ type: "input_text", text: "No sources requested." }];
+            },
+          }
+        : undefined;
+      // An opaque provider item must never carry information across a permission boundary.
+      const seal = (item: Checkpoint["item"]) =>
+        JSON.stringify([
+          scope,
+          config.model,
+          row.etag,
+          materials.map(({ id, kind, revision }) => [id, kind, revision]),
+          item,
+        ]);
+      const namespace = "score-assistant-compaction";
+      if (checkpoint) {
+        const signature = decodeBase64Url(checkpoint.signature);
+        if (
+          !config.compact ||
+          !signature ||
+          !(await verifyHmac(c.env.INVITE_SECRET, namespace, seal(checkpoint.item), signature))
+        )
+          return c.body(null, 403);
+        config.previous = checkpoint.item;
+      }
+      const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
+      const answer = await analyze(config, question, info, image, signal, reading, history);
+      const next = config.next && {
+        item: config.next,
+        signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
+      };
+      return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
+    } catch (error) {
+      if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
+      if (error instanceof SourceDenied) return c.body(null, 403);
+      if (error instanceof Response) return error;
+      if (config.ai && freeAllocationExhausted(error)) {
+        // Refund only the refused call, never a completed tool lookup or a new day's balance.
+        if (account && lastCharge) {
+          await c.env.DB.prepare(
+            "UPDATE rate_limits SET count=count-?1 WHERE key=?2 AND window_expires_at=?3 AND count>=?1",
+          ).bind(lastCharge.points, account, lastCharge.midnight).run();
+          quota = await readBalance();
+        }
+        return c.json({ sharedQuota: true, quota }, 429);
+      }
+      return c.json({ quota }, 502);
+    } finally {
+      await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
+        .bind(lock, expires)
+        .run();
+    }
+  },
+);
+
+// Only small baseline/progressive JPEGs. Treat the client crop as untrusted visual evidence.
+function validCrop(url: string) {
+  try {
+    const bytes = atob(url.slice(23));
+    if (!bytes.endsWith("\xff\xd9")) return false;
+    const word = (i: number) => bytes.charCodeAt(i) * 256 + bytes.charCodeAt(i + 1);
+    for (let i = 2; i + 9 < bytes.length && bytes.charCodeAt(i) === 255;) {
+      const marker = bytes.charCodeAt(i + 1),
+        size = word(i + 2);
+      if (size < 2 || i + 2 + size > bytes.length) return false;
+      if (marker === 192 || marker === 194) return word(i + 5) <= 1280 && word(i + 7) <= 1280;
+      i += 2 + size;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

@@ -48,6 +48,7 @@ import { diagnosticReportRoutes, cleanupDiagnosticReports } from "./diagnostic-r
 import { diagnosticMiddleware, logFailure } from "./diagnostics";
 import { serverTimingMiddleware } from "./performance/server-timing";
 import { cleanupScoreStorage } from "./scores/cleanup";
+import { assistantRoutes } from "./assistant/routes";
 import { scoreRoutes } from "./scores/routes";
 import { cleanupRateLimits } from "./security/rate-limit";
 import { cleanupTranscriptionJobs, sweepTranscriptions, transcriptionRoutes } from "./transcription/routes";
@@ -142,6 +143,7 @@ app.route("/api", lifecycleRoutes);
 app.route("/api", choirRoutes);
 app.route("/api", driveSettingsRoutes);
 app.route("/api", scoreRoutes);
+app.route("/api", assistantRoutes);
 app.route("/api", transcriptionRoutes);
 app.route("/api", materialsRoutes);
 app.route("/api", attachmentRoutes);
