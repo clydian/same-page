@@ -73,6 +73,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const mode = value => page.evaluate(async value => (await import('/src/client/connection/connection.ts')).setConnectionMode(value), value);
     const openAttachment = async name => {
       await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
+      // The dev server compiles each lazy player on first use per origin.
+      // Load its code before timing the real permission and media checks.
+      await page.evaluate(async xml => {
+        if (xml) await import('/src/client/playback/musicxml-player.tsx');
+        else await import('/src/client/playback/audio-player.tsx');
+      }, name.endsWith('.xml'));
       await page.getByRole('button', { name, exact: true }).click();
     };
     const directory = `artifacts/verification/attachment-revision-cors/${name}`;

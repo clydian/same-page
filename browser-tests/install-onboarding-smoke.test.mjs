@@ -99,7 +99,11 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await launched.goto(`${fixture.origin}/drives`);
   await expect(launched).toHaveURL(fixture.origin + "/app/drives");
   // A guest cannot mint a bridge to an unrelated drive.
-  assert.equal((await safari.request.post(`${fixture.origin}/api/guest/install-handoff`, { data: { choirId: "other" } })).status(), 401);
+  // Do not reuse this idle Playwright API socket for the post-rotation
+  // redemption after the unrelated Android flow. Keep the same guest cookies.
+  assert.equal((await safari.request.post(`${fixture.origin}/api/guest/install-handoff`, {
+    headers: { connection: "close" }, data: { choirId: "other" },
+  })).status(), 401);
   const fresh = await browser.newContext({ locale: "zh-CN" });
   assert.equal((await fresh.request.post(`${fixture.origin}/api/guest/install-handoff`, { data: { choirId: fixture.choirId } })).status(), 401);
   await simulateStandalone(fresh);
