@@ -70,7 +70,7 @@ it("checks mode after subscription and on resume, requiring a usable guide", () 
   mode = "browser";
   act(() => window.dispatchEvent(new Event("pageshow")));
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  act(() => window.dispatchEvent(new Event("beforeinstallprompt")));
+  offerNativeInstall(vi.fn());
   expect(screen.getByRole("complementary")).toBeInTheDocument();
   mode = "unknown";
   act(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -93,6 +93,9 @@ it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently",
   expect(detectInstallGuide("iPhone CriOS Safari", 5)).toBe("ios-chrome");
   expect(detectInstallGuide("iPhone MicroMessenger", 5)).toBe("ios-external");
   expect(detectInstallGuide("Android; wv)", 5)).toBe("android-external");
+  expect(detectInstallGuide("Android QQ/9.1", 5)).toBe("android-external");
+  expect(detectInstallGuide("Android MQQBrowser/14.0", 5)).toBe("android");
+  expect(detectInstallGuide("iPhone DingTalk", 5)).toBe("ios-external");
 });
 
 
@@ -167,7 +170,7 @@ it("keeps Android permission recovery after acceptance and appinstalled", async 
   expect(help).toHaveTextContent("创建桌面快捷方式");
   act(() => window.dispatchEvent(new Event("appinstalled")));
   expect(screen.getByText("桌面没有合谱图标？")).toBeInTheDocument();
-  expect(screen.queryByText("现在已从合谱应用打开，可以继续看谱。")).not.toBeInTheDocument();
+  expect(screen.queryByText("已在合谱应用中打开")).not.toBeInTheDocument();
   expect(prompt).toHaveBeenCalledTimes(1);
 });
 

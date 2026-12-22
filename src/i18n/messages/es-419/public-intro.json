@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Abre la página de instalación y sigue las indicaciones de tu dispositivo para agregar la app a la pantalla de inicio.",
+    "shortcutQuestion": "¿Por qué el ícono abre la página de inicio en vez de mi unidad?",
+    "shortcutAnswer": "Un acceso directo antiguo o creado desde la página de inicio puede llevarte a esa página. Vuelve a agregar la app a la pantalla de inicio desde la página de instalación y usa el nuevo ícono.",
+    "microphoneQuestion": "¿Qué hago si el micrófono no capta mi voz al practicar?",
+    "microphoneAnswer": "Permite el acceso al micrófono en la configuración del sitio. Si el monitor de afinación sigue sin recibir audio, selecciona «{restart}».",
     "openInstall": "Abrir página de instalación",
     "features": "Características del producto",
     "summary": "Un espacio de partituras para coros. Lean y anoten juntos, escuchen su voz en MusicXML y practiquen lectura cantada y ritmo.",

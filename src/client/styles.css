@@ -519,7 +519,9 @@ h1 {
   font-weight: 700;
 }
 
-.privacy-document a {
+.privacy-document details > summary { cursor: pointer; padding-block: 0.75rem; font-weight: 700; }
+
+.privacy-document a:where(:not(.primary-button)) {
   color: var(--brand);
   text-underline-offset: 0.2em;
 }

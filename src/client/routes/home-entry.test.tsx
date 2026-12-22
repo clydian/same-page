@@ -269,6 +269,31 @@ it.each(["Chrome", "Android Chrome"])("keeps the FAQ install guide in a fullscre
   expect(localStorage.getItem("install-app-seen")).toBeNull();
 });
 
+it("offers the APK directly alongside the browser guide on Android", async () => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
+  const fallback = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((input, init) => input === "/api/android-release"
+    ? Promise.resolve(Response.json({ release: { versionName: "1.0.0", versionCode: 1, size: 2000000, sha256: "a".repeat(64) } }))
+    : fallback(input, init));
+  render(tree(["/install"]));
+  const apk = await screen.findByRole("link", { name: "下载 Android 安装包" });
+  expect(apk).toBeVisible();
+  expect(apk).toHaveAttribute("href", "/api/android-release/apk");
+  expect(screen.getByText("添加时遇到问题？").closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("查看浏览器安装步骤"));
+  expect(screen.getByText(/打开浏览器菜单/)).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("shows browser steps directly when there is no Android release", async () => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
+  render(tree(["/install"]));
+  expect(await screen.findByText(/打开浏览器菜单/)).toBeVisible();
+  expect(screen.queryByText("下载 Android 安装包")).toBeNull();
+});
+
 it("does not carry Android fullscreen launch compatibility into the install guide", async () => {
   session(null);
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
@@ -569,4 +594,36 @@ it("recognizes the old Android package in a custom tab", async () => {
   render(tree(["/"]));
   await waitFor(() => expectPath("/choirs/one"));
   expect(currentStartup()).toMatchObject({ entry: "app", mode: "android-referrer" });
+});
+
+it("keeps manual steps after a failed or cancelled prompt and accepts a fresh offer on the install page", async () => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
+  render(tree(["/install"]));
+  await screen.findByText(/打开浏览器菜单/);
+  const offer = async (prompt: () => Promise<unknown>) => {
+    act(() => { window.dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt })); });
+    const button = await screen.findByRole("button", { name: "安装合谱" });
+    expect(screen.getByText("查看浏览器安装步骤")).toBeVisible();
+    await act(async () => fireEvent.click(button));
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  };
+  await offer(vi.fn().mockRejectedValue(new Error("not allowed")));
+  expect(await screen.findByText(/暂时无法打开安装窗口/)).toBeVisible();
+  expect(screen.getByText(/打开浏览器菜单/)).toBeVisible();
+  await offer(vi.fn().mockResolvedValue({ outcome: "dismissed" }));
+  expect(await screen.findByText(/已取消安装/)).toBeVisible();
+  await offer(vi.fn().mockResolvedValue({ outcome: "accepted" }));
+  expect(screen.getByText("桌面没有合谱图标？")).toBeVisible();
+  expect(screen.queryByText(/打开浏览器菜单/)).toBeNull();
+});
+
+it("avoids Chromium menu instructions on an unrecognized desktop browser", async () => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 Firefox/128");
+  render(tree(["/install"]));
+  expect(await screen.findByText(/仍可在浏览器里使用合谱/)).toBeVisible();
+  expect(screen.queryByText(/投放、保存和分享/)).toBeNull();
+  expect(screen.queryByText("添加时遇到问题？")).toBeNull();
 });

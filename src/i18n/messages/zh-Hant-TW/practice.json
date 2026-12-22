@@ -596,6 +596,8 @@
     "microphoneBlocked": "麥克風存取受限。請先允許，再重試。",
     "microphoneUpdated": "權限已更新，請重試。",
     "microphoneGuide": "開啟麥克風恢復教學",
+    "microphoneAccessHint": "瀏覽器或系統可能會限制麥克風存取，有時不會顯示授權提示。",
+    "microphoneBrowser": "請用平常開啟合譜的瀏覽器查看本頁。若從瀏覽器加入主畫面，請用當時的瀏覽器。",
     "microphoneControls": "在 Chrome 網址列點網址左邊的滑桿或 ⓘ。找不到？試試 ⋮ → 網站控制項。",
     "microphoneAllow": "開啟「麥克風」或選「允許」。看不到麥克風？先點「權限」。",
     "microphoneHomeScreen": "開啟「設定」→「隱私權與安全性」→「麥克風」。若有合譜，請開啟開關。",

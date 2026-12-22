@@ -596,6 +596,8 @@
     "microphoneBlocked": "마이크가 차단되었습니다. 접근을 허용한 후 다시 시도하세요.",
     "microphoneUpdated": "권한이 변경되었습니다. 다시 시도하세요.",
     "microphoneGuide": "마이크 복구 안내 열기",
+    "microphoneAccessHint": "브라우저나 기기 설정에 따라 권한 요청 창이 뜨지 않고 마이크 사용이 제한될 수 있어요.",
+    "microphoneBrowser": "평소 사용하는 브라우저에서 이 페이지를 여세요. 브라우저에서 홈 화면에 추가했다면 그 브라우저를 사용하세요.",
     "microphoneControls": "Chrome 주소창 왼쪽의 슬라이더 또는 ⓘ를 누르세요. 없다면 ⋮ → 사이트 제어를 여세요.",
     "microphoneAllow": "마이크를 켜거나 허용을 선택하세요. 마이크가 없다면 먼저 권한을 여세요.",
     "microphoneHomeScreen": "설정 → 개인정보 보호 및 보안 → 마이크에서 SamePage가 보이면 켜세요.",

@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Open the installation page and follow the instructions for your device to add the app to your home screen.",
+    "shortcutQuestion": "Why does the icon open the homepage instead of my drive?",
+    "shortcutAnswer": "An older shortcut or one added from the homepage may lead back there. Add the app to your home screen again from the installation page, then use the new icon.",
+    "microphoneQuestion": "Why can’t the pitch monitor or sight-singing exercise hear me?",
+    "microphoneAnswer": "Allow microphone access in site settings. If the pitch monitor still reports no audio, select “{restart}”.",
     "openInstall": "Open installation page",
     "features": "Features",
     "summary": "A shared score for your choir. Mark it in rehearsal and hear your part at home.",

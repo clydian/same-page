@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Abra a página de instalação e siga as instruções do dispositivo para adicionar o app à tela inicial.",
+    "shortcutQuestion": "Por que o ícone abre a página inicial em vez do meu drive?",
+    "shortcutAnswer": "Um atalho antigo ou criado na página inicial pode abrir essa página. Adicione o app novamente à tela inicial pela página de instalação e use o novo ícone.",
+    "microphoneQuestion": "O que fazer se o microfone não captar minha voz durante o exercício?",
+    "microphoneAnswer": "Permita o uso do microfone nas configurações do site. Se o monitor de afinação ainda não receber áudio, selecione “{restart}”.",
     "openInstall": "Abrir página de instalação",
     "features": "Recursos do produto",
     "summary": "Um espaço de partituras para corais. Leiam e anotem juntos, ouçam sua voz em MusicXML e pratiquem solfejo e ritmo.",

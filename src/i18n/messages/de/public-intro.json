@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Öffne die Installationsseite und folge den Hinweisen für dein Gerät, um die App zum Startbildschirm hinzuzufügen.",
+    "shortcutQuestion": "Warum öffnet das Symbol die Startseite statt meiner Ablage?",
+    "shortcutAnswer": "Ältere Verknüpfungen und solche, die du auf der Startseite erstellt hast, können zur Startseite führen. Füge die App über die Installationsseite erneut zum Startbildschirm hinzu und nutze das neue Symbol.",
+    "microphoneQuestion": "Was hilft, wenn beim Üben kein Ton ankommt?",
+    "microphoneAnswer": "Erlaube den Mikrofonzugriff in den Website-Einstellungen. Meldet die Tonhöhenanzeige weiterhin kein Signal, wähle „{restart}“.",
     "openInstall": "Installationsseite öffnen",
     "features": "Produktmerkmale",
     "summary": "Ein Notenlaufwerk für Chöre. Lest und kommentiert gemeinsam, hört eure Stimme in MusicXML und übt Blattsingen und Rhythmus.",
