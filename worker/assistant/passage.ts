@@ -6,7 +6,7 @@ import {
   tagName,
   type OrderedNode,
 } from "../../packages/player/src/musicxml-ordered";
-import { passage } from "../../src/shared/score-assistant";
+import { measureNumber, passage } from "../../src/shared/score-assistant";
 
 function children(node: OrderedNode, tag: string) {
   return childNodes(node, tagName(node)).filter((n) => tagName(n) === tag);
@@ -16,11 +16,12 @@ function value(node: OrderedNode, tag: string, fallback = "") {
   return field ? String(childNodes(field, tag)[0]?.["#text"] ?? "") : fallback;
 }
 
+export const maxScoreBytes = 2 * 1024 * 1024;
+
 // One explicitly numbered measure. Keep all onsets in divisions. Reject ambiguous
 // numbering, unsupported transpositions and divergent part contexts.
 export function parseScore(bytes: Uint8Array) {
-  if (bytes.length > 262144 || bytes[0] === 0x50) throw Error("unsupported");
-  const xml = readSingleMusicXmlSource(bytes);
+  const xml = readSingleMusicXmlSource(bytes, maxScoreBytes);
   if (/<!ENTITY/i.test(xml)) throw Error("entity");
   const root = parseOrderedMusicXml(xml).find((n) => tagName(n) === "score-partwise");
   if (!root) throw Error("format");
@@ -95,4 +96,21 @@ export function extract(parts: OrderedNode[], number: string) {
     ...common,
     notes: notes.sort((a, b) => a.onset - b.onset || a.midi - b.midi),
   });
+}
+
+// Keep the planning input small even for long works. Never send lyrics or raw XML.
+export function scoreIndex(parts: OrderedNode[]) {
+  const numbers = children(parts[0], "measure")
+    .map((m) => attributes(m)["@_number"])
+    .filter((n) => measureNumber.safeParse(n).success);
+  if (!numbers.length) throw Error("numbering");
+  if (
+    parts.some((p) =>
+      children(p, "measure").some((m) =>
+        children(m, "attributes").some((a) => children(a, "transpose").length),
+      ),
+    )
+  )
+    throw Error("transpose");
+  return { parts: parts.length, count: numbers.length, opening: numbers.slice(0, 12), last: numbers.at(-1) };
 }

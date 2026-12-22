@@ -340,3 +340,75 @@ test("aborting an open stream cancels the reader without accepting a partial ans
   expect(delta).toHaveBeenCalledExactlyOnceWith("Listen");
   expect(cancel).toHaveBeenCalledTimes(1);
 });
+
+test("SDK accepts a streamed read_sources call, validates the MXL events and needs no text footer", async () => {
+  const { lesson } = await import("./lesson");
+  const { zipSync, strToU8 } = await import("fflate");
+  const { extract, parseScore, scoreIndex } = await import("./passage");
+  const xml = strToU8(
+    '<score-partwise><part-list><score-part id="p"><part-name>P</part-name></score-part></part-list><part id="p"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>',
+  );
+  const parts = parseScore(
+    zipSync({
+      "META-INF/container.xml": strToU8(
+        '<container><rootfiles><rootfile full-path="score.xml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>',
+      ),
+      "score.xml": xml,
+    }),
+  );
+  expect(extract(parts, "1")).toEqual(extract(parseScore(xml), "1"));
+  const args = {
+    bars: ["1"],
+    widgets: ["Keyboard", "Movement", "Tabs"],
+    voice: null,
+    scorePage: null,
+    steps: ["听"],
+    refs: [],
+    pdfPage: null,
+  };
+  function frame(delta: unknown, finish_reason: string) {
+    return new Response(
+      "data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + "\n\ndata: [DONE]\n\n",
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  }
+  const run = vi
+    .fn()
+    .mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "first",
+              type: "function",
+              function: { name: "read_sources", arguments: JSON.stringify(args) },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+    )
+    .mockResolvedValueOnce(frame({ content: "听开头。" }, "stop"));
+  const check = vi.fn(async () => {});
+  const result = await lesson(
+    { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn() },
+    "开头怎么唱？",
+    [],
+    1,
+    2,
+    {
+      index: { ...scoreIndex(parts), association: "linked" },
+      read: (ns) => ns.map((n) => extract(parts, n)!),
+    },
+    { entries: [], used: [], read: async () => [] },
+    undefined,
+    new AbortController().signal,
+    check,
+  );
+  expect(check).toHaveBeenCalledOnce();
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(run.mock.calls[0][1])).not.toMatch(/C4|image_url/);
+  expect(JSON.stringify(run.mock.calls[1][1])).toContain("C4");
+  expect(result.answer.blocks.map((b) => b.type)).toEqual(["Text", "Keyboard", "Tabs"]);
+});

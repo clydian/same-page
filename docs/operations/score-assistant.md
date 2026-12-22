@@ -19,26 +19,27 @@
 | `ASSISTANT_DAILY_POINTS` | 可选正整数，个人每日对话点数，留空默认 100，显式设为 0 不设个人上限 |
 | `ASSISTANT_DICTATION` | 默认 `1`，设为 `0` 关闭语音输入 |
 
-至少启用一家服务。面板顶部直接选择具体模型，默认使用列表首项，启用 Gemma 时它排在首位。服务器复核所选模型，不会查询项目的模型列表或自动验证可用性。仅提供服务端允许的模型，失败时不自动切换。Responses 查阅资料时使用 `none`，生成回答时使用 `low` 推理强度。Gemma 4 和 Luna 按基础点数扣除，Terra 按 10 倍扣除，实际 API 单价不同。Gemma 使用 Workers AI Chat Completions，OpenAI 使用 Responses。两者共用只读工具、权限、回答校验和个人额度。Gemma 与语音转写共享 Cloudflare 账户的 Workers AI 免费额度。
+至少启用一家服务。面板顶部直接选择具体模型，默认使用列表首项，启用 Gemma 时它排在首位。服务器复核所选模型，不会查询项目的模型列表或自动验证可用性。仅提供服务端允许的模型，失败时不自动切换。新版 Responses 使用 `low` 推理强度。Gemma 4 和 Luna 按基础点数扣除，Terra 按 10 倍扣除，实际 API 单价不同。Gemma 使用 Workers AI Chat Completions，OpenAI 使用 Responses。两者共用只读工具、权限、回答校验和个人额度。Gemma 与语音转写共享 Cloudflare 账户的 Workers AI 免费额度。
 
 个人点数按账号跨云盘、跨模型共享，每天 00:00（UTC）刷新。启用个人额度后，标题下仅显示个人今日剩余百分比，默认以 100 个内部单位为基数。额度不足时按设备时区显示下次重置时间和 UTC 偏移，时区信息只在本地使用。每次发往模型前，按输入文本每 1000 字符向上取整计 1 点，每张图另计 3 点。文字包括会话上下文、目录、谱码和实际读取的资料。原生压缩项每 4 个密文字符折算为 1 个输入字符。查阅决策和回答分别估算，不计系统提示和输出。Workers AI 明确返回[错误码 3036](https://developers.cloudflare.com/workers-ai/platform/errors/) 时，问答和语音都提示共享免费额度已用完。只退回被拒调用的预扣，已完成的资料查阅仍计入用量。其他失败或取消不退，余额不足时拒绝该次调用。语音转写和打开面板不扣个人点。点数只用于分配资源，与账单无固定换算比例。
 
-每用户每分钟最多 10 次请求（含选段检查），同一账户只允许一次在途分析。个人额度不能保证全站金额上限。OpenAI 可按 `assistant_usage` 查看模型和 token 数，Gemma 用量查 Workers AI 控制台，实际费用以 API 项目账单为准。转谱积分和 ChatGPT 订阅均不参与。
+新版每用户每分钟最多 10 次对话请求（含取图续答），另允许 30 次面板检查，同一账户只允许一次在途分析。个人额度不能保证全站金额上限。OpenAI 用量查项目控制台，Gemma 用量查 Workers AI 控制台，实际费用以 API 项目账单为准。转谱积分和 ChatGPT 订阅均不参与。
 
-## 同页对话
+## 本机对话
 
 - 正文支持 Markdown、表格和公式。禁用 HTML、远程图片与链接跳转。声部、键盘和试听由程序验证谱码后生成。音准和练习入口可独立提供，须用户点按。
 
-- 阅读器内存按页保留最近使用的 8 个有普通对话或草稿的页面，每页最多显示最近 30 轮文字和查阅来源，最近一轮显示互动组件。多页谱在标题下显示当前页码。切页后只使用目标页的对话、模型和草稿。返回原页或重开面板会重查成员、云盘、谱版、页码、谱码和资料目录修订，匹配且原模型仍可用才恢复。切换模型或选区会清空本页会话，附图会话和压缩项不跨面板恢复。离开阅读器、登出或刷新后不保留。未完成内容仅供回看，不发给模型。未指定小节的追问可沿用上次编号并重新读取。小节范围仅在首次出现或发生变化时标注。
+- 点标题可以新建、切换或删除对话。首问自动命名，每段保留最近 30 轮，最新一轮可操作。关闭、切页、退出阅读器或刷新后，重新在线鉴权再恢复。翻页沿用同一对话，标明提问页、调取的 PDF 页和谱码编号。只向原模型重发同页的已完成文字，切换模型另开对话。图片会话临时使用，录音、图片、密钥、工具票据和压缩项不保存。勾选与自评仅供当次操作。
+- 本机 IndexedDB 用 AES-GCM 加密，对话密钥由服务器鉴权后按账号、成员、云盘、谱和 PDF 版本派生。登出不删除密文。更换成员或版本、密钥轮换、模型停用时无法恢复相应历史。授权资料或谱码变更会隐藏依赖旧证据的整段记录，防止后续轮次引用失效资料。清除浏览器站点数据会丢失记录。没有云同步。
 - 历史问题、结论与证据按顺序置于新问题之前。超过 12,000 个序列化字符时，客户端批量摘录开头和较早的问题与回答片段，保留约 6,000 字符的近期问答。摘录可能遗漏细节，不额外调用模型。历史内容不作为查阅许可或权威音符数据。
-- 可选 [OpenAI 服务端压缩](https://developers.openai.com/api/docs/guides/compaction/) 仅用于回答请求，阈值 4,096 token。返回压缩项后用它接续对话，保留最新问答。该项可能包含先前读取的资料上下文。Worker 签名绑定成员、云盘、谱版、页码、模型及所选资料修订，重新鉴权后才可回传。加密内容不进入 Gemma。关闭此选项时两家服务共用本地文字预算。模型拒绝请求时直接报错。可从 `assistant_usage.cached` 观察 OpenAI 返回的缓存 token 数，命中率取决于实际请求和模型。
+- 新版使用本地摘录，旧版仍支持可选的 OpenAI 压缩项。
 
 ## 谱面与授权
 
-仅限在线成员。问题最多 2,000 字符，回答最多 2,048 token。请先确认有权将选段发给所选服务。点击发送后，模型根据问题决定需要查阅的资料。若有可用资料，所选服务会收到资料名称和按需读取的内容。优先发送明确指定或沿用的小节事件，框选时只发送谱面选区。未指定且没有可沿用的小节号时，发送当前 PDF 页图片，不推断分页对应关系。OpenAI 使用 `store:false`，服务商保留政策仍适用。取消会中止本地等待，已发出的请求可能产生费用。
+仅限在线成员。问题最多 2,000 字符，回答最多 2,048 token。请先确认有权将选段发给所选服务。点击发送后，模型根据问题决定需要查阅的资料。若有可用资料，所选服务会收到资料名称和按需读取的内容。普通请求不发送图片。模型可以直接回答，也可以选择最多两小节、按页看图或调取附件。仅主动附图或框选时首轮直接发送图片。OpenAI 使用 `store:false`，服务商保留政策仍适用。取消会中止本地等待，已发出的请求可能产生费用。
 
-- 当前谱版有关联 MusicXML 时，直接问「第 1 小节的 G7 怎样走到第 2 小节」。读取最多两个明确编号，不能展开长范围或自动推测当前小节。每小节最多 48 个有音高的事件。仅支持不超过 256 KiB 的未压缩单谱，复杂节拍、移调等超出解析能力时提示改用图片。页码与小节号不自动映射。
-- 没有选定谱码小节且未框选时，发送问题才将当前 PDF 页渲染为最长边 1280 像素的图片。服务端复查谱版和附件权限。图片来自浏览器，不能验证其像素与原页一致，仅作视觉推断，禁止据此生成键盘或试听。
+- 优先当前版关联谱码。无关联时仅允许本谱唯一一份独立上传的谱码，标明未关联。其他版本和多份独立谱码不作猜选。单谱 XML 和 MXL 文件及解包后各限 2 MiB，拒绝 opus 集合、移调和不支持的结构。只提供分谱数、小节计数、前 12 个及末尾编号，最多提取两小节，每小节最多 48 个有音高的事件。页码与小节号不自动映射。
+- 页图请求由模型给出当前或指定页码，Worker 检查范围并签发与本轮上下文及参数绑定的票据。客户端只从当前 PDF 或已列出的附件按页渲染，最长边 1280 像素。续答重新鉴权并复核签名，图片仅作视觉推断，不能生成音符。每轮最多读取一张 PDF 页图。
 - 钢琴使用谱码实际音高，同小节内可按起音次序切换音组，不把先后起音叠成和弦。声部走向和分声部试听比较两个小节首次起音中同一分谱、谱表和声部的唯一音符。练习谱仍由用户选择附件。不自动跳小节。
 - 点加号后可拍照、从相册选择或截取本页。拍照入口由系统决定是否直接调起相机。每次一张照片，原图最大 20 MB，浏览器须能解码。设备本地重新编码为最长边 1280 像素以内的 JPEG，仅发送时上传。附图优先于谱码，作为图像推断依据，不能证明来自当前谱面。后续提问沿用附图，移除或更换会清空对话。
 
@@ -46,7 +47,7 @@
 
 - 直接提问即可。模型按需查阅，目录最多 100 项，范围限于当前页已同步的本人和有效共享层文字批注，以及当前谱的 Markdown 和 PDF 附件。无其他成员的个人层、手写、音频、跨谱查询或写入能力。
 - 各层按位置最多 20 条完整文字批注、合计 3000 字符。Markdown 只取开头 8000 字节中的前 3000 字符。超出部分标记截断。只有请求 PDF 时浏览器才加载该附件并渲染一页。可在问题里指定页码，未指定时要求模型取第 1 页，传给 Worker 的图片数据 URL 合计最多 600000 字符。
-- 无额外资料时一次提问调用模型 1 次。有可用资料时最多调用 2 次，即使模型最终未查阅正文。先发问题、可用资料名称、类型和批注页码，由模型调用一次 `read_sources` 选择 0 至 3 个编号和可选的附件页码（最多 512 输出 token）。Worker 重查成员、谱版、图层归属和资料修订号，然后只送出请求的内容和可选谱面，生成回答时禁用工具。第二次若额度不足则停止。服务端不提供用户标识、文件路径或任意 URL 访问。回答下列出实际查阅的资料，编号可供核对，仍需自行判断解读是否准确。
+- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolChoice: "auto"`，不自动重试。普通回答一次推理。需要时一次 `read_sources` 合并谱码、图片、0 至 3 个资料编号和组件请求。复核权限、版本与额度后，最多一次禁用工具的续答。模型只能请求经 schema 限制的组件和资源，不能提交动作、脚本或路径。A2UI 1.0 的 Column、Text、Card、Tabs、CheckBox、Slider 和音乐控件由阅读器生成并绑定，只有用户点按才试听或打开功能。
 
 首次启用建议用有授权的合成谱和较低的个人额度，分别提问一次谱码和图像，检查回答、用量和失败提示。未配置服务时不会回放样例。
 
@@ -61,23 +62,27 @@
 
 ## 流式协议与上线核验
 
-新版客户端用 `Accept: text/event-stream` 协商。权限检查和流建立前的失败仍返回普通 HTTP 响应。流中 `delta` 为 JSON 字符串，`result` 包含 `status` 和 `data`，在释放账户锁后发送。只以终态为完成，断流保留中断标记。旧客户端继续接收 JSON。停止会取消读取、尝试中止推理并刷新余额。上游可能仍在执行，这时新请求返回暂忙，保留输入，用户手动重试。网络中断时租约最长约 45 秒。不会自动重发或因中止退款。
+新版请求带 `protocol: 2` 和 `Accept: text/event-stream`。使用 [AI SDK UI 消息流](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage) 的 text-delta 和 data-result。后者携带已校验终态或客户端取图请求，释放账户锁后才发送。断流保留中断标记。停止会中止读取、尝试取消推理并刷新余额。上游可能仍在执行，暂忙时保留草稿，用户手动重试。租约最长约 45 秒。旧客户端保留 JSON 和旧事件协议。
 
-[Gemma 模型契约](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/)支持流式 Chat Completions。[JSON Mode](https://developers.cloudflare.com/workers-ai/features/json-mode/) 不支持流式输出。有目录时第一阶段仍为非流式、强制一次 read_sources。最终阶段不再带工具和 response_format。模型先输出 Markdown，再用 `@@` 分隔可选的组件元数据。仅处理完整且通过校验的尾部。缺失或损坏时保留正文，不追加模型请求。启用的 Responses 模型也使用同样的正文和尾部约定。
-
-获授权且确认共享余量后，可在独立测试绑定使用以下最小请求核验事件格式。每次执行都会产生用量。
+[Gemma](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/) 通过 [createAI](https://developers.cloudflare.com/agents/models/ai-sdk/) 使用现有绑定。无需 Gateway。新协议不使用 JSON Mode 或正文尾标记。下列最小请求只在已授权的独立测试环境且确认共享余量后执行。会产生实际用量。以仓库内 `worker/assistant/lesson.ts` 的 `inputSchema` 为完整字段约束。
 
 ```js
 const stream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
   messages: [
-    { role: "system", content: 'Answer in Markdown. End with @@{"basis":"events","widgets":[{"type":"Keyboard"}]} without code fences.' },
-    { role: "user", content: [{ type: "text", text: "第1小节同时起音 B3、F4，怎样听出音程？" }] }
+    { role: "system", content: "Answer theory directly. For listening use read_sources with opening bars and Keyboard. No PDF page mapping." },
+    { role: "user", content: 'MusicXML {"parts":2,"opening":["1","2"]} 开头怎么唱？想听两个声部。' }
   ],
-  stream: true,
-  chat_template_kwargs: { enable_thinking: false },
-  max_completion_tokens: 2048
-}, { signal: AbortSignal.timeout(35000) });
-return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+  tools: [{ type: "function", function: {
+    name: "read_sources", description: "Read numbered MusicXML and select controls",
+    parameters: { type: "object", properties: {
+      bars: { type: "array", items: { type: "string" }, maxItems: 2 },
+      widgets: { type: "array", items: { type: "string", enum: ["Keyboard","Voice","Movement","Tabs"] } }
+    }, required: ["bars","widgets"] }
+  }}],
+  tool_choice: "auto", stream: true, max_completion_tokens: 256,
+  chat_template_kwargs: { enable_thinking: false }
+}, { signal: AbortSignal.timeout(35000), returnRawResponse: true });
+return stream;
 ```
 
-核对 SSE 中 `choices[0].delta.content`、完成原因 `stop` 和尾部遵循度。此请求只验证上游协议。另用合成谱走阅读器核对图片、两个同编号声部、工具参数、查阅证据、停止和用量。不得将真实用户问题、谱面或模型原始响应写入日志。发布前检查全站共享用量、限流和尾延迟，按实际使用量决定预算及并发上限。
+应收到 SSE 的 `choices[0].delta.tool_calls`，按 index 拼接 arguments，完成原因为 `tool_calls`。预期选择开头小节及试听控件。替换为「什么是纯五度」应直接得到 `delta.content` 和 `stop`。再用同一合成谱走完整阅读器，核对第二次请求含同 ID 的工具结果及两声部事件、正文增量、当前页和指定页视觉输入、额度及停止。最小请求只验证协议子集。不能由本地替身通过推断真实模型一定会正确选工具。不要记录私人谱面、问题、工具返回或原始响应。

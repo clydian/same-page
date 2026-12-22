@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   lazy,
   Suspense,
   type ComponentType,
@@ -233,6 +234,14 @@ const Render = renderer(widgets, Prose);
 
 export function AnswerSurface(props: Lesson & { archived?: boolean }) {
   const t = useMessages("reader");
+  const labels = useMemo(
+    () => ({
+      steps: t("assistant.steps"),
+      rating: t("assistant.rating"),
+      defaults: [t("assistant.listen"), t("assistant.repeat")],
+    }),
+    [t],
+  );
   return (
     <current.Provider value={props}>
       {(props.answer.basis === "visual" || props.answer.basis === "insufficient") && (
@@ -243,7 +252,7 @@ export function AnswerSurface(props: Lesson & { archived?: boolean }) {
           "text" in b ? <Prose key={i} text={b.text} heading={b.type === "Heading"} /> : null,
         )
       ) : (
-        <Render answer={props.answer} />
+        <Render answer={props.answer} labels={labels} />
       )}
     </current.Provider>
   );

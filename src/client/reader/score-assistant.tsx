@@ -1,9 +1,13 @@
-import { EventSourceParserStream } from "eventsource-parser/stream";
+import { openChats, type Chat, type Turn } from "./assistant-chats";
+import { DefaultChatTransport, type UIMessage } from "ai";
 import { assistantResetTime } from "./assistant-reset";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
 import {
   Square,
+  MessagesSquare,
+  SquarePen,
+  Trash2,
   Check,
   ChevronDown,
   Camera,
@@ -29,8 +33,6 @@ import {
   selection,
   appendTurn,
   type History,
-  type Checkpoint,
-  type Answer,
   type Bars,
   type Material,
   type Choice,
@@ -79,6 +81,14 @@ type Failure =
   | "invalid"
   | "off";
 
+// Keep the reader's HTTP status handling, use the standard SDK UI stream decoder.
+class ReaderTransport extends DefaultChatTransport<UIMessage> {
+  decode(body: ReadableStream<Uint8Array>) {
+    return this.processResponseStream(body);
+  }
+}
+const transport = new ReaderTransport();
+
 async function request(
   { path, version, page }: Source,
   signal: AbortSignal,
@@ -95,27 +105,25 @@ async function request(
       "Content-Type": "application/json",
       "X-Same-Page-Attachments": "2",
     },
-    body: JSON.stringify(selection.parse({ version, page, ...payload })),
+    body: JSON.stringify(selection.parse({ protocol: 2, version, page, ...payload })),
   });
   let status = response.status;
   let data;
   if (response.body && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
-    const reader = response.body
-      .pipeThrough(new TextDecoderStream())
-      .pipeThrough(new EventSourceParserStream({ maxBufferSize: 262144 }))
-      .getReader();
+    const reader = transport.decode(response.body).getReader();
     try {
       for (;;) {
         const { done, value } = await reader.read();
         signal.throwIfAborted();
         if (done) throw Error("incomplete");
-        const item = JSON.parse(value.data);
-        if (value.event === "delta" && typeof item === "string") delta?.(item);
-        else if (value.event === "result") {
+        if (value.type === "text-delta") delta?.(value.delta);
+        if (value.type === "error") throw Error("provider");
+        if (value.type === "data-result") {
+          const item = value.data as { status: number; data: unknown };
           status = item.status;
           data = item.data;
           break;
-        } else throw Error("event");
+        }
       }
     } catch (error) {
       void reader.cancel().catch(() => {});
@@ -200,53 +208,17 @@ async function attachmentImage(path: string, attachment: Choice, page: number, s
   }
 }
 
-// Extract explicit bar references only. A chord symbol, page or bare number isn't a bar.
-function questionMeasures(text: string) {
-  const found = new Set<string>();
-  const normalized = text
-    .normalize("NFKC")
-    .replace(/[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]/g, (value) => {
-      const digit = (c: string) => "零一二三四五六七八九".indexOf(c);
-      if (!value.includes("十")) return String(digit(value));
-      const [tens, ones] = value.split("十");
-      return String((tens ? digit(tens) : 1) * 10 + digit(ones));
-    });
-  for (const match of normalized.matchAll(
-    /(?<![A-Ga-g0-9百千零])(?:第\s*)?(\d+)(?:\s*(?:到|至|和|、|[-–—~,])\s*第?\s*(\d+))?\s*(?:小[节節]|마디)|\b(?:measures?|bars?|takte?|mesures?|compases|compás|compassos?|battut[ae])\s+(\d+)(?:\s*(?:and|to|[-–—,])\s*(\d+))?/gi,
-  )) {
-    for (const n of match.slice(1)) if (n) found.add(n);
-  }
-  return [...found];
-}
-
 function barRange(bars?: Bars | null) {
   return bars?.map((bar) => bar.number).join(",");
 }
 
-type Turn = {
-  question: string;
-  answer?: Answer;
-  partial?: string;
-  bars: Bars | null;
-  used: number[];
-  attachmentPage: number | null;
-};
-export type Conversation = {
-  context: string;
-  model: AssistantModel;
-  turns: Turn[];
-  history: History;
-  draft: string;
-};
-
 export default function ScoreAssistant(
   props: Source & {
-    conversations: RefObject<Map<number, Conversation>>;
     onClose: () => void;
     onPractice: () => void;
   },
 ) {
-  const { pdf, version, path, page, onClose, conversations } = props;
+  const { pdf, version, path, page, onClose } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
   const [model, setModel] = useState<AssistantModel>();
@@ -258,8 +230,12 @@ export default function ScoreAssistant(
   const album = useRef<HTMLInputElement>(null);
   const [loadingImage, loading] = useState(false);
   const [clip, attach] = useState("");
-  const [history, remember] = useState<History>([]);
-  const [checkpoint, setCheckpoint] = useState<Checkpoint>();
+  const [store, setStore] = useState<Awaited<ReturnType<typeof openChats>>>();
+  const [id, identify] = useState<string>(() => crypto.randomUUID());
+  const [others, list] = useState<Chat[]>([]);
+  const [managing, manage] = useState(false);
+  const [unsaved, warn] = useState(false);
+  const snapshot = useRef<Chat | null>(null);
   const [quota, balance] = useState<typeof pointBalance._output>();
   const modal = full || selecting;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -276,13 +252,17 @@ export default function ScoreAssistant(
   const result = turns.at(-1);
   const [partial, stream] = useState("");
 
-  const responseStart = useRef<HTMLParagraphElement>(null);
+  const responseStart = useRef<HTMLElement>(null);
   const [attempt, retry] = useState(0);
   useLayoutEffect(() => {
     const body = dialog.current?.querySelector(".sa-body");
     const start = responseStart.current;
-    if (body && start) body.scrollTop += start.getBoundingClientRect().top - body.getBoundingClientRect().top;
-  }, [result, selecting, full]);
+    if (body && start)
+      body.scrollTop =
+        turns.length === 1
+          ? 0
+          : body.scrollTop + start.getBoundingClientRect().top - body.getBoundingClientRect().top;
+  }, [result, selecting, full, managing, turns.length]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -306,21 +286,57 @@ export default function ScoreAssistant(
   const receivedText = useRef("");
   const refresh = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
-    const pages = conversations.current;
-    if (error === "denied") {
-      pages.clear();
+    if (!source?.proof || !model || clip || error === "denied") {
+      snapshot.current = null;
       return;
     }
-    if (!source?.context || !model || clip) return;
-    // Refresh recency only for pages with a conversation or an unsent draft.
-    pages.delete(page);
-    if (!turns.length && !question) return;
-    const saved = pending && result && partial ? [...turns.slice(0, -1), { ...result, partial }] : turns;
-    pages.set(page, { context: source.context, model, history, draft: question, turns: saved });
-    if (pages.size > 8) pages.delete(pages.keys().next().value!);
-  }, [source, model, history, question, turns, conversations, page, clip, error, pending, result, partial]);
+    const saved = pending && result ? [...turns.slice(0, -1), { ...result, partial }] : turns;
+    snapshot.current = { id, proof: source.proof, model, turns: saved, draft: question };
+    if (!pending && store) void store.save(snapshot.current).catch(() => warn(true));
+  }, [id, source, model, question, turns, clip, error, pending, result, partial, store]);
+  useLayoutEffect(
+    () => () => {
+      if (store && snapshot.current) void store.save(snapshot.current).catch(() => {});
+    },
+    [store],
+  );
+  function activate(chat: Chat | undefined, rest: Chat[], fallback: AssistantModel) {
+    manage(false);
+    identify(chat?.id ?? crypto.randomUUID());
+    setModel(chat?.model ?? fallback);
+    list(rest);
+    edit(chat?.draft ?? "");
+    show(chat?.turns ?? []);
+    attach("");
+    stream("");
+    fail(undefined);
+  }
+  function switchChat(targetId?: string, remove = false) {
+    const target = others.find((c) => c.id === targetId);
+    if (!model) return;
+    const previous = snapshot.current;
+    if (active.current) {
+      active.current.abort();
+      active.current = null;
+      setPending(false);
+      balance(undefined);
+      reconcile();
+    }
+    if (previous && !remove && store) void store.save(previous).catch(() => warn(true));
+    const rest = others.filter((c) => c !== target);
+    if (previous && !remove && (previous.turns.length || previous.draft)) rest.unshift(previous);
+    else if (store && !remove) void store.remove(id).catch(() => warn(true));
+    activate(target, rest, model);
+  }
+  function deleteChat(chat: Chat) {
+    if (!window.confirm(t("assistant.removeChat"))) return;
+    if (store) void store.remove(chat.id).catch(() => warn(true));
+    if (chat.id === id) switchChat(others[0]?.id, true);
+    else list(others.filter((c) => c !== chat));
+  }
   useExitLayer(true, "overlay", () => {
-    if (selecting) select(false);
+    if (managing) manage(false);
+    else if (selecting) select(false);
     else if (full) expand(false);
     else onClose();
     return true;
@@ -329,21 +345,20 @@ export default function ScoreAssistant(
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
     void request({ pdf, version, path, page }, signal)
-      .then((data) => {
+      .then(async (data) => {
         signal.throwIfAborted();
         const current = probe.parse(data);
+        const local =
+          current.vault && current.proof
+            ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
+            : undefined;
+        signal.throwIfAborted();
+        setStore(local);
+        warn(!local);
         balance(current.quota);
         setSource(current);
-        const saved = conversations.current.get(page);
-        const restored =
-          saved && saved.context === current.context && current.models.includes(saved.model)
-            ? saved
-            : undefined;
-        setModel(restored?.model ?? current.models[0]);
-        setCheckpoint(undefined);
-        show(restored?.turns ?? []);
-        remember(restored?.history ?? []);
-        edit(restored?.draft ?? "");
+        const [last, ...rest] = local?.chats ?? [];
+        activate(last, rest, current.models[0]);
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
@@ -355,9 +370,8 @@ export default function ScoreAssistant(
       active.current?.abort();
       refresh.current?.abort();
     };
-  }, [pdf, version, path, page, attempt, conversations]);
+  }, [pdf, version, path, page, attempt]);
   const xml = source?.source === "xml";
-  const numbers = xml && !clip ? questionMeasures(question) : [];
   function reconcile() {
     const check = new AbortController();
     refresh.current = check;
@@ -394,21 +408,17 @@ export default function ScoreAssistant(
       kind,
       revision,
     }));
-    const previous = [...turns].reverse().find((t) => t.answer);
-    const pageQuestion =
-      /这(?:一)?[页张]|本页|当前页|這(?:一)?[頁張]|本頁|目前頁|\b(?:this|current) page\b/i.test(question);
+    const localTurns = turns.filter((t) => t.page === page && t.answer);
+    const history = localTurns.reduce<History>(
+      (items, t) =>
+        appendTurn(items, t.bars ? `[MusicXML ${barRange(t.bars)}] ${t.question}` : t.question, t.answer!),
+      [],
+    );
     const payload = {
       context: source.context,
       history: history.length ? history : undefined,
-      checkpoint,
       region: clip ? (true as const) : undefined,
       model,
-      measures:
-        xml && numbers.length
-          ? numbers
-          : !clip && xml && !pageQuestion
-            ? previous?.bars?.map((b) => b.number)
-            : undefined,
       image: clip || undefined,
       materials,
     };
@@ -419,7 +429,7 @@ export default function ScoreAssistant(
     const controller = new AbortController();
     refresh.current?.abort();
     active.current = controller;
-    const turn = { question, used: [], attachmentPage: null, bars: null };
+    const turn: Turn = { page, question, used: [], bars: null };
     const earlier = turns.slice(-29);
     show([...earlier, turn]);
     stream("");
@@ -432,9 +442,9 @@ export default function ScoreAssistant(
     fail(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
-      if (!payload.measures && !clip) payload.image = await pageImage(pdf, page, signal);
+      let ticket: string | undefined;
       const send = (call?: typeof sourceCall._output) =>
-        request(props, signal, { ...payload, question, call }, (text) => {
+        request(props, signal, { ...payload, question, call, ticket }, (text) => {
           if (active.current !== controller) return;
           received += text;
           if (received.length > 12000) throw Error("limit");
@@ -451,25 +461,42 @@ export default function ScoreAssistant(
       if (data?.call) {
         balance(pointBalance.optional().parse(data.quota));
         const call = sourceCall.parse(data.call);
-        const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
-        if (!call.pdfPage || pdfs.length !== 1) throw Error("denied");
-        attachmentPage = call.pdfPage;
-        const file = pdfs[0];
-        file.page = attachmentPage;
-        file.image = await attachmentImage(path, file, attachmentPage, signal);
-        if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
+        ticket = data.ticket;
+        if (!ticket) throw Error("denied");
+        if (call.scorePage) {
+          if (clip || call.scorePage > pdf.numPages || call.pdfPage) throw Error("denied");
+          payload.image = await pageImage(pdf, call.scorePage, signal);
+        } else {
+          const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
+          if (!call.pdfPage || pdfs.length !== 1) throw Error("denied");
+          attachmentPage = call.pdfPage;
+          const file = pdfs[0];
+          file.page = attachmentPage;
+          file.image = await attachmentImage(path, file, attachmentPage, signal);
+          if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
+        }
         data = await send(call);
       }
-      const { info, answer, used, quota, checkpoint: next } = reply.parse(data);
+      const { info, answer, used, quota, scorePage } = reply.parse(data);
       signal.throwIfAborted();
-      if (info.source !== (payload.image ? "pdf" : payload.measures ? "xml" : "materials"))
+      if (info.source === "xml" ? !xml || !!clip : info.source === "pdf" && !payload.image)
         throw Error("denied");
       balance(quota);
-      if (next) setCheckpoint(next);
-      remember(appendTurn(next ? [] : history, question, answer));
+      const credits = used.map((i) => {
+        const m = source.materials[i];
+        return (
+          "[" +
+          (i + 1) +
+          "] " +
+          label(m) +
+          (m.kind === "markdown"
+            ? ""
+            : " · " + t("pageNumber", { pageNumber: m.kind === "pdf" ? (attachmentPage ?? 1) : page }))
+        );
+      });
       show([
         ...earlier,
-        { question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null },
+        { page, question, answer, scorePage, used: credits, bars: info.source === "xml" ? info.bars : null },
       ]);
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
@@ -489,7 +516,7 @@ export default function ScoreAssistant(
         fail(e.reason);
       } else if (xml && e instanceof Error && e.message === "parse") {
         setSource({
-          context: source.context,
+          ...source,
           source: "pdf",
           reason: "parse",
           materials: source.materials,
@@ -535,8 +562,7 @@ export default function ScoreAssistant(
         ctx.fillStyle = "white";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        attach(jpeg(canvas));
-        clear();
+        beginImage(jpeg(canvas));
       } finally {
         bitmap.close();
       }
@@ -546,10 +572,14 @@ export default function ScoreAssistant(
       loading(false);
     }
   }
+  function beginImage(value: string) {
+    if (!clip && turns.length) {
+      switchChat();
+      edit(question);
+    } else clear();
+    attach(value);
+  }
   function clear() {
-    conversations.current.delete(page);
-    remember([]);
-    setCheckpoint(undefined);
     show([]);
     fail(undefined);
   }
@@ -588,8 +618,7 @@ export default function ScoreAssistant(
           finish={(value) => {
             select(false);
             if (value) {
-              clear();
-              attach(value);
+              beginImage(value);
             }
           }}
         />
@@ -597,7 +626,17 @@ export default function ScoreAssistant(
         <>
           <div className="sa-row">
             <div className="sa-title">
-              <strong>{t("assistant.title")}</strong>{" "}
+              <button
+                className="sa-conversations"
+                aria-label={t("assistant.chats")}
+                aria-expanded={managing}
+                disabled={!source || dictating || loadingImage || error === "denied"}
+                onClick={() => manage(!managing)}
+              >
+                <MessagesSquare size={17} />
+                <strong>{t("assistant.title")}</strong>
+                <ChevronDown size={13} />
+              </button>
               {(quota || pdf.numPages > 1) && (
                 <small>
                   {[
@@ -645,8 +684,8 @@ export default function ScoreAssistant(
                       onClick={() => {
                         picker.current!.hidePopover();
                         if (id === model) return;
+                        switchChat();
                         setModel(id);
-                        clear();
                       }}
                     >
                       <span>
@@ -689,201 +728,258 @@ export default function ScoreAssistant(
               {t("retry")}
             </button>
           )}
-          {source && error !== "denied" && error !== "off" && (
-            <>
-              <div className="sa-body">
-                {source.source === "pdf" && source.reason === "parse" && !clip && (
-                  <small>{t("assistant.parse")}</small>
-                )}
-                {turns.map((turn, index) => (
-                  <section key={index} aria-live={turn === result ? "polite" : undefined}>
-                    <p ref={turn === result ? responseStart : null} className="sa-user">
-                      {turn.question}
-                    </p>
-                    {turn.answer ? (
-                      <AnswerSurface
-                        answer={turn.answer}
-                        archived={turn !== result}
-                        bars={turn.bars}
-                        onPractice={props.onPractice}
-                      />
-                    ) : (
-                      <>
-                        {(turn.partial || (pending && turn === result && partial)) && (
-                          <Prose text={turn.partial || partial} />
-                        )}
-                        {pending && turn === result ? (
-                          <div className="sa-wait" role="status">
-                            …
-                          </div>
-                        ) : (
-                          <small>{t("assistant.stopped")}</small>
-                        )}
-                      </>
-                    )}
-                    {turn.bars && barRange(turn.bars) !== barRange(turns[index - 1]?.bars) && (
-                      <small>
-                        {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
-                      </small>
-                    )}
-                    {turn.used.length > 0 && (
-                      <div className="sa-used">
-                        <b>{t("assistant.used")}</b>
-                        {turn.used.map((i) => {
-                          const m = source.materials[i];
-                          return (
-                            m && (
-                              <div key={i}>
-                                [{i + 1}] {label(m)}
-                                {m.kind !== "markdown" &&
-                                  " · " +
-                                    t("pageNumber", {
-                                      pageNumber: m.kind === "pdf" ? (turn.attachmentPage ?? 1) : page,
-                                    })}
-                              </div>
-                            )
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                ))}
-              </div>
-              {(focused || question.trim()) && !dictating && (
-                <small className="sa-privacy">{t("assistant.privacy")}</small>
-              )}
-              {clip && (
-                <div className="sa-clip">
-                  <img src={clip} alt={t("assistant.region")} />
-                  <button
-                    aria-label={t("close")}
-                    disabled={pending}
-                    onClick={() => {
-                      attach("");
-                      clear();
-                    }}
-                  >
-                    <X size={16} />
-                  </button>
+          {unsaved && <small role="alert">{t("assistant.unsaved")}</small>}
+          {source &&
+            error !== "denied" &&
+            error !== "off" &&
+            (managing ? (
+              model && (
+                <ChatMenu
+                  id={id}
+                  chats={[{ id, model, turns, draft: question, proof: source.proof ?? "" }, ...others]}
+                  choose={(target) => (target === id ? manage(false) : switchChat(target))}
+                  deleteChat={deleteChat}
+                />
+              )
+            ) : (
+              <>
+                <div className="sa-body">
+                  {!clip && !turns.some((turn) => turn.bars) && source.notation === "standalone" && (
+                    <small>{t("assistant.standalone")}</small>
+                  )}
+                  {!clip && source.notation === "ambiguous" && <small>{t("assistant.ambiguous")}</small>}
+                  {!clip && source.notation === "oversized" && <small>{t("assistant.oversized")}</small>}
+                  {source.source === "pdf" &&
+                    (source.reason === "parse" || source.notation === "unsupported") &&
+                    !clip && <small>{t("assistant.parse")}</small>}
+                  {turns.map((turn, index) => (
+                    <section
+                      ref={turn === result ? responseStart : null}
+                      key={id + ":" + index}
+                      aria-live={turn === result ? "polite" : undefined}
+                    >
+                      {pdf.numPages > 1 && turn.page !== turns[index - 1]?.page && (
+                        <small>{t("pageNumber", { pageNumber: turn.page })}</small>
+                      )}
+                      <p className="sa-user">{turn.question}</p>
+                      {turn.scorePage && (
+                        <small>
+                          {t("assistant.pdfSource")} · {t("pageNumber", { pageNumber: turn.scorePage })}
+                        </small>
+                      )}
+                      {turn.bars && (
+                        <small>
+                          {source.notation === "standalone"
+                            ? t("assistant.standalone")
+                            : t("assistant.xmlSource")}{" "}
+                          · {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
+                        </small>
+                      )}
+                      {turn.answer ? (
+                        <AnswerSurface
+                          answer={turn.answer}
+                          archived={turn !== result}
+                          bars={turn.bars}
+                          onPractice={props.onPractice}
+                        />
+                      ) : (
+                        <>
+                          {(turn.partial || (pending && turn === result && partial)) && (
+                            <Prose text={turn.partial || partial} />
+                          )}
+                          {pending && turn === result ? (
+                            <div className="sa-wait" role="status">
+                              …
+                            </div>
+                          ) : (
+                            <small>{t("assistant.stopped")}</small>
+                          )}
+                        </>
+                      )}
+                      {turn.used.length > 0 && (
+                        <div className="sa-used">
+                          <b>{t("assistant.used")}</b>
+                          {turn.used.map((credit) => (
+                            <div key={credit}>{credit}</div>
+                          ))}
+                        </div>
+                      )}
+                    </section>
+                  ))}
                 </div>
-              )}
-              <input
-                hidden
-                ref={camera}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(e) => void addPhoto(e.currentTarget)}
-              />
-              <input
-                hidden
-                ref={album}
-                type="file"
-                accept="image/*"
-                onChange={(e) => void addPhoto(e.currentTarget)}
-              />
-              <div id="sa-images" popover="auto" ref={menu} className="sa-images">
-                <button
-                  type="button"
-                  onClick={() => {
-                    menu.current!.hidePopover();
-                    camera.current!.click();
-                  }}
-                >
-                  <Camera size={18} />
-                  {t("assistant.camera")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    menu.current!.hidePopover();
-                    album.current!.click();
-                  }}
-                >
-                  <Image size={18} />
-                  {t("assistant.album")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    menu.current!.hidePopover();
-                    select(true);
-                  }}
-                >
-                  <Scan size={18} />
-                  {t("assistant.crop")}
-                </button>
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submit();
-                }}
-              >
-                {!dictating && (
-                  <button
-                    type="button"
-                    aria-label={t("assistant.add")}
-                    popoverTarget="sa-images"
-                    disabled={pending || loadingImage}
-                    onClick={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const panel = menu.current!;
-                      panel.style.left = rect.left + "px";
-                      panel.style.bottom = innerHeight - rect.top + 6 + "px";
-                    }}
-                  >
-                    <Plus size={19} />
-                  </button>
+                {(focused || question.trim()) && !dictating && (
+                  <small className="sa-privacy">{t("assistant.privacy")}</small>
+                )}
+                {clip && (
+                  <div className="sa-clip">
+                    <img src={clip} alt={t("assistant.region")} />
+                    <button
+                      aria-label={t("close")}
+                      disabled={pending}
+                      onClick={() => {
+                        attach("");
+                        clear();
+                      }}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
                 )}
                 <input
-                  aria-label={t("assistant.submit")}
-                  placeholder={t("assistant.submit")}
-                  onFocus={() => {
-                    focus(true);
-                  }}
-                  hidden={dictating}
-                  disabled={dictating}
-                  value={question}
-                  maxLength={questionLimit}
-                  onChange={(e) => edit(e.target.value)}
+                  hidden
+                  ref={camera}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={(e) => void addPhoto(e.currentTarget)}
                 />
-                {source.dictation && !pending && (
-                  <Dictation
-                    path={path}
-                    version={version}
-                    question={question}
-                    edit={edit}
-                    busy={setDictating}
-                  />
-                )}
-                {pending ? (
+                <input
+                  hidden
+                  ref={album}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void addPhoto(e.currentTarget)}
+                />
+                <div id="sa-images" popover="auto" ref={menu} className="sa-images">
                   <button
-                    key="stop"
                     type="button"
-                    className="sa-primary"
-                    aria-label={t("assistant.stopAnswer")}
-                    onClick={stop}
+                    onClick={() => {
+                      menu.current!.hidePopover();
+                      camera.current!.click();
+                    }}
                   >
-                    <Square size={15} fill="currentColor" />
+                    <Camera size={18} />
+                    {t("assistant.camera")}
                   </button>
-                ) : (
-                  !dictating &&
-                  (focused || question.length > 0 || !source.dictation) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      menu.current!.hidePopover();
+                      album.current!.click();
+                    }}
+                  >
+                    <Image size={18} />
+                    {t("assistant.album")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      menu.current!.hidePopover();
+                      select(true);
+                    }}
+                  >
+                    <Scan size={18} />
+                    {t("assistant.crop")}
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submit();
+                  }}
+                >
+                  {!dictating && (
                     <button
-                      className="sa-primary"
-                      disabled={loadingImage || !question.trim()}
-                      aria-label={t("assistant.submit")}
+                      type="button"
+                      aria-label={t("assistant.add")}
+                      popoverTarget="sa-images"
+                      disabled={pending || loadingImage}
+                      onClick={(e) => {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const panel = menu.current!;
+                        panel.style.left = rect.left + "px";
+                        panel.style.bottom = innerHeight - rect.top + 6 + "px";
+                      }}
                     >
-                      <ArrowUp size={18} />
+                      <Plus size={19} />
                     </button>
-                  )
-                )}
-              </form>
-            </>
-          )}
+                  )}
+                  <input
+                    aria-label={t("assistant.submit")}
+                    placeholder={t("assistant.submit")}
+                    onFocus={() => {
+                      focus(true);
+                    }}
+                    hidden={dictating}
+                    disabled={dictating}
+                    value={question}
+                    maxLength={questionLimit}
+                    onChange={(e) => edit(e.target.value)}
+                  />
+                  {source.dictation && !pending && (
+                    <Dictation
+                      path={path}
+                      version={version}
+                      question={question}
+                      edit={edit}
+                      busy={setDictating}
+                    />
+                  )}
+                  {pending ? (
+                    <button
+                      key="stop"
+                      type="button"
+                      className="sa-primary"
+                      aria-label={t("assistant.stopAnswer")}
+                      onClick={stop}
+                    >
+                      <Square size={15} fill="currentColor" />
+                    </button>
+                  ) : (
+                    !dictating &&
+                    (focused || question.length > 0 || !source.dictation) && (
+                      <button
+                        className="sa-primary"
+                        disabled={loadingImage || !question.trim()}
+                        aria-label={t("assistant.submit")}
+                      >
+                        <ArrowUp size={18} />
+                      </button>
+                    )
+                  )}
+                </form>
+              </>
+            ))}
         </>
       )}
     </dialog>
+  );
+}
+
+function ChatMenu({
+  id,
+  chats,
+  choose,
+  deleteChat,
+}: {
+  id: string;
+  chats: Chat[];
+  choose: (target?: string) => void;
+  deleteChat: (chat: Chat) => void;
+}) {
+  const t = useMessages("reader");
+  return (
+    <div className="sa-body sa-chats">
+      <button onClick={() => choose()}>
+        <SquarePen size={18} />
+        {t("assistant.newChat")}
+      </button>
+      {chats.map((chat) => (
+        <div key={chat.id}>
+          <button
+            aria-pressed={chat.id === id}
+            onClick={() => {
+              choose(chat.id);
+            }}
+          >
+            <span>{chat.turns[0]?.question || chat.draft || t("assistant.newChat")}</span>
+            {chat.id === id && <Check size={16} />}
+          </button>
+          <button aria-label={t("delete")} onClick={() => deleteChat(chat)}>
+            <Trash2 size={16} />
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }

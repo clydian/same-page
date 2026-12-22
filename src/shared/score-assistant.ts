@@ -16,7 +16,13 @@ export const choice = ref.extend({
   image: jpeg.optional(),
 });
 export type Choice = z.infer<typeof choice>;
+export const componentNames = ["Tabs", "Keyboard", "Movement", "Voice", "Pitch", "Practice"] as const;
 export const sourceCall = z.strictObject({
+  scorePage: z.number().int().positive().max(10000).nullable().optional(),
+  widgets: z.array(z.enum(componentNames)).max(6).optional(),
+  steps: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
+  bars: z.array(measureNumber).max(2).optional(),
+  voice: z.string().max(26).nullable().optional(),
   call_id: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),
   refs: z.array(z.number().int().min(1).max(100)).max(3),
   pdfPage: z.number().int().min(1).max(10000).nullable(),
@@ -78,6 +84,7 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
+  protocol: z.literal(2).optional(),
   context: z.string().length(43).optional(),
   model: model.optional(),
   history: history.optional(),
@@ -90,6 +97,7 @@ export const selection = z.strictObject({
   image: jpeg.optional(),
   materials: z.array(choice).max(100).optional(),
   call: sourceCall.optional(),
+  ticket: z.string().length(43).optional(),
 });
 const tone = z.strictObject({
   part: z.string().regex(/^P[0-9]{1,3}$/),
@@ -118,6 +126,9 @@ export const pointBalance = z.strictObject({
   total: z.number().int().positive(),
 });
 const features = {
+  vault: z.string().length(43).optional(),
+  proof: z.string().length(43).optional(),
+  notation: z.enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "absent"]).optional(),
   context: z.string().length(43).optional(),
   quota: pointBalance.optional(),
   materials: z.array(material),
@@ -136,9 +147,10 @@ const block = z.union([
     text: z.string().trim().min(1).max(12000),
   }),
   z.strictObject({ type: z.enum(["Movement", "Keyboard", "Pitch", "Practice"]) }),
+  z.strictObject({ type: z.literal("Tabs"), steps: z.array(z.string().trim().min(1).max(100)).max(4) }),
   z.strictObject({ type: z.literal("Voice"), voice: z.string().regex(/^[\w.-]{1,26}$/) }),
 ]);
-export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading">;
+export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading" | "Tabs">;
 export const answer = z.strictObject({
   basis: z.enum(["events", "visual", "insufficient", "materials"]),
   blocks: z.array(block).min(1).max(24),
@@ -150,6 +162,7 @@ export const reply = z.strictObject({
   quota: pointBalance.optional(),
   answer,
   info: evidence,
+  scorePage: z.number().int().positive().optional(),
   used: z.array(z.number().int().min(0).max(99)).max(3),
 });
 export function decodeResponse(response: unknown, source: Evidence["source"]): Answer {
