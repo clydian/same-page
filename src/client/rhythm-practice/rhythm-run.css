@@ -47,9 +47,6 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-run > .rhythm-setup { grid-template-columns: minmax(0, 1fr); }
 .rhythm-setup > .challenge-error { margin: 0; }
 .rhythm-setup .challenge-start { inline-size: 100%; }
-@media (30rem <= width <= 46rem) and (max-height: 32rem) {
-  .rhythm-setup .challenge-practice-controls { grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 1fr) repeat(2, 44px); }
-}
 .rhythm-transport { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .45rem; min-block-size: 44px; }
 .rhythm-transport .secondary-button { gap: .35rem; margin-inline-start: auto; }
 .rhythm-transport > span { font-weight: 650; }

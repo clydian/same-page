@@ -56,6 +56,10 @@
   background: transparent; pointer-events: auto; cursor: pointer; touch-action: manipulation;
 }
 .challenge-notation-note:active { background: var(--score-focus); }
+.challenge-notation-note[data-sounding] {
+  background: color-mix(in srgb, var(--score-cursor) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--score-cursor);
+}
 .challenge-notation-note:focus-visible { outline: 2px solid var(--score-cursor); outline-offset: -2px; z-index: 1; }
 .challenge-pitch-labels { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .challenge-pitch-labels span {

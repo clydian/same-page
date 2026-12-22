@@ -199,6 +199,17 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
     topIds: [altoV1.id, ownerV2.id, otherV2.id],
     participants: [{ questionId, count: 4 }],
   });
+  const personalOverview = (viewer: typeof singer, userId = viewer.id) =>
+    call(overview, { headers: { cookie: viewer.cookie, 'x-same-page-owner-user-id': userId } });
+  expect((await personalOverview(singer, fourth.id)).status).toBe(403);
+  expect(await (await read(overview)).json()).toMatchObject({ participants: [{ questionId, count: 4 }] });
+  expect(await (await personalOverview(fourth)).json()).toMatchObject({
+    results: [{ id: altoV1.id }, { id: ownerV2.id }, { id: otherV2.id }],
+    participants: [{ questionId, count: 4, personal: { id: fourthV2.id, place: 4, score: 68, tied: false } }],
+  });
+  expect(await (await personalOverview(singer)).json()).toMatchObject({
+    participants: [{ questionId, personal: { id: altoV1.id, place: 1, score: 89, tied: false } }],
+  });
   const withdrawnPart = await call(`${resultPath}/${tenorV1.id}?version=1`, {
     method: 'DELETE', headers: { cookie: singer.cookie, 'x-same-page-owner-user-id': singer.id },
   });
@@ -240,12 +251,16 @@ it('keeps one best score per version, voice and speed and withdraws only the sel
     topIds: [replacement.id, ownerPrecise.id, otherV2.id, fourthTie.id],
     participants: [{ questionId, count: 4 }],
   });
+  expect(await (await personalOverview(fourth)).json()).toMatchObject({
+    participants: [{ questionId, personal: { id: fourthTie.id, place: 3, score: 81, tied: true } }],
+  });
   const withdrawal = await call(`${resultPath}/${fourthTie.id}?version=2`, {
     method: 'DELETE', headers: { cookie: fourth.cookie, 'x-same-page-owner-user-id': fourth.id },
   });
   expect(withdrawal.status).toBe(204);
   expect(await (await read(overview)).json()).toMatchObject({ participants: [{ questionId, count: 3 }] });
 
+  expect(await (await personalOverview(fourth)).json()).toMatchObject({ participants: [{ questionId, count: 3 }] });
   const onTie = await send(partTake(89.4, 2), singer, singer.id, bestPath);
   expect(await onTie.json()).toMatchObject({ published: true, standing: {
     place: 1, tied: true, participants: 3, previous: { place: 1, score: 92 },
@@ -398,6 +413,9 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   expect(await (await read(`${base}/sight-singing/leaderboard`)).json()).toMatchObject({ results: [], participants: [] });
   expect(await (await read(podium)).json()).toEqual({ boards: [] });
 
+  expect(await (await read(podium + '?scope=overall')).json()).toMatchObject({
+    results: [{ id: a.id, version: 1 }], participants: [{ count: 1 }],
+  });
   const perfect = { ...a, id: crypto.randomUUID(), version: 2, score: 100, rhythmBadge: 'perfect' };
   const alternate = { ...perfect, id: crypto.randomUUID(), voiceId: '1:0:0', voiceName: 'Tenor', rhythmBadge: undefined };
   expect((await write({ ...perfect, score: 99.99 })).status).toBe(400);
@@ -426,6 +444,13 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
     ]);
     return resultId;
   }));
+  const overall = (url: string) => call(url + '?scope=overall&speed=all&badges=1', { headers: ownerHeaders });
+  expect(await (await overall(podium)).json()).toMatchObject({
+    participants: [{ questionId: rhythmId, count: 5, personal: { id: perfect.id, score: 100, place: 1 } }],
+  });
+  expect(await (await overall(path)).json()).toMatchObject({
+    results: [{ id: perfect.id, own: true }, ...tied.map(id => ({ id }))],
+  });
   const board = await read(podium);
   expect(board.headers.get('cache-control')).toBe('no-store');
   expect(await board.json()).toMatchObject({ boards: [

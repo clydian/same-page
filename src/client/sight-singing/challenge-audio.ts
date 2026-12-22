@@ -259,7 +259,7 @@ export function playSustainedTonic(midi: number, volume: number, onError: () => 
   }
 }
 
-function schedulePiano(context: BaseAudioContext, notes: PlaybackNote[], start: number, volume: number, output: AudioNode = context.destination) {
+function schedulePiano(context: BaseAudioContext, notes: PlaybackNote[], start: number, volume: number, output: AudioNode = context.destination, sustain = 0) {
   const tone = context.createPeriodicWave(new Float32Array(7), Float32Array.of(0, 1, .34, .26, .14, .09, .045));
   for (const note of notes) {
     const pitches = targetPitches(note);
@@ -270,7 +270,7 @@ function schedulePiano(context: BaseAudioContext, notes: PlaybackNote[], start: 
       oscillator.frequency.value = frequency(midi);
       gain.gain.setValueAtTime(0, on);
       gain.gain.linearRampToValueAtTime(level, on + Math.min(.007, (off - on) / 3));
-      gain.gain.exponentialRampToValueAtTime(Math.max(.001, level * Math.exp(-(off - on) * 4)), off);
+      gain.gain.exponentialRampToValueAtTime(Math.max(.001, level * sustain, level * Math.exp(-(off - on) * 4)), off);
       gain.gain.exponentialRampToValueAtTime(.0001, off + .055);
       oscillator.connect(gain).connect(output);
       oscillator.start(on); oscillator.stop(off + .055);
@@ -298,16 +298,39 @@ export async function mixPianoAnswer(recording: Blob, notes: PlaybackNote[], voi
   return { buffer: mixed, file: waveFile([pcm16(mixed.getChannelData(0))], length, sampleRate) };
 }
 
-export function playNote(midi: number, onFinish: (failed: boolean) => void) {
-  return playAnswerClip({ notes: [{ midi, start: 0, end: .6 }], level: 1 }, .655, onFinish);
+// Unlock Web Audio in the tap itself, before fetching and engraving the score on iPad.
+export function createPracticeCue() {
+  let pending: AudioContext | undefined;
+  const take = () => {
+    const context = pending;
+    pending = undefined;
+    return context;
+  };
+  const cancel = () => { void take()?.close().catch(() => {}); };
+  const prepare = () => {
+    cancel();
+    try {
+      const context = new AudioContext();
+      pending = context;
+      void context.resume().catch(() => { if (pending === context) cancel(); });
+    } catch { cancel(); }
+  };
+  return { prepare, take, cancel };
 }
 
-export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | { notes: PlaybackNote[]; level: number },
+type NotePreview = { context?: AudioContext; onStart: () => void };
+
+export function playNote(midi: number, duration: number, preview: NotePreview, onFinish: (failed: boolean) => void) {
+  return playAnswerClip({ notes: [{ midi, start: 0, end: duration }], level: 1, preview }, duration + .055, onFinish);
+}
+
+export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | { notes: PlaybackNote[]; level: number; preview?: NotePreview },
   duration: number, onFinish: (failed: boolean) => void,
   onPosition?: (elapsed: number) => void) {
-  const context = new AudioContext();
+  const preview = 'notes' in clip ? clip.preview : undefined;
+  const context = preview?.context ?? new AudioContext();
   let active = true;
-  let frame = 0;
+  let frame = 0, scheduled = false;
   const stop = () => {
     if (!active) return;
     active = false;
@@ -316,10 +339,11 @@ export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | {
   };
   const finish = (failed: boolean) => { if (active) { stop(); onFinish(failed); } };
   context.onstatechange = () => {
-    if (context.state !== 'running' && frame) finish(true);
+    if (scheduled && context.state !== 'running') finish(true);
   };
   void context.resume().then(() => {
     if (!active) return;
+    scheduled = true;
     const start = context.currentTime + .04;
     if ('buffer' in clip) {
       const source = context.createBufferSource();
@@ -329,7 +353,8 @@ export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | {
     } else if (clip.level > 0) {
       const gain = outputGain(context, clip.level);
       gain.gain.setValueAtTime(0, start + duration);
-      schedulePiano(context, clip.notes, start, .23, gain);
+      // Keep long auditioned notes audible until release without changing the review mix.
+      schedulePiano(context, clip.notes, start, .23, gain, preview ? .075 : 0);
     }
     const sentinel = context.createConstantSource();
     sentinel.offset.value = 0;
@@ -337,6 +362,7 @@ export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | {
     sentinel.onended = () => finish(false);
     sentinel.start(start);
     sentinel.stop(start + duration);
+    preview?.onStart();
     if (onPosition) {
       const follow = () => {
         onPosition(Math.max(0, Math.min(duration, context.currentTime - start)));

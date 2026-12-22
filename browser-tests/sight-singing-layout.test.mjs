@@ -80,7 +80,18 @@ test('sight singing preserves its layout preferences and clears a completed take
   page.on('request', req => { if (req.method() === 'POST' && req.url().endsWith('/results')) publications++; });
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
   await enterSightSinging(page);
-  await page.getByRole('button', { name: questionTitle }).click();
+  const card = page.getByRole('button', { name: questionTitle });
+  await expect(card).toBeVisible();
+  const headerPosition = () => page.locator('.task-header').evaluate(header => {
+    const back = header.querySelector('button').getBoundingClientRect();
+    const title = header.querySelector('h1').getBoundingClientRect();
+    return { width: header.clientWidth, back: [back.x, back.y], title: [title.x, title.y] };
+  });
+  const listHeader = await headerPosition();
+  assert.equal(listHeader.width, await page.evaluate(() => document.documentElement.clientWidth));
+  await card.click();
+  await expect(page.locator('.challenge-workspace[data-practice]')).toBeVisible();
+  assert.deepEqual(await headerPosition(), listHeader);
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--safe-top', '24px');
     document.documentElement.style.setProperty('--safe-bottom', '20px');

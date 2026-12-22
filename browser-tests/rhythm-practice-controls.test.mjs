@@ -12,13 +12,22 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
   const { origin, choirId } = fixture;
   await signInPracticeFixture(fixture, context.request);
-  await seedPracticeQuestion(fixture, context.request, { kind: 'rhythm', title: 'Pulse study', bytes: musicXmlFixture(1) });
+  const question = await seedPracticeQuestion(fixture, context.request, { kind: 'rhythm', title: 'Pulse study', destination: { name: 'Evening' }, bytes: musicXmlFixture(1) });
 
+  const headers = { 'x-same-page-owner-user-id': fixture.accounts[0].id };
+  for (const [voiceId, voiceName, score] of [['0:0:0', 'Soprano', 88], ['1:0:0', 'Alto', 96]]) {
+    const response = await context.request.post(`${origin}/api/choirs/${choirId}/rhythm/questions/${question.id}/results`, {
+      headers, data: { id: crypto.randomUUID(), version: 1, voiceId, voiceName, score, speed: 1, delay: 0, metronome: true, backing: false },
+    });
+    assert.equal(response.status(), 204);
+  }
   const page = await context.newPage();
   await page.goto(`${origin}/choirs/${choirId}`);
   await page.getByRole('link', { name: 'Tools', exact: true }).click();
   await page.getByRole('link', { name: 'Rhythm practice', exact: true }).click();
-  await page.getByRole('button', { name: /Pulse study/ }).click();
+  const personal = page.locator('.challenge-card-ranks li[data-own]');
+  await expect(personal).toContainText('96.00');
+  await personal.locator('strong').click();
   const run = page.locator('.rhythm-run');
   const scope = run.getByRole('combobox', { name: 'Score scope' });
   const target = run.getByRole('combobox', { name: 'Target voice' });
@@ -62,6 +71,14 @@ test('rhythm practice starts on the full score and preserves the chosen scope wh
   await expect(unranked).toHaveCount(0);
   await page.getByRole('button', { name: 'Best scores', exact: true }).click();
   const scores = page.getByRole('dialog', { name: 'Best scores', exact: true });
-  await expect(scores.getByLabel('Score voice part')).toBeVisible();
+  const filter = scores.getByLabel('Score voice part');
+  await expect(filter).toHaveValue('');
+  await expect(scores.locator('li[data-own]')).toContainText('96.00');
+  await filter.selectOption('0:0:0');
+  await expect(scores.locator('li[data-own]')).toContainText('88.00');
   await expect(scores.getByLabel('Score speed')).toHaveValue('');
+  await scores.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Back to questions', exact: true }).click();
+  await page.getByRole('button', { name: /Pulse study/ }).press('Enter');
+  await expect(target).toHaveValue('1:0:0');
 });

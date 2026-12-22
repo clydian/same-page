@@ -8,6 +8,9 @@ import { ChallengeNotation } from '../sight-singing/challenge-notation';
 import { LatencyStepper, type PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
+import { scheduleRhythmReplayTaps } from './replay-sound';
+import type { createPracticeCue } from '../sight-singing/challenge-audio';
+import { useHeadphoneHint } from '../sight-singing/use-headphone-hint';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
@@ -16,7 +19,7 @@ import { RhythmAudioRun } from './audio-run';
 import { RhythmLiveTrack, type RhythmLiveTrackHandle } from './live-track';
 import { buildRhythmReview } from './review-points';
 import { RhythmReviewTrack } from './review-track';
-import { useRhythmReplay, type RhythmReviewMix } from './replay';
+import { rhythmClickBuffer, useRhythmReplay, type RhythmReviewMix } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 import type { RhythmMark } from './review-marks';
@@ -53,9 +56,9 @@ function autoAlignTake(take: Take): Take {
     appliedShift: alignment.kind === 'aligned' ? take.delay - alignment.delay : take.appliedShift };
 }
 
-export function RhythmRun({ document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
+export function RhythmRun({ practiceCue, document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
   questionVersion, onResult, board, onAudioBusy, mix }: {
-  document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
+  practiceCue: ReturnType<typeof createPracticeCue>; document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
   board?: PracticeBoard; mix: RhythmReviewMix;
@@ -91,6 +94,7 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
+  const [headphoneHint, setHeadphoneHint] = useHeadphoneHint();
   const [backing, setBacking] = useState(false);
   const accompaniment = useMemo(() => otherPartsPlayback(scoreDocument, voice, timeline), [scoreDocument, voice, timeline]);
   const hasBacking = !accompaniment.unavailable && accompaniment.otherParts.length > 0;
@@ -108,6 +112,35 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
   useEffect(() => { stopReplay(true); }, [effectiveDelay, stopReplay]);
   const busy = view.phase === 'count' || view.phase === 'tap' || view.phase === 'loading';
   useEffect(() => { onAudioBusy(busy || playing); return () => onAudioBusy(false); }, [busy, playing, onAudioBusy]);
+
+  const demonstration = useRef<() => void>(undefined);
+  const stopDemo = useCallback(() => {
+    demonstration.current?.();
+    demonstration.current = undefined;
+  }, []);
+  useEffect(() => {
+    if (panelOpen) stopDemo();
+    return stopDemo;
+  }, [panelOpen, stopDemo]);
+  // Demonstrate the selected line's attacks, including syncopation and ties.
+  const demonstrate = (bar?: number) => {
+    stopDemo();
+    if (panelOpen || view.phase !== 'ready' || document.hidden) return practiceCue.cancel();
+    if (bar !== undefined) practiceCue.prepare();
+    const audio = practiceCue.take();
+    if (!audio) return;
+    const visit = bar === undefined ? timeline.targets[0].visit : timeline.measures.find(item => item.bar === bar)?.visit;
+    const targets = timeline.targets.filter(target => target.visit === visit);
+    const close = () => { void audio.close().catch(() => {}); };
+    if (!targets.length) return close();
+    try {
+      const buffer = rhythmClickBuffer(audio);
+      const taps = targets.map(({ time }) => ({ time: (time - targets[0].time) / speed, accent: 0 as const }));
+      const cancel = scheduleRhythmReplayTaps(audio, buffer, audio.currentTime + .03, taps);
+      const timer = setTimeout(stopDemo, (taps[taps.length - 1].time + .2) * 1000);
+      demonstration.current = () => { clearTimeout(timer); cancel?.(); close(); };
+    } catch { close(); }
+  };
 
   const stop = useCallback(() => {
     const run = active.current;
@@ -139,7 +172,9 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       if (!event.repeat) capture(event.timeStamp);
     };
     const hide = () => {
-      if (window.document.visibilityState === 'visible' || !active.current) return;
+      if (window.document.visibilityState === 'visible') return;
+      stopDemo();
+      if (!active.current) return;
       stop();
       setView(ready);
       setFailure(true);
@@ -151,9 +186,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
       window.removeEventListener('keydown', keyDown);
       window.document.removeEventListener('visibilitychange', hide);
     };
-  }, [stop]);
+  }, [stop, stopDemo]);
 
   const start = async () => {
+    practiceCue.cancel();
+    stopDemo();
+    setHeadphoneHint(false);
     const nextSpeed = speed;
     if (active.current) return;
     setFailure(false);
@@ -276,8 +314,12 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
     <ChallengeNotation score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
       elapsed={position} positioned={phase === 'tap' || phase === 'review'} followRun={attempt} attemptReset={attempt}
       bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
+      onReady={() => demonstrate()} onMeasure={phase === 'ready' ? demonstrate : undefined}
       tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks}
       rhythmInspection={inspecting ? `${selectedPoint.key}:${reviewPick?.revision ?? 0}` : undefined} />
+    {playingBacking && headphoneHint && <div className="challenge-audio-notice">
+      <div className="challenge-audio-hints">{headphoneHint}</div>
+    </div>}
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
       : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
@@ -331,11 +373,11 @@ export function RhythmRun({ document: scoreDocument, selected, voices, selectVoi
           <div className="challenge-practice-controls">
             <ChallengePartControl label={t('sight.voice')} value={voice.id}
               options={voices.map(option => ({ id: option.voice.id, label: option.label }))}
-              onChange={selectVoice} />
-            <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
+              onChange={id => { stopDemo(); practiceCue.prepare(); selectVoice(id); }} />
+            <ChallengeSpeedControl speed={speed} onChange={speed => { stopDemo(); setSpeed(speed); }} />
             <ChallengeAudioToggle icon={Timer} label={t('metronome')} pressed={metronome} onClick={() => setMetronome(!metronome)} />
             <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={playingBacking}
-              disabled={!hasBacking} onClick={() => setBacking(!backing)} />
+              disabled={!hasBacking} onClick={() => { setBacking(!backing); setHeadphoneHint(!backing); }} />
           </div>
           <button type="button" className="primary-button challenge-start" onClick={() => void start()}>
             <Play size={18} aria-hidden="true" />{t('rhythm.start')}

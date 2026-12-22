@@ -1,4 +1,4 @@
-import { Check, ChevronDown, MoreHorizontal, Pencil, RotateCcw } from 'lucide-react';
+import { Check, ChevronRight, MoreHorizontal, Music, Pencil, RotateCcw } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { Menu } from '../navigation/overlays';
@@ -47,9 +47,9 @@ function PieceMenu({ anchor, name, rename }: { anchor: PublishedQuestion; name: 
   </MenuTrigger>;
 }
 
-export function PieceCatalog({ questions, hasRanking, render, rename }: {
+export function PieceCatalog({ questions, recentPiece, render, rename }: {
   rename?: Rename;
-  questions: PublishedQuestion[]; hasRanking: (question: PublishedQuestion) => boolean; render: (items: PublishedQuestion[]) => ReactNode;
+  questions: PublishedQuestion[]; recentPiece: string | null; render: (items: PublishedQuestion[]) => ReactNode;
 }) {
   const t = useMessages('practice');
   const groups = pieceGroups(questions);
@@ -57,12 +57,13 @@ export function PieceCatalog({ questions, hasRanking, render, rename }: {
   // Scoped to this catalog mount, including when a piece is collapsed and reopened.
   const summaries = useRef(new Map<string, PartLabels>());
   return <SummaryCache value={summaries}>{groups.map(({ id, name, items }) => {
-    const open = expanded[id] ?? (groups.length === 1 || items.some(hasRanking));
+    const open = expanded[id] ?? (groups.length === 1 || id === recentPiece);
     return <section key={id} className="singing-piece">
       <div className="piece-heading"><h2><button type="button" aria-expanded={open} onClick={() => setExpanded({ ...expanded, [id]: !open })}>
+        <Music className="piece-icon" size={20} aria-hidden="true" />
         <span>{name || t('sight.unfiled')}</span>
+        <ChevronRight className="piece-chevron" size={17} aria-hidden="true" />
         <small>{t('sight.exerciseCount', { count: items.length })}</small>
-        <ChevronDown size={18} aria-hidden="true" />
       </button></h2>
         {id && rename && <PieceMenu anchor={items[0]} name={name} rename={rename} />}
       </div>

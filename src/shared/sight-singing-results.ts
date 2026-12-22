@@ -62,13 +62,18 @@ export const sightSingingResultsResponseSchema = z.object({
   partId: sightSingingPartIdSchema.optional(),
   partName: sightSingingVoiceNameSchema.optional(),
 });
+export const rhythmBadgeSchema = z.enum(['near', 'all', 'perfect']);
 const leaderboardEntry = publishedSightSingingResultSchema.pick({
   id: true, questionId: true, version: true, score: true, voiceName: true, displayName: true, speed: true, perfect: true, writtenOctave: true, badge: true,
-});
-export const sightSingingLeaderboardSchema = z.object({
+}).extend({ own: z.boolean().optional(), rhythmBadge: rhythmBadgeSchema.optional() });
+export const practiceLeaderboardSchema = z.object({
   results: z.array(leaderboardEntry),
-  participants: z.array(z.object({ questionId: z.uuid(), count: z.number().int().nonnegative() })),
+  participants: z.array(z.object({
+    questionId: z.uuid(), count: z.number().int().nonnegative(),
+    personal: leaderboardEntry.pick({ id: true, score: true, rhythmBadge: true, perfect: true, writtenOctave: true, badge: true })
+      .extend({ place: standingPlace, tied: z.boolean() }).optional(),
+  })),
 });
-export type SightSingingLeaderboard = z.infer<typeof sightSingingLeaderboardSchema>;
+export type PracticeLeaderboard = z.infer<typeof practiceLeaderboardSchema>;
 export type SightSingingResultSubmission = z.infer<typeof sightSingingResultSubmissionSchema>;
 export type PublishedSightSingingResult = z.infer<typeof publishedSightSingingResultSchema>;
