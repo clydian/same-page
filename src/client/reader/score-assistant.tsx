@@ -404,7 +404,8 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
         <>
           <div className="sa-row">
             <div className="sa-title">
-              <strong>{t("assistant.title")}</strong>
+              <strong>{t("assistant.title")}</strong>{" "}
+              <span>{t("assistant.inDevelopment")}</span>
               {quota && (
                 <small>{t("assistant.remaining", { percent: remainingPercent(quota) })}</small>
               )}

@@ -6,6 +6,7 @@
     "converting": "변환 중…",
     "voiceError": "음성 입력에 실패했습니다. 마이크를 확인하거나 직접 입력하세요.",
     "voiceNotice": "최대 60초까지 녹음하며 종료 후 Cloudflare가 텍스트로 변환합니다.",
+    "inDevelopment": "개발 중",
     "title": "악보 도우미",
     "measure": "{n}마디",
     "clip": "드래그하여 악보 선택",

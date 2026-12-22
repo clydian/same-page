@@ -6,6 +6,7 @@
     "converting": "文字起こし中…",
     "voiceError": "音声入力に失敗しました。マイクを確認するか、文字で入力してください。",
     "voiceNotice": "録音は最長 60 秒で、終了後に Cloudflare が文字に変換します。",
+    "inDevelopment": "開発中",
     "title": "楽譜アシスタント",
     "measure": "第{n}小節",
     "clip": "ドラッグして楽譜を選択",

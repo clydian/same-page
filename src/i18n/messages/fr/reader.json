@@ -6,6 +6,7 @@
     "converting": "Transcription…",
     "voiceError": "Échec de la dictée. Vérifiez le micro ou saisissez votre question.",
     "voiceNotice": "Cloudflare transcrit l’audio à la fin de l’enregistrement (60 s max.).",
+    "inDevelopment": "En développement",
     "title": "Assistant de partition",
     "measure": "Mesure {n}",
     "clip": "Glisser pour cadrer la partition",

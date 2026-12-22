@@ -6,6 +6,7 @@
     "converting": "Transcribing…",
     "voiceError": "Dictation failed. Check your microphone or type instead.",
     "voiceNotice": "Cloudflare transcribes recordings of up to 60 seconds when recording stops.",
+    "inDevelopment": "In development",
     "title": "Score assistant",
     "measure": "Bar {n}",
     "clip": "Drag to select music",

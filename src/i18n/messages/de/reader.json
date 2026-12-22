@@ -6,6 +6,7 @@
     "converting": "Transkription…",
     "voiceError": "Diktat fehlgeschlagen. Mikrofon prüfen oder tippen.",
     "voiceNotice": "Cloudflare transkribiert die Aufnahme nach dem Stopp (max. 60 s).",
+    "inDevelopment": "In Entwicklung",
     "title": "Notenassistent",
     "measure": "Takt {n}",
     "clip": "Noten durch Ziehen auswählen",

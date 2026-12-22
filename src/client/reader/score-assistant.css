@@ -31,6 +31,7 @@
   color: #597069;
 }
 .sa-title { margin-inline-end: auto; min-width: 0; line-height: 1.35; }
+.sa-title span { display: inline-block; font-size: 12px; color: #8c5209; }
 .sa-title small { display: block; font-variant-numeric: tabular-nums; }
 .score-assistant section p { white-space: pre-wrap; }
 .score-assistant button:not(.piano-key) {
@@ -189,9 +190,6 @@
   color: #8c5209;
   font-weight: 600;
 }
-.score-assistant strong {
-  white-space: nowrap;
-}
 .score-assistant .sa-voice {
   display: flex;
   gap: 8px;
@@ -251,9 +249,6 @@
   order: 1;
   flex-basis: 100%;
   color: #97432b;
-}
-.sa-row strong {
-  margin-inline-end: auto;
 }
 .score-assistant form:focus-within { border-color: #12634f; box-shadow: 0 0 0 1px #12634f; }
 .score-assistant .sa-wave {
