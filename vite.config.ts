@@ -27,7 +27,7 @@ const buildRunId = process.env.GITHUB_RUN_ID ?? "";
 const gemma = (process.env.ASSISTANT_GEMMA || "1") === "1";
 const openai = process.env.ASSISTANT_OPENAI === "1";
 const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && (gemma || openai);
-const dictation = process.env.ASSISTANT_DICTATION === "1";
+const dictation = (process.env.ASSISTANT_DICTATION || "1") === "1";
 
 const testState = process.env.SAME_PAGE_TEST_STATE;
 const testHeaders = testState ? { "x-same-page-test-server": process.env.SAME_PAGE_TEST_RUN! } : undefined;

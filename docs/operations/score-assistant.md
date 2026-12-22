@@ -1,6 +1,6 @@
 # 乐谱助理
 
-正常发布默认只开放 Cloudflare Gemma 4，无需新增仓库变量、模型密钥或手工绑定。已有变量可以覆盖默认值。CI 构建时同时启用阅读器入口并在 `dist/same_page/wrangler.json` 生成 Workers AI 绑定 `AI`。沿用仓库发布流程，验证通过的 Worker 和前端先进入 Beta 流程，正式用户需等该前端晋级并加载新版。仅合并 PR 不代表所有用户已更新。
+正常发布默认开启 Cloudflare Gemma 4 问答和 Whisper 语音输入，无需新增仓库变量、模型密钥或手工绑定。已有变量可以覆盖默认值。CI 构建时同时启用阅读器入口并在 `dist/same_page/wrangler.json` 生成 Workers AI 绑定 `AI`。沿用仓库发布流程，验证通过的 Worker 和前端先进入 Beta 流程，正式用户需等该前端晋级并加载新版。仅合并 PR 不代表所有用户已更新。
 
 首次上线前核实目标账户的 Workers AI 套餐和共享用量。应用不设全站每日调用次数上限，个人默认每天 100% 额度。模型调用次数不等同于 Neurons，不能保证付费账户零超额费用。代码不会升级套餐。应用启动、打开面板和检查权限均不调用模型。
 
@@ -17,7 +17,7 @@
 | `ASSISTANT_MODEL` | 留空时依次开放 [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 和 [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra)。可填 `gpt-6-luna` 或 `gpt-6.1-terra` 限定单个模型，也可用英文逗号排列两者。其他名称无效，请检查已有配置和项目权限 |
 | `ASSISTANT_COMPACTION` | 可选。设为 `1` 仅对显式配置的首个 OpenAI 模型启用，须确认该模型兼容 |
 | `ASSISTANT_DAILY_POINTS` | 可选正整数，个人每日对话点数，留空默认 100，显式设为 0 不设个人上限 |
-| `ASSISTANT_DICTATION` | 设为 `1` 开启语音输入 |
+| `ASSISTANT_DICTATION` | 默认 `1`，设为 `0` 关闭语音输入 |
 
 至少启用一家服务。面板顶部直接选择具体模型，默认使用列表首项，启用 Gemma 时它排在首位。服务器复核所选模型，不会查询项目的模型列表或自动验证可用性。仅提供服务端允许的模型，失败时不自动切换。Responses 查阅资料时使用 `none`，生成回答时使用 `low` 推理强度。Gemma 4 和 Luna 按基础点数扣除，Terra 按 10 倍扣除，实际 API 单价不同。Gemma 使用 Workers AI Chat Completions，OpenAI 使用 Responses。两者共用只读工具、权限、回答校验和个人额度。Gemma 与语音转写共享 Cloudflare 账户的 Workers AI 免费额度。
 
@@ -50,9 +50,9 @@
 
 首次启用建议用有授权的合成谱和较低的个人额度，分别提问一次谱码和图像，检查回答、用量和失败提示。未配置服务时不会回放样例。
 
-## 语音输入实验
+## 语音输入
 
-默认关闭。需已开启乐谱助理并设置 `ASSISTANT_DICTATION=1`，发布构建自动生成 Workers AI 绑定。本地验证请使用替身。删除开关可停止转写，不影响打字。
+随乐谱助理默认开启，发布构建自动生成 Workers AI 绑定，无需 OpenAI 密钥。本地验证请使用替身。设置 `ASSISTANT_DICTATION=0` 并重新发布可停止转写，不影响打字。
 
 点击麦克风后才请求权限。停止录音或达到 60 秒时，浏览器把单声道 16 kHz PCM 发给 Worker，后者构造 WAV 并调用 `@cf/openai/whisper-large-v3-turbo`。转写只填入草稿，点击发送才向问答模型提问。录音中取消、离开面板或切到后台会丢弃录音。应用不持久保存音频。已发出的请求可能产生用量。
 
