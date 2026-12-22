@@ -24,6 +24,11 @@ const schema = z.toJSONSchema(answer, {
 });
 delete schema.$schema;
 
+// Workers AI prefixes binding errors with the provider code. Other 429s can be transient.
+export function freeAllocationExhausted(error: unknown) {
+  return error instanceof Error && error.message.startsWith("3036:");
+}
+
 type Config = {
   compact?: boolean;
   previous?: Checkpoint["item"];

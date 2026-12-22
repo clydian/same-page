@@ -1,3 +1,4 @@
+import { assistantResetTime } from "./assistant-reset";
 import { dictationSeconds, questionLimit } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Check, X } from "lucide-react";
@@ -75,7 +76,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
   const [phase, setPhase] = useState<"start" | "record" | "convert">();
   const [levels, wave] = useState<number[]>([]);
   const [seconds, time] = useState(0);
-  const [error, fail] = useState<"voiceError" | "limit">();
+  const [error, fail] = useState<"voiceError" | "limit" | "sharedQuota">();
   const stop = useRef<() => void>(undefined);
   useEffect(() => {
     const cancel = () => {
@@ -123,16 +124,20 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         redirect: "error",
         cache: "no-store",
       });
-      if (!response.ok) throw Error(response.status === 429 ? "limit" : "voiceError");
+      if (response.status === 429) {
+        const data = await response.json().catch(() => null);
+        if (!controller.signal.aborted) fail(data?.sharedQuota === true ? "sharedQuota" : "limit");
+        return;
+      }
+      if (!response.ok) throw Error("voiceError");
       const { text } = await response.json();
       controller.signal.throwIfAborted();
       if (typeof text !== "string" || !text.trim()) throw Error();
       const next = [question.trimEnd(), text.trim()].filter(Boolean).join(" ");
       if (next.length > questionLimit) throw Error();
       edit(next);
-    } catch (e) {
-      if (!controller.signal.aborted)
-        fail(e instanceof Error && e.message === "limit" ? "limit" : "voiceError");
+    } catch {
+      if (!controller.signal.aborted) fail("voiceError");
     } finally {
       if (current.current === controller) {
         current.current = null;
@@ -185,7 +190,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
           )}
         </>
       )}
-      {error && <small role="alert">{t(`assistant.${error}`)}</small>}
+      {error && <small role="alert">{t(`assistant.${error}`, assistantResetTime())}</small>}
     </>
   );
 }

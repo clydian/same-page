@@ -8,7 +8,7 @@ import { supportsMusicXml } from "../attachments/protocol";
 import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
 import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
-import { analyze, configurations, PageNeeded, type Reading } from "./responses";
+import { analyze, configurations, freeAllocationExhausted, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore } from "./passage";
 
@@ -58,6 +58,7 @@ assistantRoutes.post(
       return { remaining: Math.max(0, cap - (usage ?? 0)), total: cap };
     }
     let quota = await readBalance();
+    let lastCharge: { points: number; midnight: number } | undefined;
     config.spend = async (points) => {
       if (quota && points > quota.remaining) throw c.json({ quota }, 429);
       if (!account) return;
@@ -72,6 +73,7 @@ assistantRoutes.post(
         .bind(account, points, midnight, now, now, cap)
         .first<number>("count");
       if (spent === null) throw c.json({ quota: await readBalance() }, 429);
+      lastCharge = { points, midnight };
       quota = { remaining: cap - spent, total: cap };
     };
     const models = available.map((option) => option.model);
@@ -218,6 +220,16 @@ assistantRoutes.post(
       if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
       if (error instanceof SourceDenied) return c.body(null, 403);
       if (error instanceof Response) return error;
+      if (config.ai && freeAllocationExhausted(error)) {
+        // Refund only the refused call, never a completed tool lookup or a new day's balance.
+        if (account && lastCharge) {
+          await c.env.DB.prepare(
+            "UPDATE rate_limits SET count=count-?1 WHERE key=?2 AND window_expires_at=?3 AND count>=?1",
+          ).bind(lastCharge.points, account, lastCharge.midnight).run();
+          quota = await readBalance();
+        }
+        return c.json({ sharedQuota: true, quota }, 429);
+      }
       return c.json({ quota }, 502);
     } finally {
       await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")

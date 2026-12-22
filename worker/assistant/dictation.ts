@@ -4,7 +4,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment, Env } from "../env";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
-import { configurations } from "./responses";
+import { configurations, freeAllocationExhausted } from "./responses";
 
 export function dictationEnabled(env: Env) {
   return env.ASSISTANT_DICTATION === "1" && !!env.AI;
@@ -70,7 +70,8 @@ dictationRoutes.post(
       const text = output.text?.trim();
       if (!text || text.length > questionLimit) return c.body(null, 422);
       return c.json({ text });
-    } catch {
+    } catch (error) {
+      if (freeAllocationExhausted(error)) return c.json({ sharedQuota: true }, 429);
       return c.body(null, 502);
     }
   },

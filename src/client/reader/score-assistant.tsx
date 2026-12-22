@@ -1,3 +1,4 @@
+import { assistantResetTime } from "./assistant-reset";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
 import { Check, ChevronDown, Camera, Image, Scan, Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
@@ -47,11 +48,11 @@ function remainingPercent({ remaining, total }: typeof pointBalance._output) {
 }
 
 class QuotaError extends Error {
-  constructor(readonly quota: typeof pointBalance._output, readonly reason: "insufficientPoints" | "error") {
+  constructor(readonly quota: typeof pointBalance._output | undefined, readonly reason: "sharedQuota" | "insufficientPoints" | "error") {
     super(reason);
   }
 }
-type Failure = "badImage" | "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
+type Failure = "sharedQuota" | "badImage" | "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
 
 async function request({ path, version, page }: Source, signal: AbortSignal, payload = {}) {
   const response = await fetch(path + "/assistant", {
@@ -67,6 +68,7 @@ async function request({ path, version, page }: Source, signal: AbortSignal, pay
     if (status === 429 || status === 502) {
       const data = await response.json().catch(() => null);
       const quota = pointBalance.safeParse(data?.quota);
+      if (data?.sharedQuota === true) throw new QuotaError(quota.data, "sharedQuota");
       if (quota.success) throw new QuotaError(quota.data, status === 429 ? "insufficientPoints" : "error");
     }
     if (status === 415) throw Error("parse");
@@ -461,7 +463,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
               <X size={19} />
             </button>
           </div>
-          {error && <p role="alert">{t(`assistant.${error}`)}</p>}
+          {error && <p role="alert">{t(`assistant.${error}`, assistantResetTime())}</p>}
           {source && error !== "denied" && error !== "off" && (
             <>
               <div className="sa-body">
