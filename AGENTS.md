@@ -12,6 +12,12 @@ This product is in active use. Preserve existing user data and deployed-client
 compatibility when changing schemas, APIs, or local storage. Plan safe migrations
 and rollout transitions alongside changes to callers, tests, and documentation.
 
+### Testing
+
+A passing rerun does not fix a flaky test, so identify and eliminate the root
+cause of each intermittent test failure and remove or disable low-value tests
+that cannot be verified reliably.
+
 ### Issue tracker
 
 Issues and specs are tracked in GitHub Issues. See `docs/agents/issue-tracker.md`.
