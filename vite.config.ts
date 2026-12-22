@@ -26,9 +26,7 @@ const buildRunId = process.env.GITHUB_RUN_ID ?? "";
 
 const gemma = (process.env.ASSISTANT_GEMMA || "1") === "1";
 const openai = process.env.ASSISTANT_OPENAI === "1";
-const dailyRequests = Number(process.env.ASSISTANT_DAILY_REQUESTS || 30);
-const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && (gemma || openai)
-  && Number.isSafeInteger(dailyRequests) && dailyRequests > 0;
+const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && (gemma || openai);
 const dictation = process.env.ASSISTANT_DICTATION === "1";
 
 const testState = process.env.SAME_PAGE_TEST_STATE;
@@ -140,7 +138,6 @@ export default defineConfig(({ isPreview, command }) => {
           ASSISTANT_COMPACTION: process.env.ASSISTANT_COMPACTION ?? "0",
           ASSISTANT_GEMMA: gemma ? "1" : "0",
           ASSISTANT_DICTATION: dictation ? "1" : "0",
-          ASSISTANT_DAILY_REQUESTS: String(dailyRequests),
           ASSISTANT_DAILY_POINTS: process.env.ASSISTANT_DAILY_POINTS ?? "",
         },
       }),

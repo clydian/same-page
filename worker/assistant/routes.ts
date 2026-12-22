@@ -60,8 +60,6 @@ assistantRoutes.post(
     let quota = await readBalance();
     config.spend = async (points) => {
       if (quota && points > quota.remaining) throw c.json({ quota }, 429);
-      const limited = await limitDriveMutation(c, "global", "assistant-budget", config.daily, 86400000);
-      if (limited) throw limited;
       if (!account) return;
       const now = Date.now(),
         midnight = (Math.floor(now / 86400000) + 1) * 86400000;
@@ -217,10 +215,10 @@ assistantRoutes.post(
       };
       return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
     } catch (error) {
-      if (error instanceof PageNeeded) return c.json({ call: error.call });
+      if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
       if (error instanceof SourceDenied) return c.body(null, 403);
       if (error instanceof Response) return error;
-      return c.body(null, 502);
+      return c.json({ quota }, 502);
     } finally {
       await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
         .bind(lock, expires)

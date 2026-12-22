@@ -40,9 +40,15 @@ const descriptions = {
   "gpt-6.1-terra": "assistant.deep",
 } as const;
 
-class InsufficientPoints extends Error {
-  constructor(readonly quota: typeof pointBalance._output) {
-    super("insufficientPoints");
+function remainingPercent({ remaining, total }: typeof pointBalance._output) {
+  if (remaining === 0) return "0";
+  if (remaining >= total) return "100";
+  return String(Math.floor((remaining * 100) / total) || "<1");
+}
+
+class QuotaError extends Error {
+  constructor(readonly quota: typeof pointBalance._output, readonly reason: "insufficientPoints" | "error") {
+    super(reason);
   }
 }
 type Failure = "badImage" | "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
@@ -58,10 +64,10 @@ async function request({ path, version, page }: Source, signal: AbortSignal, pay
   });
   if (!response.ok) {
     const status = response.status;
-    if (status === 429) {
+    if (status === 429 || status === 502) {
       const data = await response.json().catch(() => null);
       const quota = pointBalance.safeParse(data?.quota);
-      if (quota.success) throw new InsufficientPoints(quota.data);
+      if (quota.success) throw new QuotaError(quota.data, status === 429 ? "insufficientPoints" : "error");
     }
     if (status === 415) throw Error("parse");
     throw Error(
@@ -266,6 +272,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       let data = await send();
       let attachmentPage: number | null = null;
       if (data?.call) {
+        balance(pointBalance.optional().parse(data.quota));
         const call = sourceCall.parse(data.call);
         const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
         if (!call.pdfPage || pdfs.length !== 1) throw Error("denied");
@@ -290,9 +297,9 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       edit("");
     } catch (e) {
       if (controller.signal.aborted) return;
-      if (e instanceof InsufficientPoints) {
+      if (e instanceof QuotaError) {
         balance(e.quota);
-        fail("insufficientPoints");
+        fail(e.reason);
       } else if (xml && e instanceof Error && e.message === "parse") {
         setSource({
           source: "pdf",
@@ -399,7 +406,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
             <div className="sa-title">
               <strong>{t("assistant.title")}</strong>
               {quota && (
-                <small>{t("assistant.points", { count: quota.remaining, total: quota.total })}</small>
+                <small>{t("assistant.remaining", { percent: remainingPercent(quota) })}</small>
               )}
             </div>
             {source && model && (

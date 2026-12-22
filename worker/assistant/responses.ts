@@ -29,12 +29,10 @@ type Config = {
   previous?: Checkpoint["item"];
   next?: Checkpoint["item"];
   spend?: (points: number) => Promise<void>;
-  daily: number;
   model: string;
 } & ({ key: string; ai?: never } | { ai: Ai; key?: never });
 export function configurations(env: Env): Config[] {
-  const daily = Number(env.ASSISTANT_DAILY_REQUESTS);
-  if (env.ASSISTANT_ENABLED !== "1" || !Number.isSafeInteger(daily) || daily < 1) return [];
+  if (env.ASSISTANT_ENABLED !== "1") return [];
   const options: Config[] = [];
   const key = env.ASSISTANT_OPENAI === "1" && env.ASSISTANT_OPENAI_KEY?.trim();
   if (key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim()) {
@@ -43,11 +41,11 @@ export function configurations(env: Env): Config[] {
     for (const model of new Set(names)) {
       if (!Object.hasOwn(openAIModels, model)) continue;
       const compact = env.ASSISTANT_COMPACTION === "1" && !!configured && model === names[0];
-      options.push({ key, daily, compact, model });
+      options.push({ key, compact, model });
     }
   }
   if (env.ASSISTANT_GEMMA === "1" && env.AI)
-    options.unshift({ ai: env.AI, daily, model: gemmaModel });
+    options.unshift({ ai: env.AI, model: gemmaModel });
   return options;
 }
 

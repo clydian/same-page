@@ -3,11 +3,10 @@ import { expect, test, vi } from "vitest";
 import { appendTurn, selection, type History } from "../../src/shared/score-assistant";
 import { configurations, analyze } from "./responses";
 
-test("assistant requires its own key, explicit enablement and a positive limit", () => {
+test("assistant requires its own key, explicit enablement and provider selection", () => {
   const configured = {
     ...env,
     ASSISTANT_ENABLED: "1",
-    ASSISTANT_DAILY_REQUESTS: "5",
     ASSISTANT_OPENAI: "1",
     TRANSCRIPTION_OPENAI_KEY: "test-transcription",
   };
@@ -21,7 +20,6 @@ test("assistant requires its own key, explicit enablement and a positive limit",
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
   expect(configurations({ ...ready, ASSISTANT_OPENAI: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
-  expect(configurations({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toEqual([]);
   expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
   const options = configurations({
     ...ready,
@@ -37,7 +35,6 @@ test("assistant requires its own key, explicit enablement and a positive limit",
 test("image analysis sends only the crop and question, rejects invented playback and arbitrary actions", async () => {
   const config = {
     key: "test",
-    daily: 1,
     model: "gpt-6.1-terra",
     spend: vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined),
   };
@@ -103,7 +100,7 @@ test("read_sources rejects unlisted references before reading and closes tools a
   const reading = { entries: [{ kind: "personal", name: "Practice" }], read, used: [] };
   const send = () =>
     analyze(
-      { key: "test", daily: 2, model: "fixture" },
+      { key: "test", model: "fixture" },
       "How?",
       { source: "materials" },
       undefined,
@@ -185,7 +182,6 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
   const configured = {
     ...env,
     ASSISTANT_ENABLED: "1",
-    ASSISTANT_DAILY_REQUESTS: "2",
     ASSISTANT_GEMMA: "1",
     ASSISTANT_OPENAI_KEY: "unused-test-key",
     AI: { run } as unknown as Ai,
