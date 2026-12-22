@@ -21,8 +21,14 @@ export function isWeChat(userAgent: string) { return /MicroMessenger/i.test(user
 
 export function detectInstallGuide(userAgent: string, touchPoints: number): InstallGuide {
   const ios = /iPad|iPhone|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1);
-  const embedded = /MicroMessenger|FBAN|FBAV|Instagram|; wv\)/i.test(userAgent);
+  const embedded = /MicroMessenger|FBAN|FBAV|Instagram|; wv\)|\bQQ\/|DingTalk|Weibo/i.test(userAgent);
   if (ios) return embedded ? "ios-external" : /CriOS/.test(userAgent) ? "ios-chrome" : "safari";
   if (/Android/.test(userAgent)) return embedded ? "android-external" : "android";
   return "desktop";
+}
+
+export function desktopInstallGuide(userAgent: string) {
+  if (/Macintosh.*Version\/.*Safari\//.test(userAgent) && !/Chrome\//.test(userAgent)) return "safari";
+  if (/\b(?:HeadlessChrome|Chrome|Edg)(?:\/|$)/.test(userAgent)) return "chromium";
+  return "other";
 }

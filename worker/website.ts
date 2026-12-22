@@ -4,7 +4,7 @@ import retirement from "./retire-sw.js?raw";
 import { legacyAppPath } from "../src/client/pwa-navigation";
 import type { Env } from "./env";
 
-const pages = /^\/(?:pricing|privacy|terms|refunds|help(?:\/mic)?)?\/?$/;
+const pages = /^\/(?:faq|pricing|privacy|terms|refunds|help(?:\/mic)?)?\/?$/;
 
 const noStore = { "Cache-Control": "private, no-store" };
 

@@ -27,6 +27,7 @@ export default function MicrophoneGuide() {
     </button>
     {showFallback && <p role="status">{t('sight.microphoneReturn')} <a href="/">{common('backHome')}</a></p>}
     <h1>{t('sight.microphoneHelp')}</h1>
+    <p>{t('sight.microphoneAccessHint')}</p>
     {installed ? <MicrophoneSettings installed /> : <BrowserGuide />}
   </main>;
 }
@@ -37,8 +38,9 @@ function BrowserGuide() {
   const ios = platform === 'safari' || platform.startsWith('ios-');
   return <>
     {ios ? <MicrophoneSettings /> : <>
-      <div className="microphone-address" aria-hidden="true">
-        <Settings2 size={22} />{location.host}
+      <p>{t('sight.microphoneBrowser')}</p>
+      <div className="microphone-address">
+        <Settings2 size={22} aria-hidden="true" />{location.host}
       </div>
       <ol>
         <li>{t('sight.microphoneControls')}</li>

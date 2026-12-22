@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "先開啟安裝頁，再依裝置提示加入主畫面。",
+    "shortcutQuestion": "為什麼點選圖示後沒進入雲端硬碟？",
+    "shortcutAnswer": "舊的捷徑或從官網首頁加入的圖示，可能會開啟首頁。請從安裝頁重新加入主畫面，之後用新圖示開啟合譜。",
+    "microphoneQuestion": "音高儀或視唱收不到聲音怎麼辦？",
+    "microphoneAnswer": "請在網站設定中允許合譜使用麥克風。若音高儀仍未收到音訊，請點「{restart}」。",
     "openInstall": "開啟安裝頁",
     "features": "產品特點",
     "summary": "合唱排練時，一起在譜上做標記。\n回家後，聽自己的聲部，練準每一句。",

@@ -39,13 +39,19 @@
   .install-page h1 { font-size: 23px; }
 }
 
- .install-choices { margin-bottom: 20px; }
+.install-choices { margin-bottom: 20px; }
 .install-choice-intro { color: var(--ui-accent, #173d44); font-size: 15px; font-weight: 600; margin: 0 0 14px; }
 .install-choice { padding: 16px; border: 1px solid var(--ui-line, #cbd8d9); border-radius: 14px; }
-.install-choice h3 { margin: 0; font-size: 17px; color: var(--ui-accent, #173d44); }
-.install-choice-description { font-size: 13px; line-height: 1.6; color: var(--ui-muted, #52666b); margin: 7px 0 14px; }
-.install-choice .install-native { box-sizing: border-box; margin: 0; text-decoration: none; }
+.install-choice :is(h2, h3) { margin: 0; font-size: 17px; color: var(--ui-accent, #173d44); }
+.install-choice-manual { margin-top: 10px; }
+.install-choice-manual summary.primary-button { width: 100%; gap: 10px; box-sizing: border-box; text-align: center; }
+.install-choice-manual summary.primary-button::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.install-choice-manual[open] summary.primary-button::after { transform: rotate(225deg); }
+.install-choice .secondary-button { border-radius: 0.7rem; text-align: center; }
+.install-choice .install-steps { margin: 8px 0; gap: 14px; }
+.install-choice .install-steps li > span { width: 30px; height: 30px; }
+.install-choice .install-native { box-sizing: border-box; margin: 10px 0 0; text-decoration: none; }
 .install-choice .install-note { margin-top: 10px; }
 .install-choice .install-fallback { margin-top: 12px; padding-top: 4px; }
 .install-choice-or { text-align: center; color: var(--ui-muted, #65777a); font-size: 13px; margin: 8px 0; }
-.install-choice-manual summary { cursor: pointer; color: var(--ui-accent, #014653); padding: 10px 0; }
+.install-choice-manual summary:not(.primary-button) { min-height: 44px; box-sizing: border-box; cursor: pointer; color: var(--ui-accent, #014653); padding: 10px 0; }

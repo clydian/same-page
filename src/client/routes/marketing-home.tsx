@@ -1,6 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
 import { Button } from "react-aria-components";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { authClient } from "../auth/auth-client";
 import { createDriveHref, loginHref } from "../auth/login-return";
@@ -20,15 +19,16 @@ import "./marketing-home.css";
 export function MarketingHome() {
   const session = authClient.useSession();
   const t = useMessages("entry");
-  const { pathname } = useLocation();
+  const { pathname, hash, search } = useLocation();
   const content = useProductIntro();
   const common = useMessages("common");
   const system = useMessages("system");
   const intro = useMessages("public-intro");
   const navigate = useNavigate();
+  if (hash === "#faq") return <Navigate replace to={{ pathname: "/faq", search }} />;
   const links = [
     { path: "/pricing", name: common("pricing") },
-    { path: "/#faq", name: system("installFaq.label") },
+    { path: "/faq", name: system("installFaq.label") },
     { path: "/app/install", name: system("installEntry.install") },
   ];
   return (
@@ -65,7 +65,6 @@ export function MarketingHome() {
           <img className="home-screens" src={screens} width={2520} height={1440} alt={content.overview.alt} fetchPriority="high" />
         </section>
         <HomeFeatures content={content} />
-        <InstallFaq />
         <section className="home-install" aria-labelledby="home-install-title">
           <h2 id="home-install-title">{intro("home.closing")}</h2>
           <a className="primary-button" href="/app/install">{system("installEntry.install")}</a>
@@ -73,30 +72,5 @@ export function MarketingHome() {
       </main>
 
     </div><AppFooter showPolicies /></>
-  );
-}
-
-function InstallFaq() {
-  const intro = useMessages("public-intro");
-  const t = useMessages("system");
-  const { hash, key } = useLocation();
-  const section = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (hash !== "#faq") return;
-    section.current?.focus({ preventScroll: true });
-    section.current?.scrollIntoView();
-  }, [hash, key]);
-
-  return (
-    <section id="faq" ref={section} tabIndex={-1} className="home-faq" aria-labelledby="faq-title">
-      <div className="deck">
-        <div className="deckhead">
-          <strong>{t("installFaq.label")}</strong>
-          <h2 id="faq-title">{t("installFaq.question")}</h2>
-        </div>
-        <p>{intro("home.installFirst")}</p>
-        <a className="primary-button" href="/app/install">{intro("home.openInstall")}</a>
-      </div>
-    </section>
   );
 }

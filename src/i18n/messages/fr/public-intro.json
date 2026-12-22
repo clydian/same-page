@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Ouvrez la page d’installation et suivez les instructions pour ajouter l’application à l’écran d’accueil de votre appareil.",
+    "shortcutQuestion": "Pourquoi l’icône ouvre-t-elle la page d’accueil au lieu de mon espace ?",
+    "shortcutAnswer": "Un ancien raccourci ou un raccourci créé depuis la page d’accueil peut ouvrir cette page. Ajoutez à nouveau l’app à l’écran d’accueil depuis la page d’installation, puis utilisez la nouvelle icône.",
+    "microphoneQuestion": "Que faire si le micro ne capte pas ma voix pendant un exercice ?",
+    "microphoneAnswer": "Autorisez le micro dans les paramètres du site. Si le suivi de hauteur ne reçoit toujours aucun son, choisissez « {restart} ».",
     "openInstall": "Ouvrir la page d’installation",
     "features": "Caractéristiques du produit",
     "summary": "Un espace de partitions pour les chorales. Lisez et annotez ensemble, écoutez votre voix en MusicXML et travaillez le chant à vue et le rythme.",

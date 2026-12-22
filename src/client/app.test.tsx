@@ -162,20 +162,13 @@ describe("AppRoutes", () => {
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/app/install");
   });
 
-  it("opens the public installation FAQ in place and moves focus to the answer", async () => {
-    render(<MemoryRouter initialEntries={["/"]}><MarketingHome /></MemoryRouter>);
-    const link = await screen.findByRole("link", { name: "FAQ" });
-    const faq = screen.getByRole("region", { name: "怎么安装合谱？" });
-    expect(link).toHaveAttribute("href", "/#faq");
-    expect(faq).toHaveAttribute("id", "faq");
-    faq.scrollIntoView = vi.fn();
-    fireEvent.click(link);
-    await waitFor(() => expect(faq).toHaveFocus());
-    expect(faq.scrollIntoView).toHaveBeenCalled();
-    expect(within(faq).getByRole("link", { name: "打开安装页" })).toHaveAttribute("href", "/app/install");
-    expect(within(faq).getByText("先打开安装页，再按设备提示添加到主屏幕。")).toBeVisible();
-    expect(within(faq).queryByText(/点分享按钮|创建快捷方式/)).toBeNull();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  it("links to a separate FAQ and keeps one install action in the homepage content", () => {
+    render(<MemoryRouter><MarketingHome /></MemoryRouter>);
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
+    const main = within(screen.getByRole("main"));
+    expect(main.queryByText("怎么安装合谱？")).toBeNull();
+    expect(main.queryByRole("link", { name: "打开安装页" })).toBeNull();
+    expect(main.getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/app/install");
   });
 
   it("retains local intent independently when overlapping preference saves fail", async () => {

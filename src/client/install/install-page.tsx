@@ -13,8 +13,9 @@ import { Button } from "react-aria-components";
 import { guestSessionResponseSchema } from "../../shared/choirs";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { activateGuestLocalOwner } from "../platform/local-workspace";
-import { detectInstallGuide, useInstall } from "./install-context";
+import { desktopInstallGuide, detectInstallGuide, useInstall } from "./install-context";
 import { CopyInstallLink, InstallButton } from "./install-entry";
+import { AndroidInstallOption } from "./android-install-option";
 import { InstallSteps } from "./install-steps";
 
 export default function InstallPage() {
@@ -93,6 +94,8 @@ export default function InstallPage() {
   const complete = install?.requested || install?.hidden;
   const showGuide = ready && !error && !complete;
   const android = guide === "android";
+  const nativeButton = install?.promptInstall ? <InstallButton native className="primary-button install-native" /> : null;
+  const unknownDesktop = guide === "desktop" && desktopInstallGuide(navigator.userAgent) === "other";
   const title = inApp && ready && !error ? t("installPage.launched")
     : external ? t(guide === "ios-external" ? "installPage.openSafari" : "installPage.openBrowser")
     : t("installEntry.install");
@@ -106,26 +109,25 @@ export default function InstallPage() {
         {error !== "installPage.expired" && <Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button>}
       </div>}
       {showGuide && <>
-        {install?.promptInstall ? <InstallButton native className="primary-button install-native" /> : <InstallSteps guide={guide} />}
+        {android ? <AndroidInstallOption page>{nativeButton}</AndroidInstallOption> : nativeButton ?? <InstallSteps guide={guide} />}
         {external && hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}
-        {!direct && <p className="install-note">{external ? needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume") : t("installPage.openApp")}</p>}
+        {!direct && (external || needsLogin) && <p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p>}
       </>}
       {complete && !inApp && ready && !error && <InstallCompletion guide={guide} />}
       <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
         to={destination ?? (driveId ? `/choirs/${encodeURIComponent(driveId)}` : "/")} state={{ home: true }}>{t("installPage.skip")}</Link>
-      {ready && !error && !external && !inApp && <p className="install-note">{t("installPage.firstOpen")}</p>}
-      {showGuide && <details className="install-fallback">
+      {ready && !error && !external && !inApp && (!unknownDesktop || nativeButton || complete) && <p className="install-note">{t("installPage.firstOpen")}</p>}
+      {showGuide && (!unknownDesktop || nativeButton) && <details className="install-fallback">
         <summary>{t(external ? "installPage.missingBrowser" : "installPage.trouble")}</summary>
         {external ? <>
           <p>{t("install.copyInto", { browser: guide === "ios-external" ? " Safari " : t("install.systemBrowser") })}</p>
           <CopyInstallLink url={link} />
         </> : <>
-          {install?.promptInstall && <InstallSteps guide={guide} />}
+          {nativeButton && !android && <InstallSteps guide={guide} />}
           {android ? <>
             <p>{t("installFaq.androidNetwork")}</p>
             <p>{t("installProvider.androidHelp")}</p>
-            {!install?.promptInstall && <InstallButton />}
-          </> : guide === "desktop" ? <p>{t("installFaq.missing")}</p> : <>
+          </> : guide === "desktop" ? !unknownDesktop && <p>{t("installFaq.missing")}</p> : <>
             <p>{t("installProvider.safariHelp")}</p>
             <p>{t("installFaq.ios")}</p>
           </>}

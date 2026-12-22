@@ -374,17 +374,3 @@
     transform: scaleX(1);
   }
 }
-
-.home-faq {
-  border-top: 1px solid var(--rule);
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.home-faq .deckhead strong {
-  color: var(--brand);
-  letter-spacing: 0.1em;
-}
-.home-faq p {
-  margin: 0 0 1.25rem;
-  color: #435e55;
-}

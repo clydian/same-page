@@ -43,7 +43,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
     if (/\/(?:pdf\.worker-|musicxml-engine-|sonivox\.sf2)/.test(new URL(request.url()).pathname)) heavy.push(request.resourceType());
   });
   await external.goto(fixture.origin);
-  await external.locator("#faq").getByRole("link", { name: "打开安装页" }).click();
+  await external.getByRole("button", { name: "主导航" }).click();
+  await external.getByRole("menuitem", { name: "FAQ" }).click();
+  await expect(external).toHaveURL(fixture.origin + "/faq");
+  await external.reload();
+  await expect(external.getByRole("heading", { name: "怎么安装合谱？" })).toBeVisible();
+  await external.getByRole("link", { name: "打开安装页" }).click();
   await expect(external).toHaveURL(fixture.origin + "/app/install");
   await expect(external.getByText(/点分享按钮/)).toBeVisible();
   await expect(external.getByRole("alert")).toHaveCount(0);
@@ -160,11 +165,11 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await revoked.addCookies(cookies);
   const revokedLaunch = await revoked.newPage();
   await revokedLaunch.goto(fixture.origin + "/app/install");
-  await expect(revokedLaunch.getByRole("heading", { name: /已从合谱应用打开/ })).toBeVisible();
+  await expect(revokedLaunch.getByRole("heading", { name: "已在合谱应用中打开", exact: true })).toBeVisible();
   await revokedLaunch.goto(bridge);
   await expect(revokedLaunch.getByRole("alert")).toContainText("链接已过期或失效");
   assert.equal(new URL(revokedLaunch.url()).hash, "");
-  await expect(revokedLaunch.getByText(/已从合谱应用打开/)).toHaveCount(0);
+  await expect(revokedLaunch.getByRole("heading", { name: "已在合谱应用中打开", exact: true })).toHaveCount(0);
   await revokedLaunch.clock.install();
   let revokedReads = 0;
   revokedLaunch.on("request", request => { if (isGuestLookup(request)) revokedReads++; });

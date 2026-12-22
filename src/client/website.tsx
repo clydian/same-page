@@ -5,6 +5,7 @@ import { loadLocale } from "../i18n/catalogs";
 import { sourceLocale } from "../i18n/locales";
 import { AppLocaleProvider } from "../i18n/provider";
 import { MarketingHome } from "./routes/marketing-home";
+import FaqPage from "./routes/faq-page";
 import HelpPage from "./routes/help-page";
 import PolicyPage from "./routes/policy-pages";
 import { lazy, Suspense } from "react";
@@ -25,6 +26,7 @@ export function Website() {
   const t = useMessages("language");
   return <FeedbackToastProvider><OrdinaryPage><Routes>
     <Route path="/" element={<MarketingHome />} />
+    <Route path="/faq" element={<FaqPage />} />
     <Route path="/help" element={<HelpPage />} />
     <Route path="/help/mic" element={<MicrophoneGuide />} />
     <Route path="/privacy" element={<div className="privacy-page">

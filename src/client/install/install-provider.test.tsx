@@ -5,7 +5,7 @@ import { NavigationProvider } from "../navigation/navigation";
 import { InstallProvider } from "./install-provider";
 import { InstallButton } from "./install-entry";
 import { DrivePreparation } from "../score-library/drive-preparation";
-import { detectInstallGuide } from "./install-context";
+import { desktopInstallGuide, detectInstallGuide } from "./install-context";
 
 function mount() {
   return render(<MemoryRouter><NavigationProvider><InstallProvider><InstallButton /><DrivePreparation /></InstallProvider></NavigationProvider></MemoryRouter>);
@@ -70,7 +70,7 @@ it("checks mode after subscription and on resume, requiring a usable guide", () 
   mode = "browser";
   act(() => window.dispatchEvent(new Event("pageshow")));
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
-  act(() => window.dispatchEvent(new Event("beforeinstallprompt")));
+  offerNativeInstall(vi.fn());
   expect(screen.getByRole("complementary")).toBeInTheDocument();
   mode = "unknown";
   act(() => document.dispatchEvent(new Event("visibilitychange")));
@@ -88,11 +88,18 @@ it("keeps manual installation and native offers available in a fullscreen browse
   expect(prompt).toHaveBeenCalledTimes(1);
 });
 
+it.each(["Chrome/131.0", "HeadlessChrome/131.0", "Edg/131.0"])("recognizes desktop %s without a native install offer", token => {
+  expect(desktopInstallGuide(`Mozilla/5.0 AppleWebKit/537.36 ${token} Safari/537.36`)).toBe("chromium");
+});
+
 it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently", () => {
   expect(detectInstallGuide("Macintosh Safari", 5)).toBe("safari");
   expect(detectInstallGuide("iPhone CriOS Safari", 5)).toBe("ios-chrome");
   expect(detectInstallGuide("iPhone MicroMessenger", 5)).toBe("ios-external");
   expect(detectInstallGuide("Android; wv)", 5)).toBe("android-external");
+  expect(detectInstallGuide("Android QQ/9.1", 5)).toBe("android-external");
+  expect(detectInstallGuide("Android MQQBrowser/14.0", 5)).toBe("android");
+  expect(detectInstallGuide("iPhone DingTalk", 5)).toBe("ios-external");
 });
 
 
@@ -167,7 +174,7 @@ it("keeps Android permission recovery after acceptance and appinstalled", async 
   expect(help).toHaveTextContent("创建桌面快捷方式");
   act(() => window.dispatchEvent(new Event("appinstalled")));
   expect(screen.getByText("桌面没有合谱图标？")).toBeInTheDocument();
-  expect(screen.queryByText("现在已从合谱应用打开，可以继续看谱。")).not.toBeInTheDocument();
+  expect(screen.queryByText("已在合谱应用中打开")).not.toBeInTheDocument();
   expect(prompt).toHaveBeenCalledTimes(1);
 });
 

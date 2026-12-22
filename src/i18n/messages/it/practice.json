@@ -596,6 +596,8 @@
     "microphoneBlocked": "Microfono bloccato. Consenti l’accesso prima di riprovare.",
     "microphoneUpdated": "Autorizzazione aggiornata. Riprova.",
     "microphoneGuide": "Apri la guida per riattivare il microfono",
+    "microphoneAccessHint": "Le impostazioni del browser o del sistema possono bloccare l’accesso al microfono senza mostrare una richiesta di autorizzazione.",
+    "microphoneBrowser": "Apri questa pagina nel browser che usi per Same Page. Se hai aggiunto l’app alla schermata Home da un browser, usa quello.",
     "microphoneControls": "Nella barra degli indirizzi di Chrome tocca i cursori o ⓘ a sinistra. Non ci sono? Prova ⋮ → Controlli sito.",
     "microphoneAllow": "Attiva Microfono o scegli Consenti. Se non vedi Microfono, apri prima Autorizzazioni.",
     "microphoneHomeScreen": "Apri Impostazioni → Privacy e sicurezza → Microfono. Attiva SamePage se è nell’elenco.",

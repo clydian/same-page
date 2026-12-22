@@ -1,6 +1,10 @@
 {
   "home": {
     "installFirst": "Apri la pagina di installazione e segui le istruzioni del dispositivo per aggiungere l’app alla schermata Home.",
+    "shortcutQuestion": "Perché l’icona apre la pagina iniziale invece del mio drive?",
+    "shortcutAnswer": "Un vecchio collegamento o uno creato dalla pagina iniziale può aprire quella pagina. Aggiungi di nuovo l’app alla schermata Home dalla pagina di installazione e usa la nuova icona.",
+    "microphoneQuestion": "Cosa faccio se il microfono non rileva la voce durante un esercizio?",
+    "microphoneAnswer": "Consenti l’accesso al microfono nelle impostazioni del sito. Se il monitor dell’intonazione non riceve ancora audio, seleziona «{restart}».",
     "openInstall": "Apri la pagina di installazione",
     "features": "Caratteristiche del prodotto",
     "summary": "Uno spazio per gli spartiti del coro. Leggete e annotate insieme, ascoltate la vostra parte in MusicXML ed esercitatevi nel canto a prima vista e nel ritmo.",

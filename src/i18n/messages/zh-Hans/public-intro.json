@@ -1,6 +1,10 @@
 {
   "home": {
-    "installFirst": "先打开安装页，再按设备提示添加到主屏幕。",
+    "installFirst": "打开安装页，按设备提示操作。",
+    "shortcutQuestion": "为什么点开图标后没进入云盘？",
+    "shortcutAnswer": "旧快捷方式或从首页添加的图标可能会打开官网。请从安装页重新添加，再点新图标。",
+    "microphoneQuestion": "音高仪或视唱收不到声音怎么办？",
+    "microphoneAnswer": "请在网站设置里允许合谱使用麦克风。音高仪仍收不到声音时，点「{restart}」。",
     "openInstall": "打开安装页",
     "features": "产品特点",
     "summary": "合唱排练时，一起在谱上做标记。\n回家后，听自己的声部，练准每一句。",
