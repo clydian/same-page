@@ -10,7 +10,6 @@ import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, t
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { scheduleRhythmReplayTaps } from './replay-sound';
 import type { createPracticeCue } from '../sight-singing/challenge-audio';
-import { useHeadphoneHint } from '../sight-singing/use-headphone-hint';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from '../sight-singing/challenge-setup-controls';
 import { useSightSingingScoreFormat } from '../sight-singing/format-score';
 import type { PracticeResultSaveStatus } from '../sight-singing/result-publication';
@@ -94,7 +93,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
   const [reviewPick, setReviewPick] = useState<{ key: string; revision: number }>();
   const [speed, setSpeed] = useState<ChallengeSpeed>(1);
   const [metronome, setMetronome] = useState(true);
-  const [headphoneHint, setHeadphoneHint] = useHeadphoneHint();
   const [backing, setBacking] = useState(false);
   const accompaniment = useMemo(() => otherPartsPlayback(scoreDocument, voice, timeline), [scoreDocument, voice, timeline]);
   const hasBacking = !accompaniment.unavailable && accompaniment.otherParts.length > 0;
@@ -191,7 +189,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
   const start = async () => {
     practiceCue.cancel();
     stopDemo();
-    setHeadphoneHint(false);
     const nextSpeed = speed;
     if (active.current) return;
     setFailure(false);
@@ -317,9 +314,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       onReady={() => demonstrate()} onMeasure={phase === 'ready' ? demonstrate : undefined}
       tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks}
       rhythmInspection={inspecting ? `${selectedPoint.key}:${reviewPick?.revision ?? 0}` : undefined} />
-    {playingBacking && headphoneHint && <div className="challenge-audio-notice">
-      <div className="challenge-audio-hints">{headphoneHint}</div>
-    </div>}
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
       : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
@@ -377,7 +371,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
             <ChallengeSpeedControl speed={speed} onChange={speed => { stopDemo(); setSpeed(speed); }} />
             <ChallengeAudioToggle icon={Timer} label={t('metronome')} pressed={metronome} onClick={() => setMetronome(!metronome)} />
             <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={playingBacking}
-              disabled={!hasBacking} onClick={() => { setBacking(!backing); setHeadphoneHint(!backing); }} />
+              disabled={!hasBacking} onClick={() => setBacking(!backing)} />
           </div>
           <button type="button" className="primary-button challenge-start" onClick={() => void start()}>
             <Play size={18} aria-hidden="true" />{t('rhythm.start')}
