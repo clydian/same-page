@@ -24,9 +24,9 @@ type CaptureMix = Pick<ChallengeMix, 'backing' | 'metronome'>;
 export async function measureRecordingLatency(signal: AbortSignal) {
   checkMicrophoneSupport();
   const context = new AudioContext();
-  let stream: MediaStream | undefined, worklet: AudioWorkletNode | undefined;
+  let microphone: ReturnType<typeof requestMicrophone> | undefined, worklet: AudioWorkletNode | undefined;
   const cleanup = () => {
-    stream?.getTracks().forEach(track => track.stop());
+    microphone?.stop();
     worklet?.port.close();
     worklet?.disconnect();
     if (context.state !== 'closed') void context.close().catch(() => {});
@@ -34,15 +34,12 @@ export async function measureRecordingLatency(signal: AbortSignal) {
   signal.addEventListener('abort', cleanup, { once: true });
   try {
     signal.throwIfAborted();
-    const microphone = requestMicrophone().then(opened => {
-      if (signal.aborted || context.state === 'closed') opened.getTracks().forEach(track => track.stop());
-      else stream = opened;
-      return opened;
-    });
+    microphone = requestMicrophone();
+    const { stream } = microphone;
     const [opened] = await new Promise<[MediaStream, void, void]>((resolve, reject) => {
       const abort = () => reject(signal.reason);
       signal.addEventListener('abort', abort, { once: true });
-      void Promise.all([microphone, context.resume(), context.audioWorklet.addModule(workletUrl)])
+      void Promise.all([stream, context.resume(), context.audioWorklet.addModule(workletUrl)])
         .then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     });
     signal.throwIfAborted();
@@ -101,7 +98,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
   mix: CaptureMix, latency: number, previewContext?: AudioContext) {
   let active = true, finishing = false;
   let captureStart = 0;
-  let context = previewContext, stream: MediaStream | undefined;
+  let context = previewContext, microphone: ReturnType<typeof requestMicrophone> | undefined;
   let input: MediaStreamAudioSourceNode | undefined, worklet: AudioWorkletNode | undefined;
   let cancelBacking: (() => void) | undefined;
   let backingGain: GainNode | undefined, clickGain: GainNode | undefined;
@@ -111,7 +108,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     active = false;
     clearTimeout(deadline);
     cancelBacking?.();
-    stream?.getTracks().forEach(track => track.stop());
+    microphone?.stop();
     worklet?.port.close();
     worklet?.disconnect();
     input?.disconnect();
@@ -126,11 +123,10 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     checkMicrophoneSupport();
     context ??= new AudioContext();
     // Unlock output and ask for the microphone in the same Start gesture.
-    // Late permission grants still need to release their tracks after cancellation.
     void context.resume().catch(() => {});
-    const opened = await requestMicrophone();
-    if (!active) { opened.getTracks().forEach(track => track.stop()); return; }
-    stream = opened;
+    microphone = requestMicrophone();
+    const opened = await microphone.stream;
+    if (!active) return;
     deadline = setTimeout(() => fail('audioFailure'), 5000);
     // Opening the microphone can restart the output route after the initial
     // gesture has unlocked Web Audio. Wait for output again before counting in.
