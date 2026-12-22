@@ -26,12 +26,17 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
     const page = await context.newPage();
     const url = `${fixture.origin}/choirs/${fixture.choirId}`;
     await page.goto(url);
-    const dropReceipt = (endpoint, status) => page.route(endpoint, async route => {
-      if (route.request().method() !== "POST") return route.continue();
-      if (status) assert.equal((await route.fetch()).status(), status);
-      await route.abort();
-      await page.unroute(endpoint);
-    });
+    // Unrouting the last handler after abort can disable Chromium interception
+    // mid-recovery GET, hiding its response from Playwright. Consume only the POST.
+    const dropReceipt = (endpoint, status) => {
+      let consumed = false;
+      return page.route(endpoint, async route => {
+        if (consumed || route.request().method() !== "POST") return route.continue();
+        consumed = true;
+        if (status) assert.equal((await route.fetch()).status(), status);
+        await route.abort();
+      });
+    };
     if (engine === "chromium") {
       const openUpload = () => page.getByRole("button", { name: "上传 PDF", exact: true }).click();
       const upload = page.getByRole("dialog", { name: "上传 PDF", exact: true });
@@ -85,6 +90,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           response.url().startsWith(`${source}/versions/uploads/`) && response.status() === 200);
         await confirm.click();
         await receipt;
+        await expect(choice).toBeDisabled();
         await expect(dialog.locator("canvas[data-pdf-canvas-active]")).toBeVisible();
         await expect(dialog.getByLabel(/我已检查预览/)).toBeChecked();
         await expect(confirm).toBeEnabled();
