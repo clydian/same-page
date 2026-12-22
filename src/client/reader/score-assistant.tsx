@@ -241,12 +241,12 @@ export type Conversation = {
 
 export default function ScoreAssistant(
   props: Source & {
-    conversation: RefObject<Conversation | null>;
+    conversations: RefObject<Map<number, Conversation>>;
     onClose: () => void;
     onPractice: () => void;
   },
 ) {
-  const { pdf, version, path, page, onClose, conversation } = props;
+  const { pdf, version, path, page, onClose, conversations } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
   const [model, setModel] = useState<AssistantModel>();
@@ -306,10 +306,19 @@ export default function ScoreAssistant(
   const receivedText = useRef("");
   const refresh = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
-    if (!source?.context || !model || clip || error === "denied") return;
+    const pages = conversations.current;
+    if (error === "denied") {
+      pages.clear();
+      return;
+    }
+    if (!source?.context || !model || clip) return;
+    // Refresh recency only for pages with a conversation or an unsent draft.
+    pages.delete(page);
+    if (!turns.length && !question) return;
     const saved = pending && result && partial ? [...turns.slice(0, -1), { ...result, partial }] : turns;
-    conversation.current = { context: source.context, model, history, draft: question, turns: saved };
-  }, [source, model, history, question, turns, conversation, clip, error, pending, result, partial]);
+    pages.set(page, { context: source.context, model, history, draft: question, turns: saved });
+    if (pages.size > 8) pages.delete(pages.keys().next().value!);
+  }, [source, model, history, question, turns, conversations, page, clip, error, pending, result, partial]);
   useExitLayer(true, "overlay", () => {
     if (selecting) select(false);
     else if (full) expand(false);
@@ -325,20 +334,19 @@ export default function ScoreAssistant(
         const current = probe.parse(data);
         balance(current.quota);
         setSource(current);
-        const saved = conversation.current;
-        if (saved && saved.context === current.context && current.models.includes(saved.model)) {
-          setModel(saved.model);
-          show(saved.turns);
-          remember(saved.history);
-          edit(saved.draft);
-        } else {
-          conversation.current = null;
-          setModel(current.models[0]);
-        }
+        const saved = conversations.current.get(page);
+        const restored =
+          saved && saved.context === current.context && current.models.includes(saved.model)
+            ? saved
+            : undefined;
+        setModel(restored?.model ?? current.models[0]);
+        setCheckpoint(undefined);
+        show(restored?.turns ?? []);
+        remember(restored?.history ?? []);
+        edit(restored?.draft ?? "");
       })
       .catch((e) => {
         if (!controller.signal.aborted) {
-          if (failure(e) === "denied") conversation.current = null;
           fail(failure(e));
         }
       });
@@ -347,7 +355,7 @@ export default function ScoreAssistant(
       active.current?.abort();
       refresh.current?.abort();
     };
-  }, [pdf, version, path, page, attempt, conversation]);
+  }, [pdf, version, path, page, attempt, conversations]);
   const xml = source?.source === "xml";
   const numbers = xml && !clip ? questionMeasures(question) : [];
   function reconcile() {
@@ -539,7 +547,7 @@ export default function ScoreAssistant(
     }
   }
   function clear() {
-    conversation.current = null;
+    conversations.current.delete(page);
     remember([]);
     setCheckpoint(undefined);
     show([]);
@@ -590,7 +598,16 @@ export default function ScoreAssistant(
           <div className="sa-row">
             <div className="sa-title">
               <strong>{t("assistant.title")}</strong>{" "}
-              {quota && <small>{t("assistant.remaining", { percent: remainingPercent(quota) })}</small>}
+              {(quota || pdf.numPages > 1) && (
+                <small>
+                  {[
+                    pdf.numPages > 1 && t("pageNumber", { pageNumber: page }),
+                    quota && t("assistant.remaining", { percent: remainingPercent(quota) }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+              )}
             </div>
             {source && model && (
               <>
@@ -663,7 +680,7 @@ export default function ScoreAssistant(
             <button
               onClick={() => {
                 setSource(undefined);
-                clear();
+                fail(undefined);
                 attach("");
                 edit("");
                 retry((n) => n + 1);

@@ -156,7 +156,7 @@ function ReaderPageContent() {
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   const assistantScope = JSON.stringify([preferenceOwner, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
-  const conversation = useRef<Conversation | null>(null);
+  const conversations = useRef(new Map<number, Conversation>());
   const [assistant, setAssistant] = useState(false);
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
@@ -204,8 +204,8 @@ function ReaderPageContent() {
   }, [conflictOpen]);
   const reader = useReaderSession(workspace, identity.authenticatedUserId, identity.authenticatedSessionId);
   useEffect(() => {
-    conversation.current = null;
-  }, [reader.snapshot.accessDenied, identity.authenticatedUserId, assistantScope]);
+    conversations.current.clear();
+  }, [reader.snapshot.accessDenied, reader.snapshot.score?.currentVersion.id, identity.authenticatedUserId, assistantScope]);
   useEffect(() => {
     if (!reader.snapshot.experienceRequired || experience) return;
     void navigation.afterEditing(() => {
@@ -667,7 +667,7 @@ function ReaderPageContent() {
           </TooltipTrigger>
         </div>
         {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id, currentPage])}
-          conversation={conversation} pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
+          conversations={conversations} pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
