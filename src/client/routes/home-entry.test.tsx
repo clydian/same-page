@@ -268,6 +268,17 @@ it("keeps a join request ahead of the FAQ in standalone mode", async () => {
   expect(screen.queryByRole("region", { name: "怎么安装合谱？" })).toBeNull();
 });
 
+it.each(["Chrome", "Android Chrome"])("keeps the FAQ install guide in a fullscreen %s tab", async userAgent => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+  simulateDisplayMode("fullscreen");
+  render(tree(["/install"]));
+  expect(await screen.findByRole("heading", { name: "安装合谱" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "先看谱" })).toBeVisible();
+  expect(screen.getByText("添加时遇到问题？")).toBeVisible();
+  expect(localStorage.getItem("install-app-seen")).toBeNull();
+});
+
 it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
   simulateDisplayMode(mode);
   render(website());
