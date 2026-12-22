@@ -23,7 +23,7 @@
   align-items: center;
   gap: 6px;
 }
-.score-assistant strong {
+.score-assistant .sa-title strong {
   font-size: 17px;
 }
 .score-assistant small {
@@ -33,7 +33,7 @@
 .sa-title { margin-inline-end: auto; min-width: 0; line-height: 1.35; }
 .sa-title span { display: inline-block; font-size: 12px; color: #8c5209; }
 .sa-title small { display: block; font-variant-numeric: tabular-nums; }
-.score-assistant section p { white-space: pre-wrap; }
+.score-assistant .sa-user { white-space: pre-wrap; }
 .score-assistant button:not(.piano-key) {
   cursor: pointer;
   display: flex;
@@ -374,3 +374,25 @@ dialog.score-assistant {
 .sa-models b { font-variant-numeric: tabular-nums; font-size: 13px; }
 .sa-models [aria-pressed="true"] { background: #edf7f2; }
 .sa-models [aria-pressed="false"] svg { visibility: hidden; }
+.score-assistant .sa-prose { overflow-x:auto; min-width:0; line-height:1.65; }
+.sa-prose :is(h1,h2,h3,h4,h5,h6), .sa-prose[role="heading"] { font-size: 17px; line-height:1.35; color:#0a5543; font-weight:650; margin:12px 0 6px; }
+.sa-prose :is(ul,ol) { padding-inline-start:1.6em; margin:6px 0 12px; }
+.sa-prose li + li { margin-top:4px; }
+.sa-prose table { border-collapse:collapse; }
+.sa-prose :is(th,td) { padding:4px 8px; border:1px solid #ccd9d3; }
+.sa-prose pre, .sa-prose .katex-display { overflow:auto; }
+.sa-prose .katex { font-size:1.08em; }
+.sa-wait { font-weight:700; font-size:20px; color:#12634f; }
+@media (prefers-reduced-motion:no-preference) {
+  .sa-wait { animation: sa-wait 900ms ease-in-out infinite alternate; }
+}
+@keyframes sa-wait { to { opacity:.35; } }
+.sa-onsets { overflow-x:auto; margin-top:4px; }
+.sa-onsets button { min-width:44px; }
+.score-assistant .sa-lines { grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)); }
+.score-assistant .sa-lines small { min-width:0; }
+.score-assistant[data-full][open] { top:var(--sa-top,0px); bottom:auto; height:var(--sa-height,100dvh); }
+.score-assistant[open]:not([data-full])[data-keyboard] {
+  max-height:calc(var(--sa-height,100dvh) - 32px);
+  bottom:max(var(--reader-entry-bottom),calc(100% - var(--sa-height,100dvh) - var(--sa-top,0px) + 12px));
+}

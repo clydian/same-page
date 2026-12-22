@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "stopAnswer": "生成を停止",
+    "stopped": "中断しました",
+    "busy": "前の質問を処理中です。少し待って再試行してください。",
     "dictate": "音声入力",
     "recording": "録音中",
     "stop": "停止して文字起こし",

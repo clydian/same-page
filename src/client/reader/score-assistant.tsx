@@ -1,7 +1,20 @@
+import { EventSourceParserStream } from "eventsource-parser/stream";
 import { assistantResetTime } from "./assistant-reset";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
-import { Check, ChevronDown, Camera, Image, Scan, Plus, ArrowUp, Maximize2, Minimize2, X } from "lucide-react";
+import {
+  Square,
+  Check,
+  ChevronDown,
+  Camera,
+  Image,
+  Scan,
+  Plus,
+  ArrowUp,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
@@ -23,7 +36,7 @@ import {
   type Choice,
 } from "../../shared/score-assistant";
 import { useExitLayer } from "../navigation/navigation-context";
-import { AnswerSurface } from "./assistant-surface";
+import { AnswerSurface, Prose } from "./assistant-surface";
 import { loadPdfDocument } from "./pdf-document";
 import { Dictation } from "./assistant-dictation";
 import "./score-assistant.css";
@@ -48,26 +61,74 @@ function remainingPercent({ remaining, total }: typeof pointBalance._output) {
 }
 
 class QuotaError extends Error {
-  constructor(readonly quota: typeof pointBalance._output | undefined, readonly reason: "sharedQuota" | "insufficientPoints" | "error") {
+  constructor(
+    readonly quota: typeof pointBalance._output | undefined,
+    readonly reason: "sharedQuota" | "insufficientPoints" | "busy" | "error",
+  ) {
     super(reason);
   }
 }
-type Failure = "sharedQuota" | "badImage" | "insufficientPoints" | "denied" | "limit" | "error" | "invalid" | "off";
+type Failure =
+  | "busy"
+  | "sharedQuota"
+  | "badImage"
+  | "insufficientPoints"
+  | "denied"
+  | "limit"
+  | "error"
+  | "invalid"
+  | "off";
 
-async function request({ path, version, page }: Source, signal: AbortSignal, payload = {}) {
+async function request(
+  { path, version, page }: Source,
+  signal: AbortSignal,
+  payload = {},
+  delta?: (text: string) => void,
+) {
   const response = await fetch(path + "/assistant", {
     method: "POST",
     signal,
     cache: "no-store",
     redirect: "error",
-    headers: { "Content-Type": "application/json", "X-Same-Page-Attachments": "2" },
+    headers: {
+      Accept: "text/event-stream",
+      "Content-Type": "application/json",
+      "X-Same-Page-Attachments": "2",
+    },
     body: JSON.stringify(selection.parse({ version, page, ...payload })),
   });
-  if (!response.ok) {
-    const status = response.status;
+  let status = response.status;
+  let data;
+  if (response.body && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .pipeThrough(new EventSourceParserStream({ maxBufferSize: 262144 }))
+      .getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        signal.throwIfAborted();
+        if (done) throw Error("incomplete");
+        const item = JSON.parse(value.data);
+        if (value.event === "delta" && typeof item === "string") delta?.(item);
+        else if (value.event === "result") {
+          status = item.status;
+          data = item.data;
+          break;
+        } else throw Error("event");
+      }
+    } catch (error) {
+      void reader.cancel().catch(() => {});
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+  } else data = await response.json().catch(() => null);
+  signal.throwIfAborted();
+  if (status !== 200) {
     if (status === 429 || status === 502) {
-      const data = await response.json().catch(() => null);
       const quota = pointBalance.safeParse(data?.quota);
+      if (data?.busy) throw new QuotaError(quota.data, "busy");
       if (data?.sharedQuota === true) throw new QuotaError(quota.data, "sharedQuota");
       if (quota.success) throw new QuotaError(quota.data, status === 429 ? "insufficientPoints" : "error");
     }
@@ -84,7 +145,7 @@ async function request({ path, version, page }: Source, signal: AbortSignal, pay
               : "error",
     );
   }
-  return response.json();
+  return data;
 }
 
 async function pageImage(pdf: PDFDocumentProxy, page: number, signal: AbortSignal) {
@@ -162,8 +223,30 @@ function barRange(bars?: Bars | null) {
   return bars?.map((bar) => bar.number).join(",");
 }
 
-export default function ScoreAssistant(props: Source & { onClose: () => void; onPractice: () => void }) {
-  const { pdf, version, path, page, onClose } = props;
+type Turn = {
+  question: string;
+  answer?: Answer;
+  partial?: string;
+  bars: Bars | null;
+  used: number[];
+  attachmentPage: number | null;
+};
+export type Conversation = {
+  context: string;
+  model: AssistantModel;
+  turns: Turn[];
+  history: History;
+  draft: string;
+};
+
+export default function ScoreAssistant(
+  props: Source & {
+    conversation: RefObject<Conversation | null>;
+    onClose: () => void;
+    onPractice: () => void;
+  },
+) {
+  const { pdf, version, path, page, onClose, conversation } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
   const [model, setModel] = useState<AssistantModel>();
@@ -189,30 +272,44 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [question, edit] = useState("");
-  const [turns, show] = useState<
-    {
-      question: string;
-      answer: Answer;
-      bars: Bars | null;
-      used: number[];
-      attachmentPage: number | null;
-    }[]
-  >([]);
+  const [turns, show] = useState<Turn[]>([]);
   const result = turns.at(-1);
+  const [partial, stream] = useState("");
+
   const responseStart = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    // A2UI lays out the reply after the turn is added.
-    const frame = requestAnimationFrame(() => {
-      const body = dialog.current?.querySelector(".sa-body");
-      if (!body) return;
-      body.scrollTop = result ? body.scrollHeight : 0;
-      responseStart.current?.scrollIntoView({ block: "start" });
-    });
-    return () => cancelAnimationFrame(frame);
+  const [attempt, retry] = useState(0);
+  useLayoutEffect(() => {
+    const body = dialog.current?.querySelector(".sa-body");
+    const start = responseStart.current;
+    if (body && start) body.scrollTop += start.getBoundingClientRect().top - body.getBoundingClientRect().top;
   }, [result, selecting, full]);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const panel = dialog.current!;
+    function resize() {
+      panel.toggleAttribute("data-keyboard", viewport!.height < innerHeight - 90);
+      panel.style.setProperty("--sa-height", viewport!.height + "px");
+      panel.style.setProperty("--sa-top", viewport!.offsetTop + "px");
+    }
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, []);
   const [error, fail] = useState<Failure>();
   const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const receivedText = useRef("");
+  const refresh = useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    if (!source?.context || !model || clip || error === "denied") return;
+    const saved = pending && result && partial ? [...turns.slice(0, -1), { ...result, partial }] : turns;
+    conversation.current = { context: source.context, model, history, draft: question, turns: saved };
+  }, [source, model, history, question, turns, conversation, clip, error, pending, result, partial]);
   useExitLayer(true, "overlay", () => {
     if (selecting) select(false);
     else if (full) expand(false);
@@ -228,18 +325,60 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
         const current = probe.parse(data);
         balance(current.quota);
         setSource(current);
-        setModel(current.models[0]);
+        const saved = conversation.current;
+        if (saved && saved.context === current.context && current.models.includes(saved.model)) {
+          setModel(saved.model);
+          show(saved.turns);
+          remember(saved.history);
+          edit(saved.draft);
+        } else {
+          conversation.current = null;
+          setModel(current.models[0]);
+        }
       })
       .catch((e) => {
-        if (!controller.signal.aborted) fail(failure(e));
+        if (!controller.signal.aborted) {
+          if (failure(e) === "denied") conversation.current = null;
+          fail(failure(e));
+        }
       });
     return () => {
       controller.abort();
       active.current?.abort();
+      refresh.current?.abort();
     };
-  }, [pdf, version, path, page]);
+  }, [pdf, version, path, page, attempt, conversation]);
   const xml = source?.source === "xml";
   const numbers = xml && !clip ? questionMeasures(question) : [];
+  function reconcile() {
+    const check = new AbortController();
+    refresh.current = check;
+    void request(props, AbortSignal.any([check.signal, AbortSignal.timeout(12000)]))
+      .then((data) => {
+        if (check.signal.aborted) return;
+        const current = probe.parse(data);
+        if (current.context !== source?.context) throw Error("denied");
+        balance(current.quota);
+      })
+      .catch((e) => {
+        if (!check.signal.aborted && failure(e) === "denied") {
+          clear();
+          fail("denied");
+        }
+      });
+  }
+  function stop() {
+    const controller = active.current;
+    if (!controller) return;
+    active.current = null;
+    controller.abort();
+    const text = receivedText.current;
+    show((items) => items.map((turn, i) => (i === items.length - 1 ? { ...turn, partial: text } : turn)));
+    stream("");
+    setPending(false);
+    balance(undefined);
+    reconcile();
+  }
   async function submit() {
     if (loadingImage || dictating || !source || active.current || !question.trim()) return;
     const materials: Choice[] = source.materials.map(({ id, kind, revision }) => ({
@@ -247,13 +386,21 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       kind,
       revision,
     }));
+    const previous = [...turns].reverse().find((t) => t.answer);
+    const pageQuestion =
+      /这(?:一)?[页张]|本页|当前页|這(?:一)?[頁張]|本頁|目前頁|\b(?:this|current) page\b/i.test(question);
     const payload = {
+      context: source.context,
       history: history.length ? history : undefined,
       checkpoint,
       region: clip ? (true as const) : undefined,
       model,
       measures:
-        xml && numbers.length ? numbers : !clip && xml ? result?.bars?.map((b) => b.number) : undefined,
+        xml && numbers.length
+          ? numbers
+          : !clip && xml && !pageQuestion
+            ? previous?.bars?.map((b) => b.number)
+            : undefined,
       image: clip || undefined,
       materials,
     };
@@ -262,17 +409,37 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       return;
     }
     const controller = new AbortController();
+    refresh.current?.abort();
     active.current = controller;
+    const turn = { question, used: [], attachmentPage: null, bars: null };
+    const earlier = turns.slice(-29);
+    show([...earlier, turn]);
+    stream("");
+    edit("");
+    receivedText.current = "";
+    let received = "";
+    let frame = 0;
     setPending(true);
     focus(false);
     fail(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
-      if (!xml && !clip) payload.image = await pageImage(pdf, page, signal);
+      if (!payload.measures && !clip) payload.image = await pageImage(pdf, page, signal);
       const send = (call?: typeof sourceCall._output) =>
-        request(props, signal, { ...payload, question, call });
+        request(props, signal, { ...payload, question, call }, (text) => {
+          if (active.current !== controller) return;
+          received += text;
+          if (received.length > 12000) throw Error("limit");
+          receivedText.current = received;
+          if (!frame)
+            frame = requestAnimationFrame(() => {
+              frame = 0;
+              if (active.current === controller) stream(received);
+            });
+        });
       let data = await send();
       let attachmentPage: number | null = null;
+      signal.throwIfAborted();
       if (data?.call) {
         balance(pointBalance.optional().parse(data.quota));
         const call = sourceCall.parse(data.call);
@@ -293,17 +460,28 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
       if (next) setCheckpoint(next);
       remember(appendTurn(next ? [] : history, question, answer));
       show([
-        ...turns,
+        ...earlier,
         { question, answer, used, attachmentPage, bars: info.source === "xml" ? info.bars : null },
       ]);
-      edit("");
     } catch (e) {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || active.current !== controller) return;
+      show(received ? [...earlier, { ...turn, partial: received }] : turns);
+      edit((draft) => draft || question);
+      if (failure(e) === "denied") clear();
+      if (
+        !(e instanceof QuotaError) &&
+        failure(e) === "error" &&
+        !(e instanceof Error && e.message === "parse")
+      ) {
+        balance(undefined);
+        reconcile();
+      }
       if (e instanceof QuotaError) {
         balance(e.quota);
         fail(e.reason);
       } else if (xml && e instanceof Error && e.message === "parse") {
         setSource({
+          context: source.context,
           source: "pdf",
           reason: "parse",
           materials: source.materials,
@@ -312,8 +490,12 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
         });
       } else fail(failure(e));
     } finally {
-      active.current = null;
-      setPending(false);
+      cancelAnimationFrame(frame);
+      if (active.current === controller) {
+        active.current = null;
+        setPending(false);
+        stream("");
+      }
     }
   }
   function label(m: Material) {
@@ -357,6 +539,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
     }
   }
   function clear() {
+    conversation.current = null;
     remember([]);
     setCheckpoint(undefined);
     show([]);
@@ -407,10 +590,7 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
           <div className="sa-row">
             <div className="sa-title">
               <strong>{t("assistant.title")}</strong>{" "}
-              <span>{t("assistant.inDevelopment")}</span>
-              {quota && (
-                <small>{t("assistant.remaining", { percent: remainingPercent(quota) })}</small>
-              )}
+              {quota && <small>{t("assistant.remaining", { percent: remainingPercent(quota) })}</small>}
             </div>
             {source && model && (
               <>
@@ -432,7 +612,14 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                   {assistantModels[model].replace(/^GPT-[\d.]+ /, "")}
                   <ChevronDown size={14} />
                 </button>
-                <div id="sa-models" popover="auto" ref={picker} className="sa-models" role="group" aria-label={t("assistant.model")}>
+                <div
+                  id="sa-models"
+                  popover="auto"
+                  ref={picker}
+                  className="sa-models"
+                  role="group"
+                  aria-label={t("assistant.model")}
+                >
                   {source.models.map((id) => (
                     <button
                       type="button"
@@ -445,7 +632,10 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                         clear();
                       }}
                     >
-                      <span>{assistantModels[id]}<small>{t(descriptions[id])}</small></span>
+                      <span>
+                        {assistantModels[id]}
+                        <small>{t(descriptions[id])}</small>
+                      </span>
                       <b>{pointMultiplier(id)}×</b>
                       <Check size={16} />
                     </button>
@@ -464,6 +654,24 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
             </button>
           </div>
           {error && <p role="alert">{t(`assistant.${error}`, assistantResetTime())}</p>}
+          {!source && !error && (
+            <div className="sa-wait" role="status">
+              …
+            </div>
+          )}
+          {error && (!source || error === "denied" || error === "off") && (
+            <button
+              onClick={() => {
+                setSource(undefined);
+                clear();
+                attach("");
+                edit("");
+                retry((n) => n + 1);
+              }}
+            >
+              {t("retry")}
+            </button>
+          )}
           {source && error !== "denied" && error !== "off" && (
             <>
               <div className="sa-body">
@@ -475,12 +683,27 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                     <p ref={turn === result ? responseStart : null} className="sa-user">
                       {turn.question}
                     </p>
-                    <AnswerSurface
-                      answer={turn.answer}
-                      archived={turn !== result}
-                      bars={turn.bars}
-                      onPractice={props.onPractice}
-                    />
+                    {turn.answer ? (
+                      <AnswerSurface
+                        answer={turn.answer}
+                        archived={turn !== result}
+                        bars={turn.bars}
+                        onPractice={props.onPractice}
+                      />
+                    ) : (
+                      <>
+                        {(turn.partial || (pending && turn === result && partial)) && (
+                          <Prose text={turn.partial || partial} />
+                        )}
+                        {pending && turn === result ? (
+                          <div className="sa-wait" role="status">
+                            …
+                          </div>
+                        ) : (
+                          <small>{t("assistant.stopped")}</small>
+                        )}
+                      </>
+                    )}
                     {turn.bars && barRange(turn.bars) !== barRange(turns[index - 1]?.bars) && (
                       <small>
                         {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
@@ -574,55 +797,62 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                   {t("assistant.crop")}
                 </button>
               </div>
-              {pending ? (
-                <button className="sa-primary" onClick={() => active.current?.abort()}>
-                  {t("cancel")}
-                </button>
-              ) : (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void submit();
-                  }}
-                >
-                  {!dictating && (
-                    <button
-                      type="button"
-                      aria-label={t("assistant.add")}
-                      popoverTarget="sa-images"
-                      disabled={loadingImage}
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const panel = menu.current!;
-                        panel.style.left = rect.left + "px";
-                        panel.style.bottom = innerHeight - rect.top + 6 + "px";
-                      }}
-                    >
-                      <Plus size={19} />
-                    </button>
-                  )}
-                  <input
-                    aria-label={t("assistant.submit")}
-                    placeholder={t("assistant.submit")}
-                    onFocus={() => {
-                      focus(true);
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit();
+                }}
+              >
+                {!dictating && (
+                  <button
+                    type="button"
+                    aria-label={t("assistant.add")}
+                    popoverTarget="sa-images"
+                    disabled={pending || loadingImage}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const panel = menu.current!;
+                      panel.style.left = rect.left + "px";
+                      panel.style.bottom = innerHeight - rect.top + 6 + "px";
                     }}
-                    hidden={dictating}
-                    disabled={dictating}
-                    value={question}
-                    maxLength={questionLimit}
-                    onChange={(e) => edit(e.target.value)}
+                  >
+                    <Plus size={19} />
+                  </button>
+                )}
+                <input
+                  aria-label={t("assistant.submit")}
+                  placeholder={t("assistant.submit")}
+                  onFocus={() => {
+                    focus(true);
+                  }}
+                  hidden={dictating}
+                  disabled={dictating}
+                  value={question}
+                  maxLength={questionLimit}
+                  onChange={(e) => edit(e.target.value)}
+                />
+                {source.dictation && !pending && (
+                  <Dictation
+                    path={path}
+                    version={version}
+                    question={question}
+                    edit={edit}
+                    busy={setDictating}
                   />
-                  {source.dictation && (
-                    <Dictation
-                      path={path}
-                      version={version}
-                      question={question}
-                      edit={edit}
-                      busy={setDictating}
-                    />
-                  )}
-                  {!dictating && (focused || question.length > 0 || !source.dictation) && (
+                )}
+                {pending ? (
+                  <button
+                    key="stop"
+                    type="button"
+                    className="sa-primary"
+                    aria-label={t("assistant.stopAnswer")}
+                    onClick={stop}
+                  >
+                    <Square size={15} fill="currentColor" />
+                  </button>
+                ) : (
+                  !dictating &&
+                  (focused || question.length > 0 || !source.dictation) && (
                     <button
                       className="sa-primary"
                       disabled={loadingImage || !question.trim()}
@@ -630,9 +860,9 @@ export default function ScoreAssistant(props: Source & { onClose: () => void; on
                     >
                       <ArrowUp size={18} />
                     </button>
-                  )}
-                </form>
-              )}
+                  )
+                )}
+              </form>
             </>
           )}
         </>

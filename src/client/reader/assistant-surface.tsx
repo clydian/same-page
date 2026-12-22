@@ -1,4 +1,6 @@
+import { firstAttacks, voiceKey } from "../../shared/score-assistant";
 import {
+  memo,
   createContext,
   useContext,
   useEffect,
@@ -43,13 +45,8 @@ function Movement({ bars }: { bars: Bars }) {
         {lines.reverse().map(
           ({ from, to }) =>
             to && (
-              <div
-                key={from.part + ":" + from.voice}
-                data-semitone={Math.abs(to.midi - from.midi) === 1 || undefined}
-              >
-                <small>
-                  {t("assistant.voices")} {from.voice}
-                </small>
+              <div key={voiceKey(from)} data-semitone={Math.abs(to.midi - from.midi) === 1 || undefined}>
+                <small>{voiceKey(from)}</small>
                 <b>{from.name}</b>
                 <span>{to.midi > from.midi ? "↗" : to.midi < from.midi ? "↘" : "→"}</span>
                 <b>{to.name}</b>
@@ -72,10 +69,29 @@ function Keyboard({ bars }: { bars: Bars }) {
           </button>
         ))}
       </div>
-      <Chord key={index} bar={bars[index]} />
+      <Attacks key={index} bar={bars[index]} />
     </>
   );
 }
+function Attacks({ bar }: { bar: Bars[number] }) {
+  const [index, choose] = useState(0);
+  const onsets = [...new Set(bar.notes.map((n) => n.onset))];
+  return (
+    <>
+      {onsets.length > 1 && (
+        <div className="sa-options sa-onsets">
+          {onsets.map((onset, i) => (
+            <button key={onset} aria-pressed={i === index} onClick={() => choose(i)}>
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+      <Chord key={index} bar={{ ...bar, notes: bar.notes.filter((n) => n.onset === onsets[index]) }} />
+    </>
+  );
+}
+
 function Chord({ bar }: { bar: Bars[number] }) {
   const t = useMessages("reader");
   const practice = useMessages("practice");
@@ -119,7 +135,9 @@ function Voice() {
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const voice = answer.blocks.find((b) => b.type === "Voice")?.voice;
-  const matches = bars?.map((b) => b.notes.filter((n) => n.voice === voice));
+  const attacks = firstAttacks(bars ?? []);
+  const qualified = attacks.some((b) => b.notes.some((n) => voiceKey(n) === voice));
+  const matches = attacks.map((b) => b.notes.filter((n) => (qualified ? voiceKey(n) : n.voice) === voice));
   if (
     !matches ||
     matches.length !== 2 ||
@@ -197,13 +215,21 @@ function fromBars(View: ComponentType<{ bars: Bars }>) {
 // Adapters only receive these zero-argument views and whitelisted names.
 // Score data, capabilities and permission prompts never enter layout messages.
 const widgets: Record<Widget, ComponentType> = {
-  Movement: fromBars(Movement),
+  Movement: fromBars(({ bars }) => <Movement bars={firstAttacks(bars)} />),
   Keyboard: fromBars(Keyboard),
   Voice,
   Pitch,
   Practice,
 };
-const Render = renderer(widgets);
+const Markdown = lazy(() => import("./assistant-markdown"));
+export const Prose = memo(function Prose(props: { text: string; heading?: boolean }) {
+  return (
+    <Suspense fallback={<p>{props.text}</p>}>
+      <Markdown {...props} />
+    </Suspense>
+  );
+});
+const Render = renderer(widgets, Prose);
 
 export function AnswerSurface(props: Lesson & { archived?: boolean }) {
   const t = useMessages("reader");
@@ -214,7 +240,7 @@ export function AnswerSurface(props: Lesson & { archived?: boolean }) {
       )}
       {props.archived ? (
         props.answer.blocks.map((b, i) =>
-          "text" in b ? b.type === "Heading" ? <h2 key={i}>{b.text}</h2> : <p key={i}>{b.text}</p> : null,
+          "text" in b ? <Prose key={i} text={b.text} heading={b.type === "Heading"} /> : null,
         )
       ) : (
         <Render answer={props.answer} />

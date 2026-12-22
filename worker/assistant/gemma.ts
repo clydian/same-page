@@ -1,3 +1,4 @@
+import { consume, type Output } from "./stream";
 import { z } from "zod";
 
 // Map the two existing Responses turns onto Workers AI Chat Completions.
@@ -31,7 +32,13 @@ const turn = z.object({
     ]),
   ),
 });
-export async function gemma(ai: Ai, body: unknown, schema: Record<string, unknown>, signal: AbortSignal) {
+export async function gemma(
+  ai: Ai,
+  body: unknown,
+  schema: Record<string, unknown>,
+  signal: AbortSignal,
+  output?: Output,
+) {
   const { instructions, input, tools, max_output_tokens } = turn.parse(body);
   type Message = AiModels["@cf/google/gemma-4-26b-a4b-it"]["inputs"]["messages"][number];
   const messages: Message[] = [{ role: "system", content: instructions }];
@@ -70,24 +77,42 @@ export async function gemma(ai: Ai, body: unknown, schema: Record<string, unknow
           });
     }
   }
-  const data = await ai.run("@cf/google/gemma-4-26b-a4b-it", {
-    messages,
-    stream: false,
-    chat_template_kwargs: { enable_thinking: false },
-    max_completion_tokens: max_output_tokens ?? 2048,
-    ...(tools
-      ? {
-          tools: tools.map((fn) => ({ type: "function" as const, function: fn })),
-          tool_choice: "required" as const,
-          parallel_tool_calls: false,
-        }
-      : {
-          response_format: {
-            type: "json_schema" as const,
-            json_schema: { name: "score_answer", schema, strict: true },
-          },
-        }),
-  });
+  if (output && !tools) {
+    const stream = await ai.run(
+      "@cf/google/gemma-4-26b-a4b-it",
+      {
+        messages,
+        stream: true,
+        chat_template_kwargs: { enable_thinking: false },
+        max_completion_tokens: 2048,
+      },
+      { signal },
+    );
+    if (!(stream instanceof ReadableStream)) throw Error("stream");
+    return consume(stream, signal, output, "gemma");
+  }
+  const data = await ai.run(
+    "@cf/google/gemma-4-26b-a4b-it",
+    {
+      messages,
+      stream: false,
+      chat_template_kwargs: { enable_thinking: false },
+      max_completion_tokens: max_output_tokens ?? 2048,
+      ...(tools
+        ? {
+            tools: tools.map((fn) => ({ type: "function" as const, function: fn })),
+            tool_choice: "required" as const,
+            parallel_tool_calls: false,
+          }
+        : {
+            response_format: {
+              type: "json_schema" as const,
+              json_schema: { name: "score_answer", schema, strict: true },
+            },
+          }),
+    },
+    { signal },
+  );
   signal.throwIfAborted();
   const [choice] = data.choices;
   if (data.choices.length !== 1 || choice.message.refusal) throw Error("provider");

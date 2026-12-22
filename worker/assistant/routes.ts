@@ -111,9 +111,22 @@ assistantRoutes.post(
         etag: string;
       }>();
     if (!row) return c.body(null, 403);
+    const streaming = c.req.header("Accept") === "text/event-stream";
     const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
     const rows = !question || materials.length ? await catalog(c.env, scope) : [];
     const options = rows.map(({ id, kind, revision, name }) => ({ id, kind, revision, name }));
+    // Revalidate the reader's in-memory conversation before restoring or replaying it.
+    const context =
+      streaming && (!question || input.data.context)
+        ? encodeBase64Url(
+            await signHmac(
+              c.env.INVITE_SECRET,
+              "assistant-context",
+              JSON.stringify([scope, row.etag, options]),
+            ),
+          )
+        : undefined;
+    if (input.data.context && input.data.context !== context) return c.body(null, 403);
     const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
     if (region) {
@@ -121,6 +134,7 @@ assistantRoutes.post(
       if (row.id && (!row.object_key || !row.etag)) return c.body(null, 403);
       info = { source: "pdf", reason: "region" };
     } else if (onlyMaterials) info = { source: "materials" };
+    else if (streaming && image && !measures) info = { source: "pdf", reason: "page" };
     else if (row.id) {
       if (!row.object_key || !row.etag) return c.body(null, 403);
       info = { source: "pdf", reason: "parse" };
@@ -133,6 +147,7 @@ assistantRoutes.post(
           const parts = parseScore(bytes);
           if (!question)
             return c.json({
+              context,
               source: "xml",
               materials: options,
               models,
@@ -152,6 +167,7 @@ assistantRoutes.post(
     }
     if (!question)
       return c.json({
+        context,
         ...info,
         materials: options,
         models,
@@ -171,71 +187,105 @@ assistantRoutes.post(
     )
       .bind(lock, expires, now)
       .run();
-    if (!lease.meta.changes) return c.body(null, 429);
-    try {
-      const reading: Reading | undefined = materials.length
-        ? {
-            resume: call,
-            entries: authorize(rows, materials).map(({ kind, name }, i) => ({
-              kind,
-              name,
-              page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
-            })),
-            used: [],
-            read: async (indices) => {
-              return indices.length
-                ? readMaterials(c.env, scope, materials, indices)
-                : [{ type: "input_text", text: "No sources requested." }];
-            },
-          }
-        : undefined;
-      // An opaque provider item must never carry information across a permission boundary.
-      const seal = (item: Checkpoint["item"]) =>
-        JSON.stringify([
-          scope,
-          config.model,
-          row.etag,
-          materials.map(({ id, kind, revision }) => [id, kind, revision]),
-          item,
-        ]);
-      const namespace = "score-assistant-compaction";
-      if (checkpoint) {
-        const signature = decodeBase64Url(checkpoint.signature);
-        if (
-          !config.compact ||
-          !signature ||
-          !(await verifyHmac(c.env.INVITE_SECRET, namespace, seal(checkpoint.item), signature))
-        )
-          return c.body(null, 403);
-        config.previous = checkpoint.item;
-      }
-      const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(35000)]);
-      const answer = await analyze(config, question, info, image, signal, reading, history);
-      const next = config.next && {
-        item: config.next,
-        signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
-      };
-      return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
-    } catch (error) {
-      if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
-      if (error instanceof SourceDenied) return c.body(null, 403);
-      if (error instanceof Response) return error;
-      if (config.ai && freeAllocationExhausted(error)) {
-        // Refund only the refused call, never a completed tool lookup or a new day's balance.
-        if (account && lastCharge) {
-          await c.env.DB.prepare(
-            "UPDATE rate_limits SET count=count-?1 WHERE key=?2 AND window_expires_at=?3 AND count>=?1",
-          ).bind(lastCharge.points, account, lastCharge.midnight).run();
-          quota = await readBalance();
+    if (!lease.meta.changes)
+      return streaming ? c.json({ busy: true, quota: await readBalance() }, 429) : c.body(null, 429);
+    const disconnect = new AbortController();
+    const run = async () => {
+      try {
+        const reading: Reading | undefined = materials.length
+          ? {
+              resume: call,
+              entries: authorize(rows, materials).map(({ kind, name }, i) => ({
+                kind,
+                name,
+                page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
+              })),
+              used: [],
+              read: async (indices) => {
+                return indices.length
+                  ? readMaterials(c.env, scope, materials, indices)
+                  : [{ type: "input_text", text: "No sources requested." }];
+              },
+            }
+          : undefined;
+        // An opaque provider item must never carry information across a permission boundary.
+        const seal = (item: Checkpoint["item"]) =>
+          JSON.stringify([
+            scope,
+            config.model,
+            row.etag,
+            materials.map(({ id, kind, revision }) => [id, kind, revision]),
+            item,
+          ]);
+        const namespace = "score-assistant-compaction";
+        if (checkpoint) {
+          const signature = decodeBase64Url(checkpoint.signature);
+          if (
+            !config.compact ||
+            !signature ||
+            !(await verifyHmac(c.env.INVITE_SECRET, namespace, seal(checkpoint.item), signature))
+          )
+            return c.body(null, 403);
+          config.previous = checkpoint.item;
         }
-        return c.json({ sharedQuota: true, quota }, 429);
+        const signal = AbortSignal.any([disconnect.signal, c.req.raw.signal, AbortSignal.timeout(35000)]);
+        const answer = await analyze(config, question, info, image, signal, reading, history);
+        const next = config.next && {
+          item: config.next,
+          signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
+        };
+        return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
+      } catch (error) {
+        if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
+        if (error instanceof SourceDenied) return c.body(null, 403);
+        if (error instanceof Response) return error;
+        if (config.ai && freeAllocationExhausted(error)) {
+          // Refund only the refused call, never a completed tool lookup or a new day's balance.
+          if (account && lastCharge) {
+            await c.env.DB.prepare(
+              "UPDATE rate_limits SET count=count-?1 WHERE key=?2 AND window_expires_at=?3 AND count>=?1",
+            )
+              .bind(lastCharge.points, account, lastCharge.midnight)
+              .run();
+            quota = await readBalance();
+          }
+          return c.json({ sharedQuota: true, quota }, 429);
+        }
+        return c.json({ quota }, 502);
+      } finally {
+        await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
+          .bind(lock, expires)
+          .run();
       }
-      return c.json({ quota }, 502);
-    } finally {
-      await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
-        .bind(lock, expires)
-        .run();
-    }
+    };
+    if (!streaming) return run();
+    // Send a terminal event only after the account lease has been released.
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        function send(event: string, data: unknown) {
+          if (!disconnect.signal.aborted)
+            controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        }
+        config.delta = (text) => send("delta", text);
+        const task = run()
+          .then(async (response) => {
+            send("result", { status: response.status, data: await response.json().catch(() => null) });
+          })
+          .catch(() => send("result", { status: 502 }))
+          .finally(() => {
+            if (!disconnect.signal.aborted) controller.close();
+          });
+        c.executionCtx.waitUntil(task);
+      },
+      cancel() {
+        disconnect.abort();
+      },
+    });
+    return c.body(body, 200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "private, no-store, no-transform",
+    });
   },
 );
 
