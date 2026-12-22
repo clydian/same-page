@@ -330,7 +330,9 @@ it('repairs a canonical shell with an incorrect MIME type even if its bytes matc
   const c = await release('C'); const cache = await caches.open((await c.identity).cacheName);
   const body = await (await cache.match(origin)).text();
   await cache.put(origin, new Response(body, { headers: { 'Content-Type': 'application/octet-stream' } }));
-  expect((await c.navigation()).headers.get('Content-Type')).toMatch(/text\/html/);
+  const response = await c.navigation();
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Content-Type')).toMatch(/text\/html/);
 });
 
 it('reuses legacy bytes only after matching the new integrity, without retaining a shared cache handle', async () => {

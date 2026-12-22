@@ -31,14 +31,6 @@ export async function appWindows(scope: ServiceWorkerGlobalScope, includeSupport
   });
 }
 
-export async function valid(response: Response | undefined, entry: ManifestEntry) {
-  const type = response?.headers.get('Content-Type') ?? '';
-  if (response?.redirected) return false;
-  if (/\.(?:m?js)$/.test(entry.url) && !/(?:javascript|ecmascript)/i.test(type)) return false;
-  if (/\.css$/.test(entry.url) && !/text\/css/i.test(type)) return false;
-  if (/\.(?:woff2?|otf|eot|sf2)$/.test(entry.url) && (!response || !playbackAssetTypeValid(response, entry.url))) return false;
-  return Boolean(response?.status === 200 && entry.integrity === `sha256-${await digest(await response.clone().arrayBuffer())}`);
-}
 export async function identify(target: { postMessage(message: unknown, transfer: Transferable[]): void } | null | undefined, type = probeType): Promise<ShellIdentity | null | undefined> {
   if (!target) return null;
   return new Promise(resolve => {
@@ -143,6 +135,16 @@ export class ShellRuntime {
     }
     return result;
   }
+  private async valid(response: Response | undefined, entry: ManifestEntry) {
+    const type = response?.headers.get('Content-Type') ?? '';
+    if (entry.url === this.scope.registration.scope && !/text\/html/i.test(type)) return false;
+    if (response?.redirected) return false;
+    if (/\.(?:m?js)$/.test(entry.url) && !/(?:javascript|ecmascript)/i.test(type)) return false;
+    if (/\.css$/.test(entry.url) && !/text\/css/i.test(type)) return false;
+    if (/\.(?:woff2?|otf|eot|sf2)$/.test(entry.url) && (!response || !playbackAssetTypeValid(response, entry.url))) return false;
+    return Boolean(response?.status === 200 && entry.integrity === `sha256-${await digest(await response.clone().arrayBuffer())}`);
+  }
+
   private async obtain(entry: ManifestEntry, buildId: string, signal?: AbortSignal, progress?: InstallProgressTracker) {
     // Copy matching immutable bytes, never cache handles or another release's
     // revision bookkeeping. Legacy cleanup can then delete its copy safely.
@@ -151,7 +153,7 @@ export class ShellRuntime {
       if (!name.startsWith(this.prefix) && !name.startsWith(this.legacyPrefix) && !(name.startsWith('workbox-') && name.includes('-precache-') && name.endsWith(this.scope.registration.scope))) continue;
       try {
         const candidate = await caches.match(entry.url, { cacheName: name, ignoreSearch: true });
-        if (candidate && await valid(candidate, entry)) { response = candidate; break; }
+        if (candidate && await this.valid(candidate, entry)) { response = candidate; break; }
       } catch { signal?.throwIfAborted(); /* A corrupt retained response is a miss. */ }
     }
     if (!response) {
@@ -164,7 +166,7 @@ export class ShellRuntime {
         if (candidate.entry.bytes !== entry.bytes || !names.includes(candidate.cacheName)) continue;
         try {
           const cached = await caches.match(new URL(candidate.entry.url, this.scope.location.origin).href, { cacheName: candidate.cacheName });
-          if (cached && (candidate.player ? playbackAssetTypeValid(cached, entry.url) && await assetValid(cached, entry) : await valid(cached, entry))) {
+          if (cached && (candidate.player ? playbackAssetTypeValid(cached, entry.url) && await assetValid(cached, entry) : await this.valid(cached, entry))) {
             response = cached; break;
           }
         } catch { signal?.throwIfAborted(); /* An unreadable old entry is a miss. */ }
@@ -178,10 +180,10 @@ export class ShellRuntime {
       const policy = sealedManifest ? 'manifest' : 'asset';
       // A stalled response can be cancelled even before its first byte arrives.
       progress?.receive(entry, 0);
-      response = await this.readAsset(source, response => valid(response, entry), signal, policy,
+      response = await this.readAsset(source, response => this.valid(response, entry), signal, policy,
         progress ? bytes => progress.receive(entry, bytes) : undefined);
     }
-    if (!await valid(response, entry)) throw new Error('shell_integrity_mismatch');
+    if (!await this.valid(response, entry)) throw new Error('shell_integrity_mismatch');
     // A constructed response cannot carry a network redirect flag or compressed
     // transfer headers after its decoded bytes have been read.
     const headers = new Headers(response.headers);
@@ -213,8 +215,8 @@ export class ShellRuntime {
       repair?.signal?.throwIfAborted();
       const response = await cache.match(entry.url);
       const correctVersion = async (value: Response) => entry.url !== this.scope.registration.scope ||
-        /text\/html/i.test(value.headers.get('Content-Type') ?? '') && (await value.clone().text()).includes(`<meta name="same-page-build-id" content="${record.buildId}">`);
-      if (response && await valid(response, entry) && await correctVersion(response)) { progress?.prepared(entry, true); return; }
+        (await value.clone().text()).includes(`<meta name="same-page-build-id" content="${record.buildId}">`);
+      if (response && await this.valid(response, entry) && await correctVersion(response)) { progress?.prepared(entry, true); return; }
       if (!repair) throw new Error('shell_incomplete');
       const {response: replacement, reused} = await this.obtain(entry, record.buildId, repair.signal, progress);
       if (!await correctVersion(replacement)) throw new Error('shell_version_mismatch');
@@ -425,16 +427,19 @@ export class ShellRuntime {
       // the response instead of blocking its first byte on 6+ MiB of reads.
       const present = new Set((await cache.keys()).map(key => key.url));
       const root = record.entries.find(entry => entry.url === this.scope.registration.scope)!;
-      let shell = await cache.match(root.url);
-      if (!record.complete || record.entries.some(entry => !present.has(entry.url)) || !await valid(shell, root) || !/text\/html/i.test(shell?.headers.get('Content-Type') ?? '')) {
+      const readShell = async () => {
+        const response = await cache.match(root.url);
+        return response && await this.valid(response, root) ? response : undefined;
+      };
+      let shell = record.complete && record.entries.every(entry => present.has(entry.url)) ? await readShell() : undefined;
+      if (!shell) {
         // Repair can fetch assets. Do not repair a shell we cannot show.
         if (!offline && this.permission && !await this.permission.permits(record.buildId)) throw new Error('release_not_permitted');
         await this.ready(AbortSignal.timeout(10_000));
-        shell = await cache.match(root.url);
+        // Eviction can race the repair. Verify the response we actually serve.
+        shell = await readShell();
+        if (!shell) throw new Error('shell_disappeared');
       }
-      // Cache eviction can race the audit and this final read. Never let an
-      // undefined value escape respondWith, even after successful readiness.
-      if (!shell || !await valid(shell, root)) throw new Error('shell_disappeared');
       // For a healthy shell, this locked check is the only release readback.
       await this.permission?.displayed(record.buildId);
       if (record.candidateOnly) await this.locked(() => this.permitDisplay(record));
@@ -470,7 +475,7 @@ export class ShellRuntime {
       const entry = record.entries.find(entry => entry.url === url.href);
       if (!entry) continue;
       const cached = await caches.match(url.href, { cacheName: record.cacheName });
-      if (cached && await valid(cached, entry)) return cached;
+      if (cached && await this.valid(cached, entry)) return cached;
       if (record.cacheName === current.cacheName) {
         try {
           const {response: repaired} = await this.obtain(entry, record.buildId, AbortSignal.timeout(10_000));
