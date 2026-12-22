@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "stopAnswer": "Stop generating",
+    "stopped": "Interrupted",
+    "busy": "Previous request still running. Try again shortly.",
     "dictate": "Dictate",
     "recording": "Recording",
     "stop": "Stop and transcribe",

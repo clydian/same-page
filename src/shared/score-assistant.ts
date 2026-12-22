@@ -78,6 +78,7 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
+  context: z.string().length(43).optional(),
   model: model.optional(),
   history: history.optional(),
   checkpoint: checkpoint.optional(),
@@ -108,7 +109,7 @@ export const passage = z.strictObject({
 });
 export const evidence = z.discriminatedUnion("source", [
   z.strictObject({ source: z.literal("xml"), bars: z.array(passage).min(1).max(2) }),
-  z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse", "region"]) }),
+  z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse", "region", "page"]) }),
   z.strictObject({ source: z.literal("materials") }),
 ]);
 export type Bars = z.infer<typeof passage>[];
@@ -117,6 +118,7 @@ export const pointBalance = z.strictObject({
   total: z.number().int().positive(),
 });
 const features = {
+  context: z.string().length(43).optional(),
   quota: pointBalance.optional(),
   materials: z.array(material),
   dictation: z.boolean().optional(),
@@ -127,19 +129,14 @@ export const probe = z
   .or(evidence.options[1].extend(features));
 export type Evidence = z.infer<typeof evidence>;
 
-// The model orders plain text and named reader widgets. Only the app supplies actions and notes.
+// The model orders Markdown and named reader widgets. Only the app supplies actions and notes.
 const block = z.union([
   z.strictObject({
     type: z.enum(["Text", "Heading"]),
-    text: z
-      .string()
-      .trim()
-      .min(1)
-      .max(6000)
-      .regex(/^[^<>]+$/),
+    text: z.string().trim().min(1).max(12000),
   }),
   z.strictObject({ type: z.enum(["Movement", "Keyboard", "Pitch", "Practice"]) }),
-  z.strictObject({ type: z.literal("Voice"), voice: z.string().regex(/^[\w.-]{1,16}$/) }),
+  z.strictObject({ type: z.literal("Voice"), voice: z.string().regex(/^[\w.-]{1,26}$/) }),
 ]);
 export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading">;
 export const answer = z.strictObject({
@@ -168,9 +165,21 @@ export function decodeResponse(response: unknown, source: Evidence["source"]): A
     .tuple([z.object({ type: z.literal("output_text"), text: z.string().max(12000) })])
     .parse(messages[0].content);
   const result = answer.parse(JSON.parse(block.text));
-  if ((source === "xml") !== (result.basis === "events")) throw Error("source");
-  if (source === "pdf" && result.basis === "materials") throw Error("source");
+  if (source !== "xml" && result.basis === "events") throw Error("source");
+
   if (!result.blocks.some((b) => "text" in b)) throw Error("empty answer");
-  if (source !== "xml" && result.blocks.some((b) => !("text" in b))) throw Error("image_capability");
+  if (source !== "xml" && result.blocks.some((b) => ["Keyboard", "Movement", "Voice"].includes(b.type)))
+    throw Error("image_capability");
   return result;
+}
+
+export function voiceKey(note: Bars[number]["notes"][number]) {
+  return [note.part, note.staff, note.voice].join(".");
+}
+
+export function firstAttacks(bars: Bars) {
+  return bars.map((bar) => ({
+    ...bar,
+    notes: bar.notes.filter((note) => note.onset === bar.notes[0]?.onset),
+  }));
 }

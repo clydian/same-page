@@ -200,6 +200,7 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
   expect(run).toHaveBeenCalledWith(
     "@cf/google/gemma-4-26b-a4b-it",
     expect.objectContaining({ tool_choice: "required" }),
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(read).not.toHaveBeenCalled();
 });
@@ -223,4 +224,119 @@ test("follow-ups append a stable prefix and reduce long histories in batches", (
   expect(history.at(-1)?.question).toMatch(/^59/);
   expect(history.length).toBeLessThan(66);
   expect(selection.safeParse({ page: 1, version: "v", history }).success).toBe(true);
+});
+
+test("Gemma streams UTF-8 prose before completion and pairs repeated voices only by part and staff", async () => {
+  const { extract, parseScore } = await import("./passage");
+  const parts = parseScore(
+    new TextEncoder().encode(
+      `<score-partwise><part-list><score-part id="A"><part-name>A</part-name></score-part><score-part id="B"><part-name>B</part-name></score-part></part-list>${["FE", "BC"].map((line, i) => `<part id="${i ? "B" : "A"}">${[...line].map((step, j) => `<measure number="${j + 1}"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><key><fifths>0</fifths></key></attributes><note><pitch><step>${step}</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note></measure>`).join("")}</part>`).join("")}</score-partwise>`,
+    ),
+  );
+  const bars = ["1", "2"].map((n) => extract(parts, n)!);
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const run = vi
+    .fn<(model: string, input: unknown) => Promise<typeof readable>>()
+    .mockResolvedValue(readable);
+  const chunks: string[] = [];
+  const result = analyze(
+    { model: "gemma", ai: { run } as unknown as Ai, delta: (text) => chunks.push(text) },
+    "试听第1到2小节",
+    { source: "xml", bars },
+    undefined,
+    new AbortController().signal,
+  );
+  function frame(content: string, finish_reason: string | null = null) {
+    return new TextEncoder().encode(
+      "data: " + JSON.stringify({ choices: [{ delta: { content }, finish_reason }] }) + "\r\n\r\n",
+    );
+  }
+  const bytes = frame("**听**@");
+  const split = bytes.indexOf(0xe5) + 1;
+  await writer.write(bytes.slice(0, split));
+  await writer.write(bytes.slice(split));
+  await writer.write(frame('@{"basis":"events",'));
+  expect(chunks).toEqual(["**听**"]);
+  const widgets = [{ type: "Movement" }, { type: "Voice", voice: "P2.1.1" }, { type: "Keyboard" }];
+  await writer.write(frame('"widgets":' + JSON.stringify(widgets) + "}", "stop"));
+  expect((await result).blocks).toEqual([{ type: "Text", text: "**听**" }, ...widgets]);
+  expect(chunks).toEqual(["**听**"]);
+  const input = run.mock.calls[0][1];
+  expect(input).toMatchObject({ stream: true });
+  expect(input).not.toHaveProperty("response_format");
+  expect(JSON.stringify(input)).toContain("F4");
+});
+
+test("read_sources is executed once before streaming and PDF estimates cannot produce notes", async () => {
+  const read = vi.fn(async () => [{ type: "input_text", text: "practice" }]);
+  const run = vi
+    .fn()
+    .mockResolvedValueOnce({
+      choices: [
+        {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              {
+                type: "function",
+                id: "choice",
+                function: { name: "read_sources", arguments: '{"refs":[1],"pdfPage":null}' },
+              },
+            ],
+          },
+        },
+      ],
+    })
+    .mockResolvedValueOnce(
+      new Response(
+        "data: " +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  content: '练习 [1]@@{"basis":"visual","widgets":[{"type":"Keyboard"},{"type":"Practice"}]}',
+                },
+                finish_reason: "stop",
+              },
+            ],
+          }) +
+          "\n\n",
+      ).body,
+    );
+  const result = await analyze(
+    { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn() },
+    "参照笔记",
+    { source: "pdf", reason: "page" },
+    "data:image/jpeg;base64,/9j/test",
+    new AbortController().signal,
+    { entries: [{ kind: "personal", name: "Notes" }], used: [], read },
+  );
+  expect(read).toHaveBeenCalledExactlyOnceWith([0]);
+  expect(run.mock.calls[0][1]).toMatchObject({ stream: false, tool_choice: "required" });
+  expect(run.mock.calls[1][1]).not.toHaveProperty("tools");
+  expect(run.mock.calls[1][1].messages).toContainEqual({
+    role: "tool",
+    tool_call_id: "choice",
+    content: "practice",
+  });
+  expect(result.blocks).toEqual([{ type: "Text", text: "练习 [1]" }, { type: "Practice" }]);
+});
+
+test("aborting an open stream cancels the reader without accepting a partial answer", async () => {
+  const { consume } = await import("./stream");
+  const abort = new AbortController();
+  const cancel = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(
+        new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Listen@@{"}}]}\n\n'),
+      );
+    },
+    cancel,
+  });
+  const delta = vi.fn(() => abort.abort());
+  await expect(consume(stream, abort.signal, { source: "xml", delta }, "gemma")).rejects.toThrow();
+  expect(delta).toHaveBeenCalledExactlyOnceWith("Listen");
+  expect(cancel).toHaveBeenCalledTimes(1);
 });

@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "stopAnswer": "停止產生",
+    "stopped": "已中斷",
+    "busy": "上一則仍在處理，請稍後重試。",
     "dictate": "語音輸入",
     "recording": "錄音中",
     "stop": "停止並轉成文字",

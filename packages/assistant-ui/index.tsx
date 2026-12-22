@@ -5,7 +5,10 @@ import { ColumnApi, TextApi } from "@a2ui/web_core/catalogs/basic/v1";
 import { A2uiSurface, createComponentImplementation } from "@a2ui/react";
 
 type Layout = { blocks: Array<{ type: string; text?: string }> };
-export default function renderer(widgets: Record<string, ComponentType>) {
+export default function renderer(
+  widgets: Record<string, ComponentType>,
+  Prose: ComponentType<{ text: string; heading?: boolean }>,
+) {
   const column = createComponentImplementation(ColumnApi, ({ props, buildChild }) => (
     <div className="sa-stack">
       {props.children.map((child) => {
@@ -14,10 +17,10 @@ export default function renderer(widgets: Record<string, ComponentType>) {
       })}
     </div>
   ));
-  // Use plain React text, with no markdown, links, action handlers or expressions.
-  const text = createComponentImplementation(TextApi, ({ props }) =>
-    props.variant === "caption" ? <h2>{props.text}</h2> : <p>{props.text}</p>,
-  );
+
+  const text = createComponentImplementation(TextApi, ({ props }) => (
+    <Prose text={props.text} heading={props.variant === "caption"} />
+  ));
   const leaves = Object.entries(widgets).map(([name, View]) =>
     createComponentImplementation({ name, schema: z.object({}) }, () => <View />),
   );

@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "stopAnswer": "생성 중지",
+    "stopped": "중단됨",
+    "busy": "이전 요청을 처리 중입니다. 잠시 후 다시 시도하세요.",
     "dictate": "음성 입력",
     "recording": "녹음 중",
     "stop": "녹음 종료 및 텍스트 변환",

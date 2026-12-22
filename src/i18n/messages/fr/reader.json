@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "stopAnswer": "Arrêter la réponse",
+    "stopped": "Interrompue",
+    "busy": "Demande précédente en cours. Réessayez dans un instant.",
     "dictate": "Dicter",
     "recording": "Enregistrement",
     "stop": "Arrêter et transcrire",
