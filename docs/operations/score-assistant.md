@@ -38,7 +38,7 @@
 
 仅限在线成员。问题最多 2,000 字符，回答最多 2,048 token。请先确认有权将选段发给所选服务。点击发送后，模型根据问题决定需要查阅的资料。若有可用资料，所选服务会收到资料名称和按需读取的内容。普通请求不发送图片。模型可以直接回答，也可以选择最多两小节、按页看图或调取附件。仅主动附图或框选时首轮直接发送图片。OpenAI 使用 `store:false`，服务商保留政策仍适用。取消会中止本地等待，已发出的请求可能产生费用。
 
-- 优先当前版关联谱码。无关联时仅允许本谱唯一一份独立上传的谱码，标明未关联。其他版本和多份独立谱码不作猜选。单谱 XML 和 MXL 文件及解包后各限 2 MiB，拒绝 opus 集合、移调和不支持的结构。只提供分谱数、小节计数、前 12 个及末尾编号，最多提取两小节，每小节最多 48 个有音高的事件。页码与小节号不自动映射。
+- 优先当前版关联谱码。无关联时仅允许本谱唯一一份独立上传的谱码，标明未关联。其他版本和多份独立谱码不作猜选。单谱 XML 和 MXL 文件及解包后各限 2 MiB，拒绝 opus 集合、移调和不支持的结构。面板检查和普通问题只提供谱码可用性及关联状态。工具可指定小节编号或使用 `["opening"]`、`["ending"]` 请求开头、结尾。只有明确调取小节才从存储加载并解析整份谱码，返回分谱数、小节计数、首尾编号及最多两小节，每小节最多 48 个有音高的事件。页码与小节号不自动映射。
 - 页图请求由模型给出当前或指定页码，Worker 检查范围并签发与本轮上下文及参数绑定的票据。客户端只从当前 PDF 或已列出的附件按页渲染，最长边 1280 像素。续答重新鉴权并复核签名，图片仅作视觉推断，不能生成音符。每轮最多读取一张 PDF 页图。
 - 钢琴使用谱码实际音高，同小节内可按起音次序切换音组，不把先后起音叠成和弦。声部走向和分声部试听比较两个小节首次起音中同一分谱、谱表和声部的唯一音符。练习谱仍由用户选择附件。不自动跳小节。
 - 点加号后可拍照、从相册选择或截取本页。拍照入口由系统决定是否直接调起相机。每次一张照片，原图最大 20 MB，浏览器须能解码。设备本地重新编码为最长边 1280 像素以内的 JPEG，仅发送时上传。附图优先于谱码，作为图像推断依据，不能证明来自当前谱面。后续提问沿用附图，移除或更换会清空对话。
@@ -47,7 +47,7 @@
 
 - 直接提问即可。模型按需查阅，目录最多 100 项，范围限于当前页已同步的本人和有效共享层文字批注，以及当前谱的 Markdown 和 PDF 附件。无其他成员的个人层、手写、音频、跨谱查询或写入能力。
 - 各层按位置最多 20 条完整文字批注、合计 3000 字符。Markdown 只取开头 8000 字节中的前 3000 字符。超出部分标记截断。只有请求 PDF 时浏览器才加载该附件并渲染一页。可在问题里指定页码，未指定时要求模型取第 1 页，传给 Worker 的图片数据 URL 合计最多 600000 字符。
-- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolChoice: "auto"`，不自动重试。普通回答一次推理。需要时一次 `read_sources` 合并谱码、图片、0 至 3 个资料编号和组件请求。复核权限、版本与额度后，最多一次禁用工具的续答。模型只能请求经 schema 限制的组件和资源，不能提交动作、脚本或路径。A2UI 1.0 的 Column、Text、Card、Tabs、CheckBox、Slider 和音乐控件由阅读器生成并绑定，只有用户点按才试听或打开功能。
+- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolChoice: "auto"`，不自动重试。普通回答一次推理。需要时一次 `read_sources` 合并谱码、图片、0 至 3 个资料编号和组件请求。如果读取关联谱的页图后需要核对图上清晰标注的小节号，可再调用一次 `read_musicxml`，然后禁用工具。每一步复核授权与额度，最多三次推理。模型只能请求经 schema 限制的组件和资源，不能提交动作、脚本或路径。A2UI 1.0 的 Column、Text、Card、Tabs、CheckBox、Slider 和音乐控件由阅读器生成并绑定，只有用户点按才试听或打开功能。
 
 首次启用建议用有授权的合成谱和较低的个人额度，分别提问一次谱码和图像，检查回答、用量和失败提示。未配置服务时不会回放样例。
 
@@ -69,8 +69,8 @@
 ```js
 const stream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
   messages: [
-    { role: "system", content: "Answer theory directly. For listening use read_sources with opening bars and Keyboard. No PDF page mapping." },
-    { role: "user", content: 'MusicXML {"parts":2,"opening":["1","2"]} 开头怎么唱？想听两个声部。' }
+    { role: "system", content: "Answer theory directly. For listening use read_sources with bars [\"opening\"] and Keyboard. No PDF page mapping." },
+    { role: "user", content: 'MusicXML {"association":"linked"} 开头怎么唱？想听两个声部。' }
   ],
   tools: [{ type: "function", function: {
     name: "read_sources", description: "Read numbered MusicXML and select controls",

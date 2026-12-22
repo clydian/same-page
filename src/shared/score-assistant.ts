@@ -163,6 +163,7 @@ export const reply = z.strictObject({
   answer,
   info: evidence,
   scorePage: z.number().int().positive().optional(),
+  scoreIssue: z.enum(["invalid", "parse"]).optional(),
   used: z.array(z.number().int().min(0).max(99)).max(3),
 });
 export function decodeResponse(response: unknown, source: Evidence["source"]): Answer {

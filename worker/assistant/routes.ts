@@ -12,7 +12,7 @@ import { selection, type Evidence, type Checkpoint } from "../../src/shared/scor
 import { materialVersions, authorize, catalog, readMaterials, SourceDenied } from "./materials";
 import { analyze, configurations, freeAllocationExhausted, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
-import { extract, parseScore, maxScoreBytes, scoreIndex } from "./passage";
+import { extract, parseScore, maxScoreBytes, scoreExcerpt } from "./passage";
 
 export const assistantRoutes = new Hono<AppEnvironment>();
 assistantRoutes.route("/", dictationRoutes);
@@ -179,33 +179,16 @@ assistantRoutes.post(
         if (!row.object_key || !row.etag) return c.body(null, 403);
         if (row.size_bytes > maxScoreBytes) notation = "oversized";
         else {
-          const file = await c.env.SCORES_BUCKET.get(row.object_key);
-          if (!file || file.size !== row.size_bytes || ![file.etag, file.httpEtag].includes(row.etag))
-            return c.body(null, 403);
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          try {
-            const parts = parseScore(bytes);
-            const index = scoreIndex(parts);
-            score = {
-              index: { ...index, association: notation },
-              read(numbers) {
-                if (!numbers.length || numbers.length > 2 || new Set(numbers).size !== numbers.length)
-                  throw Error("invalid");
-                return numbers.map((number) => {
-                  let bar;
-                  try {
-                    bar = extract(parts, number);
-                  } catch {
-                    throw Error("parse");
-                  }
-                  if (!bar) throw Error("invalid");
-                  return bar;
-                });
-              },
-            };
-          } catch {
-            notation = "unsupported";
-          }
+          const key = row.object_key;
+          score = {
+            association: notation,
+            async read(numbers) {
+              const file = await c.env.SCORES_BUCKET.get(key);
+              if (!file || file.size !== row.size_bytes || ![file.etag, file.httpEtag].includes(row.etag))
+                throw new SourceDenied();
+              return scoreExcerpt(new Uint8Array(await file.arrayBuffer()), numbers);
+            },
+          };
         }
       }
       if (!question)
@@ -312,7 +295,9 @@ assistantRoutes.post(
                 read: async (indices) => {
                   return indices.length
                     ? readMaterials(c.env, scope, materials, indices)
-                    : [{ type: "input_text", text: "No sources requested." }];
+                    : modern
+                      ? []
+                      : [{ type: "input_text", text: "No sources requested." }];
                 },
               }
             : undefined;

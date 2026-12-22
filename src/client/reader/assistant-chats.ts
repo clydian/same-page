@@ -4,6 +4,7 @@ import type { Answer, AssistantModel, Bars } from "../../shared/score-assistant"
 export type Turn = {
   page: number;
   scorePage?: number;
+  scoreIssue?: "parse" | "invalid";
   question: string;
   answer?: Answer;
   partial?: string;

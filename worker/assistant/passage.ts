@@ -98,19 +98,32 @@ export function extract(parts: OrderedNode[], number: string) {
   });
 }
 
-// Keep the planning input small even for long works. Never send lyrics or raw XML.
-export function scoreIndex(parts: OrderedNode[]) {
-  const numbers = children(parts[0], "measure")
-    .map((m) => attributes(m)["@_number"])
-    .filter((n) => measureNumber.safeParse(n).success);
-  if (!numbers.length) throw Error("numbering");
-  if (
-    parts.some((p) =>
-      children(p, "measure").some((m) =>
-        children(m, "attributes").some((a) => children(a, "transpose").length),
-      ),
+// Resolve relative ranges against actual document order, including pickups.
+export function scoreExcerpt(bytes: Uint8Array, request: string[]) {
+  try {
+    const parts = parseScore(bytes);
+    const numbers = children(parts[0], "measure").map((m) => attributes(m)["@_number"]);
+    if (!numbers.length || numbers.some((n) => !measureNumber.safeParse(n).success)) throw Error("numbering");
+    if (
+      parts.some((p) =>
+        children(p, "measure").some((m) =>
+          children(m, "attributes").some((a) => children(a, "transpose").length),
+        ),
+      )
     )
-  )
-    throw Error("transpose");
-  return { parts: parts.length, count: numbers.length, opening: numbers.slice(0, 12), last: numbers.at(-1) };
+      throw Error("transpose");
+    const selected =
+      request.length === 1 && request[0] === "opening"
+        ? numbers.slice(0, 2)
+        : request.length === 1 && request[0] === "ending"
+          ? numbers.slice(-2)
+          : request;
+    const index = { parts: parts.length, count: numbers.length, first: numbers[0], last: numbers.at(-1) };
+    if (new Set(selected).size !== selected.length) return { issue: "invalid" as const };
+    const bars = selected.map((n) => extract(parts, n));
+    if (bars.some((b) => !b)) return { issue: "invalid" as const };
+    return { index, bars: bars.filter((b) => b !== null) };
+  } catch {
+    return { issue: "parse" as const };
+  }
 }

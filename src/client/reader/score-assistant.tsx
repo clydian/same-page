@@ -477,7 +477,7 @@ export default function ScoreAssistant(
         }
         data = await send(call);
       }
-      const { info, answer, used, quota, scorePage } = reply.parse(data);
+      const { info, answer, used, quota, scorePage, scoreIssue } = reply.parse(data);
       signal.throwIfAborted();
       if (info.source === "xml" ? !xml || !!clip : info.source === "pdf" && !payload.image)
         throw Error("denied");
@@ -496,7 +496,15 @@ export default function ScoreAssistant(
       });
       show([
         ...earlier,
-        { page, question, answer, scorePage, used: credits, bars: info.source === "xml" ? info.bars : null },
+        {
+          page,
+          question,
+          answer,
+          scorePage,
+          scoreIssue,
+          used: credits,
+          bars: info.source === "xml" ? info.bars : null,
+        },
       ]);
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
@@ -762,6 +770,7 @@ export default function ScoreAssistant(
                         <small>{t("pageNumber", { pageNumber: turn.page })}</small>
                       )}
                       <p className="sa-user">{turn.question}</p>
+                      {turn.scoreIssue && <small>{t(`assistant.${turn.scoreIssue}`)}</small>}
                       {turn.scorePage && (
                         <small>
                           {t("assistant.pdfSource")} · {t("pageNumber", { pageNumber: turn.scorePage })}
