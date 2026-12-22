@@ -249,6 +249,7 @@ export function PageLayout({
               {pageItems.map((item) => (
                 <div
                   aria-hidden={item.position === 0 ? undefined : true}
+                  inert={item.position !== 0}
                   className="page-reader__sheet"
                   data-page-number={item.page}
                   data-page-turn-current={item.position === 0 || undefined}

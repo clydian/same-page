@@ -70,7 +70,7 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
 test("fitted sheets share a fixed window and a long swipe stops at the next center", async t => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
-  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1200, height: 700 },
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1200, height: 600 },
     hasTouch: true, serviceWorkers: "block", reducedMotion: "no-preference" });
   await page.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
     pathname: new URL(route.request().url()).pathname, method: route.request().method(),
@@ -82,7 +82,16 @@ test("fitted sheets share a fixed window and a long swipe stops at the next cent
   const current = viewport.locator("[data-page-turn-current] [data-pdf-canvas-active]");
   await current.waitFor();
   const initial = await current.boundingBox();
-  assert.ok(initial.width < 800);
+  // On a wide viewport the transparent margins of the next slot overlap
+  // the center of the current sheet. Only the current sheet owns input.
+  assert.ok(initial.width < 600);
+  await viewport.locator('[data-page-number="2"] [data-pdf-canvas-active]').waitFor({ state: "attached" });
+  const centerPage = () => current.evaluate(canvas => {
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2)
+      ?.closest(".page-reader__sheet")?.dataset.pageNumber;
+  });
+  assert.equal(await centerPage(), "1");
   await send(viewport, "down", [1000]);
   await send(viewport, "move", [868]);
   await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").waitFor();
@@ -96,6 +105,7 @@ test("fitted sheets share a fixed window and a long swipe stops at the next cent
   assert.ok(Math.abs(target.x - initial.x) < 1);
   await send(viewport, "up", [100]);
   await expect.poll(() => currentPage(viewport)).toBe(2);
+  assert.equal(await centerPage(), "2");
 });
 
 test("a painted destination stays selected when resizing delays its redraw during a swipe", async t => {
