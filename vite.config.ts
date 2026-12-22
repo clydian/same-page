@@ -56,11 +56,11 @@ export default defineConfig(({ isPreview, command }) => {
   server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   define: {
-    "import.meta.env.VITE_SCORE_ASSISTANT": JSON.stringify(command === "build" && assistant ? "1" : "0"),
     __SAME_PAGE_BUILD_ID__: JSON.stringify(buildId),
     __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
     __SAME_PAGE_NOTATION_FONT_DIRECTORY__: JSON.stringify(command === "build" ? playbackFontDirectory(buildId, assetBase) : "/font/"),
+    "import.meta.env.VITE_SCORE_ASSISTANT": JSON.stringify(command === "build" && assistant ? "1" : "0"),
     __SAME_PAGE_RELEASE_CHANNELS__: JSON.stringify(process.env.SAME_PAGE_RELEASE_CHANNELS === "1"),
     __SAME_PAGE_BUILD_RUN_ID__: JSON.stringify(buildRunId),
     __SAME_PAGE_BUILD_PUBLISHED_DATE__: JSON.stringify(buildPublishedDate),
