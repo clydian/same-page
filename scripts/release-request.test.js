@@ -99,8 +99,9 @@ it('retries complete R2 reads after body failure and labels persistent SDK failu
  const object = await readReleaseObject('releases/sha/sealed.json', async () => {
   calls++;
   const Body = calls === 1 ? new Readable({read() { this.destroy(Object.assign(new Error('secret'), {code:'ECONNRESET'})); }}) : Readable.from(['sealed bytes']);
-  return {Body};
+  return {Body, Metadata: {sha256: calls === 1 ? 'stale' : 'verified'}};
  }, {sleep:async () => {},warn:() => {}});
+ expect(object.customMetadata.sha256).toBe('verified');
  expect(new TextDecoder().decode(await object.arrayBuffer())).toBe('sealed bytes');
  expect(calls).toBe(2);
  await expect(readReleaseObject('compatibility/report.json', async () => {

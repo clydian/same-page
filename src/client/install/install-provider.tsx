@@ -30,7 +30,30 @@ function displayMode(): StartupFacts["mode"] {
   if ("standalone" in navigator && navigator.standalone === true) return "standalone";
   return appModes.find(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches) ?? "browser";
 }
-function inAppMode() { return displayMode() !== "browser"; }
+
+// Keep the App registration and its offline cache keyed to /app/. An older
+// installed icon can still navigate to /app, outside that scope.
+async function supportLegacyLaunch() {
+  let rootLaunch = false;
+  if ("standalone" in navigator && navigator.standalone === true) {
+    try {
+      rootLaunch = sessionStorage.getItem("same-page:root-launch") === "1";
+      sessionStorage.removeItem("same-page:root-launch");
+    } catch { /* Storage is optional. */ }
+  }
+  const workers = navigator.serviceWorker;
+  if (!workers || (await workers.ready).scope !== location.origin + "/app/") return;
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const redirectedHome = navigation?.redirectCount && new URL(navigation.name).pathname === "/app/";
+  if (!redirectedHome && !await caches.has("same-page-shell-registry-v1:" + encodeURIComponent(location.origin + "/"))) return;
+  // A root launch uses location.replace, never an HTTP redirect. Require the
+  // old shell registry and leave any pending root retirement alone.
+  if (rootLaunch && !redirectedHome && !await workers.getRegistration("/")) {
+    await workers.register("/legacy-root.js", { scope: "/" }).catch(() => { /* Still support /app. */ });
+  }
+  if ((await workers.getRegistration("/app"))?.scope === location.origin + "/app") return;
+  await workers.register("/legacy-launch.js", { scope: "/app" });
+}
 
 export function InstallProvider({ children }: { children: ReactNode }) {
   const t = useMessages("system");
@@ -40,10 +63,13 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
   const [installed, setInstalled] = useState(false);
   const [browser, setBrowser] = useState(false);
-  // Sample at launch. Android TWA releases that still open / can use fullscreen mode.
+  // Browser fullscreen can have no fullscreenElement, even on Android.
+  // Keep the old TWA fallback for launch recovery only.
   const [launchMode] = useState(displayMode);
-  const legacyAppLaunch = launchMode !== "browser" && (launchMode !== "fullscreen" || /Android/.test(navigator.userAgent));
-  const [runningInApp, setRunningInApp] = useState(launchMode !== "browser");
+  const launchedInApp = launchMode !== "browser" && launchMode !== "fullscreen";
+  const [legacyAppLaunch] = useState(() => launchedInApp ||
+    (launchMode === "fullscreen" && pathname === "/" && /Android/.test(navigator.userAgent)));
+  const [runningInApp, setRunningInApp] = useState(launchedInApp);
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const promptRef = useRef<InstallPromptEvent | null>(null);
   const busyRef = useRef(false);
@@ -55,6 +81,14 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const feedback = useFeedbackMessage();
   const guide = deviceGuide;
   useEffect(() => {
+    if (legacyAppLaunch) void supportLegacyLaunch().catch(() => { /* Optional, never block the main App. */ });
+  }, [legacyAppLaunch]);
+
+  useEffect(() => {
+    const inAppMode = () => {
+      const mode = displayMode();
+      return mode === "fullscreen" ? launchedInApp : mode !== "browser";
+    };
     const ready = (event: Event) => {
       if (deviceGuide.endsWith("external") || inAppMode()) return;
       rememberAppSeen(false);
@@ -105,7 +139,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("appinstalled", complete);
       queries.forEach(query => query?.removeEventListener("change", modeChanged));
     };
-  }, [deviceGuide]);
+  }, [deviceGuide, launchedInApp]);
   const install = async () => {
     const event = promptRef.current;
     if (!event || busyRef.current) return;
@@ -144,7 +178,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   return <InstallContext value={{
     hidden, runningInApp, legacyAppLaunch, launchMode, requested, nativeAvailable, suggest, open: show, dismissSuggestion,
     // A fresh event after cancellation is still available from the manual guide.
-    promptInstall: suggest && nativeAvailable && !promptUsed ? () => void install() : null,
+    promptInstall: (pathname === "/install" || suggest) && nativeAvailable && !promptUsed ? () => void install() : null,
   }}>
     {children}
     <ModalOverlay className="modal-overlay" isOpen={open && !runningInApp} onOpenChange={setOpen} isDismissable>

@@ -21,7 +21,9 @@ const permissions = [...badging.matchAll(/uses-permission(?:-sdk-\d+)?: name='([
 const allowed = new Set(["android.permission.INTERNET", "android.permission.ACCESS_NETWORK_STATE", `${config.packageId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`]);
 assert.ok(permissions.every(p => allowed.has(p)), `Unexpected permissions: ${permissions.filter(p => !allowed.has(p)).join(", ")}`);
 const xml = run("aapt", ["dump", "xmltree", apk, "AndroidManifest.xml"]);
-assert.ok(xml.includes('"/choirs/"') && xml.includes('"/install"'), "App Links must be scoped");
+// aapt prints the resource ID between the attribute name and its value.
+const paths = [...xml.matchAll(/android:(path\w*)(?:\(0x[\da-f]+\))?="([^"]+)"/gi)];
+assert.deepEqual(paths.map(([, name, value]) => [name, value]), [["pathPrefix", "/app/"]], "App Links must be scoped");
 assert.ok(!badging.includes("application-debuggable"), "Release must not be debuggable");
 if (!unsigned) {
   const certificate = run("apksigner", ["verify", "--verbose", "--print-certs", apk]);

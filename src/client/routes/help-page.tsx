@@ -66,7 +66,7 @@ export default function HelpPage() {
     if (target) { target.focus({ preventScroll: true }); target.scrollIntoView(); }
   }, [hash, key]);
   return <div className="privacy-page">
-    <TaskHeader title={t("about.manual")} backTo="/drives" />
+    <TaskHeader title={t("about.manual")} backTo="/" />
     <main className="privacy-document" aria-label={t("about.manual")}>
       <header className="privacy-document__header">
         <p className="eyebrow">合谱 · Same Page</p>
@@ -88,7 +88,7 @@ export default function HelpPage() {
         </div>)}
         <Link replace className="manual-back" to="#contents">{t("help.back")}</Link>
       </section>)}
-      <section aria-labelledby="diagnostics"><h2 id="diagnostics">{t("about.feedback")}</h2><p>{t("help.feedbackHint")}</p><Link to="/diagnostics">{t("help.sendFeedback")}</Link></section>
+      <section aria-labelledby="diagnostics"><h2 id="diagnostics">{t("about.feedback")}</h2><p>{t("help.feedbackHint")}</p><a href="/app/diagnostics">{t("help.sendFeedback")}</a></section>
     </main>
   </div>;
 }

@@ -188,7 +188,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
     const page = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 360, height: 450 }, locale: 'zh-CN' });
     try {
       await page.addInitScript(measurePiano);
-      const tools = `${fixture.origin}/choirs/${fixture.choirId}/tools`;
+      const tools = `${fixture.origin}/app/choirs/${fixture.choirId}/tools`;
       await page.goto(tools);
       const link = page.getByRole('link', { name: '钢琴', exact: true });
       await link.scrollIntoViewIfNeeded();

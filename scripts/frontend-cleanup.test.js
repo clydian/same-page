@@ -356,7 +356,7 @@ describe('admission audit', () => {
   ];
   const iso = time => new Date(time).toISOString();
 
-  function fixtureAudit({ state = {}, headBranch = 'main', initialization = {}, ledger = records, jobCount } = {}) {
+  function fixtureAudit({ state = {}, headBranch = 'main', initialization = {}, event = 'push', ledger = records, jobCount } = {}) {
     const requests = [];
     const get = async path => {
       requests.push(path);
@@ -367,7 +367,7 @@ describe('admission audit', () => {
       if (path.startsWith('/deployments/')) return [{ state: 'in_progress', created_at: iso(bootstrap.time),
         log_url: `https://github.com/${repository}/actions/runs/${bootstrap.run}` }];
       const identity = ({ run, build }, isBootstrap) => ({
-        id: run, head_sha: build, head_branch: headBranch, event: isBootstrap ? 'workflow_dispatch' : 'push',
+        id: run, head_sha: build, head_branch: headBranch, event: isBootstrap ? 'workflow_dispatch' : event,
         repository: { full_name: repository }, head_repository: { full_name: repository },
         path: `.github/workflows/${isBootstrap ? 'bootstrap-release-channels' : 'ci'}.yml`,
       });
@@ -408,6 +408,11 @@ describe('admission audit', () => {
     expect(requests.filter(path => path.startsWith('/actions/runs/13/'))).toHaveLength(2);
   });
 
+  it('accepts manual CI admissions and rejects PR evidence', async () => {
+    expect((await fixtureAudit({ event: 'workflow_dispatch' }).readAudit()).attempts).toHaveLength(3);
+    await expect(fixtureAudit({ event: 'pull_request' }).readAudit()).rejects.toThrow('Untrusted production admission');
+  });
+
   it('stops on an incomplete ledger, missing jobs or an untrusted run', async () => {
     await expect(fixtureAudit({ ledger: records.slice(0, -1) }).readAudit()).rejects.toThrow('Incomplete production release ledger');
     await expect(fixtureAudit({ jobCount: 101 }).readAudit()).rejects.toThrow('Incomplete GitHub audit pagination');
@@ -415,4 +420,38 @@ describe('admission audit', () => {
     await expect(fixtureAudit({ initialization: { run_attempt: 2 } }).readAudit()).rejects.toThrow('Untrusted channel initialization');
     await expect(fixtureAudit({ initialization: { head_sha: old } }).readAudit()).rejects.toThrow('Untrusted channel initialization');
   });
+});
+
+it('verifies the sealed alphaTab quartet and never schedules its shared keys for deletion', async () => {
+  const f = fixture();
+  const manifest = f.manifests.get(beta);
+  manifest.alphaTabSources = 'shared-v1';
+  const stem = `third-party/alphatab/${source}-${digest('archive')}`;
+  const parts = [
+    ['.tgz', 'archive', 'application/gzip'], ['.json', '{}', 'application/json'],
+    ['-LICENSE.txt', 'license', 'text/plain'], ['-LICENSE.header.txt', 'notices', 'text/plain'],
+  ];
+  const identity = parts.map(([suffix, body, mime]) => [stem + suffix, digest(body), body.length, mime]);
+  const prefix = `alphatab/v1/${digest(JSON.stringify(identity))}/`;
+  for (const [suffix, body, contentType] of parts) {
+    manifest.files[stem + suffix] = { bytes: body.length, sha256: digest(body), contentType };
+    f.put(prefix + stem + suffix, body);
+  }
+  const seal = () => {
+    const bytes = JSON.stringify(manifest);
+    for (const file of ['sealed.json', 'claim.json']) f.put(`releases/${beta}/${file}`, bytes);
+    f.catalog.releases.find(row => row.build_id === beta).manifest_digest = digest(bytes);
+  };
+  seal();
+  const plan = await previewCleanup(f.store, source);
+  expect(plan.objects.filter(o => o.key.startsWith(prefix)).map(o => o.disposition)).toEqual(Array(4).fill('review'));
+  const notice = stem + '-LICENSE.header.txt';
+  f.put(prefix + notice, 'corrupt');
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('hash mismatch');
+  f.data.delete(prefix + notice);
+  f.put(`releases/${beta}/${notice}`, 'notices');
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('Missing protected object');
+  delete manifest.files[notice];
+  seal();
+  await expect(previewCleanup(f.store, source)).rejects.toThrow('Invalid shared alphaTab source set');
 });

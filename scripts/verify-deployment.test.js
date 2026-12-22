@@ -9,11 +9,11 @@ function deployment({ worker = "new-sha", build = "new-sha", shell = "new-sha", 
     const json = (body, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
     if (pathname === "/api/health") return json({ status: "ok", service: "same-page", runtime: "cloudflare-worker", buildId: worker });
     if (pathname === "/build.json") return json({ buildId: build });
-    if (pathname === "/") return new Response(`<title>合谱 · Same Page</title><meta name="same-page-build-id" content="${shell}"><script src="/assets/app.js"></script>${preload ? '<link rel="modulepreload" href="/assets/shared.js">' : ""}`, { headers: { "content-type": "text/html", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
+    if (pathname === "/app/" || pathname === "/") return new Response(`<title>合谱 · Same Page</title><meta name="same-page-build-id" content="${shell}"><script src="/assets/app.js"></script>${preload ? '<link rel="modulepreload" href="/assets/shared.js">' : ""}`, { headers: { "content-type": "text/html", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" } });
     if (pathname === "/assets/app.js") return new Response(preload ? "entry without build identity" : script, { headers: { "cache-control": "public,max-age=31536000,immutable" } });
     if (pathname === "/assets/shared.js") return new Response(script, { headers: { "cache-control": "public,max-age=31536000,immutable" } });
     if (pathname === "/manifest.webmanifest") return Response.json({ name: "合谱 · Same Page", short_name: "合谱", display: "standalone" }, { headers: { "cache-control": "no-cache" } });
-    if (pathname === "/sw.js") return new Response("/* service worker */".repeat(10), { headers: { "content-type": "text/javascript", "cache-control": "no-cache" } });
+    if (pathname === "/app/sw.js" || pathname === "/sw.js") return new Response("/* service worker */".repeat(10), { headers: { "content-type": "text/javascript", "cache-control": "no-cache" } });
     if (pathname === "/api/auth/social-providers") return json({ providers: [] });
     if (pathname === "/api/choirs") return json({ error: "unauthorized" }, 401);
     throw new Error(`unexpected request ${pathname}`);
@@ -91,4 +91,53 @@ it("rejects script paths outside the built asset namespaces", async () => {
     assetManifest.scripts[pathname] = "a".repeat(64);
     await expect(verify(deployment(), { assetManifest })).rejects.toThrow();
   }
+});
+
+it("downloads fixed scripts once across CI preflight and admission, preserving both checks", async () => {
+  const { verifyOnlineFrontend } = await import("./frontend-release.mjs");
+  const sha = "a".repeat(40), prefix = `/_releases/${sha}/`;
+  const files = {
+    "assets/app.js": "entry",
+    "assets/lazy.js": "lazy",
+    "pdfjs/6.3.289/wasm/openjpeg_nowasm_fallback.js": "decoder",
+  };
+  const scripts = Object.fromEntries(Object.entries(files).map(([name, body]) =>
+    [prefix + name, createHash("sha256").update(body).digest("hex")]));
+  const assetManifest = { buildId: sha, assetBase: prefix, scripts };
+  const live = deployment({ worker: sha, build: sha });
+  const calls = [];
+  let broken = "";
+  const fetchImpl = async url => {
+    const path = url.pathname;
+    calls.push(path);
+    if (path === prefix + "index.html") {
+      const response = await live("https://example.invalid/");
+      return new Response((await response.text()).replace("new-sha", sha).replace("/assets/", prefix + "assets/"), response);
+    }
+    if (Object.hasOwn(scripts, path)) {
+      return new Response(broken === "bytes" ? "stale" : files[path.slice(prefix.length)], {
+        status: broken === "missing" ? 404 : 200,
+        headers: { "cache-control": broken === "cache" ? "no-store" : "max-age=31536000,immutable" },
+      });
+    }
+    return live(path.startsWith(prefix) ? new URL("/" + path.slice(prefix.length), url) : url);
+  };
+  const options = { expectedBuildId: sha, beforeAdmission: true, assetManifest };
+  await verify(fetchImpl, options);
+  expect(calls.filter(path => Object.hasOwn(scripts, path))).toEqual([]);
+  const admit = () => verifyOnlineFrontend({
+    origin: "https://example.invalid", sha, fetchImpl,
+    files: Object.fromEntries(Object.keys(files).map(name => [name, { sha256: scripts[prefix + name] }])),
+  });
+  await admit();
+  expect(calls.filter(path => path === "/api/health")).toHaveLength(2);
+  for (const path of Object.keys(scripts)) expect(calls.filter(p => p === path)).toHaveLength(1);
+  broken = "cache";
+  await expect(admit()).rejects.toThrow(/immutable/);
+  broken = "bytes";
+  await expect(admit()).rejects.toThrow(/hash mismatch/);
+  broken = "missing";
+  await expect(admit()).rejects.toThrow(/Candidate resource/);
+  await expect(verify(fetchImpl, { beforeAdmission: true, expectedBuildId: sha,
+    assetManifest: { ...assetManifest, assetBase: "/" } })).rejects.toThrow(/fixed release/);
 });

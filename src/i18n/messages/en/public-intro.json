@@ -1,5 +1,7 @@
 {
   "home": {
+    "installFirst": "Open the installation page and follow the instructions for your device to add the app to your home screen.",
+    "openInstall": "Open installation page",
     "features": "Features",
     "summary": "A shared score for your choir. Mark it in rehearsal and hear your part at home.",
     "title": "One score. One rehearsal.",

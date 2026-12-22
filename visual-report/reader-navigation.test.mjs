@@ -33,9 +33,11 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
   })));
   await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   const page = await context.newPage();
-  const drive = `${server.origin}/choirs/visual-choir`;
+  const drive = `${server.origin}/app/choirs/visual-choir`;
   await page.goto(drive);
   await page.getByRole("link", { name: "我的", exact: true }).tap();
+  // Drive settings populate above Appearance when bootstrap resolves.
+  await expect(page.getByRole("link", { name: "阅读偏好", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "外观", exact: true }).tap();
   await page.getByRole("radio", { name: "深色", exact: true }).check();
   await page.getByRole("radio", { name: "深色界面下的谱面：反色" }).check();
@@ -196,7 +198,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
           Math.abs((paper.top + paper.bottom - bounds.top - bounds.bottom) / 2) < 5;
       })).toBe(true);
       assert.equal(await viewport.locator('[data-edit-page-turn]').count(), 0);
-      if (editing) await expect(viewport.locator('.annotation-overlay[data-editing]')).toHaveAttribute("data-tool", "text");
+      if (editing) await expect(viewport.locator('.annotation-overlay[data-editing]')).toHaveAttribute("data-tool", "ink");
       if (editing && zoom === 2) await page.screenshot({ path: `${directory}/${name}-page-complete.png` });
       await context.close();
     }

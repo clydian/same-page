@@ -6,6 +6,10 @@ import { readReleaseReceipt, writeReleaseReceipt, releaseSelectionLock, sameRele
 import { holdUpdate } from "./update-safety";
 const systemText = (key: string) => getMessages(getCurrentLocale(), "system")(key);
 
+// An opaque wake-up for other tabs. Only a same-origin GET can tell them
+// which channel the browser selected. Older tabs already listen for storage.
+export const releaseChangeKey = "same-page-release-change";
+
 let state: { target: ReleaseTarget | null; runningChannel: ReleaseChannel | null; busy: boolean; error: string } = { target: null, runningChannel: null, busy: false, error: "" };
 const listeners = new Set<() => void>();
 function update(patch: Partial<typeof state>) { state = { ...state, ...patch }; listeners.forEach(fn => fn()); }
@@ -56,6 +60,9 @@ export async function selectReleaseChannel(channel: ReleaseChannel) {
       await writeReleaseReceipt(location.origin, { ...receipt, pending: { channel, intent } });
       const response = await fetch("/api/client-release", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ channel, intent }), signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error(systemText("releaseChannel.saveFailed"));
+      // Notify even if our own confirmation fails after the Cookie changed.
+      try { localStorage.setItem(releaseChangeKey, crypto.randomUUID()); }
+      catch { /* Focus, reconnect and opening the picker still read back. */ }
       const target = await reconcileSelection();
       if (target.channel !== channel || target.intent !== intent) throw new Error(systemText("releaseChannel.selectionUnconfirmed"));
       window.dispatchEvent(new Event("same-page-check-update"));

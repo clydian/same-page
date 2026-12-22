@@ -6,6 +6,14 @@ export const sightSingingSpeedSchema = z.literal(sightSingingSpeeds);
 export const sightSingingScoreSchema = z.number().min(0).max(100)
   .refine(score => Math.round(score * 100) / 100 === score, { message: 'Use at most two decimal places' });
 export const sightSingingVoiceNameSchema = z.string().trim().min(1).max(240);
+
+// Strip only the numbered suffixes produced by previous singing clients.
+const lineSuffix = / · (?:第 \d+ 行谱 · 声部|第 \d+ 行譜 · 聲部|Staff \d+ · Voice|System \d+ · Stimme|Portée \d+ · Voix|(?:Pentagrama|Pauta) \d+ · Voz|Rigo \d+ · Voce|譜表 \d+ · 声部|보표 \d+ · 성부) \d+$/u;
+export function singingPartName(name: string) {
+  return name.replace(lineSuffix, '') || name;
+}
+
+export const sightSingingPartIdSchema = z.string().max(64).regex(/^\d+$/);
 export const sightSingingVoiceIdSchema = z.string().max(64).regex(/^\d+:\d+:\d+$/);
 const sightSingingResultFields = z.object({
   id: z.uuid(),
@@ -51,6 +59,8 @@ export const sightSingingResultsResponseSchema = z.object({
   results: z.array(publishedSightSingingResultSchema),
   voices: z.array(sightSingingVoiceNameSchema),
   voiceId: sightSingingVoiceIdSchema.optional(),
+  partId: sightSingingPartIdSchema.optional(),
+  partName: sightSingingVoiceNameSchema.optional(),
 });
 const leaderboardEntry = publishedSightSingingResultSchema.pick({
   id: true, questionId: true, version: true, score: true, voiceName: true, displayName: true, speed: true, perfect: true, writtenOctave: true, badge: true,

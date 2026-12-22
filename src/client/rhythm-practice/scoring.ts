@@ -11,8 +11,9 @@ export type RhythmScore = {
 };
 
 const epsilon = 1e-9;
-const exact = .01;
-const pairWindow = (beat: number) => Math.max(beat * .2, Math.min(.25, beat * .45));
+// Leave room to associate a zero-point tap with its target even at fast tempi.
+const minimumPairWindow = .125;
+const pairWindow = (beat: number) => Math.max(minimumPairWindow, beat * .2, Math.min(.25, beat * .45));
 const latencySlack = rhythmLatencyLimit / 1000;
 
 export function lockRhythmTiming(speed: number, duration: number, targets: readonly RhythmTargetTiming[]): RhythmRunTiming {
@@ -47,14 +48,13 @@ export function compensatedRhythmTap(raw: number, timing: RhythmRunTiming, delay
   return { time, countIn };
 }
 
-function rhythmPoints(errorBeats: number, windowBeats: number, onTimeBeats: number) {
-  // A very close neighbor can narrow the on-time window below the fixed full-score window.
-  if (errorBeats <= exact + epsilon) return 100;
-  if (errorBeats <= onTimeBeats + epsilon) return 50 + 50 * (onTimeBeats - Math.min(errorBeats, onTimeBeats)) / (onTimeBeats - exact);
-  return 50 * Math.max(0, (windowBeats - errorBeats) / (windowBeats - onTimeBeats));
+function rhythmPoints(errorMs: number) {
+  if (errorMs <= 20 + epsilon) return 100;
+  if (errorMs <= 50 + epsilon) return 50 + Math.max(0, 50 - errorMs) * 50 / 30;
+  return errorMs >= 100 - epsilon ? 0 : 100 - errorMs;
 }
 
-type Pair = { target: number; tap: number; sum: number; count: number; error: number; distance: number; points: number; onTime: boolean; previous?: Pair };
+type Pair = { target: number; tap: number; sum: number; count: number; error: number; distance: number; points: number; previous?: Pair };
 const better = (a: Pair, b?: Pair) => !b || a.sum > b.sum + epsilon ||
   Math.abs(a.sum - b.sum) <= epsilon && (a.count > b.count || a.count === b.count && a.error < b.error - epsilon);
 
@@ -77,11 +77,6 @@ export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: re
   };
   for (const [target, { time, beatSeconds }] of targets.entries()) {
     const window = pairWindow(beatSeconds), lo = time - window - epsilon, hi = time + window + epsilon;
-    // Leave room for points to fall to zero at the original pairing boundary.
-    const onTime = Math.min(Math.max(beatSeconds * .1, .04), window * .9);
-    const before = targets[target - 1], after = targets[target + 1];
-    const early = (before ? Math.min(onTime, (time - before.time) * .4) : onTime) / beatSeconds;
-    const late = (after ? Math.min(onTime, (after.time - time) * .4) : onTime) / beatSeconds;
     // The window can grow after a tempo change. Its left edge is not monotonic.
     let from = 0, until = taps.length;
     while (from < until) {
@@ -92,12 +87,11 @@ export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: re
     const candidates: Pair[] = [];
     for (let tap = from; tap < taps.length && taps[tap].time <= hi; tap++) {
       if (taps[tap].countIn && target !== 0) continue;
-      const previous = bestBefore(tap), distance = taps[tap].time - time, error = Math.abs(distance) / beatSeconds;
-      const onTimeBeats = distance < 0 ? early : late;
-      const points = rhythmPoints(error, window / beatSeconds, onTimeBeats);
-      if (points <= epsilon) continue;
+      const previous = bestBefore(tap), distance = taps[tap].time - time, error = Math.abs(distance) * 1000;
+      // Keep zero-point pairs so an isolated late tap isn't also counted as an extra.
+      const points = rhythmPoints(error);
       candidates.push({ target, tap, sum: (previous?.sum ?? 0) + points, count: (previous?.count ?? 0) + 1,
-        error: (previous?.error ?? 0) + error, distance, points, onTime: error <= onTimeBeats + epsilon, previous });
+        error: (previous?.error ?? 0) + error, distance, points, previous });
     }
     for (const pair of candidates) for (let i = pair.tap + 1; i < tree.length; i += i & -i) {
       if (better(pair, tree[i])) tree[i] = pair;
@@ -109,7 +103,7 @@ export function scoreRhythm(targets: readonly RhythmTargetTiming[], recorded: re
   const best = bestBefore(taps.length);
   for (let pair = best; pair; pair = pair.previous) {
     const { target, tap, distance, points } = pair;
-    const status = pair.onTime ? 'onTime' : distance < 0 ? 'early' : 'late';
+    const status = points >= 50 ? 'onTime' : distance < 0 ? 'early' : 'late';
     notes[target] = { ...notes[target], status, errorMs: distance * 1000, errorBeats: distance / targets[target].beatSeconds,
       tapTime: taps[tap].time, points };
     marks[tap] = { ...marks[tap], status, targetIndex: target };

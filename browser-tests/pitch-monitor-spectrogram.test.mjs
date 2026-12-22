@@ -1,25 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
-import { practiceWave } from '../visual-report/practice-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('pitch monitor shares its live and recorded microphone signal with optional spectrum layers', { timeout: 45_000 }, async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'pitch-monitor-spectrum-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const tone = join(directory, 'microphone.wav');
-  await writeFile(tone, practiceWave());
   const fixture = await startStorageFixture({ authenticated: false, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await chromium.launch({
-    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
-  });
+  browser = await chromium.launch();
   const context = await browser.newContext({
-    locale: 'zh-CN', serviceWorkers: 'block', permissions: ['microphone'],
+    locale: 'zh-CN', serviceWorkers: 'block',
     viewport: { width: 740, height: 900 }, deviceScaleFactor: 2,
   });
   await context.addInitScript(() => {
@@ -38,15 +28,27 @@ test('pitch monitor shares its live and recorded microphone signal with optional
       ? -window.setTimeout(() => callback({ didTimeout: true, timeRemaining: () => 0 }), 120)
       : requestIdle(callback, options);
     window.cancelIdleCallback = id => id < 0 ? window.clearTimeout(-id) : cancelIdle(id);
-    const getUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async constraints => {
-      const stream = await getUserMedia(constraints);
-      probe.tracks.push(...stream.getAudioTracks());
-      return stream;
+    // Generate the same 220 Hz tone on the monitor's audio clock. Permission
+    // and device startup are covered separately in pitch-monitor-permission.
+    let audio;
+    window.AudioContext = class extends AudioContext {
+      constructor(...args) { super(...args); audio = this; }
+    };
+    navigator.mediaDevices.getUserMedia = async () => {
+      const tone = audio.createOscillator();
+      tone.frequency.value = 220;
+      const gain = audio.createGain();
+      gain.gain.value = 1200 / 32768;
+      const output = audio.createMediaStreamDestination();
+      tone.connect(gain).connect(output);
+      tone.start();
+      probe.tracks.push(...output.stream.getAudioTracks());
+      return output.stream;
     };
   });
   const page = await context.newPage();
-  await page.goto(`${fixture.origin}/tools/pitch-monitor`);
+  await page.goto(`${fixture.origin}/tools`);
+  await page.getByRole('link', { name: '音高仪', exact: true }).click();
   const button = name => page.getByRole('button', { name, exact: true });
   const hold = button('定格');
   const appearance = page.locator('.pitch-monitor-appearance-button');

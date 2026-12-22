@@ -5,8 +5,8 @@ import { expect, it, vi } from 'vitest';
 it('defers the second tab’s module graph only for the same pending bootstrap', async () => {
   const source = readFileSync(new URL('./asset-bootstrap.js', import.meta.url), 'utf8');
   const origin = 'https://app.example', build = 'a'.repeat(40);
-  const installing = { scriptURL: origin + '/sw.js?assets=' + build };
-  const active = { scriptURL: origin + '/sw.js' };
+  const installing = { scriptURL: origin + '/app/sw.js?assets=' + build };
+  const active = { scriptURL: origin + '/app/sw.js' };
   const open = registration => {
     const workers = Object.assign(new EventTarget(), { controller: null, getRegistration: async () => registration });
     const append = vi.fn();

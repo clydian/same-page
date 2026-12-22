@@ -180,7 +180,7 @@ it('collects only unreferenced owned releases, preserving worker roles, displaye
   const a = await release('A'), b = await release('B'), c = await release('C'), d = await release('D');
   await presented(a, b, c, d);
   scope.registration.active = target(() => d.identity); scope.registration.waiting = target(() => c.identity);
-  scope.clients.matchAll = async () => [{ id: 'old', ...target(() => b.identity) }];
+  scope.clients.matchAll = async () => [{ id: 'old', url: origin + 'app/drives', ...target(() => b.identity) }];
   await d.collect(); expect(stores.has((await a.identity).cacheName)).toBe(false); expect(await complete(b)).toBe(true);
   scope.registration.waiting = null; scope.clients.matchAll = async () => [];
   await d.collect();
@@ -193,7 +193,7 @@ it('unknown/suspended clients and legacy workers veto shell collection', async (
   const a = await release('A'), b = await release('B'), c = await release('C');
   await presented(a, b);
   scope.registration.active = target(() => c.identity);
-  scope.clients.matchAll = async () => [{ id: 'legacy', ...target(() => null) }];
+  scope.clients.matchAll = async () => [{ id: 'legacy', url: origin + 'choirs/old', ...target(() => null) }];
   await c.collect(); expect(stores.has((await a.identity).cacheName)).toBe(true);
   scope.clients.matchAll = async () => []; scope.registration.active = target(() => null);
   await c.collect(); expect(stores.has((await b.identity).cacheName)).toBe(true);
@@ -254,7 +254,7 @@ it('reclaims twenty superseded candidates despite an unknown window, retaining d
   const history = await release('history'); await presented(history);
   const active = await release('active'); await presented(active);
   scope.registration.active = target(() => active.identity);
-  scope.clients.matchAll = async () => [{ id: 'frozen', ...target(() => null) }];
+  scope.clients.matchAll = async () => [{ id: 'frozen', url: origin + 'app/drives', ...target(() => null) }];
   for (let i = 0; i < 20; i++) {
     const candidate = await release(`waiting-${i}`);
     scope.registration.waiting = target(() => candidate.identity);
@@ -330,7 +330,9 @@ it('repairs a canonical shell with an incorrect MIME type even if its bytes matc
   const c = await release('C'); const cache = await caches.open((await c.identity).cacheName);
   const body = await (await cache.match(origin)).text();
   await cache.put(origin, new Response(body, { headers: { 'Content-Type': 'application/octet-stream' } }));
-  expect((await c.navigation()).headers.get('Content-Type')).toMatch(/text\/html/);
+  const response = await c.navigation();
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Content-Type')).toMatch(/text\/html/);
 });
 
 it('reuses legacy bytes only after matching the new integrity, without retaining a shared cache handle', async () => {
@@ -367,7 +369,7 @@ it('does not mistake a displayed shell for an abandoned candidate when activatio
   put.mockRestore();
   const current = await release('current'); await presented(current);
   scope.registration.active = target(() => current.identity);
-  scope.clients.matchAll = async () => [{ id: 'suspended-old', ...target(() => null) }];
+  scope.clients.matchAll = async () => [{ id: 'suspended-old', url: origin + 'app/drives', ...target(() => null) }];
   await current.collect();
   expect(await complete(old)).toBe(true);
 });

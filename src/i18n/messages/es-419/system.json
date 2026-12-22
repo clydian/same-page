@@ -205,6 +205,7 @@
     "webAddress": "Dirección web de Same Page"
   },
   "installPage": {
+    "firstOpen": "Después de agregar la app, ábrela por primera vez con conexión a Internet y espera a que se preparen los recursos sin conexión.",
     "expired": "El enlace ha caducado o no es válido. Vuelva al disco en la nube original y haga clic en \"Agregar al escritorio\" nuevamente.",
     "resumeFailed": "El disco en la nube no se puede recuperar temporalmente; inténtalo de nuevo. También puedes volver al disco en la nube original para continuar leyendo la partitura.",
     "brand": "Same Page",

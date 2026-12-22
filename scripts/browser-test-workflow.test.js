@@ -7,6 +7,21 @@ const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url),
 const job = (text, name) => text.split(`\n  ${name}:\n`)[1].split(/\n  [a-z][\w-]*:\n/)[0];
 const condition = text => text.match(/^    if: (.+)$/m)[1].replace(/^\$\{\{\s*|\s*\}\}$/g, "");
 
+it("plans post-beta checks for successful main CI pushes and dispatches only", () => {
+  const repository = "example/repo";
+  const plan = overrides => runInNewContext(condition(job(workflow, "plan")), {
+    github: { repository, event_name: "workflow_run", event: { workflow_run: {
+      event: "workflow_dispatch", path: ".github/workflows/ci.yml", head_repository: { full_name: repository },
+      head_branch: "main", conclusion: "success", ...overrides,
+    } } },
+  });
+  expect(plan({})).toBe(true);
+  expect(plan({ event: "push" })).toBe(true);
+  for (const change of [{ event: "pull_request" }, { head_branch: "other" }, { conclusion: "failure" }, { path: "other" }]) {
+    expect(plan(change)).toBe(false);
+  }
+});
+
 it("runs only selected advisory suites on PRs and keeps complete post-beta checks", () => {
   for (const suite of ["visual", "smoke"]) {
     const expression = condition(job(workflow, suite));
@@ -39,11 +54,11 @@ it("keeps PR failures and cancellation isolated from publication and production 
   expect(job(ci, "deploy")).not.toMatch(/needs:.*related|needs:.*extended/);
 });
 
-it("core selection no longer depends on deploying code and every runner gets comparison history", () => {
+it("core runners fetch merge parents and advisory selection keeps full history", () => {
   for (const suite of ["visual", "smoke"]) {
     const core = job(ci, suite);
     expect(core).not.toContain("needs.scope.outputs.deploy");
-    expect(core).toContain("fetch-depth: 0");
+    expect(core).toContain("fetch-depth: 2");
     expect(core).toContain('"$TEST_BASE"');
     expect(core).toContain("TEST_BASE: ${{ needs.scope.outputs.base }}");
     const advisory = job(workflow, suite);

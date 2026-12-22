@@ -1,5 +1,7 @@
 {
   "home": {
+    "installFirst": "Abre la página de instalación y sigue las indicaciones de tu dispositivo para agregar la app a la pantalla de inicio.",
+    "openInstall": "Abrir página de instalación",
     "features": "Características del producto",
     "summary": "Un espacio de partituras para coros. Lean y anoten juntos, escuchen su voz en MusicXML y practiquen lectura cantada y ritmo.",
     "title": "Una partitura para ensayar juntos",

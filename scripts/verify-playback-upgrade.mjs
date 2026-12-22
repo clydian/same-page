@@ -27,6 +27,9 @@ try {
   }
   const releases = await readBrowserBuildPair(paths, true);
   const ids = releases.map(release => release.buildId);
+  // A and B share the engine. Exercise cancellation with the release-specific
+  // playback manifest, which must still be fetched and verified on every upgrade.
+  const updateManifest = `playback/${ids[1]}/manifest.json`;
   const roots = new Map(releases.map(({ buildId, client }) => [buildId, client]));
   const fixtures = new Map(ids.map(buildId => [buildId, createVisualFixtureSession({ id: 'reader-practice-upgrade', buildId })]));
   let selected = ids[0];
@@ -48,8 +51,8 @@ try {
       const prefix = /^\/_releases\/([a-f0-9]{40})\/(.+)$/.exec(pathname);
       if (prefix?.[1] === ids[1]) updateAssets.push(prefix[2]);
       const id = prefix?.[1] ?? selected;
-      const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname.slice(1));
-      if(failPlayer && id===ids[1] && /musicxml-engine-/.test(file)) { response.writeHead(503); response.end(); return; }
+      const file = prefix?.[2] ?? (pathname==='/' || !path.extname(pathname) ? 'index.html' : pathname === '/app/sw.js' ? 'sw.js' : pathname.slice(1));
+      if(failPlayer && id===ids[1] && file===updateManifest) { response.writeHead(503); response.end(); return; }
       const root = roots.get(id), resolved = root && path.resolve(root,file);
       if(!resolved || !resolved.startsWith(root+path.sep)) { response.writeHead(404); response.end(); return; }
       const bytes = await readFile(resolved);
@@ -57,19 +60,20 @@ try {
       // The real ASSETS binding omits MIME for .sf2. Exercise that response
       // contract here too; installation must still verify its sealed bytes.
       response.writeHead(200,file.endsWith('.sf2') ? {} : {'Content-Type':type});
-      if (/musicxml-engine-/.test(file) && (id===ids[0] && holdInitial || id===ids[1] && holdUpdate)) {
+      if ((id===ids[0] && holdInitial && /musicxml-engine-/.test(file)) || (file===updateManifest && holdUpdate)) {
         if (id === ids[1]) {
           streaming = true;
           response.once('close', () => { interrupted = !response.writableEnded; });
         }
-        response.write(bytes.subarray(0,65536));
+        const split = Math.min(65536, Math.floor(bytes.length / 2));
+        response.write(bytes.subarray(0,split));
         await (id===ids[0]?initialGate:updateGate);
-        response.end(bytes.subarray(65536));
+        response.end(bytes.subarray(split));
       } else response.end(bytes);
     } catch { response.writeHead(404); response.end(); }
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const origin=`http://127.0.0.1:${server.address().port}`, reader=`${origin}/choirs/visual-choir/scores/visual-score`;
+  const origin=`http://127.0.0.1:${server.address().port}`, reader=`${origin}/app/choirs/visual-choir/scores/visual-score`;
   const profile=path.join(temporary,'profile');
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options });
   await context.addInitScript(()=>localStorage.setItem('reader-gesture-hint-seen','true'));
@@ -89,7 +93,7 @@ try {
     await expect.poll(()=>page.evaluate(()=>window.__audioAnalysers.some(analyser=>{const samples=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(samples);return samples.some(value=>Math.abs(value)>.0001);})),{timeout:15000}).toBe(true);
     await page.getByRole('button',{name:'暂停',exact:true}).click();
   };
-  await page.goto(origin+'/about');
+  await page.goto(origin+'/app/about');
   const initialBar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(initialBar).toBeVisible();
   const cancel = page.getByRole('button', { name: '取消下载', exact: true });
@@ -126,13 +130,24 @@ try {
   await back.click();
   await page.getByRole('link', { name: '我的', exact: true }).click();
   await page.getByRole('link', { name: /^关于与更新/ }).click();
-  await expect(page).toHaveURL(origin+'/about');
+  await expect(page).toHaveURL(origin+'/app/about');
   const check = page.getByRole('button', { name: /^(重试)?检查更新$/ });
   await expect(check).toBeEnabled();
   console.log('A MXL is offline-ready');
-  selected=ids[1]; failPlayer=true;
-  await page.evaluate(async()=>{
+  // A reconnect can independently fetch sw.js while Playwright is locating
+  // Check. Publish B only for the real button's update, so the resolved DOM
+  // node cannot turn into Cancel before the click lands.
+  await page.exposeFunction('publishIncompleteB', () => { selected=ids[1]; failPlayer=true; });
+  await check.evaluate(async button => {
     const registration=await navigator.serviceWorker.getRegistration(); window.installStates=[];
+    button.addEventListener('click', () => {
+      const update = registration.update.bind(registration);
+      registration.update = async () => {
+        delete registration.update;
+        await window.publishIncompleteB();
+        return update();
+      };
+    }, { capture: true, once: true });
     registration.addEventListener('updatefound', () => {
       window.installStates.push('updatefound');
       const worker = registration.installing;
@@ -190,7 +205,8 @@ try {
   holdUpdate=false; releaseUpdate();
   await page.setViewportSize({width:1024,height:768});
   await page.waitForFunction(expected=>document.documentElement.dataset.buildId===expected,ids[1],{timeout:60000});
-  assert.ok(updateAssets.slice(retryAt).some(file => /musicxml-engine-/.test(file)), 'retry must download the interrupted B player');
+  assert.ok(updateAssets.slice(retryAt).includes(updateManifest), 'retry must download the interrupted B playback manifest');
+  assert.ok(!updateAssets.some(file => /musicxml-engine-/.test(file)), 'B must reuse the verified engine without a network request');
   assert.deepEqual(await originalRecords(page),original,'upgrading preserves the exact saved MXL record');
   assert.equal(await page.evaluate(async()=> (await caches.keys()).some(name=>name.startsWith('same-page-playback-v1:'))),false,'no duplicate per-player bundle');
   console.log('B installed without reopening its player');
@@ -199,12 +215,18 @@ try {
   context=await chromium.launchPersistentContext(profile,{ locale: "zh-CN", ...options }); await context.setOffline(true);
   await observeAudio(context);
   page=await context.newPage(); page.setDefaultTimeout(30000);
+  const workers = [];
+  page.on('worker', worker => workers.push(worker.url()));
   const coldNavigation = await page.goto(reader);
   assert.equal(coldNavigation?.status(), 200, 'B serves its application shell on the first offline navigation');
   assert.equal(coldNavigation?.fromServiceWorker(), true, 'the offline shell comes from the service worker');
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[1]);
   await open();
   await playAndCheckAudio();
+  for (const name of ['alphaTab', 'prepare']) {
+    assert.ok(workers.some(url => url.startsWith(`${origin}/app/_releases/${ids[1]}/assets/${name}.worker-`)),
+      `${name} must start offline in B's /app/ scope`);
+  }
   assert.deepEqual(await originalRecords(page),original,'opening and playing offline still preserves the exact MXL record');
   console.log('Verified: interrupted player update retains A; complete B cold-starts offline, preserves MXL, renders and plays nonzero audio.');
 } catch(error) {

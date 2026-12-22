@@ -76,6 +76,9 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 
 日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
 `RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
+若前一轮发布受阻，后续修复合入后未选择构建，先确认当前 main 尚未发布且没有同版部署在途。
+在 Actions → CI → Run workflow 选择 `main`，勾选“重新验证当前 main 并发布 Beta”。这会完整验证并沿用生产锁、迁移、Worker 部署和 Beta 准入，不切换 Stable。
+拿到锁时 main 已前进则停止。核对运行 SHA、`Admit verified frontend to beta` 步骤及同一产物的 Extended 结果。
 初始化来源见[发布记录](production-release.md#初始化记录)。
 
 视觉核心检查两片、smoke 核心检查四片（云盘小范围两片）。核心浏览器范围由变更路径决定。任一必跑分片失败都阻止 verify。PR 的相关扩展和测试版发布后的完整扩展由独立工作流报告，不阻止发布，但其失败必须被调查。
@@ -235,7 +238,7 @@ PWA 测试在 Chromium/WebKit 验证首页动画的按需缓存和静态离线�
 
 platform 的 PWA 测试构建 `pwa-e2e-first`、`pwa-e2e-second` 并验证真实 Service Worker 交接。build 独立构建真实源码；platform 测量加载预算前移除合成 dist、下载并校验真实构建包。smoke 使用同份包，与 PWA/加载检查并行；合成版本不得发布。`npm run test:loading-performance` 单独执行时仍先 build。
 
-需要构建或 smoke 的运行（包括 PR）封存并上传 `release-<SHA>`；各 smoke 分片下载同次运行的包，提取后先校验 SHA256 清单与源码 SHA，再启动浏览器。PR 包只供本次验证，deploy 仍只允许需要部署的 main push，并等待 checks、全部 visual/smoke 分片及 build/platform 的汇总 `verify` 成功。部署下载同次运行的产物，校验 SHA256 清单，直接发布而不重建。产物保留 14 天；过期需重新验证生成。visual/smoke 各分片使用独立 artifact 名称，platform 也保留 `artifacts/verification/` 的已有合成证据，失败时也上传，不能放入生产会话或私人内容。
+需要构建或 smoke 的运行（包括 PR）封存并上传 `release-<SHA>`；各 smoke 分片下载同次运行的包，提取后先校验 SHA256 清单与源码 SHA，再启动浏览器。PR 包只供本次验证，deploy 只允许需要部署的 main push 或上述 main 手动补发，并等待 checks、全部 visual/smoke 分片及 build/platform 的汇总 `verify` 成功。部署下载同次运行的产物，校验 SHA256 清单，直接发布而不重建。产物保留 14 天；过期需重新验证生成。visual/smoke 各分片使用独立 artifact 名称，platform 也保留 `artifacts/verification/` 的已有合成证据，失败时也上传，不能放入生产会话或私人内容。
 
 build 固定 `SAME_PAGE_RELEASE_CHANNELS=1`，产物使用 `/_releases/<SHA>/` 并包含通道选择能力。
 这与 Worker runtime `RELEASE_CHANNELS_ENABLED` 分开控制；不能因为需要准备通道包就开启生产路由，

@@ -210,9 +210,9 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await shift.fill('0');
   await closeAdjustment.click();
   await expect(adjust).toBeFocused();
-  await expect(headline).toContainText('36.21 points');
+  await expect(headline).toContainText('40.00 points');
   await expect(sheet.locator('.practice-result-detail')).toHaveText('0 of 8 on time');
-  await expect(ownRank).toContainText('36.21');
+  await expect(ownRank).toContainText('40.00');
   await expect(ownRank.locator('.challenge-rank')).toHaveAttribute('data-place', '2');
   await automatic.click();
   await expect(sheet.locator('.practice-result-offset')).toHaveText('60 ms earlier');
@@ -261,7 +261,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
 
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
   await expect(sheet).toContainText('Not applied to this take');
-  await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(1);
+  await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(2);
   await automatic.click();
   await adjust.click();
   await shift.fill('-10');

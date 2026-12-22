@@ -182,6 +182,25 @@ describe("PDF file library and delivery", () => {
     expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}/pdf`, { headers: { cookie: adminCookie } })).status).toBe(200);
   });
 
+  it("creates a material from a ready score and preserves replay and missing-score responses", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const score = await upload(choirId, adminCookie, "排练.pdf", createMinimalPdf(200, 200));
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
+    const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
+    const id = crypto.randomUUID();
+    const add = (scoreId: string, entryId = id) => callWorker(`/api/choirs/${choirId}/materials?receipt=entry`, {
+      method: "POST", headers, body: JSON.stringify({ id: entryId, parentId: null, kind: "score", scoreId }),
+    });
+
+    const created = await add(score.id);
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ id, entry: { id, scoreId: score.id, name: "排练.pdf" } });
+    expect(await (await add(score.id)).json()).toEqual({ id });
+    expect((await add(crypto.randomUUID())).status).toBe(404);
+    await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie: adminCookie } });
+    expect((await add(score.id, crypto.randomUUID())).status).toBe(409);
+  });
+
   it("lists material roots and nested folders and distinguishes invalid from missing folders", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
@@ -237,7 +256,7 @@ describe("PDF file library and delivery", () => {
     } finally { clock.mockRestore(); }
   });
 
-  it("preserves a referenced drive material while draining queued object cleanup", async () => {
+  async function uploadMaterial() {
     const { adminCookie, choirId } = await createAdminChoir();
     const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?")
       .bind(choirId).first<string>("user_id");
@@ -257,6 +276,48 @@ describe("PDF file library and delivery", () => {
     const key = await env.DB.prepare("SELECT object_key FROM drive_materials WHERE choir_id = ? AND id = ?")
       .bind(choirId, id).first<string>("object_key");
     if (!key) throw new Error("Missing test material object key");
+    return { directory, id, file, key, headers, contents };
+  }
+
+  it("checks a cached material against live object metadata without opening its body", async () => {
+    const { file, key, headers, contents } = await uploadMaterial();
+    const reads: string[] = [];
+    const bucket = new Proxy(env.SCORES_BUCKET, { get(target, property) {
+      if (property === "get" || property === "head") return (key: string) => {
+        reads.push(property);
+        return target[property](key);
+      };
+      return Reflect.get(target, property);
+    } });
+    const runtime = { ...env, SCORES_BUCKET: bucket };
+    const probe = () => callWorker(file, { method: "HEAD", headers }, runtime);
+    expect((await callWorker(file, { method: "HEAD", headers: {
+      ...headers, "x-same-page-owner-user-id": crypto.randomUUID(),
+    } }, runtime)).status).toBe(403);
+    expect(reads).toEqual([]);
+
+    const head = await probe();
+    expect(head.status).toBe(200);
+    expect(head.body).toBeNull();
+    expect(reads).toEqual(["head"]);
+    const download = await callWorker(file, { headers }, runtime);
+    expect(new Uint8Array(await download.arrayBuffer())).toEqual(contents);
+    expect(reads).toEqual(["head", "get"]);
+    for (const name of ["content-length", "content-type", "content-disposition", "cache-control", "x-content-type-options", "x-same-page-material-revision"]) {
+      expect(head.headers.get(name)).toBeTruthy();
+      expect(head.headers.get(name)).toBe(download.headers.get(name));
+    }
+
+    // A directory entry alone cannot certify a cached copy.
+    await env.SCORES_BUCKET.put(key, "short");
+    expect((await probe()).headers.get("content-length")).toBe("5");
+    await env.SCORES_BUCKET.delete(key);
+    expect((await probe()).status).toBe(404);
+    expect(reads).toEqual(["head", "get", "head", "head"]);
+  });
+
+  it("preserves a referenced drive material while draining queued object cleanup", async () => {
+    const { directory, id, file, key, headers, contents } = await uploadMaterial();
     await env.DB.prepare("INSERT INTO score_object_deletions (id, object_key) VALUES (?, ?)")
       .bind(crypto.randomUUID(), key).run();
 
@@ -831,6 +892,24 @@ trailer << /Root 1 0 R >>
       permissions: { capabilities: noCapabilities(), access: "guest" },
     });
 
+    const readScores = (cookie: string) => callWorker(
+      `/api/choirs/${choirId}/scores`, { headers: { cookie } }, observedEnvironment,
+    );
+    for (const [cookie, capabilities] of [
+      [guestCookie, noCapabilities()],
+      [`${nonmember.cookie}; ${guestCookie}`, noCapabilities()],
+      [`${adminCookie}; ${guestCookie}`, effectiveCapabilities(true, emptyPermissions(), emptyPermissions())],
+    ] as const) {
+      preparedSql.length = 0;
+      const list = await readScores(cookie);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toMatchObject({ permissions: { capabilities } });
+      // Exclude the route-wide purge check and the list's storage projection.
+      const accessReads = preparedSql.filter(sql =>
+        /FROM (choirs|memberships)\b/i.test(sql) && !/storage_used_bytes|purged_at IS NOT NULL/i.test(sql));
+      expect(accessReads).toHaveLength(1);
+    }
+
     const rotation = await callWorker(`/api/choirs/${choirId}/join-code/rotate`, {
       method: "POST",
       headers: { cookie: adminCookie },
@@ -843,6 +922,7 @@ trailer << /Root 1 0 R >>
       })).status,
     ).toBe(403);
 
+    expect((await readScores(guestCookie)).status).toBe(403);
     const currentGuestCookie = await createGuestCookie(rotated.joinCode);
     const successor = await env.DB.prepare("SELECT id FROM user WHERE email = 'score-nonmember@example.test'").first<{ id: string }>();
     // Keep an administrator while testing revocation of the original member.
@@ -861,6 +941,7 @@ trailer << /Root 1 0 R >>
       { headers: { cookie: `${adminCookie}; ${currentGuestCookie}` } },
     );
     expect(removedMemberGuestFallback.status).toBe(403);
+    expect((await readScores(`${adminCookie}; ${currentGuestCookie}`)).status).toBe(403);
   });
 
   it("moves files to trash, resolves restore conflicts, and automatically purges expired data", async () => {

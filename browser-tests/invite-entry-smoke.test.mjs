@@ -25,6 +25,9 @@ test("invitations admit guests and members and retain the chosen language offlin
         await page.getByRole("button", { name: "语言" }).click();
         await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
         await expect(page.locator("html")).toHaveAttribute("lang", "en");
+        assert.equal(await page.evaluate(() => !!navigator.serviceWorker.controller), false);
+        await page.goto(fixture.origin + "/app/install");
+        await page.getByRole("link", { name: "Read the score first" }).click();
         await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
       }
       if (mode === "member" || mode === "new-member") {
@@ -88,7 +91,7 @@ test("invitations admit guests and members and retain the chosen language offlin
       // Admission owns a 9s budget; allow 3s for identity hydration,
       // local guest-space preparation and the destination library render.
       await expect(page.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible({ timeout: 12_000 });
-      assert.equal(new URL(page.url()).pathname, `/choirs/${fixture.choirId}`);
+      assert.equal(new URL(page.url()).pathname, `/app/choirs/${fixture.choirId}`);
       assert.equal(new URL(page.url()).hash === "", true, "invitation fragment must be cleared");
       await expect(page.getByLabel(mode === "member" ? "Display name" : "显示名", { exact: true })).toHaveCount(0);
       await expect(page.locator(".file-row__open")).toHaveCount(1);
@@ -140,7 +143,7 @@ test("invitations admit guests and members and retain the chosen language offlin
         await page.getByRole("button", { name: "继续", exact: true }).click();
         await page.getByLabel("密码", { exact: true }).fill(fixture.accounts[0].password);
         await page.getByRole("button", { name: "登录", exact: true }).click();
-        await expect(page).toHaveURL(fixture.origin + target);
+        await expect(page).toHaveURL(fixture.origin + "/app" + target);
         await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
         await expect(currentPage).toBeVisible();
         const edit = page.getByRole("button", { name: "编辑", exact: true });

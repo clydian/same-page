@@ -56,6 +56,9 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
 }
 
 function SettingLink({ to, icon: Icon, version, children }: { to: LinkProps["to"]; icon: LucideIcon; version?: string; children: string }) {
+  if (to === "/help" || to === "/privacy" || to === "/terms") return <a className="workspace-settings-row" href={to}>
+    <Icon size={18} aria-hidden="true" /><span>{children}</span><ChevronRight size={16} aria-hidden="true" />
+  </a>;
   return <Link className="workspace-settings-row" to={to}><Icon size={18} aria-hidden="true" />
     <span>{children}</span>{" "}
     {version && <small className="workspace-settings-version" translate="no">{version}</small>}

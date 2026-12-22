@@ -62,7 +62,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
             await page.goto(origins.direct + '/about');
             await page.waitForTimeout(4500);
             assert.equal(posts('backup'), 0, 'navigation cancellation must not retry admission');
-            assert.equal(new URL(page.url()).pathname, '/about');
+            assert.equal(new URL(page.url()).pathname, '/app/about');
           } else if (scenario === 'both' || scenario === 'manual') {
             await expect(page.getByRole('alert')).toContainText('连接超时', { timeout: 10_000 });
             assert.equal((await page.getByRole('textbox', { name: '邀请码', exact: true }).inputValue()).replace('-', '') === fixture.joinCode, true, 'failed admission must retain the invitation');
@@ -71,7 +71,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
             assert.equal(posts('backup'), scenario === 'manual' ? 0 : 1);
           } else {
             await expect(page.locator('.file-row__open').first()).toBeVisible({ timeout: 12_000 });
-            assert.equal(new URL(page.url()).pathname, `/choirs/${fixture.choirId}`);
+            assert.equal(new URL(page.url()).pathname, `/app/choirs/${fixture.choirId}`);
             assert.equal(new URL(page.url()).hash, '');
             assert.equal(posts('direct'), 1); assert.equal(posts('backup'), 1);
             assert.equal(await page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot().active), 'backup');

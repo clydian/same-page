@@ -46,7 +46,7 @@ async function verifyPlans(page, english) {
     ? /Buy Go or Plus in your Drive.*One payment covers a year.*Paddle.*billing address.*applicable taxes/
     : /Go 和 Plus 在云盘内购买.*一次付费使用一年.*Paddle 按账单地址计价.*税费另计/)).toBeVisible();
   const create = page.getByRole("link", { name: english ? "Create a free trial Drive" : "创建免费体验云盘" });
-  await expect(create).toHaveAttribute("href", "/login?returnTo=%2Fdrives%3Fcreate%3D1");
+  await expect(create).toHaveAttribute("href", "/app/login?returnTo=%2Fdrives%3Fcreate%3D1");
   await checkLayout(page, table);
   return create;
 }
@@ -58,6 +58,11 @@ async function checkLayout(page, table) {
 }
 
 // Protect public access, truthful launch status and usable navigation on narrow screens.
+const catalog = { version: "fixture",
+  go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
+  plus: { base: { currency: "USD", amount: "7900" }, china: { country: "CN", currency: "CNY", amount: "39900" } },
+};
+
 test(`chromium: public plans and purchase policies remain accessible without payment controls`, async () => {
   const server = await startVisualServer({ script: "dev" });
   let browser;
@@ -66,7 +71,7 @@ test(`chromium: public plans and purchase policies remain accessible without pay
     {
       const context = await browser.newContext({ locale: "zh-CN", reducedMotion: "reduce", viewport: { width: 320, height: 900 }, serviceWorkers: "block" });
       await context.route("**/api/**", route => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
-      await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china" } }));
+      await context.route("**/api/pricing/market", route => route.fulfill({ json: { market: "china", catalog } }));
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -121,7 +126,7 @@ test(`chromium: public plans and purchase policies remain accessible without pay
       assert.equal(method, "GET");
       return signedIn ? route.fulfill(fixture.resolve({ method, pathname, identity: "admin", cookie: "" })) : route.fulfill({ json: null });
     });
-    await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international" } }));
+    await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international", catalog } }));
     const page = await english.newPage();
     await page.goto(`${server.origin}/terms`);
     await expect(page.getByRole("heading", { name: "Free, Go and Plus drive plans" })).toBeVisible();
@@ -141,7 +146,7 @@ test(`chromium: public plans and purchase policies remain accessible without pay
     await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
     await page.getByRole("combobox", { name: "Pricing region" }).selectOption("china");
     await expect(page.getByText(/^(?:CN)?[¥￥]\s*449$/)).toBeVisible();
-    await expect(create).toHaveAttribute("href", "/drives?create=1");
+    await expect(create).toHaveAttribute("href", "/app/drives?create=1");
     await create.click();
     const dialog = page.getByRole("dialog", { name: "Create a Drive" });
     await expect(dialog).toBeVisible();

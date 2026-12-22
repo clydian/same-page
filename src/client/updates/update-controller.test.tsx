@@ -400,7 +400,10 @@ describe("update lifecycle feedback", () => {
     expect(screen.getByText("尚未收到更新确认，可稍后重试；已准备的资源会保留")).toBeInTheDocument();
     expect(requested).toHaveBeenLastCalledWith(true);
     expect(screen.getByRole("button", { name: "重新加载并更新" })).toBeEnabled();
-    act(() => port.onmessage?.(new MessageEvent("message", { data: { safe: true } })));
+    const original = port;
+    act(() => { vi.advanceTimersByTime(20000); controller.tick(); });
+    expect(registration.waiting?.postMessage).toHaveBeenCalledTimes(1);
+    act(() => original.onmessage?.(new MessageEvent("message", { data: { safe: true } })));
     expect(screen.getByRole("button", { name: "更新中…" })).toBeDisabled();
   });
 

@@ -30,7 +30,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(page.getByText("点右上角 ···", { exact: false })).toBeVisible();
   // Keep bearer URLs in memory only; screenshots and assertion output omit them.
   const bridge = page.url();
-  assert.equal(new URL(bridge).pathname, "/install");
+  assert.equal(new URL(bridge).pathname, "/app/install");
   assert.ok(new URL(bridge).hash.startsWith("#handoff="));
   await page.screenshot({ path: "artifacts/verification/install-onboarding/02-wechat.png" });
   const safari = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
@@ -38,11 +38,23 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   external.on("request", request => {
     if (new URL(request.url()).pathname === "/api/guest/install-handoff/redeem") assert.equal(new URL(external.url()).hash, "");
   });
+  const heavy = [];
+  safari.on("request", request => {
+    if (/\/(?:pdf\.worker-|musicxml-engine-|sonivox\.sf2)/.test(new URL(request.url()).pathname)) heavy.push(request.resourceType());
+  });
+  await external.goto(fixture.origin);
+  await external.locator("#faq").getByRole("link", { name: "打开安装页" }).click();
+  await expect(external).toHaveURL(fixture.origin + "/app/install");
+  await expect(external.getByText(/点分享按钮/)).toBeVisible();
+  await expect(external.getByRole("alert")).toHaveCount(0);
+  await expect(external.getByText(/请先联网打开一次合谱/)).toBeVisible();
   await external.goto(bridge);
   await expect(external.getByText("点分享按钮", { exact: false })).toBeVisible();
   assert.equal(new URL(external.url()).hash, "");
   await external.screenshot({ path: "artifacts/verification/install-onboarding/03-safari.png" });
-  await external.getByRole("link", { name: "先看乐谱" }).click();
+  assert.deepEqual(heavy, []);
+  await external.getByRole("link", { name: "先看谱" }).click();
+  await expect.poll(() => heavy.length).toBeGreaterThan(0);
   await expect(external.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
   await external.getByRole("button", { name: "怎么安装", exact: true }).click();
   await external.getByText("添加时遇到问题？", { exact: true }).click();
@@ -73,7 +85,7 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
     return route.continue();
   });
   const accountSession = launched.waitForResponse(response => new URL(response.url()).pathname === "/api/auth/get-session");
-  await launched.goto(fixture.origin);
+  await launched.goto(fixture.origin + "/app/");
   assert.equal(await (await accountSession).json(), null);
   await expect(launched.getByRole("link", { name: "加入云盘", exact: true })).toBeVisible();
   releaseRetry();
@@ -85,9 +97,13 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(launched.locator(".file-row__open")).toHaveCount(1);
   // Explicit home navigation must still stay home.
   await launched.goto(`${fixture.origin}/drives`);
-  await expect(launched).toHaveURL(fixture.origin + "/drives");
+  await expect(launched).toHaveURL(fixture.origin + "/app/drives");
   // A guest cannot mint a bridge to an unrelated drive.
-  assert.equal((await safari.request.post(`${fixture.origin}/api/guest/install-handoff`, { data: { choirId: "other" } })).status(), 401);
+  // Do not reuse this idle Playwright API socket for the post-rotation
+  // redemption after the unrelated Android flow. Keep the same guest cookies.
+  assert.equal((await safari.request.post(`${fixture.origin}/api/guest/install-handoff`, {
+    headers: { connection: "close" }, data: { choirId: "other" },
+  })).status(), 401);
   const fresh = await browser.newContext({ locale: "zh-CN" });
   assert.equal((await fresh.request.post(`${fixture.origin}/api/guest/install-handoff`, { data: { choirId: fixture.choirId } })).status(), 401);
   await simulateStandalone(fresh);
@@ -96,8 +112,8 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await freshLaunch.goto(`${fixture.origin}/app`);
   assert.equal((await anonymousSession).status(), 401);
   await expect(freshLaunch.getByRole("heading", { name: "欢迎使用合谱", exact: true })).toBeVisible();
-  await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/login");
-  await expect(freshLaunch.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveAttribute("href", /^\/login\?returnTo=/);
+  await expect(freshLaunch.getByRole("link", { name: "登录", exact: true })).toHaveAttribute("href", "/app/login");
+  await expect(freshLaunch.getByRole("link", { name: "创建免费云盘", exact: true })).toHaveAttribute("href", /^\/app\/login\?returnTo=/);
   await expect(freshLaunch.locator(".marketing-hero")).toHaveCount(0);
   await freshLaunch.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), false);
@@ -113,19 +129,20 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   const androidPage = await android.newPage();
   await androidPage.goto(bridge);
   await expect(androidPage.getByText("打开浏览器菜单 ⋮", { exact: false })).toBeVisible();
-  await expect(androidPage.getByText("添加时遇到问题？").locator("..")).not.toHaveAttribute("open");
+  const trouble = androidPage.getByText("添加时遇到问题？").locator("..");
+  await expect(trouble).not.toHaveAttribute("open");
+  await expect(trouble).toContainText("Google Play");
   assert.equal(await androidPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/04-android.png" });
   await androidPage.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
-    Object.defineProperty(event, "prompt", { value: async () => ({ outcome: "accepted" }) });
+    Object.defineProperty(event, "prompt", { value: async () => { window.prompted = navigator.userActivation.isActive; return { outcome: "accepted" }; } });
     window.dispatchEvent(event);
   });
   await androidPage.getByRole("button", { name: "安装合谱", exact: true }).click();
-  await androidPage.getByRole("dialog").getByRole("button", { name: "添加到主屏幕", exact: true }).click();
-  await expect(androidPage.getByRole("dialog").getByText("桌面没有合谱图标？")).toBeVisible();
+  assert.equal(await androidPage.evaluate(() => window.prompted), true);
+  await expect(androidPage.getByText("桌面没有合谱图标？")).toBeVisible();
   await androidPage.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
-  await androidPage.getByRole("button", { name: "关闭安装引导" }).click();
   const recovery = androidPage.getByText("桌面没有合谱图标？");
   await expect(recovery).toBeVisible();
   await expect(recovery.locator("..")).not.toHaveAttribute("open");
@@ -142,6 +159,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await simulateStandalone(revoked);
   await revoked.addCookies(cookies);
   const revokedLaunch = await revoked.newPage();
+  await revokedLaunch.goto(fixture.origin + "/app/install");
+  await expect(revokedLaunch.getByRole("heading", { name: /已从合谱应用打开/ })).toBeVisible();
+  await revokedLaunch.goto(bridge);
+  await expect(revokedLaunch.getByRole("alert")).toContainText("链接已过期或失效");
+  assert.equal(new URL(revokedLaunch.url()).hash, "");
+  await expect(revokedLaunch.getByText(/已从合谱应用打开/)).toHaveCount(0);
   await revokedLaunch.clock.install();
   let revokedReads = 0;
   revokedLaunch.on("request", request => { if (isGuestLookup(request)) revokedReads++; });
@@ -159,7 +182,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   t.after(() => fixture.stop());
   // Full Chromium supports the PWA domain. An emulated viewport overrides the
   // window display mode, so verify the installed window without emulation.
-  const context = await chromium.launchPersistentContext("", { channel: "chromium", viewport: null, locale: "zh-CN" });
+  const context = await chromium.launchPersistentContext("", { channel: "chromium", executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, viewport: null, locale: "zh-CN" });
   t.after(() => context.close());
   const cdp = await context.browser().newBrowserCDPSession();
   const manifestId = fixture.origin + "/";
@@ -172,7 +195,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await page.goto(manifestId + "choirs/" + fixture.choirId);
   await expect(page.getByRole("link", { name: "本地链路测试" })).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
-  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app" });
+  await cdp.send("PWA.install", { manifestId, installUrlOrBundleUrl: manifestId + "app/install" });
   await cdp.send("PWA.changeAppUserSettings", { manifestId, displayMode: "standalone" });
   await page.goto("about:blank");
   await context.addInitScript(() => {
@@ -205,7 +228,20 @@ test("installed Chromium keeps preview-only members in the app across offline la
     assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
     return app;
   }
-  await (await launch(false)).close();
+  const fresh = await launch(false);
+  assert.equal(await fresh.evaluate(async () => !!await navigator.serviceWorker.getRegistration("/app")), false);
+  // An installed profile can still have the original root shell registry
+  // and a shortcut saved without the trailing slash.
+  await fresh.evaluate(async () => { await caches.open("same-page-shell-registry-v1:" + encodeURIComponent(location.origin + "/")); });
+  await fresh.close();
+  const migrated = await launch(false);
+  await expect.poll(() => migrated.evaluate(async () => (await navigator.serviceWorker.getRegistration("/app"))?.active?.state)).toBe("activated");
+  assert.equal(await migrated.evaluate(async () => !!await navigator.serviceWorker.getRegistration("/pricing")), false);
+  await context.setOffline(true);
+  await migrated.goto(manifestId + "app?from=legacy#keep");
+  await expect(migrated).toHaveURL(manifestId + "app/?from=legacy#keep");
+  assert.equal(await migrated.evaluate(() => navigator.serviceWorker.controller?.scriptURL), manifestId + "app/sw.js");
+  await migrated.close();
   await (await launch(true, true)).close();
   const offline = await launch(true);
   const tabs = offline.getByRole("navigation", { name: "主导航" });
@@ -219,7 +255,7 @@ test("installed Chromium keeps preview-only members in the app across offline la
   await expect(offline.getByRole("contentinfo")).toHaveCount(0);
   await expect(offline.getByRole("link", { name: /钢琴|节拍器/ })).toHaveCount(0);
   await tabs.getByRole("link", { name: "我的", exact: true }).click();
-  for (const href of ["/help", "/about", "/privacy"]) {
+  for (const href of ["/help", "/app/about", "/privacy"]) {
     await expect(offline.locator(`a[href="${href}"]`)).toBeVisible();
   }
   await tabs.getByRole("link", { name: "工具" }).click();
@@ -239,4 +275,15 @@ test("installed Chromium keeps preview-only members in the app across offline la
   assert.equal(await app.evaluate(() => !!window.sawMarketing), false);
   await app.close();
   await (await launch(false)).close();
+
+  // Simulate the Apple standalone signal on a retained, bare-root Home Screen icon.
+  const legacy = await context.newPage();
+  await legacy.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await legacy.goto(manifestId);
+  await expect(legacy).toHaveURL(manifestId + "app/");
+  await expect.poll(() => legacy.evaluate(async () => (await navigator.serviceWorker.getRegistration("/"))?.active?.state)).toBe("activated");
+  await context.setOffline(true);
+  await legacy.goto(manifestId);
+  await expect(legacy).toHaveURL(manifestId + "app/");
+  assert.equal(await legacy.evaluate(() => navigator.serviceWorker.controller?.scriptURL), manifestId + "app/sw.js");
 });

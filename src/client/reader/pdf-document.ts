@@ -15,19 +15,49 @@ export class PdfEngineUnavailableError extends Error {
 const supportsEngine = () => "withResolvers" in Promise && typeof Promise.withResolvers === "function";
 const importEngine = () => import("pdfjs-dist/legacy/build/pdf.mjs");
 
-export function preloadPdfEngine() {
-  // Speculative code only. Worker creation and decoding stay behind the
-  // normal source validation and cancellation checks in loadPdfDocument.
-  if (supportsEngine()) void importEngine().catch(() => undefined);
+type Engine = typeof import("pdfjs-dist");
+type Worker = import("pdfjs-dist").PDFWorker;
+
+function createWorker(engine: Engine) {
+  engine.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  return new engine.PDFWorker();
 }
 
-export function preloadPdfWorkerAsset(target: Document = document) {
-  if (target.head.querySelector("link[data-same-page-pdf-worker]")) return;
-  const preload = target.createElement("link");
-  preload.rel = "modulepreload";
-  preload.href = pdfWorkerUrl;
-  preload.dataset.samePagePdfWorker = "true";
-  target.head.append(preload);
+// Only an empty worker may wait here. Claim it synchronously before passing
+// any document to PDF.js. Loaded workers always belong to a single task.
+let spare: { worker: Worker; timer: ReturnType<typeof setTimeout> } | undefined;
+let started = false;
+
+function prepareWorker(engine: Engine) {
+  if (spare) return;
+  const worker = createWorker(engine);
+  const discard = () => {
+    if (spare?.worker !== worker) return;
+    clearTimeout(spare.timer);
+    spare = undefined;
+    worker.destroy();
+  };
+  spare = { worker, timer: setTimeout(discard, 15_000) };
+  void worker.promise.catch(discard);
+}
+
+export function prepareFirstPdfWorker() {
+  // Returning to the library often reuses a decoded document. Don't start
+  // another worker on every visit, or after a load beat the idle callback.
+  if (!supportsEngine() || started) return;
+  void importEngine().then(engine => {
+    if (started) return;
+    started = true;
+    prepareWorker(engine);
+  }).catch(() => undefined);
+}
+
+function takeWorker(engine: Engine) {
+  if (!spare) return createWorker(engine);
+  const { worker, timer } = spare;
+  spare = undefined;
+  clearTimeout(timer);
+  return worker;
 }
 
 export interface PdfLoadProgress {
@@ -58,12 +88,15 @@ export function loadPdfDocument(
   let documentReady = false;
   const report = (progress: PdfLoadProgress) => { if (!destroyed && !documentReady) onProgress?.(progress); };
   const promise = (async () => {
-    // Loading the engine needs no file data. Only the shared download's
-    // verified bytes may start a worker or reach getDocument.
+    // Concurrent downloads can share one empty standby worker. No bytes
+    // reach it until the source has completed verification.
+    started = true;
     const supported = supportsEngine();
     const preparing = typeof source === "function" && supported ? importEngine() : undefined;
     // A cancelled or failed download may never await this import.
-    void preparing?.catch(() => undefined);
+    void preparing?.then(engine => {
+      if (!destroyed) prepareWorker(engine);
+    }).catch(() => undefined);
     const input = typeof source === "function" ? await source(abortController.signal, report) : source;
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
     report({ phase: "engine", loadedBytes: null, totalBytes: null });
@@ -78,10 +111,9 @@ export function loadPdfDocument(
       throw new PdfEngineUnavailableError();
     }
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
-    engine.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
     // getDocument normally creates this worker internally and waits before
     // starting any PDF request. Own it explicitly so preparation remains honest.
-    worker = new engine.PDFWorker();
+    worker = takeWorker(engine);
     await worker.promise;
     if (destroyed) throw new DOMException("PDF load cancelled", "AbortError");
     let resolvedSource = input;

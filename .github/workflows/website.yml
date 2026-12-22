@@ -1,0 +1,87 @@
+name: Publish website
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  # Stable promotion does not push main. Retry a blocked publication automatically.
+  schedule:
+    - cron: '37 4 * * *'
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+
+jobs:
+  website:
+    if: >-
+      github.ref == 'refs/heads/main' && vars.RELEASE_CHANNELS_ENABLED == 'true' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: same-page-production
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Select latest verified main artifact under production lock
+        id: candidate
+        run: node scripts/website-candidate.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Use verified publication scripts and dependency locks
+        env:
+          SOURCE: ${{ steps.candidate.outputs.sha }}
+        run: |
+          git checkout --detach "$SOURCE"
+          test -f scripts/website-candidate.mjs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.candidate.outputs.artifact
+        with:
+          artifact-ids: ${{ steps.candidate.outputs.artifact }}
+          merge-multiple: true
+          run-id: ${{ steps.candidate.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify the sealed CI build
+        if: steps.candidate.outputs.artifact
+        env:
+          SOURCE: ${{ steps.candidate.outputs.sha }}
+        run: |
+          mkdir verified
+          tar -xf release.tar -C verified
+          (cd verified && node ../scripts/release-artifact.mjs verify "$SOURCE")
+      # A Stable promotion or emergency retry may occur after CI's 14-day retention.
+      - name: Rebuild only the website from verified source if the artifact expired
+        if: "!steps.candidate.outputs.artifact"
+        env:
+          SOURCE: ${{ steps.candidate.outputs.sha }}
+          VITE_CONNECTIONS_ENABLED: 'true'
+          SAME_PAGE_RELEASE_CHANNELS: '1'
+          SAME_PAGE_BUILD_ID: ${{ steps.candidate.outputs.sha }}
+        run: |
+          mkdir verified
+          git archive "$SOURCE" | tar -x -C verified
+          cd verified
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build:website
+      - run: npm ci --prefix android --ignore-scripts
+      - name: Check compatibility and switch only changed website content
+        run: node scripts/publish-website.mjs
+        env:
+          WEBSITE_SOURCE: ${{ steps.candidate.outputs.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

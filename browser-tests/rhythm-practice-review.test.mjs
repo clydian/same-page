@@ -254,10 +254,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(slider).toHaveAttribute('aria-valuetext', 'Taps 10 ms later');
   await expect(detail).toContainText('Early -65 ms');
   assert.ok(await xAt('you') > visibleTaps[0]);
-  await slider.press('ArrowRight');
-  await expect(slider).toHaveValue('11');
-  await slider.press('ArrowLeft');
-  await expect(slider).toHaveValue('10');
   await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
   await adjustment.getByRole('button', { name: 'Earlier', exact: true }).click();
   await expect(slider).toHaveValue('-10');
@@ -292,9 +288,10 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(shiftTrigger).toBeFocused();
   await shiftTrigger.press('Enter');
   await expect(slider).toHaveValue('10');
-  await slider.press('ArrowRight');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveValue('11');
-  await slider.press('Escape');
+  await page.keyboard.press('Escape');
   await expect(adjustment).toHaveCount(0);
   await expect(shiftTrigger).toBeFocused();
   await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
@@ -362,7 +359,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
 });
 
 
-test('fast rhythm review scores sparse taps without marking a neighboring dense tap on time', { timeout: 90_000 }, async t => {
+test('fast rhythm review uses the same millisecond thresholds for sparse and dense taps', { timeout: 90_000 }, async t => {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1100, height: 820 }, serviceWorkers: 'block' });
@@ -385,28 +382,29 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   await run.getByRole('button', { name: 'Start tapping' }).click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
   // Pin real Space events to the same offsets using the observed count-in clock.
-  for (const offset of [35, 285, 500, 533.75, 625]) {
+  for (const offset of [45, 295, 500, 533.75, 625]) {
     await pinTap(page, offset);
     await page.keyboard.press('Space');
   }
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const heading = resultSheet.locator('.practice-result-grade');
-  await expect(heading).toContainText('72.24');
+  await expect(heading).toContainText('80.42');
   await resultSheet.getByText('Auto-adjust delay', { exact: true }).click();
   await resultSheet.getByRole('button', { name: 'Adjust manually', exact: true }).click();
   const track = run.getByRole('region', { name: 'Score and tap timeline' });
   const scorePoints = track.locator('[data-lane=score]');
-  assert.deepEqual(await scorePoints.evaluateAll(nodes => nodes.map(node => node.dataset.status)), ['onTime', 'onTime', 'onTime', 'early', 'onTime']);
+  assert.deepEqual(await scorePoints.evaluateAll(nodes => nodes.map(node => node.dataset.status)), ['onTime', 'onTime', 'onTime', 'onTime', 'onTime']);
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
-  await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(4);
-  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(1);
+  await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(5);
+  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(0);
   await scorePoints.first().focus();
+  await expect(run.locator('.rhythm-track-detail output')).toContainText('On time +45 ms');
   if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });
 
   await run.locator('.rhythm-review-adjustment').getByRole('button', { name: 'Later', exact: true }).click();
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(3);
   await run.getByRole('button', { name: 'Finish adjustment', exact: true }).click();
-  await expect(heading).not.toContainText('72.24');
+  await expect(heading).not.toContainText('80.42');
   await expect(resultSheet.locator('.practice-result-detail')).toHaveText('3 of 5 on time');
   const score = Number.parseFloat(await heading.locator('strong').textContent());
   await expect(resultSheet.locator('li[data-own=true]')).toContainText(score.toFixed(2));

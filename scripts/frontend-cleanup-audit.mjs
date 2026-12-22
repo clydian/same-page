@@ -104,7 +104,7 @@ async function admission(get, repository, record) {
   const base = `/actions/runs/${record.run}`;
   const [run, jobs] = await Promise.all([get(base), paginated(get, `${base}/jobs?filter=all`, 'jobs')]);
   assert.equal(String(run.id), record.run);
-  assert.ok(isTrustedRun(run, repository, ci, 'push'), 'Untrusted production admission run');
+  assert.ok(['push', 'workflow_dispatch'].some(event => isTrustedRun(run, repository, ci, event)), 'Untrusted production admission run');
   assert.equal(run.head_sha, record.build);
 
   // A rerun shares the run ID. The deployment was created inside this exact

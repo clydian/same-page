@@ -174,7 +174,7 @@ async function waitForServer(origin, runId, timeoutMs, signal) {
   let lastError;
   while (Date.now() < deadline && !signal.aborted) {
     try {
-      const response = await fetch(origin, { signal: AbortSignal.any([signal, AbortSignal.timeout(1_000)]) });
+      const response = await fetch(origin + "/app/", { signal: AbortSignal.any([signal, AbortSignal.timeout(1_000)]) });
       if (response.ok && response.headers.get("x-same-page-test-server") === runId) return;
       lastError = new Error(`Unexpected server response: ${response.status}`);
     } catch (error) { lastError = error; }

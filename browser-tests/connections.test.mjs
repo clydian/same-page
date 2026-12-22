@@ -23,7 +23,7 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
   }
   const context = await browser.newContext(contextOptions);
   const page = await signIn(context, fixture.accounts[0]);
-  const library = `${origins.direct}/choirs/${fixture.choirId}`;
+  const library = `${origins.direct}/app/choirs/${fixture.choirId}`;
   const reader = `${library}/scores/${fixture.scoreId}`;
   const score = page.getByRole('link', { name: '本地链路测试', exact: true });
   const versionedPdf = `/scores/${fixture.scoreId}/versions/${fixture.versionId}/pdf`;
@@ -108,7 +108,7 @@ test('chromium: identity and practice share entry recovery through to the saved 
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const drive = `${origins.direct}/choirs/${choirId}`;
+  const drive = `${origins.direct}/app/choirs/${choirId}`;
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
@@ -210,7 +210,7 @@ test('chromium: the VPS spare recovers a signed-in library and its PDF on the or
   assert.equal(await page.evaluate(async ({ email, password }) => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }),
   })).status, fixture.accounts[0]), 200);
-  const library = `${origins.direct}/choirs/${fixture.choirId}`;
+  const library = `${origins.direct}/app/choirs/${fixture.choirId}`;
   const score = page.getByRole('link', { name: '本地链路测试', exact: true });
   await page.goto(library);
   await expect(score).toBeVisible();

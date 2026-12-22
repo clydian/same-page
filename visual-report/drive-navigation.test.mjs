@@ -52,7 +52,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
       await page.addInitScript(() => {
         if (location.protocol === "http:" || location.protocol === "https:") localStorage.setItem("reader-gesture-hint-seen", "true");
       });
-      const drive = `${app.origin}/choirs/visual-choir`;
+      const drive = `${app.origin}/app/choirs/visual-choir`;
       await visitFromOutside(page, drive);
       const previous = page.getByRole("heading", { name: "Previous document" });
       const historyBack = () => page.evaluate(() => history.back());
@@ -103,17 +103,17 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
 
       await page.goto(`${app.origin}/drives`);
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
-      assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
+      assert.equal(new URL(page.url()).pathname, "/app/choirs/visual-choir");
       await tab(page, "我的").click();
       await expect(tab(page, "我的")).toHaveAttribute("aria-current", "page");
       await tab(page, "文件").click();
       await expect(tab(page, "文件")).toHaveAttribute("aria-current", "page");
-      assert.equal(new URL(page.url()).pathname, "/choirs/visual-choir");
+      assert.equal(new URL(page.url()).pathname, "/app/choirs/visual-choir");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }, { attachments: true });
     await scenario("return-while-switching-drives", async page => {
-      const drive = `${app.origin}/choirs/visual-choir`;
-      const next = `${app.origin}/choirs/other-drive`;
+      const drive = `${app.origin}/app/choirs/visual-choir`;
+      const next = `${app.origin}/app/choirs/other-drive`;
       const fixture = createVisualFixtureSession();
       await page.route(`${app.origin}/api/choirs`, async route => {
         const result = fixture.resolve({ pathname: "/api/choirs", method: "GET", identity: "admin", cookie: "" });

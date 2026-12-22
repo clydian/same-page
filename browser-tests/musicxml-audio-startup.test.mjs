@@ -49,7 +49,7 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
         const page = await context.newPage(), errors = [];
         page.on("pageerror", error => errors.push(error.message));
         try {
-          const library = `${fixture.origin}/choirs/${fixture.choirId}`;
+          const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
           await page.goto(library);
           await page.getByRole("button", { name: "本地链路测试：1 个附件", exact: true }).click();
           await page.getByRole("button", { name: "初始化.musicxml", exact: true }).click();

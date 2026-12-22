@@ -103,7 +103,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
           assert.equal(await back.evaluate(node => node.isConnected), true, "The pressed return button must survive content loading");
         }
         await page.mouse.up();
-        await page.waitForURL(`${origin}/drives`);
+        await page.waitForURL(`${origin}/`);
         release();
         await page.unrouteAll({behavior: "wait"});
         await page.getByRole("contentinfo").getByRole("link", {name: "隐私政策", exact: true}).waitFor();
@@ -130,9 +130,9 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
       const box = await item.boundingBox();
       assert.ok(box.height >= 44 && box.width >= 44);
     }
-    await page.evaluate(() => { window.__layoutDocumentMarker = "same-document"; });
     await record("marker-set");
-    for (const [name, pathname] of [["关于与更新", "/about"], ["隐私政策", "/privacy"]]) {
+    for (const [name, pathname] of [["关于与更新", "/app/about"], ["隐私政策", "/privacy"]]) {
+      await page.evaluate(() => { window.__layoutDocumentMarker = "website"; });
       const link = footer.getByRole("link", { name, exact: true });
       await link.focus();
       await capture(page, `${engineName}-footer-guest-320`);
@@ -141,7 +141,7 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
       await page.getByRole("heading", { name, exact: true }).waitFor();
       await record("after-link", { name });
       assert.equal(new URL(page.url()).pathname, pathname);
-      assert.equal(await page.evaluate(() => window.__layoutDocumentMarker), "same-document");
+      assert.equal(await page.evaluate(() => window.__layoutDocumentMarker), undefined);
       await record("before-back", { name });
       await page.goBack();
       await footer.getByRole("link", { name, exact: true }).waitFor();
@@ -151,13 +151,14 @@ for (const [engineName, engine, libraryIdentity, footerIdentity] of [
     await footer.getByRole("link", { name: "使用手册", exact: true }).press("Enter");
     await page.getByRole("heading", { name: "使用手册", exact: true }).waitFor();
     await record("after-link", { name: "使用手册" });
+    await page.evaluate(() => { window.__layoutDocumentMarker = "website"; });
     await record("before-link", { name: "反馈问题" });
     await page.getByRole("link", { name: "反馈问题", exact: true }).press("Enter");
     await record("after-link", { name: "反馈问题" });
     await page.getByText("诊断信息与隐私说明", { exact: true }).click();
     await page.getByRole("textbox", { name: "可发送给维护人员的诊断信息" }).waitFor();
-    assert.equal(new URL(page.url()).pathname, "/diagnostics");
-    assert.equal(await page.evaluate(() => window.__layoutDocumentMarker), "same-document");
+    assert.equal(new URL(page.url()).pathname, "/app/diagnostics");
+    assert.equal(await page.evaluate(() => window.__layoutDocumentMarker), undefined);
     });
     await page.context().close();
   });

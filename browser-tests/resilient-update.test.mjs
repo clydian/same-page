@@ -21,7 +21,7 @@ let temporary, main, backup, origins, current = 'A', fault, sockets;
 const prefix = id => `/_releases/${id}/`;
 function html(id) {
  return `<!doctype html><meta name="same-page-build-id" content="${id}"><h1>${id}</h1><script>
- navigator.serviceWorker.register('/sw.js');
+ navigator.serviceWorker.register('/app/sw.js');
  navigator.serviceWorker.addEventListener('message', event => { if(event.data?.type==='SAME_PAGE_UPDATE_PROBE') event.ports[0]?.postMessage(true); });
  </script>`;
 }
@@ -33,7 +33,7 @@ async function serve(route, request, response) {
   response.on('close', () => { if (!response.writableFinished) cancelledBodies.push(pathname); });
   response.writeHead(200, {'Content-Type':'application/json'}); response.write('{'); return;
  }
- if (route === 'direct' && pathname === '/sw.js') { response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); response.end(workers.get(current)); return; }
+ if (route === 'direct' && pathname === '/app/sw.js') { response.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); response.end(workers.get(current)); return; }
  if (pathname === optionalPath && fault?.startsWith('optional') && route === 'direct') { response.destroy(); return; }
  if (pathname.startsWith(prefix(ids.B))) {
   if (fault === 'both' && pathname.endsWith('two.js') || route === 'direct' && fault && fault !== 'both') {
@@ -45,7 +45,7 @@ async function serve(route, request, response) {
    response.destroy(); return;
   }
  }
- const value = pathname === '/' ? { bytes: html(ids[current]), type: 'text/html' } : files.get(pathname);
+ const value = pathname === '/app/' ? { bytes: html(ids[current]), type: 'text/html' } : files.get(pathname);
  if (!value) { response.writeHead(404); response.end(); return; }
  const headers = { 'Content-Type': value.type, 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin' };
  if (route === 'backup' && fault !== 'cors') headers['Access-Control-Allow-Origin'] = origins.direct;
@@ -73,7 +73,7 @@ before(async () => {
   for (const [file, bytes, type] of [['index.html', html(id), 'text/html'], ['one.js', `/* ${id} one */`, 'text/javascript'], ['two.js', `/* ${id} two */`, 'text/javascript']]) {
    const url = prefix(id) + file;
    files.set(url, { bytes, type });
-   entries.push({ url: file === 'index.html' ? '/' : url, ...(file === 'index.html' ? { networkUrl: url } : {}), revision: id, bytes: Buffer.byteLength(bytes), integrity: 'sha256-' + createHash('sha256').update(bytes).digest('base64') });
+   entries.push({ url: file === 'index.html' ? '/app/' : url, ...(file === 'index.html' ? { networkUrl: url } : {}), revision: id, bytes: Buffer.byteLength(bytes), integrity: 'sha256-' + createHash('sha256').update(bytes).digest('base64') });
   }
   if (id === ids.A) {
    const { bytes } = files.get(manifestPath);
@@ -105,7 +105,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
    current = 'A'; fault = slow ? 'manifest-body' : undefined; requests.length = 0; cancelledBodies.length = 0;
    const browser = await engine.launch(); t.after(() => browser.close());
    const page = await browser.newPage({ serviceWorkers: 'allow' });
-   await page.goto(origins.direct);
+   await page.goto(origins.direct + '/app/');
    await page.evaluate(() => navigator.serviceWorker.ready);
    const reads = requests.filter(item => item.pathname === manifestPath);
    assert.deepEqual(reads.map(item => item.route), slow ? ['direct', 'backup'] : ['direct']);
@@ -125,7 +125,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
    const browser = await engine.launch(); t.after(() => browser.close());
    const context = await browser.newContext({ serviceWorkers: 'allow' });
    const page = await context.newPage();
-   await page.goto(origins.direct);
+   await page.goto(origins.direct + '/app/');
    await page.evaluate(() => navigator.serviceWorker.ready);
    await page.reload();
    await waitFor(page, () => Boolean(navigator.serviceWorker.controller), 'A controls the page');
@@ -159,7 +159,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
      assert.ok(requests.some(item => item.pathname.endsWith('two.js')));
      // Browser eviction is allowed. Reuse every resource still present, and
      // repair those the browser discarded after rejecting the installer.
-     for (const url of saved) assert.ok(!requests.some(item => item.pathname === (url === '/' ? prefix(ids.B) + 'index.html' : url)), 'retry reuses retained verified bytes');
+     for (const url of saved) assert.ok(!requests.some(item => item.pathname === (url === '/app/' ? prefix(ids.B) + 'index.html' : url)), 'retry reuses retained verified bytes');
      if (name === 'chromium') assert.ok(saved.some(url => url.endsWith('one.js')), 'candidate progress is retained when the browser preserves its cache');
     } else return;
    } else {
@@ -186,7 +186,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
   current = 'A'; fault = undefined; requests.length = 0;
   const browser = await engine.launch(); t.after(() => browser.close());
   const page = await browser.newPage({ serviceWorkers: 'allow' });
-  await page.goto(origins.direct);
+  await page.goto(origins.direct + '/app/');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await waitFor(page, () => Boolean(navigator.serviceWorker.controller), 'A controls player requests');

@@ -1,5 +1,7 @@
 {
   "home": {
+    "installFirst": "Ouvrez la page d’installation et suivez les instructions pour ajouter l’application à l’écran d’accueil de votre appareil.",
+    "openInstall": "Ouvrir la page d’installation",
     "features": "Caractéristiques du produit",
     "summary": "Un espace de partitions pour les chorales. Lisez et annotez ensemble, écoutez votre voix en MusicXML et travaillez le chant à vue et le rythme.",
     "title": "Une partition pour répéter ensemble",

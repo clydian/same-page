@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import type { Env } from "../env";
 import { releaseContract, releaseManifestSchema, type ReleaseManifest, type ReleaseChannel } from "../../src/shared/release-channels";
 type ChannelRow = { stable: string; beta: string; revision: number };
@@ -55,9 +56,62 @@ export function preference(request: Request): { channel: ReleaseChannel; intent:
   return match ? { channel: match[1] as ReleaseChannel, intent: match[2] } : { channel: "stable", intent: "default" };
 }
 export async function manifest(env: Env, id: string, staged = false): Promise<ReleaseManifest | null> {
-  const row = await releaseDB(env).prepare("SELECT manifest_digest AS digest FROM frontend_releases WHERE build_id=? AND (ready=1 OR ?=1) AND contract=?").bind(id, staged ? 1 : 0, releaseContract).first<{ digest: string }>();
-  return readSealedManifest(env, id, row?.digest ?? null);
+  const row = await releaseDB(env).prepare(`SELECT manifest_digest AS digest,
+    CASE WHEN ready=1 AND ?1=1 THEN
+      (SELECT revision FROM release_channels WHERE id=1 AND build_id IN (stable,beta))
+    END AS revision
+    FROM frontend_releases WHERE build_id=?2 AND (ready=1 OR ?1=1) AND contract=?3`)
+    .bind(staged ? 1 : 0, id, releaseContract).first<{ digest: string; revision: number | null }>();
+  const bucket = env.FRONTEND_RELEASES;
+  if (!bucket) return null;
+  if (!row?.digest || row.revision == null) {
+    if (staged) fixedReads.get(bucket)?.delete(id);
+    return row?.digest ? readSealedManifest(env, id, row.digest) : null;
+  }
+
+  return currentFixedManifest(env, bucket, id, row.digest, row.revision);
 }
+
+async function currentFixedManifest(env: Env, bucket: R2Bucket, id: string, digest: string, revision: number) {
+  // Cleanup protects current stable and beta. Once a build leaves both,
+  // cleanup can delete its seal without touching its D1 registration.
+  let reads = fixedReads.get(bucket);
+  if (!reads) fixedReads.set(bucket, reads = new Map());
+  const now = Date.now();
+  for (const [build, entry] of reads) {
+    if (entry.revision !== revision || entry.until <= now) reads.delete(build);
+  }
+  const active = reads.get(id);
+  if (active?.digest === digest) return active.result;
+
+  const result = readSealedManifest(env, id, digest);
+  if (!active && reads.size >= 2) return result;
+  const entry = { digest, revision, result, until: now + 5000 };
+  reads.set(id, entry);
+  // Keep the initiating request's I/O alive if its client disconnects.
+  waitUntil(result.catch(() => null));
+  try {
+    const verified = await result;
+    // Never retain settled request promises or let a late read repopulate
+    // a slot invalidated by a channel change or failed fresh verification.
+    if (verified && reads.get(id) === entry) {
+      reads.set(id, { ...entry, result: verified, until: now + verifiedLifetimeMs });
+    }
+    return verified;
+  } finally {
+    if (reads.get(id) === entry) reads.delete(id);
+  }
+}
+
+// Bound out-of-band damage detection even if the trusted D1 identity
+// doesn't change. Hits never extend the deadline.
+const verifiedLifetimeMs = 30_000;
+const fixedReads = new WeakMap<R2Bucket, Map<string, {
+  digest: string;
+  revision: number;
+  result: ReleaseManifest | Promise<ReleaseManifest | null>;
+  until: number;
+}>>();
 
 async function readVerifiedBytes(
   bucket: R2Bucket | undefined,
@@ -74,10 +128,17 @@ async function readVerifiedBytes(
 }
 
 async function readSealedManifest(env: Env, id: string, expectedDigest: string | null): Promise<ReleaseManifest | null> {
-  const bytes = await readVerifiedBytes(env.FRONTEND_RELEASES, `releases/${id}/sealed.json`, expectedDigest, { atMost: 512 * 1024 });
-  if (!bytes) return null;
-  const parsed = releaseManifestSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
-  return parsed.success && parsed.data.buildId === id ? parsed.data : null;
+  let verified: ReleaseManifest | null = null;
+  try {
+    const bytes = await readVerifiedBytes(env.FRONTEND_RELEASES, `releases/${id}/sealed.json`, expectedDigest, { atMost: 512 * 1024 });
+    if (!bytes) return null;
+    const parsed = releaseManifestSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)));
+    if (parsed.success && parsed.data.buildId === id) verified = parsed.data;
+    return verified;
+  } finally {
+    // Channel, admin and promotion reads always verify at the source.
+    if (!verified && env.FRONTEND_RELEASES) fixedReads.get(env.FRONTEND_RELEASES)?.delete(id);
+  }
 }
 
 // Only the current stable synthetic storage probe is public. No user data,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { verifyCompatibilityReport } from './frontend-release.mjs';
 import { snapshotProtected, unconfirmed609 } from './frontend-cleanup-609.mjs';
-import { releaseManifestSchema, releaseContract as contract } from '../src/shared/release-channels.ts';
+import { sharedAlphaTabKey, releaseManifestSchema, releaseContract as contract } from '../src/shared/release-channels.ts';
 
 export const BUCKET = 'same-page-frontend-releases';
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -138,7 +138,10 @@ export async function verifyProtected(store, catalog, verify) {
     await checkedBytes(store, prefix + 'claim.json', row.manifest_digest);
     await checkedBytes(store, prefix + 'storage.json', manifest.storageDigest);
     await checkedBytes(store, prefix + 'storage-probe.js', manifest.probeDigest);
-    await verifyFiles(files, ([file, entry]) => checkedBytes(store, prefix + file, entry.sha256, entry.bytes));
+    await verifyFiles(files, async ([file, entry]) => {
+      const key = await sharedAlphaTabKey(manifest, file) ?? prefix + file;
+      await checkedBytes(store, key, entry.sha256, entry.bytes);
+    });
     manifests.set(id, manifest);
   }
   const { stable, beta } = catalog.channels;

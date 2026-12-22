@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { isDeepStrictEqual } from "node:util";
 import { fileURLToPath } from "node:url";
 import { changedCoreSpecs } from "./browser-test-selection.mjs";
 
@@ -41,8 +42,23 @@ const libraryPresentation = new Set([
   "src/client/score-library/upload-fab.tsx",
 ]);
 
+// entry.json also contains login, checkout and in-App controls. Only remove
+// reviewed public document copy from the comparison, never the whole catalog.
+function withoutPublicCopy(json) {
+  const entry = JSON.parse(json);
+  delete entry.help;
+  for (const key of [
+    "heading", "billing", "plan", "capacity", "annualPrice", "storage", "members",
+    "scores", "reading", "notes", "writeNotes", "offline", "export", "practice",
+    "playback", "unlimitedForNow", "usageNote", "included", "scoresWithinStorage",
+    "pdfLimits", "conditions", "create", "freeRules", "freeDetails", "policies", "home",
+  ]) delete entry.pricing?.[key];
+  return entry;
+}
+
 export function determineCiScope({ cwd, eventName, event }) {
   const full = (reason) => ({ full: true, ...allChecks(), browserGroup: "all", reason });
+  if (eventName === "workflow_dispatch") return full("Revalidate current main for Beta.");
   const baseSha = eventName === "pull_request"
     ? event?.pull_request?.base?.sha
     : eventName === "push" ? event?.before : undefined;
@@ -78,6 +94,14 @@ export function determineCiScope({ cwd, eventName, event }) {
       ? "library" : "all";
     const selected = selectChecks(files);
     if (browserGroup === "library") selected.performance = false;
+    // Website-only edits keep their checks but never advance the App channel.
+    if (files.every(file => isDocumentation(file) ||
+      /^src\/client\/(?:website\.tsx|routes\/(?:marketing-home|home-features|help-page|policy-pages|pricing-document|privacy-page|microphone-guide)\.(?:tsx|css))$/.test(file) ||
+      /^src\/client\/assets\/home\/[\w-]+\.webp$/.test(file) ||
+      /^src\/i18n\/messages\/[^/]+\/public-intro\.json$/.test(file) ||
+      (/^src\/i18n\/messages\/[^/]+\/entry\.json$/.test(file) &&
+        isDeepStrictEqual(withoutPublicCopy(git("show", base + ":" + file)),
+          withoutPublicCopy(git("show", "HEAD:" + file)))))) selected.deploy = false;
     if (selected.deploy) selected.build = true;
     let focused;
     const directory = files[0].split("/")[0];

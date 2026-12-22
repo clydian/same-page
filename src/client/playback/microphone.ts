@@ -47,10 +47,31 @@ async function microphoneError(reason: unknown): Promise<MicrophoneError> {
 
 // Keep the request in the initiating gesture. Errors from Web Audio and
 // workers can have the same names, so only classify failures here.
-export async function requestMicrophone() {
+async function openMicrophone() {
   try {
     return await navigator.mediaDevices.getUserMedia(microphoneConstraints);
   } catch (reason) {
     throw new MicrophoneFailure(await microphoneError(reason));
   }
+}
+
+// getUserMedia cannot be cancelled. A late grant belongs to the request
+// that started it, even if another session is already listening.
+export function requestMicrophone() {
+  let stopped = false;
+  let current: MediaStream | undefined;
+  function stop() {
+    stopped = true;
+    current?.getTracks().forEach(track => track.stop());
+    current = undefined;
+  }
+  const stream = openMicrophone().then(opened => {
+    current = opened;
+    if (stopped) {
+      stop();
+      throw new DOMException('Microphone request cancelled', 'AbortError');
+    }
+    return opened;
+  });
+  return { stream, stop };
 }

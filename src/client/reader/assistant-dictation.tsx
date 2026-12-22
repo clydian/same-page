@@ -13,20 +13,15 @@ async function capture(
 ) {
   checkMicrophoneSupport();
   const context = new AudioContext({ sampleRate: rate });
-  let stream: MediaStream | undefined;
+  const microphone = requestMicrophone();
   const close = () => {
-    stream?.getTracks().forEach((track) => track.stop());
+    microphone.stop();
     if (context.state !== "closed") void context.close();
   };
   signal.addEventListener("abort", close, { once: true });
   try {
-    const microphone = requestMicrophone().then((opened) => {
-      stream = opened;
-      if (signal.aborted || context.state === "closed") close();
-      return opened;
-    });
     const [opened] = await Promise.race([
-      Promise.all([microphone, context.resume(), context.audioWorklet.addModule(workletUrl)]),
+      Promise.all([microphone.stream, context.resume(), context.audioWorklet.addModule(workletUrl)]),
       new Promise<never>((_, reject) =>
         signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
       ),

@@ -253,7 +253,17 @@ it('scores a whole line within the selected part, keeping line identity for old 
   expect(reviewSingingPart(candidates, take(shortLine, .26), 0).score.percent).toBeLessThan(100);
   expect(reviewSingingPart(candidates, take(() => 65), 0).score.percent).toBe(0);
   expect(reviewSingingPart(candidates, take(time => time < 1.5 ? 60 : 69), 0).score.percent).toBeLessThan(100);
-  expect(reviewSingingPart(candidates, take(time => shortLine(time) ?? 60), 0).score.percent).toBeLessThan(100);
+  // Singing the other line during a rest does not add a target or break a perfect take.
+  const throughRest = take(time => shortLine(time) ?? 60);
+  for (const lines of [candidates, [candidates[1]] as const]) {
+    const result = reviewSingingPart(lines, throughRest, 0);
+    expect(result.line.voice.id).toBe(short.voice.id);
+    expect(result.score).toEqual(aligned.score);
+    expect(result.badge).toBe(5);
+    expect(alignSingingTake(lines, throughRest, 0)).toMatchObject({ kind: 'aligned', delay: 0, review: { score: aligned.score } });
+  }
+  const vibrato = take(time => 60 + .65 * Math.sin(10 * Math.PI * time));
+  expect(reviewSingingPart(candidates, vibrato, 0).score.percent).toBe(100);
   const sharp = reviewSingingPart(candidates, take(time => time < .5 ? 67.25 : shortLine(time)), 0);
   expect(sharp.line.voice.id).toBe(short.voice.id);
   expect(sharp.review[0]).toMatchObject({ target: 67, cents: 25, status: 'sharp', octave: 0 });

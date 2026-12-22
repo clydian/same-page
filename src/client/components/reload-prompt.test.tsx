@@ -20,7 +20,7 @@ describe("background updates", () => {
   it("prepares silently and exposes prepared versus running state only in update details", async () => {
     const view = render(<MemoryRouter><ReloadPrompt /></MemoryRouter>);
     await waitFor(() => expect(registrationUpdateMock).toHaveBeenCalled());
-    expect(navigator.serviceWorker.register).toHaveBeenCalledWith("/sw.js", { scope: "/", updateViaCache: "none" });
+    expect(navigator.serviceWorker.register).toHaveBeenCalledWith("/app/sw.js", { scope: "/app/", updateViaCache: "none" });
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     view.rerender(<MemoryRouter><ReloadPrompt /><UpdateDetails /></MemoryRouter>);
     expect(screen.getByText("更新已准备好")).toBeInTheDocument();

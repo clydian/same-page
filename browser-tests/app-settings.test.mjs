@@ -16,7 +16,7 @@ test("language menu dismisses without leaving settings, and old product links st
   assert.equal(response.status(), 200);
 
   const page = await context.newPage();
-  const settings = `${fixture.origin}/choirs/${fixture.choirId}/mine`;
+  const settings = `${fixture.origin}/app/choirs/${fixture.choirId}/mine`;
   const introRequests = [];
   context.on("request", request => {
     if (new URL(request.url()).pathname === "/api/public-intro/v1") introRequests.push(request.url());
@@ -76,7 +76,7 @@ test("language menu dismisses without leaving settings, and old product links st
   for (const name of ["Score notes", "MusicXML player", "Practice"]) {
     await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
   }
-  await expect(page.locator('a[href="/login"], a[href="/drives"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/app/login"], a[href="/app/drives"]')).toHaveCount(0);
   const illustration = page.locator("#feature-player img");
   const poster = await illustration.getAttribute("src");
   await page.getByRole("button", { name: "Play demo: MusicXML player", exact: true }).tap();
@@ -91,11 +91,11 @@ test("language menu dismisses without leaving settings, and old product links st
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(home.getByRole("heading", { level: 1, name: "One score. One rehearsal.", exact: true })).toBeVisible();
   const drives = home.getByRole("link", { name: "My Drives", exact: true });
-  await expect(drives).toHaveAttribute("href", "/drives");
+  await expect(drives).toHaveAttribute("href", "/app/drives");
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await drives.tap();
-  await expect(page).toHaveURL(`${fixture.origin}/drives`);
+  await expect(page).toHaveURL(`${fixture.origin}/app/drives`);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await page.goBack();
   await expect(page).toHaveURL(fixture.origin + "/");

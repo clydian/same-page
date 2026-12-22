@@ -75,7 +75,11 @@ it("lets the payer reopen an unconfirmed checkout from Drive info and refresh wi
 
 it.each([false, true])("shows both Free Drive upgrades and requires consent (owner: %s)", async isOwner => {
   const fetch = vi.fn(async (url: string) => {
-    if (url === "/api/pricing/market") return Response.json({ market: "international" });
+    if (url === "/api/pricing/market") return Response.json({ market: "international", catalog: {
+      version: "fixture",
+      go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
+      plus: { base: { currency: "USD", amount: "7900" }, china: { country: "CN", currency: "CNY", amount: "39900" } },
+    } });
     if (url.endsWith("/management")) return Response.json({
       name: "排练云盘", isMember: true, guestAdmissionMode: "invite", layers: [],
       capabilities: { ...noCapabilities(), isOwner },

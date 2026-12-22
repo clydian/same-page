@@ -13,7 +13,7 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   assert.equal(login.status(),200);
   assert.equal((await login.json()).user.id, account.id);
   const page=await context.newPage();
-  const libraryPath = `/choirs/${fixture.choirId}`;
+  const libraryPath = `/app/choirs/${fixture.choirId}`;
   await page.goto(`${fixture.origin}/drives`);
   // While the membership directory loads, /drives already marks its own Home tab as current.
   await expect(page).toHaveURL(`${fixture.origin}${libraryPath}`);
@@ -28,7 +28,7 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await page.getByLabel("你在云盘内的显示名").fill("指挥");
   await page.getByRole("button",{name:"免费创建",exact:true}).click();
   await expect(page.getByRole("heading",{name:"周末排练",exact:true})).toBeVisible();
-  const driveId=new URL(page.url()).pathname.split("/")[2];
+  const driveId = new URL(page.url()).pathname.split("/").at(-1);
   await page.getByRole("button",{name:"上传第一份 PDF",exact:true}).click();
   const upload = page.getByRole("dialog", { name: "上传 PDF", exact: true });
   const notices = page.getByRole("region", { name: "操作提示", exact: true });

@@ -45,15 +45,10 @@ const connections = { enabled: process.env.VITE_CONNECTIONS_ENABLED === "true", 
   ...(backup2Origin ? { backup2: backup2Origin } : {}),
 } };
 
-export default defineConfig(({ isPreview, command }) => {
-  const assetBase = command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
-  return ({
-  base: assetBase,
-  ...(testState && isPreview ? { root: testState } : {}),
-  ...(testState ? { cacheDir: `${testState}/vite-cache`, envDir: testState } : {}),
-  server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
-  preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
-  define: {
+export default defineConfig(({ isPreview, command, mode }) => {
+  const assetBase = mode !== "website" && command === "build" && process.env.SAME_PAGE_RELEASE_CHANNELS === "1" ? `/_releases/${buildId}/` : "/";
+  const site = mode === "website";
+  const define = {
     __SAME_PAGE_BUILD_ID__: JSON.stringify(buildId),
     __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
@@ -63,8 +58,49 @@ export default defineConfig(({ isPreview, command }) => {
     __SAME_PAGE_BUILD_RUN_ID__: JSON.stringify(buildRunId),
     __SAME_PAGE_BUILD_PUBLISHED_DATE__: JSON.stringify(buildPublishedDate),
     __SAME_PAGE_BUILD_VERSION__: JSON.stringify(buildVersion),
+  };
+  if (site) return {
+    base: "/site/", publicDir: false, define,
+    build: {
+      outDir: "dist/client/site", emptyOutDir: true,
+      // Give JS and CSS fresh URLs for browsers that cached immutable octet-stream responses.
+      rolldownOptions: { output: {
+        entryFileNames: "assets/site-[name]-[hash].js",
+        assetFileNames: asset => asset.names.some(name => name.endsWith(".css"))
+          ? "assets/site-[name]-[hash][extname]" : "assets/[name]-[hash][extname]",
+      } },
+    },
+    plugins: [react(), {
+      name: "website-entry",
+      transformIndexHtml: { order: "pre" as const, handler: (html: string) =>
+        html.replace("/src/client/main.tsx", "/src/client/website.tsx") },
+    }],
+  };
+  return ({
+  base: assetBase,
+  // Dedicated workers are new clients. Their entry URLs must be inside the
+  // registration scope to start offline, including the PDF and music workers.
+  experimental: {
+    renderBuiltUrl(file, { hostType, hostId }) {
+      if (assetBase !== "/" && hostType === "js" && /^assets\/musicxml-engine-/.test(hostId)
+        && /^assets\/(?:alphaTab\.(?:worker|worklet)|prepare\.worker)-[^/]+\.js$/.test(file)) {
+        // Keep dedicated workers in /app/ while resolving their release from
+        // the engine module. The worklet uses the ordinary release URL.
+        if (file.includes(".worklet-")) return { relative: true };
+        const sibling = JSON.stringify(file.slice("assets/".length));
+        return { runtime: `"/app" + new URL(${sibling}, import.meta.url).pathname` };
+      }
+      if (/\.worker-[\w-]+\.m?js$/.test(file)) return "/app" + assetBase + file;
+    },
   },
+  ...(testState && isPreview ? { root: testState } : {}),
+  ...(testState ? { cacheDir: `${testState}/vite-cache`, envDir: testState } : {}),
+  server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
+  preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
+  define,
   build: {
+    // Keep the PDF.js highlight cursor in its stylesheet across release roots.
+    assetsInlineLimit: file => file.replaceAll("\\", "/").endsWith("/pdfjs-dist/web/images/cursor-editorTextHighlight.svg") ? true : undefined,
     modulePreload: {
       // WebKit can retain a failed modulepreload even across page reloads.
       // Native imports keep the optional player graph recoverable; Vite still
@@ -145,7 +181,7 @@ export default defineConfig(({ isPreview, command }) => {
     } : {}),
     VitePWA({
       base: "/",
-      scope: "/",
+      scope: appLaunchPath,
       manifestFilename: "manifest.webmanifest",
       registerType: "prompt",
       injectRegister: false,
@@ -161,9 +197,9 @@ export default defineConfig(({ isPreview, command }) => {
         background_color: "#f8faf9",
         display: "standalone",
         id: "/",
-        scope: "/",
+        scope: appLaunchPath,
         start_url: appLaunchPath,
-        shortcuts: [{ name: "音高仪", url: "/tools/pitch-monitor" }],
+        shortcuts: [{ name: "音高仪", url: "/app/tools/pitch-monitor" }],
         icons: [
           {
             src: assetBase + "icon-192.png",

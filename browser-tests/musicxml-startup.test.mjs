@@ -98,7 +98,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
         const page = await context.newPage(), errors = [], requests = [];
         page.on('pageerror', error => errors.push(error.message));
         page.on('request', request => requests.push(new URL(request.url()).pathname));
-        const library = `${fixture.origin}/choirs/${fixture.choirId}`;
+        const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
         const directoryPath = `/api/choirs/${fixture.choirId}/attachments`;
         const expandDirectory = async (target, count) => {
           // Persisted rows can appear before the fresh directory read completes.

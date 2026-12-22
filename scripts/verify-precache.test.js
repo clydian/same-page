@@ -33,12 +33,15 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     const missing = assetBase + viewer[0];
     await writeFile(path.join(output, "sw.js"), worker(shell.filter(entry => entry.url !== missing)));
     await expect(verifyPrecache(output, design)).rejects.toThrow(`Shell entry not injected: ${missing}`);
-    await writeFile(path.join(output, "sw.js"), worker(shell.map(entry => entry.url === "/" ? { ...entry, networkUrl: undefined } : entry)));
-    await expect(verifyPrecache(output, design)).rejects.toThrow("Shell entry not injected: /");
+    await writeFile(path.join(output, "sw.js"), worker(shell.map(entry => entry.url === "/app/" ? { ...entry, networkUrl: undefined } : entry)));
+    await expect(verifyPrecache(output, design)).rejects.toThrow("Shell entry not injected: /app/");
     await rm(shellFile);
     const manifest = files => `precacheAndRoute([${files.map(url => `{url:"${url}",revision:null}`).join(",")}])`;
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     await expect(verifyPrecache(output, design)).resolves.toMatchObject({ entries: required.length + decoders.length });
+    await writeFile(path.join(output, viewer[1]), "a{cursor:url(/_releases/version/assets/cursor.svg),text}");
+    await expect(verifyPrecache(output, design)).rejects.toThrow("PDF preview CSS must be independent");
+    await writeFile(path.join(output, viewer[1]), "runtime asset");
     for (const asset of viewer) {
       await writeFile(path.join(output, "sw.js"), manifest([...required.filter(file => file !== asset), ...decoders]));
       await expect(verifyPrecache(output, design)).rejects.toThrow("Offline PDF material viewer not precached");

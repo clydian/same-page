@@ -47,7 +47,7 @@ it.each(regionalCases)("keeps $plan open as Paddle requotes and closes a ready c
   const update = vi.fn();
   const refresh = vi.fn();
   const fetch = vi.fn(async (url: string) => Response.json(url === "/api/pricing/market"
-    ? { market: "china" } : { transactionId, clientToken: "live_synthetic" }));
+    ? { market: "china", catalog: { version: "fixture", [plan]: { base: pricing.base, china: pricing.china } } } : { transactionId, clientToken: "live_synthetic" }));
   vi.stubGlobal("fetch", fetch);
   sdk.initialize.mockResolvedValue({ Update: update, Checkout: { open: sdk.open, close } });
   render(<DriveSubscription choirId="drive" userId="owner" billing={{ status: "available", canManage: false,

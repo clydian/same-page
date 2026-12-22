@@ -37,10 +37,10 @@ test("real Worker D1/R2 score survives a browser restart offline via IndexedDB",
     context = await chromium.launchPersistentContext(profilePath, { locale: "zh-CN", headless: true, serviceWorkers: "allow" });
     await context.setOffline(true);
     const offlinePage = await context.newPage();
-    const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+    const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
     await offlinePage.goto(drive);
     const saved = offlinePage.getByRole("link", { name: fixture.fileName.replace(/\.pdf$/i, ""), exact: true });
-    await expect(saved).toHaveAttribute("href", `/choirs/${fixture.choirId}/scores/${fixture.scoreId}?experience=1`);
+    await expect(saved).toHaveAttribute("href", `/app/choirs/${fixture.choirId}/scores/${fixture.scoreId}?experience=1`);
     await expect(saved).not.toHaveAttribute("aria-disabled", "true");
     await saved.click();
     await expect(offlinePage).toHaveURL(`${drive}/scores/${fixture.scoreId}?experience=1`);

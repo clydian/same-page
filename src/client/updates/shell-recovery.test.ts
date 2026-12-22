@@ -4,6 +4,7 @@ import { act, render, screen } from '@testing-library/react';
 import { usePageRecoveryStatus } from './use-update-status';
 import { ShellRecovery } from './shell-recovery';
 import { holdUpdate, setUpdateRoute } from './update-safety';
+import { readUpdateStatus, setUpdateStatus } from './update-status';
 
 let reply: unknown;
 let recovery: ShellRecovery;
@@ -25,6 +26,21 @@ beforeEach(() => {
 });
 afterEach(() => { recovery.dispose(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+it('keeps the slow activation notice through a successful shell audit while reload is blocked', async () => {
+  const previous = readUpdateStatus();
+  const release = holdUpdate();
+  try {
+    setUpdateStatus({ phase: 'applying', message: '', messageKey: 'updateController.switchSlow' });
+    reply = { available: true, activeReady: true, activeBuild: 'abcdef1' };
+    await recovery.check();
+    expect(readUpdateStatus().messageKey).toBe('updateController.switchSlow');
+    expect(reload).not.toHaveBeenCalled();
+    release();
+    recovery.tick();
+    expect(reload).toHaveBeenCalledOnce();
+  } finally { release(); setUpdateStatus(previous); }
+});
+
 it('defers a lost-shell reload until guarded navigation leaves the reader and local work finishes', async () => {
   setUpdateRoute('/choirs/test/scores/score');
   const release = holdUpdate();
@@ -34,11 +50,13 @@ it('defers a lost-shell reload until guarded navigation leaves the reader and lo
   release(); recovery.tick(); expect(reload).toHaveBeenCalledOnce();
   recovery.tick(); expect(reload).toHaveBeenCalledOnce();
 });
-it('does not reload an intact shell or a missing shell without a verified active replacement', async () => {
-  reply = { available: true, activeReady: true, activeBuild: 'abcdef1' };
+it('requires a different verified controller build even when the current assets remain available', async () => {
+  reply = { available: true, activeReady: true, activeBuild: 'development' };
   await recovery.check(); expect(reload).not.toHaveBeenCalled();
   reply = { available: false, activeReady: false, activeBuild: 'abcdef1' };
   await recovery.check(); recovery.tick(); expect(reload).not.toHaveBeenCalled();
+  reply = { available: true, activeReady: true, activeBuild: 'abcdef1' };
+  await recovery.check(); expect(reload).toHaveBeenCalledOnce();
 });
 it('records the recovery attempt before reloading so another page lifetime cannot loop', async () => {
   await recovery.check(); expect(reload).toHaveBeenCalledOnce();
@@ -56,7 +74,7 @@ it('does not refresh offline or in a hidden window', async () => {
 it('does not turn an unresponsive legacy worker into permission to reload', async () => {
   Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { controller: { postMessage() {} } } });
   const checking = recovery.check();
-  await vi.advanceTimersByTimeAsync(1501); await checking;
+  await vi.advanceTimersByTimeAsync(20001); await checking;
   expect(reload).not.toHaveBeenCalled();
 });
 

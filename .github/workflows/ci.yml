@@ -2,6 +2,13 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_beta:
+        description: 重新验证当前 main 并发布 Beta（含生产 Worker，不切换 Stable）
+        type: boolean
+        required: true
+        default: false
   push:
     branches: [main]
 
@@ -16,6 +23,7 @@ concurrency:
 
 jobs:
   scope:
+    if: github.event_name != 'workflow_dispatch' || (github.ref == 'refs/heads/main' && inputs.publish_beta)
     runs-on: ubuntu-latest
     timeout-minutes: 2
     outputs:
@@ -39,7 +47,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: CI scope regression tests
-        run: node --test scripts/ci-scope.test.mjs
+        run: node --test scripts/ci-scope.test.mjs scripts/website-publication.test.mjs
       - name: Determine verification scope
         id: scope
         run: node scripts/ci-scope.mjs
@@ -115,7 +123,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The PR merge and single-push base are parents. If a multi-push
+          # base is absent, browserChanges falls back to the complete gate.
+          fetch-depth: 2
       - name: Use Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -292,7 +302,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          # The PR merge and single-push base are parents. If a multi-push
+          # base is absent, browserChanges falls back to the complete gate.
+          fetch-depth: 2
       - name: Use Node.js 24
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -365,7 +377,7 @@ jobs:
     # bootstrap workflow may deploy. Later main pushes cannot replace its baseline.
     # Unselected checks may be skipped. The verify gate decides whether every
     # selected check passed; do not inherit success() across skipped ancestors.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
     needs: verify
     runs-on: ubuntu-latest
     # Channel publication runs the same browser compatibility probe as platform.
@@ -375,6 +387,7 @@ jobs:
     timeout-minutes: 25
     concurrency:
       group: same-page-production
+      queue: max
       cancel-in-progress: false
     environment: production
     permissions:
@@ -430,6 +443,7 @@ jobs:
         run: |
           npm ci --prefix android
           node scripts/frontend-release.mjs upload "$GITHUB_SHA"
+          node scripts/publish-website.mjs --initial
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -499,7 +513,7 @@ jobs:
 
       - name: Verify production deployment
         if: steps.admission.outputs.proceed == 'true'
-        run: npm run verify:deployment -- https://samepage.clyapps.com "$GITHUB_SHA"
+        run: npm run verify:deployment -- https://samepage.clyapps.com "$GITHUB_SHA" --before-admission
 
       - name: Admit verified frontend to beta
         id: admit

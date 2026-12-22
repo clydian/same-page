@@ -10,7 +10,7 @@ import { startStorageFixture } from "./storage-fixture.mjs";
 test("library downloads survive another selection and cold offline restart", { timeout: 120_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, secondScore: true });
   t.after(() => fixture.stop());
-  const drive = `${fixture.origin}/choirs/${fixture.choirId}`;
+  const drive = `${fixture.origin}/app/choirs/${fixture.choirId}`;
   const options = { headless: true, viewport: { width: 820, height: 900 }, locale: "zh-CN",
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH };
   const profile = await mkdtemp(path.join(tmpdir(), "library-download-"));

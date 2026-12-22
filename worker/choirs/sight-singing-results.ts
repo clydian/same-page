@@ -1,20 +1,12 @@
 import type { Context } from 'hono';
-import { z } from 'zod';
-import {
-  sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult, type SightSingingLeaderboard,
-  type SightSingingExtraBadge,
-} from '../../src/shared/sight-singing-results';
+import type { SightSingingLeaderboard, SightSingingExtraBadge } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
-import {
-  activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember, readResultListing, readResultMember,
-  resultBadges, resultEdition, resultUuid, resultVersion,
-} from './practice-result-storage';
+import { activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember, resultBadges } from './practice-result-storage';
 
 type BadgeFields = { perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null };
-type ResultRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { own: number };
 type LeaderboardRow = Omit<SightSingingLeaderboard['results'][number], 'perfect' | 'writtenOctave' | 'badge'> & BadgeFields & { participantCount: number };
 
-export const sightSingingResultRoutes = practiceResultRoutes('sight-singing', { leaderboard, list });
+export const sightSingingResultRoutes = practiceResultRoutes('sight-singing', leaderboard);
 
 async function leaderboard(context: Context<AppEnvironment>) {
   const { choirId } = context.req.param();
@@ -46,47 +38,4 @@ async function leaderboard(context: Context<AppEnvironment>) {
   });
   const participants = Array.from(counts, ([questionId, count]) => ({ questionId, count }));
   return context.json({ results, participants });
-}
-
-async function list(context: Context<AppEnvironment>) {
-  const { choirId, questionId } = context.req.param();
-  const db = context.env.DB;
-  const member = await readResultMember(context, choirId);
-  const id = resultUuid.safeParse(questionId);
-  const version = resultVersion.optional().safeParse(context.req.query('version'));
-  const voice = sightSingingVoiceNameSchema.optional().safeParse(context.req.query('voice'));
-  const voiceId = sightSingingVoiceIdSchema.optional().safeParse(context.req.query('voiceId'));
-  if (!id.success || !version.success || !voice.success || !voiceId.success) return context.json({ error: 'invalid_question_version' }, 400);
-  const speed = z.coerce.number().pipe(sightSingingSpeedSchema).optional().safeParse(context.req.query('speed'));
-  if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
-  const requested = version.data ?? null;
-  const scores = db.prepare(`WITH ranked AS (
-    SELECT result.*,
-      ROW_NUMBER() OVER (PARTITION BY membership_id ORDER BY result.score_hundredths DESC, achieved_order) AS position
-    FROM sight_singing_best_results result
-    WHERE choir_id = ? AND question_id = ? AND (? IS NULL OR version = ?)
-      AND (? IS NULL OR voice_name = ?) AND (? IS NULL OR voice_id = ?) AND (? IS NULL OR speed = ?)
-  )
-  SELECT result.id, result.question_id AS questionId, result.version, result.score_hundredths / 100.0 AS score, result.speed,
-    result.perfect, result.written_octave AS writtenOctave, result.badge,
-    result.voice_id AS voiceId, result.voice_name AS voiceName, singer.display_name AS displayName,
-    result.membership_id = ? AS own
-  FROM ranked result JOIN membership_capabilities singer
-    ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
-  WHERE result.position = 1 AND ${activeResultActor}
-  ORDER BY result.score_hundredths DESC, result.achieved_order`)
-    .bind(choirId, id.data, requested, requested, voice.data ?? null, voice.data ?? null, voiceId.data ?? null, voiceId.data ?? null,
-      speed.data ?? null, speed.data ?? null, member.id, member.id);
-  const facets = db.prepare(`SELECT DISTINCT result.voice_name AS voice
-    FROM sight_singing_best_results result JOIN membership_capabilities singer
-    ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
-    WHERE result.choir_id = ? AND result.question_id = ? AND ${activeResultActor} ORDER BY voice`)
-    .bind(choirId, id.data, member.id);
-  const snapshot = await readResultListing(db, member.id, resultEdition('sight-singing', choirId, id.data, requested), scores, facets);
-  if (!snapshot) return context.json({ error: 'question_version_not_found' }, 404);
-  const [listing, metadata] = snapshot;
-  const results = (listing.results as ResultRow[]).map(({ own, perfect, writtenOctave, badge, ...row }) =>
-    ({ ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, context.req.query('badges') === '1' ? badge : undefined) }));
-  return context.json({ results, voices: (metadata.results as { voice: string }[]).map(row => row.voice),
-    ...(voiceId.data && { voiceId: voiceId.data }) });
 }

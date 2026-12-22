@@ -22,7 +22,7 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   let manifest;
   try { manifest = JSON.parse(await readFile(path.join(root, "shell-manifest.json"), "utf8")); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
-  const localFile = url => url === "/" ? "index.html" : url.replace(/^\/_releases\/[a-f0-9]{7,40}\//, "").replace(/^\//, "");
+  const localFile = url => url === "/app/" || url === "/" ? "index.html" : url.replace(/^\/_releases\/[a-f0-9]{7,40}\//, "").replace(/^\//, "");
   if (manifest) for (const entry of manifest) {
     const bytes = await readFile(path.join(root, localFile(entry.url)));
     assert.equal(entry.integrity, `sha256-${createHash("sha256").update(bytes).digest("base64")}`, `Shell integrity mismatch: ${entry.url}`);
@@ -38,6 +38,10 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   assert.ok(entries.some((file) => /pdf\.worker.*\.mjs$/.test(file)), "PDF worker not precached");
   for (const viewer of [/pdf-preview-.*\.js$/, /pdf-preview-.*\.css$/, /pdf_viewer-.*\.js$/]) {
     assert.ok(entries.some(file => viewer.test(file)), `Offline PDF material viewer not precached: ${viewer}`);
+  }
+  for (const file of entries.filter(file => /pdf-preview-.*\.css$/.test(file))) {
+    const css = await readFile(path.join(root, file), "utf8");
+    assert.ok(!css.includes("/_releases/"), "PDF preview CSS must be independent of the release ID");
   }
   for (const name of pdfJsDecoderFiles) {
     assert.ok(entries.includes(pdfJsWasmDirectory + name), `PDF decoder not precached: ${name}`);

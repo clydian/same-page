@@ -1,6 +1,6 @@
 import { cleanupAnnotationLayers } from "./annotations/cleanup";
 import { RECOVERY_PERIOD_MS } from "./lifecycle/cleanup";
-import type { SharedLayerManagementSummary } from "../src/shared/annotations";
+import { annotationPayloadSchema, type SharedLayerManagementSummary } from "../src/shared/annotations";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
 import {
@@ -17,6 +17,7 @@ import {
   describe,
   expect,
   it,
+  vi,
   type TestContext,
 } from "vitest";
 
@@ -1449,4 +1450,56 @@ it("reader sync preserves the cursor only for the same listed layer IDs", async 
   expect(invalid.status).toBe(400);
   await env.DB.prepare("UPDATE scores SET trashed_at = ?, trash_expires_at = ? WHERE id = ?").bind(Date.now(), Date.now() + 10000, fixture.scoreId).run();
   expect(await (await request()).json()).toMatchObject({ state: "trashed" });
+});
+
+it("pages repeated edits before deduplication and skips settled history on reader sync", async ({ onTestFinished }) => {
+  const fixture = await createFixture();
+  const id = crypto.randomUUID();
+  expect((await push(fixture, [operation(id, fixture.layerId, 0, "笔记")])).status).toBe(200);
+  // Extend one accepted edit past the page boundary without 500 HTTP writes.
+  await env.DB.prepare(
+    `INSERT INTO annotation_sync_operations
+       (op_id, choir_id, score_id, layer_id, annotation_id, actor_user_id, base_version,
+        operation_type, payload_json, payload_hash, status, resulting_version, created_at)
+     WITH RECURSIVE edits(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM edits WHERE i < 500)
+     SELECT 'edit-' || i, choir_id, score_id, layer_id, annotation_id, actor_user_id, i,
+            operation_type, payload_json, payload_hash, status, i+1, created_at
+     FROM annotation_sync_operations, edits WHERE annotation_id = ? AND base_version = 0`,
+  ).bind(id).run();
+
+  let pullReads = 0;
+  const DB = new Proxy(env.DB, { get(target, key) {
+    if (key === "batch") return async (statements: D1PreparedStatement[]) => {
+      const results = await target.batch<{ effective_cursor?: number }>(statements);
+      const pull = results.find(result => result.results[0]?.effective_cursor !== undefined);
+      if (pull) pullReads = pull.meta.rows_read;
+      return results;
+    };
+    const value = Reflect.get(target, key);
+    return typeof value === "function" ? value.bind(target) : value;
+  } });
+  const sync = async (cursor: number, layerIds: string[]) => {
+    pullReads = 0;
+    const query = new URLSearchParams({ cursor: String(cursor), layerIds: JSON.stringify(layerIds) });
+    const context = createExecutionContext();
+    const response = await worker.fetch(new Request(
+      `https://same-page.test/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/sync?${query}`,
+      { headers: { cookie: fixture.adminCookie } },
+    ), { ...env, DB }, context);
+    await waitOnExecutionContext(context);
+    expect(response.status).toBe(200);
+    return response.json<{ layers: { layers: { id: string }[] }; annotations: { cursor: number } }>();
+  };
+  const parse = vi.spyOn(annotationPayloadSchema, "parse");
+  onTestFinished(() => { parse.mockRestore(); });
+  const first = await sync(999999, []);
+  expect(parse).toHaveBeenCalledTimes(1);
+  expect(first.annotations).toMatchObject({ objects: [{ id }], hasMore: true });
+  const layerIds = first.layers.layers.map(layer => layer.id);
+  const last = await sync(first.annotations.cursor, layerIds);
+  expect(last.annotations).toMatchObject({ objects: [{ id }], hasMore: false, cursor: first.annotations.cursor + 1 });
+  const settled = await sync(last.annotations.cursor, layerIds);
+  expect(settled.annotations).toEqual({ objects: [], hasMore: false, cursor: last.annotations.cursor });
+  expect(pullReads).toBeGreaterThan(0);
+  expect(pullReads).toBeLessThan(500);
 });

@@ -27,7 +27,7 @@ try {
   let xml = await readFile(xmlPath, "utf8");
   const broad = /<data android:scheme="https"\s+android:host="@string\/hostName"\s*\/>/g;
   assert.equal([...xml.matchAll(broad)].length, 1, "upstream App Links template changed");
-  xml = xml.replace(broad, '<data android:scheme="https" android:host="@string/hostName" android:pathPrefix="/choirs/"/>\n                    <data android:scheme="https" android:host="@string/hostName" android:path="/install"/>');
+  xml = xml.replace(broad, '<data android:scheme="https" android:host="@string/hostName" android:pathPrefix="/app/"/>');
   await writeFile(xmlPath, xml);
   const buildPath = path.join(generated, "build.gradle");
   const wrapperPath = path.join(generated, "gradle/wrapper/gradle-wrapper.properties");

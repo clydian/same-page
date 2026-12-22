@@ -43,13 +43,15 @@ function scoreLayerReader({ choirId, scoreId, principal, membership, experience 
 
 // The layer list and incremental pull must agree on access. Only the layer
 // list can include the reader's deleted personal layers for recovery.
+// Bind the reader's membership ID directly so SQLite can filter the grants
+// view by primary key before materializing it.
 function selectReadableScoreLayers(columns: string, preferenceJoins = "") {
   return `SELECT ${columns}
     FROM annotation_layers AS layers JOIN reader
     LEFT JOIN choir_shared_layer_settings AS settings
       ON settings.choir_id = layers.choir_id AND settings.slot = layers.default_slot
     LEFT JOIN effective_shared_layer_permissions AS grants
-      ON grants.slot = layers.default_slot AND grants.membership_id = reader.membership_id
+      ON grants.slot = layers.default_slot AND grants.membership_id = ?4
      AND grants.choir_id = layers.choir_id
     LEFT JOIN memberships AS owner
       ON owner.user_id = layers.owner_user_id AND owner.choir_id = layers.choir_id AND owner.status = 'active'
@@ -473,6 +475,8 @@ annotationRoutes.get("/choirs/:choirId/scores/:scoreId/annotations", async (cont
 
 function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreLayerReader>["bindings"],
   cursor: number, includeDeleted: 0 | 1, layerIds?: readonly string[]) {
+  // Give SQLite the score ID and effective cursor as constants for the
+  // (score_id, status, sequence) range scan, even with ORDER BY ... LIMIT.
   // Recovery can list a deleted personal layer. Its ID counts toward the
   // checkpoint while its notes stay out of the incremental pull.
   return db.prepare(
@@ -493,13 +497,13 @@ function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreL
        CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
        CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
        objects.updated_at
-     FROM annotation_sync_operations operations JOIN reader JOIN checkpoint
+     FROM annotation_sync_operations operations JOIN reader
      JOIN annotation_objects objects ON objects.id = operations.annotation_id
      LEFT JOIN readable current ON current.id = objects.layer_id
      LEFT JOIN readable previous ON previous.id = operations.layer_id
      LEFT JOIN readable source ON source.id = operations.source_layer_id
-     WHERE operations.score_id = reader.score_id AND operations.choir_id = reader.choir_id
-       AND operations.status = 'accepted' AND operations.sequence > checkpoint.cursor
+     WHERE operations.score_id = ?2 AND operations.choir_id = reader.choir_id
+       AND operations.status = 'accepted' AND operations.sequence > (SELECT cursor FROM checkpoint)
        AND (current.id IS NOT NULL OR previous.id IS NOT NULL OR source.id IS NOT NULL)
      ORDER BY operations.sequence ASC LIMIT 500)
      SELECT checkpoint.cursor AS effective_cursor, delta.* FROM checkpoint LEFT JOIN delta ON 1
@@ -508,15 +512,16 @@ function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreL
 }
 
 function serializePulledAnnotations(rows: PullResultRow[]) {
-  const latestById = new Map<string, AnnotationObjectRecord>();
+  // Page by operation, but decode only the last visible projection of each object.
+  const latestById = new Map<string, ObjectRow>();
   // The checkpoint is present even when there are no operations in the page.
   let nextCursor = rows[0].effective_cursor;
   for (const row of rows) {
     if (row.sequence === null) break;
     nextCursor = row.sequence;
-    latestById.set(row.id, serializeObject(row));
+    latestById.set(row.id, row);
   }
-  return { hasMore: rows.length === 500, cursor: nextCursor, objects: [...latestById.values()] };
+  return { hasMore: rows.length === 500, cursor: nextCursor, objects: Array.from(latestById.values(), serializeObject) };
 }
 
 async function resolveScoreAccess(

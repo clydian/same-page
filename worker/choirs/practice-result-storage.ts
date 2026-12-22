@@ -1,8 +1,9 @@
 import { Hono, type Context, type Handler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { rhythmResultSubmissionSchema, type RhythmResultSubmission } from '../../src/shared/rhythm-results';
+import { rhythmResultSubmissionSchema, rhythmVoiceIdSchema, type PublishedRhythmResult, type RhythmBadge, type RhythmResultSubmission } from '../../src/shared/rhythm-results';
 import {
+  singingPartName, sightSingingPartIdSchema, sightSingingSpeedSchema, sightSingingVoiceIdSchema, sightSingingVoiceNameSchema, type PublishedSightSingingResult,
   sightSingingResultSubmissionSchema, type SightSingingExtraBadge, type SightSingingResultSubmission, type SightSingingStandingNeighbor,
 } from '../../src/shared/sight-singing-results';
 import type { PracticeQuestionType } from '../../src/shared/sight-singing';
@@ -20,8 +21,8 @@ const resultTables = {
   rhythm: { receipt: 'rhythm_result_receipts', best: 'rhythm_best_results' },
 } satisfies Record<PracticeQuestionType, { receipt: string; best: string }>;
 
-export const resultVersion = z.coerce.number().int().positive();
-export const resultUuid = z.uuid();
+const resultVersion = z.coerce.number().int().positive();
+const resultUuid = z.uuid();
 const resultReference = z.object({ choirId: z.string().min(1), questionId: resultUuid, resultId: resultUuid, version: resultVersion });
 const parseResultReference = (context: Context<AppEnvironment>) =>
   resultReference.safeParse({ ...context.req.param(), version: context.req.query('version') });
@@ -30,7 +31,7 @@ export function assertPracticeUser(context: Context<AppEnvironment>, userId: str
   const expected = context.req.header('x-same-page-owner-user-id');
   if ((mode === 'required' || expected) && expected !== userId) throw new AuthorizationError();
 }
-export function readResultMember(context: Context<AppEnvironment>, choirId: string) {
+function readResultMember(context: Context<AppEnvironment>, choirId: string) {
   return resolveContextPrincipal(context).then(principal => readPermissionMember(context.env.DB, principal, choirId));
 }
 async function readResultWriter(context: Context<AppEnvironment>, choirId: string) {
@@ -53,7 +54,7 @@ type ResultReceiptKey = {
 
 type EditionGuard = { sql: string; bindings: readonly (string | number)[] };
 
-export function resultEdition(kind: PracticeQuestionType, choirId: string, questionId: string, version: number | null): EditionGuard {
+function resultEdition(kind: PracticeQuestionType, choirId: string, questionId: string, version: number | null): EditionGuard {
   return {
     sql: `EXISTS (SELECT 1 FROM sight_singing_question_versions edition
       JOIN sight_singing_questions question ON question.choir_id = edition.choir_id AND question.id = edition.question_id
@@ -78,25 +79,104 @@ async function hasResultEdition(db: D1Database, membershipId: string, edition: E
   return editionAvailable(await resultEditionAccess(db, membershipId, edition).first<EditionAccess>());
 }
 
-export async function readResultListing(
-  db: D1Database, membershipId: string, edition: EditionGuard,
-  ...statements: [D1PreparedStatement, ...D1PreparedStatement[]]
-) {
-  // Question deletion and membership changes must be read in the same snapshot as scores.
-  const [access, ...listing] = await db.batch([resultEditionAccess(db, membershipId, edition), ...statements]);
-  return editionAvailable(access.results[0] as EditionAccess | undefined) ? listing : null;
+const numericSpeed = z.coerce.number().pipe(sightSingingSpeedSchema);
+const rhythmSpeed = z.union([z.literal('all'), numericSpeed]).optional();
+const singingSpeed = numericSpeed.optional();
+
+type RhythmRow = Omit<PublishedRhythmResult, 'own' | 'rhythmBadge'> & { own: number; rhythmBadge: RhythmBadge | null };
+type SingingRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'writtenOctave' | 'badge'> & {
+  own: number; perfect: number; writtenOctave: number; badge: SightSingingExtraBadge | null;
+};
+
+function readResultListing(kind: PracticeQuestionType) {
+  const rhythm = kind === 'rhythm';
+  const scope = rhythm
+    ? z.object({ questionId: resultUuid, version: resultVersion, voiceId: rhythmVoiceIdSchema })
+    : z.object({ questionId: resultUuid, version: resultVersion.optional(), voiceId: sightSingingVoiceIdSchema.optional(),
+      voice: sightSingingVoiceNameSchema.optional(), partId: sightSingingPartIdSchema.optional(),
+      partName: sightSingingVoiceNameSchema.optional() });
+  return async (context: Context<AppEnvironment>) => {
+    const { choirId, questionId } = context.req.param(), db = context.env.DB;
+    const member = await readResultMember(context, choirId);
+    const query = scope.safeParse({ questionId, version: context.req.query('version'),
+      voiceId: context.req.query('voiceId'), voice: context.req.query('voice'),
+      partId: context.req.query('partId'), partName: context.req.query('partName') });
+    if (!query.success) return context.json({ error: 'invalid_question_version' }, 400);
+    const speed = (rhythm ? rhythmSpeed : singingSpeed).safeParse(context.req.query('speed'));
+    if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
+    // Old rhythm clients expect only 1×. Singing defaults to all speeds and editions.
+    const rate = speed.data === 'all' ? null : speed.data ?? (rhythm ? 1 : null);
+    const requested = query.data.version ?? null;
+    const voiceId = query.data.voiceId ?? null;
+    const name = 'voice' in query.data ? query.data.voice ?? null : null;
+    const partId = 'partId' in query.data ? query.data.partId : undefined;
+    const partName = 'partName' in query.data ? query.data.partName : undefined;
+    const source = rhythm ? {
+      table: 'rhythm_rankable_results',
+      badges: 'result.rhythm_badge AS rhythmBadge',
+      filter: 'version = ? AND voice_id = ?',
+      bindings: [requested, voiceId],
+    } : {
+      table: 'sight_singing_best_results',
+      badges: 'result.perfect, result.written_octave AS writtenOctave, result.badge',
+      filter: `(? IS NULL OR version = ?) AND (? IS NULL OR voice_name = ?) AND (? IS NULL OR voice_id = ?)
+        AND (? IS NULL OR voice_id GLOB ?) AND (? IS NULL OR instr(voice_name, ?) = 1)`,
+      bindings: [requested, requested, name, name, voiceId, voiceId,
+        partId ?? null, partId ? `${partId}:*` : null, partName ?? null, partName ?? null],
+    };
+    const scores = db.prepare(`WITH bests AS (
+      SELECT result.*, ROW_NUMBER() OVER (
+        PARTITION BY membership_id${partName ? ', voice_name' : ''} ORDER BY score_hundredths DESC, achieved_order
+      ) AS best
+      FROM ${source.table} result
+      WHERE choir_id = ? AND question_id = ? AND ${source.filter} AND (? IS NULL OR speed = ?)
+    )
+    SELECT result.id, result.question_id AS questionId, result.version, result.score_hundredths / 100.0 AS score, result.speed,
+      ${partName ? 'result.membership_id AS memberKey,' : ''}
+      result.voice_id AS voiceId, result.voice_name AS voiceName, ${source.badges},
+      singer.display_name AS displayName, result.membership_id = ? AS own
+    FROM bests result JOIN membership_capabilities singer
+      ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
+    WHERE result.best = 1 AND ${activeResultActor}
+    ORDER BY result.score_hundredths DESC, result.achieved_order`)
+      .bind(choirId, questionId, ...source.bindings, rate, rate, member.id, member.id);
+    const facets = rhythm ? [] : [db.prepare(`SELECT DISTINCT result.voice_name AS voice
+      FROM sight_singing_best_results result JOIN membership_capabilities singer
+      ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
+      WHERE result.choir_id = ? AND result.question_id = ? AND ${activeResultActor} ORDER BY voice`)
+      .bind(choirId, questionId, member.id)];
+    // Question deletion and membership changes must be read in the same snapshot as scores.
+    const edition = resultEdition(kind, choirId, questionId, requested);
+    const [access, listing, metadata] = await db.batch([resultEditionAccess(db, member.id, edition), scores, ...facets]);
+    if (!editionAvailable(access.results[0] as EditionAccess | undefined)) return context.json({ error: 'question_version_not_found' }, 404);
+    const includeBadges = context.req.query('badges') === '1';
+    if (rhythm) {
+      const results = (listing.results as RhythmRow[]).map(({ own, rhythmBadge, ...row }) =>
+        ({ ...row, own: own === 1, ...(includeBadges && rhythmBadge && { rhythmBadge }) }));
+      return context.json({ results, voices: [], speed: speed.data });
+    }
+    // Across editions a part can change track. Keep the first (best) matching label per singer.
+    const seen = new Set<string>();
+    const rows = listing.results as (SingingRow & { memberKey?: string })[];
+    const results = rows.flatMap(({ memberKey, own, perfect, writtenOctave, badge, ...row }) => {
+      if (partName && memberKey) {
+        if (singingPartName(row.voiceName) !== partName || seen.has(memberKey)) return [];
+        seen.add(memberKey);
+      }
+      return { ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, includeBadges ? badge : undefined) };
+    });
+    const voices = (metadata.results as { voice: string }[]).map(row => row.voice);
+    return context.json({ results, voices, partId, partName, ...(voiceId && { voiceId }) });
+  };
 }
 
-export function practiceResultRoutes(kind: PracticeQuestionType, reads: {
-  leaderboard: Handler<AppEnvironment>;
-  list: Handler<AppEnvironment>;
-}) {
+export function practiceResultRoutes(kind: PracticeQuestionType, leaderboard: Handler<AppEnvironment>) {
   const routes = new Hono<AppEnvironment>();
   const base = `/choirs/:choirId/${kind}`;
   const path = `${base}/questions/:questionId/results`;
   routes.use(path, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
-  routes.get(`${base}/leaderboard`, reads.leaderboard);
-  routes.get(path, reads.list);
+  routes.get(`${base}/leaderboard`, leaderboard);
+  routes.get(path, readResultListing(kind));
   routes.post(path, bodyLimit({ maxSize: 4096 }), publishPracticeResult(kind));
   routes.get(`${path}/:resultId`, readResultReceipt(kind));
   routes.delete(`${path}/:resultId`, withdrawPracticeResult(kind));

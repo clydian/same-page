@@ -32,7 +32,7 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     for (const viewport of [{ width: 834, height: 1194 }, { width: 1194, height: 834 }]) {
       await page.setViewportSize(viewport);
       for (const path of ["/admin", "/missing-page"]) {
-        await page.goto(`${server.origin}${path}`);
+        await page.goto(`${server.origin}/app${path}`);
         const control = page.locator(path === "/admin" ? ".admin-header" : ".task-header");
         await control.waitFor();
         if (path === "/admin") await page.getByText("没有匹配的有效乐谱。").waitFor();
@@ -127,7 +127,11 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     }
     await page.locator('.modal-overlay').evaluate(el => el.remove());
     await page.setViewportSize({ width: 834, height: 1000 });
-    await page.goto(`${server.origin}/#home`);
+    // Exercise the real manual install dialog in the signed-in App.
+    await page.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
+      pathname: new URL(route.request().url()).pathname, method: route.request().method(), identity: "member", scenarioId: "home-member-preview-entry", cookie: "",
+    })));
+    await page.goto(`${server.origin}/app/drives`);
     await page.locator('.app-header').waitFor();
     await setInsets(page);
     await page.setViewportSize({ width: 600, height: 390 });
@@ -137,6 +141,8 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     const install = await page.locator('.install-modal').boundingBox();
     assert.ok(install.x >= 64 && install.x + install.width <= 536, `real install modal exceeds safe width: ${JSON.stringify(install)}`);
     await page.keyboard.press('Escape');
+    await page.goto(`${server.origin}/#home`);
+    await page.locator('.app-header').waitFor();
     await page.setViewportSize({ width: 834, height: 1000 });
     await setInsets(page);
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });

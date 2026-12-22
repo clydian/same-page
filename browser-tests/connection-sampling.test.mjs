@@ -85,13 +85,16 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   t.after(() => browser.close());
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
   const page = await context.newPage();
-  const drive = `${origins.direct}/choirs/${choirId}`;
+  const drive = `${origins.direct}/app/choirs/${choirId}`;
   const navigation = page.getByRole('navigation', { name: '主导航' });
   const tab = name => navigation.getByRole('link', { name, exact: true });
   const link = name => page.getByRole('link', { name, exact: true });
   const materials = page.getByRole('navigation', { name: '云盘栏目' }).getByRole('link', { name: '资料', exact: true });
   const scoreReference = page.getByRole('list', { name: '资料' }).getByRole('link', { name: /^本地链路测试/ });
   const fab = page.locator('.connection-fab');
+  const settings = page.getByRole('button', { name: '连接线路', exact: true });
+  const closePanel = page.getByRole('button', { name: '关闭连接面板' });
+  const unreachable = page.locator('.connection-health').filter({ hasText: '暂时连不上' });
   const banner = page.locator('main > .identity-notice').filter({ hasText: /正在连接|暂时无法连接/ });
   await page.goto(origins.direct + '/login');
   assert.equal(await page.evaluate(async credentials => (await fetch('/api/_entry/direct/auth/sign-in/email', {
@@ -109,7 +112,12 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await page.goBack();
   await tab('工具').click();
   await expect(link('节拍器')).toBeVisible();
+  // Mine checks admin access independently of route preparation. Even a
+  // late 403 is evidence of connectivity and supersedes a concurrent probe.
+  const access = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/admin/session') &&
+    response.request().method() === 'GET');
   await tab('我的').click();
+  assert.equal(await (await access).finished(), null);
   const logout = page.getByRole('button', { name: '退出登录', exact: true });
   await expect(logout).toBeVisible();
   await expect(tab('首页')).toBeVisible();
@@ -118,9 +126,9 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   // The browser stays online. Open the real settings panel to probe both failed routes.
   await waitForReadyRoutes(page);
   network.directBroken = network.backupBroken = true;
-  await page.getByRole('button', { name: /^连接线路/ }).click();
-  await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await settings.click();
+  await expect(unreachable).toHaveCount(2);
+  await closePanel.click();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
   for (const name of ['首页', '文件', '工具', '我的']) {
     await tab(name).click();
@@ -157,11 +165,18 @@ test('chromium: a connection outage reaches the four workspace tabs and clears a
   await expect(fab).toHaveCount(0);
   await page.goBack();
   await expect(fab).toHaveAttribute('aria-label', /连接异常/);
-  network.directBroken = network.backupBroken = false;
+  // A successful response can remove the warning as soon as either route recovers.
   await fab.click();
+  await expect(unreachable).toHaveCount(2);
+  await closePanel.click();
+  await expect(fab).toHaveAttribute('aria-label', /连接异常/);
+  await tab('我的').click();
+  network.directBroken = network.backupBroken = false;
+  await settings.click();
   await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
+  await waitForReadyRoutes(page);
   await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+  await closePanel.click();
   await expect(fab).toHaveCount(0);
 });
 
@@ -171,14 +186,15 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+  // A regular member has no owner-only expiry reminder whose late response
+  // could supersede the offline event even after all identities are ready.
+  const member = fixture.accounts[1];
   await page.goto(fixture.origins.direct + '/login');
   assert.equal(await page.evaluate(async account => (await fetch('/api/_entry/direct/auth/sign-in/email', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
-  })).status, fixture.accounts[0]), 200);
+  })).status, member), 200);
   await page.goto(`${fixture.origins.direct}/choirs/${fixture.choirId}`);
   await expect(page.locator('.file-row__open').first()).toBeVisible();
-  // Let startup responses settle before emitting offline. A later successful
-  // response would legitimately clear the floating warning before the click.
   await waitForReadyRoutes(page);
   const offline = () => page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
@@ -187,21 +203,26 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   await offline();
   const fab = page.locator('.connection-fab');
   await expect(fab).toHaveAccessibleName(/浏览器离线/);
-  await fab.click();
-  await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
+  // Opening the panel would itself probe the routes and clear the warning.
+  // First prove that the business response alone restores the UI.
   assert.equal(await page.evaluate(async () => {
     const { connections } = await import('/src/client/connection/connection.ts');
     return (await connections.fetch('/api/choirs')).status;
   }), 200);
   assert.equal(await page.evaluate(() => navigator.onLine), false);
-  const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
-  await expect.poll(async () => (await snapshot()).checking).toBe(false);
-  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
-  await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
   await expect(fab).toHaveCount(0);
-  await page.getByRole('button', { name: '关闭连接面板' }).click();
+
+  await waitForReadyRoutes(page);
   await offline();
   await expect(fab).toHaveAccessibleName(/浏览器离线/);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(fab).toHaveCount(0);
+
+  await page.getByRole('link', { name: '我的', exact: true }).click();
+  await page.getByRole('button', { name: '连接线路', exact: true }).click();
+  await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
+  await waitForReadyRoutes(page);
+  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
+  await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
 });

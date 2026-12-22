@@ -7,12 +7,10 @@ export const readerRoute = preloadRoute(() => import("../routes/reader-page"));
 export const loadReaderPage = readerRoute.preload;
 
 export async function prepareReaderRuntime() {
-  const [, pdf] = await Promise.all([
+  await Promise.all([
     loadReaderPage(),
-    import("./pdf-document"),
+    import("./pdf-document").then(pdf => pdf.prepareFirstPdfWorker()),
   ]);
-  pdf.preloadPdfWorkerAsset();
-  pdf.preloadPdfEngine();
   document.documentElement.dataset.readerRuntime = "ready";
 }
 

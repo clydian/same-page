@@ -1,5 +1,7 @@
 {
   "home": {
+    "installFirst": "Öffne die Installationsseite und folge den Hinweisen für dein Gerät, um die App zum Startbildschirm hinzuzufügen.",
+    "openInstall": "Installationsseite öffnen",
     "features": "Produktmerkmale",
     "summary": "Ein Notenlaufwerk für Chöre. Lest und kommentiert gemeinsam, hört eure Stimme in MusicXML und übt Blattsingen und Rhythmus.",
     "title": "Eine Partitur, eine Probe",

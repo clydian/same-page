@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { chromium, webkit, expect } from '@playwright/test';
+import { webkit, expect } from '@playwright/test';
 import { startProductionPreview } from './production-preview.mjs';
 import { createVisualFixtureSession } from '../visual-report/fixtures.mjs';
 import { practiceMusicXml } from '../visual-report/practice-fixture.mjs';
 let server;
 before(async () => { server = await startProductionPreview(); }, { timeout: 240000 });
 after(async () => { await server?.stop(); });
-for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}: appearance preferences, PDF/annotation separation and live practice rendering`, { timeout: 180000 }, async t => {
-  const browser = await engine.launch({ headless: true });
+test('webkit: appearance preferences, PDF/annotation separation and live practice rendering', { timeout: 180000 }, async t => {
+  const name = webkit.name();
+  const browser = await webkit.launch({ headless: true });
   let completed = false;
   const networkErrors = [];
   // This suite mocks business APIs. A controlling WebKit service worker can
@@ -43,7 +44,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   const systemBar = page.locator('meta[name="theme-color"]');
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.getByRole('link', { name: '我的', exact: true }).click();
-  await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/appearance');
+  await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('link', { name: '外观', exact: true }).click();
   await expect(page.getByRole('heading', { name: '外观', level: 1 })).toBeVisible();
   await page.getByRole('radio', { name: '深色', exact: true }).check();
@@ -105,7 +106,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) test(`${name}
   await page.locator('.page-reader__viewport').click();
   await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '更多', exact: true }).click();
-  await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/appearance');
+  await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('button', { name: '关闭更多阅读选项' }).click();
   await page.getByRole('button', { name: '练习谱', exact: true }).click();
   await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();

@@ -50,7 +50,7 @@ const specialties = [
     smoke: [
       "appearance", "attachment-revision-cors", "attachments-smoke", "reader-practice-exit",
       "musicxml-audio-clock", "musicxml-audio-session", "musicxml-audio-suspension", "musicxml-solfege",
-      "opus-playback", "pitch-monitor-permission", "practice-catalog", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
+      "opus-playback", "pitch-monitor-permission", "pitch-monitor-recovery", "practice-catalog", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
       "sight-singing-audio", "sight-singing-continuity", "sight-singing-layout", "sight-singing-part-lines",
       "sight-singing-question-range", "sight-singing-result-marks", "sight-singing-solfege",
       "sight-singing-upload-validation", "standalone-metronome", "piano", "transcription", "connections",
@@ -60,7 +60,7 @@ const specialties = [
     paths: /^src\/client\/(routes\/(workspace-page|microphone-guide)\.tsx$|pitch-monitor\/|piano\/use-piano-display\.ts$)/,
     visual: ["workspace-tabs", "responsive-navigation"],
     smoke: [
-      "piano", "music-glossary", "pitch-monitor-permission", "pitch-monitor-spectrogram", "standalone-metronome", "sight-singing-continuity",
+      "piano", "music-glossary", "pitch-monitor-permission", "pitch-monitor-recovery", "pitch-monitor-spectrogram", "standalone-metronome", "sight-singing-continuity",
       "rhythm-practice-controls", "app-settings", "transcription",
     ],
   },

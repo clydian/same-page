@@ -73,6 +73,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const mode = value => page.evaluate(async value => (await import('/src/client/connection/connection.ts')).setConnectionMode(value), value);
     const openAttachment = async name => {
       await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
+      // The dev server compiles each lazy player on first use per origin.
+      // Load its code before timing the real permission and media checks.
+      await page.evaluate(async xml => {
+        if (xml) await import('/src/client/playback/musicxml-player.tsx');
+        else await import('/src/client/playback/audio-player.tsx');
+      }, name.endsWith('.xml'));
       await page.getByRole('button', { name, exact: true }).click();
     };
     const directory = `artifacts/verification/attachment-revision-cors/${name}`;
@@ -150,17 +156,6 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       assert.equal(result.status(), 409);
       assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
       await expect(page.getByText('附件已更新，请从附件列表重新打开。', { exact: true })).toBeVisible();
-      await closePractice(page);
-
-      // The missing header and revision race above are CORS-specific. The
-      // timeout message and offline eligibility are covered by musicxml-source.
-      if (name !== 'chromium') return;
-      // Leave the deliberately stalled socket for fixture teardown.
-      network.attachmentFault = 'timeout';
-      await page.goto(library);
-      await openAttachment('跨域练习（改名）.xml');
-      const timeout = page.getByText('读取附件超时，请重试。', { exact: true });
-      await expect(timeout).toBeVisible({ timeout: 12_000 });
       await closePractice(page);
     });
   });

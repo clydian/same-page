@@ -1,5 +1,5 @@
 import type { Melody, MelodyVoice, PlaybackNote } from './melody';
-import { assessNotes, measureTakeScore, sightSingingExtraBadge, sungRests, takeScore, type PitchFrame } from './pitch-feedback';
+import { assessNotes, measureTakeScore, sightSingingExtraBadge, takeScore, type PitchFrame } from './pitch-feedback';
 
 export type SingingLine = { voice: MelodyVoice; melody: Melody };
 export type SingingPart = {
@@ -25,16 +25,13 @@ export function selectSingingPart(parts: SingingPart[], choice: string) {
 type ReviewLine = SingingLine & { answer: PlaybackNote[] };
 
 export function scoreSingingPart(lines: readonly [ReviewLine, ...ReviewLine[]], frames: PitchFrame[], shift: number, sampleStep?: number) {
-  const { leadIn, duration } = lines[0].melody;
+  const { leadIn } = lines[0].melody;
   const compareLines = lines.length > 1;
   const candidates = lines.map(line => {
     const { notes } = line.melody;
     const review = assessNotes(notes.filter(note => note.start >= leadIn), frames, compareLines, sampleStep, shift);
-    // Playback includes ornaments omitted from pitch scoring. Keep them out of the gaps.
-    const sounded = compareLines ? [...notes, ...line.answer].sort((a, b) => a.start - b.start) : notes;
-    const extra = compareLines ? sungRests(sounded, frames, leadIn, duration, shift) : 0;
     const scoreTake = sampleStep === undefined ? takeScore : measureTakeScore;
-    const score = scoreTake(review, extra, sampleStep !== undefined || compareLines && frames.length > 0);
+    const score = scoreTake(review, sampleStep !== undefined || compareLines && frames.length > 0);
     return { line, review, score };
   });
   // Stable source order breaks exact ties after score, completeness, register and matched notes.
