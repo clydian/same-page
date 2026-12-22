@@ -43,7 +43,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
     if (/\/(?:pdf\.worker-|musicxml-engine-|sonivox\.sf2)/.test(new URL(request.url()).pathname)) heavy.push(request.resourceType());
   });
   await external.goto(fixture.origin);
-  await external.locator("#faq").getByRole("link", { name: "打开安装页" }).click();
+  await external.getByRole("button", { name: "主导航" }).click();
+  await external.getByRole("menuitem", { name: "FAQ" }).click();
+  await expect(external).toHaveURL(fixture.origin + "/faq");
+  await external.reload();
+  await expect(external.getByRole("heading", { name: "怎么安装合谱？" })).toBeVisible();
+  await external.getByRole("link", { name: "打开安装页" }).click();
   await expect(external).toHaveURL(fixture.origin + "/app/install");
   await expect(external.getByText(/点分享按钮/)).toBeVisible();
   await expect(external.getByRole("alert")).toHaveCount(0);
