@@ -2339,11 +2339,12 @@ h1 {
 
 .page-reader__pager-window {
   position: relative;
-  overflow: visible;
+  overflow-x: clip;
 }
 
 .page-reader__canvas-stage:has([data-gesture-preview]),
-.page-reader__pager-window[data-gesture-preview] {
+.page-reader__pager-window[data-gesture-preview],
+.page-reader__pager-window[data-mixed-widths] {
   overflow: visible;
 }
 
@@ -2365,9 +2366,12 @@ h1 {
 }
 
 .page-reader__pager-track[data-page-turn-phase="settling"],
-.continuous-reader__page[data-page-turn-phase="settling"],
-[data-page-turn-phase="settling"] .annotated-pdf-page {
+.continuous-reader__page[data-page-turn-phase="settling"] {
   transition: transform var(--page-turn-duration, 300ms) cubic-bezier(0.22, 0.72, 0.18, 1);
+}
+
+.page-reader__pager-window[data-mixed-widths][data-turn-settling] {
+  transition: clip-path var(--page-turn-duration, 300ms) cubic-bezier(0.22, 0.72, 0.18, 1);
 }
 
 .page-reader__sheet {

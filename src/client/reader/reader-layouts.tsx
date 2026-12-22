@@ -106,12 +106,38 @@ export function PageLayout({
   );
   const renderedWidth = Math.max(1, fitWidth * zoom);
   const renderedHeight = renderedWidth / pageRatio;
-  // Full-width papers meet during the slide. Fitted papers keep their own margins.
-  const pageTurnDistance = Math.max(1, size.width);
+  const gestureExtent = Math.max(1, size.width);
   const showPageWindow = !annotationProps.editing || pager.phase !== "idle";
   const pageItems: PagedReaderItem[] = showPageWindow
     ? pager.items
     : [{ page: currentPage, position: 0 }];
+  // During a handoff the outgoing page can still be visible on the opposite
+  // side from the requested target. Position both neighbors independently.
+  const previous = pageItems.find(item => item.position === -1);
+  const next = pageItems.find(item => item.position === 1);
+  const previousRatio = usePdfPageAspectRatio(document, previous?.page ?? currentPage);
+  const nextRatio = usePdfPageAspectRatio(document, next?.page ?? currentPage);
+  const visibleWidth = Math.min(gestureExtent, renderedWidth);
+  const previousWidth = previous ? calculateFittedPageWidth(size.width, size.height, previousRatio) : visibleWidth;
+  const nextWidth = next ? calculateFittedPageWidth(size.width, size.height, nextRatio) : visibleWidth;
+  // Touching papers are separated by half the sum of their widths. Keep
+  // gesture thresholds in viewport units and cap travel at the next center.
+  const leftDistance = (visibleWidth + previousWidth) / 2;
+  const rightDistance = (visibleWidth + nextWidth) / 2;
+  const distance = pager.progress < 0 ? rightDistance : leftDistance;
+  const offset = pager.phase === "settling" ? pager.progress * distance
+    : Math.max(-rightDistance, Math.min(leftDistance, pager.progress * gestureExtent));
+  const mixedWidths = pager.phase !== "idle" && (previousWidth !== visibleWidth || nextWidth !== visibleWidth);
+  const margin = (visibleWidth - distance) * Math.abs(offset) / distance;
+  // A long drag may already have centered the destination. No CSS
+  // transitionend will fire in that case, so finish through the same gate.
+  const lastOffset = useRef(0);
+  const { phase, finishTransition } = pager;
+  useLayoutEffect(() => {
+    const alreadyCentered = offset !== 0 && lastOffset.current === offset;
+    lastOffset.current = offset;
+    if (phase === "settling" && alreadyCentered) finishTransition();
+  }, [offset, phase, finishTransition]);
   const previousPage = useRef(currentPage);
   useLayoutEffect(() => {
     if (previousPage.current === currentPage) return;
@@ -155,12 +181,11 @@ export function PageLayout({
     gestureRevision: `${fitRequest}:${size.width}:${size.height}`,
 
     pageTurn: pager.gesture,
-    pageTurnExtent: pageTurnDistance,
+    pageTurnExtent: gestureExtent,
     pageTurnProgress: committed => {
       samplePageTurnAnimations(trackRef.current);
-      // The incoming paper also moves within its slot to arrive centered.
-      // Read its painted position before it becomes the current paper; the
-      // track alone omits that movement, especially in landscape gutters.
+      // Rebase the actual painted offset in viewport units, even when
+      // the fitted paper has already reached the center before release.
       const viewport = containerRef.current;
       const target = trackRef.current?.querySelector<HTMLElement>(
         "[data-page-turn-target] .annotated-pdf-page",
@@ -172,10 +197,10 @@ export function PageLayout({
           outgoingLeft: outgoing.getBoundingClientRect().left, incomingLeft: paper.left };
         const bounds = viewport.getBoundingClientRect();
         const centeredLeft = bounds.left + (viewport.clientWidth - paper.width) / 2;
-        return (paper.left - centeredLeft) / pageTurnDistance - Math.sign(pager.targetPage - pager.anchorPage);
+        return (paper.left - centeredLeft) / gestureExtent - Math.sign(pager.targetPage - pager.anchorPage);
       }
       const track = trackRef.current;
-      return track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 / pageTurnDistance : pager.progress;
+      return track ? new DOMMatrixReadOnly(getComputedStyle(track).transform).m41 / gestureExtent : pager.progress;
     },
 
   });
@@ -205,26 +230,33 @@ export function PageLayout({
           <div
             className="page-reader__pager-window"
             ref={previewBoundaryRef}
+            data-mixed-widths={mixedWidths || undefined}
+            data-turn-settling={pager.phase === "settling" || undefined}
             style={{
               width: renderedWidth,
               height: renderedHeight,
-            }}
+              "--page-turn-duration": `${PAGE_TURN_SETTLE_MS}ms`,
+              clipPath: mixedWidths
+                ? `inset(-100vh ${renderedWidth - visibleWidth - position.x + margin}px -100vh ${position.x + margin}px)`
+                : undefined,
+            } as CSSProperties}
           >
             <div
               className="page-reader__pager-track"
               ref={trackRef}
-              {...pageTurnPresentation(pager, pageTurnDistance)}
+              {...pageTurnPresentation(pager, offset)}
             >
               {pageItems.map((item) => (
                 <div
                   aria-hidden={item.position === 0 ? undefined : true}
+                  inert={item.position !== 0}
                   className="page-reader__sheet"
                   data-page-number={item.page}
                   data-page-turn-current={item.position === 0 || undefined}
                   data-page-turn-target={item.page === pager.targetPage || undefined}
                   key={pager.renderKey(item.page)}
                   style={{
-                    "--page-turn-slot-offset": `${item.position * pageTurnDistance}px`,
+                    "--page-turn-slot-offset": `${item.position * (item.position < 0 ? leftDistance : rightDistance)}px`,
                     ...(item.position !== 0 ? {
                       width: size.width, height: size.height,
                       left: position.x - Math.max(0, (size.width - renderedWidth) / 2),
@@ -240,10 +272,8 @@ export function PageLayout({
                     <AnnotatedPdfPage
                       document={document}
                       pageNumber={item.page}
-                      width={item.position === 0 ? renderedWidth : undefined}
-                      fitViewport={item.position === 0 ? undefined : size}
-                      turn={item.position === 0 ? undefined : { position: item.position, progress: pager.progress }}
-                      aspectRatio={item.page === currentPage ? pageRatio : undefined}
+                      width={item.position === 0 ? renderedWidth : item.position < 0 ? previousWidth : nextWidth}
+                      aspectRatio={item.position === 0 ? pageRatio : item.position < 0 ? previousRatio : nextRatio}
                       annotationProps={{ ...annotationProps, editing: item.position === 0 && annotationProps.editing, onPencilStart: item.position === 0 && pager.phase === "idle" ? annotationProps.onPencilStart : undefined }}
                       interactionRef={annotationProps.editing && item.position === 0 ? noteInteraction : undefined}
                       onPageRenderStart={pager.beginPageRender}
@@ -372,13 +402,13 @@ export function ContinuousLayout({
 }
 
 // Only paged reading uses a horizontal transition.
-function pageTurnPresentation(pager: PagedReader, extent: number, slot = 0, top = 0, active = true) {
+function pageTurnPresentation(pager: PagedReader, offset: number) {
   return {
-    "data-page-turn-phase": active ? pager.phase : "idle",
-    "data-page-turn-progress": active ? pager.progress : 0,
-    style: { "--page-turn-duration": `${PAGE_TURN_SETTLE_MS}ms`, transform: `translate3d(${active ? (pager.progress + slot) * extent : 0}px, ${top}px, 0)` } as CSSProperties,
+    "data-page-turn-phase": pager.phase,
+    "data-page-turn-progress": pager.progress,
+    style: { transform: `translate3d(${offset}px, 0, 0)` },
     onTransitionEnd: (event: ReactTransitionEvent<HTMLDivElement>) => {
-      if (active && slot === 0 && event.target === event.currentTarget && event.propertyName === "transform") pager.finishTransition();
+      if (event.target === event.currentTarget && event.propertyName === "transform") pager.finishTransition();
     },
   };
 }
@@ -566,9 +596,7 @@ function PdfPageThumbnail({
 function AnnotatedPdfPage({
   document,
   pageNumber,
-  width,
-  fitViewport,
-  turn,
+  width: renderedWidth,
   aspectRatio,
   annotationProps,
   onPageRenderStart,
@@ -579,9 +607,7 @@ function AnnotatedPdfPage({
 }: {
   document: PDFDocumentProxy;
   pageNumber: number;
-  width?: number;
-  fitViewport?: { width: number; height: number };
-  turn?: { position: number; progress: number };
+  width: number;
   aspectRatio?: number;
   annotationProps: AnnotationPageProps;
   onPageRenderStart?(page: number): PdfPageRenderLease;
@@ -595,7 +621,6 @@ function AnnotatedPdfPage({
     pageNumber,
     aspectRatio,
   );
-  const renderedWidth = width ?? calculateFittedPageWidth(fitViewport!.width, fitViewport!.height, resolvedAspectRatio);
   return (
     <div
       onPointerDownCapture={event => {
@@ -611,9 +636,6 @@ function AnnotatedPdfPage({
       style={{
         width: renderedWidth,
         height: renderedWidth / resolvedAspectRatio,
-        // Enter at the paper edge, then arrive centered even when the target
-        // has a different aspect ratio from the zoomed current page.
-        transform: turn && fitViewport ? `translateX(${turn.position * (Math.abs(turn.progress) - 1) * Math.max(0, (fitViewport.width - renderedWidth) / 2)}px)` : undefined,
       }}
     >
       <PdfPageCanvas

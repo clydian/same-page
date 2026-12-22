@@ -31,18 +31,16 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
     pathname: new URL(route.request().url()).pathname, method: route.request().method(),
     identity: "member", scenarioId: "reader-controls-narrow", cookie: "",
   })));
-  await context.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
+  // Seed the fixture user's preferences before bootstrap. The separate
+  // appearance suite covers the settings controls and their persistence.
+  await context.addInitScript(() => {
+    localStorage.setItem("reader-gesture-hint-seen", "true");
+    localStorage.setItem("same-page:appearance:user:visual-user-member",
+      JSON.stringify({ interfaceTheme: "dark", darkPaper: "inverted" }));
+  });
   const page = await context.newPage();
-  const drive = `${server.origin}/app/choirs/visual-choir`;
-  await page.goto(drive);
-  await page.getByRole("link", { name: "我的", exact: true }).tap();
-  // Drive settings populate above Appearance when bootstrap resolves.
-  await expect(page.getByRole("link", { name: "阅读偏好", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "外观", exact: true }).tap();
-  await page.getByRole("radio", { name: "深色", exact: true }).check();
-  await page.getByRole("radio", { name: "深色界面下的谱面：反色" }).check();
-  await page.goto(drive);
-  await page.getByRole("link", { name: "排练示例 · 秋日合唱", exact: true }).tap();
+  await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
+  await expect(page.locator("html")).toHaveAttribute("data-paper-theme", "inverted", { timeout: 30000 });
 
   const track = page.locator(".page-reader__pager-track");
   const current = track.locator("[data-page-turn-current]");
@@ -67,6 +65,47 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
   await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y: 400 }] });
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(current).toHaveAttribute("data-page-number", "1");
+});
+
+test("fitted sheets share a fixed window and a long swipe stops at the next center", async t => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ locale: "zh-CN", viewport: { width: 1200, height: 600 },
+    hasTouch: true, serviceWorkers: "block", reducedMotion: "no-preference" });
+  await page.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
+    pathname: new URL(route.request().url()).pathname, method: route.request().method(),
+    identity: "member", scenarioId: "reader-controls-narrow", cookie: "",
+  })));
+  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
+  await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
+  const viewport = page.locator(".page-reader__viewport");
+  const current = viewport.locator("[data-page-turn-current] [data-pdf-canvas-active]");
+  await current.waitFor();
+  const initial = await current.boundingBox();
+  // On a wide viewport the transparent margins of the next slot overlap
+  // the center of the current sheet. Only the current sheet owns input.
+  assert.ok(initial.width < 600);
+  await viewport.locator('[data-page-number="2"] [data-pdf-canvas-active]').waitFor({ state: "attached" });
+  const centerPage = () => current.evaluate(canvas => {
+    const { x, y, width, height } = canvas.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2)
+      ?.closest(".page-reader__sheet")?.dataset.pageNumber;
+  });
+  assert.equal(await centerPage(), "1");
+  await send(viewport, "down", [1000]);
+  await send(viewport, "move", [868]);
+  await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").waitFor();
+  await checkDrag(viewport, -132);
+  const frame = viewport.locator(".page-reader__pager-window");
+  await expect(frame).toHaveCSS("overflow-x", "clip");
+  await expect(frame).toHaveCSS("clip-path", "none");
+  await send(viewport, "move", [100]);
+  await checkDrag(viewport, -initial.width);
+  const target = await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").boundingBox();
+  assert.ok(Math.abs(target.x - initial.x) < 1);
+  await send(viewport, "up", [100]);
+  await expect.poll(() => currentPage(viewport)).toBe(2);
+  assert.equal(await centerPage(), "2");
 });
 
 test("a painted destination stays selected when resizing delays its redraw during a swipe", async t => {
@@ -174,6 +213,7 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
 
       await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").waitFor();
       await send(viewport, "move", xs(allowance + 105));
+      await checkDrag(viewport, -105);
       const directory = "artifacts/verification/302";
       await mkdir(directory, { recursive: true });
       if (editing && zoom === 2) await page.screenshot({ path: `${directory}/${name}-page-drag.png` });
@@ -200,10 +240,31 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
       assert.equal(await viewport.locator('[data-edit-page-turn]').count(), 0);
       if (editing) await expect(viewport.locator('.annotation-overlay[data-editing]')).toHaveAttribute("data-tool", "ink");
       if (editing && zoom === 2) await page.screenshot({ path: `${directory}/${name}-page-complete.png` });
+      // The return gesture has a wider destination. It should follow the
+      // finger by the same distance and still cancel on a slow release.
+      await send(viewport, "down", xs(0));
+      await send(viewport, "move", xs(-105));
+      await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").waitFor();
+      await checkDrag(viewport, 105);
+      await page.waitForTimeout(150);
+      await send(viewport, "up", xs(-105));
+      await expect(viewport.locator('[data-page-turn-phase="settling"]')).toHaveCount(0);
+      assert.equal(await currentPage(viewport), 2);
       await context.close();
     }
   });
 }
+async function checkDrag(viewport, offset) {
+  await expect.poll(() => viewport.evaluate((node, expected) => {
+    const paper = flag => node.querySelector(`[data-page-turn-${flag}] .annotated-pdf-page`).getBoundingClientRect();
+    const target = paper("target"), current = paper("current");
+    const gap = expected < 0 ? target.left - current.right : current.left - target.right;
+    const track = node.querySelector(".page-reader__pager-track").getBoundingClientRect();
+    const frame = node.querySelector(".page-reader__pager-window").getBoundingClientRect();
+    return Math.max(Math.abs(gap), Math.abs(track.left - frame.left - expected));
+  }, offset)).toBeLessThan(1);
+}
+
 async function currentPage(viewport) {
   return viewport.evaluate(node => {
     const current = node.querySelector("[data-page-turn-current]");
