@@ -29,7 +29,7 @@ after(async () => {
 });
 
 async function holdNextRead(t, page, url) {
-  const snapshot = Promise.withResolvers();
+  let snapshot;
   const release = Promise.withResolvers();
   let held = false;
   t.after(() => release.resolve());
@@ -38,11 +38,17 @@ async function holdNextRead(t, page, url) {
     held = true;
     const response = await route.fetch();
     assert.equal(response.status(), 200);
-    snapshot.resolve(await response.json());
+    snapshot = await response.json();
     await release.promise;
     await route.fulfill({ response }).catch(() => undefined);
   });
-  return { snapshot: snapshot.promise, release: release.resolve };
+  return {
+    async snapshot() {
+      await expect.poll(() => snapshot, { message: "Expected a held ranking response" }).toBeDefined();
+      return snapshot;
+    },
+    release: release.resolve,
+  };
 }
 
 test("a loaded sight-singing question survives offline and a failed identity refresh", { timeout: 90_000 }, async t => {
@@ -177,7 +183,8 @@ test("a loaded sight-singing question survives offline and a failed identity ref
 
   await cold.getByRole("button", { name: new RegExp(title) }).click();
   const resultsUrl = `${question}/results`;
-  const filteredUrl = `${resultsUrl}?badges=1&version=1&partId=0&speed=1`;
+  // The panel opens on the overall board. Only speed changes in this flow.
+  const speedRanking = url => url.origin + url.pathname === resultsUrl && url.searchParams.get("speed") === "1";
   const posting = Promise.withResolvers();
   const releasePost = Promise.withResolvers();
   t.after(() => releasePost.resolve());
@@ -188,21 +195,21 @@ test("a loaded sight-singing question survives offline and a failed identity ref
     }
     await route.continue();
   });
-  const oldResults = await holdNextRead(t, cold, filteredUrl);
+  const oldResults = await holdNextRead(t, cold, speedRanking);
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
   await cold.getByRole("button", { name: "知道了", exact: true }).click();
   await cold.getByRole("button", { name: "再试一次", exact: true }).click();
   await posting.promise;
   await cold.getByRole("button", { name: "最佳成绩", exact: true }).click();
   const resultsPanel = cold.getByRole("dialog", { name: "最佳成绩", exact: true });
+  await expect(resultsPanel.getByLabel("成绩声部")).toHaveValue("");
   await resultsPanel.getByLabel("成绩速度").selectOption("1");
-  assert.deepEqual((await oldResults.snapshot).results, []);
-  const boardUrl = `${challengeApi}/leaderboard?badges=1`;
-  const oldBoard = await holdNextRead(t, cold, boardUrl);
+  assert.deepEqual((await oldResults.snapshot()).results, []);
+  const oldBoard = await holdNextRead(t, cold, boardRequest);
 
   // The filtered GET captured the old server rows. A post-write GET must
   // complete even while that pre-write response is still held.
-  const freshResults = cold.waitForResponse(filteredUrl, { timeout: 5_000 });
+  const freshResults = cold.waitForResponse(response => speedRanking(new URL(response.url())), { timeout: 5_000 });
   releasePost.resolve();
   assert.equal((await (await freshResults).json()).results.length, 1);
   oldResults.release();
@@ -211,10 +218,10 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await expect(resultsPanel.getByLabel("成绩速度")).toHaveValue("1");
 
   // Publication refreshed the board too. Hold that snapshot across withdrawal.
-  assert.equal((await oldBoard.snapshot).results.length, 1);
+  assert.equal((await oldBoard.snapshot()).results.length, 1);
   await ownScore.getByRole("button", { name: /更多操作$/ }).click();
   await cold.getByRole("menuitem", { name: "撤下成绩", exact: true }).click();
-  const freshBoard = cold.waitForResponse(boardUrl, { timeout: 5_000 });
+  const freshBoard = cold.waitForResponse(boardRequest, { timeout: 5_000 });
   await cold.getByRole("dialog", { name: "撤下成绩", exact: true })
     .getByRole("button", { name: "撤下成绩", exact: true }).click();
   assert.deepEqual((await (await freshBoard).json()).results, []);

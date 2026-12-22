@@ -42,7 +42,7 @@ function pinTap(page, offset, leadTime = 0) {
   }, { offset, leadTime });
 }
 
-const replayAudio = page => page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === 2));
+const replayAudio = page => page.evaluate(() => window.rhythmEvidence.attacks.filter(item => item.context === window.rhythmEvidence.contexts));
 async function answerAttack(page) {
   await expect.poll(async () => (await replayAudio(page)).some(item => item.channels === 2 && item.audible && item.duration > .1)).toBe(true);
   return (await replayAudio(page)).find(item => item.channels === 2);

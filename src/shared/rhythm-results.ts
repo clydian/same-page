@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { sightSingingScoreSchema, sightSingingSpeedSchema, sightSingingVoiceNameSchema } from './sight-singing-results';
+import { rhythmBadgeSchema, sightSingingScoreSchema, sightSingingSpeedSchema, sightSingingVoiceNameSchema } from './sight-singing-results';
 
 export const rhythmLatencyLimit = 300;
 export const rhythmVoiceIdSchema = z.string().max(64).regex(/^\d+:\d+:\d+$/);
-const rhythmBadgeSchema = z.enum(['near', 'all', 'perfect']);
 export type RhythmBadge = z.infer<typeof rhythmBadgeSchema>;
 const rhythmResultFields = z.object({
   id: z.uuid(), version: z.number().int().positive(), score: sightSingingScoreSchema,

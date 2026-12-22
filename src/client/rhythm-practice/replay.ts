@@ -7,7 +7,7 @@ import { RhythmAudioRun } from './audio-run';
 import { rhythmReplayEvents, rhythmReplayNotes, rhythmReplaySamples, scheduleRhythmReplayTaps } from './replay-sound';
 import { rhythmElapsed, type RhythmScore } from './scoring';
 
-function reviewClick(context: AudioContext) {
+export function rhythmClickBuffer(context: AudioContext) {
   const samples = rhythmReplaySamples(context.sampleRate);
   const buffer = context.createBuffer(1, samples.length, context.sampleRate);
   buffer.getChannelData(0).set(samples);
@@ -75,7 +75,7 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
         const answer = soundFont ? createPracticePartAudio([notes], bounds.end - from, soundFont, context.sampleRate, ACOUSTIC_PIANO) : null;
         const startAt = context.currentTime + .12;
         const origin = audio.clockOrigin(startAt);
-        audio.own(scheduleRhythmReplayTaps(context, reviewClick(context), startAt, rhythmReplayEvents(score, from), tapGain));
+        audio.own(scheduleRhythmReplayTaps(context, rhythmClickBuffer(context), startAt, rhythmReplayEvents(score, from), tapGain));
         if (answer) audio.own(scheduleChoirBacking(context, answer, startAt, answerGain, audio.interrupt));
         audio.animate(now => {
           const elapsed = Math.max(0, rhythmElapsed(now, origin));

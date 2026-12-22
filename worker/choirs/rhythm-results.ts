@@ -3,12 +3,15 @@ import type { PublishedRhythmResult, RhythmBadge, RhythmLeaderboard } from '../.
 import type { AppEnvironment } from '../env';
 import { activeResultActor, practiceResultRoutes, readOrdinaryPracticeMember } from './practice-result-storage';
 
+import { practiceLeaderboard } from './practice-leaderboard';
+
 type RankRow = Omit<PublishedRhythmResult, 'own' | 'rhythmBadge'> & { rhythmBadge: RhythmBadge | null };
 type LeaderboardRow = RankRow & { participantCount: number };
 
 export const rhythmResultRoutes = practiceResultRoutes('rhythm', leaderboard);
 
 async function leaderboard(context: Context<AppEnvironment>) {
+  if (context.req.query('scope') === 'overall') return practiceLeaderboard(context, 'rhythm');
   context.header('Cache-Control', 'no-store');
   const { choirId } = context.req.param(), db = context.env.DB;
   const member = await readOrdinaryPracticeMember(context, choirId);

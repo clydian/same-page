@@ -90,6 +90,8 @@ type SingingRow = Omit<PublishedSightSingingResult, 'own' | 'perfect' | 'written
 
 function readResultListing(kind: PracticeQuestionType) {
   const rhythm = kind === 'rhythm';
+  const overallScope = z.object({ questionId: resultUuid, version: resultVersion.optional(),
+    voiceId: rhythmVoiceIdSchema.optional(), voice: sightSingingVoiceNameSchema.optional() });
   const scope = rhythm
     ? z.object({ questionId: resultUuid, version: resultVersion, voiceId: rhythmVoiceIdSchema })
     : z.object({ questionId: resultUuid, version: resultVersion.optional(), voiceId: sightSingingVoiceIdSchema.optional(),
@@ -98,14 +100,16 @@ function readResultListing(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     const { choirId, questionId } = context.req.param(), db = context.env.DB;
     const member = await readResultMember(context, choirId);
-    const query = scope.safeParse({ questionId, version: context.req.query('version'),
+    assertPracticeUser(context, member.userId, 'optional');
+    const overall = rhythm && context.req.query('scope') === 'overall';
+    const query = (overall ? overallScope : scope).safeParse({ questionId, version: context.req.query('version'),
       voiceId: context.req.query('voiceId'), voice: context.req.query('voice'),
       partId: context.req.query('partId'), partName: context.req.query('partName') });
     if (!query.success) return context.json({ error: 'invalid_question_version' }, 400);
     const speed = (rhythm ? rhythmSpeed : singingSpeed).safeParse(context.req.query('speed'));
     if (!speed.success) return context.json({ error: 'invalid_speed' }, 400);
     // Old rhythm clients expect only 1×. Singing defaults to all speeds and editions.
-    const rate = speed.data === 'all' ? null : speed.data ?? (rhythm ? 1 : null);
+    const rate = speed.data === 'all' ? null : speed.data ?? (rhythm && !overall ? 1 : null);
     const requested = query.data.version ?? null;
     const voiceId = query.data.voiceId ?? null;
     const name = 'voice' in query.data ? query.data.voice ?? null : null;
@@ -114,8 +118,8 @@ function readResultListing(kind: PracticeQuestionType) {
     const source = rhythm ? {
       table: 'rhythm_rankable_results',
       badges: 'result.rhythm_badge AS rhythmBadge',
-      filter: 'version = ? AND voice_id = ?',
-      bindings: [requested, voiceId],
+      filter: '(? IS NULL OR version = ?) AND (? IS NULL OR voice_id = ?) AND (? IS NULL OR voice_name = ?)',
+      bindings: [requested, requested, voiceId, voiceId, name, name],
     } : {
       table: 'sight_singing_best_results',
       badges: 'result.perfect, result.written_octave AS writtenOctave, result.badge',
@@ -140,8 +144,8 @@ function readResultListing(kind: PracticeQuestionType) {
     WHERE result.best = 1 AND ${activeResultActor}
     ORDER BY result.score_hundredths DESC, result.achieved_order`)
       .bind(choirId, questionId, ...source.bindings, rate, rate, member.id, member.id);
-    const facets = rhythm ? [] : [db.prepare(`SELECT DISTINCT result.voice_name AS voice
-      FROM sight_singing_best_results result JOIN membership_capabilities singer
+    const facets = rhythm && !overall ? [] : [db.prepare(`SELECT DISTINCT result.voice_name AS voice
+      FROM ${source.table} result JOIN membership_capabilities singer
       ON singer.id = result.membership_id AND singer.choir_id = result.choir_id
       WHERE result.choir_id = ? AND result.question_id = ? AND ${activeResultActor} ORDER BY voice`)
       .bind(choirId, questionId, member.id)];
@@ -150,10 +154,11 @@ function readResultListing(kind: PracticeQuestionType) {
     const [access, listing, metadata] = await db.batch([resultEditionAccess(db, member.id, edition), scores, ...facets]);
     if (!editionAvailable(access.results[0] as EditionAccess | undefined)) return context.json({ error: 'question_version_not_found' }, 404);
     const includeBadges = context.req.query('badges') === '1';
+    const voices = metadata ? (metadata.results as { voice: string }[]).map(row => row.voice) : [];
     if (rhythm) {
       const results = (listing.results as RhythmRow[]).map(({ own, rhythmBadge, ...row }) =>
         ({ ...row, own: own === 1, ...(includeBadges && rhythmBadge && { rhythmBadge }) }));
-      return context.json({ results, voices: [], speed: speed.data });
+      return context.json({ results, voices, speed: speed.data });
     }
     // Across editions a part can change track. Keep the first (best) matching label per singer.
     const seen = new Set<string>();
@@ -165,7 +170,6 @@ function readResultListing(kind: PracticeQuestionType) {
       }
       return { ...row, own: own === 1, ...resultBadges(perfect, writtenOctave, includeBadges ? badge : undefined) };
     });
-    const voices = (metadata.results as { voice: string }[]).map(row => row.voice);
     return context.json({ results, voices, partId, partName, ...(voiceId && { voiceId }) });
   };
 }
@@ -348,7 +352,7 @@ type StandingRow = { place: number; tied: number; participants: number; previous
 type SightSingingVerification = { displayName: string; published: number };
 
 export function resultBadges(perfect: number | boolean, writtenOctave: number | boolean, badge?: SightSingingExtraBadge | null) {
-  return { ...(perfect && { perfect: true }), ...(writtenOctave && { writtenOctave: true }), ...(badge && { badge }) };
+  return { ...(perfect && { perfect: true as const }), ...(writtenOctave && { writtenOctave: true as const }), ...(badge && { badge }) };
 }
 
 function sightSingingPublicationResponse(context: Context<AppEnvironment>, submission: SightSingingResultSubmission,

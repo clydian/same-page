@@ -22,6 +22,18 @@ export function selectSingingPart(parts: SingingPart[], choice: string) {
   return parts.find(part => part.id === choice.split(':', 1)[0]) ?? parts[0];
 }
 
+export function preferredPracticePart<T extends { id: string; label: string }>(parts: T[], saved: string | null) {
+  if (!saved) return;
+  try {
+    const value: unknown = JSON.parse(saved);
+    if (!Array.isArray(value) || value.length !== 2) return;
+    const [, label] = value;
+    // Different editions may reorder tracks. Never switch to a different voice at the old index.
+    const matches = parts.filter(part => part.label === label);
+    return matches.length === 1 ? matches[0] : undefined;
+  } catch { return; }
+}
+
 type ReviewLine = SingingLine & { answer: PlaybackNote[] };
 
 export function scoreSingingPart(lines: readonly [ReviewLine, ...ReviewLine[]], frames: PitchFrame[], shift: number, sampleStep?: number) {

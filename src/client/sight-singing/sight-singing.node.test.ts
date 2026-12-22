@@ -8,6 +8,7 @@ import { renderPracticeClicks } from '../playback/practice-metronome';
 import { exportPracticeAudio } from '../playback/practice-soundfont';
 import { createChoirBacking } from './choir-backing';
 import { buildMelody, loadMelodyScore, melodyAtSpeed, otherPartsPlayback, targetPitches, voicePlayback, type Melody } from './melody';
+import { previewDuration, startingPitch } from './note-preview';
 import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
 import { assessNotes, createPitchReader, formatCents, frequency, pitchWindowSize, sightSingingExtraBadge, takeScore } from './pitch-feedback';
@@ -16,7 +17,7 @@ import { nearbyPracticeRanks } from './practice-ranking';
 import { octaveGuides, pitchFramesConnect } from './pitch-trace';
 import { calibrationTimes, calibrationTone, estimateRecordingLatency, recordingOffsetFrames } from './recording-latency';
 import { keyPitchClasses, staffPitchY } from './staff-pitch';
-import { groupSingingParts, reviewSingingPart, selectSingingPart } from './singing-part';
+import { groupSingingParts, preferredPracticePart, reviewSingingPart, selectSingingPart } from './singing-part';
 import { alignSingingTake } from './take-alignment';
 
 it('shows two neighbors on either side of a new best and keeps equal or higher personal bests', () => {
@@ -51,6 +52,31 @@ function melodyOf(input: string | Uint8Array = xml, first = 0, last = 4) {
   if (typeof melody === 'string') throw new Error(melody);
   return { document, melody };
 }
+
+it('cues the first scored attack after rests, including the earliest line of a divided part', () => {
+  const { document, melody } = melodyOf(xml, 2, 2);
+  const voice = document.voices[0];
+  const first = { voice, melody };
+  expect(startingPitch([first])?.hit).toMatchObject({ midi: 67, bar: 2, beatIndex: 1 });
+  const earlier = { voice: { ...voice, voice: 1 }, melody: { ...melody, notes: [
+    { ...melody.notes[0], midi: 65, start: 0, beatIndex: 0 },
+  ] } };
+  expect(startingPitch([first, earlier])?.hit).toMatchObject({ voice: 1, midi: 65 });
+  const excerpt = buildMelody(document, document.voices[1], 2, 2, { firstBeat: 2 });
+  if (typeof excerpt === 'string') throw new Error(excerpt);
+  expect(startingPitch([{ voice: document.voices[1], melody: excerpt }])?.hit).toMatchObject({ midi: 62, beatIndex: 1 });
+});
+
+it('matches the starting pitch and tapped duration across ties, tempo changes and practice speeds', () => {
+  const { document, melody } = melodyOf(xml, 1, 1);
+  const line = { voice: document.voices[0], melody };
+  const parts = groupSingingParts([line], voice => voice.name);
+  const cue = startingPitch([{ ...line, melody: melodyAtSpeed(melody, .75) }])!;
+  expect(cue.duration).toBeCloseTo(2);
+  expect(previewDuration(document, parts, melody, cue.hit, .75)).toBeCloseTo(cue.duration);
+  expect(previewDuration(document, parts, melody, { ...cue.hit, beatIndex: 1 }, 1)).toBeCloseTo(1);
+  expect(previewDuration(document, parts, melody, { ...cue.hit, track: 1, midi: 65 }, 1)).toBeCloseTo(.5);
+});
 
 it('chooses a single delay by the score, recognizes zero and counts missing notes at a capture edge', () => {
   const { document, melody } = melodyOf();
@@ -235,6 +261,10 @@ it('scores a whole line within the selected part, keeping line identity for old 
   expect(partsFor(1).map(part => [part.label, part.lines.length])).toEqual([['Tenor', 1], ['Alto', 1]]);
   expect(selectSingingPart(partsFor(1), short.voice.id)?.id).toBe(tenor.id);
   expect(selectSingingPart(parts, parts[1].lines[0].voice.id)).toBe(parts[1]);
+  const savedAlto = JSON.stringify([tenor.id, 'Alto']);
+  expect(preferredPracticePart(partsFor(1), savedAlto)?.id).toBe(parts[1].id);
+  expect(preferredPracticePart([tenor], savedAlto)).toBeUndefined();
+  expect(preferredPracticePart(parts, 'invalid')).toBeUndefined();
   expect(otherPartsPlayback(document, long.voice, long.melody, true).otherParts.flat().flatMap(targetPitches)).toEqual([65]);
   const withAnswer = (line: typeof long) => ({ ...line, answer: voicePlayback(document, line.voice, line.melody, 'answer') ?? [] });
   const candidates = [withAnswer(long), withAnswer(short)] as const;

@@ -42,7 +42,12 @@ test('both tools publish a range, reuse the source group and rename it without t
       await page.getByRole('link', { name: tool, exact: true }).click();
     };
     await open();
-    await button('新建题目').click();
+    const add = button('新建题目');
+    await expect(add).toBeVisible();
+    const bounds = await add.boundingBox();
+    const { width, height } = page.viewportSize();
+    assert.ok(bounds.x > width / 2 && bounds.y > height / 2);
+    await add.click();
     await expect(button('下一步')).toBeDisabled();
     await page.locator('select[name="score"]').selectOption(scoreId);
     await expect(page.locator('.challenge-range-notation svg').first()).toBeVisible();
@@ -97,5 +102,22 @@ test('both tools publish a range, reuse the source group and rename it without t
     await next();
     await expect(page.getByLabel('所属曲目')).toHaveValue(question.piece.id);
     await expect(page.getByLabel('所属曲目').locator('option:checked')).toContainText('春日练习');
+
+    // A previous piece's ranking must not open every piece in the catalog.
+    const another = await request.put(base + '/questions/' + crypto.randomUUID(), {
+      headers, data: { title: '开头', first: 0, last: 1, expectedVersion: null, scoreId, attachmentId,
+        revision: question.revision, tracks: [0], destination: { name: '夏日练习' } },
+    });
+    assert.equal(another.status(), 200, await another.text());
+    await open();
+    const spring = page.locator('.piece-heading h2 button').filter({ hasText: '春日练习' });
+    const summer = page.locator('.piece-heading h2 button').filter({ hasText: '夏日练习' });
+    await expect(spring).toHaveAttribute('aria-expanded', 'true');
+    await expect(summer).toHaveAttribute('aria-expanded', 'false');
+    await summer.click();
+    await page.locator('.challenge-card-open').filter({ hasText: '开头' }).click();
+    await button('返回题目列表').click();
+    await expect(spring).toHaveAttribute('aria-expanded', 'false');
+    await expect(summer).toHaveAttribute('aria-expanded', 'true');
   }
 });

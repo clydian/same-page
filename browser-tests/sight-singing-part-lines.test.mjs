@@ -72,6 +72,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const open = title => page.getByRole('button', { name: new RegExp(title) }).click();
   const choices = page.getByRole('combobox', { name: '我要唱的声部' });
   await expect(page.getByRole('list', { name: '前三名' })).toContainText('85');
+  await expect(page.locator('.challenge-card-ranks li[data-own]')).toHaveCount(0);
   const tags = page.locator('.challenge-card-open').filter({ hasText: title }).locator('.singing-tag');
   await expect(tags).toHaveCount(2);
   const piece = page.locator('.singing-piece h2 button');
@@ -83,7 +84,11 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await open('合成单唱线选段');
   await expect(choices.getByRole('option')).toHaveText(['Tenor', 'Alto']);
   await button('返回题目列表').click();
-  await open(title);
+  const details = button('成绩详情');
+  await details.click();
+  await expect(details).toHaveAttribute('aria-expanded', 'true');
+  await details.click();
+  await page.getByRole('list', { name: '前三名' }).getByText('85', { exact: false }).click();
   await expect(choices.getByRole('option')).toHaveText(['Tenor', 'Alto']);
   const run = page.locator('.challenge-run');
   const scope = page.getByRole('combobox', { name: '谱面范围' });
@@ -94,6 +99,15 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const shortHeads = tenor.and(run.locator('[data-voice="1"]'));
   await expect(tenor.and(run.locator('[data-focused-part="false"]'))).toHaveCount(0);
   await expect(alto.first()).toHaveAttribute('data-focused-part', 'false');
+  const score = run.locator('.challenge-notation');
+  const height = await score.evaluate(element => element.clientHeight);
+  const backing = button('其他声部伴奏');
+  await backing.click();
+  await expect(backing).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('关闭耳机提示')).toBeVisible();
+  assert.equal(await score.evaluate(element => element.clientHeight), height, 'the headphone hint does not resize the score');
+  await button('关闭耳机提示').click();
+  await backing.click();
   await scope.selectOption('part');
   await expect(alto).toHaveCount(0);
   await expect(longHeads).toHaveCount(2);
@@ -151,7 +165,8 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await button('最佳成绩').click();
   const board = page.getByRole('dialog', { name: '最佳成绩', exact: true });
   const filter = board.getByLabel('成绩声部');
-  await expect(filter).toHaveValue('0');
+  await expect(filter).toHaveValue('');
+  await filter.selectOption('0');
   await expect(filter.getByRole('option')).toHaveText(['全部声部', 'Tenor', 'Alto']);
   await expect(board).toContainText('85.00');
   await filter.selectOption('');

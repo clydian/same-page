@@ -1,6 +1,6 @@
 import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Headphones, Mic, Square, UsersRound, X, createLucideIcon } from 'lucide-react';
+import { Mic, Square, UsersRound, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -9,9 +9,11 @@ import type { PracticeDelayMode } from '../playback/practice-delay-controls';
 import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeAutomaticAlignment, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
-import { beginCapture, playAnswerClip, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
+import { beginCapture, type createPracticeCue, playAnswerClip, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
 import { LatencyControls } from './challenge-latency-setting';
-import { ChallengeNotation, type NotationNoteHit } from './challenge-notation';
+import { ChallengeNotation } from './challenge-notation';
+import { previewDuration, startingPitch, type NotationNoteHit } from './note-preview';
+import { useHeadphoneHint } from './use-headphone-hint';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
@@ -62,8 +64,9 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
     alignment: take.captureLatency - alignment.delay };
 }
 
-export function ChallengeRun({ document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
+export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
   mix, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  practiceCue: ReturnType<typeof createPracticeCue>;
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
   pitchTraceEnabled: boolean; showSolfege: boolean; mix: ChallengeMix; onAudioBusy: (busy: boolean) => void; measuring: boolean;
@@ -93,7 +96,8 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   }, [document, selected.lines, speed]);
   const accompaniment = backing && !playback.unavailable ? playback.otherParts : [];
   const [state, setState] = useState<RunState>({ phase: 'idle' });
-  const [headphoneHint, setHeadphoneHint] = useState(false);
+  const [headphoneHint, setHeadphoneHint] = useHeadphoneHint();
+  const [sounding, setSounding] = useState<NotationNoteHit>();
   const [playing, setPlaying] = useState(false);
   const [answerPlaying, setAnswerPlaying] = useState(false);
   const [replayTime, setReplayTime] = useState(0);
@@ -129,7 +133,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   const pendingMatch = !corrected && lines.length > 1;
   const { answer, retryAnswer } = useChallengeAnswer(take?.recording, corrected?.review, answerNotes, mix, melody.duration, latency);
   const recording = state.phase === 'permission' || state.phase === 'count' || state.phase === 'sing';
-  const audioBusy = recording || state.phase === 'align' || take?.alignment === 'pending' || playing || answerPlaying || drone;
+  const audioBusy = Boolean(sounding) || recording || state.phase === 'align' || take?.alignment === 'pending' || playing || answerPlaying || drone;
   useEffect(() => { onAudioBusy(audioBusy); return () => onAudioBusy(false); }, [audioBusy, onAudioBusy]);
   const stopAnswer = useCallback(() => {
     if (!answerRun.current) return;
@@ -144,6 +148,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     const active = run.current;
     run.current = null;
     active?.stop();
+    setSounding(undefined);
     replay.current?.pause();
     if (!tonicPreview.current) audioSession.release();
   }, [audioSession, stopAnswer]);
@@ -192,7 +197,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       window.removeEventListener('pagehide', pageHide);
       discard();
     };
-  }, [discard, release, resetResult, stopTonic]);
+  }, [discard, release, resetResult, stopTonic, setHeadphoneHint]);
 
   useEffect(() => { tonicPreview.current?.setPitch(melody.tonic); }, [melody.tonic]);
   const { backing: backingVolume, tonic: tonicVolume, metronome } = mix;
@@ -282,6 +287,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
   };
 
   const start = () => {
+    practiceCue.cancel();
     const captureLatency = mix.latency;
     // Transfer the audible oscillator to the capture session without restarting it.
     const preview = tonicPreview.current;
@@ -455,25 +461,37 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
       setError('audioFailure');
     }
   }, [answer, answerNotes, audioSession, measure.visit, measuring, melody, mix.answer, replayStart, seek, showAudioHint, stopAnswer, stopReplay]);
-  const selectNote = useCallback((hit: NotationNoteHit) => {
-    if (measuring) return;
-    if (state.phase === 'result') { playMeasure(hit.bar); return; }
-    if (state.phase !== 'idle') return;
-    release(); setError(null);
+  const previewNote = (hit: NotationNoteHit, duration: number, context?: AudioContext) => {
+    release();
     const advice = audioSession.request();
     try {
-      const stop = playNote(hit.midi, failed => {
+      const stop = playNote(hit.midi, duration, { context, onStart: () => setSounding(hit) }, failed => {
         run.current = null;
+        setSounding(undefined);
         if (!tonicPreview.current) audioSession.release();
-        if (failed) setError('audioFailure');
+        if (failed && !context) setError('audioFailure');
       });
       run.current = { stop };
-      showAudioHint(advice);
+      if (!context) { setError(null); showAudioHint(advice); }
     } catch {
       if (!tonicPreview.current) audioSession.release();
-      setError('audioFailure');
+      if (!context) setError('audioFailure');
     }
-  }, [audioSession, measuring, playMeasure, release, showAudioHint, state.phase]);
+  };
+  const cuePart = () => {
+    const first = startingPitch(lines);
+    if (!first || state.phase !== 'idle' || panelOpen || measuring || window.document.hidden) {
+      practiceCue.cancel();
+      return;
+    }
+    const context = practiceCue.take();
+    if (context) previewNote(first.hit, first.duration, context);
+  };
+  const selectNote = (hit: NotationNoteHit) => {
+    if (state.phase === 'result') { playMeasure(hit.bar); return; }
+    const duration = previewDuration(document, parts, melody, hit, speed);
+    if (duration && duration > 0) previewNote(hit, duration);
+  };
 
   const bpm = melody.tempoMarks.reduce((tempo, mark) => mark.start <= position ? mark.bpm : tempo, melody.tempo.bpm * speed);
   const cropped = melody.measures.some(bar => bar.clip);
@@ -503,12 +521,7 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
     <ChallengeNotation score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
-      onNote={canTap ? hit => {
-        const inside = !cropped || parts.some(part => part.lines.some(({ voice: line, melody: phrase }) =>
-          line.track === hit.track && line.staff === hit.staff && line.voice === hit.voice &&
-          phrase.staffBeats.some(beat => beat.bar === hit.bar && beat.beatIndex === hit.beatIndex && beat.pitches.includes(hit.midi))));
-        if (state.phase === 'result' || inside) selectNote(hit);
-      } : undefined} onMeasure={state.phase === 'result' && canTap ? playMeasure : undefined}
+      onReady={cuePart} sounding={sounding} onNote={canTap ? selectNote : undefined} onMeasure={state.phase === 'result' && canTap ? playMeasure : undefined}
       pitchFrames={pendingMatch ? undefined : displayFrames}
       traceMode={state.phase === 'sing' ? 'recording' : playing || answerPlaying ? 'replaying' : undefined}
       traceThrough={state.phase === 'sing' || state.phase === 'result' ? position : undefined} />
@@ -522,18 +535,15 @@ export function ChallengeRun({ document, selected, parts, selectPart, questionVe
 
     {error && <MicrophoneNotice error={error} />}
     <div className="challenge-audio-notice">
-      <PlaybackAudioHint session={audioSession} message={audioHint ? t('audioHint') : undefined} />
+      <div className="challenge-audio-hints">
+        <PlaybackAudioHint session={audioSession} message={audioHint ? t('audioHint') : undefined} />
+        {(drone || accompaniment.length > 0) && headphoneHint}
+      </div>
     </div>
     {state.phase === 'idle' && <div className="challenge-controls challenge-setup">
-      {headphoneHint && (drone || accompaniment.length > 0) && <div className="challenge-headphones">
-        <span role="status"><Headphones size={17} aria-hidden="true" />{t('sight.audioGuidance')}</span>
-        <button type="button" className="text-button" aria-label={t('sight.dismissAudioHint')} onClick={() => setHeadphoneHint(false)}>
-          <X size={17} aria-hidden="true" />
-        </button>
-      </div>}
       <div className="challenge-practice-controls">
         <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
-          onChange={id => { release(); selectPart(id); }} />
+          onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />
         <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
         <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
           disabled={measuring} onClick={toggleTonic} />

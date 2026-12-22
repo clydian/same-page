@@ -19,13 +19,13 @@ export async function seedPracticeMusicXml(fixture, request, name, bytes = music
   return { id, base };
 }
 
-export async function seedPracticeQuestion(fixture, request, { kind, title, first = 0, last = first, bytes, fileName = 'practice.musicxml' }) {
+export async function seedPracticeQuestion(fixture, request, { kind, title, first = 0, last = first, destination, bytes, fileName = 'practice.musicxml' }) {
   const { origin, choirId, accounts: [account] } = fixture;
   const path = `/api/choirs/${choirId}/${kind}/questions/${crypto.randomUUID()}`;
   const response = await request.put(origin + path, {
     headers: { 'x-same-page-owner-user-id': account.id },
     multipart: {
-      fields: JSON.stringify({ title, first, last, expectedVersion: null }),
+      fields: JSON.stringify({ title, first, last, destination, expectedVersion: null }),
       file: { name: fileName, mimeType: 'application/vnd.recordare.musicxml+xml', buffer: bytes },
     },
   });

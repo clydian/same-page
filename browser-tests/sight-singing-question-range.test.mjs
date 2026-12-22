@@ -193,7 +193,8 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const question = await publish();
   assert.deepEqual([question.first, question.last, question.lastBeat], [moved + 1, moved + 1, 1]);
   await expect(page.getByRole('button', { name: '开始唱', exact: true })).toBeVisible();
-  await expect(page.locator('.task-header-heading > p')).toHaveText('我发布');
+  assert.ok(question.piece?.name);
+  await expect(page.locator('.task-header-heading > p')).toHaveText(question.piece.name);
   const result = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
@@ -207,6 +208,9 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   assert.equal(resultResponse.request().postDataJSON().score, 100);
   assert.deepEqual(await page.evaluate(() => window.durationFrames), [69600]);
   assert.equal(resultResponse.request().postDataJSON().voiceName, 'Soprano');
+  const personal = page.locator('.challenge-card-ranks li[data-own]');
+  await expect(personal).toContainText('100.00');
+  await expect(personal.locator('.challenge-rank')).toHaveAttribute('data-place', '1');
   await expect(page.locator('.challenge-card-open .singing-tag [aria-hidden]')).toHaveText(['高声部', 'A']);
   await expect(page.locator('.challenge-card-open')).toHaveAccessibleName(/Soprano.*Alto/);
   await page.locator('.challenge-card-open').filter({ hasText: question.title }).click();
