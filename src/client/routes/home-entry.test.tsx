@@ -279,6 +279,19 @@ it.each(["Chrome", "Android Chrome"])("keeps the FAQ install guide in a fullscre
   expect(localStorage.getItem("install-app-seen")).toBeNull();
 });
 
+it("does not carry Android fullscreen launch compatibility into the install guide", async () => {
+  session(null);
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android Chrome");
+  simulateDisplayMode("fullscreen");
+  // Start at the App root, then navigate without remounting InstallProvider.
+  render(tree(["/install", "/"]));
+  expectPath("/");
+  fireEvent.click(screen.getByRole("button", { name: "返回测试" }));
+  expect(await screen.findByRole("heading", { name: "安装合谱" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "先看谱" })).toBeVisible();
+  expect(localStorage.getItem("install-app-seen")).toBeNull();
+});
+
 it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
   simulateDisplayMode(mode);
   render(website());

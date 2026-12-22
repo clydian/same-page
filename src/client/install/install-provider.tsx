@@ -63,13 +63,13 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
   const [installed, setInstalled] = useState(false);
   const [browser, setBrowser] = useState(false);
-  // F11 also reports fullscreen with no fullscreenElement. Only use that
-  // fallback at the Android TWA launch route (current and legacy icons).
+  // Browser fullscreen can have no fullscreenElement, even on Android.
+  // Keep the old TWA fallback for launch recovery only.
   const [launchMode] = useState(displayMode);
-  const [legacyAppLaunch] = useState(() => launchMode === "fullscreen"
-    ? pathname === "/" && /Android/.test(navigator.userAgent)
-    : launchMode !== "browser");
-  const [runningInApp, setRunningInApp] = useState(legacyAppLaunch);
+  const launchedInApp = launchMode !== "browser" && launchMode !== "fullscreen";
+  const [legacyAppLaunch] = useState(() => launchedInApp ||
+    (launchMode === "fullscreen" && pathname === "/" && /Android/.test(navigator.userAgent)));
+  const [runningInApp, setRunningInApp] = useState(launchedInApp);
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const promptRef = useRef<InstallPromptEvent | null>(null);
   const busyRef = useRef(false);
@@ -87,7 +87,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const inAppMode = () => {
       const mode = displayMode();
-      return mode === "fullscreen" ? legacyAppLaunch : mode !== "browser";
+      return mode === "fullscreen" ? launchedInApp : mode !== "browser";
     };
     const ready = (event: Event) => {
       if (deviceGuide.endsWith("external") || inAppMode()) return;
@@ -139,7 +139,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("appinstalled", complete);
       queries.forEach(query => query?.removeEventListener("change", modeChanged));
     };
-  }, [deviceGuide, legacyAppLaunch]);
+  }, [deviceGuide, launchedInApp]);
   const install = async () => {
     const event = promptRef.current;
     if (!event || busyRef.current) return;
