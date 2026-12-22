@@ -30,7 +30,6 @@ function displayMode(): StartupFacts["mode"] {
   if ("standalone" in navigator && navigator.standalone === true) return "standalone";
   return appModes.find(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches) ?? "browser";
 }
-function inAppMode() { return displayMode() !== "browser"; }
 
 // Keep the App registration and its offline cache keyed to /app/. An older
 // installed icon can still navigate to /app, outside that scope.
@@ -64,10 +63,13 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
   const [installed, setInstalled] = useState(false);
   const [browser, setBrowser] = useState(false);
-  // Sample at launch. Android TWA releases that still open / can use fullscreen mode.
+  // Browser fullscreen can have no fullscreenElement, even on Android.
+  // Keep the old TWA fallback for launch recovery only.
   const [launchMode] = useState(displayMode);
-  const legacyAppLaunch = launchMode !== "browser" && (launchMode !== "fullscreen" || /Android/.test(navigator.userAgent));
-  const [runningInApp, setRunningInApp] = useState(launchMode !== "browser");
+  const launchedInApp = launchMode !== "browser" && launchMode !== "fullscreen";
+  const [legacyAppLaunch] = useState(() => launchedInApp ||
+    (launchMode === "fullscreen" && pathname === "/" && /Android/.test(navigator.userAgent)));
+  const [runningInApp, setRunningInApp] = useState(launchedInApp);
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const promptRef = useRef<InstallPromptEvent | null>(null);
   const busyRef = useRef(false);
@@ -83,6 +85,10 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   }, [legacyAppLaunch]);
 
   useEffect(() => {
+    const inAppMode = () => {
+      const mode = displayMode();
+      return mode === "fullscreen" ? launchedInApp : mode !== "browser";
+    };
     const ready = (event: Event) => {
       if (deviceGuide.endsWith("external") || inAppMode()) return;
       rememberAppSeen(false);
@@ -133,7 +139,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("appinstalled", complete);
       queries.forEach(query => query?.removeEventListener("change", modeChanged));
     };
-  }, [deviceGuide]);
+  }, [deviceGuide, launchedInApp]);
   const install = async () => {
     const event = promptRef.current;
     if (!event || busyRef.current) return;

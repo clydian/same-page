@@ -77,10 +77,15 @@ it("checks mode after subscription and on resume, requiring a usable guide", () 
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
-it("hides promotion in the manifest fullscreen display mode", () => {
+it("keeps manual installation and native offers available in a fullscreen browser", async () => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(display-mode: fullscreen)", addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   mount();
-  expect(screen.queryByRole("button", { name: "添加到桌面" })).not.toBeInTheDocument();
+  expect(localStorage.getItem("install-app-seen")).toBeNull();
+  const prompt = vi.fn().mockResolvedValue({ outcome: "dismissed" });
+  offerNativeInstall(prompt);
+  fireEvent.click(screen.getByRole("button", { name: "添加到桌面" }));
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "添加到桌面" })));
+  expect(prompt).toHaveBeenCalledTimes(1);
 });
 
 it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently", () => {
