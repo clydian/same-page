@@ -24,8 +24,11 @@ const buildVersion = formatBuildVersion(builtAt);
 
 const buildRunId = process.env.GITHUB_RUN_ID ?? "";
 
-const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && !!process.env.ASSISTANT_DAILY_REQUESTS;
-const gemma = process.env.ASSISTANT_GEMMA === "1";
+const gemma = (process.env.ASSISTANT_GEMMA || "1") === "1";
+const openai = process.env.ASSISTANT_OPENAI === "1";
+const dailyRequests = Number(process.env.ASSISTANT_DAILY_REQUESTS || 30);
+const assistant = process.env.VITE_SCORE_ASSISTANT === "1" && (gemma || openai)
+  && Number.isSafeInteger(dailyRequests) && dailyRequests > 0;
 const dictation = process.env.ASSISTANT_DICTATION === "1";
 
 const testState = process.env.SAME_PAGE_TEST_STATE;
@@ -53,6 +56,7 @@ export default defineConfig(({ isPreview, command }) => {
   server: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   preview: { headers: testHeaders, ...(testCors ? { cors: testCors } : {}) },
   define: {
+    "import.meta.env.VITE_SCORE_ASSISTANT": JSON.stringify(command === "build" && assistant ? "1" : "0"),
     __SAME_PAGE_BUILD_ID__: JSON.stringify(buildId),
     __SAME_PAGE_CONNECTIONS__: JSON.stringify(connections),
     __SAME_PAGE_ASSET_BASE__: JSON.stringify(assetBase),
@@ -131,11 +135,12 @@ export default defineConfig(({ isPreview, command }) => {
         vars: {
           ...config.vars,
           ASSISTANT_ENABLED: "1",
+          ASSISTANT_OPENAI: openai ? "1" : "0",
           ASSISTANT_MODEL: process.env.ASSISTANT_MODEL ?? "",
           ASSISTANT_COMPACTION: process.env.ASSISTANT_COMPACTION ?? "0",
           ASSISTANT_GEMMA: gemma ? "1" : "0",
           ASSISTANT_DICTATION: dictation ? "1" : "0",
-          ASSISTANT_DAILY_REQUESTS: process.env.ASSISTANT_DAILY_REQUESTS!,
+          ASSISTANT_DAILY_REQUESTS: String(dailyRequests),
           ASSISTANT_DAILY_POINTS: process.env.ASSISTANT_DAILY_POINTS ?? "",
         },
       }),

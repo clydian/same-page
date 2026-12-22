@@ -8,6 +8,7 @@ test("assistant requires its own key, explicit enablement and a positive limit",
     ...env,
     ASSISTANT_ENABLED: "1",
     ASSISTANT_DAILY_REQUESTS: "5",
+    ASSISTANT_OPENAI: "1",
     TRANSCRIPTION_OPENAI_KEY: "test-transcription",
   };
   expect(configurations(configured)).toEqual([]);
@@ -18,6 +19,7 @@ test("assistant requires its own key, explicit enablement and a positive limit",
     }),
   ).toEqual([]);
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
+  expect(configurations({ ...ready, ASSISTANT_OPENAI: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_DAILY_REQUESTS: "0" })).toEqual([]);
   expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
@@ -185,8 +187,10 @@ test("Gemma runs without an OpenAI key and cannot call tools outside the reader"
     ASSISTANT_ENABLED: "1",
     ASSISTANT_DAILY_REQUESTS: "2",
     ASSISTANT_GEMMA: "1",
+    ASSISTANT_OPENAI_KEY: "unused-test-key",
     AI: { run } as unknown as Ai,
   };
+  expect(configurations({ ...configured, AI: undefined })).toEqual([]);
   expect(configurations(configured)).toHaveLength(1);
   const config = configurations(configured)[0]!;
   const read = vi.fn();

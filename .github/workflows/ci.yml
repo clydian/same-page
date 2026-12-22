@@ -167,7 +167,8 @@ jobs:
           # Seal one channel-capable artifact per source, independently of routing.
           SAME_PAGE_RELEASE_CHANNELS: '1'
           VITE_CONNECTIONS_ENABLED: 'true'
-          VITE_SCORE_ASSISTANT: ${{ vars.SCORE_ASSISTANT_ENABLED == '1' && '1' || '0' }}
+          VITE_SCORE_ASSISTANT: ${{ vars.SCORE_ASSISTANT_ENABLED || '1' }}
+          ASSISTANT_OPENAI: ${{ vars.ASSISTANT_OPENAI }}
           ASSISTANT_MODEL: ${{ vars.ASSISTANT_MODEL }}
           ASSISTANT_COMPACTION: ${{ vars.ASSISTANT_COMPACTION }}
           ASSISTANT_GEMMA: ${{ vars.ASSISTANT_GEMMA }}

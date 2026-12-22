@@ -36,7 +36,7 @@ export function configurations(env: Env): Config[] {
   const daily = Number(env.ASSISTANT_DAILY_REQUESTS);
   if (env.ASSISTANT_ENABLED !== "1" || !Number.isSafeInteger(daily) || daily < 1) return [];
   const options: Config[] = [];
-  const key = env.ASSISTANT_OPENAI_KEY?.trim();
+  const key = env.ASSISTANT_OPENAI === "1" && env.ASSISTANT_OPENAI_KEY?.trim();
   if (key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim()) {
     const configured = env.ASSISTANT_MODEL?.trim();
     const names = configured ? configured.split(",").map((name) => name.trim()) : Object.keys(openAIModels);
