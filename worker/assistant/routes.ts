@@ -482,6 +482,15 @@ assistantRoutes.post(
           const id = "answer";
           writer.write({ type: "text-start", id });
           config.delta = (delta) => writer.write({ type: "text-delta", id, delta });
+          if (input.data.quality && c.env.ASSISTANT_QUALITY && user === c.env.ASSISTANT_QUALITY_USER) {
+            config.trace = (data) => {
+              try {
+                writer.write({ type: "data-quality", data });
+              } catch {
+                /* disconnected */
+              }
+            };
+          }
           const task = run();
           c.executionCtx.waitUntil(task.then(() => {}));
           const res = await task;

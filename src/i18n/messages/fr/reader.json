@@ -1,4 +1,16 @@
 {
+  "quality": {
+    "title": "Qualité de l’assistant",
+    "notice": "Partager les nouvelles questions, réponses et synthèses des outils et de l’interface de ce compte avec les examinateurs autorisés. Stockage privé de 30 jours. Fichiers et réponses avec images ou sources exclus. Évitez les données sensibles.",
+    "enable": "Accepter et activer",
+    "disable": "Désactiver",
+    "delete": "Supprimer",
+    "confirm": "Désactiver et supprimer tous les rapports du compte ? Les chats locaux seront conservés.",
+    "missing": "Enregistrement non confirmé",
+    "deleted": "Désactivé et supprimé",
+    "unavailable": "État indisponible",
+    "saved": "Dernier échange enregistré"
+  },
   "assistant": {
     "sourcesChanged": "Les sources ont changé. Les anciennes conversations sont masquées. Vérifiez avant de renvoyer votre question.",
     "modelChanged": "Le modèle précédent est indisponible. Vérifiez le modèle avant de poser votre question.",

@@ -1,4 +1,16 @@
 {
+  "quality": {
+    "title": "Assistenzberichte",
+    "notice": "Neue Fragen, Antworten, Werkzeug- und UI-Übersichten dieses Kontos für autorisierte Prüfer 30 Tage privat speichern. Keine Dateien oder Antworten mit Bildern oder Quellen. Keine vertraulichen Angaben eingeben.",
+    "enable": "Zustimmen und aktivieren",
+    "disable": "Deaktivieren",
+    "delete": "Berichte löschen",
+    "confirm": "Deaktivieren und alle Berichte dieses Kontos löschen? Lokale Chats bleiben erhalten.",
+    "missing": "Speicherung nicht bestätigt",
+    "deleted": "Deaktiviert und gelöscht",
+    "unavailable": "Status nicht verfügbar",
+    "saved": "Letzter Beitrag gespeichert"
+  },
   "assistant": {
     "sourcesChanged": "Quellen geändert. Frühere Chats sind ausgeblendet. Bitte vor dem Senden prüfen.",
     "modelChanged": "Das bisherige Modell ist nicht verfügbar. Bitte vor dem Senden die Modellwahl prüfen.",

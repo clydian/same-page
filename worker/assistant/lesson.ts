@@ -187,7 +187,11 @@ export async function lesson(
   // The SDK may dispatch several calls in parallel. Serialize evidence updates so
   // simultaneous calls share one read budget and a single signed page handoff.
   let queue = Promise.resolve();
-  function execute(name: string, args: z.infer<typeof sources>) {
+  function execute(
+    name: import("../../src/shared/assistant-quality").ToolEvent["name"],
+    args: z.infer<typeof sources>,
+  ) {
+    const started = config.trace ? Date.now() : 0;
     const run = queue
       .then(async () => {
         signal.throwIfAborted();
@@ -232,7 +236,33 @@ export async function lesson(
         fatal = error;
         return { issue: "Access or source failed." };
       });
-    queue = run.then(() => {});
+    queue = run.then((result) => {
+      config.trace?.({
+        name,
+        ms: Date.now() - started,
+        outcome: fatal
+          ? "failed"
+          : "issue" in result || result.notation?.issue
+            ? "issue"
+            : args.scorePage || args.pdfPage || args.refs?.some((i) => reading.entries[i - 1]?.kind === "pdf")
+              ? "handoff"
+              : "ok",
+        start: args.start,
+        end: args.end,
+        count: args.count,
+        indexOnly: args.indexOnly,
+        barsRequested: args.bars?.length,
+        refs: args.refs?.length,
+        scorePage: args.scorePage ?? undefined,
+        pdfPage: args.pdfPage ?? undefined,
+        requested: args.widgets,
+        accepted: layout.flatMap((b) => ("text" in b ? [] : [b.type])),
+        measures:
+          "notation" in result && result.notation && !result.notation.issue && state.info.source === "xml"
+            ? state.info.bars.length
+            : undefined,
+      });
+    });
     return run;
   }
   const tools = {
@@ -289,8 +319,10 @@ export async function lesson(
       console.warn({ event: "assistant_step", round, stage: "stream" });
       throw p.error;
     }
-    if (p.type === "tool-error" || (p.type === "tool-call" && p.invalid))
+    if (p.type === "tool-error" || (p.type === "tool-call" && p.invalid)) {
+      config.trace?.({ name: "invalid", outcome: "invalid", ms: 0 });
       console.warn({ event: "assistant_tool", category: "invalid_call", round });
+    }
     if (p.type === "text-delta") {
       text += p.text;
       if (text.length > 12000) throw Error("limit");

@@ -432,9 +432,10 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
       )
       .mockResolvedValueOnce(frame({ content: "听开头。" }, "stop"));
   const check = vi.fn(async () => {});
+  const trace = vi.fn();
   const ask = () =>
     lesson(
-      { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn() },
+      { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn(), trace },
       "展示 A2UI 组件，试听开头的和弦",
       [],
       1,
@@ -465,6 +466,11 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   );
   select(args.widgets);
   const result = await ask();
+  expect(trace.mock.calls.map(([event]) => event)).toMatchObject([
+    { name: "read_musicxml", indexOnly: true, outcome: "ok" },
+    { name: "read_sources", measures: 1, accepted: ["Keyboard", "Tabs"], outcome: "ok" },
+  ]);
+  expect(JSON.stringify(trace.mock.calls)).not.toMatch(/C4|test.mxl|听|opening/);
   expect(check).toHaveBeenCalledTimes(2);
   expect(run).toHaveBeenCalledTimes(3);
   expect(JSON.stringify(run.mock.calls[0][1])).not.toMatch(/C4|image_url/);

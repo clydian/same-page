@@ -1,4 +1,16 @@
 {
+  "quality": {
+    "title": "Calidad del asistente",
+    "notice": "Comparte las nuevas preguntas, respuestas y resúmenes de herramientas e interfaz de esta cuenta con revisores autorizados. Almacenamiento privado por 30 días. Se excluyen archivos y respuestas con imágenes o fuentes. Evita datos sensibles.",
+    "enable": "Aceptar y activar",
+    "disable": "Desactivar",
+    "delete": "Borrar informes",
+    "confirm": "¿Desactivar y borrar todos los informes de la cuenta? Se conservarán los chats locales.",
+    "missing": "Guardado sin confirmar",
+    "deleted": "Desactivado y borrado",
+    "unavailable": "Estado no disponible",
+    "saved": "Último intercambio guardado"
+  },
   "assistant": {
     "sourcesChanged": "Las fuentes cambiaron. Se ocultaron los chats anteriores. Revisa antes de volver a preguntar.",
     "modelChanged": "El modelo anterior ya no está disponible. Verifica el modelo antes de preguntar.",

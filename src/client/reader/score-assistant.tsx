@@ -1,3 +1,6 @@
+import { QualitySettings } from "./assistant-quality";
+import { safeText } from "../../shared/assistant-quality";
+import { startQuality, useQuality } from "./use-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, type Access } from "./assistant-access";
@@ -86,6 +89,7 @@ function NotationSource({ bars, name }: { bars: Bars; name?: string }) {
 
 export default function ScoreAssistant(
   props: Source & {
+    user?: string | null;
     visible: boolean;
     online: boolean;
     onClose: () => void;
@@ -94,6 +98,7 @@ export default function ScoreAssistant(
 ) {
   const { pdf, version, path, page, onClose, visible, online } = props;
   const t = useMessages("reader");
+  const quality = useQuality(online ? props.user : null);
   const [source, setSource] = useState<Access>();
   const [notationId, chooseNotation] = useState("");
   const [model, setModel] = useState<AssistantModel>();
@@ -325,7 +330,7 @@ export default function ScoreAssistant(
     const controller = active.current;
     if (!controller) return;
     active.current = null;
-    controller.abort();
+    controller.abort(reason);
     const text = receivedText.current;
     show((items) =>
       items.map((turn) => (turn === result ? { ...turn, partial: text, failed: reason } : turn)),
@@ -356,6 +361,18 @@ export default function ScoreAssistant(
     if (!plan) return fail("reattach");
     const { turn, history } = plan;
     if (!turn.question.trim()) return;
+    const capture =
+      quality.generation && turn.id
+        ? startQuality(
+            id,
+            turn,
+            model,
+            history?.length ?? 0,
+            !!previous,
+            !!source.materials.length || turns.some((t) => t.attached || t.used.length > 0),
+          )
+        : undefined;
+    const record = capture?.record;
     // Capture the page, PDF and model once, including signed image continuations.
     const target = { pdf, version, path, page: turn.page };
     const controller = new AbortController();
@@ -378,9 +395,12 @@ export default function ScoreAssistant(
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
       // A collaborator can edit a note without a page turn or reconnect.
-      const access = await inspect(target, signal);
+      const access = await inspect(target, signal, record);
       signal.throwIfAborted();
-      if (!acceptAccess(source, access, previous ? undefined : turn.question)) return;
+      if (!acceptAccess(source, access, previous ? undefined : turn.question)) {
+        if (record) record.outcome = "contextChanged";
+        return;
+      }
       const { info, answer, used, scorePage, scoreIssue, attachmentPage } = await answerTurn(
         target,
         access,
@@ -390,6 +410,7 @@ export default function ScoreAssistant(
         signal,
         (text) => {
           if (active.current !== controller) return;
+          if (capture) capture.record.firstTextMs ??= capture.elapsed();
           received += text;
           if (received.length > 12000) throw Error("limit");
           receivedText.current = received;
@@ -400,7 +421,14 @@ export default function ScoreAssistant(
             });
         },
         balance,
+        record,
       );
+      if (record) {
+        record.outcome = "ok";
+        record.components = answer.blocks.map(({ type }) => ({ type, state: "unknown" }));
+        if (!record.omitted)
+          record.answer = safeText(answer.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n"));
+      }
       const credits = used.map((i) => {
         const m = access.materials[i];
         return (
@@ -424,6 +452,7 @@ export default function ScoreAssistant(
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
       if (e instanceof ContextChanged) {
+        if (record) record.outcome = "contextChanged";
         // A successful probe never authorizes replay of the stale request.
         // Discard its evidence and return the input to the user for review.
         try {
@@ -441,6 +470,7 @@ export default function ScoreAssistant(
       }
       const reason = failure(e);
       if (reason === "denied") {
+        if (record) record.outcome = "denied";
         deny();
         return;
       }
@@ -454,6 +484,7 @@ export default function ScoreAssistant(
               : e instanceof Error && (e.message === "parse" || e.message === "incomplete")
                 ? e.message
                 : reason;
+      if (record) record.outcome = failed;
       update({ ...turn, partial: received || previous?.partial, failed });
       if (e instanceof QuotaError) balance(e.quota);
       else {
@@ -461,6 +492,15 @@ export default function ScoreAssistant(
         reconcile();
       }
     } finally {
+      if (record && capture) {
+        if (controller.signal.aborted) {
+          const reason = controller.signal.reason;
+          record.outcome = reason === "offline" || reason === "stopped" ? reason : "aborted";
+        }
+        if (!record.omitted && !record.answer && received) record.answer = safeText(received);
+        record.durationMs = capture.elapsed();
+        void quality.save(record, transcript.current);
+      }
       cancelAnimationFrame(frame);
       if (active.current === controller) {
         active.current = null;
@@ -662,6 +702,7 @@ export default function ScoreAssistant(
             <>
               {managing && model && (
                 <ChatMenu
+                  quality={quality}
                   id={id}
                   pending={pending}
                   chats={
@@ -694,6 +735,7 @@ export default function ScoreAssistant(
                 {turns.map((turn, index) => (
                   <section
                     ref={turn === result ? responseStart : null}
+                    data-turn={turn.id}
                     key={turn.id}
                     aria-live={turn === result ? "polite" : undefined}
                   >
@@ -928,6 +970,7 @@ export default function ScoreAssistant(
 }
 
 function ChatMenu({
+  quality,
   id,
   chats,
   pending,
@@ -935,6 +978,7 @@ function ChatMenu({
   deleteChat,
 }: {
   id: string;
+  quality: ReturnType<typeof useQuality>;
   chats: Chat[];
   pending: boolean;
   choose: (target?: string) => void;
@@ -947,6 +991,7 @@ function ChatMenu({
         <SquarePen size={18} />
         {t("assistant.newChat")}
       </button>
+      <QualitySettings quality={quality} />
       {chats.map((chat) => (
         <div key={chat.id}>
           <button
