@@ -124,6 +124,7 @@ export default function ScoreAssistant(
   }, [modal, visible]);
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const [question, edit] = useState("");
   const [turns, show] = useState<Turn[]>([]);
   const [retryIndex, targetTurn] = useState(-1);
@@ -136,7 +137,8 @@ export default function ScoreAssistant(
   const [attempt, retry] = useState(0);
   const scroll = useRef({ top: 0, atEnd: true });
   const moving = useRef(false);
-  const reading = visible && !managing && !selecting;
+  const [error, fail] = useState<Failure>();
+  const reading = visible && !managing && !selecting && !!source && error !== "denied";
   const transcript = useRef<HTMLDivElement>(null);
   const position = useEffectEvent(() => {
     const body = transcript.current;
@@ -151,7 +153,37 @@ export default function ScoreAssistant(
   });
   useLayoutEffect(() => {
     position();
-  }, [reading, full, pending, id, partial, clip, focused]);
+  }, [reading, full, pending, id, partial]);
+  useLayoutEffect(() => {
+    const body = transcript.current;
+    if (!body || !reading) return;
+    // Keep the latest line in view as the composer or keyboard resizes.
+    const field = composer.current;
+    const observer = new ResizeObserver((entries) => {
+      if (scroll.current.atEnd) body.scrollTop = body.scrollHeight;
+      if (
+        field && entries.some((entry) => entry.target === field) &&
+        field === document.activeElement && field.selectionStart === field.value.length
+      ) field.scrollTop = field.scrollHeight;
+    });
+    observer.observe(body);
+    if (field) observer.observe(field);
+    return () => observer.disconnect();
+  }, [reading]);
+  useLayoutEffect(() => {
+    const field = composer.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    // Older WebKit only sizes a textarea by its rows.
+    const fit = () => {
+      const top = field.scrollTop;
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+      field.scrollTop = top;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [question, reading, full, dictating, pending]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -169,7 +201,6 @@ export default function ScoreAssistant(
       viewport.removeEventListener("scroll", resize);
     };
   }, []);
-  const [error, fail] = useState<Failure>();
   const active = useRef<AbortController | null>(null);
   const receivedText = useRef("");
   const refresh = useRef<AbortController | null>(null);
@@ -380,7 +411,6 @@ export default function ScoreAssistant(
     let received = "";
     let frame = 0;
     setPending(true);
-    focus(false);
     fail(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
@@ -882,7 +912,17 @@ export default function ScoreAssistant(
                         <Plus size={19} />
                       </button>
                     )}
-                    <input
+                    <textarea
+                      ref={composer}
+                      rows={1}
+                      onKeyDown={(e) => {
+                        if (
+                          e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing ||
+                          e.keyCode === 229 || window.matchMedia("(pointer: coarse)").matches
+                        ) return;
+                        e.preventDefault();
+                        if (!pending) e.currentTarget.form?.requestSubmit();
+                      }}
                       aria-label={t("assistant.submit")}
                       placeholder={t("assistant.submit")}
                       onFocus={() => {
@@ -918,6 +958,7 @@ export default function ScoreAssistant(
                       (focused || question.length > 0 || !source.dictation) && (
                         <button
                           className="sa-primary"
+                          onMouseDown={(e) => e.preventDefault()}
                           disabled={unavailable || !online || loadingImage || !question.trim()}
                           aria-label={t("assistant.submit")}
                         >
