@@ -557,6 +557,17 @@ it.each(["success", "denied"])("preserves the guest credential after %s admissio
   expectPath("/choirs/one/drives");
 });
 
+it("keeps the focused app setting while identity and drive access resolve", async () => {
+  session(null, true);
+  const view = render(tree(["/choirs/one/mine"]));
+  const help = screen.getByRole("link", { name: "使用手册" });
+  help.focus();
+  session("user-a");
+  view.rerender(tree(["/choirs/one/mine"]));
+  await screen.findByRole("region", { name: "当前云盘" });
+  expect(help).toHaveFocus();
+});
+
 it.each([
   ["drives", "公告"],
   ["tools", "节拍器"],

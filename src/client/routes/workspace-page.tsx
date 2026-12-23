@@ -1,4 +1,4 @@
-import { lazy, Suspense, useId, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useId, useLayoutEffect, useState } from "react";
 import { Drum, FileMusic, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -93,15 +93,17 @@ const DriveAccess = lazy(async () => {
 
 function PersonalWorkspaceRoute({ choirId }: { choirId?: string }) {
   const identity = useApplicationIdentity();
-  return choirId ? <DrivePersonalWorkspace key={JSON.stringify([identity.localUserId, choirId])} choirId={choirId} identity={identity} />
+  return choirId ? <DrivePersonalWorkspace key={choirId} choirId={choirId} identity={identity} />
     : <PersonalWorkspace identity={identity} />;
 }
 
 function DrivePersonalWorkspace(props: DriveProps) {
-  const [access, setAccess] = useState<Access>();
+  const owner = props.identity.localUserId;
+  const [snapshot, setSnapshot] = useState<{ owner: typeof owner; access: Access }>();
+  const onChange = useCallback((access: Access) => setSnapshot({ owner, access }), [owner]);
   return <>
-    <Suspense fallback={null}><DriveAccess {...props} onChange={setAccess} /></Suspense>
-    <PersonalWorkspace {...props} access={access} />
+    <Suspense fallback={null}><DriveAccess key={owner ?? undefined} {...props} onChange={onChange} /></Suspense>
+    <PersonalWorkspace {...props} access={snapshot?.owner === owner ? snapshot?.access : undefined} />
   </>;
 }
 
