@@ -706,3 +706,12 @@ body:has(.annotation-group-properties) .reader-shell .annotation-controls { disp
 .reader-shell .reader-assistant-entry {
   bottom: calc(var(--reader-entry-bottom) + 54px);
 }
+
+.reader-assistant-entry [role="alert"] {
+  max-width: min(18rem, 55vw);
+  align-self: center;
+  padding: .5rem .75rem;
+  background: var(--ui-surface, white);
+  color: var(--ink);
+  border-radius: .6rem;
+}

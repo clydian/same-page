@@ -10,7 +10,7 @@ import { startViteServer } from "../scripts/vite-server.mjs";
 
 // Each call owns a fresh local Worker store. Bindings are disposed before Vite
 // opens them, so the seed and server never contend for the same SQLite files.
-export async function startStorageFixture({ secondScore = false, authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
+export async function startStorageFixture({ assistantProbe = false, secondScore = false, authenticated = false, invite = false, nonMember = false, previewEntry = true, script = "preview", pdf = createSampleScorePdf(), pageCount = 2, productAdmin = false, releaseChannels = false, connectionOrigins, authOrigin, seedFrontendReleases, transcriptionMusicXml, cwd = process.cwd() } = {}) {
   const { buildId } = JSON.parse(await readFile(path.join(cwd, "dist/client/build.json"), "utf8"));
   const accounts = authenticated ? [0, 1].map(() => ({ id: randomUUID(), email: `${randomUUID()}@example.test`, password: randomBytes(24).toString("hex") })) : [];
   const joinCode = invite ? Array.from(randomBytes(8), value => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[value & 31]).join("") : null;
@@ -24,8 +24,12 @@ export async function startStorageFixture({ secondScore = false, authenticated =
       ...(connectionOrigins ? { VITE_CONNECTIONS_ENABLED: "true", VITE_CONNECTION_PRIMARY_ORIGIN: connectionOrigins.direct, VITE_CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, VITE_CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" } : {}),
     },
     prepare: async ({ statePath, configPath, signal }) => {
-      if (connectionOrigins || authOrigin || seedFrontendReleases || transcriptionMusicXml) {
+      if (assistantProbe || connectionOrigins || authOrigin || seedFrontendReleases || transcriptionMusicXml) {
         const config = JSON.parse(await readFile(configPath, "utf8"));
+        // The browser stubs all inference. Only authenticated probes run in workerd.
+        if (assistantProbe) Object.assign(config.vars, {
+          ASSISTANT_ENABLED: "1", ASSISTANT_OPENAI: "1", ASSISTANT_OPENAI_KEY: "fixture-only",
+        });
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
         if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });
         else if (authOrigin) config.vars.CONNECTIONS_ENABLED = "false";

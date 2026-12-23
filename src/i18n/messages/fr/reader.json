@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "Les sources ont changé. Les anciennes conversations sont masquées. Vérifiez avant de renvoyer votre question.",
+    "modelChanged": "Le modèle précédent est indisponible. Vérifiez le modèle avant de poser votre question.",
+    "adjustRegion": "Ajuster la sélection",
+    "leftEdge": "Bord gauche",
+    "topEdge": "Bord supérieur",
+    "rightEdge": "Bord droit",
+    "bottomEdge": "Bord inférieur",
+    "loadFailed": "Impossible de charger l’assistant. Réessayez.",
     "incomplete": "Réponse incomplète",
     "timeout": "Délai de réponse dépassé",
     "offline": "Hors connexion",

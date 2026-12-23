@@ -53,6 +53,26 @@ export function AssistantRegion({
     y = Math.min(a.y, b.y),
     w = Math.abs(a.x - b.x),
     h = Math.abs(a.y - b.y);
+  // Expose the same crop rectangle to keyboard, switch and touch users.
+  const valid = w + Number.EPSILON >= 0.03 && h + Number.EPSILON >= 0.03;
+  const [left, top, right, bottom] = valid
+    ? [x, y, x + w, y + h].map((v) => Math.round(v * 100))
+    : [0, 0, 100, 100];
+  const edges = [
+    ["leftEdge", left, 0, right - 3],
+    ["topEdge", top, 0, bottom - 3],
+    ["rightEdge", right, left + 3, 100],
+    ["bottomEdge", bottom, top + 3, 100],
+  ] as const;
+  function adjust(index: number, value: number) {
+    const bounds = [left, top, right, bottom];
+    bounds[index] = value;
+    fail(false);
+    set([
+      { x: bounds[0] / 100, y: bounds[1] / 100 },
+      { x: bounds[2] / 100, y: bounds[3] / 100 },
+    ]);
+  }
   function confirm() {
     const src = ref.current!,
       out = document.createElement("canvas");
@@ -80,10 +100,39 @@ export function AssistantRegion({
       <div className="sa-row">
         <button onClick={() => finish()}>{t("cancel")}</button>
         <strong>{t("assistant.clip")}</strong>
-        <button disabled={!ready || w < 0.03 || h < 0.03} onClick={confirm}>
+        <button disabled={!ready || !valid} onClick={confirm}>
           {t("done")}
         </button>
       </div>
+      <details
+        className="sa-bounds"
+        onToggle={(event) => {
+          if (event.currentTarget.open && !valid)
+            set([
+              { x: 0, y: 0 },
+              { x: 1, y: 1 },
+            ]);
+        }}
+      >
+        <summary>{t("assistant.adjustRegion")}</summary>
+        <div>
+          {edges.map(([label, value, min, max], index) => (
+            <label key={label}>
+              {t(`assistant.${label}`)} {value}%
+              <input
+                type="range"
+                disabled={!ready}
+                min={min}
+                max={max}
+                value={value}
+                aria-label={t(`assistant.${label}`)}
+                aria-valuetext={value + "%"}
+                onChange={(e) => adjust(index, e.currentTarget.valueAsNumber)}
+              />
+            </label>
+          ))}
+        </div>
+      </details>
       {error && <small role="alert">{t("assistant.error")}</small>}
       <div className="sa-sheet">
         <div>

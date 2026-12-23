@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "Quellen geändert. Frühere Chats sind ausgeblendet. Bitte vor dem Senden prüfen.",
+    "modelChanged": "Das bisherige Modell ist nicht verfügbar. Bitte vor dem Senden die Modellwahl prüfen.",
+    "adjustRegion": "Auswahl anpassen",
+    "leftEdge": "Linker Rand",
+    "topEdge": "Oberer Rand",
+    "rightEdge": "Rechter Rand",
+    "bottomEdge": "Unterer Rand",
+    "loadFailed": "Assistent konnte nicht geladen werden. Bitte erneut versuchen.",
     "incomplete": "Antwort unvollständig",
     "timeout": "Zeitüberschreitung bei der Antwort",
     "offline": "Du bist offline",

@@ -45,6 +45,10 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect(bpm).toHaveValue('120');
   assert.deepEqual(await page.evaluate(() => window.clickStarts), []);
   await bpm.fill('96');
+  for (const ime of [{ isComposing: true }, { isComposing: false, keyCode: 229 }]) {
+    await bpm.dispatchEvent('keydown', { key: 'Enter', ...ime });
+    await expect(bpm).toBeFocused();
+  }
   await bpm.press('Enter');
   await page.getByRole('button', { name: '加快 1 BPM' }).tap();
   await expect(bpm).toHaveValue('97');

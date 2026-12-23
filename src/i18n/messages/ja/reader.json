@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "資料が更新されたため以前の会話を非表示にしました。内容を確認してから質問してください。",
+    "modelChanged": "以前のモデルは利用できません。モデルを確認してから質問してください。",
+    "adjustRegion": "選択範囲を調整",
+    "leftEdge": "左端",
+    "topEdge": "上端",
+    "rightEdge": "右端",
+    "bottomEdge": "下端",
+    "loadFailed": "アシスタントを読み込めませんでした。もう一度お試しください。",
     "incomplete": "回答が途中で途切れました",
     "timeout": "応答がタイムアウトしました",
     "offline": "オフラインです",

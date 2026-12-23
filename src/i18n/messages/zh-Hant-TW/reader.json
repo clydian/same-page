@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "資料已更新，舊對話已隱藏。請確認後再提問。",
+    "modelChanged": "原模型已無法使用，請確認模型後再提問。",
+    "adjustRegion": "調整選取範圍",
+    "leftEdge": "左邊界",
+    "topEdge": "上邊界",
+    "rightEdge": "右邊界",
+    "bottomEdge": "下邊界",
+    "loadFailed": "助理載入失敗，請重試。",
     "incomplete": "回覆未完成",
     "timeout": "回覆逾時",
     "offline": "網路已中斷",

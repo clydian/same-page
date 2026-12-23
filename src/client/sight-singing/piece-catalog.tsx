@@ -116,7 +116,7 @@ export function PartRow({ label, checked, tag, onToggle, onTag }: {
             maxLength={PART_TAG_MAX_LENGTH} autoComplete="off" enterKeyHint="done"
             onChange={event => onTag(event.target.value)}
             onKeyDown={event => {
-              if (event.nativeEvent.isComposing) return;
+              if (event.nativeEvent.isComposing || (event.key === "Enter" && event.nativeEvent.keyCode === 229)) return;
               if (event.key === 'Enter' || event.key === 'Escape') {
                 event.preventDefault();
                 finish(event.key === 'Escape' ? original : tag);

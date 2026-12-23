@@ -69,7 +69,11 @@ export function TextSizeInput({ value, onChange, onCommit, disabled, className }
       const next = event.target.valueAsNumber;
       if (Number.isFinite(next) && next >= 12 && next <= 80) onChange?.(Math.round(next) / 1000);
     }}
-    onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }}
+    onKeyDown={event => {
+      if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+      event.preventDefault();
+      event.currentTarget.blur();
+    }}
     onBlur={() => {
       const next = draft?.trim() ? Number(draft) : NaN;
       if (Number.isFinite(next)) {

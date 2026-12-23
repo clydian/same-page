@@ -1,5 +1,7 @@
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
-import { DefaultChatTransport, type UIMessage } from "ai";
+import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
+import { accessChange, inspect, type Access } from "./assistant-access";
+import { useAssistantSnapshot } from "./use-assistant-snapshot";
 import { assistantResetTime } from "./assistant-reset";
 import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
@@ -20,34 +22,20 @@ import {
   Minimize2,
   X,
 } from "lucide-react";
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages } from "../../i18n";
 import {
-  probe,
   assistantModels,
   type AssistantModel,
   pointMultiplier,
   questionLimit,
   pointBalance,
-  sourceCall,
-  reply,
-  selection,
   type Bars,
   type Material,
-  type Choice,
 } from "../../shared/score-assistant";
 import { useExitLayer } from "../navigation/navigation-context";
 import { AnswerSurface, Prose } from "./assistant-surface";
-import { loadPdfDocument } from "./pdf-document";
 import { Dictation } from "./assistant-dictation";
 import "./score-assistant.css";
-
-type Source = {
-  pdf: PDFDocumentProxy;
-  page: number;
-  version: string;
-  path: string;
-};
 
 const descriptions = {
   "@cf/google/gemma-4-26b-a4b-it": "assistant.basic",
@@ -61,16 +49,9 @@ function remainingPercent({ remaining, total }: typeof pointBalance._output) {
   return String(Math.floor((remaining * 100) / total) || "<1");
 }
 
-class QuotaError extends Error {
-  constructor(
-    readonly quota: typeof pointBalance._output | undefined,
-    readonly reason:
-      "sharedQuota" | "insufficientPoints" | "busy" | "error" | "timeout" | "incomplete" | "limit",
-  ) {
-    super(reason);
-  }
-}
 type Failure =
+  | "sourcesChanged"
+  | "modelChanged"
   | "reattach"
   | "busy"
   | "sharedQuota"
@@ -81,158 +62,6 @@ type Failure =
   | "error"
   | "invalid"
   | "off";
-
-// Keep the reader's HTTP status handling, use the standard SDK UI stream decoder.
-class ReaderTransport extends DefaultChatTransport<UIMessage> {
-  decode(body: ReadableStream<Uint8Array>) {
-    return this.processResponseStream(body);
-  }
-}
-const transport = new ReaderTransport();
-
-async function request(
-  { path, version, page }: Source,
-  signal: AbortSignal,
-  payload = {},
-  delta?: (text: string) => void,
-) {
-  const response = await fetch(path + "/assistant", {
-    method: "POST",
-    signal,
-    cache: "no-store",
-    redirect: "error",
-    headers: {
-      Accept: "text/event-stream",
-      "Content-Type": "application/json",
-      "X-Same-Page-Attachments": "2",
-    },
-    body: JSON.stringify(
-      selection.parse({
-        protocol: 3,
-        version,
-        page,
-        notationId: null,
-        ...payload,
-      }),
-    ),
-  });
-  let status = response.status;
-  let data;
-  if (response.body && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
-    const reader = transport.decode(response.body).getReader();
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        signal.throwIfAborted();
-        if (done) throw Error("incomplete");
-        if (value.type === "text-delta") delta?.(value.delta);
-        if (value.type === "error") throw Error("provider");
-        if (value.type === "data-result") {
-          const item = value.data as { status: number; data: unknown };
-          status = item.status;
-          data = item.data;
-          break;
-        }
-      }
-    } catch (error) {
-      void reader.cancel().catch(() => {});
-      throw error;
-    } finally {
-      reader.releaseLock();
-    }
-  } else data = await response.json().catch(() => null);
-  signal.throwIfAborted();
-  if (status !== 200) {
-    if (status === 429 || status === 502) {
-      const quota = pointBalance.safeParse(data?.quota);
-      if (data?.category === "timeout" || data?.category === "incomplete" || data?.category === "limit")
-        throw new QuotaError(quota.data, data.category);
-      if (data?.busy) throw new QuotaError(quota.data, "busy");
-      if (data?.sharedQuota === true) throw new QuotaError(quota.data, "sharedQuota");
-      if (quota.success) throw new QuotaError(quota.data, status === 429 ? "insufficientPoints" : "error");
-    }
-    if (status === 415) throw Error("parse");
-    throw Error(
-      status === 503
-        ? "off"
-        : status === 422
-          ? "invalid"
-          : [401, 403, 404, 409].includes(status)
-            ? "denied"
-            : [413, 429].includes(status)
-              ? "limit"
-              : "error",
-    );
-  }
-  return data;
-}
-
-async function pageImage(pdf: PDFDocumentProxy, page: number, signal: AbortSignal) {
-  const sheet = await pdf.getPage(page);
-  signal.throwIfAborted();
-  const unit = sheet.getViewport({ scale: 1 });
-  const viewport = sheet.getViewport({
-    scale: Math.min(1280 / unit.width, 1280 / unit.height),
-  });
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.floor(viewport.width);
-  canvas.height = Math.floor(viewport.height);
-  const task = sheet.render({
-    canvas,
-    viewport,
-    annotationMode: 0,
-  });
-  signal.addEventListener("abort", () => task.cancel(), { once: true });
-  await task.promise;
-  return jpeg(canvas);
-}
-
-function jpeg(canvas: HTMLCanvasElement) {
-  for (const quality of [0.86, 0.65, 0.45]) {
-    const image = canvas.toDataURL("image/jpeg", quality);
-    if (image.length <= 600000 && image.startsWith("data:image/jpeg;base64,")) return image;
-  }
-  throw Error("limit");
-}
-
-function failure(error: unknown) {
-  const code = error instanceof Error ? error.message : "";
-  return code === "limit" || code === "denied" || code === "off" || code === "invalid" ? code : "error";
-}
-
-async function attachmentImage(path: string, attachment: Choice, page: number, signal: AbortSignal) {
-  const task = loadPdfDocument(async (signal) => {
-    const res = await fetch(
-      path + "/attachments/" + encodeURIComponent(attachment.id) + "/file?revision=" + attachment.revision,
-      { signal, redirect: "error", cache: "no-store" },
-    );
-    if (!res.ok || res.headers.get("X-Attachment-Revision") !== String(attachment.revision))
-      throw Error("denied");
-    return res.arrayBuffer();
-  });
-  signal.addEventListener("abort", () => void task.destroy(), { once: true });
-  try {
-    const { document } = await task.promise;
-    return await pageImage(document, page, signal);
-  } finally {
-    await task.destroy();
-  }
-}
-
-type Access = typeof probe._output & { page: number };
-
-async function inspect(target: Source, signal: AbortSignal, prior?: Access) {
-  const data = await request(target, signal);
-  const current = probe.parse(data);
-  if (
-    prior &&
-    (prior.vault !== current.vault ||
-      prior.proof !== current.proof ||
-      prior.models.join() !== current.models.join())
-  )
-    throw Error("denied");
-  return { ...current, page: target.page };
-}
 
 function NotationSource({ bars, name }: { bars: Bars; name?: string }) {
   const t = useMessages("reader");
@@ -282,7 +111,6 @@ export default function ScoreAssistant(
   const [others, list] = useState<Chat[]>([]);
   const [managing, manage] = useState(false);
   const [unsaved, warn] = useState(false);
-  const snapshot = useRef<Chat | null>(null);
   const [quota, balance] = useState<typeof pointBalance._output>();
   const modal = full || selecting;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -344,32 +172,22 @@ export default function ScoreAssistant(
   const active = useRef<AbortController | null>(null);
   const receivedText = useRef("");
   const refresh = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
-    if (!source?.proof || !model || error === "denied") {
-      snapshot.current = null;
-      return;
-    }
-    const saved =
-      pending && result
-        ? turns.map((t) => (t === result ? { ...t, partial, failed: "incomplete" as const } : t))
-        : turns;
-    snapshot.current = {
+  const { readSnapshot, clearSnapshot } = useAssistantSnapshot(
+    store,
+    {
       id,
-      proof: source.proof,
+      proof: source?.proof,
       model,
       notationId,
-      turns: saved,
       draft: question,
+      turns,
       clip,
       temporary,
-    };
-    if (!pending && store) void store.save(snapshot.current).catch(() => warn(true));
-  }, [id, source, model, notationId, question, turns, clip, error, pending, result, partial, store, temporary]);
-  useLayoutEffect(
-    () => () => {
-      if (store && snapshot.current) void store.save(snapshot.current).catch(() => {});
+      pending,
+      result,
+      partial,
     },
-    [store],
+    warn,
   );
   function activate(chat: Chat | undefined, rest: Chat[], fallback: AssistantModel) {
     manage(false);
@@ -390,7 +208,7 @@ export default function ScoreAssistant(
   function switchChat(targetId?: string, remove = false) {
     const target = others.find((c) => c.id === targetId);
     if (!model) return;
-    const previous = snapshot.current;
+    const previous = readSnapshot();
     if (active.current) return;
     if (previous && !remove && store) void store.save(previous).catch(() => warn(true));
     const rest = others.filter((c) => c !== target);
@@ -413,7 +231,11 @@ export default function ScoreAssistant(
     return true;
   });
   function deny() {
-    snapshot.current = null;
+    clearSnapshot();
+    select(false);
+    manage(false);
+    setModel(undefined);
+    balance(undefined);
     setSource(undefined);
     setStore(undefined);
     show([]);
@@ -422,6 +244,36 @@ export default function ScoreAssistant(
     edit("");
     fail("denied");
   }
+  // A changed catalog invalidates old evidence. Never silently resend an
+  // edited question or switch its provider. Keep local input for review.
+  function acceptAccess(prior: Access, current: Access, submitted?: string) {
+    const change = accessChange(prior, current, model);
+    if (change === "denied") {
+      deny();
+      return false;
+    }
+    setSource(current);
+    balance(current.quota);
+    if (change === "unchanged") {
+      if (prior.models.join() !== current.models.join())
+        list((chats) => chats.filter((chat) => current.models.includes(chat.model)));
+      return true;
+    }
+    clearSnapshot();
+    identify(crypto.randomUUID());
+    setModel(change === "modelChanged" ? current.models[0] : model);
+    chooseNotation("");
+    show([]);
+    list([]);
+    targetTurn(-1);
+    manage(false);
+    setTemporary(false);
+    if (submitted) edit((draft) => draft || submitted);
+    fail(change);
+    return false;
+  }
+  const refreshAccess = useEffectEvent(acceptAccess);
+  const denyRefresh = useEffectEvent(deny);
   // Page is a request parameter, not a lifetime boundary. Only the first
   // authorized open (or an explicit reset) should choose a local conversation.
   const connection = useEffectEvent(() => ({ target: props, prior: source }));
@@ -431,27 +283,29 @@ export default function ScoreAssistant(
     refresh.current = controller;
     const { target, prior } = connection();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-    void inspect(target, signal, prior)
+    void inspect(target, signal)
       .then(async (current) => {
-        if (!prior) {
-          const local =
-            current.vault && current.proof
-              ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
-              : undefined;
-          signal.throwIfAborted();
-          setStore(local);
-          warn(!local);
-          const [last, ...rest] = local?.chats ?? [];
-          activate(last, rest, current.models[0]);
-        }
         signal.throwIfAborted();
+        if (prior) {
+          if (refreshAccess(prior, current)) fail(undefined);
+          return;
+        }
+        const local =
+          current.vault && current.proof
+            ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
+            : undefined;
+        signal.throwIfAborted();
+        setStore(local);
+        warn(!local);
+        const [last, ...rest] = local?.chats ?? [];
+        activate(last, rest, current.models[0]);
         balance(current.quota);
         setSource(current);
         fail(undefined);
       })
       .catch((e) => {
         if (controller.signal.aborted) return;
-        if (failure(e) === "denied") deny();
+        if (failure(e) === "denied") denyRefresh();
         else fail(failure(e));
       });
     return () => controller.abort();
@@ -523,28 +377,18 @@ export default function ScoreAssistant(
     fail(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
-      const access = previous || source.page !== turn.page ? await inspect(target, signal, source) : source;
+      // A collaborator can edit a note without a page turn or reconnect.
+      const access = await inspect(target, signal);
       signal.throwIfAborted();
-      if (access !== source) setSource(access);
-      const materials: Choice[] = access.materials.map(({ id, kind, revision }) => ({
-        id,
-        kind,
-        revision,
-      }));
-      const payload = {
-        context: access.context,
-        notationId: turn.notationId ?? null,
-        history,
-        region: turn.attached ? (true as const) : undefined,
+      if (!acceptAccess(source, access, previous ? undefined : turn.question)) return;
+      const { info, answer, used, scorePage, scoreIssue, attachmentPage } = await answerTurn(
+        target,
+        access,
         model,
-        image: turn.image,
-        materials,
-        question: turn.question,
-      };
-      if (!selection.safeParse({ version, page: turn.page, ...payload }).success) throw Error("invalid");
-      let ticket: string | undefined;
-      const send = (call?: typeof sourceCall._output) =>
-        request(target, signal, { ...payload, call, ticket }, (text) => {
+        turn,
+        history,
+        signal,
+        (text) => {
           if (active.current !== controller) return;
           received += text;
           if (received.length > 12000) throw Error("limit");
@@ -554,39 +398,9 @@ export default function ScoreAssistant(
               frame = 0;
               if (active.current === controller) stream(received);
             });
-        });
-      let data = await send();
-      let attachmentPage: number | null = null;
-      signal.throwIfAborted();
-      if (data?.call) {
-        balance(pointBalance.optional().parse(data.quota));
-        const call = sourceCall.parse(data.call);
-        ticket = data.ticket;
-        if (!ticket) throw Error("denied");
-        if (call.scorePage) {
-          if (turn.attached || call.scorePage > pdf.numPages || call.pdfPage) throw Error("denied");
-          payload.image = await pageImage(pdf, call.scorePage, signal);
-        } else {
-          const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
-          if (!call.pdfPage || pdfs.length !== 1) throw Error("denied");
-          attachmentPage = call.pdfPage;
-          const file = pdfs[0];
-          file.page = attachmentPage;
-          file.image = await attachmentImage(path, file, attachmentPage, signal);
-          if (file.image.length + (payload.image?.length ?? 0) > 600000) throw Error("limit");
-        }
-        data = await send(call);
-      }
-      const { info, answer, used, quota, scorePage, scoreIssue } = reply.parse(data);
-      signal.throwIfAborted();
-      if (
-        info.source === "xml"
-          ? turn.attached ||
-            (access.source !== "xml" && !access.notationFiles?.some((file) => file.id === turn.notationId))
-          : info.source === "pdf" && !payload.image
-      )
-        throw Error("denied");
-      balance(quota);
+        },
+        balance,
+      );
       const credits = used.map((i) => {
         const m = access.materials[i];
         return (
@@ -609,6 +423,22 @@ export default function ScoreAssistant(
       });
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
+      if (e instanceof ContextChanged) {
+        // A successful probe never authorizes replay of the stale request.
+        // Discard its evidence and return the input to the user for review.
+        try {
+          const access = await inspect(
+            target,
+            AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
+          );
+          if (active.current !== controller) return;
+          if (!acceptAccess(source, access, previous ? undefined : turn.question)) return;
+          update({ ...turn, failed: "incomplete" });
+        } catch {
+          if (active.current === controller) deny();
+        }
+        return;
+      }
       const reason = failure(e);
       if (reason === "denied") {
         deny();
@@ -713,6 +543,7 @@ export default function ScoreAssistant(
     >
       {selecting ? (
         <AssistantRegion
+          key={page}
           pdf={pdf}
           page={page}
           finish={(value) => {
@@ -886,7 +717,9 @@ export default function ScoreAssistant(
                         bars={turn.bars}
                         name={
                           source.notationFiles?.find((file) =>
-                            turn.notationId ? file.id === turn.notationId : source.notationFiles?.length === 1,
+                            turn.notationId
+                              ? file.id === turn.notationId
+                              : source.notationFiles?.length === 1,
                           )?.name
                         }
                       />

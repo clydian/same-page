@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "As fontes mudaram. As conversas anteriores estão ocultas. Confira antes de perguntar novamente.",
+    "modelChanged": "O modelo anterior está indisponível. Confira o modelo antes de perguntar.",
+    "adjustRegion": "Ajustar seleção",
+    "leftEdge": "Borda esquerda",
+    "topEdge": "Borda superior",
+    "rightEdge": "Borda direita",
+    "bottomEdge": "Borda inferior",
+    "loadFailed": "Não foi possível carregar o assistente. Tente novamente.",
     "incomplete": "Resposta incompleta",
     "timeout": "Tempo de resposta esgotado",
     "offline": "Sem conexão",

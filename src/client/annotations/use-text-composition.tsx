@@ -401,7 +401,7 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
             onChange={(event) => { if (editor?.getSnapshot() === "finishing") return; openingPoint.current = null; setEditorText(event.target.value); }}
             onKeyDown={(event) => {
               if (editor?.getSnapshot() === "finishing") return;
-              if (event.nativeEvent.isComposing) return;
+              if (event.nativeEvent.isComposing || (event.key === "Enter" && event.nativeEvent.keyCode === 229)) return;
               if (event.key === "Escape") {
                 event.preventDefault();
                 void finishTextEditor();
