@@ -7,7 +7,7 @@ import { playbackStore, stopPlayback, type PlaybackSource } from './playback-sto
 import { readAttachment } from '../score-library/attachments/api';
 import { isSettingsReadDenied } from '../settings/settings-request';
 import { holdUpdate } from '../updates/update-safety';
-import { captureNavigationIdentity, onDriveChange } from '../settings/navigation-events';
+import { captureNavigationIdentity } from '../settings/navigation-events';
 import { prepareOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 
 // This module is lazy. Keep the public engine result for this document just
@@ -32,11 +32,6 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
   let verifyAuthority = () => {};
   let retryOffline = () => {};
   const releaseUpdate = holdUpdate();
-  const releaseDrive = onDriveChange(impact => {
-    if (impact.driveId === source.choirId && impact.dropAuthority && playbackStore.getSnapshot() === source) {
-      dispose(); stopPlayback();
-    }
-  });
   const focus = () => verifyAuthority();
   const pauseForAudio = (event: Event) => {
     if (event.target instanceof HTMLMediaElement) snapshot.session?.pause();
@@ -161,7 +156,7 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
     if (disposed) return;
     disposed = true;
     stopAttempt?.();
-    releaseUpdate(); releaseDrive(); releasePlayback();
+    releaseUpdate(); releasePlayback();
     window.removeEventListener('focus', focus);
     document.removeEventListener('play', pauseForAudio, true);
   };

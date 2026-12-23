@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { playbackStore, playbackViewStore, stopPlayback, setPlaybackView, startPlayback, type PlaybackSource } from './playback-store';
-import { observeNavigationSession } from '../settings/navigation-events';
+import { observeNavigationResponse, observeNavigationSession } from '../settings/navigation-events';
 const source: PlaybackSource = { ownerKey:'user:one',sessionId:'session',choirId:'drive',
   score: { id:'score',choirId:'drive',fileName:'a.pdf',updatedAt:1,currentVersion:{id:'v',sha256:'hash',etag:'etag',versionNumber:1,sizeBytes:10,pageCount:1,createdAt:1} },
   attachment:{id:'attachment',scoreId:'score',name:'a.mxl',kind:'musicxml',url:null,sizeBytes:5,revision:1,updatedAt:1,trashExpiresAt:null} };
@@ -61,4 +61,16 @@ it('switching views retains the same session and generation', () => {
  expect(playbackViewStore.getSnapshot()).toBe('compare'); setPlaybackView('xml');
  expect(playbackStore.getGeneration()).toBe(generation); expect(playbackStore.getSnapshot()).toBe(previous);
  stopPlayback();
+});
+
+it('stops only the affected drive even before its player module mounts', () => {
+ const bootstrap = (drive: string, status: number) =>
+   observeNavigationResponse(`/api/choirs/${drive}/bootstrap`, undefined, new Response(null, { status }));
+ startPlayback(source);
+ bootstrap('other', 403);
+ bootstrap('drive', 503);
+ expect(playbackStore.getSnapshot()).toMatchObject(source);
+ bootstrap('drive', 403);
+ expect(playbackStore.getSnapshot()).toBeNull();
+ expect(playbackViewStore.getSnapshot()).toBe('pdf');
 });

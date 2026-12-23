@@ -1,7 +1,7 @@
 import { startMusicXmlLoading, stopMusicXmlLoading } from './musicxml-loading';
 import type { ScoreAttachment } from '../../shared/attachments';
 import type { ScoreSummary } from '../../shared/scores';
-import { onNavigationReset } from '../settings/navigation-events';
+import { onDriveAccessRevoked, onDriveChange, onNavigationReset } from '../settings/navigation-events';
 export interface PlaybackSource { attachment: ScoreAttachment; score: ScoreSummary; choirId: string; ownerKey: string; sessionId: string | null; experience?: boolean; fromLibrary?: boolean }
 let source: PlaybackSource | null = null;
 let generation = 0;
@@ -33,3 +33,11 @@ export function startPlayback(next: PlaybackSource) {
   listeners.forEach(listener => listener());
 }
 onNavigationReset(stopPlayback);
+// A session can lose access while its lazy player is still loading.
+function stopDrivePlayback(driveId: string) {
+  if (source?.choirId === driveId) stopPlayback();
+}
+onDriveAccessRevoked(stopDrivePlayback);
+onDriveChange(impact => {
+  if (impact.dropAuthority) stopDrivePlayback(impact.driveId);
+});
