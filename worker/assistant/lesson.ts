@@ -37,7 +37,7 @@ const controls = sourceCall
     ),
     steps: sourceCall.shape.steps.describe("Short checklist in the user's language for Tabs."),
     voice: sourceCall.shape.voice.describe(
-      "part.staff.voice for Voice, or omit to choose an unambiguous line.",
+      "Exact part.staff.voice for Voice. If voiceChoices are returned, call show_components with the requested key.",
     ),
   });
 const integer = z.coerce.number().int().positive().max(100000);
@@ -106,6 +106,7 @@ export async function lesson(
   let layout: Answer["blocks"] = [];
   const requested = new Set<NonNullable<SourceCall["widgets"]>[number]>();
   let steps: string[] | undefined, voice: string | null | undefined;
+  const partNames = new Map<string, string>();
   const seen = new Set<string>();
   const used = new Set<number>();
   function widgets(args: z.infer<typeof controls>) {
@@ -114,19 +115,25 @@ export async function lesson(
     voice = args.voice ?? voice;
     const attacks = state.info.source === "xml" ? firstAttacks(state.info.bars) : [];
     const blocks: Answer["blocks"] = [];
+    let voiceChoices: { key: string; name?: string }[] | undefined;
     for (const type of requested) {
       if (type === "Tabs") blocks.push({ type, steps: steps ?? [] });
       else if (type === "Voice") {
-        const key =
-          voice ||
-          attacks[0]?.notes
-            .map(voiceKey)
-            .find((id) => attacks.every((b) => b.notes.filter((n) => voiceKey(n) === id).length === 1));
-        if (key && /^[\w.-]{1,26}$/.test(key)) blocks.push({ type, voice: key });
+        if (attacks.length < 2) continue;
+        const choices = attacks[0].notes
+          .map((note) => ({ key: voiceKey(note), name: partNames.get(note.part) }))
+          .filter(({ key }) => attacks.every((b) => b.notes.filter((n) => voiceKey(n) === key).length === 1));
+        const selected = voice
+          ? choices.find((choice) => choice.key === voice)
+          : choices.length === 1
+            ? choices[0]
+            : undefined;
+        if (selected) blocks.push({ type, voice: selected.key });
+        else voiceChoices = choices;
       } else blocks.push({ type });
     }
     layout = validateWidgets(blocks, state.info, true);
-    return layout;
+    return { readerComponents: layout, voiceChoices };
   }
   async function music(args: z.infer<typeof notation>) {
     if (!score) return { issue: "No MusicXML. Use read_page if needed." };
@@ -142,6 +149,7 @@ export async function lesson(
     };
     remaining -= JSON.stringify(result).length;
     if (bars?.length) {
+      for (const part of excerpt.index.parts) if (part.name) partNames.set(part.part, part.name);
       query = parsed.data;
       state.info = { source: "xml", bars };
     }
@@ -173,7 +181,7 @@ export async function lesson(
         attachmentPage: resume.pdfPage,
         sources: data,
         notation: notationData,
-        readerComponents: widgets(resume),
+        ...widgets(resume),
       }),
     });
   }
@@ -220,7 +228,7 @@ export async function lesson(
         const data = indices.length && !pdfPage ? await refs(indices) : undefined;
         if (musicData?.issue)
           console.warn({ event: "assistant_tool", tool: name, category: "score_unavailable" });
-        return { notation: musicData, sources: data, readerComponents: widgets(args) };
+        return { notation: musicData, sources: data, ...widgets(args) };
       })
       .catch((error: unknown) => {
         fatal = error;

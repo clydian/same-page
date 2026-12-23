@@ -341,6 +341,13 @@ test("aborting an open stream cancels the reader without accepting a partial ans
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
+function frame(delta: unknown, finish_reason: string) {
+  return new Response(
+    "data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + "\n\ndata: [DONE]\n\n",
+    { headers: { "Content-Type": "text/event-stream" } },
+  );
+}
+
 test("SDK accepts a streamed read_sources call, validates the MXL events and needs no text footer", async () => {
   const { lesson } = await import("./lesson");
   const { zipSync, strToU8 } = await import("fflate");
@@ -365,12 +372,6 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
     refs: [],
     pdfPage: null,
   };
-  function frame(delta: unknown, finish_reason: string) {
-    return new Response(
-      "data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + "\n\ndata: [DONE]\n\n",
-      { headers: { "Content-Type": "text/event-stream" } },
-    );
-  }
   const run = vi.fn();
   const select = (widgets: string[]) =>
     run
@@ -438,4 +439,57 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   run.mockResolvedValueOnce(frame({ content: "只回答文字。" }, "stop"));
   expect((await ask()).answer.blocks).toEqual([{ type: "Text", text: "只回答文字。" }]);
   expect(run).toHaveBeenCalledTimes(6);
+});
+
+test("Voice waits for a qualified choice when Soprano and Alto both use voice 1", async () => {
+  const { lesson } = await import("./lesson");
+  const { openScore } = await import("./passage");
+  const part = (id: string, step: string) => {
+    const measure = (n: number) => `<measure number="${n}">
+      <attributes><divisions>1</divisions></attributes>
+      <note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice></note>
+    </measure>`;
+    return `<part id="${id}">${measure(7)}${measure(8)}</part>`;
+  };
+  const read = openScore(
+    new TextEncoder().encode(`<score-partwise><part-list>
+    <score-part id="s"><part-name>Soprano</part-name></score-part>
+    <score-part id="a"><part-name>Alto</part-name></score-part>
+    </part-list>${part("s", "E")}${part("a", "C")}</score-partwise>`),
+  );
+  const run = vi.fn(async (_model, { messages }) => {
+    const results = messages.filter((m: { role: string }) => m.role === "tool");
+    const step = results.length;
+    if (step === 1) {
+      expect(JSON.parse(results[0].content)).toMatchObject({
+        readerComponents: [],
+        voiceChoices: expect.arrayContaining([
+          { key: "P1.1.1", name: "Soprano" },
+          { key: "P2.1.1", name: "Alto" },
+        ]),
+      });
+    }
+    const call =
+      step === 0
+        ? { name: "read_musicxml", arguments: '{"bars":[7,8],"widgets":["Voice"]}' }
+        : { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"P2.1.1"}' };
+    const delta =
+      step < 2
+        ? { tool_calls: [{ index: 0, id: "c" + step, type: "function", function: call }] }
+        : { content: "Alto" };
+    return frame(delta, step < 2 ? "tool_calls" : "stop");
+  });
+  const result = await lesson(
+    { model: "gemma", ai: { run } as unknown as Ai },
+    "试听 Alto 第7–8小节",
+    [],
+    1,
+    1,
+    { association: "standalone", name: "duo.xml", read: async (q, budget) => read(q, budget) },
+    { entries: [], used: [], read: async () => [] },
+    undefined,
+    new AbortController().signal,
+    async () => {},
+  );
+  expect(result.answer.blocks).toContainEqual({ type: "Voice", voice: "P2.1.1" });
 });
