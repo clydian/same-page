@@ -1,3 +1,4 @@
+import { websitePages } from "./scripts/website-pages";
 import { alphaTab } from "@coderline/alphatab-vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import react from "@vitejs/plugin-react";
@@ -74,6 +75,13 @@ export default defineConfig(({ isPreview, command, mode }) => {
       name: "website-entry",
       transformIndexHtml: { order: "pre" as const, handler: (html: string) =>
         html.replace("/src/client/main.tsx", "/src/client/website.tsx") },
+    }, {
+      name: "website-pages",
+      writeBundle(options, bundle) {
+        const screens = Object.keys(bundle).find(name => name.startsWith("assets/choir-devices-"));
+        if (!screens) throw new Error("Missing website hero image");
+        websitePages(options.dir!, "/site/" + screens);
+      },
     }],
   };
   return ({

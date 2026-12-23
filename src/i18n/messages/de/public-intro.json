@@ -101,5 +101,9 @@
       "title": "Ein Notenblatt, verfügbar auf mehreren Geräten",
       "description": "Installiere Same Page auf Android, iPhone, iPad, Windows oder Mac und öffne dieselben Partituren und Notizen auf jedem Gerät."
     }
+  },
+  "metadata": {
+    "title": "SamePage | Chornoten teilen und Stimmen üben",
+    "summary": "Teilt PDF-Noten im Chor und markiert Atemzeichen und Einsätze auf eigenen Ebenen. Mit MusicXML kannst du deine Stimme einzeln hören und im Zusammenklang singen."
   }
 }

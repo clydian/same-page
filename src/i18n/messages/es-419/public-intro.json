@@ -101,5 +101,9 @@
       "title": "Una partitura, disponible en múltiples dispositivos",
       "description": "Instala Same Page en Android, iPhone, iPad, Windows o Mac para abrir las mismas partituras y anotaciones en cualquier dispositivo."
     }
+  },
+  "metadata": {
+    "title": "SamePage | Partituras compartidas y ensayo por voces",
+    "summary": "Comparte partituras PDF con tu coro y marca respiraciones y entradas en capas distintas. Con MusicXML puedes escuchar tu voz y cantar con las demás."
   }
 }

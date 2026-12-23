@@ -101,5 +101,9 @@
       "title": "Une partition, disponible sur plusieurs appareils",
       "description": "Installez Same Page sur Android, iPhone, iPad, Windows ou Mac pour retrouver les mêmes partitions et annotations sur vos appareils."
     }
+  },
+  "metadata": {
+    "title": "SamePage | Partitions partagées et travail par pupitre",
+    "summary": "Partagez les partitions PDF de votre chorale et annotez les respirations et les départs sur des calques distincts. Écoutez votre voix en MusicXML puis chantez avec les autres."
   }
 }

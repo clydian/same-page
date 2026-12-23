@@ -101,5 +101,9 @@
       "title": "한 악보, 여러 기기에서 사용 가능",
       "description": "Android, iPhone, iPad, Windows 또는 Mac에 Same Page를 설치하면 어느 기기에서나 같은 악보와 메모를 열 수 있습니다."
     }
+  },
+  "metadata": {
+    "title": "SamePage | 합창 악보 공유와 파트 연습",
+    "summary": "합창단과 PDF 악보를 공유하고 호흡과 시작 지점을 레이어별로 표시하세요. 집에서는 MusicXML로 내 파트를 듣고 다른 성부에 맞춰 노래하세요."
   }
 }

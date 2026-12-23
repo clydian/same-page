@@ -101,5 +101,9 @@
       "title": "一份乐谱，多设备可用",
       "description": "建议将合谱像应用一样安装到 Android 手机和平板、iPhone、iPad、Windows 电脑或 Mac，随时打开同一份乐谱和笔记。"
     }
+  },
+  "metadata": {
+    "title": "合谱 SamePage｜合唱乐谱共享、谱面标注与分声部练习",
+    "summary": "用合谱共享 PDF 乐谱，分层标注换气和进拍。\n打开 MusicXML 练习谱，单独听自己的声部，再跟着和声唱。"
   }
 }

@@ -101,5 +101,9 @@
       "title": "Uno spartito, disponibile su più dispositivi",
       "description": "Installa Same Page su Android, iPhone, iPad, Windows o Mac per aprire le stesse partiture e annotazioni sui tuoi dispositivi."
     }
+  },
+  "metadata": {
+    "title": "SamePage | Spartiti condivisi e studio delle parti corali",
+    "summary": "Condividi gli spartiti PDF con il coro e segna respiri e attacchi su livelli distinti. Con MusicXML puoi ascoltare la tua parte e cantare con le altre voci."
   }
 }

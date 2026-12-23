@@ -101,5 +101,9 @@
       "title": "One score across your devices",
       "description": "Install Same Page on Android, iPhone, iPad, Windows, or Mac to open the same scores and notes on any device."
     }
+  },
+  "metadata": {
+    "title": "SamePage | Choir score sharing and choral part practice",
+    "summary": "Share PDF sheet music with your choir in SamePage. Mark breaths and entrances on separate layers, then hear your part against the other voices in a MusicXML score."
   }
 }

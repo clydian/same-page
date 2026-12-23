@@ -101,5 +101,9 @@
       "title": "一份樂譜，多設備可用",
       "description": "將合譜安裝到 Android 手機或平板、iPhone、iPad、Windows 電腦或 Mac，隨時開啟同一份樂譜和筆記。"
     }
+  },
+  "metadata": {
+    "title": "合譜 SamePage｜合唱團共享樂譜、註記與分聲部練習",
+    "summary": "用合譜和團員共享 PDF 樂譜，分層標記換氣與進拍。回家打開 MusicXML 練習譜，單獨聽自己的聲部，跟著和聲唱。"
   }
 }

@@ -101,5 +101,9 @@
       "title": "1 つの楽譜、複数のデバイスで利用可能",
       "description": "Same Page を Android、iPhone、iPad、Windows、Mac にインストールして、どの端末でも同じ楽譜とメモを開けます。"
     }
+  },
+  "metadata": {
+    "title": "SamePage｜合唱の楽譜共有とパート練習",
+    "summary": "合唱団で PDF 楽譜を共有し、ブレスや歌い出しをレイヤーごとに記入。自宅では MusicXML で自分のパートを聴き、ハーモニーに合わせて歌えます。"
   }
 }

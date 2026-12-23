@@ -1,14 +1,15 @@
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { applyLocale, getInitialLocale } from "../i18n/browser-locale";
 import { loadLocale } from "../i18n/catalogs";
+import { siteOrigin, sitePages, sitePath } from "../shared/website-pages";
 import { sourceLocale } from "../i18n/locales";
 import { AppLocaleProvider } from "../i18n/provider";
 import { MarketingHome } from "./routes/marketing-home";
 import FaqPage from "./routes/faq-page";
 import HelpPage from "./routes/help-page";
 import PolicyPage from "./routes/policy-pages";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { LoadingStatus } from "./components/loading-status";
 import MicrophoneGuide from "./routes/microphone-guide";
 import { OrdinaryPage } from "./components/ordinary-page";
@@ -24,8 +25,15 @@ const PrivacyPage = lazy(() => import("./routes/privacy-page"));
 export function Website() {
   const common = useMessages("common");
   const t = useMessages("language");
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (sitePages.some(item => item.path === pathname)) return;
+    const heading = document.querySelector("h1")?.textContent;
+    if (heading) document.title = heading + " · " + common("appTitle");
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", siteOrigin + pathname.replace(/\/$/, ""));
+  }, [pathname, common]);
   return <FeedbackToastProvider><OrdinaryPage><Routes>
-    <Route path="/" element={<MarketingHome />} />
+    {sitePages.map(({ path }) => <Route key={path} path={path} element={<MarketingHome />} />)}
     <Route path="/faq" element={<FaqPage />} />
     <Route path="/help" element={<HelpPage />} />
     <Route path="/help/mic" element={<MicrophoneGuide />} />
@@ -49,12 +57,16 @@ window.addEventListener("hashchange", () => {
   location.replace(url);
 });
 
-const preferred = getInitialLocale();
+const page = sitePages.find(item => item.path === location.pathname);
+const preferred = page && page.path !== "/" ? page.locale : getInitialLocale();
 void loadLocale(preferred).then(loaded => {
+  // A failed locale chunk must not overwrite a complete translated document.
+  if (!loaded && page && document.querySelector("#root main")) return;
   const locale = loaded ? preferred : sourceLocale;
   applyLocale(locale);
   createRoot(document.getElementById("root")!).render(
-    <AppLocaleProvider initialLocale={locale} initialLoadFailed={!loaded}>
+    <AppLocaleProvider initialLocale={locale} initialLoadFailed={!loaded}
+      onLanguageChange={page ? next => location.assign(sitePath(next)) : undefined}>
       <BrowserRouter><NavigationProvider><Website /></NavigationProvider></BrowserRouter>
     </AppLocaleProvider>,
   );
