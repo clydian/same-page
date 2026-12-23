@@ -103,6 +103,7 @@ export const selection = z.strictObject({
   notationId: z.string().min(1).max(128).nullable().optional(),
   context: z.string().length(43).optional(),
   model: model.optional(),
+  quality: z.literal(true).optional(),
   history: history.optional(),
   checkpoint: checkpoint.optional(),
   region: z.literal(true).optional(),
@@ -148,6 +149,7 @@ export const pointBalance = z.strictObject({
   total: z.number().int().positive(),
 });
 const features = {
+  quality: z.literal(true).optional(),
   vault: z.string().length(43).optional(),
   proof: z.string().length(43).optional(),
   notation: z

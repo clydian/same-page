@@ -165,8 +165,14 @@ function ReaderPageContent() {
   const { color: toolColor, setColor: setToolColor } = useToolColor(preferenceOwner, tool);
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
-  const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
-  const assistantSession = presentationSessionId(identity, previousSession);
+  const [previousSession, setPreviousSession] = useState<string | null>(null);
+  const sessionData = identity.session.data;
+  const preview = sessionData && "assistantPreview" in sessionData && sessionData.assistantPreview === true;
+  // A failed refresh can preserve an already authorized panel, never grant a new one.
+  const panelSession = presentationSessionId(identity, previousSession);
+  const assistantSession = identity.authenticatedSessionId
+    ? (preview ? identity.authenticatedSessionId : null)
+    : (panelSession === previousSession ? previousSession : null);
   if (previousSession !== assistantSession) setPreviousSession(assistantSession);
   const assistantScope = JSON.stringify([preferenceOwner, assistantSession, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
   // undefined until first opened. Closing the panel keeps this score's session alive.
@@ -715,7 +721,7 @@ function ReaderPageContent() {
             <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
           </TooltipTrigger>
         </div>}
-        {ScoreAssistant && assistant !== undefined && <ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id])}
+        {ScoreAssistant && assistant !== undefined && <ScoreAssistant fileName={score.fileName} user={identity.authenticatedUserId} key={JSON.stringify([assistantScope, score.currentVersion.id])}
           visible={assistant && assistantVisible} online={assistantOnline}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} />}

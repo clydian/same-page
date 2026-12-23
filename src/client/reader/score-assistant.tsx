@@ -1,3 +1,4 @@
+import { prepareQuality, startQuality, saveQuality } from "./assistant-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, visibleModels, type Access } from "./assistant-access";
@@ -86,6 +87,8 @@ function NotationSource({ bars, name }: { bars: Bars; name?: string }) {
 
 export default function ScoreAssistant(
   props: Source & {
+    user?: string | null;
+    fileName?: string;
     visible: boolean;
     online: boolean;
     onClose: () => void;
@@ -363,7 +366,7 @@ export default function ScoreAssistant(
     const controller = active.current;
     if (!controller) return;
     active.current = null;
-    controller.abort();
+    controller.abort(reason);
     const text = receivedText.current;
     show((items) =>
       items.map((turn) => (turn === result ? { ...turn, partial: text, failed: reason } : turn)),
@@ -394,6 +397,20 @@ export default function ScoreAssistant(
     if (!plan) return fail("reattach");
     const { turn, history } = plan;
     if (!turn.question.trim()) return;
+    const capture =
+      source.quality && props.user && turn.id
+        ? startQuality(
+            id,
+            turn,
+            model,
+            history?.length ?? 0,
+            !!previous,
+            turns.some((t) => t.attached || t.used.length > 0),
+          )
+        : undefined;
+    const record = capture?.record;
+    let catalog: Access | undefined;
+    let responseAnswer: Turn["answer"];
     // Capture the page, PDF and model once, including signed image continuations.
     const target = { pdf, version, path, page: turn.page };
     const controller = new AbortController();
@@ -415,9 +432,13 @@ export default function ScoreAssistant(
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
       // A collaborator can edit a note without a page turn or reconnect.
-      const access = await inspect(target, signal);
+      const access = await inspect(target, signal, record);
+      catalog = access;
       signal.throwIfAborted();
-      if (!acceptAccess(source, access, previous ? undefined : turn.question)) return;
+      if (!acceptAccess(source, access, previous ? undefined : turn.question)) {
+        if (record) record.outcome = "contextChanged";
+        return;
+      }
       const { info, answer, used, scorePage, scoreIssue, attachmentPage } = await answerTurn(
         target,
         access,
@@ -427,6 +448,7 @@ export default function ScoreAssistant(
         signal,
         (text) => {
           if (active.current !== controller) return;
+          if (capture) capture.record.firstTextMs ??= capture.elapsed();
           received += text;
           if (received.length > 12000) throw Error("limit");
           receivedText.current = received;
@@ -437,7 +459,13 @@ export default function ScoreAssistant(
             });
         },
         balance,
+        record,
       );
+      if (record) {
+        record.outcome = "ok";
+        responseAnswer = answer;
+        record.materialReads = used.length;
+      }
       const credits = used.map((i) => {
         const m = access.materials[i];
         return (
@@ -461,6 +489,7 @@ export default function ScoreAssistant(
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
       if (e instanceof ContextChanged) {
+        if (record) record.outcome = "contextChanged";
         // A successful probe never authorizes replay of the stale request.
         // Discard its evidence and return the input to the user for review.
         try {
@@ -478,6 +507,7 @@ export default function ScoreAssistant(
       }
       const reason = failure(e);
       if (reason === "denied") {
+        if (record) record.outcome = "denied";
         deny();
         return;
       }
@@ -491,6 +521,7 @@ export default function ScoreAssistant(
               : e instanceof Error && (e.message === "parse" || e.message === "incomplete")
                 ? e.message
                 : reason;
+      if (record) record.outcome = failed;
       update({ ...turn, partial: received || previous?.partial, failed });
       if (e instanceof QuotaError) balance(e.quota);
       else {
@@ -498,6 +529,24 @@ export default function ScoreAssistant(
         reconcile();
       }
     } finally {
+      if (record && capture && props.user && catalog?.quality && catalog.vault === source.vault) {
+        if (controller.signal.aborted) {
+          const reason = controller.signal.reason;
+          record.outcome = reason === "offline" || reason === "stopped" ? reason : "aborted";
+        }
+        prepareQuality(
+          record,
+          [
+            props.fileName ?? "",
+            ...[source, catalog].flatMap((a) =>
+              [...a.materials, ...(a.notationFiles ?? []), ...(a.audioFiles ?? [])].map((m) => m.name),
+            ),
+          ],
+          responseAnswer?.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n") ?? received,
+        );
+        record.durationMs = capture.elapsed();
+        void saveQuality(props.user, record, transcript.current, responseAnswer);
+      }
       cancelAnimationFrame(frame);
       if (active.current === controller) {
         active.current = null;
@@ -733,6 +782,7 @@ export default function ScoreAssistant(
                 {turns.map((turn, index) => (
                   <section
                     ref={turn === result ? responseStart : null}
+                    data-turn={turn.id}
                     key={turn.id}
                     aria-live={turn === result ? "polite" : undefined}
                   >

@@ -487,7 +487,7 @@
     "sendFeedback": "Segnala un problema"
   },
   "privacy": {
-    "updated": "Ultimo aggiornamento: 2026-12-06",
+    "updated": "Ultimo aggiornamento: 2026-12-23",
     "lead": "Same Page è un drive di spartiti musicali progettato per le prove del coro. Questa politica spiega quali informazioni elaboriamo quando utilizzi il Servizio, perché le elaboriamo e come puoi contattarci.",
     "collect": {
       "title": "Informazioni che elaboriamo",
@@ -548,6 +548,12 @@
       "report": "Il feedback inviato in modo proattivo include numero di errore, ora, frequenza, versione, categoria di operazione, fase e riprovabilità, nonché versione del browser e del sistema, dimensione della finestra, richieste di rete e stato della PWA; quando inviato dal lettore, include anche la modalità di visualizzazione delle battute, lo stato di lettura o modifica, la sincronizzazione in sospeso e il numero di conflitti. Il sistema non raccoglie automaticamente spartiti o testo di note, schermate, nomi di file, indirizzi e-mail, IP originali, credenziali, URL completi o eccezioni originali. La descrizione del problema inserita verrà inviata insieme al rapporto. Si prega di non includere contenuti privati, password, codici di verifica o codici di invito.",
       "retention": "Il report viene salvato in Cloudflare D1 tramite il servizio Same Page. Solo i manutentori autorizzati possono visualizzare e contrassegnare lo stato dell'elaborazione; il numero di feedback non concede l'autorizzazione di lettura e l'autorizzazione di gestione del drive non garantisce la possibilità di accedere al report. La nuova versione del feedback adotta chiaramente un periodo di conservazione fino a 180 giorni al momento dell'invio. I report e i report storici inviati dalla vecchia versione del client vengono ancora elaborati in base al periodo originale di 30 giorni. Dopo la scadenza, l'accesso non verrà più fornito tramite la posta in arrivo e verrà eliminato dalle attività orarie; il personale di manutenzione autorizzato a cancellare in modo indipendente può cancellare in anticipo il testo del rapporto in modo permanente e la registrazione operativa minima viene conservata per 180 giorni, includendo solo l'operatore, il numero di feedback, l'azione e l'ora; per evitare di riprovare a ricreare il report cancellato, il sistema conserva per lungo tempo il contrassegno di cancellazione del numero di feedback senza testo e identità dell'utente; cancellando la diagnosi locale non verrà richiamato il report inviato. I report non sono associati a utenti, drive o punteggi e non vengono automaticamente pubblicati su GitHub o inviati a piattaforme di supporto di terze parti.",
       "logs": "L'interfaccia utilizza un'identificazione di limitazione di breve durata per prevenire abusi e non salva l'IP originale o le credenziali di accesso nel rapporto. I log delle operazioni strutturate lato server vengono comunque conservati per 3 o 7 giorni secondo il piano Cloudflare e la descrizione del report non viene scritta. Il trattamento dei dati da parte del fornitore dell'infrastruttura (inclusi i log di backup e di sicurezza) è regolato separatamente dalle sue politiche."
+    },
+    "assistant": {
+      "title": "Test di qualità dell’assistente per spartiti",
+      "scope": "Non conserviamo il testo delle chat degli account ordinari per l’ottimizzazione. Registriamo automaticamente i nuovi scambi solo per gli account di prova designati con previo consenso esplicito. Il personale autorizzato li usa per diagnosticare problemi e migliorare risposte e interazioni.",
+      "records": "I dati includono domande e risposte anche parziali, modello e versione, identificativi casuali di correlazione, riepiloghi delle chiamate agli strumenti, stato di visualizzazione dei componenti, tempi e categorie di errore. Omettiamo le risposte che usano immagini allegate o contenuti di materiali condivisi. Escludiamo file originali, immagini, audio, video e token di accesso.",
+      "withdraw": "I dati restano privati in Cloudflare R2 per un massimo di 30 giorni. Puoi revocare il consenso o chiedere la cancellazione in qualsiasi momento scrivendo a <contact>{email}</contact> senza perdere l’accesso all’assistente."
     },
     "rights": {
       "title": "A voi la scelta e contattateci",

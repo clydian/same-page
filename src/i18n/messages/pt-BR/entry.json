@@ -487,7 +487,7 @@
     "sendFeedback": "Informar um problema"
   },
   "privacy": {
-    "updated": "Última atualização: 2026-12-06",
+    "updated": "Última atualização: 2026-12-23",
     "lead": "Same Page é um drive de partituras musicais projetado para ensaios de coro. Esta política explica quais informações processamos quando você usa o Serviço, por que as processamos e como você pode entrar em contato conosco.",
     "collect": {
       "title": "Informações que processamos",
@@ -548,6 +548,12 @@
       "report": "O feedback enviado proativamente inclui número do erro, hora, frequência, versão, categoria de operação, estágio e capacidade de repetição, bem como versão do navegador e do sistema, tamanho da janela, prompts de rede e status do PWA; quando enviado do leitor, inclui também o modo de exibição da batida, status de leitura ou edição, sincronização pendente e número de conflitos. O sistema não coleta automaticamente partituras ou notas, capturas de tela, nomes de arquivos, endereços de e-mail, IPs originais, credenciais, URLs completos ou exceções originais. A descrição do problema que você preencher será enviada com o relatório. Não inclua conteúdo privado, senhas, códigos de verificação ou códigos de convite.",
       "retention": "O relatório é salvo no Cloudflare D1 através do serviço Same Page. Somente mantenedores autorizados podem visualizar e marcar o status do processamento; o número de feedback não concede permissão de leitura e a permissão de gerenciamento de drive não concede a capacidade de acessar o relatório. A nova versão do feedback adota claramente um período de retenção de até 180 dias no momento do envio. Os relatórios e relatórios históricos enviados pela versão antiga do cliente ainda são processados ​​de acordo com o período original de 30 dias. Após a expiração, o acesso não será mais fornecido pela caixa de entrada e será excluído por tarefas horárias; o pessoal de manutenção autorizado a excluir de forma independente pode excluir permanentemente o texto do relatório com antecedência, e o registro mínimo da operação é retido por 180 dias, incluindo apenas o operador, número de feedback, ação e tempo; para evitar novas tentativas de recriar o relatório excluído, o sistema retém a marca de exclusão do número de feedback sem texto e identidade do usuário por um longo período; limpar o diagnóstico local não recuperará o relatório enviado. Os relatórios não estão associados a usuários, drive ou pontuações e não são publicados automaticamente no GitHub ou enviados para plataformas de suporte de terceiros.",
       "logs": "A interface usa identificação de limitação de curta duração para evitar abusos e não salva o IP original ou as credenciais de login no relatório. Os logs de operações estruturadas do lado do servidor ainda são retidos por 3 ou 7 dias de acordo com o plano Cloudflare, e a descrição do relatório não é escrita. O processamento de dados do próprio fornecedor de infraestrutura (incluindo registos de backup e de segurança) é regido separadamente pelas suas políticas."
+    },
+    "assistant": {
+      "title": "Testes de qualidade do assistente de partituras",
+      "scope": "Não guardamos o texto das conversas de contas comuns para ajustes. Só registramos automaticamente novas conversas de contas de teste designadas com consentimento explícito prévio. A equipe autorizada usa esses dados para diagnosticar falhas e melhorar respostas e interações.",
+      "records": "Os dados incluem perguntas e respostas mesmo parciais, modelo e versão, identificadores aleatórios de correlação, resumos de chamadas de ferramentas, estado de exibição dos componentes, tempos e categorias de erro. Omitimos respostas que usem imagens anexadas ou o conteúdo de materiais compartilhados. Excluímos arquivos originais, imagens, áudio, vídeo e tokens de acesso.",
+      "withdraw": "Os registros ficam em armazenamento privado no Cloudflare R2 por até 30 dias. Para retirar o consentimento ou solicitar a exclusão a qualquer momento sem perder o acesso ao assistente, escreva para <contact>{email}</contact>."
     },
     "rights": {
       "title": "Sua escolha e entre em contato conosco",
