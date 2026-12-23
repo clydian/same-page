@@ -412,3 +412,12 @@ dialog.score-assistant {
 .score-assistant .sa-voice button { width:auto; flex:1 0 auto; }
 .sa-failed { display:flex; align-items:center; gap:8px; color:#904421; font-size:14px; }
 .score-assistant .sa-failed button { flex:none; color:#12634f; padding:0 10px; }
+
+@media (max-height: 545px) {
+  .score-assistant[open]:not([data-full]) {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    max-height: calc(var(--sa-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  }
+  .sa-clip img { max-height: 54px; }
+}

@@ -1,7 +1,7 @@
-import { openChats, type Chat, type Turn } from "./assistant-chats";
+import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { assistantResetTime } from "./assistant-reset";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
 import {
   Square,
@@ -31,9 +31,6 @@ import {
   sourceCall,
   reply,
   selection,
-  appendTurn,
-  type History,
-  type Bars,
   type Material,
   type Choice,
 } from "../../shared/score-assistant";
@@ -72,6 +69,7 @@ class QuotaError extends Error {
   }
 }
 type Failure =
+  | "reattach"
   | "busy"
   | "sharedQuota"
   | "badImage"
@@ -187,7 +185,7 @@ function jpeg(canvas: HTMLCanvasElement) {
   throw Error("limit");
 }
 
-function failure(error: unknown): Failure {
+function failure(error: unknown) {
   const code = error instanceof Error ? error.message : "";
   return code === "limit" || code === "denied" || code === "off" || code === "invalid" ? code : "error";
 }
@@ -211,19 +209,32 @@ async function attachmentImage(path: string, attachment: Choice, page: number, s
   }
 }
 
-function barRange(bars?: Bars | null) {
-  return bars?.map((bar) => bar.number).join(",");
+type Access = typeof probe._output & { page: number };
+
+async function inspect(target: Source, signal: AbortSignal, prior?: Access) {
+  const data = await request(target, signal);
+  const current = probe.parse(data);
+  if (
+    prior &&
+    (prior.vault !== current.vault ||
+      prior.proof !== current.proof ||
+      prior.models.join() !== current.models.join())
+  )
+    throw Error("denied");
+  return { ...current, page: target.page };
 }
 
 export default function ScoreAssistant(
   props: Source & {
+    visible: boolean;
+    online: boolean;
     onClose: () => void;
     onPractice: () => void;
   },
 ) {
-  const { pdf, version, path, page, onClose } = props;
+  const { pdf, version, path, page, onClose, visible, online } = props;
   const t = useMessages("reader");
-  const [source, setSource] = useState<ReturnType<typeof probe.parse>>();
+  const [source, setSource] = useState<Access>();
   const [model, setModel] = useState<AssistantModel>();
   const picker = useRef<HTMLDivElement>(null);
   const [full, expand] = useState(false);
@@ -233,6 +244,7 @@ export default function ScoreAssistant(
   const album = useRef<HTMLInputElement>(null);
   const [loadingImage, loading] = useState(false);
   const [clip, attach] = useState("");
+  const [temporary, setTemporary] = useState(false);
   const [store, setStore] = useState<Awaited<ReturnType<typeof openChats>>>();
   const [id, identify] = useState<string>(() => crypto.randomUUID());
   const [others, list] = useState<Chat[]>([]);
@@ -244,10 +256,11 @@ export default function ScoreAssistant(
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const panel = dialog.current!;
+    if (!visible) return;
     if (modal) panel.showModal();
     else panel.show();
     return () => panel.close();
-  }, [modal]);
+  }, [modal, visible]);
   const [focused, focus] = useState(false);
   const [dictating, setDictating] = useState(false);
   const [question, edit] = useState("");
@@ -256,19 +269,28 @@ export default function ScoreAssistant(
   const result = turns.at(retryIndex);
   const [partial, stream] = useState("");
 
+  const [pending, setPending] = useState(false);
+  const audio = useRef<(() => void) | null>(null);
   const responseStart = useRef<HTMLElement>(null);
   const [attempt, retry] = useState(0);
-  useLayoutEffect(() => {
-    const body = dialog.current?.querySelector(".sa-body");
+  const scroll = useRef({ top: 0, atEnd: true });
+  const moving = useRef(false);
+  const reading = visible && !managing && !selecting;
+  const transcript = useRef<HTMLDivElement>(null);
+  const position = useEffectEvent(() => {
+    const body = transcript.current;
+    if (!body || !reading) return;
     const start = responseStart.current;
-    if (body && start && result?.failed)
-      body.scrollTop += start.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
-    else if (body && start)
-      body.scrollTop =
-        turns.length === 1
-          ? 0
-          : body.scrollTop + start.getBoundingClientRect().top - body.getBoundingClientRect().top;
-  }, [result, selecting, full, managing, turns.length]);
+    if (start && moving.current) {
+      moving.current = false;
+      body.scrollTop += start.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    } else {
+      body.scrollTop = scroll.current.atEnd ? body.scrollHeight : scroll.current.top;
+    }
+  });
+  useLayoutEffect(() => {
+    position();
+  }, [reading, full, pending, id, partial, clip, focused]);
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!viewport) return;
@@ -287,19 +309,21 @@ export default function ScoreAssistant(
     };
   }, []);
   const [error, fail] = useState<Failure>();
-  const [pending, setPending] = useState(false);
   const active = useRef<AbortController | null>(null);
   const receivedText = useRef("");
   const refresh = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
-    if (!source?.proof || !model || clip || error === "denied") {
+    if (!source?.proof || !model || error === "denied") {
       snapshot.current = null;
       return;
     }
-    const saved = pending && result ? turns.map((t) => (t === result ? { ...t, partial } : t)) : turns;
-    snapshot.current = { id, proof: source.proof, model, turns: saved, draft: question };
+    const saved =
+      pending && result
+        ? turns.map((t) => (t === result ? { ...t, partial, failed: "incomplete" as const } : t))
+        : turns;
+    snapshot.current = { id, proof: source.proof, model, turns: saved, draft: question, clip, temporary };
     if (!pending && store) void store.save(snapshot.current).catch(() => warn(true));
-  }, [id, source, model, question, turns, clip, error, pending, result, partial, store]);
+  }, [id, source, model, question, turns, clip, error, pending, result, partial, store, temporary]);
   useLayoutEffect(
     () => () => {
       if (store && snapshot.current) void store.save(snapshot.current).catch(() => {});
@@ -313,8 +337,11 @@ export default function ScoreAssistant(
     list(rest);
     edit(chat?.draft ?? "");
     targetTurn(-1);
-    show(chat?.turns ?? []);
-    attach("");
+    moving.current = true;
+    scroll.current = { top: 0, atEnd: true };
+    show(chat?.turns.map((turn) => (turn.id ? turn : { ...turn, id: crypto.randomUUID() })) ?? []);
+    attach(chat?.clip ?? "");
+    setTemporary(!!chat?.temporary);
     stream("");
     fail(undefined);
   }
@@ -322,16 +349,11 @@ export default function ScoreAssistant(
     const target = others.find((c) => c.id === targetId);
     if (!model) return;
     const previous = snapshot.current;
-    if (active.current) {
-      active.current.abort();
-      active.current = null;
-      setPending(false);
-      balance(undefined);
-      reconcile();
-    }
+    if (active.current) return;
     if (previous && !remove && store) void store.save(previous).catch(() => warn(true));
     const rest = others.filter((c) => c !== target);
-    if (previous && !remove && (previous.turns.length || previous.draft)) rest.unshift(previous);
+    if (previous && !remove && (previous.turns.length || previous.draft || previous.clip))
+      rest.unshift(previous);
     else if (store && !remove) void store.remove(id).catch(() => warn(true));
     activate(target, rest, model);
   }
@@ -341,111 +363,108 @@ export default function ScoreAssistant(
     if (chat.id === id) switchChat(others[0]?.id, true);
     else list(others.filter((c) => c !== chat));
   }
-  useExitLayer(true, "overlay", () => {
+  useExitLayer(visible, "overlay", () => {
     if (managing) manage(false);
     else if (selecting) select(false);
     else if (full) expand(false);
     else onClose();
     return true;
   });
+  function deny() {
+    snapshot.current = null;
+    setSource(undefined);
+    setStore(undefined);
+    show([]);
+    list([]);
+    attach("");
+    edit("");
+    fail("denied");
+  }
+  // Page is a request parameter, not a lifetime boundary. Only the first
+  // authorized open (or an explicit reset) should choose a local conversation.
+  const connection = useEffectEvent(() => ({ target: props, prior: source }));
   useEffect(() => {
+    if (!online || active.current) return;
     const controller = new AbortController();
+    refresh.current = controller;
+    const { target, prior } = connection();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]);
-    void request({ pdf, version, path, page }, signal)
-      .then(async (data) => {
+    void inspect(target, signal, prior)
+      .then(async (current) => {
+        if (!prior) {
+          const local =
+            current.vault && current.proof
+              ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
+              : undefined;
+          signal.throwIfAborted();
+          setStore(local);
+          warn(!local);
+          const [last, ...rest] = local?.chats ?? [];
+          activate(last, rest, current.models[0]);
+        }
         signal.throwIfAborted();
-        const current = probe.parse(data);
-        const local =
-          current.vault && current.proof
-            ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
-            : undefined;
-        signal.throwIfAborted();
-        setStore(local);
-        warn(!local);
         balance(current.quota);
         setSource(current);
-        const [last, ...rest] = local?.chats ?? [];
-        activate(last, rest, current.models[0]);
+        fail(undefined);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) {
-          fail(failure(e));
-        }
+        if (controller.signal.aborted) return;
+        if (failure(e) === "denied") deny();
+        else fail(failure(e));
       });
-    return () => {
-      controller.abort();
+    return () => controller.abort();
+  }, [online, attempt]);
+  useLayoutEffect(
+    () => () => {
       active.current?.abort();
       refresh.current?.abort();
-    };
-  }, [pdf, version, path, page, attempt]);
-  const xml = source?.source === "xml";
+    },
+    [],
+  );
   function reconcile() {
-    const check = new AbortController();
-    refresh.current = check;
-    void request(props, AbortSignal.any([check.signal, AbortSignal.timeout(12000)]))
-      .then((data) => {
-        if (check.signal.aborted) return;
-        const current = probe.parse(data);
-        if (current.context !== source?.context) throw Error("denied");
-        balance(current.quota);
-      })
-      .catch((e) => {
-        if (!check.signal.aborted && failure(e) === "denied") {
-          clear();
-          fail("denied");
-        }
-      });
+    refresh.current?.abort();
+    retry((n) => n + 1);
   }
-  function stop() {
+  function stop(reason: "offline" | "stopped" = "stopped") {
     const controller = active.current;
     if (!controller) return;
     active.current = null;
     controller.abort();
     const text = receivedText.current;
-    show((items) => items.map((turn) => (turn === result ? { ...turn, partial: text } : turn)));
+    show((items) =>
+      items.map((turn) => (turn === result ? { ...turn, partial: text, failed: reason } : turn)),
+    );
     stream("");
     setPending(false);
     balance(undefined);
-    reconcile();
+    if (reason !== "offline") reconcile();
   }
+  const disconnect = useEffectEvent(() => stop("offline"));
+  useEffect(() => {
+    const offline = () => disconnect();
+    window.addEventListener("offline", offline);
+    return () => window.removeEventListener("offline", offline);
+  }, []);
   async function submit(previous?: Turn) {
-    const prompt = previous?.question ?? question;
-    if (loadingImage || dictating || !source || active.current || !prompt.trim()) return;
-    const materials: Choice[] = source.materials.map(({ id, kind, revision }) => ({
-      id,
-      kind,
-      revision,
-    }));
-    const contextTurns = previous ? turns.slice(0, turns.indexOf(previous)) : turns;
-    const localTurns = contextTurns.filter((t) => t.page === page && t.answer);
-    const history = localTurns.reduce<History>(
-      (items, t) =>
-        appendTurn(items, t.bars ? `[MusicXML ${barRange(t.bars)}] ${t.question}` : t.question, t.answer!),
-      [],
-    );
-    const payload = {
-      context: source.context,
-      history: history.length ? history : undefined,
-      region: clip ? (true as const) : undefined,
-      model,
-      image: clip || undefined,
-      materials,
-    };
-    if (!selection.safeParse({ version, page, question: prompt, ...payload }).success) {
-      fail("invalid");
-      return;
-    }
+    if (!online || loadingImage || dictating || !source || !model || active.current) return;
+    const plan = planTurn(turns, { page, question, image: clip || undefined }, previous);
+    if (!plan) return fail("reattach");
+    const { turn, history } = plan;
+    if (!turn.question.trim()) return;
+    // Capture the page, PDF and model once, including signed image continuations.
+    const target = { pdf, version, path, page: turn.page };
     const controller = new AbortController();
     refresh.current?.abort();
     active.current = controller;
-    const turn: Turn = { page, question: prompt, used: [], bars: null };
     targetTurn(previous ? turns.indexOf(previous) : -1);
     const update = (next: Turn) =>
       show(previous ? turns.map((t) => (t === previous ? next : t)) : [...turns.slice(-29), next]);
+    moving.current = true;
     update(turn);
     stream("");
     if (!previous) edit("");
-    receivedText.current = "";
+    if (turn.attached) setTemporary(true);
+    receivedText.current = previous?.partial ?? "";
     let received = "";
     let frame = 0;
     setPending(true);
@@ -453,9 +472,27 @@ export default function ScoreAssistant(
     fail(undefined);
     try {
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
+      const access = previous || source.page !== turn.page ? await inspect(target, signal, source) : source;
+      signal.throwIfAborted();
+      if (access !== source) setSource(access);
+      const materials: Choice[] = access.materials.map(({ id, kind, revision }) => ({
+        id,
+        kind,
+        revision,
+      }));
+      const payload = {
+        context: access.context,
+        history,
+        region: turn.attached ? (true as const) : undefined,
+        model,
+        image: turn.image,
+        materials,
+        question: turn.question,
+      };
+      if (!selection.safeParse({ version, page: turn.page, ...payload }).success) throw Error("invalid");
       let ticket: string | undefined;
       const send = (call?: typeof sourceCall._output) =>
-        request(props, signal, { ...payload, question: prompt, call, ticket }, (text) => {
+        request(target, signal, { ...payload, call, ticket }, (text) => {
           if (active.current !== controller) return;
           received += text;
           if (received.length > 12000) throw Error("limit");
@@ -475,7 +512,7 @@ export default function ScoreAssistant(
         ticket = data.ticket;
         if (!ticket) throw Error("denied");
         if (call.scorePage) {
-          if (clip || call.scorePage > pdf.numPages || call.pdfPage) throw Error("denied");
+          if (turn.attached || call.scorePage > pdf.numPages || call.pdfPage) throw Error("denied");
           payload.image = await pageImage(pdf, call.scorePage, signal);
         } else {
           const pdfs = call.refs.map((ref) => materials[ref - 1]).filter((m) => m?.kind === "pdf");
@@ -490,11 +527,15 @@ export default function ScoreAssistant(
       }
       const { info, answer, used, quota, scorePage, scoreIssue } = reply.parse(data);
       signal.throwIfAborted();
-      if (info.source === "xml" ? !xml || !!clip : info.source === "pdf" && !payload.image)
+      if (
+        info.source === "xml"
+          ? access.source !== "xml" || turn.attached
+          : info.source === "pdf" && !payload.image
+      )
         throw Error("denied");
       balance(quota);
       const credits = used.map((i) => {
-        const m = source.materials[i];
+        const m = access.materials[i];
         return (
           "[" +
           (i + 1) +
@@ -502,12 +543,11 @@ export default function ScoreAssistant(
           label(m) +
           (m.kind === "markdown"
             ? ""
-            : " · " + t("pageNumber", { pageNumber: m.kind === "pdf" ? (attachmentPage ?? 1) : page }))
+            : " · " + t("pageNumber", { pageNumber: m.kind === "pdf" ? (attachmentPage ?? 1) : turn.page }))
         );
       });
       update({
-        page,
-        question: prompt,
+        ...turn,
         answer,
         scorePage,
         scoreIssue,
@@ -518,9 +558,7 @@ export default function ScoreAssistant(
       if (controller.signal.aborted || active.current !== controller) return;
       const reason = failure(e);
       if (reason === "denied") {
-        clear();
-        list([]);
-        fail("denied");
+        deny();
         return;
       }
       const failed: Turn["failed"] =
@@ -532,9 +570,7 @@ export default function ScoreAssistant(
               ? "timeout"
               : e instanceof Error && (e.message === "parse" || e.message === "incomplete")
                 ? e.message
-                : reason === "badImage"
-                  ? "error"
-                  : reason;
+                : reason;
       update({ ...turn, partial: received || previous?.partial, failed });
       if (e instanceof QuotaError) balance(e.quota);
       else {
@@ -590,15 +626,8 @@ export default function ScoreAssistant(
     }
   }
   function beginImage(value: string) {
-    if (!clip && turns.length) {
-      switchChat();
-      edit(question);
-    } else clear();
-    attach(value);
-  }
-  function clear() {
-    show([]);
     fail(undefined);
+    attach(value);
   }
   return (
     <dialog
@@ -622,7 +651,8 @@ export default function ScoreAssistant(
           }
           e.stopPropagation();
           e.preventDefault();
-          if (selecting) select(false);
+          if (managing) manage(false);
+          else if (selecting) select(false);
           else if (full) expand(false);
           else onClose();
         }
@@ -726,257 +756,270 @@ export default function ScoreAssistant(
               <X size={19} />
             </button>
           </div>
-          {error && <p role="alert">{t(`assistant.${error}`, assistantResetTime())}</p>}
-          {!source && !error && (
+          {!online && <small role="status">{t("assistant.offline")}</small>}
+          {online && error && <p role="alert">{t(`assistant.${error}`, assistantResetTime())}</p>}
+          {online && !source && !error && (
             <div className="sa-wait" role="status">
               …
             </div>
           )}
-          {error && (!source || error === "denied" || error === "off") && (
+          {online && error && !source && (
             <button
               onClick={() => {
-                setSource(undefined);
                 fail(undefined);
-                attach("");
-                edit("");
-                retry((n) => n + 1);
+                reconcile();
               }}
             >
               {t("retry")}
             </button>
           )}
           {unsaved && <small role="alert">{t("assistant.unsaved")}</small>}
-          {source &&
-            error !== "denied" &&
-            error !== "off" &&
-            (managing ? (
-              model && (
+          {source && error !== "denied" && (
+            <>
+              {managing && model && (
                 <ChatMenu
                   id={id}
-                  chats={[{ id, model, turns, draft: question, proof: source.proof ?? "" }, ...others]}
+                  pending={pending}
+                  chats={
+                    turns.length || question || clip
+                      ? [{ id, model, turns, draft: question, proof: source.proof ?? "" }, ...others]
+                      : others
+                  }
                   choose={(target) => (target === id ? manage(false) : switchChat(target))}
                   deleteChat={deleteChat}
                 />
-              )
-            ) : (
-              <>
-                <div className="sa-body">
-                  {!clip && !turns.some((turn) => turn.bars) && source.notation === "standalone" && (
-                    <small>{t("assistant.standalone")}</small>
+              )}
+              <div
+                className="sa-body"
+                hidden={managing}
+                ref={transcript}
+                onScroll={(e) => {
+                  const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
+                  if (reading && clientHeight)
+                    scroll.current = { top: scrollTop, atEnd: scrollHeight - scrollTop - clientHeight < 4 };
+                }}
+              >
+                {!clip && !turns.some((turn) => turn.bars) && source.notation === "standalone" && (
+                  <small>{t("assistant.standalone")}</small>
+                )}
+                {!clip && source.notation === "ambiguous" && <small>{t("assistant.ambiguous")}</small>}
+                {!clip && source.notation === "oversized" && <small>{t("assistant.oversized")}</small>}
+                {source.source === "pdf" &&
+                  (source.reason === "parse" || source.notation === "unsupported") &&
+                  !clip && <small>{t("assistant.parse")}</small>}
+                {turns.map((turn, index) => (
+                  <section
+                    ref={turn === result ? responseStart : null}
+                    key={turn.id}
+                    aria-live={turn === result ? "polite" : undefined}
+                  >
+                    {pdf.numPages > 1 && turn.page !== turns[index - 1]?.page && (
+                      <small>{t("pageNumber", { pageNumber: turn.page })}</small>
+                    )}
+                    {turn.attached && <small>{t("assistant.region")}</small>}
+                    <p className="sa-user">{turn.question}</p>
+                    {turn.scoreIssue && <small>{t(`assistant.${turn.scoreIssue}`)}</small>}
+                    {turn.scorePage && (
+                      <small>
+                        {t("assistant.pdfSource")} · {t("pageNumber", { pageNumber: turn.scorePage })}
+                      </small>
+                    )}
+                    {turn.bars && (
+                      <small>
+                        {source.notation === "standalone"
+                          ? t("assistant.standalone")
+                          : t("assistant.xmlSource")}{" "}
+                        ·{" "}
+                        {turn.bars.length > 3 &&
+                        turn.bars.every((b, i, all) => Number(b.number) === Number(all[0].number) + i)
+                          ? t("assistant.measure", {
+                              n: turn.bars[0].number + "–" + turn.bars.at(-1)!.number,
+                            })
+                          : turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
+                      </small>
+                    )}
+                    {turn.answer ? (
+                      <AnswerSurface
+                        answer={turn.answer}
+                        listening={reading}
+                        audio={audio}
+                        bars={turn.bars}
+                        onPractice={props.onPractice}
+                      />
+                    ) : (
+                      <>
+                        {(turn.partial || (pending && turn === result && partial)) && (
+                          <Prose text={turn.partial || partial} />
+                        )}
+                        {pending && turn === result ? (
+                          <div className="sa-wait" role="status">
+                            …
+                          </div>
+                        ) : turn.failed ? (
+                          <div className="sa-failed" role="alert">
+                            <span>{t(`assistant.${turn.failed}`, assistantResetTime())}</span>
+
+                            <button
+                              type="button"
+                              disabled={!online || pending || loadingImage || dictating}
+                              onClick={() => void submit(turn)}
+                            >
+                              {t("retry")} {turn.page !== page && t("pageNumber", { pageNumber: turn.page })}
+                            </button>
+                          </div>
+                        ) : (
+                          <small>{t("assistant.incomplete")}</small>
+                        )}
+                      </>
+                    )}
+                    {turn.used.length > 0 && (
+                      <div className="sa-used">
+                        <b>{t("assistant.used")}</b>
+                        {turn.used.map((credit) => (
+                          <div key={credit}>{credit}</div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
+              {!managing && (
+                <>
+                  {(focused || question.trim()) && !dictating && (
+                    <small className="sa-privacy">{t("assistant.privacy")}</small>
                   )}
-                  {!clip && source.notation === "ambiguous" && <small>{t("assistant.ambiguous")}</small>}
-                  {!clip && source.notation === "oversized" && <small>{t("assistant.oversized")}</small>}
-                  {source.source === "pdf" &&
-                    (source.reason === "parse" || source.notation === "unsupported") &&
-                    !clip && <small>{t("assistant.parse")}</small>}
-                  {turns.map((turn, index) => (
-                    <section
-                      ref={turn === result ? responseStart : null}
-                      key={id + ":" + index}
-                      aria-live={turn === result ? "polite" : undefined}
-                    >
-                      {pdf.numPages > 1 && turn.page !== turns[index - 1]?.page && (
-                        <small>{t("pageNumber", { pageNumber: turn.page })}</small>
-                      )}
-                      <p className="sa-user">{turn.question}</p>
-                      {turn.scoreIssue && <small>{t(`assistant.${turn.scoreIssue}`)}</small>}
-                      {turn.scorePage && (
-                        <small>
-                          {t("assistant.pdfSource")} · {t("pageNumber", { pageNumber: turn.scorePage })}
-                        </small>
-                      )}
-                      {turn.bars && (
-                        <small>
-                          {source.notation === "standalone"
-                            ? t("assistant.standalone")
-                            : t("assistant.xmlSource")}{" "}
-                          ·{" "}
-                          {turn.bars.length > 3 &&
-                          turn.bars.every((b, i, all) => Number(b.number) === Number(all[0].number) + i)
-                            ? t("assistant.measure", {
-                                n: turn.bars[0].number + "–" + turn.bars.at(-1)!.number,
-                              })
-                            : turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
-                        </small>
-                      )}
-                      {turn.answer ? (
-                        <AnswerSurface
-                          answer={turn.answer}
-                          archived={turn !== result}
-                          bars={turn.bars}
-                          onPractice={props.onPractice}
-                        />
-                      ) : (
-                        <>
-                          {(turn.partial || (pending && turn === result && partial)) && (
-                            <Prose text={turn.partial || partial} />
-                          )}
-                          {pending && turn === result ? (
-                            <div className="sa-wait" role="status">
-                              …
-                            </div>
-                          ) : turn.failed ? (
-                            <div className="sa-failed" role="alert">
-                              <span>{t(`assistant.${turn.failed}`, assistantResetTime())}</span>
-                              {page === turn.page && (
-                                <button
-                                  type="button"
-                                  disabled={pending || loadingImage || dictating}
-                                  onClick={() => void submit(turn)}
-                                >
-                                  {t("retry")}
-                                </button>
-                              )}
-                            </div>
-                          ) : (
-                            <small>{t("assistant.stopped")}</small>
-                          )}
-                        </>
-                      )}
-                      {turn.used.length > 0 && (
-                        <div className="sa-used">
-                          <b>{t("assistant.used")}</b>
-                          {turn.used.map((credit) => (
-                            <div key={credit}>{credit}</div>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  ))}
-                </div>
-                {(focused || question.trim()) && !dictating && (
-                  <small className="sa-privacy">{t("assistant.privacy")}</small>
-                )}
-                {clip && (
-                  <div className="sa-clip">
-                    <img src={clip} alt={t("assistant.region")} />
-                    <button
-                      aria-label={t("close")}
-                      disabled={pending}
-                      onClick={() => {
-                        attach("");
-                        clear();
-                      }}
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                )}
-                <input
-                  hidden
-                  ref={camera}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={(e) => void addPhoto(e.currentTarget)}
-                />
-                <input
-                  hidden
-                  ref={album}
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => void addPhoto(e.currentTarget)}
-                />
-                <div id="sa-images" popover="auto" ref={menu} className="sa-images">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      menu.current!.hidePopover();
-                      camera.current!.click();
-                    }}
-                  >
-                    <Camera size={18} />
-                    {t("assistant.camera")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      menu.current!.hidePopover();
-                      album.current!.click();
-                    }}
-                  >
-                    <Image size={18} />
-                    {t("assistant.album")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      menu.current!.hidePopover();
-                      select(true);
-                    }}
-                  >
-                    <Scan size={18} />
-                    {t("assistant.crop")}
-                  </button>
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void submit();
-                  }}
-                >
-                  {!dictating && (
-                    <button
-                      type="button"
-                      aria-label={t("assistant.add")}
-                      popoverTarget="sa-images"
-                      disabled={pending || loadingImage}
-                      onClick={(e) => {
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        const panel = menu.current!;
-                        panel.style.left = rect.left + "px";
-                        panel.style.bottom = innerHeight - rect.top + 6 + "px";
-                      }}
-                    >
-                      <Plus size={19} />
-                    </button>
+                  {clip && (
+                    <div className="sa-clip">
+                      <img src={clip} alt={t("assistant.region")} />
+                      <button
+                        aria-label={t("close")}
+                        disabled={pending}
+                        onClick={() => {
+                          attach("");
+                          fail(undefined);
+                        }}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
                   )}
                   <input
-                    aria-label={t("assistant.submit")}
-                    placeholder={t("assistant.submit")}
-                    onFocus={() => {
-                      focus(true);
-                    }}
-                    hidden={dictating}
-                    disabled={dictating}
-                    value={question}
-                    maxLength={questionLimit}
-                    onChange={(e) => edit(e.target.value)}
+                    hidden
+                    ref={camera}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={(e) => void addPhoto(e.currentTarget)}
                   />
-                  {source.dictation && !pending && (
-                    <Dictation
-                      path={path}
-                      version={version}
-                      question={question}
-                      edit={edit}
-                      busy={setDictating}
-                    />
-                  )}
-                  {pending ? (
+                  <input
+                    hidden
+                    ref={album}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void addPhoto(e.currentTarget)}
+                  />
+                  <div id="sa-images" popover="auto" ref={menu} className="sa-images">
                     <button
-                      key="stop"
                       type="button"
-                      className="sa-primary"
-                      aria-label={t("assistant.stopAnswer")}
-                      onClick={stop}
+                      onClick={() => {
+                        menu.current!.hidePopover();
+                        camera.current!.click();
+                      }}
                     >
-                      <Square size={15} fill="currentColor" />
+                      <Camera size={18} />
+                      {t("assistant.camera")}
                     </button>
-                  ) : (
-                    !dictating &&
-                    (focused || question.length > 0 || !source.dictation) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        menu.current!.hidePopover();
+                        album.current!.click();
+                      }}
+                    >
+                      <Image size={18} />
+                      {t("assistant.album")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        menu.current!.hidePopover();
+                        select(true);
+                      }}
+                    >
+                      <Scan size={18} />
+                      {t("assistant.crop")}
+                    </button>
+                  </div>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submit();
+                    }}
+                  >
+                    {!dictating && (
                       <button
-                        className="sa-primary"
-                        disabled={loadingImage || !question.trim()}
-                        aria-label={t("assistant.submit")}
+                        type="button"
+                        aria-label={t("assistant.add")}
+                        popoverTarget="sa-images"
+                        disabled={pending || loadingImage}
+                        onClick={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const panel = menu.current!;
+                          panel.style.left = rect.left + "px";
+                          panel.style.bottom = innerHeight - rect.top + 6 + "px";
+                        }}
                       >
-                        <ArrowUp size={18} />
+                        <Plus size={19} />
                       </button>
-                    )
-                  )}
-                </form>
-              </>
-            ))}
+                    )}
+                    <input
+                      aria-label={t("assistant.submit")}
+                      placeholder={t("assistant.submit")}
+                      onFocus={() => {
+                        focus(true);
+                      }}
+                      hidden={dictating}
+                      disabled={dictating}
+                      value={question}
+                      maxLength={questionLimit}
+                      onChange={(e) => edit(e.target.value)}
+                    />
+                    {visible && online && source.dictation && !pending && (
+                      <Dictation
+                        path={path}
+                        version={version}
+                        question={question}
+                        edit={edit}
+                        busy={setDictating}
+                      />
+                    )}
+                    {pending ? (
+                      <button
+                        key="stop"
+                        type="button"
+                        className="sa-primary"
+                        aria-label={t("assistant.stopAnswer")}
+                        onClick={() => stop()}
+                      >
+                        <Square size={15} fill="currentColor" />
+                      </button>
+                    ) : (
+                      !dictating &&
+                      (focused || question.length > 0 || !source.dictation) && (
+                        <button
+                          className="sa-primary"
+                          disabled={!online || loadingImage || !question.trim()}
+                          aria-label={t("assistant.submit")}
+                        >
+                          <ArrowUp size={18} />
+                        </button>
+                      )
+                    )}
+                  </form>
+                </>
+              )}
+            </>
+          )}
         </>
       )}
     </dialog>
@@ -986,33 +1029,41 @@ export default function ScoreAssistant(
 function ChatMenu({
   id,
   chats,
+  pending,
   choose,
   deleteChat,
 }: {
   id: string;
   chats: Chat[];
+  pending: boolean;
   choose: (target?: string) => void;
   deleteChat: (chat: Chat) => void;
 }) {
   const t = useMessages("reader");
   return (
     <div className="sa-body sa-chats">
-      <button onClick={() => choose()}>
+      <button disabled={pending} onClick={() => choose()}>
         <SquarePen size={18} />
         {t("assistant.newChat")}
       </button>
       {chats.map((chat) => (
         <div key={chat.id}>
           <button
+            disabled={pending && chat.id !== id}
             aria-pressed={chat.id === id}
             onClick={() => {
               choose(chat.id);
             }}
           >
+            <small>{assistantModels[chat.model]}</small>
             <span>{chat.turns[0]?.question || chat.draft || t("assistant.newChat")}</span>
             {chat.id === id && <Check size={16} />}
           </button>
-          <button aria-label={t("delete")} onClick={() => deleteChat(chat)}>
+          <button
+            disabled={pending && chat.id === id}
+            aria-label={t("delete")}
+            onClick={() => deleteChat(chat)}
+          >
             <Trash2 size={16} />
           </button>
         </div>
