@@ -86,7 +86,21 @@ test("language menu dismisses without leaving settings, and old product links st
 
   await page.getByRole("button", { name: "Back", exact: true }).tap();
   await expect(page).toHaveURL(settings);
-  await page.goto(fixture.origin);
+  // Tab into the prerendered Chinese page before the saved language and session load.
+  const scripts = Promise.withResolvers();
+  await page.route("**/site/assets/*.js", async route => {
+    await scripts.promise;
+    await route.continue();
+  }, { times: 1 });
+  const brand = page.locator(".brand-link");
+  try {
+    await page.goto(fixture.origin, { waitUntil: "commit" });
+    await expect(brand).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(brand).toBeFocused();
+  } finally {
+    scripts.resolve();
+  }
   const home = page.locator(".marketing-page[data-public-home]");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(home.getByRole("heading", { level: 1, name: "One score. One rehearsal.", exact: true })).toBeVisible();
@@ -94,6 +108,7 @@ test("language menu dismisses without leaving settings, and old product links st
   await expect(drives).toHaveAttribute("href", "/app/drives");
   await expect(drives).toBeVisible();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
+  await expect(brand).toBeFocused();
   await drives.tap();
   await expect(page).toHaveURL(`${fixture.origin}/app/drives`);
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
