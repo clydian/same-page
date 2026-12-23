@@ -136,7 +136,9 @@
 .drive-switch-overlay { position: fixed; z-index: 100; inset: 0; display: flex; align-items: flex-end; background: rgb(0 0 0 / 30%); }
 .drive-switch-sheet { width: 100%; max-height: calc(100dvh - var(--safe-top) - 2rem); background: var(--surface); border-radius: 1.25rem 1.25rem 0 0; padding-bottom: var(--safe-bottom); }
 .drive-switch-sheet .drive-switch-content { max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2rem); }
-.pull-refresh-status { display: flex; align-items: center; justify-content: center; gap: .5rem; overflow: hidden; color: var(--muted); font-size: .8rem; }
+.pull-refresh-area { position: relative; }
+.pull-refresh-status:not([data-refreshing]) { position: absolute; inset: auto 0 100%; pointer-events: none; }
+.pull-refresh-status { height: 44px; display: flex; align-items: center; justify-content: center; gap: .5rem; overflow: hidden; color: var(--muted); font-size: .8rem; }
 .pull-refresh-status > * { flex-shrink: 0; }
 .pull-refresh-status[data-refreshing] > svg { animation: library-refresh-spin .8s linear infinite; }
 @keyframes library-refresh-spin { to { transform: rotate(360deg); } }
