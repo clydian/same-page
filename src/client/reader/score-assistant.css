@@ -1,10 +1,15 @@
 .score-assistant {
+  --sa-gap: max(12px, var(--safe-bottom));
+  --sa-bottom: var(--reader-entry-bottom);
+  --sa-right: calc(max(16px, var(--safe-right)) + 56px);
+  --sa-available: calc(var(--sa-height, 100dvh) - max(12px, var(--safe-top)) - var(--sa-bottom));
   position: absolute;
-  right: calc(max(16px, env(safe-area-inset-right)) + 56px);
-  bottom: var(--reader-entry-bottom);
+  right: var(--sa-right);
+  bottom: calc(100% - var(--sa-height, 100dvh) - var(--sa-top, 0px) + var(--sa-bottom));
   z-index: 46;
-  width: min(404px, calc(100% - 32px));
-  max-height: calc(100% - 190px - var(--safe-top) - var(--reader-entry-bottom));
+  width: min(clamp(416px, 39vw, 520px), 100% - var(--sa-right) - max(12px, var(--safe-left)));
+  height: min(76dvh, 720px, var(--sa-available));
+  max-height: none;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 10px 18px 14px;
@@ -109,7 +114,22 @@
   background: white;
   margin-top: 6px;
 }
-.score-assistant form input {
+.score-assistant form:has(textarea:not([hidden])) {
+  align-items: flex-end;
+}
+.score-assistant form textarea {
+  field-sizing: content;
+  resize: none;
+  min-height: 24px;
+  max-height: clamp(24px, calc(var(--sa-height, 100dvh) * .2), 144px);
+  max-height: round(down, clamp(1lh, calc(var(--sa-height, 100dvh) * .2), 6lh), 1lh);
+  padding: 0;
+  margin: 10px 0;
+  font: inherit;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   min-width: 0;
   flex: 1;
   color: #14382e;
@@ -139,19 +159,22 @@
 }
 @media (max-width: 650px) {
   .score-assistant {
-    top: auto;
-    right: max(16px, env(safe-area-inset-right));
-    bottom: calc(108px + var(--reader-entry-bottom));
-    max-height: calc(100% - 190px - var(--safe-top) - var(--reader-entry-bottom));
+    --sa-right: max(10px, var(--safe-right));
+    --sa-bottom: var(--sa-gap);
+    width: calc(100% - var(--sa-right) - max(10px, var(--safe-left)));
+    height: var(--sa-available);
+    padding-inline: 12px;
   }
 }
-@media (max-height: 545px) and (min-width: 560px) {
+@media (max-height: 545px) {
   .score-assistant {
-    bottom: var(--reader-entry-bottom);
-    right: 86px;
-    width: min(366px, calc(100% - 176px));
-    max-height: calc(100% - 88px - var(--safe-top) - var(--reader-entry-bottom));
+    --sa-bottom: var(--sa-gap);
+    height: var(--sa-available);
   }
+  .sa-clip img { max-height: 54px; }
+}
+.score-assistant[data-keyboard] {
+  --sa-bottom: var(--sa-gap);
 }
 .score-assistant h2 {
   font-size: 21px;
@@ -284,8 +307,9 @@ dialog.score-assistant {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100%;
-  max-height: none;
+  top: var(--sa-top, 0px);
+  bottom: auto;
+  height: var(--sa-height, 100dvh);
   box-sizing: border-box;
   align-items: center;
   border: 0;
@@ -294,7 +318,6 @@ dialog.score-assistant {
   padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 .score-assistant[data-full] > * {
-  flex: none;
   width: min(100%, 680px);
 }
 .score-assistant[open] {
@@ -302,11 +325,13 @@ dialog.score-assistant {
   flex-direction: column;
 }
 .score-assistant[open] > :not(.sa-body) { flex-shrink: 0; }
-.score-assistant .sa-body { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
-.score-assistant section + section { margin-top: 18px; }
-.score-assistant[data-full] > .sa-body {
+.score-assistant .sa-body {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+.score-assistant section + section { margin-top: 18px; }
 .score-assistant[data-full] section {
   padding: 18px 0;
 }
@@ -396,11 +421,6 @@ dialog.score-assistant {
 .sa-onsets button { min-width:44px; }
 .score-assistant .sa-lines { grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr)); }
 .score-assistant .sa-lines small { min-width:0; }
-.score-assistant[data-full][open] { top:var(--sa-top,0px); bottom:auto; height:var(--sa-height,100dvh); }
-.score-assistant[open]:not([data-full])[data-keyboard] {
-  max-height:calc(var(--sa-height,100dvh) - 32px);
-  bottom:max(var(--reader-entry-bottom),calc(100% - var(--sa-height,100dvh) - var(--sa-top,0px) + 12px));
-}
 .score-assistant .sa-title button.sa-conversations { padding:0; gap:4px; min-height:30px; }
 .sa-conversations strong,.sa-chats span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sa-conversations svg,.sa-chats svg { flex:none; }
@@ -417,15 +437,6 @@ dialog.score-assistant {
 .score-assistant .sa-voice button { width:auto; flex:1 0 auto; }
 .sa-failed { display:flex; align-items:center; gap:8px; color:#904421; font-size:14px; }
 .score-assistant .sa-failed button { flex:none; color:#12634f; padding:0 10px; }
-
-@media (max-height: 545px) {
-  .score-assistant[open]:not([data-full]) {
-    top: max(8px, env(safe-area-inset-top));
-    bottom: auto;
-    max-height: calc(var(--sa-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
-  }
-  .sa-clip img { max-height: 54px; }
-}
 
 .sa-notation summary {
   display: flex;
