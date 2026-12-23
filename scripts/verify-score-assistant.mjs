@@ -80,7 +80,20 @@ try {
   await page.unroute(assistantScript);
   await entry.click();
   const dialog = page.locator("dialog.score-assistant");
-  const input = dialog.locator("form input");
+  const input = dialog.locator("form textarea");
+  await expect(input).toBeVisible();
+  const initial = await dialog.boundingBox();
+  const line = await input.evaluate(field => field.clientHeight);
+  await input.fill("第一行");
+  await input.press("Shift+Enter");
+  await expect(input).toHaveValue("第一行\n");
+  assert.ok(await input.evaluate(field => field.clientHeight) > line);
+  await input.fill("第二行\n" + "Cmaj7".repeat(120));
+  assert.ok(await input.evaluate(field =>
+    field.scrollHeight > field.clientHeight && field.scrollWidth <= field.clientWidth
+  ));
+  assert.deepEqual(await dialog.boundingBox(), initial);
+  await input.fill("");
   const image = dialog.locator(".sa-clip img");
   const retry = dialog.locator(".sa-failed button");
   await dialog.getByRole("button", { name: "全屏阅读" }).click();

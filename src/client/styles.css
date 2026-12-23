@@ -2381,7 +2381,6 @@ h1 {
   inset: 0;
   display: grid;
   place-items: center;
-  transform: translate3d(var(--page-turn-slot-offset, 0px), 0, 0);
 }
 
 .page-reader__paper {
