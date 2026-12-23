@@ -63,6 +63,7 @@ assistantRoutes.post(
     const modern = !!input.data.protocol && c.req.header("Accept") === "text/event-stream";
     const probeOnly = modern && !question;
     const { notationId } = input.data;
+    const supportsCatalog = input.data.protocol === 3 && input.data.catalog === 1;
     const picker = modern && input.data.protocol === 3 && notationId !== undefined;
     if (notationId && (!picker || !question || region)) return c.body(null, 400);
     const limited = await limitDriveMutation(
@@ -237,7 +238,7 @@ assistantRoutes.post(
                   throw new SourceDenied();
                 const bytes = new Uint8Array(await file.arrayBuffer());
                 try {
-                  loaded = openScore(bytes);
+                  loaded = openScore(bytes, supportsCatalog);
                 } catch {
                   loaded = null;
                   return { issue: "parse" as const };
@@ -386,6 +387,7 @@ assistantRoutes.post(
             },
             row.file_name,
             input.data.protocol === 2,
+            supportsCatalog,
           );
           // Deployed v2 readers only decode two complete, numbered measures.
           if (input.data.protocol === 2 && result.info.source === "xml") {

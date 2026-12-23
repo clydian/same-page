@@ -6,16 +6,19 @@ import {
   useEffect,
   useRef,
   useState,
-  useMemo,
   lazy,
   Suspense,
-  type ComponentType,
   type RefObject,
 } from "react";
-import { Play, FileMusic, AudioLines } from "lucide-react";
+import { Excerpt } from "./assistant-excerpt";
+import { surface } from "../../shared/assistant-catalog";
+import Image from "./assistant-media/beats.png?inline";
+import Video from "./assistant-media/beats.mp4?inline";
+import AudioPlayer from "./assistant-media/a4.mp3?inline";
+import { Check, Info, Pause, RefreshCw, CircleHelp, Heart, Play, FileMusic, AudioLines } from "lucide-react";
 import { useMessages } from "../../i18n";
 import renderer from "@same-page/assistant-ui";
-import type { Answer, Widget, Bars } from "../../shared/score-assistant";
+import type { Answer, Bars } from "../../shared/score-assistant";
 import { usePianoVoices } from "../piano/use-piano-voices";
 import { PianoKeyboard } from "../piano/piano-keyboard";
 import { whiteKeys } from "../piano/keyboard-range";
@@ -137,6 +140,7 @@ type Lesson = {
   listening: boolean;
   answer: Answer;
   bars: Bars | null;
+  onDraft: (message: string) => void;
   onPractice: () => void;
 };
 const current = createContext<Lesson | null>(null);
@@ -144,56 +148,6 @@ function useLesson() {
   const lesson = useContext(current);
   if (!lesson) throw new Error("missing lesson");
   return lesson;
-}
-
-// Only single, unambiguous, same-part events are playable by voice.
-function Voice() {
-  const { bars, answer, audio } = useLesson();
-  const t = useMessages("reader");
-  const practice = useMessages("practice");
-  const piano = usePianoVoices(audio);
-  const timer = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const voice = answer.blocks.find((b) => b.type === "Voice")?.voice;
-  const attacks = firstAttacks(bars ?? []);
-  const qualified = attacks.some((b) => b.notes.some((n) => voiceKey(n) === voice));
-  const matches = attacks.map((b) => b.notes.filter((n) => (qualified ? voiceKey(n) : n.voice) === voice));
-  if (
-    !matches ||
-    matches.length < 2 ||
-    matches.some((m) => m.length !== 1) ||
-    matches[0][0].part !== matches[1][0].part ||
-    matches[0][0].staff !== matches[1][0].staff
-  )
-    return <p role="alert">{t("assistant.error")}</p>;
-  const notes = matches.map((m) => m[0]);
-  function play(n: number) {
-    clearTimeout(timer.current);
-    piano.reset();
-    piano.press(-n, n, "lower");
-    timer.current = window.setTimeout(() => piano.release(-n), 1000);
-  }
-  return (
-    <>
-      <div className="sa-voice">
-        {notes.map((note, i) => (
-          <button key={i} data-note={note.midi} onClick={() => play(note.midi)}>
-            <Play size={16} />
-            {note.name}
-            <small>{t("assistant.measure", { n: bars![i].number })}</small>
-          </button>
-        ))}
-      </div>
-      <PianoKeyboard
-        {...range(new Set(notes.map((n) => n.midi)))}
-        row="lower"
-        single
-        voices={piano}
-        marked={new Set(notes.map((n) => n.midi))}
-      />
-      {piano.audioError && <p role="alert">{practice("piano.audioError")}</p>}
-    </>
-  );
 }
 
 const ReaderPitch = lazy(() => import("./reader-pitch"));
@@ -226,22 +180,6 @@ function Practice() {
   );
 }
 
-function fromBars(View: ComponentType<{ bars: Bars }>) {
-  return function Passage() {
-    const { bars } = useLesson();
-    return bars ? <View bars={bars} /> : null;
-  };
-}
-
-// Adapters only receive these zero-argument views and whitelisted names.
-// Score data, capabilities and permission prompts never enter layout messages.
-const widgets: Record<Widget, ComponentType> = {
-  Movement: fromBars(({ bars }) => <Movement bars={firstAttacks(bars)} />),
-  Keyboard: fromBars(({ bars }) => <Keyboard bars={bars.filter((b) => b.notes.length)} />),
-  Voice,
-  Pitch,
-  Practice,
-};
 export const Prose = memo(function Prose(props: { text: string; heading?: boolean }) {
   const [Markdown, setMarkdown] = useState<typeof import("./assistant-markdown").default>();
   useEffect(() => {
@@ -249,8 +187,12 @@ export const Prose = memo(function Prose(props: { text: string; heading?: boolea
     // Keep streamed answers readable if the optional renderer cannot load.
     function load() {
       void import("./assistant-markdown").then(
-        module => { if (active) setMarkdown(() => module.default); },
-        () => { if (active) window.addEventListener("online", load, { once: true }); },
+        (module) => {
+          if (active) setMarkdown(() => module.default);
+        },
+        () => {
+          if (active) window.addEventListener("online", load, { once: true });
+        },
       );
     }
     load();
@@ -261,24 +203,73 @@ export const Prose = memo(function Prose(props: { text: string; heading?: boolea
   }, []);
   return Markdown ? <Markdown {...props} /> : <p style={{ whiteSpace: "pre-wrap" }}>{props.text}</p>;
 });
-const Render = renderer(widgets, Prose);
+const icons = {
+  check: Check,
+  info: Info,
+  play: Play,
+  pause: Pause,
+  refresh: RefreshCw,
+  help: CircleHelp,
+  favorite: Heart,
+};
+const Render = renderer(
+  Prose,
+  ({ name }) => {
+    const Symbol = icons[name as keyof typeof icons];
+    return <Symbol size={18} />;
+  },
+  { Image, Video, AudioPlayer },
+);
 
 export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
   const t = useMessages("reader");
-  const labels = useMemo(
-    () => ({
-      steps: t("assistant.steps"),
-      rating: t("assistant.rating"),
-      defaults: [t("assistant.listen"), t("assistant.repeat")],
-    }),
-    [t],
-  );
+  const { answer, bars } = props;
   return (
     <current.Provider value={props}>
-      {(props.answer.basis === "visual" || props.answer.basis === "insufficient") && (
-        <small className="sa-basis">{t(`assistant.${props.answer.basis}`)}</small>
+      {(answer.basis === "visual" || answer.basis === "insufficient") && (
+        <small className="sa-basis">{t(`assistant.${answer.basis}`)}</small>
       )}
-      <Render answer={props.answer} labels={labels} />
+      <div className="sa-stack">
+        {answer.blocks.map((block, i) => {
+          switch (block.type) {
+            case "Heading":
+            case "Text":
+              return <Prose key={i} text={block.text} heading={block.type === "Heading"} />;
+            case "Keyboard":
+              return (
+                bars?.some((b) => b.notes.length) && (
+                  <Keyboard key={i} bars={bars.filter((b) => b.notes.length)} />
+                )
+              );
+            case "Movement":
+              return bars && bars.length > 1 && <Movement key={i} bars={firstAttacks(bars)} />;
+            case "Pitch":
+              return <Pitch key={i} />;
+            case "Practice":
+              return <Practice key={i} />;
+            case "Voice":
+              return (
+                bars &&
+                props.listening && (
+                  <Excerpt key={i} bars={bars} voice={block.voice} audio={props.audio} parts={answer.parts} />
+                )
+              );
+            // Older saved answers contain a plain checklist.
+            case "Tabs":
+              return (
+                <ul key={i}>
+                  {block.steps.map((step, j) => (
+                    <li key={j}>{step}</li>
+                  ))}
+                </ul>
+              );
+          }
+        })}
+        {answer.surfaces?.map(
+          (layout, i) =>
+            surface.safeParse(layout).success && <Render key={i} layout={layout} onDraft={props.onDraft} />,
+        )}
+      </div>
     </current.Provider>
   );
 });

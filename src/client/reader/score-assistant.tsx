@@ -729,6 +729,12 @@ export default function ScoreAssistant(
                         answer={turn.answer}
                         listening={reading}
                         audio={audio}
+                        onDraft={(message) => {
+                          if (reading && !pending && !dictating)
+                            edit((draft) =>
+                              [draft, message].filter(Boolean).join(" ").slice(0, questionLimit),
+                            );
+                        }}
                         bars={turn.bars}
                         onPractice={props.onPractice}
                       />

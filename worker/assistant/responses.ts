@@ -303,7 +303,7 @@ export async function analyze(
   return result;
 }
 
-export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream: boolean) {
+export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream: boolean, catalog = false) {
   const bars = info.source === "xml" ? info.bars : [];
   const attacks = firstAttacks(bars);
   const paired = (key: string) =>
@@ -311,10 +311,16 @@ export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream
   const seen = new Set<string>();
   return blocks.filter((block) => {
     if ("text" in block) return true;
-    if (seen.has(block.type)) return false;
+    if (!catalog && seen.has(block.type)) return false;
     seen.add(block.type);
     if (block.type === "Tabs") return true;
     if (block.type === "Pitch" || block.type === "Practice") return true;
+    if (catalog && block.type === "Voice")
+      return (
+        bars.some((b) => b.notes.some((n) => voiceKey(n) === block.voice)) &&
+        bars.reduce((length, b) => length + (b.quarters ?? 0), 0) <= 96 &&
+        bars.every((b, i) => !!b.quarters && (!i || b.position === bars[i - 1].position! + 1))
+      );
     if (stream && block.type === "Keyboard") return bars.some((b) => b.notes.length);
     if (!bars.length || bars.some((b) => !b.notes.length)) return false;
     // Older readers render the entire measure as a chord.

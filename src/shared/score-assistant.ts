@@ -1,3 +1,4 @@
+import { surfaces } from "./assistant-catalog";
 import { z } from "zod";
 
 export const questionLimit = 2000;
@@ -26,9 +27,11 @@ export const scoreQuery = z.object({
 });
 export type ScoreQuery = z.infer<typeof scoreQuery>;
 export const sourceCall = z.strictObject({
+  surfaces,
   query: scoreQuery.optional(),
   round: z.number().int().min(1).max(5).optional(),
   scorePage: z.number().int().positive().max(10000).nullable().optional(),
+  voices: z.array(z.string().max(26)).max(6).optional(),
   widgets: z.array(z.enum(componentNames)).max(6).optional(),
   steps: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
   bars: scoreQuery.shape.bars,
@@ -94,6 +97,7 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
+  catalog: z.literal(1).optional(),
   protocol: z.union([z.literal(2), z.literal(3)]).optional(),
   // null opts into the file picker with no explicit choice. Older readers use a strict probe schema.
   notationId: z.string().min(1).max(128).nullable().optional(),
@@ -117,10 +121,13 @@ const tone = z.strictObject({
   staff: z.string().regex(/^\d{1,3}$/),
   name: z.string().regex(/^[A-G][♭♯]{0,2}[0-8]$/),
   midi: z.number().int().min(21).max(108),
+  tied: z.literal(true).optional(),
   onset: z.number().nonnegative().max(100000),
   duration: z.number().positive().max(100000),
 });
 export const passage = z.strictObject({
+  quarters: z.number().positive().max(100000).optional(),
+  position: z.number().int().positive().optional(),
   number: z.union([measureNumber, z.string().regex(/^#\d+$/)]),
   meter: z
     .string()
@@ -161,7 +168,7 @@ export const probe = z
   .or(evidence.options[1].extend(features));
 export type Evidence = z.infer<typeof evidence>;
 
-// The model orders Markdown and named reader widgets. Only the app supplies actions and notes.
+// Legacy readers share the Markdown and score-specific blocks.
 const block = z.union([
   z.strictObject({
     type: z.enum(["Text", "Heading"]),
@@ -173,6 +180,8 @@ const block = z.union([
 ]);
 export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading" | "Tabs">;
 export const answer = z.strictObject({
+  surfaces,
+  parts: z.record(z.string().regex(/^P[0-9]{1,3}$/), z.string().max(80)).optional(),
   basis: z.enum(["events", "visual", "insufficient", "materials"]),
   blocks: z.array(block).min(1).max(24),
 });
@@ -217,4 +226,30 @@ export function firstAttacks(bars: Bars) {
     ...bar,
     notes: bar.notes.filter((note) => note.onset === bar.notes[0]?.onset),
   }));
+}
+
+// Merge MusicXML tie continuations only when the preceding pitch actually
+// reaches this onset. A clip may start in the middle of a tie.
+export function voiceTimeline(bars: Bars, key: string, bpm: number) {
+  const notes: { midi: number; start: number; end: number }[] = [];
+  const last = new Map<number, (typeof notes)[number]>();
+  let offset = 0;
+  const scale = 60 / bpm;
+  for (const bar of bars) {
+    for (const n of bar.notes) {
+      if (voiceKey(n) !== key) continue;
+      const start = (offset + n.onset) * scale;
+      const end = (offset + n.onset + n.duration) * scale;
+      const previous = last.get(n.midi);
+      if (n.tied && previous && Math.abs(previous.end - start) < 1e-6) previous.end = end;
+      else {
+        const event = { start, end, midi: n.midi };
+        last.set(n.midi, event);
+        notes.push(event);
+      }
+    }
+    // Older saved answers lack trailing rest metadata.
+    offset += bar.quarters ?? Math.max(0, ...bar.notes.map((n) => n.onset + n.duration));
+  }
+  return { notes, duration: offset * scale };
 }

@@ -190,24 +190,18 @@
   color: #8c5209;
   font-weight: 600;
 }
-.score-assistant .sa-voice {
-  display: flex;
-  gap: 8px;
-  margin: 10px 0;
-}
-.score-assistant .sa-voice button,
-.score-assistant button.sa-tool {
-  width: 100%;
-  background: #e6f2ec;
-  border-radius: 10px;
-  color: #155b48;
-}
-.score-assistant .sa-voice button {
-  font-size: 17px;
-}
-.score-assistant button.sa-tool {
-  margin-top: 6px;
-}
+.score-assistant button.sa-tool { color: #155b48; }
+.sa-excerpt { background:#edf5f1; border-radius:16px; padding:14px; margin:12px 0; }
+.sa-excerpt > div { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.sa-excerpt select { max-width:60%; padding:6px; color:inherit; border:1px solid #b8d6cb; border-radius:8px; background:white; }
+.sa-excerpt label { display:flex; align-items:center; gap:4px; }
+.sa-excerpt input { min-width:0; accent-color:#12634f; }
+.sa-excerpt input[type=range] { flex:1; }
+.sa-excerpt output { font-variant-numeric:tabular-nums; }
+.sa-phrase { overflow:auto; margin:14px 0; }
+.sa-phrase span { flex:1 0 auto; white-space:nowrap; font-weight:600; }
+.sa-phrase small { display:block; font-weight:400; }
+.score-assistant .sa-excerpt button.sa-primary { margin:0; width:auto; padding:0 16px; }
 .score-assistant .reader-pitch .primary-button {
   background: #12634f;
   color: white;
@@ -217,14 +211,6 @@
   height: 130px;
 }
 
-.sa-stack:not(:has(.sa-tool[aria-expanded="true"])) {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 8px;
-}
-.sa-stack > div:not(:has(.sa-tool)) {
-  grid-column: 1 / -1;
-}
 .score-assistant .sa-privacy {
   display: block;
   margin: 6px 0;
@@ -412,9 +398,9 @@ dialog.score-assistant {
 .sa-stack { --a2ui-color-primary:#12634f; --a2ui-checkbox-size:18px; --a2ui-checkbox-margin:9px; }
 .sa-stack a2ui-card { display:block; margin:8px 0; }
 .score-assistant section > small + small { display:block; }
-.sa-options,.sa-voice { overflow-x:auto; }
-.score-assistant :is(.sa-options,.sa-voice) button { flex-shrink:0; min-width:max-content; white-space:nowrap; }
-.score-assistant .sa-voice button { width:auto; flex:1 0 auto; }
+.sa-options { overflow-x:auto; }
+.score-assistant :is(.sa-options) button { flex-shrink:0; min-width:max-content; white-space:nowrap; }
+
 .sa-failed { display:flex; align-items:center; gap:8px; color:#904421; font-size:14px; }
 .score-assistant .sa-failed button { flex:none; color:#12634f; padding:0 10px; }
 
@@ -451,3 +437,13 @@ dialog.score-assistant {
   background: white;
   color: inherit;
 }
+.sa-stack {
+  --a2ui-card-background:#f2f7f4;
+  --a2ui-card-border:1px solid #dbe8e0;
+  --a2ui-card-border-radius:16px;
+  --a2ui-card-margin:8px 0;
+  --a2ui-card-box-shadow:none;
+  --a2ui-color-on-surface:#193931;
+}
+.sa-stack a2ui-basic-row { overflow-x:auto; }
+.sa-stack a2ui-basic-button p { margin:0; }
