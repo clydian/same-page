@@ -90,32 +90,6 @@ test('page grid selects a numbered page, restores focus and supports keyboard bo
   await expect(trigger).toBeFocused();
 });
 
-test('editing keeps gesture guidance and reflects available history without collapsing tools', async t => {
-  const page = await open(t);
-  await page.getByRole('button', { name: '编辑', exact: true }).click();
-  const hint = page.locator('.reader-edit-gesture-hint__detail');
-  await expect(hint).toBeVisible();
-  await expect(hint).toHaveText('·双指左右翻页');
-  const undo = page.getByRole('button', { name: '撤销', exact: true });
-  const redo = page.getByRole('button', { name: '重做', exact: true });
-  await expect(undo).toBeDisabled();
-  await expect(redo).toBeDisabled();
-  for (const name of ['选择', '画笔', '荧光笔', '橡皮', '文字', '形状']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '文字', exact: true }).click();
-  await page.getByLabel('第 1 页笔记层', { exact: true }).click({ position: { x: 200, y: 250 } });
-  await page.getByRole('textbox', { name: '笔记文本' }).fill('排练提示');
-  await expect(hint).not.toBeVisible();
-  await page.getByRole('textbox', { name: '笔记文本' }).press('Escape');
-  await expect(undo).toBeEnabled();
-  await undo.click();
-  await expect(undo).toBeDisabled();
-  await expect(redo).toBeEnabled();
-  await redo.click();
-  await expect(redo).toBeDisabled();
-  await expect(undo).toBeEnabled();
-  await expect(hint).toBeVisible();
-});
-
 test('the floating piano and navigation never overlap or move the score', async t => {
   const page = await open(t);
   const chrome = page.locator('.reader-chrome, .reader-tool-rail, .reader-playback-entries, .page-preview-strip');

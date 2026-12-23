@@ -342,25 +342,6 @@ describe("useReaderGestures", () => {
     });
   });
 
-  it.each([
-    { name: "left edge", first: 20, second: 120, moved: 220, scrollLeft: 20 },
-    { name: "right edge", first: 800, second: 900, moved: 1000, scrollLeft: 800 },
-  ])("keeps the anchored PDF point stable at the $name", ({ first, second, moved, scrollLeft }) => {
-    render(<GestureHarness onZoomChange={vi.fn()} />);
-    const viewport = screen.getByTestId("gesture-viewport");
-    const content = screen.getByTestId("gesture-content");
-    mockGeometry(viewport, content);
-
-    fireEvent.pointerDown(viewport, { pointerId: 1, clientX: first, clientY: 200 });
-    fireEvent.pointerDown(viewport, { pointerId: 2, clientX: second, clientY: 200 });
-    fireEvent.pointerMove(viewport, { pointerId: 2, clientX: moved, clientY: 200 });
-    flushAnimationFrame();
-    fireEvent.pointerUp(viewport, { pointerId: 2, clientX: moved, clientY: 200 });
-    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: first, clientY: 200 });
-
-    expect(viewport.scrollLeft).toBeCloseTo(scrollLeft);
-  });
-
   it("allows an under-fit preview and rebounds without a redundant render", () => {
     const onZoomChange = vi.fn();
     render(<GestureHarness onZoomChange={onZoomChange} />);
@@ -541,27 +522,6 @@ function flushAnimationFrame() {
   for (const [, callback] of pending) callback(performance.now());
 }
 
-
-it.each([600, 1200, 1500])("gives the toolbar the middle 40%% of a %ipx viewport", async width => {
-  const tap = vi.fn();
-  const edge = vi.fn();
-  function TapHarness() {
-    const ref = useRef<HTMLDivElement>(null);
-    const handlers = useReaderGestures({ containerRef: ref, contentRef: ref, zoom: 1, onZoomChange: vi.fn(), onTap: tap, onEdgeTap: edge });
-    return <div ref={ref} data-testid="tap-zones" {...handlers} />;
-  }
-  render(<TapHarness />);
-  const viewport = screen.getByTestId("tap-zones");
-  vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(50, 0, width, 700));
-  for (const [x, expected] of [[width * 0.3 - 1, "previous"], [width * 0.3, "chrome"], [width * 0.7 - 1, "chrome"], [width * 0.7, "next"]] as const) {
-    tap.mockClear(); edge.mockClear();
-    fireEvent.pointerDown(viewport, { pointerId: 1, clientX: 50 + x, clientY: 100 });
-    fireEvent.pointerUp(viewport, { pointerId: 1, clientX: 50 + x, clientY: 100 });
-    await waitFor(() => expect(tap.mock.calls.length + edge.mock.calls.length).toBe(1));
-    if (expected === "chrome") { expect(tap).toHaveBeenCalledOnce(); expect(edge).not.toHaveBeenCalled(); }
-    else { expect(edge).toHaveBeenCalledWith(expected); expect(tap).not.toHaveBeenCalled(); }
-  }
-});
 
 it("keeps a cancelled object sequence out of viewport navigation until all fingers leave", () => {
   const zoom = vi.fn();

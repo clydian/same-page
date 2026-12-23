@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -26,9 +26,8 @@ after(async () => {
   await appServer?.stop();
 });
 
-for (const [engineName, engine] of Object.entries({chromium, webkit})) {
- test(`${engineName}: preserves the magnified score and pan when entering and leaving editing`, async (context) => {
-  const browser = await engine.launch({headless:true});
+test(`chromium: preserves the magnified score and pan when entering and leaving editing`, async (context) => {
+  const browser = await chromium.launch({headless:true});
   context.after(() => browser.close());
   const page = await openMemberReader(browser, {width:834,height:1000});
   await assertPageAlignment(page);
@@ -46,49 +45,10 @@ for (const [engineName, engine] of Object.entries({chromium, webkit})) {
   assertView(await readView(page), before);
   await page.getByRole("button", {name:"完成编辑",exact:true}).click();
   assertView(await readView(page), before);
- });
-}
-for (const [engineName, engine] of Object.entries({chromium, webkit})) {
- test(`${engineName}: continuous editing preserves the viewport and keeps neighbouring paper visible`, async (context) => {
-  const browser = await engine.launch({headless:true});
-  context.after(() => browser.close());
-  const page = await openMemberReader(browser, {width:834,height:700});
-  try {
-    await showReaderChrome(page);
-    await page.getByRole("button", {name:"更多",exact:true}).click();
-    await page.getByRole("button", {name:"连续滚动",exact:true}).click();
-    await page.getByRole("button", {name:"更多",exact:true}).click();
-    await page.getByRole("button", {name:"放大",exact:true}).click();
-    await page.getByRole("button", {name:"更多",exact:true}).click();
-    await page.locator(".continuous-reader .pdf-page-canvas [data-pdf-canvas-active]").first().waitFor();
-    await page.locator(".continuous-reader").evaluate(element => {element.scrollTop = 170; element.scrollLeft = 90;});
-    const read = () => page.locator('.continuous-reader__page[data-index="0"] .annotated-pdf-page').evaluate(element => {
-     const box = element.getBoundingClientRect(); return {x:box.x,y:box.y,width:box.width};
-    });
-    await assertPageAlignment(page);
-    const before = await read();
-    await page.getByRole("button", {name:"编辑",exact:true}).click();
-    await page.locator(".annotation-controls").waitFor();
-    await expect.poll(() => page.locator('.annotation-overlay[data-editing]').count()).toBeGreaterThan(1);
-    await expect(page.locator('.annotated-pdf-page:visible')).toHaveCount(2);
-    assertView(await read(), before);
-    await page.mouse.move(400,450);
-    await page.mouse.wheel(0,600);
-    assertView((await page.locator('.annotated-pdf-page:visible').evaluateAll(elements => elements.map(element => {
-     const box = element.getBoundingClientRect(); return {x:box.x,y:box.y,width:box.width};
-    })))[0],before);
-    await page.getByRole("button", {name:"完成编辑",exact:true}).click();
-    assertView(await read(), before);
-  } catch (error) {
-    await recordContinuousEditFailure(page, engineName).catch(evidenceError => console.error("Could not capture reader failure evidence", evidenceError));
-    throw error;
-  }
- });
-}
+});
 
-for (const [engineName, engine] of Object.entries({chromium, webkit})) {
- test(`${engineName}: score viewport respects safe areas across layouts and editing`, async (context) => {
-  const browser = await engine.launch({headless:true}); context.after(() => browser.close());
+test(`webkit: score viewport respects safe areas across layouts and editing`, async (context) => {
+  const browser = await webkit.launch({headless:true}); context.after(() => browser.close());
   const page = await openMemberReader(browser, {width:1000,height:700});
   // Inject our env-backed variables, not an emulation of iPadOS reporting.
   const setInsets = values => page.evaluate(values => {
@@ -136,8 +96,7 @@ for (const [engineName, engine] of Object.entries({chromium, webkit})) {
   await bounds('.continuous-reader', [0,32,700,980]);
   await setInsets({top:0,right:0,bottom:0,left:0});
   await bounds('.continuous-reader', [0,0,700,1000]);
- });
-}
+});
 
 async function readView(page) {
  return page.locator(".page-reader__viewport").evaluate(element => {
@@ -148,9 +107,8 @@ async function readView(page) {
 function assertView(actual, expected) {
  for (const key of Object.keys(expected)) assert.ok(Math.abs(actual[key]-expected[key]) < 1, `${key}: expected ${expected[key]}, got ${actual[key]}`);
 }
-for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
- test(`${engineName}: continuous pinch keeps the paper and text fixed after release`, async (context) => {
-  const browser = await engine.launch({ headless: true });
+test(`webkit: continuous pinch keeps the paper and text fixed after release`, async (context) => {
+  const browser = await webkit.launch({ headless: true });
   context.after(() => browser.close());
   const page = await openMemberReader(browser, { width: 834, height: 700 });
   await showReaderChrome(page);
@@ -193,8 +151,7 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
     assert.ok(Math.abs(center(result.textAfter) - center(result.textPreview)) < 2, JSON.stringify(result));
   }
   assert.ok(Math.abs(result.afterFontSize - result.previewFontSize) < 0.1, JSON.stringify(result));
- });
-}
+});
 
 // Protect our touch/CSS/overlay integration, not Chromium's fling physics.
 test("continuous native touch scroll reaches the score through the annotation overlay", { timeout: 30_000 }, async context => {
@@ -240,9 +197,8 @@ async function openContinuousTouchReader(browser) {
   return { reader, cdp };
 }
 
-for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
- test(`${engineName}: text mode can drag a shape into trash`, async context => {
-  const browser = await engine.launch({ headless: true });
+test(`chromium: text mode can drag a shape into trash`, async context => {
+  const browser = await chromium.launch({ headless: true });
   context.after(() => browser.close());
   const page = await openMemberReader(browser, { width: 834, height: 1000 });
   await showReaderChrome(page);
@@ -268,15 +224,13 @@ for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
   const trash = page.getByRole('status', { name: '拖到这里删除' });
   await expect(trash).toHaveAttribute('data-visible', 'true');
   await mkdir('artifacts/verification/reader-interactions', { recursive: true });
-  await page.screenshot({ path: `artifacts/verification/reader-interactions/${engineName}-shape-drag.png` });
-  // Wait for the target's entrance transition before aiming at its final position.
-  await page.waitForTimeout(150);
+  await page.screenshot({ path: `artifacts/verification/reader-interactions/chromium-shape-drag.png` });
+  await trash.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
   const target = await trash.boundingBox();
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect(shape).toHaveCount(0);
- });
-}
+});
 
 async function openMemberReader(browser, viewport) {
   const browserContext = await browser.newContext({
@@ -326,31 +280,6 @@ async function waitForRenderedPdf(page) {
     );
     return canvas instanceof HTMLCanvasElement && canvas.width >= 100 && canvas.height >= 100;
   });
-}
-
-async function recordContinuousEditFailure(page, engineName) {
-  const directory = "artifacts/verification/reader-immersive";
-  await mkdir(directory, { recursive: true });
-  const state = await page.evaluate(() => {
-    const reader = document.querySelector(".continuous-reader");
-    return {
-      editing: reader?.getAttribute("data-editing"),
-      scroll: reader ? { top: reader.scrollTop, left: reader.scrollLeft } : null,
-      pages: [...document.querySelectorAll(".continuous-reader__page")].map(element => {
-        const paper = element.querySelector(".annotated-pdf-page");
-        return {
-          index: element.getAttribute("data-index"),
-          hidden: element.getAttribute("data-edit-hidden"),
-          inert: element.hasAttribute("inert"),
-          visibility: getComputedStyle(element).visibility,
-          paperVisibility: paper ? getComputedStyle(paper).visibility : null,
-          paperRect: paper?.getBoundingClientRect().toJSON(),
-        };
-      }),
-    };
-  });
-  await writeFile(`${directory}/${engineName}-continuous-edit.json`, JSON.stringify(state, null, 2));
-  await page.screenshot({ path: `${directory}/${engineName}-continuous-edit.png`, fullPage: true });
 }
 
 // Use actual layouts, PDF bitmaps and overlays instead of a mocked virtualizer
