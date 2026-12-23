@@ -102,16 +102,8 @@
       "description": "Installiere Same Page auf Android, iPhone, iPad, Windows oder Mac und öffne dieselben Partituren und Notizen auf jedem Gerät."
     }
   },
-  "guides": {
+  "metadata": {
     "title": "SamePage | Chornoten teilen und Stimmen üben",
-    "summary": "Teilt PDF-Noten im Chor und markiert Atemzeichen und Einsätze auf eigenen Ebenen. Mit MusicXML kannst du deine Stimme einzeln hören und im Zusammenklang singen.",
-    "sharing": "Chornoten und Eintragungen gemeinsam nutzen",
-    "shareTask": "In Takt 12 holen alle Luft, aber nur der Alt setzt einen halben Schlag später ein. Legt ein PDF im Laufwerk ab und trennt die Hinweise. Wer braucht welches Zeichen?",
-    "parts": "Chorstimmen mit MusicXML üben",
-    "partTask": "Du rutschst in den Sopran? Wiederhole vom Takt vor deinem Einsatz bis zum Phrasenende. Sing zuerst mit deiner Stimme allein, nimm eine Nachbarstimme dazu und schalte dann deine eigene stumm.",
-    "sight": "Blattsingen und Rhythmus üben",
-    "pitchTask": "Singe Do, Re, Mi, Re, Do und halte den letzten Ton zwei Schläge. Erlaube den Mikrofonzugriff und vergleiche beide Do. Endest du zu tief, singe von Mi direkt zu Do und füge dann Re ein.",
-    "rhythmTask": "Stelle das Metronom auf 4/4 und 60 BPM. Klatsche auf eins einmal, auf zwei zweimal gleichmäßig, pausiere auf drei und klatsche auf vier einmal. Wiederhole vier Takte, ohne nach der Pause vorzueilen. Singe dazu Do, Re, Mi, Do.",
-    "members": "Mitglieder finden Übungen zum Blattsingen und zum Rhythmus unter Werkzeuge im Laufwerk. Prüfe die erste Abweichung und wiederhole die Aufgabe. Die folgenden Rückmeldungen gehören zu diesen Übungen. Tonhöhenanzeige und Metronom lassen sich einzeln nutzen."
+    "summary": "Teilt PDF-Noten im Chor und markiert Atemzeichen und Einsätze auf eigenen Ebenen. Mit MusicXML kannst du deine Stimme einzeln hören und im Zusammenklang singen."
   }
 }

@@ -102,16 +102,8 @@
       "description": "Instala Same Page en Android, iPhone, iPad, Windows o Mac para abrir las mismas partituras y anotaciones en cualquier dispositivo."
     }
   },
-  "guides": {
+  "metadata": {
     "title": "SamePage | Partituras compartidas y ensayo por voces",
-    "summary": "Comparte partituras PDF con tu coro y marca respiraciones y entradas en capas distintas. Con MusicXML puedes escuchar tu voz y cantar con las demás.",
-    "sharing": "Cómo compartir partituras y anotaciones con el coro",
-    "shareTask": "En el compás 12 todos respiran, pero solo las contraltos entran medio tiempo después. Sube un PDF a la unidad y separa las indicaciones. ¿Quién necesita ver cada marca?",
-    "parts": "Ensayo por voces con MusicXML",
-    "partTask": "¿Terminas cantando la soprano? Repite desde un compás antes de tu entrada hasta el final de la frase. Canta primero con tu voz sola, añade otra voz y luego silencia la tuya para entrar con la armonía.",
-    "sight": "Lectura cantada y práctica de ritmo",
-    "pitchTask": "Canta do, re, mi, re, do. Sostén el último do dos tiempos. Permite el uso del micrófono y compara los dos do. Si terminas bajo, baja de mi a do y después añade el re.",
-    "rhythmTask": "Pon el metrónomo en 4/4 a 60 BPM. Da una palmada en el primer tiempo, dos parejas en el segundo, silencio en el tercero y una en el cuarto. Repite cuatro compases sin adelantarte tras el silencio y canta do, re, mi, do con ese ritmo.",
-    "members": "Los miembros de la unidad pueden abrir ejercicios de canto y ritmo en Herramientas. Busca la primera nota o pulso que se desvíe y repite el ejercicio. Los resultados de abajo corresponden a esos ejercicios. También puedes usar el monitor de tono y el metrónomo por separado."
+    "summary": "Comparte partituras PDF con tu coro y marca respiraciones y entradas en capas distintas. Con MusicXML puedes escuchar tu voz y cantar con las demás."
   }
 }

@@ -3,8 +3,8 @@ import { Button } from "react-aria-components";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAppLocale, useMessages } from "../../i18n";
 import { authClient } from "../auth/auth-client";
-import { sitePath, type Guide } from "../../shared/website-pages";
-import { GuideLinks, Hero, RehearsalGuide } from "./rehearsal-guides";
+import { sitePath } from "../../shared/website-pages";
+import { Hero } from "./marketing-hero";
 import { AppHeader } from "../components/app-header";
 import { AppFooter } from "../components/app-footer";
 import { useProductIntro } from "../components/use-product-intro";
@@ -18,9 +18,8 @@ import { HomeFeatures } from "./home-features";
 import "./home-features.css";
 import "./marketing-home.css";
 
-export function MarketingHome({ guide }: { guide?: Guide }) {
+export function MarketingHome() {
   const { locale } = useAppLocale();
-  const practice = useMessages("practice");
   const session = authClient.useSession();
   const t = useMessages("entry");
   const { hash, search } = useLocation();
@@ -29,10 +28,9 @@ export function MarketingHome({ guide }: { guide?: Guide }) {
   const system = useMessages("system");
   const intro = useMessages("public-intro");
   useLayoutEffect(() => {
-    if (guide) return;
-    document.title = intro("guides.title");
-    document.querySelector('meta[name="description"]')?.setAttribute("content", intro("guides.summary").replaceAll("\n", " "));
-  }, [guide, intro]);
+    document.title = intro("metadata.title");
+    document.querySelector('meta[name="description"]')?.setAttribute("content", intro("metadata.summary").replaceAll("\n", " "));
+  }, [intro]);
   if (hash === "#faq") return <Navigate replace to={{ pathname: "/faq", search }} />;
   const links = [
     { path: "/pricing", name: common("pricing") },
@@ -57,16 +55,14 @@ export function MarketingHome({ guide }: { guide?: Guide }) {
         </>}
       />
 
-      {guide ? <RehearsalGuide guide={guide} locale={locale} intro={intro} entry={t} practice={practice} /> :
       <main className="marketing-content">
         <Hero entry={t} intro={intro} signedIn={Boolean(session.data?.user)} screens={screens} alt={content.overview.alt} />
-        <GuideLinks locale={locale} intro={intro} />
         <HomeFeatures content={content} />
         <section className="home-install" aria-labelledby="home-install-title">
           <h2 id="home-install-title">{intro("home.closing")}</h2>
           <a className="primary-button" href="/app/install">{system("installEntry.install")}</a>
         </section>
-      </main>}
+      </main>
 
     </div><AppFooter showPolicies /></>
   );

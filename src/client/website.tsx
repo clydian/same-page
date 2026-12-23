@@ -33,7 +33,7 @@ export function Website() {
     document.querySelector('link[rel="canonical"]')?.setAttribute("href", siteOrigin + pathname.replace(/\/$/, ""));
   }, [pathname, common]);
   return <FeedbackToastProvider><OrdinaryPage><Routes>
-    {sitePages.map(({ path, guide }) => <Route key={path} path={path} element={<MarketingHome guide={guide} />} />)}
+    {sitePages.map(({ path }) => <Route key={path} path={path} element={<MarketingHome />} />)}
     <Route path="/faq" element={<FaqPage />} />
     <Route path="/help" element={<HelpPage />} />
     <Route path="/help/mic" element={<MicrophoneGuide />} />
@@ -66,7 +66,7 @@ void loadLocale(preferred).then(loaded => {
   applyLocale(locale);
   createRoot(document.getElementById("root")!).render(
     <AppLocaleProvider initialLocale={locale} initialLoadFailed={!loaded}
-      onLanguageChange={page ? next => location.assign(sitePath(next, page?.guide)) : undefined}>
+      onLanguageChange={page ? next => location.assign(sitePath(next)) : undefined}>
       <BrowserRouter><NavigationProvider><Website /></NavigationProvider></BrowserRouter>
     </AppLocaleProvider>,
   );

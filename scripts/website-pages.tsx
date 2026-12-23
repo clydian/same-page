@@ -2,33 +2,30 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createTranslator } from "use-intl/core";
-import { GuideLinks, Hero, RehearsalGuide } from "../src/client/routes/rehearsal-guides";
+import { Hero } from "../src/client/routes/marketing-hero";
 import { localeNames, supportedLocales } from "../src/i18n/locales";
 import { siteOrigin, sitePages, sitePath, websiteFile } from "../src/shared/website-pages";
 
 // Finish all documents at build time. The Worker only streams the selected file.
 export function websitePages(root: string, screens: string) {
   const shell = readFileSync(root + "/index.html", "utf8");
-  const fragments = Object.fromEntries(sitePages.map(({ locale, guide, path }) => {
+  const fragments = Object.fromEntries(sitePages.map(({ locale, path }) => {
     const messages = (feature: string) => createTranslator({
       locale, onError(error) { throw error; }, messages: JSON.parse(readFileSync(`src/i18n/messages/${locale}/${feature}.json`, "utf8")),
     });
     const intro = messages("public-intro");
     const entry = messages("entry");
-    const practice = messages("practice");
     const common = messages("common");
-    const title = guide ? intro(`guides.${guide}`) + " · " + (locale.startsWith("zh") ? common("brandShort") + " " : "") + "SamePage" : intro("guides.title");
-    const description = intro(guide === "sharing" ? "guides.shareTask" : guide === "parts" ? "guides.partTask" : guide === "sight" ? "guides.pitchTask" : "guides.summary").replaceAll("\n", " ");
+    const title = intro("metadata.title");
+    const description = intro("metadata.summary").replaceAll("\n", " ");
     const url = siteOrigin + path;
-    const schema = guide
-      ? { "@type": "Article", headline: intro(`guides.${guide}`), url, inLanguage: locale }
-      : { "@type": "WebSite", name: "SamePage", alternateName: ["合谱", "Same Page"], url: siteOrigin + "/" };
+    const schema = { "@type": "WebSite", name: "SamePage", alternateName: ["合谱", "Same Page"], url: siteOrigin + "/" };
     const head = renderToStaticMarkup(<>
       <title>{title}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={url} />
-      {supportedLocales.map(other => <link key={other} rel="alternate" hrefLang={other === "es-419" ? "es" : other} href={siteOrigin + sitePath(other, guide)} />)}
-      <link rel="alternate" hrefLang="x-default" href={guide ? siteOrigin + sitePath("en", guide) : siteOrigin + "/"} />
+      {supportedLocales.map(other => <link key={other} rel="alternate" hrefLang={other === "es-419" ? "es" : other} href={siteOrigin + sitePath(other)} />)}
+      <link rel="alternate" hrefLang="x-default" href={siteOrigin + "/"} />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={url} />
@@ -40,18 +37,17 @@ export function websitePages(root: string, screens: string) {
         <a className="brand-link" href={sitePath(locale)}><img src="/icon-192.png" width="44" height="44" alt="" />{locale.startsWith("zh") && common("brandChinese")} Same Page</a>
         <nav className="app-header__actions"><a className="home-link" href="/pricing">{common("pricing")}</a><a className="home-link" href="/faq">FAQ</a><a href="/app/login">{entry("drive.login")}</a></nav>
       </header>
-      {guide ? <RehearsalGuide {...{ locale, intro, entry, practice, guide }} /> : <main>
-        <Hero {...{ entry, intro, screens }} alt={intro("guides.title")} />
-        <GuideLinks {...{ locale, intro }} />
-        <div className="rehearsal-guide">
+      <main>
+        <Hero {...{ entry, intro, screens }} alt={intro("metadata.title")} />
+        <div className="home-summary">
           <h2>{intro("home.notes")}</h2><p>{intro("home.examples.shared.description")} {intro("home.examples.personal.description")}</p>
           <h2>{intro("home.player")}</h2><p>{intro("home.volume")} {intro("home.loop")}</p>
           <h2>{intro("home.practice")}</h2><p>{intro("showcase.practice.singing.description")} {intro("showcase.practice.rhythm.description")}</p>
         </div>
-      </main>}
-      <nav className="guide-links">
+      </main>
+      <nav className="home-languages">
         <a href="/help">{common("help")}</a>
-        {supportedLocales.map(other => <a key={other} lang={other} href={sitePath(other, guide)}>{localeNames[other]}</a>)}
+        {supportedLocales.map(other => <a key={other} lang={other} href={sitePath(other)}>{localeNames[other]}</a>)}
       </nav>
     </div>);
     return [path, { head, body }];

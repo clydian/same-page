@@ -61,7 +61,7 @@ it("keeps discovery on public pages and private responses out of search", async 
   expect((await call("/en/missing")).status).toBe(404);
   expect(await (await call("/robots.txt")).text()).toContain("Sitemap: https://samepage.clyapps.com/sitemap.xml");
   const sitemap = await (await call("/sitemap.xml")).text();
-  expect(sitemap).toContain("/en/choral-part-practice");
+  expect(sitemap).toContain("/en/</loc>");
   expect(sitemap).not.toMatch(/\/(app|choirs|api|sample)\b/);
   for (const path of ["/app/drives", "/choirs/deep", "/api/auth/get-session", "/?join=1"]) {
     expect((await call(path)).headers.get("X-Robots-Tag")).toContain("noindex");

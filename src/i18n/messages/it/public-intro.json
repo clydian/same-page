@@ -102,16 +102,8 @@
       "description": "Installa Same Page su Android, iPhone, iPad, Windows o Mac per aprire le stesse partiture e annotazioni sui tuoi dispositivi."
     }
   },
-  "guides": {
+  "metadata": {
     "title": "SamePage | Spartiti condivisi e studio delle parti corali",
-    "summary": "Condividi gli spartiti PDF con il coro e segna respiri e attacchi su livelli distinti. Con MusicXML puoi ascoltare la tua parte e cantare con le altre voci.",
-    "sharing": "Come condividere spartiti e annotazioni con il coro",
-    "shareTask": "Alla battuta 12 tutti prendono fiato, ma solo i contralti entrano mezzo tempo dopo. Carica un PDF nel drive e separa le indicazioni. Chi deve vedere ciascun segno?",
-    "parts": "Studiare le parti corali con MusicXML",
-    "partTask": "Finisci per seguire i soprani? Ripeti dalla battuta prima del tuo attacco alla fine della frase. Canta prima con la tua parte da sola, aggiungi una voce vicina e poi silenzia la tua.",
-    "sight": "Lettura cantata ed esercizi di ritmo",
-    "pitchTask": "Canta do, re, mi, re, do e tieni l’ultimo do per due tempi. Consenti l’accesso al microfono e confronta i due do. Se arrivi troppo in basso, scendi da mi a do e poi reinserisci il re.",
-    "rhythmTask": "Imposta il metronomo in 4/4 a 60 BPM. Batti le mani una volta sul primo tempo, due volte regolari sul secondo, pausa sul terzo e un colpo sul quarto. Ripeti per quattro battute senza anticipare la ripresa, poi canta do, re, mi, do con quel ritmo.",
-    "members": "I membri del drive trovano gli esercizi di canto e ritmo negli strumenti. Individua la prima nota o il primo battito fuori posto e riprova. I risultati qui sotto riguardano questi esercizi. Il monitor di intonazione e il metronomo si possono usare separatamente."
+    "summary": "Condividi gli spartiti PDF con il coro e segna respiri e attacchi su livelli distinti. Con MusicXML puoi ascoltare la tua parte e cantare con le altre voci."
   }
 }

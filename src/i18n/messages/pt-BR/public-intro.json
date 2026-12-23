@@ -102,16 +102,8 @@
       "description": "Instale o Same Page no Android, iPhone, iPad, Windows ou Mac para abrir as mesmas partituras e anotações em qualquer dispositivo."
     }
   },
-  "guides": {
+  "metadata": {
     "title": "SamePage | Partituras compartilhadas e ensaio por naipe",
-    "summary": "Compartilhe PDFs com o coral e marque respirações e entradas em camadas separadas. Com MusicXML, ouça seu naipe e cante com as outras vozes.",
-    "sharing": "Como compartilhar partituras e anotações com o coral",
-    "shareTask": "No compasso 12 todos respiram, mas só os contraltos entram meio tempo depois. Coloque um PDF no drive e separe as indicações. Quem precisa ver cada marca?",
-    "parts": "Ensaio por naipe com MusicXML",
-    "partTask": "Acaba seguindo o soprano? Repita desde um compasso antes da entrada até o fim da frase. Cante só com seu naipe, acrescente uma segunda voz e depois silencie a sua para entrar com a harmonia.",
-    "sight": "Leitura cantada e prática de ritmo",
-    "pitchTask": "Cante dó, ré, mi, ré, dó. Sustente o último dó por dois tempos. Permita o uso do microfone e compare os dois dós. Se terminar abaixo, desça de mi para dó e depois inclua o ré.",
-    "rhythmTask": "Ajuste o metrônomo para 4/4 a 60 BPM. Bata uma palma no primeiro tempo, duas iguais no segundo, faça uma pausa no terceiro e bata uma no quarto. Repita quatro compassos sem antecipar a volta e cante dó, ré, mi, dó nesse ritmo.",
-    "members": "Membros do drive podem abrir exercícios de canto e ritmo em Ferramentas. Encontre a primeira nota ou batida fora do lugar e repita o exercício. Os resultados abaixo são dos exercícios. O monitor de altura e o metrônomo também funcionam separadamente."
+    "summary": "Compartilhe PDFs com o coral e marque respirações e entradas em camadas separadas. Com MusicXML, ouça seu naipe e cante com as outras vozes."
   }
 }
