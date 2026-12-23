@@ -159,10 +159,10 @@ function ReaderPageContent() {
   const sessionData = identity.session.data;
   const preview = sessionData && "assistantPreview" in sessionData && sessionData.assistantPreview === true;
   // A failed refresh can preserve an already authorized panel, never grant a new one.
-  const presentation = presentationSessionId(identity, previousSession);
+  const panelSession = presentationSessionId(identity, previousSession);
   const assistantSession = identity.authenticatedSessionId
     ? (preview ? identity.authenticatedSessionId : null)
-    : (presentation === previousSession ? previousSession : null);
+    : (panelSession === previousSession ? previousSession : null);
   if (previousSession !== assistantSession) setPreviousSession(assistantSession);
   const assistantScope = JSON.stringify([preferenceOwner, assistantSession, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
   // undefined until first opened. Closing the panel keeps this score's session alive.
