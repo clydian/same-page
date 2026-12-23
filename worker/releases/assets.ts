@@ -1,3 +1,4 @@
+import { readResponseObject } from "../storage/read-response-object";
 import { appTransition } from "../website";
 import { connectionOrigins } from "../connection/config";
 import { releasePrefix, releaseSha256, sharedAlphaTabKey } from "../../src/shared/release-channels";
@@ -13,9 +14,9 @@ const unavailable = (status = 503) => new Response("暂时无法取得应用版�
 export async function legacyAsset(request: Request, env: Env): Promise<Response | null> {
   const file = new URL(request.url).pathname.slice(1);
   if (!env.FRONTEND_RELEASES || !/^(?:assets|pdfjs|font|soundfont|playback|third-party)\//.test(file) || /(?:\.\.|%)/.test(file)) return null;
-  const object = await env.FRONTEND_RELEASES.get('legacy/' + file);
+  const { object, body } = await readResponseObject(request, env.FRONTEND_RELEASES, 'legacy/' + file);
   if (!object || !object.customMetadata?.sha256) return null;
-  return new Response(request.method === 'HEAD' ? null : object.body, { headers: { ...security, 'Content-Type': object.customMetadata.contentType ?? 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+  return new Response(body, { headers: { ...security, 'Content-Type': object.customMetadata.contentType ?? 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable' } });
 }
 export async function serveReleaseAsset(request: Request, env: Env): Promise<Response> {
   const response = await releaseAssetResponse(request, env);

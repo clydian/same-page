@@ -42,6 +42,26 @@ it("serves executable website assets after S3 normalizes R2 metadata keys", asyn
   }
 });
 
+it("checks website, public media and legacy asset metadata without opening their bodies", async ({ onTestFinished }) => {
+  const bucket = env.FRONTEND_RELEASES!;
+  const hash = await digest("asset");
+  const get = vi.spyOn(bucket, "get");
+  onTestFinished(() => { get.mockRestore(); });
+  for (const [path, key, type] of [
+    ["/site/assets/site.js", "public-intro/site/assets/site.js", "text/javascript"],
+    [`/api/public-intro/v1/media/${hash}.webp`, `public-intro/v1/media/${hash}.webp`, "image/webp"],
+    ["/assets/legacy.js", "legacy/assets/legacy.js", "text/javascript"],
+  ]) {
+    await bucket.put(key, "asset", { customMetadata: { sha256: hash, contentType: type } });
+    const head = await call(path, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("Content-Type")).toBe(type);
+    expect(head.body).toBeNull();
+    expect(get.mock.calls.map(([name]) => name)).not.toContain(key);
+    expect(new Uint8Array(await (await call(path)).arrayBuffer())).toEqual(new TextEncoder().encode("asset"));
+  }
+});
+
 it("keeps cold navigation stable while beta advances and selects one matching SW", async () => {
   expect((await call("/")).status).toBe(503);
   await env.FRONTEND_RELEASES!.put("public-intro/site/index.html", "website");

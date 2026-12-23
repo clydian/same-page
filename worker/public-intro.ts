@@ -1,3 +1,4 @@
+import { readResponseObject } from "./storage/read-response-object";
 import { publicIntroDigest, publicIntroKey, publicIntroMediaKey, publicIntroMediaPrefix, publicIntroPath } from "../src/shared/public-intro-paths";
 import { publicIntroSchema } from "../src/shared/public-intro";
 
@@ -18,12 +19,12 @@ export async function servePublicIntro(request: Request, bucket: R2Bucket | unde
     const file = pathname.slice(publicIntroMediaPrefix.length);
     const digest = file.endsWith(".webp") && file.slice(0, -5);
     if (pathname.startsWith(publicIntroMediaPrefix) && digest && publicIntroDigest.test(digest)) {
-      const object = await bucket?.get(publicIntroMediaKey + file);
+      const { object, body } = await readResponseObject(request, bucket, publicIntroMediaKey + file);
       if (object?.customMetadata?.sha256 === digest && object.size <= 4_000_000) {
         headers.set("Content-Type", "image/webp");
         headers.set("Content-Length", String(object.size));
         headers.set("Cache-Control", "public, max-age=31536000, immutable");
-        return new Response(request.method === "HEAD" ? null : object.body, { headers });
+        return new Response(body, { headers });
       }
     }
     return new Response(null, { status: 404, headers });

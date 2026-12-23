@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import worker from "./index";
 
 const bucket = env.ANDROID_RELEASES!;
@@ -15,7 +15,7 @@ it("keeps installation optional when no APK is available", async () => {
   expect((await request("/apk")).status).toBe(404);
 });
 
-it("serves the same object's bytes and metadata without authentication or caching", async () => {
+it("serves the same object's bytes and metadata without authentication or caching", async ({ onTestFinished }) => {
   await bucket.put(key, "apk-one", { customMetadata: metadata });
   expect(await (await request()).json()).toEqual({ release: { versionName: "1.0.0", versionCode: 1, sha256: metadata.sha256, size: 7 } });
   const response = await request("/apk");
@@ -23,7 +23,11 @@ it("serves the same object's bytes and metadata without authentication or cachin
   expect(response.headers.get("content-disposition")).toContain('same-page-1.0.0.apk');
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).toBe("apk-one");
+  const get = vi.spyOn(bucket, "get");
+  onTestFinished(() => { get.mockRestore(); });
   const head = await request("/apk", { method: "HEAD" });
+  expect(get).not.toHaveBeenCalled();
+  expect(head.headers.get("etag")).toBe(response.headers.get("etag"));
   expect(head.headers.get("content-length")).toBe("7");
   expect(await head.text()).toBe("");
 });
