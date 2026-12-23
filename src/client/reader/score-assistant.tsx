@@ -2,7 +2,7 @@ import { QualitySettings } from "./assistant-quality";
 import { describeComponents, prepareQuality, startQuality, useQuality } from "./use-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
-import { accessChange, inspect, type Access } from "./assistant-access";
+import { accessChange, inspect, visibleModels, type Access } from "./assistant-access";
 import { useAssistantSnapshot } from "./use-assistant-snapshot";
 import { assistantResetTime } from "./assistant-reset";
 import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -102,6 +102,7 @@ export default function ScoreAssistant(
   const [source, setSource] = useState<Access>();
   const [notationId, chooseNotation] = useState("");
   const [model, setModel] = useState<AssistantModel>();
+  const unavailable = source && model && !source.models.includes(model);
   const picker = useRef<HTMLDivElement>(null);
   const [full, expand] = useState(false);
   const [selecting, select] = useState(false);
@@ -220,7 +221,7 @@ export default function ScoreAssistant(
     if (previous && !remove && (previous.turns.length || previous.draft || previous.clip))
       rest.unshift(previous);
     else if (store && !remove) void store.remove(id).catch(() => warn(true));
-    activate(target, rest, model);
+    activate(target, rest, unavailable && source ? source.models[0] : model);
   }
   function deleteChat(chat: Chat) {
     if (!window.confirm(t("assistant.removeChat"))) return;
@@ -259,9 +260,15 @@ export default function ScoreAssistant(
     }
     setSource(current);
     balance(current.quota);
-    if (change === "unchanged") {
+    if (change === "unchanged" || change === "paused") {
       if (prior.models.join() !== current.models.join())
-        list((chats) => chats.filter((chat) => current.models.includes(chat.model)));
+        list((chats) => chats.filter((chat) => visibleModels(current).includes(chat.model)));
+      if (change === "paused") {
+        // A send or retry may already have staged a turn before the probe returned.
+        show(turns);
+        if (submitted) edit((draft) => draft || submitted);
+        return false;
+      }
       return true;
     }
     clearSnapshot();
@@ -297,7 +304,7 @@ export default function ScoreAssistant(
         }
         const local =
           current.vault && current.proof
-            ? await openChats(current.vault, current.proof, current.models).catch(() => undefined)
+            ? await openChats(current.vault, current.proof, visibleModels(current)).catch(() => undefined)
             : undefined;
         signal.throwIfAborted();
         setStore(local);
@@ -347,7 +354,7 @@ export default function ScoreAssistant(
     return () => window.removeEventListener("offline", offline);
   }, []);
   async function submit(previous?: Turn) {
-    if (!online || loadingImage || dictating || !source || !model || active.current) return;
+    if (!online || loadingImage || dictating || !source || !model || unavailable || active.current) return;
     const plan = planTurn(
       turns,
       {
@@ -659,11 +666,12 @@ export default function ScoreAssistant(
                   role="group"
                   aria-label={t("assistant.model")}
                 >
-                  {source.models.map((id) => (
+                  {visibleModels(source).map((id) => (
                     <button
                       type="button"
                       key={id}
-                      aria-pressed={id === model}
+                      disabled={!source.models.includes(id)}
+                      aria-pressed={id === model && !unavailable}
                       onClick={() => {
                         picker.current!.hidePopover();
                         if (id === model) return;
@@ -694,6 +702,7 @@ export default function ScoreAssistant(
           </div>
           {!online && <small role="status">{t("assistant.offline")}</small>}
           {online && error && <p role="alert">{t(`assistant.${error}`, assistantResetTime())}</p>}
+          {online && unavailable && !error && <small role="status">{t("assistant.modelChanged")}</small>}
           {online && !source && !error && (
             <div className="sa-wait" role="status">
               …
@@ -801,7 +810,7 @@ export default function ScoreAssistant(
 
                             <button
                               type="button"
-                              disabled={!online || pending || loadingImage || dictating}
+                              disabled={unavailable || !online || pending || loadingImage || dictating}
                               onClick={() => void submit(turn)}
                             >
                               {t("retry")} {turn.page !== page && t("pageNumber", { pageNumber: turn.page })}
@@ -963,7 +972,7 @@ export default function ScoreAssistant(
                       (focused || question.length > 0 || !source.dictation) && (
                         <button
                           className="sa-primary"
-                          disabled={!online || loadingImage || !question.trim()}
+                          disabled={unavailable || !online || loadingImage || !question.trim()}
                           aria-label={t("assistant.submit")}
                         >
                           <ArrowUp size={18} />

@@ -137,7 +137,7 @@ export async function request(
     if (status === 403 && data?.category === "contextChanged") throw new ContextChanged();
     if (status === 415) throw Error("parse");
     throw Error(
-      status === 503
+      status === 503 && data?.category === "disabled"
         ? "off"
         : status === 422
           ? "invalid"

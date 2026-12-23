@@ -20,7 +20,7 @@ test("assistant requires its own key, explicit enablement and provider selection
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
   expect(configurations({ ...ready, ASSISTANT_OPENAI: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
-  expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
+  expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna"]);
   const options = configurations({
     ...ready,
     ASSISTANT_MODEL: "gpt-6-luna, gpt-6.1-terra,gpt-6.1-terra,gpt-other",
@@ -150,6 +150,14 @@ test("read_sources rejects unlisted references before reading and closes tools a
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+test("Whisper receives a base64 WAV with the original PCM bytes", async () => {
+  const { wavAudio } = await import("./dictation");
+  const wav = Uint8Array.fromBase64(wavAudio(Uint8Array.of(0, 128, 255, 127)));
+  expect(new TextDecoder().decode(wav.subarray(8, 12))).toBe("WAVE");
+  expect(new DataView(wav.buffer).getUint32(24, true)).toBe(16000);
+  expect([...wav.subarray(44)]).toEqual([0, 128, 255, 127]);
 });
 
 test("dictation stays off without its own switch and caps untrusted audio at 60 seconds", async () => {

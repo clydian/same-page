@@ -43,6 +43,7 @@
     "recording": "录音中",
     "stop": "停止并转文字",
     "converting": "正在转文字…",
+    "transcriptionError": "转文字失败，请稍后重试。",
     "voiceError": "语音输入失败，请检查麦克风或改用打字。",
     "voiceNotice": "录音最长 60 秒，结束后由 Cloudflare 转成文字。",
     "inDevelopment": "开发中",

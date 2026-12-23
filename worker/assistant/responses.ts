@@ -55,7 +55,7 @@ export function configurations(env: Env): Config[] {
   const key = env.ASSISTANT_OPENAI === "1" && env.ASSISTANT_OPENAI_KEY?.trim();
   if (key && key !== env.TRANSCRIPTION_OPENAI_KEY?.trim()) {
     const configured = env.ASSISTANT_MODEL?.trim();
-    const names = configured ? configured.split(",").map((name) => name.trim()) : Object.keys(openAIModels);
+    const names = configured ? configured.split(",").map((name) => name.trim()) : ["gpt-6-luna"];
     for (const model of new Set(names)) {
       if (!Object.hasOwn(openAIModels, model)) continue;
       const compact = env.ASSISTANT_COMPACTION === "1" && !!configured && model === names[0];

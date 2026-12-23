@@ -27,3 +27,11 @@ test("distinguishes edited notes and retired models from a lost membership", () 
   }
   expect(accessChange(current, { ...current, proof: undefined }, model)).toBe("denied");
 });
+
+test("pausing Terra keeps the chat without allowing a send or bypassing changed evidence", () => {
+  const terra = "gpt-6.1-terra";
+  const enabled: Access = { ...current, models: [model, terra] };
+  expect(accessChange(enabled, current, terra)).toBe("paused");
+  expect(accessChange(enabled, { ...current, proof: "new" }, terra)).toBe("sourcesChanged");
+  expect(accessChange(current, enabled, terra)).toBe("unchanged");
+});
