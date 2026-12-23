@@ -71,22 +71,41 @@ export type Reading = {
   read: (indices: number[]) => Promise<unknown[]>;
   used: number[];
 };
+
+// Both Responses and the SDK send text and images. Count the payload once,
+// without transport escaping, tool call IDs, or base64 data.
+export function inputPoints(model: string, input: unknown) {
+  let chars = 0,
+    images = 0;
+  JSON.stringify(input, (_key, part) => {
+    switch (part?.type) {
+      case "text":
+      case "input_text":
+        chars += part.text.length;
+        break;
+      case "image":
+      case "input_image":
+        images++;
+        break;
+      case "compaction":
+        chars += Math.ceil(part.encrypted_content.length / 4);
+        break;
+      case "tool-result":
+        // SDK tools return structured score excerpts, sources and controls.
+        chars += JSON.stringify(part.output.value).length;
+        break;
+      default:
+        return part;
+    }
+    return undefined;
+  });
+  return (Math.ceil(chars / 1000) + images * 3) * pointMultiplier(model);
+}
+
 async function complete(config: Config, signal: AbortSignal, body: Record<string, unknown>, output?: Output) {
   signal.throwIfAborted();
   if (config.spend) {
-    // Count actual input blocks, including prior turns and tool results, never base64 length.
-    let chars = 0,
-      images = 0;
-    JSON.stringify(body.input, (key, value) => {
-      if (key === "text" && typeof value === "string") chars += value.length;
-      if (key === "encrypted_content" && typeof value === "string") chars += Math.ceil(value.length / 4);
-      if (key === "image_url") {
-        images++;
-        return undefined;
-      }
-      return value;
-    });
-    await config.spend((Math.ceil(chars / 1000) + images * 3) * pointMultiplier(config.model));
+    await config.spend(inputPoints(config.model, body.input));
     signal.throwIfAborted();
   }
   if (config.ai) return gemma(config.ai, body, schema, signal, output);

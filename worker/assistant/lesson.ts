@@ -8,7 +8,6 @@ import {
   sourceCall,
   firstAttacks,
   voiceKey,
-  pointMultiplier,
   scoreQuery,
   type Answer,
   type History,
@@ -17,7 +16,7 @@ import {
   type ScoreQuery,
 } from "../../src/shared/score-assistant";
 import type { openScore } from "./passage";
-import { PageNeeded, validateWidgets, type Config, type Reading } from "./responses";
+import { inputPoints, PageNeeded, validateWidgets, type Config, type Reading } from "./responses";
 
 export type ScoreTool = {
   name: string;
@@ -273,15 +272,7 @@ export async function lesson(
     stopWhen: [isStepCount(maxSteps - round), () => !!pending || !!fatal],
     prepareStep: async ({ messages }) => {
       signal.throwIfAborted();
-      let images = 0;
-      const chars = JSON.stringify(messages, (key, value) => {
-        if (key === "image") {
-          images++;
-          return undefined;
-        }
-        return value;
-      }).length;
-      await config.spend?.((Math.ceil(chars / 1000) + images * 3) * pointMultiplier(config.model));
+      await config.spend?.(inputPoints(config.model, messages));
       round++;
       if (round >= maxSteps || remaining <= 0) return { toolChoice: "none" as const };
       return {};
