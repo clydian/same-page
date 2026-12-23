@@ -63,6 +63,7 @@ assistantRoutes.post(
     const modern = !!input.data.protocol && c.req.header("Accept") === "text/event-stream";
     const probeOnly = modern && !question;
     const { notationId } = input.data;
+    const supportsCatalog = input.data.protocol === 3 && input.data.catalog === 1;
     const picker = modern && input.data.protocol === 3 && notationId !== undefined;
     if (notationId && (!picker || !question || region)) return c.body(null, 400);
     const limited = await limitDriveMutation(
@@ -122,20 +123,22 @@ assistantRoutes.post(
     if ((image?.length ?? 0) + materials.reduce((sum, m) => sum + (m.image?.length ?? 0), 0) > 600000)
       return c.body(null, 413);
     const candidates = await c.env.DB.prepare(
-      `SELECT s.file_name,a.name,v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
+      `SELECT s.file_name,a.name,a.kind,a.revision,v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
       FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
       LEFT JOIN score_attachments a ON a.score_id=s.id AND a.choir_id=s.choir_id
-        AND (a.source_pdf_version_id=v.id OR (?4=1 AND (a.source_pdf_version_id IS NOT NULL OR a.source<>'generated'))) AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
+        AND (a.source_pdf_version_id=v.id OR (?4=1 AND (a.source_pdf_version_id IS NOT NULL OR a.source<>'generated'))) AND (a.kind='musicxml' OR (?6=1 AND a.kind='audio')) AND a.trashed_at IS NULL AND a.purged_at IS NULL
       LEFT JOIN score_attachment_files f ON f.id=a.current_file_id AND f.attachment_id=a.id
         AND f.choir_id=s.choir_id AND f.state='ready' AND f.purged_at IS NULL
       WHERE s.choir_id=?1 AND s.id=?2 AND s.trashed_at IS NULL AND s.purged_at IS NULL
         AND v.id=?3 AND v.state='ready' AND v.page_count>=?5
       ORDER BY a.source='generated' DESC, a.updated_at DESC, a.id LIMIT 100`,
     )
-      .bind(choirId, scoreId, version, modern ? 1 : 0, page)
+      .bind(choirId, scoreId, version, modern ? 1 : 0, page, supportsCatalog && modern ? 1 : 0)
       .all<{
         file_name: string;
         name: string;
+        kind: string | null;
+        revision: number;
         page_count: number;
         linked: string | null;
         id: string | null;
@@ -145,7 +148,13 @@ assistantRoutes.post(
       }>();
     const base = candidates.results[0];
     if (!base) return c.body(null, 403);
-    const files = notationOptions(candidates.results, version);
+    // Share the existing membership/version-scoped lookup. Recordings never
+    // become notation candidates, model inputs or read_sources references.
+    const audioFiles = candidates.results.flatMap(({ kind, id, revision, name, object_key, etag }) =>
+      kind === "audio" && id && object_key && etag ? [{ id, revision, name }] : [],
+    );
+    const notationRows = candidates.results.filter((r) => r.kind !== "audio");
+    const files = notationOptions(notationRows, version);
     const selected = notationId
       ? files.find((file) => file.id === notationId)
       : files.length === 1 || (!picker && files[0]?.linked)
@@ -153,8 +162,7 @@ assistantRoutes.post(
         : undefined;
     if (notationId && !selected) return c.body(null, 403);
     const row = selected ?? { ...base, id: null, etag: null };
-    const outdated =
-      !files.length && candidates.results.some((file) => file.linked && file.linked !== version);
+    const outdated = !files.length && notationRows.some((file) => file.linked && file.linked !== version);
     const streaming = c.req.header("Accept") === "text/event-stream";
     const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
     const rows = modern || !question || materials.length ? await catalog(c.env, scope) : [];
@@ -237,7 +245,7 @@ assistantRoutes.post(
                   throw new SourceDenied();
                 const bytes = new Uint8Array(await file.arrayBuffer());
                 try {
-                  loaded = openScore(bytes);
+                  loaded = openScore(bytes, supportsCatalog);
                 } catch {
                   loaded = null;
                   return { issue: "parse" as const };
@@ -253,6 +261,7 @@ assistantRoutes.post(
           source: score ? "xml" : "pdf",
           ...(!score ? { reason: "absent" } : {}),
           notation,
+          audioFiles: audioFiles.length ? audioFiles : undefined,
           notationFiles: picker ? files.map(({ id, name }) => ({ id, name })) : undefined,
           vault,
           proof,
@@ -344,6 +353,7 @@ assistantRoutes.post(
           modern || materials.length
             ? {
                 resume: call,
+                hasAudio: audioFiles.length > 0,
                 entries: authorize(rows, materials).map(({ kind, name }, i) => ({
                   kind,
                   name,
@@ -386,6 +396,7 @@ assistantRoutes.post(
             },
             row.file_name,
             input.data.protocol === 2,
+            supportsCatalog,
           );
           // Deployed v2 readers only decode two complete, numbered measures.
           if (input.data.protocol === 2 && result.info.source === "xml") {

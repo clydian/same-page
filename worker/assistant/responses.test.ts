@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
-import { appendTurn, selection, type History } from "../../src/shared/score-assistant";
+import { voiceTimeline, appendTurn, selection, type History } from "../../src/shared/score-assistant";
 import { configurations, analyze } from "./responses";
 
 test("assistant requires its own key, explicit enablement and provider selection", () => {
@@ -539,6 +539,83 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
     async () => {},
   );
   expect(result.answer.blocks).toContainEqual({ type: "Voice", voice: "P2.1.1" });
+});
+
+test("catalog readers can request repeated surfaces and a late-entering line, never unrelated launchers", async () => {
+  const { lesson } = await import("./lesson");
+  const { openScore } = await import("./passage");
+  const read = openScore(
+    new TextEncoder()
+      .encode(`<score-partwise><part-list><score-part id="s"><part-name>Soprano</part-name></score-part></part-list><part id="s">
+    <measure number="1"><attributes><divisions>2</divisions></attributes>
+    <note><rest/><duration>2</duration></note>
+    <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note>
+    <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note>
+    <note><rest/><duration>4</duration></note></measure></part></score-partwise>`),
+  );
+  const surface = { components: [{ id: "root", component: "Text", text: "先听" }] };
+  const run = vi.fn();
+  const show = { surface, widgets: ["Pitch", "Practice"] };
+  const unavailable = {
+    surface: { components: [{ id: "root", component: "AudioPlayer", url: "scoreAudio" }] },
+  };
+  for (const [i, args] of [{ start: 1, count: 1, widgets: ["Voice"] }, unavailable, show, show].entries()) {
+    const name = i ? "show_components" : "read_musicxml";
+    run.mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            { index: 0, id: "t" + i, type: "function", function: { name, arguments: JSON.stringify(args) } },
+          ],
+        },
+        "tool_calls",
+      ),
+    );
+  }
+  run.mockResolvedValueOnce(frame({ content: "先休止一拍。" }, "stop"));
+  const check = vi.fn(async () => {});
+  const result = await lesson(
+    { model: "gemma", ai: { run } as unknown as Ai },
+    "试听第一小节",
+    [],
+    1,
+    1,
+    { name: "line.xml", read: async (q, budget) => read(q, budget) },
+    { entries: [], used: [], read: async () => [] },
+    undefined,
+    new AbortController().signal,
+    check,
+    undefined,
+    false,
+    true,
+  );
+  expect(check).toHaveBeenCalledTimes(4);
+  expect(result.answer.surfaces).toEqual([surface, surface]);
+  expect(result.answer.blocks).toEqual([
+    { type: "Text", text: "先休止一拍。" },
+    { type: "Voice", voice: "P1.1.1" },
+  ]);
+  if (result.info.source !== "xml") throw Error("missing XML");
+  expect(voiceTimeline(result.info.bars, "P1.1.1", 120)).toEqual({
+    duration: 2,
+    notes: [
+      { midi: 64, start: 0.5, end: 0.75 },
+      { midi: 67, start: 0.75, end: 1 },
+    ],
+  });
+  expect(result.info).toMatchObject({
+    source: "xml",
+    bars: [
+      {
+        position: 1,
+        quarters: 4,
+        notes: [
+          { onset: 1, duration: 0.5 },
+          { onset: 1.5, duration: 0.5 },
+        ],
+      },
+    ],
+  });
 });
 
 test("score notation prefers this version, excludes old PDFs and preserves ambiguous choices", async () => {
