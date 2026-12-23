@@ -1,7 +1,7 @@
 import { appTransition, website } from "./website";
 import { publicIntroPath } from "../src/shared/public-intro-paths";
 import { servePublicIntro } from "./public-intro";
-import { isApiPath, workerAssetPath } from "../src/client/pwa-navigation";
+import { isApiPath, legacyAppPath, workerAssetPath } from "../src/client/pwa-navigation";
 import { legacyAsset, serveReleaseAsset } from "./releases/assets";
 import { releaseRoutes } from "./releases/routes";
 import { serveStaticAppShell, serveStaticAsset } from "./static-assets";
@@ -54,6 +54,16 @@ import { cleanupRateLimits } from "./security/rate-limit";
 import { cleanupTranscriptionJobs, sweepTranscriptions, transcriptionRoutes } from "./transcription/routes";
 
 const app = new Hono<AppEnvironment>();
+
+app.use("*", async (c, next) => {
+  const url = new URL(c.req.url);
+  const path = url.pathname;
+  await next();
+  if (isApiPath(path) || path === "/app" || path.startsWith("/app/") || legacyAppPath.test(path) ||
+      path.startsWith("/_releases/") || path === "/index.html" || (path === "/" && url.searchParams.has("join"))) {
+    c.header("X-Robots-Tag", "noindex, nofollow");
+  }
+});
 
 app.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname;

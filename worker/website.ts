@@ -2,9 +2,11 @@ import legacyRoot from "./legacy-root.js?raw";
 import legacyLaunch from "./legacy-launch.js?raw";
 import retirement from "./retire-sw.js?raw";
 import { legacyAppPath } from "../src/client/pwa-navigation";
+import { siteOrigin, sitePages } from "../src/shared/website-pages";
+import { readPreviewChoir } from "./choirs/admission";
 import type { Env } from "./env";
 
-const pages = /^\/(?:faq|pricing|privacy|terms|refunds|help(?:\/mic)?)?\/?$/;
+const pages = /^\/(?:faq|pricing|privacy|terms|refunds|help(?:\/mic)?)\/?$/;
 
 const noStore = { "Cache-Control": "private, no-store" };
 
@@ -37,12 +39,52 @@ export function appTransition(url: URL, scoped: boolean) {
   if (legacyAppPath.test(pathname)) return redirect("/app" + pathname);
 }
 
+const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+  sitePages.map(page => `<url><loc>${siteOrigin}${page.path}</loc></url>`).join("\n") + "</urlset>";
+
+function renderPage(template: string, pathname: string) {
+  const start = '<script id="website-pages" type="application/json">';
+  const index = template.indexOf(start);
+  const page = sitePages.find(item => item.path === pathname);
+  // During a rolling upgrade the previous index still serves existing routes.
+  if (index < 0) return template;
+  const end = template.indexOf("</script>", index);
+  const shell = template.slice(0, index) + template.slice(end + "</script>".length);
+  const { head, body } = JSON.parse(template.slice(index + start.length, end))[page?.path ?? pathname.replace(/\/$/, "")];
+  return shell.replace('lang="zh-Hans"', () => `lang="${page?.locale ?? "zh-Hans"}"`)
+    .replace(/<meta\s+name="description"[^>]*>\s*/, "")
+    .replace(/<title>.*?<\/title>/, () => head)
+    .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
+}
+
 export async function website(request: Request, env: Env) {
   const url = new URL(request.url);
-  const html = pages.test(url.pathname);
+  const { pathname } = url;
+  const read = ["GET", "HEAD"].includes(request.method);
+  if (read && pathname === "/sample") {
+    const choir = await readPreviewChoir(env.DB);
+    return new Response(null, { status: 302, headers: {
+      ...noStore, "X-Robots-Tag": "noindex", Location: choir ? "/app/choirs/" + encodeURIComponent(choir.id) : "/app/",
+    } });
+  }
+  if (read && (pathname === "/robots.txt" || pathname === "/sitemap.xml")) {
+    const robots = pathname === "/robots.txt";
+    const body = robots ? `User-agent: *\nAllow: /\nSitemap: ${siteOrigin}/sitemap.xml\n` : sitemap;
+    return new Response(request.method === "HEAD" ? null : body, { headers: {
+      "Content-Type": (robots ? "text/plain" : "application/xml") + "; charset=utf-8", "Cache-Control": "no-cache",
+    } });
+  }
+  if (pathname === "/" && url.searchParams.has("join")) return;
+  if (pathname.startsWith("/app/") || pathname.startsWith("/api/") || pathname.startsWith("/_releases/")) return;
+  const localized = sitePages.find(item => item.path === pathname);
+  const html = pages.test(pathname) || Boolean(localized);
+  if (read && !html && !pathname.includes(".") && pathname !== "/app" && pathname !== "/api" && !legacyAppPath.test(pathname)) {
+    const match = sitePages.find(item => item.path === pathname + "/" || item.path + "/" === pathname);
+    if (match) return new Response(null, { status: 308, headers: { Location: match.path + url.search } });
+    return new Response(null, { status: 404, headers: noStore });
+  }
   if (!html && !url.pathname.startsWith("/site/")) return;
-  if (url.pathname === "/" && url.searchParams.has("join")) return;
-  if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
+  if (!read) return new Response(null, { status: 405 });
   const file = html ? "index.html" : url.pathname.slice("/site/".length);
   if (!html && !/^assets\/[\w.-]+$/.test(file)) return new Response(null, { status: 404 });
   const headers = new Headers({
@@ -58,9 +100,13 @@ export async function website(request: Request, env: Env) {
     // S3 preserves the HTTP type but lowercases custom metadata keys in R2.
     const type = object.httpMetadata?.contentType ?? object.customMetadata?.contentType ?? object.customMetadata?.contenttype;
     headers.set("Content-Type", html ? "text/html; charset=utf-8" : type ?? "application/octet-stream");
-    headers.set("ETag", object.httpEtag);
-    if (request.headers.get("If-None-Match") === object.httpEtag) return new Response(null, { status: 304, headers });
-    return new Response(request.method === "HEAD" ? null : object.body, { headers });
+    const etag = html ? object.httpEtag.replace(/"$/, "-" + pathname + '"') : object.httpEtag;
+    headers.set("ETag", etag);
+    if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers });
+    if (!html) return new Response(request.method === "HEAD" ? null : object.body, { headers });
+    const template = await object.text();
+    if (localized && pathname !== "/" && !template.includes('id="website-pages"')) return new Response(null, { status: 503, headers: noStore });
+    return new Response(request.method === "HEAD" ? null : renderPage(template, pathname), { headers });
   }
   const asset = await env.ASSETS.fetch(new URL(html ? "/site/" : url.pathname, url.origin));
   const type = asset.headers.get("Content-Type") ?? "";
@@ -73,5 +119,5 @@ export async function website(request: Request, env: Env) {
   if (!document.includes("/site/assets/") && !document.includes("/src/client/website.tsx")) {
     return new Response(null, { status: 503, headers: noStore });
   }
-  return new Response(request.method === "HEAD" ? null : document, { headers });
+  return new Response(request.method === "HEAD" ? null : renderPage(document, pathname), { headers });
 }

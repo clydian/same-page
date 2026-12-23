@@ -796,6 +796,10 @@ describe("authentication and choir boundaries", () => {
       isPreviewEntry: 1,
       joinCodeHash: null,
     });
+    const sample = await callWorker("/sample");
+    expect(sample.status).toBe(302);
+    expect(sample.headers.get("Location")).toBe(`/app/choirs/${choirWithOpenGuestAdmission.choirId}`);
+    expect(sample.headers.get("Cache-Control")).toBe("private, no-store");
     const previewChoirResponse = await callWorker("/api/guest/preview-choir");
     expect(await previewChoirResponse.json()).toEqual({
       choir: {

@@ -101,5 +101,17 @@
       "title": "Une partition, disponible sur plusieurs appareils",
       "description": "Installez Same Page sur Android, iPhone, iPad, Windows ou Mac pour retrouver les mêmes partitions et annotations sur vos appareils."
     }
+  },
+  "guides": {
+    "title": "SamePage | Partitions partagées et travail par pupitre",
+    "summary": "Partagez les partitions PDF de votre chorale et annotez les respirations et les départs sur des calques distincts. Écoutez votre voix en MusicXML puis chantez avec les autres.",
+    "sharing": "Partager les partitions et les annotations de la chorale",
+    "shareTask": "À la mesure 12, tout le monde respire, mais seuls les altos entrent un demi-temps plus tard. Déposez un PDF dans le drive et séparez les consignes. Qui doit voir chaque signe ?",
+    "parts": "Travailler sa voix en chorale avec MusicXML",
+    "partTask": "Vous suivez les sopranos malgré vous ? Répétez en boucle depuis la mesure avant votre entrée jusqu’à la fin de la phrase. Chantez avec votre voix seule, ajoutez une voix voisine puis coupez la vôtre.",
+    "sight": "Déchiffrage chanté et exercices de rythme",
+    "pitchTask": "Chantez do, ré, mi, ré, do en tenant le dernier do deux temps. Autorisez le micro et comparez les deux do. Si vous terminez trop bas, passez directement de mi à do, puis réintroduisez le ré.",
+    "rhythmTask": "Réglez le métronome sur 4/4 à 60 BPM. Frappez une fois sur le premier temps, deux fois à intervalles égaux sur le deuxième, silence sur le troisième et une fois sur le quatrième. Répétez quatre mesures sans anticiper la reprise, puis chantez do, ré, mi, do sur ce rythme.",
+    "members": "Les membres du drive trouvent les exercices de chant et de rythme dans les outils. Repérez le premier décalage et recommencez. Les résultats ci-dessous concernent ces exercices. Le moniteur de hauteur et le métronome fonctionnent aussi séparément."
   }
 }

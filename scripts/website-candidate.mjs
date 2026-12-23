@@ -56,7 +56,7 @@ export async function checkWebsiteRoutes(sha, { api = github, request = fetch, c
   assert.equal(status, "ok");
   if (!ancestor(sha, buildId, cwd)) {
     execFileSync("git", ["diff", "--exit-code", "--quiet", buildId, sha, "--",
-      "worker/website.ts", "worker/index.ts", "worker/releases", "src/client/pwa-navigation.ts",
+      "worker/website.ts", "src/shared/website-pages.ts", "src/i18n/locales.ts", "worker/index.ts", "worker/releases", "src/client/pwa-navigation.ts",
       "worker/legacy-*.js", "worker/retire-sw.js", "wrangler.jsonc"], { cwd });
   }
   const [release] = await api(`deployments?environment=production-release&sha=${buildId}&per_page=1`);
