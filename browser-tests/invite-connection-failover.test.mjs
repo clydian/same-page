@@ -36,7 +36,11 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
           } else {
             if (scenario === 'manual') {
               await page.goto(origins.direct + '/mine');
-              await page.getByRole('button', { name: /^连接线路/ }).click();
+              // Resolving the anonymous session inserts the login row above
+              // this button. A press spanning that shift lands on Language.
+              const settings = page.getByRole('region', { name: '应用设置', exact: true });
+              await expect(settings.getByRole('link', { name: '登录', exact: true })).toBeVisible();
+              await settings.getByRole('button', { name: '连接线路', exact: true }).click();
               await page.getByText('手动选择线路', { exact: true }).click();
               await page.getByRole('radio', { name: '直连', exact: true }).check();
               await page.getByRole('button', { name: '关闭连接面板' }).click();
