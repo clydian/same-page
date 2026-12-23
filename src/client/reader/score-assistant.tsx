@@ -1,6 +1,5 @@
 import { QualitySettings } from "./assistant-quality";
-import { safeText } from "../../shared/assistant-quality";
-import { describeComponents, startQuality, useQuality } from "./use-quality";
+import { describeComponents, prepareQuality, startQuality, useQuality } from "./use-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, type Access } from "./assistant-access";
@@ -90,6 +89,7 @@ function NotationSource({ bars, name }: { bars: Bars; name?: string }) {
 export default function ScoreAssistant(
   props: Source & {
     user?: string | null;
+    fileName?: string;
     visible: boolean;
     online: boolean;
     onClose: () => void;
@@ -369,10 +369,12 @@ export default function ScoreAssistant(
             model,
             history?.length ?? 0,
             !!previous,
-            !!source.materials.length || turns.some((t) => t.attached || t.used.length > 0),
+            turns.some((t) => t.attached || t.used.length > 0),
           )
         : undefined;
     const record = capture?.record;
+    let catalog = source;
+    let answerText: string | undefined;
     // Capture the page, PDF and model once, including signed image continuations.
     const target = { pdf, version, path, page: turn.page };
     const controller = new AbortController();
@@ -396,6 +398,7 @@ export default function ScoreAssistant(
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
       // A collaborator can edit a note without a page turn or reconnect.
       const access = await inspect(target, signal, record);
+      catalog = access;
       signal.throwIfAborted();
       if (!acceptAccess(source, access, previous ? undefined : turn.question)) {
         if (record) record.outcome = "contextChanged";
@@ -426,8 +429,8 @@ export default function ScoreAssistant(
       if (record) {
         record.outcome = "ok";
         record.components = describeComponents(answer);
-        if (!record.omitted)
-          record.answer = safeText(answer.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n"));
+        record.materialReads = used.length;
+        answerText = answer.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n");
       }
       const credits = used.map((i) => {
         const m = access.materials[i];
@@ -497,7 +500,16 @@ export default function ScoreAssistant(
           const reason = controller.signal.reason;
           record.outcome = reason === "offline" || reason === "stopped" ? reason : "aborted";
         }
-        if (!record.omitted && !record.answer && received) record.answer = safeText(received);
+        prepareQuality(
+          record,
+          [
+            props.fileName ?? "",
+            ...[source, catalog].flatMap((a) =>
+              [...a.materials, ...(a.notationFiles ?? [])].map((m) => m.name),
+            ),
+          ],
+          answerText ?? received,
+        );
         record.durationMs = capture.elapsed();
         void quality.save(record, transcript.current);
       }

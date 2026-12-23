@@ -224,7 +224,6 @@ export async function answerTurn(
   if (quality) {
     quality.materials = materials.length;
     quality.notation = access.source === "xml" || !!turn.notationId;
-    quality.omitted ||= materials.length > 0;
   }
   const payload = {
     context: access.context,

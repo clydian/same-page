@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { QualityRecord } from "../../shared/assistant-quality";
-import { component, safeText } from "../../shared/assistant-quality";
+import { component, omitAnswer, safeText } from "../../shared/assistant-quality";
 import { buildId } from "../../shared/build";
 import type { Turn } from "./assistant-chats";
 
@@ -17,6 +17,27 @@ export function describeComponents(answer: {
     const type = component.safeParse(name);
     return type.success ? [{ type: type.data, state: "unknown" as const }] : [];
   });
+}
+
+// Names stay local. Match literal names and stems, never treat a filename as a pattern.
+export function prepareQuality(record: QualityRecord, names: string[], text: string) {
+  record.omitted = omitAnswer(record);
+  const labels = new Set(
+    names
+      .flatMap((name) => {
+        const label = name.normalize().trim();
+        return [label, label.replace(/\.(?:pdf|md|markdown|musicxml|xml|mxl)$/i, "")];
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length),
+  );
+  function mask(value: string) {
+    let masked = safeText(value).normalize();
+    for (const label of labels) masked = masked.replaceAll(label, "…");
+    return masked;
+  }
+  record.question = mask(record.question);
+  if (!record.omitted && text) record.answer = mask(text);
 }
 
 export function startQuality(
@@ -40,7 +61,7 @@ export function startQuality(
     image: !!turn.attached,
     materials: 0,
     notation: false,
-    question: safeText(turn.question),
+    question: turn.question,
     omitted: omitted || !!turn.attached,
     durationMs: 0,
     outcome: "incomplete",

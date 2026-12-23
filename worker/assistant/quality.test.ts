@@ -70,6 +70,15 @@ test("quality reports require current account consent and delete independently o
   expect(stored).not.toMatch(/synthetic-token|private source|tester/);
   expect(stored).not.toContain(id);
   expect(JSON.parse(stored).turn).toBe(record.turn);
+  // A nonempty catalog alone is not evidence that sensitive content reached the model.
+  for (const materialReads of [0, 1]) {
+    const attempt = crypto.randomUUID();
+    const next = { ...record, attempt, answer: "第八小节渐弱", materialReads };
+    expect((await send({ ...upload, record: next })).status).toBe(200);
+    const key = rows.objects[0].key.replace(record.attempt, attempt);
+    const saved = await (await bucket.get(key))!.json<{ answer?: string }>();
+    expect(saved.answer).toBe(materialReads ? undefined : next.answer);
+  }
   await send({ action: "disable" });
   await send({ action: "enable" });
   expect((await send(upload)).status).toBe(403);

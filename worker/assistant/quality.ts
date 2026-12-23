@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { qualityRecord } from "../../src/shared/assistant-quality";
+import { omitAnswer, qualityRecord } from "../../src/shared/assistant-quality";
 import { readContextSession } from "../auth/context-session";
 import type { AppEnvironment } from "../env";
 import { encodeBase64Url } from "../security/crypto";
@@ -44,7 +44,7 @@ qualityRoutes.on(["GET", "POST"], "/assistant-quality", bodyLimit({ maxSize: 640
     const { generation, record } = action;
     if ((await current()) !== generation) return c.body(null, 403);
     const object = prefix + generation + "/" + record.attempt + ".json";
-    if (record.omitted || record.image || record.materials) {
+    if (omitAnswer(record)) {
       record.omitted = true;
       delete record.answer;
     }

@@ -702,7 +702,7 @@ function ReaderPageContent() {
             <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
           </TooltipTrigger>
         </div>}
-        {ScoreAssistant && assistant !== undefined && <ScoreAssistant user={identity.authenticatedUserId} key={JSON.stringify([assistantScope, score.currentVersion.id])}
+        {ScoreAssistant && assistant !== undefined && <ScoreAssistant fileName={score.fileName} user={identity.authenticatedUserId} key={JSON.stringify([assistantScope, score.currentVersion.id])}
           visible={assistant && assistantVisible} online={assistantOnline}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} />}

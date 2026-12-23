@@ -65,6 +65,7 @@ export const qualityRecord = z.strictObject({
   history: count,
   image: z.boolean(),
   materials: count,
+  materialReads: count.optional(),
   notation: z.boolean(),
   question: z.string().max(questionLimit).transform(safeText),
   answer: z.string().max(12000).transform(safeText).optional(),
@@ -109,3 +110,15 @@ export const qualityRecord = z.strictObject({
     .max(216),
 });
 export type QualityRecord = z.infer<typeof qualityRecord>;
+
+// A validated terminal reply reports every reference actually passed to the model,
+// including reads before a page handoff. A missing result is not proof of zero reads.
+export function omitAnswer(record: QualityRecord) {
+  return (
+    record.omitted ||
+    record.image ||
+    !!record.materialReads ||
+    (record.materials > 0 && (record.outcome !== "ok" || record.materialReads !== 0)) ||
+    record.requests.some((request) => request.tools.some((tool) => !!tool.refs))
+  );
+}
