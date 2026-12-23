@@ -350,7 +350,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     setFirstScoreUpload(result.scores.length === 0);
     setUploadOpen(true);
   };
-  const canInviteAfterUpload = firstScoreUpload && online && !access.local && can("manageInvites") && choir.guestAdmissionMode === "invite";
+  const canInvite = online && !access.local && !access.retained && can("manageInvites") && choir.guestAdmissionMode === "invite";
+  const openInvite = () => { void navigate(`/choirs/${choirId}/settings/admission`); };
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
   const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
   const playbackAvailability = access.retained ? "unavailable" : !online ? "offline"
@@ -442,7 +443,20 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
               })}
             </section>
           ) : (
-            <div className="library-empty-state">{access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}{search.trim() ? <><p>{t("scoreSearchNoMatch", { search })}</p><Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button></> : <><p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p><p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>{can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}</>}</div>
+            <div className="library-empty-state">
+              {access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}
+              {search.trim() ? <>
+                <p>{t("scoreSearchNoMatch", { search })}</p>
+                <Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button>
+              </> : <>
+                <p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p>
+                {!canInvite && <p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>}
+                <div className="library-empty-actions">
+                  {canInvite && <Button className="primary-button" onPress={openInvite}>{t("uploadInviteMembers")}</Button>}
+                  {can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}
+                </div>
+              </>}
+            </div>
           )}
         </section>
       </main>
@@ -463,7 +477,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");
         }}
         onUploaded={() => feedback.setMessage(t("useUploadQueueUploadCompleted"), { duration: 5000 })}
-        onInvite={canInviteAfterUpload ? () => { void navigate(`/choirs/${choirId}/settings/admission`); } : undefined}
+        onInvite={firstScoreUpload && canInvite ? openInvite : undefined}
         onQuotaChange={setQuotaBlocked}
       /> : null}
       {scoreAction && !access.retained && visible(scoreAction.action === "trash" ? "trashFiles" : "modifyFiles") ? (

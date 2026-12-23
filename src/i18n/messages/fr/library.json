@@ -250,7 +250,7 @@
   "sharedLayerManagementDelete": "Supprimer {name}",
   "sharedLayerManagementDelete2": "Supprimer",
   "sharedLayerManagementNewSharedLayerName": "Nouveau nom de calque partagé",
-  "sharedLayerManagementAddedNewSharingLayer": "Ajout d'une nouvelle calque partagé",
+  "sharedLayerManagementAddedNewSharingLayer": "Ajouter un calque partagé",
   "sharedLayerManagementDeleteSharedLayerAll": "Cela supprimera cette couche partagée sur toutes les partitions de l’espace actuel, masquera immédiatement ses notes et arrêtera l'édition dans le cloud.",
   "sharedLayerManagementOriginalLayerNotesAuthorization": "Le calque d'origine, les notes, les préférences d'autorisation et de lecture peuvent être restaurés dans « Couche supprimé » dans les 30 jours ; définitivement effacé après expiration. La désactivation conservera le contenu sans période de nettoyage.",
   "sharedLayerManagementDisconnectedDeviceStopUploading": "L'appareil déconnecté cessera de télécharger après la reconnexion au réseau pour confirmer l'état de la couche, et les brouillons non synchronisés sur cette machine seront conservés.",

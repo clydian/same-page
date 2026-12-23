@@ -3,7 +3,7 @@
   "pdfUploadChooseAgain": "重新选择原 PDF",
   "pdfUploadWaitingForResult": "保存结果待确认。恢复联网或重新打开窗口时，合谱会再检查。",
   "pdfUploadExpired": "保存结果的查询期限已过。请先核对文件库。",
-  "uploadInviteMembers": "邀请团员",
+  "uploadInviteMembers": "邀请成员",
   "uploadMusicXmlAttachmentHint": "MusicXML 可在上传 PDF 后作为附件添加。",
   "allDrives": "云盘列表",
   "choirOpenAccess": "开放准入",

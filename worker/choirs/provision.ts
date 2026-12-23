@@ -13,6 +13,7 @@ export async function provisionChoir(options: {
   ownerDisplayName: string;
   inviteSecret: string;
   choirName?: string;
+  sharedLayerNames?: string[];
   guestAdmissionMode?: "invite" | "open";
   isPreviewEntry?: boolean;
   getRandomValues?: (array: Uint8Array) => Uint8Array;
@@ -34,6 +35,9 @@ export async function provisionChoir(options: {
   const joinCodeCiphertext = joinCode
     ? await encryptJoinCode(joinCode, choirId, options.inviteSecret)
     : null;
+  const layers = options.sharedLayerNames?.map((name, sortOrder) => ({
+    slot: crypto.randomUUID(), name, sortOrder, defaultColor: "#3157a4",
+  })) ?? defaultSharedLayers;
   await options.binding.batch([
     options.binding
       .prepare(
@@ -67,7 +71,7 @@ export async function provisionChoir(options: {
         options.ownerUserId,
         options.ownerDisplayName,
       ),
-    ...defaultSharedLayers.map((layer) =>
+    ...layers.map((layer) =>
       options.binding.prepare(
         `INSERT INTO choir_shared_layer_settings
           (choir_id, slot, name, sort_order, default_color, updated_by_membership_id)

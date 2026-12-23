@@ -250,7 +250,7 @@
   "sharedLayerManagementDelete": "{name} löschen",
   "sharedLayerManagementDelete2": "Löschen",
   "sharedLayerManagementNewSharedLayerName": "Neuer gemeinsamer Layer-Name",
-  "sharedLayerManagementAddedNewSharingLayer": "Neue Freigabeebene hinzugefügt",
+  "sharedLayerManagementAddedNewSharingLayer": "Gemeinsame Ebene hinzufügen",
   "sharedLayerManagementDeleteSharedLayerAll": "Dadurch wird diese gemeinsame Ebene in allen Partituren auf der aktuellen Ablage gelöscht, ihre Notizen werden sofort ausgeblendet und die Cloud-Bearbeitung wird gestoppt.",
   "sharedLayerManagementOriginalLayerNotesAuthorization": "Die ursprüngliche Ebene, Notizen, Autorisierung und Leseeinstellungen können innerhalb von 30 Tagen in „Gelöschte Ebene“ wiederhergestellt werden; nach Ablauf dauerhaft gelöscht. Durch die Deaktivierung bleibt der Inhalt ohne Bereinigungszeitraum erhalten.",
   "sharedLayerManagementDisconnectedDeviceStopUploading": "Das getrennte Gerät stoppt den Upload, nachdem es erneut mit dem Netzwerk verbunden wurde, um den Layer-Status zu bestätigen, und die nicht synchronisierten Entwürfe auf diesem Computer bleiben erhalten.",

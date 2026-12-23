@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { MAX_INITIAL_SHARED_LAYERS, sharedLayerCreateSchema } from "../../src/shared/annotations";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { readDriveBilling } from "../billing/live-routes";
@@ -11,7 +12,11 @@ import { limitDriveMutation } from "../security/drive-rate-limit";
 import { provisionChoir } from "./provision";
 
 export const trialRoutes = new Hono<AppEnvironment>();
-const createSchema = z.object({ name: driveNameSchema, displayName: displayNameSchema }).strict();
+const createSchema = z.object({
+  name: driveNameSchema,
+  displayName: displayNameSchema,
+  sharedLayerNames: z.array(sharedLayerCreateSchema.shape.name).min(1).max(MAX_INITIAL_SHARED_LAYERS).optional(),
+}).strict();
 const confirmationSchema = z.object({ confirm: z.literal(true) }).strict();
 
 trialRoutes.post("/choirs", async context => {
@@ -27,6 +32,7 @@ trialRoutes.post("/choirs", async context => {
   const limited = await limitDriveMutation(context, principal.userId, "create-drive", 3, 24 * 60 * 60_000);
   if (limited) return limited;
   const created = await provisionChoir({ binding: context.env.DB, ownerUserId: principal.userId,
+    sharedLayerNames: parsed.data.sharedLayerNames,
     ownerDisplayName: parsed.data.displayName, choirName: parsed.data.name,
     inviteSecret: context.env.INVITE_SECRET, freeTrial: true });
   return context.json({ choirId: created.choirId }, 201);

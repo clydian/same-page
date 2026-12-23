@@ -250,7 +250,7 @@
   "sharedLayerManagementDelete": "{name} を削除",
   "sharedLayerManagementDelete2": "削除",
   "sharedLayerManagementNewSharedLayerName": "新しい共有レイヤー名",
-  "sharedLayerManagementAddedNewSharingLayer": "新しい共有レイヤーを追加しました",
+  "sharedLayerManagementAddedNewSharingLayer": "共有レイヤーを追加",
   "sharedLayerManagementDeleteSharedLayerAll": "これにより、現在のクラウド ディスク内のすべてのスコア上のこの共有レイヤーが削除され、すぐにノートが非表示になり、クラウド編集が停止されます。",
   "sharedLayerManagementOriginalLayerNotesAuthorization": "元のレイヤー、メモ、認証、読み取り設定は、30 日以内であれば「削除されたレイヤー」で復元できます。有効期限が切れると永久にクリアされます。非アクティブ化すると、クリーンアップ期間なしでコンテンツが保持されます。",
   "sharedLayerManagementDisconnectedDeviceStopUploading": "切断されたデバイスは、レイヤーのステータスを確認するためにネットワークに再接続した後、アップロードを停止し、このマシン上の同期されていないドラフトは保持されます。",

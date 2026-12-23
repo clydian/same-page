@@ -9,7 +9,7 @@ export const defaultSharedLayers: ReadonlyArray<{
   defaultColor: string;
   sortOrder: number;
 }> = [
-  { slot: "E", name: "Ensemble", defaultColor: "#dc2626", sortOrder: 0 },
+  { slot: "E", name: "Everyone", defaultColor: "#dc2626", sortOrder: 0 },
   { slot: "S", name: "Soprano", defaultColor: "#dc2626", sortOrder: 1 },
   { slot: "A", name: "Alto", defaultColor: "#dc2626", sortOrder: 2 },
   { slot: "T", name: "Tenor", defaultColor: "#dc2626", sortOrder: 3 },
@@ -125,6 +125,8 @@ export const sharedLayerSettingUpdateSchema = z.object({
   sortOrder: z.number().int().min(0).max(10000).optional(),
   active: z.boolean().optional(),
 }).strict().refine(value => Object.keys(value).length > 0);
+
+export const MAX_INITIAL_SHARED_LAYERS = 32;
 
 export const sharedLayerCreateSchema = z.object({
   name: z.string().trim().min(1).max(60),

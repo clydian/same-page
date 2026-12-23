@@ -62,6 +62,24 @@ it("creates a verified invite-only trial with owner/default layers and rejects d
   expect((await env.DB.prepare("SELECT count(*) AS n FROM choir_shared_layer_settings").first())?.n).toBe(5);
   expect((await env.DB.prepare("SELECT count(*) AS n FROM memberships").first())?.n).toBe(1);
 });
+it("validates custom names before creation and uses the same slots on the first score", async () => {
+  const { cookie } = await identity();
+  const create = (sharedLayerNames: unknown) =>
+    call("/choirs", json(cookie, { name: "乐团", displayName: "指挥", sharedLayerNames }));
+  for (const invalid of [[], ["  "], ["x".repeat(61)], Array(33).fill("A"), [{ slot: "E", name: "A" }]]) {
+    expect((await create(invalid)).status).toBe(400);
+  }
+  expect(await env.DB.prepare("SELECT id FROM choirs").first()).toBeNull();
+  const response = await create([" 弦乐 ", "木管"]);
+  expect(response.status).toBe(201);
+  const { choirId } = await response.json() as { choirId: string };
+  const { results } = await env.DB.prepare("SELECT slot, name FROM choir_shared_layer_settings WHERE choir_id = ? ORDER BY sort_order")
+    .bind(choirId).all();
+  expect(results).toEqual([{ slot: expect.any(String), name: "弦乐" }, { slot: expect.any(String), name: "木管" }]);
+  const score = await upload(choirId, 1);
+  expect((await env.DB.prepare("SELECT default_slot AS slot, name FROM annotation_layers WHERE score_id = ? AND kind = 'shared' ORDER BY sort_order")
+    .bind(score.id).all()).results).toEqual(results);
+});
 it("atomically claims the last global slot, leaves registration available, and reclaims it on drive deletion", async () => {
   const a = await identity(); const b = await identity();
   await env.DB.prepare("UPDATE drive_platform_limits SET free_drive_limit = 1").run();

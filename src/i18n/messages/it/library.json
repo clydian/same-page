@@ -250,7 +250,7 @@
   "sharedLayerManagementDelete": "Elimina {name}",
   "sharedLayerManagementDelete2": "Elimina",
   "sharedLayerManagementNewSharedLayerName": "Nuovo nome del livello condiviso",
-  "sharedLayerManagementAddedNewSharingLayer": "Aggiunto nuovo livello di condivisione",
+  "sharedLayerManagementAddedNewSharingLayer": "Aggiungi livello condiviso",
   "sharedLayerManagementDeleteSharedLayerAll": "Ciò eliminerà questo livello condiviso su tutti gli spartiti nel drive corrente, nasconderà immediatamente le sue note e interromperà la modifica nel cloud.",
   "sharedLayerManagementOriginalLayerNotesAuthorization": "Il livello originale, le note, l'autorizzazione e le preferenze di lettura possono essere ripristinati in \"Livello eliminato\" entro 30 giorni; cancellato permanentemente dopo la scadenza. La disattivazione manterrà il contenuto senza un periodo di pulizia.",
   "sharedLayerManagementDisconnectedDeviceStopUploading": "Il dispositivo disconnesso interromperà il caricamento dopo essersi ricollegato alla rete per confermare lo stato del livello e le bozze non sincronizzate su questa macchina verranno conservate.",

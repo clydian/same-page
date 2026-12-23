@@ -49,6 +49,9 @@
     "pendingDetails": "Su questo dispositivo ci sono {pending, plural, one {# modifica da sincronizzare} other {# modifiche da sincronizzare}}, {conflicts, plural, one {# conflitto locale} other {# conflitti locali}} e {errors, plural, one {# errore di sincronizzazione} other {# errori di sincronizzazione}}{drafts, plural, =0 {} one {, oltre a # bozza di documento non salvata} other {, oltre a # bozze di documenti non salvate}}. Se continui, questi contenuti verranno eliminati definitivamente."
   },
   "create": {
+    "custom": "Personalizza",
+    "layerName": "Nome del livello {index, number}",
+    "layersHint": "Puoi modificare i livelli condivisi in qualsiasi momento nelle impostazioni del drive.",
     "capacity": "Prova gratuita · {scores, number} partiture / {storageMb, number} MB / {members, number} membri",
     "name": "Nome del drive",
     "displayName": "Il tuo nome visualizzato in questo drive",
@@ -357,7 +360,7 @@
         "title": "Scegli lo strumento",
         "paragraph1": "Usa la penna per i segni a mano, l’evidenziatore per mettere in evidenza parti dello spartito, lo strumento testo per le indicazioni e le forme per delimitare un’area. Puoi regolare il colore, lo spessore o la dimensione del testo in base allo strumento.",
         "paragraph2": "Con lo strumento di selezione puoi scegliere un’annotazione esistente per modificarne lo stile o eliminarla. Usa Annulla e Ripeti per annullare o ripristinare una modifica. Le impostazioni dello strumento si applicano alle nuove annotazioni.",
-        "paragraph3": "I nuovi drive includono i livelli condivisi Ensemble, Soprano, Alto, Tenor e Bass. I membri con il permesso di modifica su un livello condiviso possono modificarne le annotazioni. Controlla il livello prima di scrivere un promemoria personale."
+        "paragraph3": "I nuovi drive includono i livelli condivisi Everyone, Soprano, Alto, Tenor e Bass. I membri con il permesso di modifica su un livello condiviso possono modificarne le annotazioni. Controlla il livello prima di scrivere un promemoria personale."
       },
       "sync": {
         "title": "Salvataggio locale e sincronizzazione nel cloud",

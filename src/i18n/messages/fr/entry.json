@@ -49,6 +49,9 @@
     "pendingDetails": "Sur cet appareil, il y a {pending, plural, one {# modification à synchroniser} other {# modifications à synchroniser}}, {conflicts, plural, one {# conflit local} other {# conflits locaux}} et {errors, plural, one {# erreur de synchronisation} other {# erreurs de synchronisation}}{drafts, plural, =0 {} one {, ainsi que # brouillon de document non enregistré} other {, ainsi que # brouillons de documents non enregistrés}}. Si vous continuez, ces éléments seront définitivement perdus."
   },
   "create": {
+    "custom": "Sur mesure",
+    "layerName": "Nom du calque {index, number}",
+    "layersHint": "Vous pouvez modifier les calques partagés à tout moment dans les paramètres de l’espace.",
     "capacity": "Essai gratuit · {scores, number} partitions / {storageMb, number} Mo / {members, number} membres",
     "name": "Nom de l’espace",
     "displayName": "Votre nom d’affichage dans cet espace",
@@ -357,7 +360,7 @@
         "title": "Choisir le bon outil",
         "paragraph1": "Utilisez le stylo pour écrire à la main, le surligneur pour mettre en évidence un passage, le texte pour ajouter des instructions et les rectangles ou ellipses pour entourer une zone. Vous pouvez régler la couleur, l’épaisseur du trait ou la taille du texte selon l’outil.",
         "paragraph2": "Pour modifier une note, sélectionnez-la avec l’outil de sélection. Vous pouvez ensuite changer son style si l’objet le permet ou le supprimer. Annuler et Rétablir permettent de revenir sur une modification. Modifier les réglages de l’outil ne change pas les notes déjà tracées.",
-        "paragraph3": "Un nouvel espace comporte par défaut les calques partagés Ensemble, Soprano, Alto, Tenor et Bass. Les personnes autorisées à modifier un même calque partagé peuvent modifier les notes qu’il contient. Vérifiez le calque actif pour éviter d’écrire un rappel personnel dans un calque de répétition partagé."
+        "paragraph3": "Un nouvel espace comporte par défaut les calques partagés Everyone, Soprano, Alto, Tenor et Bass. Les personnes autorisées à modifier un même calque partagé peuvent modifier les notes qu’il contient. Vérifiez le calque actif pour éviter d’écrire un rappel personnel dans un calque de répétition partagé."
       },
       "sync": {
         "title": "Enregistrer sur l’appareil et synchroniser",

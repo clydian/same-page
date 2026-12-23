@@ -49,6 +49,9 @@
     "pendingDetails": "Auf diesem Gerät gibt es {pending, plural, one {# ausstehende Änderung} other {# ausstehende Änderungen}}, {conflicts, plural, one {# lokalen Konflikt} other {# lokale Konflikte}} und {errors, plural, one {# Synchronisierungsfehler} other {# Synchronisierungsfehler}}{drafts, plural, =0 {} one { sowie # ungespeicherten Dokumententwurf} other { sowie # ungespeicherte Dokumententwürfe}}. Wenn du fortfährst, werden diese Inhalte dauerhaft verworfen."
   },
   "create": {
+    "custom": "Eigene",
+    "layerName": "Name der Ebene {index, number}",
+    "layersHint": "Gemeinsame Ebenen kannst du jederzeit in den Ablageeinstellungen ändern.",
     "capacity": "Kostenlos testen · {scores, number} Partituren / {storageMb, number} MB / {members, number} Mitglieder",
     "name": "Name der Ablage",
     "displayName": "Dein Anzeigename in dieser Ablage",
@@ -357,7 +360,7 @@
         "title": "Das passende Werkzeug wählen",
         "paragraph1": "Der Stift ist für handschriftliche Markierungen, der Textmarker für Hervorhebungen und das Textwerkzeug für Erläuterungen. Mit Rechteck und Ellipse markierst du Bereiche. Je nach Werkzeug kannst du Farbe, Linienstärke oder Schriftgröße anpassen.",
         "paragraph2": "Wähle eine vorhandene Notiz mit dem Auswahlwerkzeug, um ihren Stil zu ändern oder sie zu löschen. Änderungen lassen sich rückgängig machen und wiederherstellen. Neue Werkzeugstandards ändern vorhandene Notizen nicht.",
-        "paragraph3": "Neue Ablagen enthalten die gemeinsamen Ebenen Ensemble, Soprano, Alto, Tenor und Bass. Mitglieder mit Bearbeitungsrecht für eine Ebene können deren Notizen ändern. Prüfe vor dem Schreiben, dass persönliche Hinweise nicht auf einer gemeinsamen Probenebene landen."
+        "paragraph3": "Neue Ablagen enthalten die gemeinsamen Ebenen Everyone, Soprano, Alto, Tenor und Bass. Mitglieder mit Bearbeitungsrecht für eine Ebene können deren Notizen ändern. Prüfe vor dem Schreiben, dass persönliche Hinweise nicht auf einer gemeinsamen Probenebene landen."
       },
       "sync": {
         "title": "Lokal speichern und mit der Cloud synchronisieren",

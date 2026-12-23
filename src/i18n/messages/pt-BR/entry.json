@@ -49,6 +49,9 @@
     "pendingDetails": "Neste dispositivo há {pending, plural, one {# alteração pendente de sincronização} other {# alterações pendentes de sincronização}}, {conflicts, plural, one {# conflito local} other {# conflitos locais}} e {errors, plural, one {# erro de sincronização} other {# erros de sincronização}}{drafts, plural, =0 {} one {, além de # rascunho de documento não salvo} other {, além de # rascunhos de documentos não salvos}}. Se você continuar, esse conteúdo será descartado permanentemente."
   },
   "create": {
+    "custom": "Personalizar",
+    "layerName": "Nome da camada {index, number}",
+    "layersHint": "Você pode alterar as camadas compartilhadas a qualquer momento nas configurações do drive.",
     "capacity": "Teste gratuito · {scores, number} partituras / {storageMb, number} MB / {members, number} membros",
     "name": "Nome do drive",
     "displayName": "Seu nome de exibição neste drive",
@@ -357,7 +360,7 @@
         "title": "Escolher a ferramenta certa",
         "paragraph1": "Use o lápis para escrever à mão, o marcador para destacar, o texto para explicações e as formas para marcar áreas. As opções de cor, espessura e tamanho dependem da ferramenta.",
         "paragraph2": "Use a ferramenta de seleção para alterar um estilo compatível ou excluir uma anotação existente. Use os controles próprios para desfazer e refazer. Novos padrões de ferramentas valem para anotações futuras.",
-        "paragraph3": "Novos drives incluem as camadas Ensemble, Soprano, Alto, Tenor e Bass. Membros com permissão de edição podem alterar as anotações da camada compartilhada. Confira a camada antes de escrever um lembrete pessoal."
+        "paragraph3": "Novos drives incluem as camadas Everyone, Soprano, Alto, Tenor e Bass. Membros com permissão de edição podem alterar as anotações da camada compartilhada. Confira a camada antes de escrever um lembrete pessoal."
       },
       "sync": {
         "title": "Salvamento local e sincronização",
