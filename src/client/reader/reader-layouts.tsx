@@ -93,10 +93,10 @@ export function PageLayout({
   const contentRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const previewBoundaryRef = useRef<HTMLDivElement>(null);
-  const takeover = useRef<{ page: number; outgoing: HTMLElement; incoming: HTMLElement; outgoingLeft: number; incomingLeft: number } | null>(null);
-  const correctedPaper = useRef<HTMLElement | null>(null);
   const size = useElementSize(containerRef);
-  const position = useViewportPosition(containerRef);
+  const scroll = useViewportPosition(containerRef);
+  // A turn restores fit before the viewport emits its scroll reset.
+  const position = zoom > 1 ? scroll : { x: 0, y: 0 };
   useReturnViewport(containerRef, "page", size.width > 0);
   const pageRatio = usePdfPageAspectRatio(document, currentPage);
   const fitWidth = calculateFittedPageWidth(
@@ -145,23 +145,6 @@ export function PageLayout({
     if (containerRef.current) { containerRef.current.scrollLeft = 0; containerRef.current.scrollTop = 0; }
   }, [currentPage]);
   const requestPage = pager.request;
-  useLayoutEffect(() => {
-    const captured = takeover.current;
-    if (captured && captured.page !== pager.anchorPage) {
-      // Rebase both visible papers together. The old current paper changes
-      // from the centered slot to a fitted neighbor at the same handoff.
-      if (correctedPaper.current) correctedPaper.current.style.translate = "";
-      const movement = captured.incoming.getBoundingClientRect().left - captured.incomingLeft;
-      const correction = captured.outgoingLeft + movement - captured.outgoing.getBoundingClientRect().left;
-      correctedPaper.current = captured.outgoing.parentElement;
-      correctedPaper.current!.style.translate = `${correction}px`;
-      takeover.current = null;
-    } else if (pager.phase === "idle") {
-      if (correctedPaper.current) correctedPaper.current.style.translate = "";
-      correctedPaper.current = null;
-      takeover.current = null;
-    }
-  });
   const gestureHandlers = useReaderGestures({
     containerRef,
     contentRef,
@@ -192,9 +175,8 @@ export function PageLayout({
       );
       if (committed && viewport && target && pager.targetPage !== null) {
         const paper = target.getBoundingClientRect();
-        const outgoing = contentRef.current?.querySelector<HTMLElement>(".annotated-pdf-page");
-        if (outgoing) takeover.current = { page: pager.anchorPage, outgoing, incoming: target,
-          outgoingLeft: outgoing.getBoundingClientRect().left, incomingLeft: paper.left };
+        // Anchor the incoming page only. The outgoing page may shrink
+        // back to fit, so its adjoining edge must follow the new layout.
         const bounds = viewport.getBoundingClientRect();
         const centeredLeft = bounds.left + (viewport.clientWidth - paper.width) / 2;
         return (paper.left - centeredLeft) / gestureExtent - Math.sign(pager.targetPage - pager.anchorPage);
@@ -255,15 +237,16 @@ export function PageLayout({
                   data-page-turn-current={item.position === 0 || undefined}
                   data-page-turn-target={item.page === pager.targetPage || undefined}
                   key={pager.renderKey(item.page)}
-                  style={{
-                    "--page-turn-slot-offset": `${item.position * (item.position < 0 ? leftDistance : rightDistance)}px`,
-                    ...(item.position !== 0 ? {
-                      width: size.width, height: size.height,
-                      left: position.x - Math.max(0, (size.width - renderedWidth) / 2),
-                      top: position.y - Math.max(0, (size.height - renderedHeight) / 2),
-                      visibility: zoom > 1 && pager.phase === "idle" ? "hidden" : undefined,
-                    } : {}),
-                  } as CSSProperties}
+                  style={item.position === 0 ? undefined : {
+                    // Lay out neighboring sheets together. Separate transforms can
+                    // round touching edges to different device pixels in WebKit.
+                    width: size.width, height: size.height,
+                    left: position.x - Math.max(0, (size.width - renderedWidth) / 2)
+                      + (item.position < 0 ? -leftDistance : rightDistance),
+                    right: "auto",
+                    top: position.y - Math.max(0, (size.height - renderedHeight) / 2),
+                    visibility: zoom > 1 && pager.phase === "idle" ? "hidden" : undefined,
+                  }}
                 >
                   <div
                     className="page-reader__content page-reader__paper"
