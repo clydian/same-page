@@ -67,7 +67,11 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
     assert.equal(player.entries.filter(entry => /alphaTab\.(worker|worklet)-/.test(entry.url)).length, 1,
       "Worker and worklet must share the offline alphaTab core");
     assert.ok(player.entries.some(entry => /prepare\.worker-/.test(entry.url)), "Playback preparation worker missing from release");
-    assert.ok(player.entries.some(entry => entry.url.endsWith("/sonivox.sf2")), "Playback soundfont missing from release");
+    const base = `playback/${player.buildId}/`;
+    const runtime = [base + "font/Bravura.woff2", base + "soundfont/sonivox.sf2"];
+    const playbackFiles = files => files.filter(name => name.startsWith("playback/") && name !== base + "manifest.json").sort();
+    assert.deepEqual(playbackFiles(player.entries.map(entry => localFile(entry.url))), runtime, "Unexpected playback manifest resources");
+    assert.deepEqual(playbackFiles(entries), runtime, "Unexpected offline playback resources");
     for (const entry of player.entries) {
       assert.ok(entries.includes(localFile(entry.url)), `Playback resource not precached: ${entry.url}`);
       const bytes = await readFile(path.join(root, localFile(entry.url)));
