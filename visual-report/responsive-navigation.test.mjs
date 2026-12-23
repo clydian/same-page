@@ -270,7 +270,7 @@ test("phone public home and direct invitation entry remain usable at 320px", asy
   await expect(page.getByRole("link", { name: "创建云盘", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "登录", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "输入邀请码", exact: true })).toHaveCount(0);
-  await expect(page.getByText("打开示例乐谱", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "打开示例乐谱", exact: true })).toBeVisible();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.goto(`${origin}/?join=1`);
   await expect(page.getByRole("textbox", { name: "邀请码", exact: true })).toBeVisible();
