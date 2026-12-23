@@ -29,16 +29,17 @@ it.each(['/', '/_releases/release-one/'])('includes the static player closure un
   'assets/prepare.worker-one.js':{type:'asset'},
   'assets/alphaTab.worker-one.js':{type:'asset'},
  };
- for(const file of ['index.html',...Object.keys(bundle),'font/Bravura.woff2','font/Bravura.woff','font/Bravura.otf','font/Bravura.eot','font/Bravura.svg','font/bravura_metadata.json','soundfont/sonivox.sf2']) await writeFile(path.join(root,file),file);
+ const optional = ['font/Bravura.woff','font/Bravura.otf','font/Bravura.eot','font/Bravura.svg','font/bravura_metadata.json','soundfont/LICENSE','soundfont/README.md'];
+ for(const file of ['index.html',...Object.keys(bundle),...optional,'font/Bravura.woff2','soundfont/sonivox.sf2']) await writeFile(path.join(root,file),file);
  await playbackAssets('release-one',assetBase).writeBundle({dir:root},bundle);
  const filename=path.join(root,'playback/release-one/manifest.json');
  let player=JSON.parse(await readFile(filename,'utf8'));
  const fonts=[...CoreSettings.buildDefaultSmuflFontSources('/font/').values()];
- expect(fonts.sort()).toEqual(['/font/Bravura.otf','/font/Bravura.woff','/font/Bravura.woff2']);
- for(const font of fonts) expect(player.entries.some(entry=>entry.url.endsWith(font))).toBe(true);
- for(const unused of ['Bravura.eot','Bravura.svg','bravura_metadata.json']) {
+ expect(fonts[0]).toBe('/font/Bravura.woff2');
+ expect(player.entries.some(entry=>entry.url.endsWith(fonts[0]))).toBe(true);
+ for(const unused of optional) {
   expect(player.entries.some(entry=>entry.url.endsWith(unused))).toBe(false);
-  expect(await readFile(path.join(root,'playback/release-one/font',unused),'utf8')).toContain(unused);
+  expect(await readFile(path.join(root,'playback/release-one',unused),'utf8')).toBe(unused);
  }
  expect(player.entries.some(entry=>entry.url.includes('admin'))).toBe(false);
  expect(player.entries.some(entry=>entry.url.includes('common'))).toBe(true);

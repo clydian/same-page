@@ -171,12 +171,14 @@ export class ReaderSession {
       this.localPriorityExpired = true;
       this.startCloudIfNeeded();
     }, localPriorityMs);
-    void findVerifiedOfflineScore(this.workspace).catch(() => null).then(async (offline) => {
+    let verifiedBytes: ArrayBuffer | undefined;
+    void findVerifiedOfflineScore(this.workspace, bytes => { verifiedBytes = bytes; }).catch(() => null).then(async (offline) => {
       if (!await this.current()) return;
       this.publish({ offline });
       this.localSettled = true;
       if (offline) {
-        if (this.localMatches() && (!this.state.document || this.state.cloudState !== "active")) await this.openOffline(offline);
+        if (this.localMatches() && (!this.state.document || this.state.cloudState !== "active")) await this.openOffline(offline, verifiedBytes);
+        verifiedBytes = undefined;
         await restoreOfflineAnnotationSnapshot(this.workspace, offline).catch(() => undefined);
         if (!await this.current()) return;
         if (this.state.capability !== "trashed" && this.state.cloudState !== "active") {
@@ -318,13 +320,13 @@ export class ReaderSession {
     this.resolveFailure();
     this.prepareAutomaticOfflineCopy();
   }
-  private async openOffline(offline: OfflineScoreRecord) {
+  private async openOffline(offline: OfflineScoreRecord, verifiedBytes?: ArrayBuffer) {
     const t = getMessages(getCurrentLocale(), "reader");
     if (this.source?.kind === "offline" && this.source.versionId === offline.versionId) return;
     const generation = this.generation;
     let data: ArrayBuffer | undefined;
     if (!this.source) this.loadingPhase("local-read", undefined, "offline");
-    try { data = await readOfflineFileBytes(offline.blob); }
+    try { data = verifiedBytes ?? await readOfflineFileBytes(offline.blob); }
     catch {
       if (!await this.current() || generation !== this.generation) return;
       this.publish({ offline: null, downloadMessage: t("offlineReadFailed") });
