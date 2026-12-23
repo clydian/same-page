@@ -39,7 +39,7 @@ assistantRoutes.post(
   async (c) => {
     c.header("Cache-Control", "private, no-store");
     const available = configurations(c.env);
-    if (!available.length) return c.body(null, 503);
+    if (!available.length) return c.json({ category: "disabled" }, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);

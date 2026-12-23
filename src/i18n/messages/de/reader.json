@@ -31,6 +31,7 @@
     "recording": "Aufnahme",
     "stop": "Stoppen und transkribieren",
     "converting": "Transkription…",
+    "transcriptionError": "Transkription fehlgeschlagen. Bitte später erneut versuchen.",
     "voiceError": "Diktat fehlgeschlagen. Mikrofon prüfen oder tippen.",
     "voiceNotice": "Cloudflare transkribiert die Aufnahme nach dem Stopp (max. 60 s).",
     "inDevelopment": "In Entwicklung",
