@@ -62,6 +62,9 @@ export async function website(request: Request, env: Env) {
   }
   if (pathname === "/" && url.searchParams.has("join")) return;
   if (pathname.startsWith("/app/") || pathname.startsWith("/api/") || pathname.startsWith("/_releases/")) return;
+  // Vite serves extensionless development modules such as /@vite/client
+  // and /@react-refresh through the asset binding.
+  if (env.RELEASE_CHANNELS_ENABLED !== "true" && pathname.startsWith("/@")) return;
   const localized = sitePages.find(item => item.path === pathname);
   const html = pages.test(pathname) || Boolean(localized);
   if (read && !html && !pathname.includes(".") && pathname !== "/app" && pathname !== "/api" && !legacyAppPath.test(pathname)) {
