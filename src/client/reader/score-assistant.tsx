@@ -4,6 +4,7 @@ import { assistantResetTime } from "./assistant-reset";
 import { useEffectEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AssistantRegion } from "./assistant-region";
 import {
+  Music2,
   Square,
   MessagesSquare,
   SquarePen,
@@ -31,6 +32,7 @@ import {
   sourceCall,
   reply,
   selection,
+  type Bars,
   type Material,
   type Choice,
 } from "../../shared/score-assistant";
@@ -104,7 +106,15 @@ async function request(
       "Content-Type": "application/json",
       "X-Same-Page-Attachments": "2",
     },
-    body: JSON.stringify(selection.parse({ protocol: 3, version, page, ...payload })),
+    body: JSON.stringify(
+      selection.parse({
+        protocol: 3,
+        version,
+        page,
+        notationId: null,
+        ...payload,
+      }),
+    ),
   });
   let status = response.status;
   let data;
@@ -224,6 +234,27 @@ async function inspect(target: Source, signal: AbortSignal, prior?: Access) {
   return { ...current, page: target.page };
 }
 
+function NotationSource({ bars, name }: { bars: Bars; name?: string }) {
+  const t = useMessages("reader");
+  const range = bars.length > 1 && bars.every((bar, i) => String(Number(bars[0].number) + i) === bar.number);
+  const label = range
+    ? t("assistant.measure", {
+        n: bars[0].number + "–" + bars[bars.length - 1].number,
+      })
+    : bars.map((bar) => t("assistant.measure", { n: bar.number })).join(" · ");
+  if (!name) return <small>{label}</small>;
+  return (
+    <details className="sa-notation">
+      <summary>
+        <Music2 size={14} aria-hidden />
+        {label}
+        <ChevronDown size={14} aria-hidden />
+      </summary>
+      <small dir="auto">{name}</small>
+    </details>
+  );
+}
+
 export default function ScoreAssistant(
   props: Source & {
     visible: boolean;
@@ -235,6 +266,7 @@ export default function ScoreAssistant(
   const { pdf, version, path, page, onClose, visible, online } = props;
   const t = useMessages("reader");
   const [source, setSource] = useState<Access>();
+  const [notationId, chooseNotation] = useState("");
   const [model, setModel] = useState<AssistantModel>();
   const picker = useRef<HTMLDivElement>(null);
   const [full, expand] = useState(false);
@@ -321,9 +353,18 @@ export default function ScoreAssistant(
       pending && result
         ? turns.map((t) => (t === result ? { ...t, partial, failed: "incomplete" as const } : t))
         : turns;
-    snapshot.current = { id, proof: source.proof, model, turns: saved, draft: question, clip, temporary };
+    snapshot.current = {
+      id,
+      proof: source.proof,
+      model,
+      notationId,
+      turns: saved,
+      draft: question,
+      clip,
+      temporary,
+    };
     if (!pending && store) void store.save(snapshot.current).catch(() => warn(true));
-  }, [id, source, model, question, turns, clip, error, pending, result, partial, store, temporary]);
+  }, [id, source, model, notationId, question, turns, clip, error, pending, result, partial, store, temporary]);
   useLayoutEffect(
     () => () => {
       if (store && snapshot.current) void store.save(snapshot.current).catch(() => {});
@@ -334,6 +375,7 @@ export default function ScoreAssistant(
     manage(false);
     identify(chat?.id ?? crypto.randomUUID());
     setModel(chat?.model ?? fallback);
+    chooseNotation(chat?.notationId ?? "");
     list(rest);
     edit(chat?.draft ?? "");
     targetTurn(-1);
@@ -447,7 +489,16 @@ export default function ScoreAssistant(
   }, []);
   async function submit(previous?: Turn) {
     if (!online || loadingImage || dictating || !source || !model || active.current) return;
-    const plan = planTurn(turns, { page, question, image: clip || undefined }, previous);
+    const plan = planTurn(
+      turns,
+      {
+        page,
+        question,
+        image: clip || undefined,
+        notationId: notationId || undefined,
+      },
+      previous,
+    );
     if (!plan) return fail("reattach");
     const { turn, history } = plan;
     if (!turn.question.trim()) return;
@@ -482,6 +533,7 @@ export default function ScoreAssistant(
       }));
       const payload = {
         context: access.context,
+        notationId: turn.notationId ?? null,
         history,
         region: turn.attached ? (true as const) : undefined,
         model,
@@ -529,7 +581,8 @@ export default function ScoreAssistant(
       signal.throwIfAborted();
       if (
         info.source === "xml"
-          ? access.source !== "xml" || turn.attached
+          ? turn.attached ||
+            (access.source !== "xml" && !access.notationFiles?.some((file) => file.id === turn.notationId))
           : info.source === "pdf" && !payload.image
       )
         throw Error("denied");
@@ -796,13 +849,13 @@ export default function ScoreAssistant(
                 onScroll={(e) => {
                   const { scrollTop, clientHeight, scrollHeight } = e.currentTarget;
                   if (reading && clientHeight)
-                    scroll.current = { top: scrollTop, atEnd: scrollHeight - scrollTop - clientHeight < 4 };
+                    scroll.current = {
+                      top: scrollTop,
+                      atEnd: scrollHeight - scrollTop - clientHeight < 4,
+                    };
                 }}
               >
-                {!clip && !turns.some((turn) => turn.bars) && source.notation === "standalone" && (
-                  <small>{t("assistant.standalone")}</small>
-                )}
-                {!clip && source.notation === "ambiguous" && <small>{t("assistant.ambiguous")}</small>}
+                {!clip && source.notation === "outdated" && <small>{t("assistant.outdated")}</small>}
                 {!clip && source.notation === "oversized" && <small>{t("assistant.oversized")}</small>}
                 {source.source === "pdf" &&
                   (source.reason === "parse" || source.notation === "unsupported") &&
@@ -813,30 +866,30 @@ export default function ScoreAssistant(
                     key={turn.id}
                     aria-live={turn === result ? "polite" : undefined}
                   >
-                    {pdf.numPages > 1 && turn.page !== turns[index - 1]?.page && (
-                      <small>{t("pageNumber", { pageNumber: turn.page })}</small>
-                    )}
+                    {pdf.numPages > 1 &&
+                      (index > 0 || turn.page !== page) &&
+                      turn.page !== turns[index - 1]?.page && (
+                        <small>{t("pageNumber", { pageNumber: turn.page })}</small>
+                      )}
                     {turn.attached && <small>{t("assistant.region")}</small>}
                     <p className="sa-user">{turn.question}</p>
                     {turn.scoreIssue && <small>{t(`assistant.${turn.scoreIssue}`)}</small>}
                     {turn.scorePage && (
                       <small>
-                        {t("assistant.pdfSource")} · {t("pageNumber", { pageNumber: turn.scorePage })}
+                        {t("assistant.pdfSource")}
+                        {turn.scorePage !== turn.page &&
+                          " · " + t("pageNumber", { pageNumber: turn.scorePage })}
                       </small>
                     )}
                     {turn.bars && (
-                      <small>
-                        {source.notation === "standalone"
-                          ? t("assistant.standalone")
-                          : t("assistant.xmlSource")}{" "}
-                        ·{" "}
-                        {turn.bars.length > 3 &&
-                        turn.bars.every((b, i, all) => Number(b.number) === Number(all[0].number) + i)
-                          ? t("assistant.measure", {
-                              n: turn.bars[0].number + "–" + turn.bars.at(-1)!.number,
-                            })
-                          : turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
-                      </small>
+                      <NotationSource
+                        bars={turn.bars}
+                        name={
+                          source.notationFiles?.find((file) =>
+                            turn.notationId ? file.id === turn.notationId : source.notationFiles?.length === 1,
+                          )?.name
+                        }
+                      />
                     )}
                     {turn.answer ? (
                       <AnswerSurface
@@ -885,6 +938,21 @@ export default function ScoreAssistant(
               </div>
               {!managing && (
                 <>
+                  {!clip && source.notation === "ambiguous" && (
+                    <select
+                      aria-label={t("assistant.ambiguous")}
+                      className="sa-notation-picker"
+                      value={notationId}
+                      onChange={(event) => chooseNotation(event.target.value)}
+                    >
+                      <option value="">{t("assistant.ambiguous")}</option>
+                      {source.notationFiles?.map((file) => (
+                        <option key={file.id} value={file.id}>
+                          {file.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   {(focused || question.trim()) && !dictating && (
                     <small className="sa-privacy">{t("assistant.privacy")}</small>
                   )}

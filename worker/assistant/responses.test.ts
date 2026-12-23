@@ -400,7 +400,6 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
       1,
       2,
       {
-        association: "linked",
         name: "test.mxl",
         read: async (ns, budget) => openScore(mxl)(ns, budget),
       },
@@ -485,11 +484,23 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
     [],
     1,
     1,
-    { association: "standalone", name: "duo.xml", read: async (q, budget) => read(q, budget) },
+    { name: "duo.xml", read: async (q, budget) => read(q, budget) },
     { entries: [], used: [], read: async () => [] },
     undefined,
     new AbortController().signal,
     async () => {},
   );
   expect(result.answer.blocks).toContainEqual({ type: "Voice", voice: "P2.1.1" });
+});
+
+test("score notation prefers this version, excludes old PDFs and preserves ambiguous choices", async () => {
+  const { notationOptions } = await import("./routes");
+  const upload = { id: "upload", linked: null };
+  const second = { id: "duo", linked: null };
+  const older = { id: "earlier", linked: "v1" };
+  const current = { id: "current", linked: "v2" };
+  expect(notationOptions([older], "v2")).toEqual([]);
+  expect(notationOptions([older, upload], "v2")).toEqual([upload]);
+  expect(notationOptions([upload, older, second], "v2")).toEqual([upload, second]);
+  expect(notationOptions([upload, older, second, current], "v2")).toEqual([current]);
 });

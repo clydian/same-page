@@ -21,6 +21,15 @@ import {
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore, maxScoreBytes, openScore } from "./passage";
 
+// A score upload belongs to the score, but never overrides an explicit PDF version.
+export function notationOptions<T extends { id: string | null; linked: string | null }>(
+  rows: T[],
+  version: string,
+) {
+  const linked = rows.filter((r) => r.linked === version);
+  return linked.length ? linked : rows.filter((r) => r.id && !r.linked);
+}
+
 export const assistantRoutes = new Hono<AppEnvironment>();
 assistantRoutes.route("/", dictationRoutes);
 
@@ -53,6 +62,9 @@ assistantRoutes.post(
     } = input.data;
     const modern = !!input.data.protocol && c.req.header("Accept") === "text/event-stream";
     const probeOnly = modern && !question;
+    const { notationId } = input.data;
+    const picker = modern && input.data.protocol === 3 && notationId !== undefined;
+    if (notationId && (!picker || !question || region)) return c.body(null, 400);
     const limited = await limitDriveMutation(
       c,
       user,
@@ -113,12 +125,12 @@ assistantRoutes.post(
       `SELECT s.file_name,a.name,v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
       FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
       LEFT JOIN score_attachments a ON a.score_id=s.id AND a.choir_id=s.choir_id
-        AND (a.source_pdf_version_id=v.id OR (?4=1 AND a.source_pdf_version_id IS NULL AND a.source<>'generated')) AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
+        AND (a.source_pdf_version_id=v.id OR (?4=1 AND (a.source_pdf_version_id IS NOT NULL OR a.source<>'generated'))) AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
       LEFT JOIN score_attachment_files f ON f.id=a.current_file_id AND f.attachment_id=a.id
         AND f.choir_id=s.choir_id AND f.state='ready' AND f.purged_at IS NULL
       WHERE s.choir_id=?1 AND s.id=?2 AND s.trashed_at IS NULL AND s.purged_at IS NULL
         AND v.id=?3 AND v.state='ready' AND v.page_count>=?5
-      ORDER BY a.source_pdf_version_id IS NOT NULL DESC,a.source='generated' DESC, a.updated_at DESC LIMIT 2`,
+      ORDER BY a.source='generated' DESC, a.updated_at DESC, a.id LIMIT 100`,
     )
       .bind(choirId, scoreId, version, modern ? 1 : 0, page)
       .all<{
@@ -131,8 +143,18 @@ assistantRoutes.post(
         size_bytes: number;
         etag: string;
       }>();
-    const [row, other] = candidates.results;
-    if (!row) return c.body(null, 403);
+    const base = candidates.results[0];
+    if (!base) return c.body(null, 403);
+    const files = notationOptions(candidates.results, version);
+    const selected = notationId
+      ? files.find((file) => file.id === notationId)
+      : files.length === 1 || (!picker && files[0]?.linked)
+        ? files[0]
+        : undefined;
+    if (notationId && !selected) return c.body(null, 403);
+    const row = selected ?? { ...base, id: null, etag: null };
+    const outdated =
+      !files.length && candidates.results.some((file) => file.linked && file.linked !== version);
     const streaming = c.req.header("Accept") === "text/event-stream";
     const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
     const rows = modern || !question || materials.length ? await catalog(c.env, scope) : [];
@@ -153,7 +175,12 @@ assistantRoutes.post(
           await signHmac(
             c.env.INVITE_SECRET,
             "assistant-evidence-v1",
-            JSON.stringify([row.id, row.etag, other?.id, await materialVersions(c.env, scope)]),
+            JSON.stringify([
+              files[0]?.id,
+              files[0]?.etag,
+              files.length > 1 ? files.map((f) => [f.id, f.etag, f.name]) : null,
+              await materialVersions(c.env, scope),
+            ]),
           ),
         )
       : undefined;
@@ -177,21 +204,27 @@ assistantRoutes.post(
         history,
         materials.map((m) => [m.kind, m.id, m.revision]),
         operation,
+        ...(notationId ? [notationId] : []),
       ]);
     }
     const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
     let score: ScoreTool | undefined;
-    let notation = !row.id ? "absent" : row.linked ? "linked" : other ? "ambiguous" : "standalone";
+    let notation = selected
+      ? "linked"
+      : files.length
+        ? "ambiguous"
+        : outdated && picker
+          ? "outdated"
+          : "absent";
     if (modern) {
-      if (!region && row.id && notation !== "ambiguous") {
+      if (!region && row.id) {
         if (!row.object_key || !row.etag) return c.body(null, 403);
         if (row.size_bytes > maxScoreBytes) notation = "oversized";
         else {
           const key = row.object_key;
           let loaded: ReturnType<typeof openScore> | null | undefined;
           score = {
-            association: notation,
             name: row.name,
             async read(query, budget) {
               if (loaded === null) return { issue: "parse" as const };
@@ -217,6 +250,7 @@ assistantRoutes.post(
           source: score ? "xml" : "pdf",
           ...(!score ? { reason: "absent" } : {}),
           notation,
+          notationFiles: picker ? files.map(({ id, name }) => ({ id, name })) : undefined,
           vault,
           proof,
           context,

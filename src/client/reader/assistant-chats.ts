@@ -13,6 +13,7 @@ export type Turn = {
   // The original image lives only in this reader. Never fall back to the composer's next image.
   attached?: boolean;
   image?: string;
+  notationId?: string;
   scorePage?: number;
   scoreIssue?: "parse" | "invalid";
   question: string;
@@ -40,16 +41,17 @@ export type Chat = {
   proof: string;
   turns: Turn[];
   draft: string;
+  notationId?: string;
   clip?: string;
   temporary?: boolean;
 };
 
 export function planTurn(
   turns: Turn[],
-  draft: { page: number; question: string; image?: string },
+  draft: { page: number; question: string; image?: string; notationId?: string },
   previous?: Turn,
 ) {
-  const { page, question, image } = previous ?? draft;
+  const { page, question, image, notationId } = previous ?? draft;
   if (previous?.attached && !image) return;
   const turn: Turn = {
     id: previous?.id ?? crypto.randomUUID(),
@@ -57,6 +59,7 @@ export function planTurn(
     question,
     image,
     attached: !!image,
+    notationId: image ? undefined : notationId,
     used: [],
     bars: null,
   };
@@ -103,6 +106,7 @@ export async function openChats(secret: string, proof: string, models: Assistant
       // Later answers can quote earlier turns. Never restore a stale source chain.
       if (chat.turns.some((t) => t.used.length || t.bars || !t.answer)) continue;
       chat.proof = proof;
+      chat.notationId = undefined;
     }
     chats.push(chat);
   }
@@ -122,6 +126,7 @@ export async function openChats(secret: string, proof: string, models: Assistant
         proof: chat.proof,
         turns: chat.turns,
         draft: chat.clip ? "" : chat.draft,
+        notationId: chat.notationId,
       };
       return enqueue(async () => {
         const iv = crypto.getRandomValues(new Uint8Array(12));

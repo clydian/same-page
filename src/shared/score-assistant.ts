@@ -95,6 +95,8 @@ const checkpoint = z.strictObject({ item: compactItem, signature: z.string().len
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
   protocol: z.union([z.literal(2), z.literal(3)]).optional(),
+  // null opts into the file picker with no explicit choice. Older readers use a strict probe schema.
+  notationId: z.string().min(1).max(128).nullable().optional(),
   context: z.string().length(43).optional(),
   model: model.optional(),
   history: history.optional(),
@@ -141,7 +143,13 @@ export const pointBalance = z.strictObject({
 const features = {
   vault: z.string().length(43).optional(),
   proof: z.string().length(43).optional(),
-  notation: z.enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "absent"]).optional(),
+  notation: z
+    .enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "outdated", "absent"])
+    .optional(),
+  notationFiles: z
+    .array(z.strictObject({ id: z.string(), name: z.string() }))
+    .max(100)
+    .optional(),
   context: z.string().length(43).optional(),
   quota: pointBalance.optional(),
   materials: z.array(material),

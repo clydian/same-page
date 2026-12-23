@@ -421,3 +421,28 @@ dialog.score-assistant {
   }
   .sa-clip img { max-height: 54px; }
 }
+
+.sa-notation summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+  color: #346456;
+}
+.sa-notation summary::-webkit-details-marker { display: none; }
+.sa-notation summary svg { flex: none; }
+.sa-notation[open] summary svg:last-child { transform: rotate(180deg); }
+.sa-notation-picker {
+  max-width: 100%;
+  align-self: flex-start;
+  min-height: 40px;
+  margin-block: 6px;
+  padding-inline: 8px;
+  border: 1px solid #cbdad4;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+}
