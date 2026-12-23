@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "Las fuentes cambiaron. Se ocultaron los chats anteriores. Revisa antes de volver a preguntar.",
+    "modelChanged": "El modelo anterior ya no está disponible. Verifica el modelo antes de preguntar.",
+    "adjustRegion": "Ajustar selección",
+    "leftEdge": "Borde izquierdo",
+    "topEdge": "Borde superior",
+    "rightEdge": "Borde derecho",
+    "bottomEdge": "Borde inferior",
+    "loadFailed": "No se pudo cargar el asistente. Vuelve a intentarlo.",
     "incomplete": "Respuesta incompleta",
     "timeout": "La respuesta tardó demasiado",
     "offline": "Sin conexión",

@@ -86,6 +86,7 @@ export default function Metronome({ renderHeader, hidden = false, minimized = fa
               aria-describedby="metronome-unit" onChange={event => setEntry(event.target.value)} onBlur={commitBpm}
               onFocus={event => event.currentTarget.select()}
               onKeyDown={event => {
+                if (event.nativeEvent.isComposing || (event.key === 'Enter' && event.nativeEvent.keyCode === 229)) return;
                 if (event.key === 'Enter') event.currentTarget.blur();
                 if (event.key === 'Escape') { event.preventDefault(); setEntry(null); }
               }} />

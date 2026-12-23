@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { playbackAssets, playbackFontDirectory } from "./scripts/playback-assets";
+import { playbackWorker, playbackAssets, playbackFontDirectory } from "./scripts/playback-assets";
 import { shellManifest } from "./scripts/shell-manifest";
 import { pdfJsAssets } from "./scripts/pdfjs-assets-plugin.ts";
 import { formatBuildVersion } from "./scripts/build-version.mjs";
@@ -127,7 +127,7 @@ export default defineConfig(({ isPreview, command, mode }) => {
   },
   // AlphaTab builds its own workers through the Vite bridge, which takes
   // these output options instead of inheriting Vite's client minifier.
-  worker: { rolldownOptions: { output: { minify: true } } },
+  worker: { plugins: () => [playbackWorker()], rolldownOptions: { output: { minify: true } } },
   plugins: [
     command === "build" && playbackAssets(buildId, assetBase),
     pdfJsAssets(),
@@ -229,7 +229,7 @@ export default defineConfig(({ isPreview, command, mode }) => {
         // offline opens. Leave editors and unused originals on demand.
         // The validation helper is a static dependency of offline practice.
         // The separate validation worker remains on demand.
-        globIgnores: ["playback/**", "third-party/**","**/admin-*","assets/*-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/attachment-dialog-*"],
+        globIgnores: ["playback/**", "third-party/**","**/admin-*", "**/score-assistant-*","assets/*-animation-*.webp", "**/musicxml-*", "**/prepare.worker-*", "**/alphaTab.*", "font/**", "soundfont/**","**/markdown-editor-*", "**/markdown-attachment-*", "**/attachment-dialog-*"],
         // PDF.js' worker is slightly larger than Workbox's 2 MiB default.
         // It is required to open a verified offline PDF, so keep it in the
         // application-shell precache rather than making offline claims depend

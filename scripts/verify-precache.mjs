@@ -14,8 +14,11 @@ const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const precacheBudgetBytes = applicationShellReleaseLimitBytes;
 export async function verifyPrecache(root = "dist/client", designRoot = "design") {
   const designHashes = new Set(await Promise.all((await files(designRoot)).filter((file) => !file.endsWith(".md")).map(async (file) => digest(await readFile(file)))));
-  const published = await files(root);
-  for (const file of published) assert.ok(!designHashes.has(digest(await readFile(file))), `Design source published: ${file}`);
+  // The public site is built after the app shell. Re-running this audit
+  // against a finished release must not require website-only illustrations.
+  const allFiles = await files(root);
+  const published = allFiles.filter(file => !path.relative(root, file).startsWith("site" + path.sep));
+  for (const file of allFiles) assert.ok(!designHashes.has(digest(await readFile(file))), `Design source published: ${file}`);
   const worker = await readFile(path.join(root, "sw.js"), "utf8");
   // Workbox merges identical URLs (e.g. includeAssets and globbed icons).
   // Charge the budget once per stored file, rather than per manifest record.
@@ -57,6 +60,8 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
     const player = JSON.parse(await readFile(file, "utf8"));
     assert.ok(player.entries.some(entry => /musicxml-player-/.test(entry.url)), "MusicXML player missing from release");
     assert.ok(entries.some(file => /audio-player-/.test(file)), "Audio player missing from release");
+    assert.equal(player.entries.filter(entry => /alphaTab\.(worker|worklet)-/.test(entry.url)).length, 1,
+      "Worker and worklet must share the offline alphaTab core");
     assert.ok(player.entries.some(entry => /prepare\.worker-/.test(entry.url)), "Playback preparation worker missing from release");
     assert.ok(player.entries.some(entry => entry.url.endsWith("/sonivox.sf2")), "Playback soundfont missing from release");
     for (const entry of player.entries) {
@@ -72,6 +77,7 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   for (const file of published.filter(file => /\.webp$/.test(file) && !/-animation-[^/]+\.webp$/.test(file))) {
     assert.ok(entries.includes(path.relative(root, file)), `Static illustration not precached: ${file}`);
   }
+  assert.ok(!entries.some(file => /(?:^|\/)score-assistant-/.test(file)), "Online assistant must load on demand");
   const bytes = (await Promise.all(entries.map(async (file) => (await stat(path.join(root, file))).size))).reduce((a, b) => a + b, 0);
   assert.ok(bytes <= precacheBudgetBytes, `Precache exceeds byte budget: ${bytes} > ${precacheBudgetBytes}`);
   // Preserve the historical audit as a reference, but do not subtract metrics

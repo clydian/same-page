@@ -23,6 +23,7 @@
     "test:worker": "npm run test:worker:unit && npm run test:worker:integration",
     "test:worker:unit": "vitest run --config vitest.worker-unit.config.ts",
     "test:worker:integration": "vitest run --config vitest.worker.config.ts",
+    "test:assistant": "npm run build:assistant && node scripts/verify-score-assistant.mjs",
     "test:browser-ui": "node scripts/run-browser-tests.mjs visual",
     "test:pwa-update": "node scripts/run-pwa-verification.mjs",
     "test:loading-performance": "npm run build && node scripts/measure-loading-performance.mjs",

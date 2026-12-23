@@ -195,7 +195,10 @@ assistantRoutes.post(
             ),
           )
         : undefined;
-    if (input.data.context && input.data.context !== context) return c.body(null, 403);
+    // A note can change between the probe and inference. Keep rejecting the
+    // stale request, but let v3 readers recheck access before discarding input.
+    if (input.data.context && input.data.context !== context)
+      return picker ? c.json({ category: "contextChanged" }, 403) : c.body(null, 403);
     function sealCall(operation: typeof call) {
       return JSON.stringify([
         context,

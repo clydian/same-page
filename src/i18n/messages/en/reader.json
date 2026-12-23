@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "Sources changed. Previous chats are hidden. Review before asking again.",
+    "modelChanged": "The previous model is unavailable. Check the model before asking again.",
+    "adjustRegion": "Adjust selection",
+    "leftEdge": "Left edge",
+    "topEdge": "Top edge",
+    "rightEdge": "Right edge",
+    "bottomEdge": "Bottom edge",
+    "loadFailed": "Could not load the assistant. Try again.",
     "incomplete": "Response incomplete",
     "timeout": "Response timed out",
     "offline": "You’re offline",

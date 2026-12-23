@@ -3,18 +3,20 @@ import { dictationSeconds, questionLimit } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Check, X } from "lucide-react";
 import { useMessages } from "../../i18n";
-import { checkMicrophoneSupport, requestMicrophone } from "../playback/microphone";
+import { checkMicrophoneSupport, requestRecordingMicrophone } from "../playback/microphone";
 import workletUrl from "../sight-singing/capture-processor.js?url&no-inline";
 
 const rate = 16000;
 async function capture(
-  signal: AbortSignal,
+  parent: AbortSignal,
   onReady: (finish: () => void) => void,
   onTime: (seconds: number, level: number) => void,
 ) {
   checkMicrophoneSupport();
+  parent.throwIfAborted();
   const context = new AudioContext({ sampleRate: rate });
-  const microphone = requestMicrophone();
+  const microphone = requestRecordingMicrophone(parent);
+  const { signal } = microphone;
   const close = () => {
     microphone.stop();
     if (context.state !== "closed") void context.close();
@@ -45,7 +47,6 @@ async function capture(
     return await new Promise<Int16Array<ArrayBuffer>>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       node.onprocessorerror = reject;
-      opened.getAudioTracks()[0].onended = reject;
       node.port.onmessage = ({ data }) => {
         for (const value of data.samples)
           samples[count++] = Math.round(Math.min(1, Math.max(-1, value)) * 32767);

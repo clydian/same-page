@@ -1,0 +1,156 @@
+// Run after npm run build:assistant. No remote AI bindings or model calls.
+import assert from "node:assert/strict";
+import { chromium, expect } from "@playwright/test";
+import { startStorageFixture } from "../browser-tests/storage-fixture.mjs";
+
+const fixture = await startStorageFixture({ assistantProbe: true, authenticated: true, previewEntry: false });
+let browser;
+try {
+  browser = await chromium.launch();
+  const context = await browser.newContext({
+    locale: "zh-CN",
+    serviceWorkers: "block",
+    viewport: { width: 1000, height: 760 },
+  });
+  const {
+    origin,
+    choirId,
+    scoreId,
+    accounts: [member],
+  } = fixture;
+  const login = await context.request.post(origin + "/api/auth/sign-in/email", {
+    headers: { origin },
+    data: { email: member.email, password: member.password },
+  });
+  assert.equal(login.status(), 200);
+  const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
+  const path = "/choirs/" + choirId + "/scores/" + scoreId;
+  const sent = [];
+  let revoked = false;
+  let changeDuringSend = false;
+  await page.route("**/assistant", async (route) => {
+    const body = route.request().postDataJSON();
+    if (revoked) return route.fulfill({ status: 403 });
+    if (!body.question) return route.continue();
+    if (changeDuringSend) {
+      changeDuringSend = false;
+      await addNote();
+      return route.fulfill({ status: 403, json: { category: "contextChanged" } });
+    }
+    sent.push(body);
+    if (body.question === "新草稿")
+      return route.fulfill({
+        json: {
+          info: { source: "pdf", reason: "region" },
+          answer: { basis: "visual", blocks: [{ type: "Text", text: "从第二段开始" }] },
+          used: [],
+        },
+      });
+    return route.fulfill({ status: 502, json: { category: "timeout" } });
+  });
+  await page.goto(origin + "/app" + path);
+  await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
+  const entry = page.locator(".reader-assistant-entry button");
+  if (!(await entry.isVisible())) await page.locator(".page-reader__viewport").click();
+  // Vite can request both a module preload and the actual dynamic import.
+  const assistantScript = /\/score-assistant-[\w-]+\.js(?:\?|$)/;
+  await page.route(assistantScript, (route) => route.abort());
+  await entry.click();
+  await expect(page.getByText("助理加载失败，请重试。")).toBeVisible();
+  await page.unroute(assistantScript);
+  await entry.click();
+  const dialog = page.locator("dialog.score-assistant");
+  const input = dialog.locator("form input");
+  const image = dialog.locator(".sa-clip img");
+  const retry = dialog.locator(".sa-failed button");
+  await dialog.getByRole("button", { name: "全屏阅读" }).click();
+  await dialog.getByRole("button", { name: "添加图片" }).click();
+  await dialog.getByRole("button", { name: "截取本页" }).click();
+  await dialog.locator("summary").press("Enter");
+  const left = dialog.getByRole("slider", { name: "左边界" });
+  await expect(left).toBeEnabled();
+  await left.press("ArrowRight");
+  await expect(left).toHaveValue("1");
+  await dialog.getByRole("button", { name: "完成" }).click();
+  await expect(image).toBeVisible();
+  await input.fill("第一问");
+  await dialog.getByRole("button", { name: "添加图片" }).press("ArrowRight");
+  await expect(page.locator("dialog:modal")).toBeVisible();
+  await expect(input).toHaveValue("第一问");
+  await input.press("Enter");
+  await expect(retry).toBeVisible();
+  assert.equal(sent[0].page, 1);
+  assert.ok(sent[0].image);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".page-turn-control--next").press("Enter");
+  await expect(page.locator("[data-page-turn-current]")).toHaveAttribute("data-page-number", "2");
+  await entry.click();
+  await dialog.locator("input[type=file]").last().setInputFiles("public/icon-192.png");
+  await expect(image).not.toHaveAttribute("src", sent[0].image);
+  await expect(image).toBeVisible();
+  const draftImage = await image.getAttribute("src");
+  await input.fill("新草稿");
+  await retry.click();
+  await expect.poll(() => sent.length).toBe(2);
+  await expect(retry).toBeVisible();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].page, 1);
+  assert.equal(sent[1].image, sent[0].image);
+  assert.equal(sent[1].question, "第一问");
+
+  const base = origin + "/api" + path;
+  const { layers } = await (await context.request.get(base + "/layers")).json();
+  async function addNote() {
+    const added = await context.request.post(base + "/annotations/push", {
+      headers: { origin, "x-same-page-owner-user-id": member.id },
+      data: {
+        operations: [
+          {
+            opId: crypto.randomUUID(),
+            annotationId: crypto.randomUUID(),
+            layerId: layers.find((layer) => layer.kind === "personal").id,
+            baseVersion: 0,
+            type: "upsert",
+            payload: { kind: "text", pageNumber: 1, x: 0.25, y: 0.25, fontScale: 0.035, text: "第二段进来" },
+          },
+        ],
+      },
+    });
+    assert.equal((await added.json()).results[0].status, "accepted");
+  }
+  await addNote();
+  await context.setOffline(true);
+  await expect(dialog.getByText("网络已断开")).toBeVisible();
+  await context.setOffline(false);
+  await expect(dialog.getByText(/资料已更新/)).toBeVisible();
+  await expect(input).toHaveValue("新草稿");
+  await expect(image).toHaveAttribute("src", draftImage);
+  await expect(retry).toHaveCount(0);
+  // Invalidate the context after the probe. A fresh probe must never
+  // silently replay the question. Only a second user action can send it.
+  changeDuringSend = true;
+  await input.press("Enter");
+  await expect.poll(() => changeDuringSend).toBe(false);
+  await expect(input).toHaveValue("新草稿");
+  await expect(image).toHaveAttribute("src", draftImage);
+  assert.equal(sent.length, 2);
+  await input.press("Enter");
+  await expect(dialog.getByText("从第二段开始")).toBeVisible();
+  assert.equal(sent[2].history, undefined);
+  await input.fill("取消授权");
+  revoked = true;
+  await input.press("Enter");
+  await expect(dialog.getByText("无法访问此谱版或附件。")).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect(image).toHaveCount(0);
+  assert.equal(sent.length, 3);
+  console.log("Verified keyboard crop, original-image retry, draft preservation and denied access.");
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    await fixture.stop();
+  }
+}

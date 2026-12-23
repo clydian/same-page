@@ -28,7 +28,6 @@ it.each(['/', '/_releases/release-one/'])('includes the static player closure un
   'assets/admin-one.js':{type:'chunk',imports:[],dynamicImports:[]},
   'assets/prepare.worker-one.js':{type:'asset'},
   'assets/alphaTab.worker-one.js':{type:'asset'},
-  'assets/alphaTab.worklet-one.js':{type:'asset'},
  };
  for(const file of ['index.html',...Object.keys(bundle),'font/Bravura.woff2','font/Bravura.woff','font/Bravura.otf','font/Bravura.eot','font/Bravura.svg','font/bravura_metadata.json','soundfont/sonivox.sf2']) await writeFile(path.join(root,file),file);
  await playbackAssets('release-one',assetBase).writeBundle({dir:root},bundle);

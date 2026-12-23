@@ -279,6 +279,10 @@ describe("AnnotationOverlay", () => {
     openExistingText("焦点");
     const size = screen.getByRole("spinbutton", { name: "字号数值" });
     act(() => size.focus());
+    for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+      fireEvent.keyDown(size, { key: "Enter", ...ime });
+      expect(size).toHaveFocus();
+    }
     fireEvent.keyDown(size, { key: "ArrowRight" });
     fireEvent.keyUp(size, { key: "ArrowRight" });
     expect(editor.getEditRevision()).toBe(0);

@@ -1,5 +1,13 @@
 {
   "assistant": {
+    "sourcesChanged": "Le fonti sono cambiate. Le chat precedenti sono nascoste. Controlla prima di inviare di nuovo.",
+    "modelChanged": "Il modello precedente non è disponibile. Verifica il modello prima di inviare la domanda.",
+    "adjustRegion": "Regola selezione",
+    "leftEdge": "Bordo sinistro",
+    "topEdge": "Bordo superiore",
+    "rightEdge": "Bordo destro",
+    "bottomEdge": "Bordo inferiore",
+    "loadFailed": "Impossibile caricare l’assistente. Riprova.",
     "incomplete": "Risposta incompleta",
     "timeout": "Tempo di risposta scaduto",
     "offline": "Sei offline",

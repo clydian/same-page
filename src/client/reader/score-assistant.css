@@ -321,6 +321,11 @@ dialog.score-assistant {
   place-items: center;
   background: #edf2ef;
 }
+.sa-bounds summary { cursor: pointer; padding-block: .4rem; }
+.sa-bounds > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 1rem; }
+.sa-bounds label { display: grid; font-size: .875rem; }
+.score-assistant .sa-bounds input { width: 100%; min-height: 28px; margin: 0; accent-color: #168365; }
+.sa-bounds[open] ~ .sa-sheet canvas { max-height: max(140px, calc(100dvh - 275px)); }
 .sa-sheet > div { position: relative; overflow: hidden; max-width: 100%; }
 .sa-sheet canvas {
   display: block;

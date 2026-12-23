@@ -82,3 +82,13 @@ export function requestMicrophone(onEnded?: () => void) {
   });
   return { stream, stop };
 }
+
+// Calibration and dictation both await worklet startup and then record until
+// completion. An unplug during either phase must cancel that same operation.
+export function requestRecordingMicrophone(parent: AbortSignal) {
+  parent.throwIfAborted();
+  const interrupted = new AbortController();
+  const signal = AbortSignal.any([parent, interrupted.signal]);
+  const microphone = requestMicrophone(() => interrupted.abort(new MicrophoneFailure('microphoneUnreadable')));
+  return { ...microphone, signal };
+}

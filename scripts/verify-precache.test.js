@@ -12,12 +12,14 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await mkdir(output); await mkdir(design);
     await writeFile(path.join(design, "original.png"), "design pixels");
     const viewer = ["assets/pdf-preview-test.js", "assets/pdf-preview-test.css", "assets/pdf_viewer-test.js"];
-    const player = ["assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/soundfont/sonivox.sf2"];
+    const player = ["assets/alphaTab.worker-test.js", "assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/soundfont/sonivox.sf2"];
     const required = ["index.html", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "pdf.worker-current.mjs", "playback/test/manifest.json", ...player, ...viewer];
     const decoders = pdfJsDecoderFiles.map(name => pdfJsWasmDirectory + name);
     await mkdir(path.join(output, pdfJsWasmDirectory), { recursive: true });
     for (const name of [...decoders, ...pdfJsLicenseFiles.map(name => pdfJsWasmDirectory + name)]) await writeFile(path.join(output, name), "decoder asset");
     await mkdir(path.join(output, 'assets'));
+    await mkdir(path.join(output, 'site'));
+    await writeFile(path.join(output, 'site/banner.webp'), 'website only');
     await mkdir(path.join(output, 'playback/test/soundfont'), { recursive: true });
     for (const file of required) await writeFile(path.join(output, file), "runtime asset");
     const { createHash } = await import('node:crypto');
@@ -55,6 +57,8 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await expect(verifyPrecache(output, design)).rejects.toThrow('Playback resource not precached');
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     const uniqueReport = await verifyPrecache(output, design);
+    await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, "assets/score-assistant-test.js"]));
+    await expect(verifyPrecache(output, design)).rejects.toThrow("Online assistant must load on demand");
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, ...required]));
     await expect(verifyPrecache(output, design)).resolves.toEqual(uniqueReport);
     const animation = "shared-layers-animation-current.webp";

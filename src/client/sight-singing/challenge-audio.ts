@@ -1,4 +1,5 @@
-import { checkMicrophoneSupport, MicrophoneFailure, requestMicrophone, type MicrophoneError } from '../playback/microphone';
+import { checkMicrophoneSupport, MicrophoneFailure, requestMicrophone, requestRecordingMicrophone, type MicrophoneError } from '../playback/microphone';
+import { watchCapture } from './capture-progress';
 import workletUrl from './capture-processor.js?url&no-inline';
 import { pcm16, waveFile } from '../playback/pcm-audio';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick } from '../playback/practice-metronome';
@@ -21,12 +22,15 @@ type CaptureCallbacks = {
 
 type CaptureMix = Pick<ChallengeMix, 'backing' | 'metronome'>;
 
-export async function measureRecordingLatency(signal: AbortSignal) {
+export async function measureRecordingLatency(parent: AbortSignal) {
   checkMicrophoneSupport();
+  parent.throwIfAborted();
   const context = new AudioContext();
-  let microphone: ReturnType<typeof requestMicrophone> | undefined, worklet: AudioWorkletNode | undefined;
+  const microphone = requestRecordingMicrophone(parent);
+  const { signal, stream } = microphone;
+  let worklet: AudioWorkletNode | undefined;
   const cleanup = () => {
-    microphone?.stop();
+    microphone.stop();
     worklet?.port.close();
     worklet?.disconnect();
     if (context.state !== 'closed') void context.close().catch(() => {});
@@ -34,8 +38,6 @@ export async function measureRecordingLatency(signal: AbortSignal) {
   signal.addEventListener('abort', cleanup, { once: true });
   try {
     signal.throwIfAborted();
-    microphone = requestMicrophone();
-    const { stream } = microphone;
     const [opened] = await new Promise<[MediaStream, void, void]>((resolve, reject) => {
       const abort = () => reject(signal.reason);
       signal.addEventListener('abort', abort, { once: true });
@@ -103,10 +105,12 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
   let cancelBacking: (() => void) | undefined;
   let backingGain: GainNode | undefined, clickGain: GainNode | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
+  let watchdog: ReturnType<typeof watchCapture> | undefined;
   const dispose = () => {
     if (!active) return;
     active = false;
     clearTimeout(deadline);
+    watchdog?.stop();
     cancelBacking?.();
     microphone?.stop();
     worklet?.port.close();
@@ -166,6 +170,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       if (!active) return;
       if ('count' in data) { callbacks.onCount(data.count); return; }
       const { samples, done } = data;
+      if (samples.length) watchdog?.progress();
       pitch.append(samples);
       const current = pitch.current('clear');
       // The singer's samples are calibrated, while the accompaniment/playhead
@@ -204,7 +209,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
       const output = click.time < melody.leadIn ? context.destination : clickGain;
       schedulePracticeClick(context, clickBuffers[click.accent], start + click.time, output);
     }
-    deadline = setTimeout(() => fail('audioInterrupted'), 5000 + (beatFrames * melody.beats + durationFrames + margin) / sampleRate * 1000);
+    watchdog = watchCapture((start - context.currentTime) * 1000, () => fail('audioInterrupted'));
     if (choirBacking) {
       backingGain = outputGain(context, mix.backing);
       cancelBacking = scheduleChoirBacking(context, choirBacking, start, backingGain, () => fail('audioFailure'));

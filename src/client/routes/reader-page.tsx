@@ -91,7 +91,7 @@ import { useEditingTool } from "../reader/use-editing-tool";
 import { useFingerWriting } from "../reader/use-finger-writing";
 import { useToolStyle } from "../reader/use-tool-style";
 
-const ScoreAssistant = import.meta.env.VITE_SCORE_ASSISTANT === "1" ? lazy(() => import("../reader/score-assistant")) : null;
+const loadAssistant = import.meta.env.VITE_SCORE_ASSISTANT === "1" ? () => import("../reader/score-assistant") : null;
 const ReaderEditingControls = lazy(() =>
   import("../reader/reader-editing-controls").then((module) => ({
     default: module.ReaderEditingControls,
@@ -160,6 +160,23 @@ function ReaderPageContent() {
   const assistantScope = JSON.stringify([preferenceOwner, assistantSession, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
   // undefined until first opened. Closing the panel keeps this score's session alive.
   const [assistant, setAssistant] = useState<boolean>();
+  const [ScoreAssistant, setScoreAssistant] = useState<typeof import("../reader/score-assistant").default>();
+  const [assistantLoadFailed, setAssistantLoadFailed] = useState(false);
+  // The online-only panel is not in the offline shell. A failed download
+  // must leave the score usable and allow a fresh attempt without a reload.
+  async function toggleAssistant() {
+    if (ScoreAssistant || assistant) return setAssistant(!assistant);
+    if (!loadAssistant) return;
+    setAssistantLoadFailed(false);
+    setAssistant(true);
+    try {
+      const module = await loadAssistant();
+      setScoreAssistant(() => module.default);
+    } catch {
+      setAssistant(false);
+      setAssistantLoadFailed(true);
+    }
+  }
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
   const [layerPanelTab, setLayerPanelTab] = useState<"shared" | "personal">("shared");
@@ -655,22 +672,23 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
-      {ScoreAssistant && assistantSession && !guestReadOnly && cloudState !== "trashed" && !reader.snapshot.accessDenied &&
+      {loadAssistant && assistantSession && !guestReadOnly && cloudState !== "trashed" && !reader.snapshot.accessDenied &&
         <>
         {assistantVisible && (assistantOnline || assistant !== undefined) &&
         <div className="reader-playback-entries reader-assistant-entry">
+          {assistantLoadFailed && <span role="alert">{t("assistant.loadFailed")}</span>}
           <TooltipTrigger>
-            <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={!!assistant}
-              onPress={() => setAssistant(!assistant)}>
+            <Button className="reader-playback-entry" aria-busy={!!assistant && !ScoreAssistant} aria-label={t("assistant.title")} aria-expanded={!!assistant}
+              onPress={() => void toggleAssistant()}>
               <AssistantIcon />
             </Button>
             <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
           </TooltipTrigger>
         </div>}
-        {assistant !== undefined && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id])}
+        {ScoreAssistant && assistant !== undefined && <ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id])}
           visible={assistant && assistantVisible} online={assistantOnline}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
-          onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
+          onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} />}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
