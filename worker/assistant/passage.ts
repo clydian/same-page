@@ -66,9 +66,10 @@ function indexParts(parts: OrderedNode[]) {
   });
 }
 type Parts = ReturnType<typeof indexParts>;
-function readBar(parts: Parts, position: number, number: string) {
+function readBar(parts: Parts, position: number, number: string, timing = false) {
   const notes: Bars[number]["notes"] = [];
   const rests: string[] = [];
+  let quarters = 0;
   const first = parts[0][position];
   for (const [index, part] of parts.entries()) {
     const m = part[position];
@@ -94,6 +95,7 @@ function readBar(parts: Parts, position: number, number: string) {
       if (kind !== "note") {
         cursor += kind === "backup" ? -ticks : ticks;
         if (cursor < 0) throw Error("timing");
+        quarters = Math.max(quarters, cursor / m.divisions);
         previous = -1;
         continue;
       }
@@ -104,6 +106,7 @@ function readBar(parts: Parts, position: number, number: string) {
       if (previous < 0) throw Error("onset");
       const onset = previous / m.divisions,
         duration = ticks / m.divisions;
+      quarters = Math.max(quarters, onset + duration);
       const voice = value(entry, "voice", "1"),
         staff = value(entry, "staff", "1");
       if (children(entry, "rest").length) {
@@ -118,7 +121,17 @@ function readBar(parts: Parts, position: number, number: string) {
       if (!/^[A-G]$/.test(step) || !Number.isInteger(alter) || Math.abs(alter) > 2) throw Error("pitch");
       const accidental = ["♭♭", "♭", "", "♯", "♯♯"][alter + 2];
       const midi = (octave + 1) * 12 + "C D EF G A B".indexOf(step) + alter;
-      notes.push({ part: id, onset, voice, staff, name: step + accidental + octave, midi, duration });
+      const tied = timing && children(entry, "tie").some((t) => attributes(t)["@_type"] === "stop");
+      notes.push({
+        ...(tied ? { tied: true as const } : {}),
+        part: id,
+        onset,
+        voice,
+        staff,
+        name: step + accidental + octave,
+        midi,
+        duration,
+      });
     }
   }
   const bar = passage.parse({
@@ -128,7 +141,7 @@ function readBar(parts: Parts, position: number, number: string) {
     divisions: 1,
     notes: notes.sort((a, b) => a.onset - b.onset || a.midi - b.midi),
   });
-  return { bar, rests };
+  return { bar, rests, quarters };
 }
 
 // Pre-SDK readers require a unique number and a complete meter and key.
@@ -145,7 +158,7 @@ export function extract(parts: OrderedNode[], number: string) {
   return bar;
 }
 
-export function openScore(bytes: Uint8Array) {
+export function openScore(bytes: Uint8Array, timing = true) {
   const root = documentRoot(bytes),
     parts = children(root, "part"),
     indexed = indexParts(parts);
@@ -193,7 +206,7 @@ export function openScore(bytes: Uint8Array) {
       const number = label && lookup.get(label) === i ? label : "#" + (i + 1);
       let item;
       try {
-        const { bar, rests } = readBar(indexed, i, number);
+        const { bar, rests, quarters } = readBar(indexed, i, number, timing);
         item = {
           position: i + 1,
           number: label,
@@ -207,7 +220,7 @@ export function openScore(bytes: Uint8Array) {
           next = i + 1;
           break;
         }
-        result.push(bar);
+        result.push(timing ? { ...bar, position: i + 1, quarters: quarters || undefined } : bar);
       } catch {
         item = { position: i + 1, number: label, unavailable: true };
         budget -= JSON.stringify(item).length;

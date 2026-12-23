@@ -74,9 +74,11 @@ it("reopening uses the verified local PDF and does not download it again", async
   first.dispose();
   clearReaderDocumentCache();
   vi.mocked(loadPdfDocument).mockClear();
+  const read = vi.spyOn(Blob.prototype, "arrayBuffer");
   const second = await open();
   await vi.waitFor(() => expect(second.getSnapshot().status).toBe("ready"));
-  expect(Object.prototype.toString.call(vi.mocked(loadPdfDocument).mock.calls[0][0])).toBe("[object ArrayBuffer]");
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(loadPdfDocument).mock.calls[0][0]).toBe(await read.mock.results[0].value);
   await second.refresh();
   expect(pdfRequests).toBe(1);
 });

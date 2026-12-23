@@ -12,6 +12,12 @@ export async function serveStoredFile(context: Context<AppEnvironment>, file: {
     "Content-Type": file.contentType, ETag: file.etag,
     "X-Content-Type-Options": "nosniff", ...file.headers,
   });
+  // If-None-Match uses weak comparison and takes precedence over Range (RFC 9110 §13.2.2).
+  const noneMatch = context.req.header("If-None-Match");
+  if (noneMatch === "*" || noneMatch?.split(",").some(tag => tag.trim().replace(/^W\//, "") === file.etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+
   const rangeHeader = context.req.header("Range");
   const ifRange = context.req.header("If-Range");
   const useRange = rangeHeader && (!ifRange || ifRange === file.etag);
@@ -19,11 +25,6 @@ export async function serveStoredFile(context: Context<AppEnvironment>, file: {
   if (useRange && !range) {
     headers.set("Content-Range", `bytes */${file.sizeBytes}`);
     return new Response(null, { status: 416, headers });
-  }
-
-  const noneMatch = context.req.header("If-None-Match")?.split(/\s*,\s*/);
-  if (!range && (noneMatch?.includes(file.etag) || noneMatch?.includes("*"))) {
-    return new Response(null, { status: 304, headers });
   }
 
   if (range) {

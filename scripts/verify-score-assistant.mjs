@@ -43,7 +43,26 @@ try {
       return route.fulfill({
         json: {
           info: { source: "pdf", reason: "region" },
-          answer: { basis: "visual", blocks: [{ type: "Text", text: "从第二段开始" }] },
+          answer: {
+            basis: "visual",
+            blocks: [{ type: "Text", text: "从第二段开始" }],
+            surfaces: [
+              {
+                dataModel: { note: "" },
+                components: [
+                  { id: "root", component: "Column", children: ["input", "draft"] },
+                  { id: "input", component: "TextField", label: "想追问什么", value: { "@path": "/note" } },
+                  {
+                    id: "draft",
+                    component: "Button",
+                    child: "label",
+                    action: { event: { name: "draft", context: { note: { "@path": "/note" } } } },
+                  },
+                  { id: "label", component: "Text", text: "填入追问" },
+                ],
+              },
+            ],
+          },
           used: [],
         },
       });
@@ -55,14 +74,20 @@ try {
   if (!(await entry.isVisible())) await page.locator(".page-reader__viewport").click();
   // Vite can request both a module preload and the actual dynamic import.
   const assistantScript = /\/score-assistant-[\w-]+\.js(?:\?|$)/;
-  await page.route(assistantScript, (route) => route.abort());
+  // Older WebKit and Chromium cannot recover the original URL in this document.
+  let failedEntry;
+  await page.route(assistantScript, (route) => {
+    const url = route.request().url();
+    failedEntry ??= url;
+    return url === failedEntry ? route.abort() : route.continue();
+  });
   await entry.click();
   await expect(page.getByText("助理加载失败，请重试。")).toBeVisible();
-  await page.unroute(assistantScript);
   await entry.click();
   const dialog = page.locator("dialog.score-assistant");
   const input = dialog.locator("form textarea");
   await expect(input).toBeVisible();
+  await page.unroute(assistantScript);
   const initial = await dialog.boundingBox();
   const line = await input.evaluate(field => field.clientHeight);
   await input.fill("第一行");
@@ -150,8 +175,11 @@ try {
   await expect(image).toHaveAttribute("src", draftImage);
   assert.equal(sent.length, 2);
   const markdown = /\/assistant-markdown-[\w-]+\.js(?:\?|$)/;
-  await page.route(markdown, route => route.abort());
-  const failed = page.waitForEvent("requestfailed", { predicate: request => markdown.test(request.url()), timeout: 10000 });
+  await page.route(markdown, (route) => route.abort());
+  const failed = page.waitForEvent("requestfailed", {
+    predicate: (request) => markdown.test(request.url()),
+    timeout: 10000,
+  });
   await input.press("Enter");
   await failed;
   await expect(dialog.getByText("从第二段开始")).toBeVisible();
@@ -161,6 +189,11 @@ try {
   await context.setOffline(false);
   await expect(dialog.locator(".sa-prose").getByText("从第二段开始")).toBeVisible();
   assert.equal(sent[2].history, undefined);
+  assert.equal(sent[2].catalog, 1);
+  await dialog.getByLabel("想追问什么").fill("如何起拍");
+  await dialog.getByText("填入追问").click();
+  await expect(input).toHaveValue("如何起拍");
+  assert.equal(sent.length, 3);
   await input.fill("取消授权");
   revoked = true;
   await input.press("Enter");
@@ -168,7 +201,9 @@ try {
   await expect(input).toHaveCount(0);
   await expect(image).toHaveCount(0);
   assert.equal(sent.length, 3);
-  console.log("Verified keyboard crop, original-image retry, draft preservation, Markdown recovery and denied access.");
+  console.log(
+    "Verified keyboard crop, original-image retry, draft preservation, Markdown recovery and denied access.",
+  );
 } finally {
   try {
     await browser?.close();

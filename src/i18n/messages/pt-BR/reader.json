@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Reproduzir um vídeo local sem enviá-lo",
     "sourcesChanged": "As fontes mudaram. As conversas anteriores estão ocultas. Confira antes de perguntar novamente.",
     "modelChanged": "O modelo anterior está indisponível. Confira o modelo antes de perguntar.",
     "adjustRegion": "Ajustar seleção",

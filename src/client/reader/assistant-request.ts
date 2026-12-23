@@ -72,6 +72,7 @@ export async function request(
     body: JSON.stringify(
       selection.parse({
         protocol: 3,
+        catalog: 1,
         version,
         page,
         notationId: null,

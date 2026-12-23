@@ -817,8 +817,17 @@ export default function ScoreAssistant(
                     {turn.answer ? (
                       <AnswerSurface
                         answer={turn.answer}
+                        selection={turn.attached ? turn.image : undefined}
+                        audioFiles={source.audioFiles}
+                        path={path}
                         listening={reading}
                         audio={audio}
+                        onDraft={(message) => {
+                          if (reading && !pending && !dictating)
+                            edit((draft) =>
+                              [draft, message].filter(Boolean).join(" ").slice(0, questionLimit),
+                            );
+                        }}
                         bars={turn.bars}
                         onPractice={props.onPractice}
                       />

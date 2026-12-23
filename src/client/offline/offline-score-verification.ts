@@ -7,19 +7,19 @@ import { annotationLayerSummarySchema, annotationPayloadSchema, type AnnotationL
 import { findActiveOfflineScore, type OfflineScoreRecord, type OfflineSnapshotRecord } from "../platform/local-database";
 import { assertLocalWorkspaceActive, type LocalWorkspace } from "../platform/local-workspace";
 
-const verificationTasks = new WeakMap<Blob, Map<string, Promise<boolean>>>();
+const verificationTasks = new WeakMap<Blob, Map<string, Promise<ArrayBuffer | null>>>();
 const waiting: Array<() => void> = [];
 let running = 0;
 
 // Deduplicate only in-flight checks. Opening again always validates current bytes.
 export function verifyOfflineScore(record: OfflineScoreRecord) {
-  return verifyOfflineScoreWithDiagnostics(record, diagnosticScope());
+  return verifyOfflineScoreWithDiagnostics(record, diagnosticScope()).then(Boolean);
 }
 
 function verifyOfflineScoreWithDiagnostics(record: OfflineScoreRecord, report: ReturnType<typeof diagnosticScope>) {
   if (!(record.blob instanceof Blob)) {
     report({ operation: "storage", category: "validation", stage: "decode", step: "offline-file", errorType: "ValidationError" });
-    return Promise.resolve(false);
+    return Promise.resolve(null);
   }
   const identity = JSON.stringify([record.key, record.verifiedAt, record.sha256, record.blob.size, record.annotationSnapshot]);
   let tasks = verificationTasks.get(record.blob);
@@ -46,32 +46,27 @@ async function verifyRecord(record: OfflineScoreRecord, report: ReturnType<typeo
   let step: DiagnosticStep = "offline-file";
   const invalid = () => {
     report({ operation: "storage", category: "validation", stage: "decode", step, errorType: "ValidationError" });
-    return false;
+    return null;
   };
   try {
     if (!record.blob.size || !record.verifiedAt) return invalid();
-    if (await sha256Hex(await readOfflineFileBytes(record.blob)) !== record.sha256) return invalid();
+    const bytes = await readOfflineFileBytes(record.blob);
+    if (await sha256Hex(bytes) !== record.sha256) return invalid();
     step = "offline-snapshot";
-    if (!record.annotationSnapshot?.verifiedAt) return invalid();
-    const layers = record.annotationSnapshot.layers;
-    if (!Array.isArray(layers) || !Array.isArray(record.annotationSnapshot.annotations)) return invalid();
-    for (const layer of record.annotationSnapshot.layers) {
-      annotationLayerSummarySchema.parse(layer);
-      if (layer.scopeKey !== record.scopeKey) return invalid();
-    }
-    if (!hasCompleteOfflineLayers(layers, record.ownerKey)) return invalid();
-    const layerIds = new Set(layers.map((layer) => layer.id));
-    for (const annotation of record.annotationSnapshot.annotations) {
-      if (typeof annotation !== "object" || annotation === null) return invalid();
-      if (annotation.scopeKey !== record.scopeKey || !layerIds.has(annotation.layerId)) return invalid();
-      if (annotation.payload) annotationPayloadSchema.parse(annotation.payload);
-    }
-    return true;
+    return hasCompleteOfflineSnapshot(record) ? bytes : invalid();
   } catch (error) {
     if (diagnosticErrorType(error) === "ValidationError") return invalid();
     report({ operation: "storage", category: "internal", stage: "decode", step, errorType: diagnosticErrorType(error) });
     throw error;
   }
+}
+
+export function hasCompleteOfflineSnapshot(record: OfflineSnapshotRecord) {
+  if (!record.annotationSnapshot?.verifiedAt || !hasValidSnapshotShape(record)) return false;
+  const { layers, annotations } = record.annotationSnapshot;
+  if (!hasCompleteOfflineLayers(layers, record.ownerKey)) return false;
+  const layerIds = new Set(layers.map(layer => layer.id));
+  return annotations.every(annotation => layerIds.has(annotation.layerId));
 }
 
 // Invalid snapshots remain stored for recovery, but never become readable or
@@ -93,20 +88,20 @@ export function hasCompleteOfflineLayers(layers: AnnotationLayerSummary[], owner
 }
 
 type OfflineInspection = { record: OfflineScoreRecord | null; invalid: boolean };
-const inspections = new Map<string, Promise<OfflineInspection>>();
+const inspections = new Map<string, Promise<OfflineInspection & { bytes: ArrayBuffer | null }>>();
 // A committed mutation invalidates sharing, including writes from another tab.
 // Thus a newly read corrupt replacement cannot inherit an older in-flight result.
 Dexie.on("storagemutated", () => inspections.clear());
 
-export async function inspectOfflineScore(workspace: LocalWorkspace, report = diagnosticScope()): Promise<OfflineInspection> {
+export async function inspectOfflineScore(workspace: LocalWorkspace, report = diagnosticScope(), receiveBytes?: (bytes: ArrayBuffer) => void): Promise<OfflineInspection> {
   await assertLocalWorkspaceActive(workspace);
   const identity = JSON.stringify([workspace.scopeKey, workspace.sessionEpoch]);
   let task = inspections.get(identity);
   if (!task) {
     task = (async () => {
       const record = await diagnoseLocalOperation("offline-read", () => findActiveOfflineScore(workspace.ownerKey, workspace.choirId, workspace.scoreId), { report });
-      const valid = record ? await verifyOfflineScoreWithDiagnostics(record, report) : false;
-      return { record: valid ? record ?? null : null, invalid: Boolean(record && !valid) };
+      const bytes = record ? await verifyOfflineScoreWithDiagnostics(record, report) : null;
+      return { bytes, record: bytes ? record ?? null : null, invalid: Boolean(record && !bytes) };
     })();
     inspections.set(identity, task);
     const current = task;
@@ -114,11 +109,18 @@ export async function inspectOfflineScore(workspace: LocalWorkspace, report = di
   }
   const result = await task;
   await assertLocalWorkspaceActive(workspace);
-  return result;
+  // PDF.js may transfer this buffer. Only one reader can take it, and
+  // status observers never retain it in their live query results.
+  if (receiveBytes && result.bytes) {
+    const bytes = result.bytes;
+    result.bytes = null;
+    receiveBytes(bytes);
+  }
+  return { record: result.record, invalid: result.invalid };
 }
 
-export async function findVerifiedOfflineScore(workspace: LocalWorkspace) {
-  return (await inspectOfflineScore(workspace)).record;
+export async function findVerifiedOfflineScore(workspace: LocalWorkspace, receiveBytes?: (bytes: ArrayBuffer) => void) {
+  return (await inspectOfflineScore(workspace, diagnosticScope(), receiveBytes)).record;
 }
 
 export async function sha256Hex(data: ArrayBuffer) {

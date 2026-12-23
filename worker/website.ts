@@ -62,6 +62,8 @@ export async function website(request: Request, env: Env) {
   }
   if (pathname === "/" && url.searchParams.has("join")) return;
   if (pathname.startsWith("/app/") || pathname.startsWith("/api/") || pathname.startsWith("/_releases/")) return;
+  // Static playback notices such as soundfont/LICENSE have no extension.
+  if (pathname.startsWith("/playback/") || pathname.startsWith("/soundfont/")) return;
   // Vite serves extensionless development modules such as /@vite/client
   // and /@react-refresh through the asset binding.
   if (env.RELEASE_CHANNELS_ENABLED !== "true" && pathname.startsWith("/@")) return;

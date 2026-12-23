@@ -307,6 +307,16 @@ it("does not carry Android fullscreen launch compatibility into the install guid
   expect(localStorage.getItem("install-app-seen")).toBeNull();
 });
 
+it("moves focus from the disappearing login link to My Drives when the session resolves", () => {
+  session(null, true);
+  const view = render(website());
+  screen.getByRole("link", { name: "登录" }).focus();
+  session("user-a");
+  view.rerender(website());
+  expect(screen.queryByRole("link", { name: "登录" })).toBeNull();
+  expect(screen.getByRole("link", { name: "我的云盘" })).toHaveFocus();
+});
+
 it.each(["browser", "fullscreen"])("keeps a signed-in desktop browser at the public homepage in %s mode", async mode => {
   simulateDisplayMode(mode);
   render(website());
