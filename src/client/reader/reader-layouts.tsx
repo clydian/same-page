@@ -255,15 +255,16 @@ export function PageLayout({
                   data-page-turn-current={item.position === 0 || undefined}
                   data-page-turn-target={item.page === pager.targetPage || undefined}
                   key={pager.renderKey(item.page)}
-                  style={{
-                    "--page-turn-slot-offset": `${item.position * (item.position < 0 ? leftDistance : rightDistance)}px`,
-                    ...(item.position !== 0 ? {
-                      width: size.width, height: size.height,
-                      left: position.x - Math.max(0, (size.width - renderedWidth) / 2),
-                      top: position.y - Math.max(0, (size.height - renderedHeight) / 2),
-                      visibility: zoom > 1 && pager.phase === "idle" ? "hidden" : undefined,
-                    } : {}),
-                  } as CSSProperties}
+                  style={item.position === 0 ? undefined : {
+                    // Lay out neighboring sheets together. Separate transforms can
+                    // round touching edges to different device pixels in WebKit.
+                    width: size.width, height: size.height,
+                    left: position.x - Math.max(0, (size.width - renderedWidth) / 2)
+                      + (item.position < 0 ? -leftDistance : rightDistance),
+                    right: "auto",
+                    top: position.y - Math.max(0, (size.height - renderedHeight) / 2),
+                    visibility: zoom > 1 && pager.phase === "idle" ? "hidden" : undefined,
+                  }}
                 >
                   <div
                     className="page-reader__content page-reader__paper"
