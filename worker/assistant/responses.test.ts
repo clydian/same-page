@@ -371,43 +371,54 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
       { headers: { "Content-Type": "text/event-stream" } },
     );
   }
-  const run = vi
-    .fn()
-    .mockResolvedValueOnce(
-      frame(
-        {
-          tool_calls: [
-            {
-              index: 0,
-              id: "first",
-              type: "function",
-              function: { name: "read_sources", arguments: JSON.stringify(args) },
-            },
-          ],
-        },
-        "tool_calls",
-      ),
-    )
-    .mockResolvedValueOnce(frame({ content: "听开头。" }, "stop"));
+  const run = vi.fn();
+  const select = (widgets: string[]) =>
+    run
+      .mockResolvedValueOnce(
+        frame(
+          {
+            tool_calls: [
+              {
+                index: 0,
+                id: "first",
+                type: "function",
+                function: { name: "read_sources", arguments: JSON.stringify({ ...args, widgets }) },
+              },
+            ],
+          },
+          "tool_calls",
+        ),
+      )
+      .mockResolvedValueOnce(frame({ content: "听开头。" }, "stop"));
   const check = vi.fn(async () => {});
-  const result = await lesson(
-    { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn() },
-    "开头怎么唱？",
-    [],
-    1,
-    2,
-    {
-      association: "linked",
-      read: async (ns) => scoreExcerpt(mxl, ns),
-    },
-    { entries: [], used: [], read: async () => [] },
-    undefined,
-    new AbortController().signal,
-    check,
-  );
+  const ask = () =>
+    lesson(
+      { model: "gemma", ai: { run } as unknown as Ai, delta: vi.fn() },
+      "展示 A2UI 组件，试听开头的和弦",
+      [],
+      1,
+      2,
+      {
+        association: "linked",
+        read: async (ns) => scoreExcerpt(mxl, ns),
+      },
+      { entries: [], used: [], read: async () => [] },
+      undefined,
+      new AbortController().signal,
+      check,
+    );
+  select(args.widgets);
+  const result = await ask();
   expect(check).toHaveBeenCalledOnce();
   expect(run).toHaveBeenCalledTimes(2);
   expect(JSON.stringify(run.mock.calls[0][1])).not.toMatch(/C4|image_url/);
   expect(JSON.stringify(run.mock.calls[1][1])).toContain("C4");
   expect(result.answer.blocks.map((b) => b.type)).toEqual(["Text", "Keyboard", "Tabs"]);
+
+  // The same request must not manufacture controls from keywords.
+  select([]);
+  expect((await ask()).answer.blocks).toEqual([{ type: "Text", text: "听开头。" }]);
+  run.mockResolvedValueOnce(frame({ content: "只回答文字。" }, "stop"));
+  expect((await ask()).answer.blocks).toEqual([{ type: "Text", text: "只回答文字。" }]);
+  expect(run).toHaveBeenCalledTimes(5);
 });
