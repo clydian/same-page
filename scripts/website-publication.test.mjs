@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
@@ -50,7 +51,7 @@ function fixture(t) {
   };
   const preflight = async () => path => new Response(readFileSync(cwd + path), { headers: { "content-type": "text/javascript" } });
   const publish = (sha, check = preflight) => publishWebsite(bucket, root, false, { sha, cwd, preflight: check });
-  return { cwd, base, website, app, mixed, render, publish, store, writes };
+  return { cwd, root, base, website, app, mixed, render, publish, store, writes };
 }
 
 test("failed upload or bad MIME keeps previous HTML; App successor catches up once; stale retries cannot overwrite", async t => {
@@ -130,4 +131,23 @@ test("a competing HTML change during staging fails the conditional switch", asyn
     return new Response(readFileSync(f.cwd + path), { headers: { "content-type": "text/javascript" } });
   }), /changed during publication/);
   assert.equal(f.store.get(key), concurrent);
+});
+
+test("publishes the page revision with the entry only after verifying every file", async t => {
+  const f = fixture(t);
+  const key = "public-intro/site/index.html";
+  f.render("entry");
+  const revision = createHash("sha256").update("pages/en.txt").update("English").digest("hex");
+  const html = readFileSync(f.root + "/index.html", "utf8");
+  writeFileSync(f.root + "/index.html", html + `<meta name="website-pages" content="${revision}">`);
+  mkdirSync(f.root + "/pages");
+  writeFileSync(f.root + "/pages/en.txt", "English");
+  assert.equal(await f.publish(f.website), "published");
+  const entry = f.store.get(key);
+  assert.equal(entry.customMetadata.pages, revision);
+  assert.equal(f.writes.at(-1), key);
+  assert.equal(f.store.get(`public-intro/site/pages/${revision}/en.txt`).arrayBuffer().toString(), "English");
+  writeFileSync(f.root + "/index.html", html + `<meta name="website-pages" content="${"a".repeat(64)}">`);
+  await assert.rejects(f.publish(f.app), /Incomplete website pages/);
+  assert.equal(f.store.get(key), entry);
 });

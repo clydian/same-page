@@ -42,6 +42,32 @@ it("serves executable website assets after S3 normalizes R2 metadata keys", asyn
   }
 });
 
+it("keeps discovery on public pages and private responses out of search", async () => {
+  const key = "public-intro/site/index.html";
+  await env.FRONTEND_RELEASES!.put(key, "legacy");
+  expect(await (await call("/faq")).text()).toBe("legacy");
+  expect((await call("/en/")).status).toBe(503);
+  await env.FRONTEND_RELEASES!.put(key, "<h1>合谱</h1>", { customMetadata: { pages: A } });
+  await env.FRONTEND_RELEASES!.put(`public-intro/site/pages/${A}/en.txt`, '<html lang="en"><title>English</title><div id="root"><h1>Choir</h1></div></html>');
+  const home = await call("/en/?source=test");
+  expect(home.headers.has("X-Robots-Tag")).toBe(false);
+  expect(await home.text()).toBe('<html lang="en"><title>English</title><div id="root"><h1>Choir</h1></div></html>');
+  const etag = home.headers.get("ETag")!;
+  const head = await call("/en/", { method: "HEAD" });
+  expect(head.headers.get("ETag")).toBe(etag);
+  expect(head.body).toBeNull();
+  expect((await call("/en/", { headers: { "If-None-Match": etag } })).status).toBe(304);
+  expect(await (await call("/", { headers: { "If-None-Match": etag } })).text()).toContain("合谱");
+  expect((await call("/en/missing")).status).toBe(404);
+  expect(await (await call("/robots.txt")).text()).toContain("Sitemap: https://samepage.clyapps.com/sitemap.xml");
+  const sitemap = await (await call("/sitemap.xml")).text();
+  expect(sitemap).toContain("/en/choral-part-practice");
+  expect(sitemap).not.toMatch(/\/(app|choirs|api|sample)\b/);
+  for (const path of ["/app/drives", "/choirs/deep", "/api/auth/get-session", "/?join=1"]) {
+    expect((await call(path)).headers.get("X-Robots-Tag")).toContain("noindex");
+  }
+});
+
 it("checks website, public media and legacy asset metadata without opening their bodies", async ({ onTestFinished }) => {
   const bucket = env.FRONTEND_RELEASES!;
   const hash = await digest("asset");

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { contentType, immutablePut, openFrontendReleaseBucket } from "./frontend-release.mjs";
@@ -19,7 +20,8 @@ export async function publishWebsite(bucket, root = "dist/client/site", initial 
   const html = await readFile(root + "/index.html");
   assert.match(html.toString(), /src="\/site\/assets\/[^"]+\.js"/);
   assert.doesNotMatch(html.toString(), /same-page-build-id|manifest\.webmanifest/);
-  if (previous && html.equals(Buffer.from(await previous.arrayBuffer()))) return "unchanged";
+  const pages = html.toString().match(/<meta name="website-pages" content="([a-f0-9]{64})">/)?.[1];
+  if (previous && pages === previous.customMetadata?.pages && html.equals(Buffer.from(await previous.arrayBuffer()))) return "unchanged";
   const get = sha && !initial ? await preflight(sha) : null;
   for (const name of await readdir(root + "/assets")) {
     assert.match(name, /^[\w.-]+$/);
@@ -27,6 +29,19 @@ export async function publishWebsite(bucket, root = "dist/client/site", initial 
     await immutablePut(bucket, prefix + file, await readFile(root + "/" + file), {
       contentType: name.endsWith(".svg") ? "image/svg+xml" : contentType(name),
     });
+  }
+  // Stage immutable documents before switching the entry and its pointer together.
+  if (pages) {
+    const files = await readdir(root + "/pages");
+    assert.ok(files.length);
+    const hash = createHash("sha256");
+    for (const file of files.sort()) {
+      assert.match(file, /^[\w-]+\.txt$/);
+      const bytes = await readFile(root + "/pages/" + file);
+      hash.update("pages/" + file).update(bytes);
+      await immutablePut(bucket, prefix + "pages/" + pages + "/" + file, bytes, { contentType: contentType("index.html") });
+    }
+    assert.equal(hash.digest("hex"), pages, "Incomplete website pages");
   }
   // Test the public Worker before committing HTML, including the historical
   // R2 octet-stream failure that returned HTTP 200 but a blank page.
@@ -39,7 +54,7 @@ export async function publishWebsite(bucket, root = "dist/client/site", initial 
   }
   assert.ok(await bucket.put(key, html, {
     onlyIf: previous ? { etagMatches: previous.etag } : { etagDoesNotMatch: "*" },
-    customMetadata: { contentType: contentType(key), ...(sha && { source: sha }) },
+    customMetadata: { contentType: contentType(key), ...(pages && { pages }), ...(sha && { source: sha }) },
   }), "Website changed during publication");
   assert.deepEqual(Buffer.from(await (await bucket.get(key)).arrayBuffer()), html);
   return "published";

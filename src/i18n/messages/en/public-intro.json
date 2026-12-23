@@ -101,5 +101,17 @@
       "title": "One score across your devices",
       "description": "Install Same Page on Android, iPhone, iPad, Windows, or Mac to open the same scores and notes on any device."
     }
+  },
+  "guides": {
+    "title": "SamePage | Choir score sharing and choral part practice",
+    "summary": "Share PDF sheet music with your choir in SamePage. Mark breaths and entrances on separate layers, then hear your part against the other voices in a MusicXML score.",
+    "sharing": "How to share sheet music annotations with your choir",
+    "shareTask": "Everyone needs a breath at bar 12, but only the altos enter half a beat later. Upload one PDF. Mark the breath on a shared layer for the whole choir and the entrance on the alto layer. Singers can choose which cues to show.",
+    "parts": "Choral part practice with MusicXML",
+    "partTask": "Do you drift into the soprano line? Loop from one bar before your entrance to the end of the phrase. Sing three passes. Solo your part, bring back a neighboring voice, then mute your own part and find your entrance against the harmony.",
+    "sight": "Sight-singing and rhythm practice for choir singers",
+    "pitchTask": "Sing Do, Re, Mi, Re, Do. Hold the last note for two beats. Allow microphone access and compare the first and last Do on the pitch monitor. If you land flat, sing Mi straight down to Do, then add Re back in.",
+    "rhythmTask": "Set the metronome to 4/4 at 60 BPM. Clap once on beat one, twice evenly on two, rest on three and clap once on four. Repeat for four bars. Check for an early return after the rest, then sing Do, Re, Mi, Do to that rhythm.",
+    "members": "Drive members can open sight-singing and rhythm exercises under Tools. Try a short exercise, find the first note or beat that went astray and repeat it. The feedback below is for these exercises. You can use the pitch monitor and metronome separately."
   }
 }
