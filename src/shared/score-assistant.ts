@@ -94,12 +94,12 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
-  quality: z.literal(true).optional(),
   protocol: z.union([z.literal(2), z.literal(3)]).optional(),
   // null opts into the file picker with no explicit choice. Older readers use a strict probe schema.
   notationId: z.string().min(1).max(128).nullable().optional(),
   context: z.string().length(43).optional(),
   model: model.optional(),
+  quality: z.literal(true).optional(),
   history: history.optional(),
   checkpoint: checkpoint.optional(),
   region: z.literal(true).optional(),

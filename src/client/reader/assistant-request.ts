@@ -72,10 +72,10 @@ export async function request(
     body: JSON.stringify(
       selection.parse({
         protocol: 3,
-        quality: trace && delta ? true : undefined,
         version,
         page,
         notationId: null,
+        quality: trace && delta ? true : undefined,
         ...payload,
       }),
     ),

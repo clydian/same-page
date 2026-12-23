@@ -3,7 +3,28 @@ import { assistantModels, componentNames, questionLimit } from "./score-assistan
 
 const count = z.int().nonnegative().max(1_000_000);
 const widget = z.enum(componentNames);
-const component = z.union([widget, z.literal("Text"), z.literal("Heading")]);
+// A2UI v1 basic catalog. No component ids, model data, labels or actions.
+export const component = z.enum([
+  ...componentNames,
+  "Text",
+  "Heading",
+  "Image",
+  "Icon",
+  "Video",
+  "AudioPlayer",
+  "Row",
+  "Column",
+  "List",
+  "Card",
+  "Modal",
+  "Divider",
+  "Button",
+  "TextField",
+  "CheckBox",
+  "ChoicePicker",
+  "Slider",
+  "DateTimeInput",
+]);
 export const toolEvent = z.strictObject({
   name: z.enum(["read_musicxml", "read_page", "read_sources", "show_components", "invalid"]),
   outcome: z.enum(["ok", "issue", "handoff", "failed", "invalid"]),
@@ -85,6 +106,6 @@ export const qualityRecord = z.strictObject({
     .max(3),
   components: z
     .array(z.strictObject({ type: component, state: z.enum(["mounted", "empty", "unknown"]) }))
-    .max(32),
+    .max(216),
 });
 export type QualityRecord = z.infer<typeof qualityRecord>;

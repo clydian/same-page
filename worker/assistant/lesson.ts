@@ -187,11 +187,7 @@ export async function lesson(
   // The SDK may dispatch several calls in parallel. Serialize evidence updates so
   // simultaneous calls share one read budget and a single signed page handoff.
   let queue = Promise.resolve();
-  function execute(
-    name: import("../../src/shared/assistant-quality").ToolEvent["name"],
-    args: z.infer<typeof sources>,
-  ) {
-    const started = config.trace ? Date.now() : 0;
+  function execute(name: string, args: z.infer<typeof sources>) {
     const run = queue
       .then(async () => {
         signal.throwIfAborted();
@@ -236,9 +232,10 @@ export async function lesson(
         fatal = error;
         return { issue: "Access or source failed." };
       });
+    const started = config.trace ? Date.now() : 0;
     queue = run.then((result) => {
       config.trace?.({
-        name,
+        name: name as import("../../src/shared/assistant-quality").ToolEvent["name"],
         ms: Date.now() - started,
         outcome: fatal
           ? "failed"

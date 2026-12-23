@@ -1,6 +1,6 @@
 import { QualitySettings } from "./assistant-quality";
 import { safeText } from "../../shared/assistant-quality";
-import { startQuality, useQuality } from "./use-quality";
+import { describeComponents, startQuality, useQuality } from "./use-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, type Access } from "./assistant-access";
@@ -425,7 +425,7 @@ export default function ScoreAssistant(
       );
       if (record) {
         record.outcome = "ok";
-        record.components = answer.blocks.map(({ type }) => ({ type, state: "unknown" }));
+        record.components = describeComponents(answer);
         if (!record.omitted)
           record.answer = safeText(answer.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n"));
       }

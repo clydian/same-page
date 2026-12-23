@@ -1,8 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import type { QualityRecord } from "../../shared/assistant-quality";
-import { safeText } from "../../shared/assistant-quality";
+import { component, safeText } from "../../shared/assistant-quality";
 import { buildId } from "../../shared/build";
 import type { Turn } from "./assistant-chats";
+
+// Older replies only have blocks. A catalog surface can contain nested controls.
+export function describeComponents(answer: {
+  blocks: { type: string }[];
+  surfaces?: { components: { component: string }[] }[];
+}) {
+  const names = [
+    ...answer.blocks.map((b) => b.type),
+    ...(answer.surfaces ?? []).flatMap((s) => s.components.map((c) => c.component)),
+  ];
+  return names.flatMap((name) => {
+    const type = component.safeParse(name);
+    return type.success ? [{ type: type.data, state: "unknown" as const }] : [];
+  });
+}
 
 export function startQuality(
   chat: string,
@@ -101,10 +116,20 @@ export function useQuality(user?: string | null) {
         return;
       }
       const section = container?.querySelector('[data-turn="' + record.turn + '"]');
-      const blocks = section?.querySelectorAll(".sa-stack > div");
-      record.components.forEach((component, i) => {
-        const node = blocks?.[i];
-        if (node) component.state = node.childElementCount || node.textContent ? "mounted" : "empty";
+      const stack = section?.querySelector(".sa-stack");
+      const blocks = stack?.querySelectorAll(":scope > div");
+      const wrapped =
+        blocks?.length === record.components.length && stack?.childElementCount === blocks.length;
+      const matched = new Set<Element>();
+      record.components.forEach((control, i) => {
+        const tag = "a2ui-basic-" + control.type.toLowerCase();
+        const node = wrapped
+          ? blocks[i]
+          : Array.from(stack?.querySelectorAll(tag) ?? []).find((el) => !matched.has(el));
+        if (!node) return;
+        matched.add(node);
+        control.state =
+          node.localName === tag || node.childElementCount || node.textContent ? "mounted" : "empty";
       });
       if (!(await exchange(user, { action: "record", generation, record }))?.saved) throw Error();
       if (check === revision.current) notify("saved");
