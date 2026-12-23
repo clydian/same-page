@@ -203,6 +203,9 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   const uploaded = rows.find(row => row.name === '合成新版本.musicxml');
   assert.equal((await context.request.delete(`${base}/${uploaded.id}?expectedRevision=1`)).status(), 204);
   await readerView.goto(reader);
+  // This viewer opens the PDF cold. Document load can finish while the
+  // reader is still downloading the score and cannot paint a canvas yet.
+  await readerView.locator('.reader-shell').filter({ hasNot: readerView.locator('.reader-loading') }).waitFor();
   await expect(readerView.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
   const entry = readerView.getByRole('button', { name: '练习谱', exact: true });
   if (await readerView.locator('.reader-shell').getAttribute('data-chrome-visible') === null) {
