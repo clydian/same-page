@@ -28,7 +28,6 @@ import {
   authSessionResponseSchema,
   PASSWORD_POLICY,
   socialAuthProvidersResponseSchema,
-  type SocialAuthProvider,
 } from "../../shared/auth";
 import {
   type ChoirSummary,
@@ -37,6 +36,8 @@ import { authClient } from "../auth/auth-client";
 import { AppHeader } from "../components/app-header";
 import { type AppLocale, useAppLocale, useMessages } from "../../i18n";
 import { LanguageSelect } from "../components/language-select";
+
+type OtpPurpose = "registration" | "password-reset" | "first-password";
 
 type AuthView =
   | "identify"
@@ -79,9 +80,8 @@ export default function AuthPage() {
   const showMessage = useCallback((renderMessage: RenderMessage) => {
     setMessage(() => renderMessage);
   }, []);
-  const [otpRetryAt, setOtpRetryAt] = useState(0);
-  const [otpClock, setOtpClock] = useState(() => Date.now());
-  const [socialProviders, setSocialProviders] = useState<SocialAuthProvider[]>([]);
+  const { otpRetrySeconds, rememberOtpCooldown, clearOtpCooldown } = useOtpCooldown();
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const previousViewRef = useRef<AuthView>(view);
   const oauthCompletionHandledRef = useRef(false);
@@ -94,38 +94,6 @@ export default function AuthPage() {
   }, [view]);
 
   useEffect(() => {
-    if (otpRetryAt <= Date.now()) return;
-
-    const timer = setInterval(() => {
-      const now = Date.now();
-      setOtpClock(now);
-      if (now >= otpRetryAt) clearInterval(timer);
-    }, 1_000);
-    return () => clearInterval(timer);
-  }, [otpRetryAt]);
-
-  const otpRetrySeconds = Math.max(
-    0,
-    Math.ceil((otpRetryAt - otpClock) / 1_000),
-  );
-
-  const rememberOtpCooldown = (response: Response) => {
-    const retryAfter = Number(response.headers.get("Retry-After"));
-    const seconds =
-      response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.ceil(retryAfter)
-        : response.ok
-          ? AUTH_OTP_COOLDOWN_SECONDS
-          : 0;
-    if (seconds > 0) {
-      const now = Date.now();
-      setOtpClock(now);
-      setOtpRetryAt(now + seconds * 1_000);
-    }
-    return seconds;
-  };
-
-  useEffect(() => {
     let active = true;
     void diagnosticFetch("/api/auth/social-providers", { cache: "no-store" })
       .then(async (response) => {
@@ -136,7 +104,7 @@ export default function AuthPage() {
         return parsed.success ? parsed.data.providers : null;
       })
       .then((providers) => {
-        if (active && providers) setSocialProviders(providers);
+        if (active && providers) setGoogleAvailable(providers.includes("google"));
       })
       .catch(() => undefined);
     return () => {
@@ -156,15 +124,22 @@ export default function AuthPage() {
     ? t("authResendOtpCountdown", { seconds: otpRetrySeconds })
     : t("authResendOtp");
 
-  const identifyEmail = async (event: FormEvent) => {
-    event.preventDefault();
-    clearSocialEmailDraft();
+  const credentials = { email: email.trim().toLowerCase(), password };
+  const otpCredentials = { ...credentials, otp: otp.trim() };
+
+  const submitEmail = async (action: () => Promise<void>) => {
     setSubmitting(true);
     setMessage(null);
-    const response = await postJson(locale, "/api/auth/flow", {
-      email: normalizedEmail(email),
-    });
-    setSubmitting(false);
+    try {
+      await action();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const identifyEmail = async () => {
+    storeSocialEmailDraft("");
+    const response = await postJson(locale, "/api/auth/flow", { email: credentials.email });
     if (!response?.ok) {
       showMessage(t =>
         response?.status === 429
@@ -183,30 +158,19 @@ export default function AuthPage() {
     setView(parsed.data.flow);
   };
 
-  const signIn = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setMessage(null);
-    const { error } = await authClient.signIn.email({
-      email: normalizedEmail(email),
-      password,
-    });
+  const signIn = async () => {
+    const { error } = await authClient.signIn.email(credentials);
     if (error) {
-      setSubmitting(false);
       showMessage(t => t("authInvalidCredentials"));
       return;
     }
     await finishAuthentication();
-    setSubmitting(false);
   };
 
-  const sendOtp = async (purpose: "registration" | "password-reset" | "first-password", mode: "send" | "resend" = "send") => {
+  const sendOtp = async (purpose: OtpPurpose, mode: "send" | "resend" = "send") => {
     const registration = purpose === "registration";
-    setSubmitting(true);
-    setMessage(null);
     const path = registration ? "/api/auth/registration/request-otp" : "/api/auth/email-otp/request-password-reset";
-    const delivery = await postJson(locale, path, { email: normalizedEmail(email) });
-    setSubmitting(false);
+    const delivery = await postJson(locale, path, { email: credentials.email });
     const retryAfter = delivery ? rememberOtpCooldown(delivery) : 0;
 
     if (purpose === "first-password") {
@@ -236,46 +200,19 @@ export default function AuthPage() {
     showMessage(t => t(registration ? "authOtpSent" : "authResetOtpSent"));
   };
 
-  const signUp = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validPasswordConfirmation(password, passwordConfirmation)) {
-      showPasswordValidation();
-      return;
-    }
-    await sendOtp("registration");
-  };
-
-  const verifyRegistration = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setMessage(null);
-    const registration = await postJson(locale, "/api/auth/registration/complete", {
-      email: normalizedEmail(email),
-      otp: otp.trim(),
-      password,
-    });
+  const verifyRegistration = async () => {
+    const registration = await postJson(locale, "/api/auth/registration/complete", otpCredentials);
     if (!registration?.ok) {
-      setSubmitting(false);
       showMessage(t => t("authOtpInvalid"));
       return;
     }
     await finishAuthentication();
-    setSubmitting(false);
   };
 
-  const requestPasswordReset = async (event: FormEvent) => {
-    event.preventDefault();
-    await sendOtp("password-reset");
-  };
-
-  const verifyFirstPasswordOtp = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setMessage(null);
+  const verifyFirstPasswordOtp = async () => {
     const response = await postJson(locale, "/api/auth/email-otp/check-verification-otp", {
-      email: normalizedEmail(email), type: "forget-password", otp: otp.trim(),
+      email: credentials.email, type: "forget-password", otp: otp.trim(),
     });
-    setSubmitting(false);
     if (response?.ok) {
       setView("choose-password");
       return;
@@ -287,23 +224,13 @@ export default function AuthPage() {
         : t("authOtpInvalidOrLimit"));
   };
 
-  const setFirstPassword = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validPasswordConfirmation(password, passwordConfirmation)) {
-      showPasswordValidation();
-      return;
-    }
-    setSubmitting(true);
-    setMessage(null);
-    const response = await postJson(locale, "/api/auth/email-otp/reset-password", {
-      email: normalizedEmail(email), otp: otp.trim(), password,
-    });
+  const setFirstPassword = async () => {
+    const response = await postJson(locale, "/api/auth/email-otp/reset-password", otpCredentials);
     // If the response was lost, check the chosen password before retrying an
     // already consumed OTP. A successful login proves that setup completed.
     if (response?.ok || !response || response.status >= 500) {
-      const login = await authClient.signIn.email({ email: normalizedEmail(email), password })
+      const login = await authClient.signIn.email(credentials)
         .catch(() => null);
-      setSubmitting(false);
       if (login && !login.error) {
         setPassword("");
         setPasswordConfirmation("");
@@ -317,7 +244,6 @@ export default function AuthPage() {
         : t("authPasswordUnknown"));
       return;
     }
-    setSubmitting(false);
     if (response.status === 429) {
       showMessage(t => t("authRateLimited"));
       return;
@@ -326,38 +252,20 @@ export default function AuthPage() {
     showMessage(t => t("authOtpInvalidForSetup"));
   };
 
-  const resetPassword = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!validPasswordConfirmation(password, passwordConfirmation)) {
-      showPasswordValidation();
-      return;
-    }
-
-    setSubmitting(true);
-    setMessage(null);
-    const reset = await authClient.emailOtp.resetPassword({
-      email: normalizedEmail(email),
-      otp: otp.trim(),
-      password,
-    });
+  const resetPassword = async () => {
+    const reset = await authClient.emailOtp.resetPassword(otpCredentials);
     if (reset.error) {
-      setSubmitting(false);
       showMessage(t => t("authOtpInvalidNoReset"));
       return;
     }
 
-    const login = await authClient.signIn.email({
-      email: normalizedEmail(email),
-      password,
-    });
+    const login = await authClient.signIn.email(credentials);
     if (login.error) {
-      setSubmitting(false);
       setView("sign-in");
       showMessage(t => t("authPasswordResetSignIn"));
       return;
     }
     await finishAuthentication();
-    setSubmitting(false);
   };
 
   const entryLifetimeRef = useSettingsLifetime();
@@ -365,6 +273,12 @@ export default function AuthPage() {
   const returnContext = useMemo(() => loginReturn(location.search), [location.search]);
   const returnTarget = returnContext?.target;
   const returnReader = returnContext?.reader;
+  const enterChoir = useCallback(async (choirId: string) => {
+    const drive = `/choirs/${choirId}`;
+    const target = returnTarget?.startsWith(`${drive}/`) ? returnTarget : drive;
+    await navigate(target, { replace: Boolean(returnTarget), state: target === returnTarget ? { readerReturn: returnReader } : undefined });
+  }, [navigate, returnTarget, returnReader]);
+
   const finishAuthentication = useCallback(async () => {
     const isCurrent = captureSettingsLifetime(entryLifetimeRef);
     const lifecycle = await diagnosticFetch("/api/user/lifecycle").then(async (response) => response.ok ? response.json() : null).catch(() => null);
@@ -384,14 +298,13 @@ export default function AuthPage() {
     if (result.kind === "none") {
       await navigate(returnTarget ?? "/", { replace: true, state: returnTarget ? { readerReturn: returnReader } : undefined });
     } else if (result.kind === "enter") {
-      const target = returnTarget?.startsWith(`/choirs/${result.choir.id}/`) ? returnTarget : `/choirs/${result.choir.id}`;
-      await navigate(target, { replace: Boolean(returnTarget), state: target === returnTarget ? { readerReturn: returnReader } : undefined });
+      await enterChoir(result.choir.id);
     } else if (result.kind === "display-name") {
       setJoinChoir(result.choir); setView("join-choir");
     } else {
       setView("join-result"); showMessage(() => result.message);
     }
-  }, [navigate, entryLifetimeRef, returnTarget, returnReader, showMessage]);
+  }, [navigate, enterChoir, entryLifetimeRef, returnTarget, returnReader, showMessage]);
 
   useEffect(() => {
     const oauthResult = new URLSearchParams(location.search).get("oauth");
@@ -400,7 +313,6 @@ export default function AuthPage() {
     const remaining = new URLSearchParams(location.search); remaining.delete("oauth");
     void navigate(`/login${remaining.size ? `?${remaining}` : ""}`, { replace: true });
 
-    if (oauthResult === "error") return;
     if (oauthResult !== "complete") return;
 
     void confirmAuthenticatedSession()
@@ -409,19 +321,19 @@ export default function AuthPage() {
           showMessage(t => t("authOauthNoSession"));
           return;
         }
-        clearSocialEmailDraft();
+        storeSocialEmailDraft("");
         await finishAuthentication();
       })
       .finally(() => setSubmitting(false));
   }, [finishAuthentication, location.search, navigate, showMessage]);
 
-  const startSocialAuthentication = async (provider: SocialAuthProvider) => {
+  const startGoogleSignIn = async () => {
     setSubmitting(true);
     setMessage(null);
     storeSocialEmailDraft(email);
     const callback = returnTarget ? `${loginHref(returnTarget, returnReader)}&oauth=` : "/login?oauth=";
     const { error } = await authClient.signIn.social({
-      provider,
+      provider: "google",
       callbackURL: `${callback}complete`,
       errorCallbackURL: `${callback}error`,
     });
@@ -452,8 +364,7 @@ export default function AuthPage() {
     if (!isCurrent()) return;
     setSubmitting(false);
     if (result.kind === "enter") {
-      const target = returnTarget?.startsWith(`/choirs/${result.choir.id}/`) ? returnTarget : `/choirs/${result.choir.id}`;
-      await navigate(target, { replace: Boolean(returnTarget), state: target === returnTarget ? { readerReturn: returnReader } : undefined });
+      await enterChoir(result.choir.id);
     } else if (result.kind === "failed") {
       showMessage(() => result.message);
       if (result.restart) { setJoinChoir(null); setView("join-result"); }
@@ -466,9 +377,56 @@ export default function AuthPage() {
     setPassword("");
     setPasswordConfirmation("");
     setOtp("");
-    setOtpRetryAt(0);
+    clearOtpCooldown();
     setMessage(null);
   };
+
+  const emailSummary = (
+    <p className="auth-email" aria-label={t("authEmailSummary", { email: credentials.email })}>
+      {credentials.email}
+    </p>
+  );
+  const submitButton = (label: string, pending: string) => (
+    <Button type="submit" isDisabled={submitting}>{submitting ? pending : label}</Button>
+  );
+  const changeEmailButton = (disabled = false) => (
+    <Button type="button" className="text-button" isDisabled={disabled}
+      onPress={changeEmail}>{t("authChangeEmail")}</Button>
+  );
+  const resendPurpose = view === "verify-registration" ? "registration"
+    : view === "verify-password" ? "first-password" : "password-reset";
+  const resendButton = (
+    <Button type="button" className="text-button" isDisabled={submitting || otpRetrySeconds > 0}
+      onPress={() => void submitEmail(() => sendOtp(resendPurpose, "resend"))}>
+      {resendButtonLabel}
+    </Button>
+  );
+  const resetting = view === "reset-password";
+  const collectsPassword = resetting || view === "sign-up" || view === "choose-password";
+  const submitForm = (event: FormEvent, action: () => Promise<void>) => {
+    event.preventDefault();
+    if (collectsPassword && !validPasswordConfirmation(password, passwordConfirmation)) return showPasswordValidation();
+    return submitEmail(action);
+  };
+  const newPasswordFields = collectsPassword && (
+    <>
+      {emailSummary}
+      {resetting && <OtpField value={otp} onChange={setOtp} autoFocus />}
+      <PasswordField
+        label={t(resetting ? "authNewPasswordMinLabel" : "authPasswordMinLabel", { min: PASSWORD_POLICY.minLength })}
+        value={password}
+        onChange={setPassword}
+        autoComplete="new-password"
+        autoFocus={!resetting}
+      />
+      <PasswordField
+        label={t(resetting ? "authConfirmNewPassword" : "authConfirmPassword")}
+        value={passwordConfirmation}
+        onChange={setPasswordConfirmation}
+        autoComplete="new-password"
+      />
+    </>
+  );
 
   const viewPanel = (() => {
     switch (view) {
@@ -476,11 +434,9 @@ export default function AuthPage() {
         return {
           title: t("authIdentify"),
           form: (
-            <Form className="entry-form" onSubmit={identifyEmail}>
+            <Form className="entry-form" onSubmit={event => submitForm(event, identifyEmail)}>
               <EmailField value={email} onChange={setEmail} autoFocus />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authContinuing") : t("authContinue")}
-              </Button>
+              {submitButton(t("authContinue"), t("authContinuing"))}
             </Form>
           ),
         };
@@ -489,8 +445,8 @@ export default function AuthPage() {
           title: t("authSignIn"),
           description: t("authSignInDescription"),
           form: (
-            <Form className="entry-form" onSubmit={signIn}>
-              <EmailSummary email={email} />
+            <Form className="entry-form" onSubmit={event => submitForm(event, signIn)}>
+              {emailSummary}
               <PasswordField
                 label={t("authPassword")}
                 value={password}
@@ -498,9 +454,7 @@ export default function AuthPage() {
                 autoComplete="current-password"
                 autoFocus
               />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authSigningIn") : t("authSignIn")}
-              </Button>
+              {submitButton(t("authSignIn"), t("authSigningIn"))}
               <Button
                 type="button"
                 className="text-button"
@@ -512,9 +466,7 @@ export default function AuthPage() {
               >
                 {t("authForgotPassword")}
               </Button>
-              <Button type="button" className="text-button" onPress={changeEmail}>
-                {t("authChangeEmail")}
-              </Button>
+              {changeEmailButton()}
             </Form>
           ),
         };
@@ -523,51 +475,10 @@ export default function AuthPage() {
           title: t("authSignUp"),
           description: t("authSignUpDescription"),
           form: (
-            <Form className="entry-form" onSubmit={signUp}>
-              <EmailSummary email={email} />
-              <PasswordField
-                label={t("authPasswordMinLabel", { min: PASSWORD_POLICY.minLength })}
-                value={password}
-                onChange={setPassword}
-                autoComplete="new-password"
-                autoFocus
-              />
-              <PasswordField
-                label={t("authConfirmPassword")}
-                value={passwordConfirmation}
-                onChange={setPasswordConfirmation}
-                autoComplete="new-password"
-              />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authSendingOtp") : t("authSendOtp")}
-              </Button>
-              <Button type="button" className="text-button" onPress={changeEmail}>
-                {t("authChangeEmail")}
-              </Button>
-            </Form>
-          ),
-        };
-      case "verify-registration":
-        return {
-          title: t("authVerifyEmail"),
-          description: t("authVerifyEmailDescription", { email: normalizedEmail(email) }),
-          form: (
-            <Form className="entry-form" onSubmit={verifyRegistration}>
-              <OtpField value={otp} onChange={setOtp} autoFocus />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authVerifyingOtp") : t("authCompleteSignUp")}
-              </Button>
-              <Button
-                type="button"
-                className="text-button"
-                isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void sendOtp("registration", "resend")}
-              >
-                {resendButtonLabel}
-              </Button>
-              <Button type="button" className="text-button" onPress={changeEmail}>
-                {t("authChangeEmail")}
-              </Button>
+            <Form className="entry-form" onSubmit={event => submitForm(event, () => sendOtp("registration"))}>
+              {newPasswordFields}
+              {submitButton(t("authSendOtp"), t("authSendingOtp"))}
+              {changeEmailButton()}
             </Form>
           ),
         };
@@ -579,37 +490,41 @@ export default function AuthPage() {
             : t("authSetPasswordDescription"),
           form: (
             <div className="entry-form">
-              <EmailSummary email={email} />
-              {hasGoogle && socialProviders.includes("google") ? (
-                <Button className="primary-button" isDisabled={submitting} onPress={() => void startSocialAuthentication("google")}>
+              {emailSummary}
+              {hasGoogle && googleAvailable ? (
+                <Button className="primary-button" isDisabled={submitting} onPress={() => void startGoogleSignIn()}>
                   {t("authContinueGoogle")}
                 </Button>
               ) : null}
-              <Button className={hasGoogle && socialProviders.includes("google") ? "secondary-button" : "primary-button"}
-                isDisabled={submitting} onPress={() => void sendOtp("first-password")}>
+              <Button className={hasGoogle && googleAvailable ? "secondary-button" : "primary-button"}
+                isDisabled={submitting} onPress={() => void submitEmail(() => sendOtp("first-password"))}>
                 {submitting ? t("authContinuing") : t("authSetPasswordForEmail")}
               </Button>
-              <Button className="text-button" isDisabled={submitting} onPress={changeEmail}>{t("authChangeEmail")}</Button>
+              {changeEmailButton(submitting)}
             </div>
           ),
         };
-      case "verify-password":
+      case "verify-registration":
+      case "verify-password": {
+        const registration = view === "verify-registration";
         return {
           title: t("authVerifyEmail"),
-          description: t("authVerifySetPasswordDescription", { email: normalizedEmail(email) }),
+          description: t(registration ? "authVerifyEmailDescription" : "authVerifySetPasswordDescription", { email: credentials.email }),
           form: (
-            <Form className="entry-form" onSubmit={verifyFirstPasswordOtp}>
+            <Form className="entry-form" onSubmit={event => submitForm(event, registration ? verifyRegistration : verifyFirstPasswordOtp)}>
               <OtpField value={otp} onChange={setOtp} autoFocus />
-              <Button type="submit" isDisabled={submitting}>{submitting ? t("authVerifyingOtp") : t("authVerifyEmail")}</Button>
-              <Button className="text-button" isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void sendOtp("first-password")}>{resendButtonLabel}</Button>
-              <Button className="text-button" isDisabled={submitting} onPress={() => {
-                setView("set-password"); setMessage(null); setOtp("");
-              }}>{t("authBackSignInMethods")}</Button>
-              <Button className="text-button" isDisabled={submitting} onPress={changeEmail}>{t("authChangeEmail")}</Button>
+              {submitButton(t(registration ? "authCompleteSignUp" : "authVerifyEmail"), t("authVerifyingOtp"))}
+              {resendButton}
+              {!registration && (
+                <Button className="text-button" isDisabled={submitting} onPress={() => {
+                  setView("set-password"); setMessage(null); setOtp("");
+                }}>{t("authBackSignInMethods")}</Button>
+              )}
+              {changeEmailButton(!registration && submitting)}
             </Form>
           ),
         };
+      }
       case "choose-password":
         return {
           title: t("authSetPassword"),
@@ -617,17 +532,13 @@ export default function AuthPage() {
             ? t("authChoosePasswordGoogleDescription")
             : t("authChoosePasswordDescription"),
           form: (
-            <Form className="entry-form" onSubmit={setFirstPassword}>
-              <EmailSummary email={email} />
-              <PasswordField label={t("authPasswordMinLabel", { min: PASSWORD_POLICY.minLength })} value={password}
-                onChange={setPassword} autoComplete="new-password" autoFocus />
-              <PasswordField label={t("authConfirmPassword")} value={passwordConfirmation}
-                onChange={setPasswordConfirmation} autoComplete="new-password" />
-              <Button type="submit" isDisabled={submitting}>{submitting ? t("authSettingPassword") : t("authSetPasswordAndSignIn")}</Button>
+            <Form className="entry-form" onSubmit={event => submitForm(event, setFirstPassword)}>
+              {newPasswordFields}
+              {submitButton(t("authSetPasswordAndSignIn"), t("authSettingPassword"))}
               <Button className="text-button" isDisabled={submitting} onPress={() => {
                 setView("verify-password"); setMessage(null); setPassword(""); setPasswordConfirmation("");
               }}>{t("authBackVerifyEmail")}</Button>
-              <Button className="text-button" isDisabled={submitting} onPress={changeEmail}>{t("authChangeEmail")}</Button>
+              {changeEmailButton(submitting)}
             </Form>
           ),
         };
@@ -647,11 +558,9 @@ export default function AuthPage() {
           title: t("authForgotPassword"),
           description: t("authRequestResetDescription"),
           form: (
-            <Form className="entry-form" onSubmit={requestPasswordReset}>
-              <EmailSummary email={email} />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authSendingOtp") : t("authSendResetOtp")}
-              </Button>
+            <Form className="entry-form" onSubmit={event => submitForm(event, () => sendOtp("password-reset"))}>
+              {emailSummary}
+              {submitButton(t("authSendResetOtp"), t("authSendingOtp"))}
               <Button
                 type="button"
                 className="text-button"
@@ -670,32 +579,10 @@ export default function AuthPage() {
           title: t("authResetPassword"),
           description: t("authResetPasswordDescription"),
           form: (
-            <Form className="entry-form" onSubmit={resetPassword}>
-              <EmailSummary email={email} />
-              <OtpField value={otp} onChange={setOtp} autoFocus />
-              <PasswordField
-                label={t("authNewPasswordMinLabel", { min: PASSWORD_POLICY.minLength })}
-                value={password}
-                onChange={setPassword}
-                autoComplete="new-password"
-              />
-              <PasswordField
-                label={t("authConfirmNewPassword")}
-                value={passwordConfirmation}
-                onChange={setPasswordConfirmation}
-                autoComplete="new-password"
-              />
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authResettingPassword") : t("authResetPasswordAndSignIn")}
-              </Button>
-              <Button
-                type="button"
-                className="text-button"
-                isDisabled={submitting || otpRetrySeconds > 0}
-                onPress={() => void sendOtp("password-reset", "resend")}
-              >
-                {resendButtonLabel}
-              </Button>
+            <Form className="entry-form" onSubmit={event => submitForm(event, resetPassword)}>
+              {newPasswordFields}
+              {submitButton(t("authResetPasswordAndSignIn"), t("authResettingPassword"))}
+              {resendButton}
             </Form>
           ),
         };
@@ -719,9 +606,7 @@ export default function AuthPage() {
                 />
                 <AuthFieldError maxLength={40} />
               </TextField>
-              <Button type="submit" isDisabled={submitting}>
-                {submitting ? t("authJoiningDrive") : t("authJoinAndEnter")}
-              </Button>
+              {submitButton(t("authJoinAndEnter"), t("authJoiningDrive"))}
             </Form>
           ),
         };
@@ -755,13 +640,20 @@ export default function AuthPage() {
           {viewPanel.description && <p className="auth-description">{viewPanel.description}</p>}
           {viewPanel.form}
 
-          {(view === "identify" || view === "sign-in") && socialProviders.length > 0 ? (
-            <SocialAuthOptions
-              providers={socialProviders}
-              disabled={submitting}
-              onContinue={(provider) => void startSocialAuthentication(provider)}
-            />
-          ) : null}
+          {(view === "identify" || view === "sign-in") && googleAvailable && (
+            <section className="social-auth-options" aria-labelledby="social-auth-label">
+              <div className="social-auth-divider">
+                <span id="social-auth-label">{t("authOtherSignInMethods")}</span>
+              </div>
+              <div className="social-auth-buttons">
+                <Button type="button" className="social-auth-button" isDisabled={submitting}
+                  onPress={() => void startGoogleSignIn()}>
+                  <GoogleIcon />
+                  {t("authContinueGoogle")}
+                </Button>
+              </div>
+            </section>
+          )}
 
           {message ? (
             <p className="form-message" role="status">
@@ -775,32 +667,42 @@ export default function AuthPage() {
   );
 }
 
-function SocialAuthOptions(props: {
-  providers: SocialAuthProvider[];
-  disabled: boolean;
-  onContinue(provider: SocialAuthProvider): void;
-}) {
-  const t = useMessages("entry");
-  return (
-    <section className="social-auth-options" aria-labelledby="social-auth-label">
-      <div className="social-auth-divider">
-        <span id="social-auth-label">{t("authOtherSignInMethods")}</span>
-      </div>
-      <div className="social-auth-buttons">
-        {props.providers.includes("google") ? (
-          <Button
-            type="button"
-            className="social-auth-button"
-            isDisabled={props.disabled}
-            onPress={() => props.onContinue("google")}
-          >
-            <GoogleIcon />
-            {t("authContinueGoogle")}
-          </Button>
-        ) : null}
-      </div>
-    </section>
+function useOtpCooldown() {
+  const [otpRetryAt, setOtpRetryAt] = useState(0);
+  const [otpClock, setOtpClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (otpRetryAt <= Date.now()) return;
+
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setOtpClock(now);
+      if (now >= otpRetryAt) clearInterval(timer);
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [otpRetryAt]);
+
+  const otpRetrySeconds = Math.max(
+    0,
+    Math.ceil((otpRetryAt - otpClock) / 1_000),
   );
+
+  const rememberOtpCooldown = (response: Response) => {
+    const retryAfter = Number(response.headers.get("Retry-After"));
+    const seconds =
+      response.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.ceil(retryAfter)
+        : response.ok
+          ? AUTH_OTP_COOLDOWN_SECONDS
+          : 0;
+    if (seconds > 0) {
+      const now = Date.now();
+      setOtpClock(now);
+      setOtpRetryAt(now + seconds * 1_000);
+    }
+    return seconds;
+  };
+
+  return { otpRetrySeconds, rememberOtpCooldown, clearOtpCooldown: () => setOtpRetryAt(0) };
 }
 
 function GoogleIcon() {
@@ -843,14 +745,6 @@ function storeSocialEmailDraft(email: string) {
   }
 }
 
-function clearSocialEmailDraft() {
-  try {
-    sessionStorage.removeItem(SOCIAL_EMAIL_DRAFT_KEY);
-  } catch {
-    // Storage can be unavailable in hardened browser contexts.
-  }
-}
-
 async function confirmAuthenticatedSession() {
   const lifecycle = await diagnosticFetch("/api/user/lifecycle", { cache: "no-store" })
     .then(async (response) => response.ok ? response.json() : null).catch(() => null);
@@ -883,15 +777,6 @@ function EmailField(props: {
       />
       <AuthFieldError />
     </TextField>
-  );
-}
-
-function EmailSummary({ email }: { email: string }) {
-  const t = useMessages("entry");
-  return (
-    <p className="auth-email" aria-label={t("authEmailSummary", { email: normalizedEmail(email) })}>
-      {normalizedEmail(email)}
-    </p>
   );
 }
 
@@ -943,10 +828,6 @@ function OtpField(props: {
       <AuthFieldError otp />
     </TextField>
   );
-}
-
-function normalizedEmail(email: string) {
-  return email.trim().toLowerCase();
 }
 
 function AuthFieldError({ otp, minLength, maxLength }: {
