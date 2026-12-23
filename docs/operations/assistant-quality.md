@@ -4,12 +4,12 @@
 
 ## 启用条件
 
-1. 经批准后为该测试者单独准备私有 R2 Standard 桶。禁用公开域名和公开访问，不复用乐谱桶、前端桶或其他账号的桶。核对免费额度，存储和请求按账户用量计费，记录不会额外调用模型。
-2. 先在空桶设置 [30 天生命周期](assistant-quality-lifecycle.json)，再核实规则。以下 set 命令会替换整桶规则，只适用于新的专用桶。满 30 天停止访问和使用。R2 异步回收可能延迟，运维需核查到期清理并及时处理残留。
-3. 确认规则及本人同意后，在受控发布配置的 r2_buckets 增加 ASSISTANT_QUALITY 绑定。单独设置 Worker secret ASSISTANT_QUALITY_USER，与 ASSISTANT_PREVIEW_USER 为同一内部 ID。更新生效后重新打开助理。通过已有权限探测确认资格，接收时复核登录账号与配置。无独立同意接口或每轮状态查询。
+1. 使用专用私有 R2 Standard 桶 `same-page-assistant-quality`。禁用公开域名和公开访问，不复用乐谱桶、前端桶或其他账号的桶。核对免费额度，存储和请求按账户用量计费，记录不会额外调用模型。
+2. 启用前核实 `turns/` 的 [30 天生命周期](assistant-quality-lifecycle.json)。已有规则只需核对，勿重复覆盖。满 30 天停止访问和使用。R2 异步回收可能延迟，运维需核查到期清理并及时处理残留。
+3. `wrangler.jsonc` 已声明 `ASSISTANT_QUALITY` 绑定，CI 构建后通过 `dist/same_page/wrangler.json` 部署，不需要额外仓库变量。本地和 CI 使用隔离的模拟桶。确认规则及本人同意后，单独设置 Worker secret `ASSISTANT_QUALITY_USER`，与 `ASSISTANT_PREVIEW_USER` 为同一内部 ID。更新生效后重新打开助理。通过已有权限探测确认资格，接收时复核登录账号与配置。无独立同意接口或每轮状态查询。
 
 ```sh
-npx wrangler r2 bucket lifecycle set "$BUCKET" --file docs/operations/assistant-quality-lifecycle.json
+BUCKET=same-page-assistant-quality
 npx wrangler r2 bucket lifecycle list "$BUCKET"
 ```
 

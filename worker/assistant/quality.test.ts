@@ -6,12 +6,12 @@ import worker from "../index";
 import { TEST_PASSWORD, signInWithPassword, cookieFrom } from "../test/auth";
 
 test("quality reports require the designated session and stop on configuration withdrawal", async () => {
-  const bucket = env.SCORES_BUCKET;
+  const bucket = env.ASSISTANT_QUALITY!;
   const id = crypto.randomUUID(),
     email = id + "@quality.test",
     now = Date.now();
   let preview: string | undefined;
-  let approved: string | undefined = id;
+  let approved: string | undefined;
   const callWorker = async (path: string, init: RequestInit = {}) => {
     const ctx = createExecutionContext();
     const headers = new Headers(init.headers);
@@ -29,7 +29,6 @@ test("quality reports require the designated session and stop on configuration w
           },
         } as unknown as Ai,
         ASSISTANT_PREVIEW_USER: preview,
-        ASSISTANT_QUALITY: bucket,
         ASSISTANT_QUALITY_USER: approved,
       },
       ctx,
@@ -37,7 +36,6 @@ test("quality reports require the designated session and stop on configuration w
     await waitOnExecutionContext(ctx);
     return response;
   };
-  expect((await callWorker("/api/assistant-quality", { method: "POST" })).status).toBe(401);
   await env.DB.batch([
     env.DB.prepare(
       "INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES (?,?,?,1,?,?)",
@@ -88,28 +86,33 @@ test("quality reports require the designated session and stop on configuration w
       "INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, 'tester', 'active')",
     ).bind(member, choir, id),
   ]);
-  preview = crypto.randomUUID();
-  for (const suffix of ["", "/dictate"]) {
-    const result = await callWorker(
-      "/api/choirs/" + choir + "/scores/" + crypto.randomUUID() + "/assistant" + suffix,
-      {
-        method: "POST",
-        headers: { cookie, "X-Same-Page-Attachments": "2" },
-        body: "{}",
-      },
-    );
-    expect(result.status).toBe(403);
+  for (const account of [undefined, crypto.randomUUID()]) {
+    preview = account;
+    for (const suffix of ["", "/dictate"]) {
+      const result = await callWorker(
+        "/api/choirs/" + choir + "/scores/" + crypto.randomUUID() + "/assistant" + suffix,
+        {
+          method: "POST",
+          headers: { cookie, "X-Same-Page-Attachments": "2" },
+          body: "{}",
+        },
+      );
+      expect(result.status).toBe(403);
+    }
   }
+  expect((await bucket.list({ prefix: "turns/" })).objects).toHaveLength(0);
   preview = id;
   expect((await session()).assistantPreview).toBe(true);
   approved = crypto.randomUUID();
   expect((await send(record, approved)).status).toBe(403);
   approved = id;
+  expect((await callWorker("/api/assistant-quality", { method: "POST" })).status).toBe(401);
   expect((await send(record, "other")).status).toBe(403);
   expect((await send({ ...record, xml: "private" })).status).toBe(400);
   expect((await send(record)).status).toBe(204);
   const rows = await bucket.list({ prefix: "turns/" });
   expect(rows.objects).toHaveLength(1);
+  expect(await env.SCORES_BUCKET.head(rows.objects[0].key)).toBeNull();
   const stored = await (await bucket.get(rows.objects[0].key))!.text();
   expect(stored).not.toMatch(/synthetic-token|private source|tester/);
   expect(stored).not.toContain(id);
