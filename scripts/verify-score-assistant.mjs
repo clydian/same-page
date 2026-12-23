@@ -55,14 +55,20 @@ try {
   if (!(await entry.isVisible())) await page.locator(".page-reader__viewport").click();
   // Vite can request both a module preload and the actual dynamic import.
   const assistantScript = /\/score-assistant-[\w-]+\.js(?:\?|$)/;
-  await page.route(assistantScript, (route) => route.abort());
+  // Older WebKit and Chromium cannot recover the original URL in this document.
+  let failedEntry;
+  await page.route(assistantScript, (route) => {
+    const url = route.request().url();
+    failedEntry ??= url;
+    return url === failedEntry ? route.abort() : route.continue();
+  });
   await entry.click();
   await expect(page.getByText("助理加载失败，请重试。")).toBeVisible();
-  await page.unroute(assistantScript);
   await entry.click();
   const dialog = page.locator("dialog.score-assistant");
   const input = dialog.locator("form textarea");
   await expect(input).toBeVisible();
+  await page.unroute(assistantScript);
   const initial = await dialog.boundingBox();
   const line = await input.evaluate(field => field.clientHeight);
   await input.fill("第一行");
