@@ -1,7 +1,10 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { productIntro } from "../../shared/public-intro";
 
-const assets = import.meta.glob<string>("../assets/home/*.webp", { eager: true, query: "?url", import: "default" });
+const assets = import.meta.glob<string>([
+  "../assets/home/*.webp",
+  "!../assets/home/{choir-devices,degrees,loop}.webp",
+], { eager: true, query: "?url", import: "default" });
 
 export function useProductIntro() {
   const { locale } = useAppLocale();

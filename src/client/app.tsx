@@ -23,14 +23,14 @@ import { LocalIdentityObserver } from "./platform/local-identity-observer";
 import { readerRoute } from "./reader/reader-runtime";
 import { HomePage } from "./routes/home-page";
 import { NotFoundPage } from "./routes/not-found-page";
-import { ProductIntroPage } from "./routes/product-intro-page";
-
-import DriveEntryPage from "./drive-entry/drive-entry-page";
 import DriveHomePage from "./drive-entry/drive-home-page";
 import WorkspacePage from "./routes/workspace-page";
+
 import DriveManagementPage, { MembershipManagementPage, SharedLayerManagementPage } from "./routes/drive-management-route";
 import { libraryRoute } from "./score-library/library-route";
 
+const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
+const ProductIntroPage = lazy(() => import("./routes/product-intro-page").then(module => ({ default: module.ProductIntroPage })));
 const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
@@ -99,7 +99,7 @@ export function AppRoutes() {
               <Route path="music-glossary" element={<RouteContent><MusicGlossaryPage /></RouteContent>} />
             </Route>)}
             {["", "/choirs/:choirId"].map(scope => <Route
-              key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<ProductIntroPage />} />)}
+              key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<RouteContent><ProductIntroPage /></RouteContent>} />)}
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
             <Route path="/choirs/:choirId/sight-singing" element={<RouteContent><SightSingingPage /></RouteContent>} />
             <Route path="/choirs/:choirId/rhythm" element={<RouteContent><SightSingingPage exerciseType="rhythm" /></RouteContent>} />

@@ -46,7 +46,7 @@ export async function shellManifest(entries: Array<{ url: string; revision?: str
   if (assetBase !== '/' && origins.length) {
     const required = new Set(manifest.map(entry => entry.url));
     const optional = (await readdir(path.join(root, 'assets'))).filter(name =>
-      /\.(?:webp|m?js|css|wasm)$/.test(name) && !required.has(assetBase + 'assets/' + name));
+      /\.(?:webp|m?js|css|wasm|woff2)$/.test(name) && !required.has(assetBase + 'assets/' + name));
     const lazy = await Promise.all(optional.map(async name => {
       const bytes = await readFile(path.join(root, 'assets', name));
       return { url: assetBase + 'assets/' + name, revision: null, optional: true, size: 0,

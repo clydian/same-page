@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { lazy, Suspense, useCallback, useId, useLayoutEffect, useState } from "react";
 import { Drum, FileMusic, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -10,7 +10,6 @@ import { BottomNavigation } from "../components/bottom-navigation";
 import { PersonalSettingsLinks } from "../components/personal-settings-links";
 import type { PianoLink } from "../piano/use-piano-display";
 import type { DriveLibrarySnapshot } from "../score-library/drive-library";
-import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 import "./workspace-page.css";
 
 type Page = "tools" | "mine";
@@ -78,19 +77,38 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   </div>;
 }
 
+type Access = DriveLibrarySnapshot["access"];
+type DriveProps = { choirId: string; identity: ApplicationIdentity };
+
+// Suspend only the subscription. Replacing the settings tree when the module
+// arrives would lose focus, interrupt taps and restart the admin session check.
+const DriveAccess = lazy(async () => {
+  const { useWorkspaceDriveAccess } = await import("../score-library/use-drive-library");
+  return { default: function DriveAccessSubscription({ choirId, identity, onChange }: DriveProps & { onChange(access: Access): void }) {
+    const access = useWorkspaceDriveAccess(choirId, identity);
+    useLayoutEffect(() => onChange(access), [access, onChange]);
+    return null;
+  } };
+});
+
 function PersonalWorkspaceRoute({ choirId }: { choirId?: string }) {
   const identity = useApplicationIdentity();
-  return choirId ? <DrivePersonalWorkspace key={JSON.stringify([identity.localUserId, choirId])} choirId={choirId} identity={identity} />
+  return choirId ? <DrivePersonalWorkspace key={choirId} choirId={choirId} identity={identity} />
     : <PersonalWorkspace identity={identity} />;
 }
 
-function DrivePersonalWorkspace({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
-  const access = useWorkspaceDriveAccess(choirId, identity);
-  return <PersonalWorkspace identity={identity} choirId={choirId} access={access} />;
+function DrivePersonalWorkspace(props: DriveProps) {
+  const owner = props.identity.localUserId;
+  const [snapshot, setSnapshot] = useState<{ owner: typeof owner; access: Access }>();
+  const onChange = useCallback((access: Access) => setSnapshot({ owner, access }), [owner]);
+  return <>
+    <Suspense fallback={null}><DriveAccess key={owner ?? undefined} {...props} onChange={onChange} /></Suspense>
+    <PersonalWorkspace {...props} access={snapshot?.owner === owner ? snapshot?.access : undefined} />
+  </>;
 }
 
 function PersonalWorkspace({ identity, choirId, access }: {
-  identity: ApplicationIdentity; choirId?: string; access?: DriveLibrarySnapshot["access"];
+  identity: ApplicationIdentity; choirId?: string; access?: Access;
 }) {
   const t = useMessages("common");
   const { search } = useLocation();

@@ -234,7 +234,11 @@ iPhone Safari／主屏幕安装版的小屏输入、切去邮箱再返回、横�
 
 ## 产物与发布
 
-PWA 测试在 Chromium/WebKit 验证首页动画的按需缓存和静态离线兜底；构建审计限制应用壳预缓存为 7 MiB，并保留 PDF 离线依赖检查。预算、缓存生命周期与回归职责见 [预缓存说明](pwa-precache.md)。
+PWA 测试在 Chromium/WebKit 验证首页动画的按需缓存和静态离线兜底；构建审计限制应用壳预缓存为 20 MiB，并检查 PDF 和播放引擎的离线依赖。预算、缓存生命周期与回归职责见 [预缓存说明](pwa-precache.md)。
+
+构建时，`scripts/client-script-budget.ts` 沿静态导入关系去重统计未压缩 JS。应用入口上限为 1,330,000 字节，含节拍器路由的总上限为 1,370,000 字节。两条路径都禁止直接或间接加载 MusicXML 引擎。引擎仍随应用离线缓存，打开练习谱时才执行。
+
+本地控制台的 `window.__SAME_PAGE_DIAGNOSTICS__.experience()` 可查看当前文档的 LCP、INP（毫秒）、CLS（无单位）和最近 100 次操作耗时（毫秒）。未采到的指标留空。操作包括节拍器启动到首次节拍回调、翻页请求或滑动松手到目标页就绪并获准切换、落笔和阅读器恢复可见到下一帧回调。帧回调发生在绘制前，不能代表像素已经显示或用户已经听到声音。记录只保存在内存中，不上传。打开乐谱的冷启动和再次打开耗时仍通过 `loadingPerformance()` 查看。
 
 platform 的 PWA 测试构建 `pwa-e2e-first`、`pwa-e2e-second` 并验证真实 Service Worker 交接。build 独立构建真实源码；platform 测量加载预算前移除合成 dist、下载并校验真实构建包。smoke 使用同份包，与 PWA/加载检查并行；合成版本不得发布。`npm run test:loading-performance` 单独执行时仍先 build。
 

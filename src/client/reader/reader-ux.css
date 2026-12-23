@@ -715,3 +715,10 @@ body:has(.annotation-group-properties) .reader-shell .annotation-controls { disp
   color: var(--ink);
   border-radius: .6rem;
 }
+
+@media (any-pointer: coarse) {
+  .reader-more-menu__zoom { grid-template-columns: minmax(0, 1fr) 44px 48px 44px; }
+  .annotation-style-slider .react-aria-SliderTrack { height: 44px; }
+  .annotation-style-slider .react-aria-SliderTrack::before, .annotation-style-fill { top: 20px; }
+  .annotation-style-slider .react-aria-SliderThumb { top: 22px; }
+}

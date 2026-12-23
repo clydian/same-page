@@ -26,7 +26,13 @@ test('both tools publish a range, reuse the source group and rename it without t
         const row = page.locator('.challenge-actions');
         const buttons = row.getByRole('button');
         await expect(buttons).toHaveCount(step === 1 ? 1 : 2);
-        const [left, right, bounds] = await Promise.all([buttons.first().boundingBox(), buttons.last().boundingBox(), row.boundingBox()]);
+        // Read one layout snapshot. While notation settles, separate protocol
+        // calls can see different positions even for the single step-one button.
+        const [left, right, bounds] = await row.evaluate(element => {
+          const actions = element.querySelectorAll('button');
+          return [actions[0], actions[actions.length - 1], element].map(node => node.getBoundingClientRect().toJSON());
+        });
+        assert.ok(left.width > 0 && left.height > 0 && right.height > 0);
         assert.equal(left.x, bounds.x);
         assert.equal(right.x + right.width, bounds.x + bounds.width);
         assert.equal(left.y, right.y);

@@ -57,8 +57,15 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await expect(verifyPrecache(output, design)).rejects.toThrow('Playback resource not precached');
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     const uniqueReport = await verifyPrecache(output, design);
-    await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, "assets/score-assistant-test.js"]));
-    await expect(verifyPrecache(output, design)).rejects.toThrow("Online assistant must load on demand");
+    for (const asset of ["score-assistant-test.js", "assistant-markdown-test.js", "assistant-markdown-test.css", "KaTeX_Main-Regular-test.woff2"]) {
+      await writeFile(path.join(output, "assets", asset), "optional");
+      await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, "assets/" + asset]));
+      await expect(verifyPrecache(output, design)).rejects.toThrow("Online assistant must load on demand");
+    }
+    for (const name of ["choir-devices", "degrees", "loop"]) {
+      await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, "assets/" + name + "-test.webp"]));
+      await expect(verifyPrecache(output, design)).rejects.toThrow("Website illustrations must stay out of the app shell");
+    }
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders, ...required]));
     await expect(verifyPrecache(output, design)).resolves.toEqual(uniqueReport);
     const animation = "shared-layers-animation-current.webp";

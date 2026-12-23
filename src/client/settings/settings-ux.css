@@ -291,3 +291,12 @@
 .drive-identity-page .membership-exit { padding-top: 1.5rem; border-top: 1px solid var(--line); }
 
 /* Personal actions are grouped by where their settings take effect. */
+
+@media (any-pointer: coarse) {
+  .task-header > .icon-button,
+  .task-header > nav .icon-button,
+  .permission-info.icon-button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

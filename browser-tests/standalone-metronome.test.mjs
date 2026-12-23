@@ -42,6 +42,8 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   await expect(custom).toHaveAttribute('aria-expanded', 'false');
   await expect(subdivision).toHaveAttribute('aria-expanded', 'false');
   await expect(tapOption).toBeVisible();
+  const back = await page.locator('.task-header > button').first().boundingBox();
+  assert.ok(back.width >= 44 && back.height >= 44);
   await expect(bpm).toHaveValue('120');
   assert.deepEqual(await page.evaluate(() => window.clickStarts), []);
   await bpm.fill('96');
@@ -63,6 +65,10 @@ test('Tools opens and plays the metronome on its first offline visit', { timeout
   const stop = page.getByRole('button', { name: '停止', exact: true });
   await start.tap();
   await expect(page.locator('.metronome-pulse[data-active]')).toHaveCount(1);
+  const metrics = await page.evaluate(() => window.__SAME_PAGE_DIAGNOSTICS__.experience());
+  assert.equal(metrics.samples.filter(sample => sample.name === 'metronome-first-pulse').length, 1);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+    .some(entry => entry.name.includes('/musicxml-engine-'))), false);
   await stop.tap();
   await expect.poll(() => page.evaluate(() => window.lastContext.state)).toBe('closed');
 

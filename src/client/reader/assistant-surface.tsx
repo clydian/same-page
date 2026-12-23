@@ -242,13 +242,24 @@ const widgets: Record<Widget, ComponentType> = {
   Pitch,
   Practice,
 };
-const Markdown = lazy(() => import("./assistant-markdown"));
 export const Prose = memo(function Prose(props: { text: string; heading?: boolean }) {
-  return (
-    <Suspense fallback={<p>{props.text}</p>}>
-      <Markdown {...props} />
-    </Suspense>
-  );
+  const [Markdown, setMarkdown] = useState<typeof import("./assistant-markdown").default>();
+  useEffect(() => {
+    let active = true;
+    // Keep streamed answers readable if the optional renderer cannot load.
+    function load() {
+      void import("./assistant-markdown").then(
+        module => { if (active) setMarkdown(() => module.default); },
+        () => { if (active) window.addEventListener("online", load, { once: true }); },
+      );
+    }
+    load();
+    return () => {
+      active = false;
+      window.removeEventListener("online", load);
+    };
+  }, []);
+  return Markdown ? <Markdown {...props} /> : <p style={{ whiteSpace: "pre-wrap" }}>{props.text}</p>;
 });
 const Render = renderer(widgets, Prose);
 
