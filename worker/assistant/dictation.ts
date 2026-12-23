@@ -5,6 +5,7 @@ import { bodyLimit } from "hono/body-limit";
 import type { AppEnvironment, Env } from "../env";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
+import { assistantPreview } from "./preview";
 import { configurations, freeAllocationExhausted } from "./responses";
 
 export function dictationEnabled(env: Env) {
@@ -42,7 +43,7 @@ dictationRoutes.post(
     if (!ai || !dictationEnabled(c.env) || !configurations(c.env).length) return c.body(null, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
-    if (access.kind !== "membership") return c.body(null, 403);
+    if (access.kind !== "membership" || !assistantPreview(c.env, access.membership.userId)) return c.body(null, 403);
     const limited = await limitDriveMutation(c, access.membership.userId, "assistant-dictation", 6);
     if (limited) return limited;
     const version = c.req.header("X-Score-Version");

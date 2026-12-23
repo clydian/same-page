@@ -1,4 +1,3 @@
-import { AccountQuality } from "../reader/assistant-quality";
 import { CreditBalance } from "../transcription/credit-balance";
 import { useMessages } from "../../i18n";
 import { UserRound } from "lucide-react";
@@ -32,7 +31,6 @@ export default function PersonalSettingsPage() {
       {identity.authenticatedUserId && identity.authenticatedSessionId && <AccountBilling
         key={identity.authenticatedSessionId} userId={identity.authenticatedUserId} sessionId={identity.authenticatedSessionId} />}
       {identity.authenticatedUserId && <CreditBalance key={identity.authenticatedUserId} userId={identity.authenticatedUserId} />}
-      {import.meta.env.VITE_SCORE_ASSISTANT === "1" && identity.authenticatedUserId && online && <AccountQuality key={identity.authenticatedUserId} user={identity.authenticatedUserId} />}
       <section className="personal-settings-data"><h2>{t("userData")}</h2><Link className="settings-secondary-link settings-danger-link" to="/user/lifecycle">{t("deleteUser")}<span aria-hidden="true">›</span></Link><p>{t("driveSettingsHint")}</p></section>
     </main>
   </div>;

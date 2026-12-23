@@ -1,16 +1,4 @@
 {
-  "quality": {
-    "title": "Assistant quality reports",
-    "notice": "Share new questions, answers, tool and UI summaries on this account with authorized reviewers for 30 days in private storage. No files. Replies involving images or references are omitted. Avoid sensitive text.",
-    "enable": "Agree and enable",
-    "disable": "Turn off",
-    "delete": "Delete reports",
-    "confirm": "Turn off and delete all reports for this account? Local chats stay intact.",
-    "missing": "Save unconfirmed for this turn",
-    "deleted": "Off and deleted",
-    "unavailable": "Report status unavailable",
-    "saved": "Last turn saved"
-  },
   "assistant": {
     "sourcesChanged": "Sources changed. Previous chats are hidden. Review before asking again.",
     "modelChanged": "The previous model is unavailable. Check the model before asking again.",

@@ -75,7 +75,7 @@ export async function request(
         version,
         page,
         notationId: null,
-        quality: trace && delta ? true : undefined,
+        quality: !delta || trace ? true : undefined,
         ...payload,
       }),
     ),

@@ -1,5 +1,4 @@
-import { QualitySettings } from "./assistant-quality";
-import { describeComponents, prepareQuality, startQuality, useQuality } from "./use-quality";
+import { describeComponents, prepareQuality, startQuality, saveQuality } from "./assistant-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, visibleModels, type Access } from "./assistant-access";
@@ -98,7 +97,6 @@ export default function ScoreAssistant(
 ) {
   const { pdf, version, path, page, onClose, visible, online } = props;
   const t = useMessages("reader");
-  const quality = useQuality(online ? props.user : null);
   const [source, setSource] = useState<Access>();
   const [notationId, chooseNotation] = useState("");
   const [model, setModel] = useState<AssistantModel>();
@@ -369,7 +367,7 @@ export default function ScoreAssistant(
     const { turn, history } = plan;
     if (!turn.question.trim()) return;
     const capture =
-      quality.generation && turn.id
+      source.quality && props.user && turn.id
         ? startQuality(
             id,
             turn,
@@ -380,7 +378,7 @@ export default function ScoreAssistant(
           )
         : undefined;
     const record = capture?.record;
-    let catalog = source;
+    let catalog: Access | undefined;
     let answerText: string | undefined;
     // Capture the page, PDF and model once, including signed image continuations.
     const target = { pdf, version, path, page: turn.page };
@@ -502,7 +500,7 @@ export default function ScoreAssistant(
         reconcile();
       }
     } finally {
-      if (record && capture) {
+      if (record && capture && props.user && catalog?.quality && catalog.vault === source.vault) {
         if (controller.signal.aborted) {
           const reason = controller.signal.reason;
           record.outcome = reason === "offline" || reason === "stopped" ? reason : "aborted";
@@ -518,7 +516,7 @@ export default function ScoreAssistant(
           answerText ?? received,
         );
         record.durationMs = capture.elapsed();
-        void quality.save(record, transcript.current);
+        void saveQuality(props.user, record, transcript.current);
       }
       cancelAnimationFrame(frame);
       if (active.current === controller) {
@@ -723,7 +721,6 @@ export default function ScoreAssistant(
             <>
               {managing && model && (
                 <ChatMenu
-                  quality={quality}
                   id={id}
                   pending={pending}
                   chats={
@@ -991,7 +988,6 @@ export default function ScoreAssistant(
 }
 
 function ChatMenu({
-  quality,
   id,
   chats,
   pending,
@@ -999,7 +995,6 @@ function ChatMenu({
   deleteChat,
 }: {
   id: string;
-  quality: ReturnType<typeof useQuality>;
   chats: Chat[];
   pending: boolean;
   choose: (target?: string) => void;
@@ -1012,7 +1007,6 @@ function ChatMenu({
         <SquarePen size={18} />
         {t("assistant.newChat")}
       </button>
-      <QualitySettings quality={quality} />
       {chats.map((chat) => (
         <div key={chat.id}>
           <button

@@ -1,3 +1,4 @@
+import { assistantPreview } from "../assistant/preview";
 import type { Context } from "hono";
 import { localeFromAcceptLanguage } from "../../src/i18n/locales";
 
@@ -67,7 +68,16 @@ export async function handleAuthRequest(context: Context<AppEnvironment>) {
       return context.json({ error: "user_pending_deletion" }, 403);
     }
   }
-  return auth.handler(context.req.raw);
+  const response = await auth.handler(context.req.raw);
+  // Decorate only the designated user's successful session, preserving renewal cookies.
+  if (path === "/api/auth/get-session" && session && assistantPreview(context.env, session.user.id) && response.status === 200) {
+    const data = await response.json<{ user: { id: string } } | null>();
+    const headers = new Headers(response.headers);
+    headers.delete("Content-Length");
+    headers.set("Cache-Control", "private, no-store");
+    return Response.json(data?.user.id === session.user.id ? { ...data, assistantPreview: true } : data, { headers });
+  }
+  return response;
 }
 
 function normalizedPathname(url: string) {

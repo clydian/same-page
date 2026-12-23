@@ -1,16 +1,4 @@
 {
-  "quality": {
-    "title": "Qualità assistente",
-    "notice": "Condividi nuove domande, risposte e riepiloghi di strumenti e interfaccia di questo account con revisori autorizzati. Archiviazione privata per 30 giorni. Esclusi file e risposte con immagini o fonti. Evita dati sensibili.",
-    "enable": "Accetta e attiva",
-    "disable": "Disattiva",
-    "delete": "Elimina report",
-    "confirm": "Disattivare ed eliminare tutti i report dell’account? Le chat locali resteranno intatte.",
-    "missing": "Salvataggio non confermato",
-    "deleted": "Disattivato ed eliminato",
-    "unavailable": "Stato non disponibile",
-    "saved": "Ultimo scambio salvato"
-  },
   "assistant": {
     "sourcesChanged": "Le fonti sono cambiate. Le chat precedenti sono nascoste. Controlla prima di inviare di nuovo.",
     "modelChanged": "Il modello precedente non è disponibile. Verifica il modello prima di inviare la domanda.",

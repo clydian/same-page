@@ -5,24 +5,39 @@ import { expect, test } from "vitest";
 import worker from "../index";
 import { TEST_PASSWORD, signInWithPassword, cookieFrom } from "../test/auth";
 
-test("quality reports require current account consent and delete independently of chat history", async () => {
+test("quality reports require the designated session and stop on configuration withdrawal", async () => {
   const bucket = env.SCORES_BUCKET;
   const id = crypto.randomUUID(),
     email = id + "@quality.test",
     now = Date.now();
+  let preview: string | undefined;
+  let approved: string | undefined = id;
   const callWorker = async (path: string, init: RequestInit = {}) => {
     const ctx = createExecutionContext();
     const headers = new Headers(init.headers);
     headers.set("Origin", "https://same-page.test");
     const response = await worker.fetch(
       new Request("https://same-page.test" + path, { ...init, headers }),
-      { ...env, ASSISTANT_QUALITY: bucket, ASSISTANT_QUALITY_USER: id },
+      {
+        ...env,
+        ASSISTANT_ENABLED: "1",
+        ASSISTANT_DICTATION: "1",
+        ASSISTANT_GEMMA: "1",
+        AI: {
+          run: () => {
+            throw Error("unexpected model call");
+          },
+        } as unknown as Ai,
+        ASSISTANT_PREVIEW_USER: preview,
+        ASSISTANT_QUALITY: bucket,
+        ASSISTANT_QUALITY_USER: approved,
+      },
       ctx,
     );
     await waitOnExecutionContext(ctx);
     return response;
   };
-  expect((await callWorker("/api/assistant-quality")).status).toBe(401);
+  expect((await callWorker("/api/assistant-quality", { method: "POST" })).status).toBe(401);
   await env.DB.batch([
     env.DB.prepare(
       "INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES (?,?,?,1,?,?)",
@@ -32,11 +47,11 @@ test("quality reports require current account consent and delete independently o
     ).bind(crypto.randomUUID(), id, id, await hashPassword(TEST_PASSWORD), now, now),
   ]);
   const cookie = cookieFrom(await signInWithPassword({ email, callWorker }));
-  const send = (command: object, user: string = id) =>
+  const send = (data: object, user: string = id) =>
     callWorker("/api/assistant-quality", {
       method: "POST",
       headers: { "Content-Type": "application/json", cookie },
-      body: JSON.stringify({ user, command }),
+      body: JSON.stringify({ user, record: data }),
     });
   const record = {
     chat: crypto.randomUUID(),
@@ -58,12 +73,41 @@ test("quality reports require current account consent and delete independently o
     requests: [],
     components: [],
   };
-  const upload = { action: "record", generation: crypto.randomUUID(), record };
-  expect((await send(upload)).status).toBe(403);
-  expect((await send({ action: "enable" }, "other")).status).toBe(403);
-  upload.generation = (await (await send({ action: "enable" })).json<{ generation: string }>()).generation;
-  expect((await send({ ...upload, record: { ...record, xml: "private" } })).status).toBe(400);
-  expect((await send(upload)).status).toBe(200);
+  const session = async () =>
+    (await callWorker("/api/auth/get-session", { headers: { cookie } })).json<{ assistantPreview?: boolean }>();
+  expect((await session()).assistantPreview).toBeUndefined();
+  expect((await send(record)).status).toBe(403);
+  // A real member with a pre-preview client must not reach parsing, billing or inference.
+  const choir = crypto.randomUUID(),
+    member = crypto.randomUUID();
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO choirs (id, owner_membership_id, name, guest_admission_mode, storage_used_bytes) VALUES (?, ?, 'test', 'open', 0)",
+    ).bind(choir, member),
+    env.DB.prepare(
+      "INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, 'tester', 'active')",
+    ).bind(member, choir, id),
+  ]);
+  preview = crypto.randomUUID();
+  for (const suffix of ["", "/dictate"]) {
+    const result = await callWorker(
+      "/api/choirs/" + choir + "/scores/" + crypto.randomUUID() + "/assistant" + suffix,
+      {
+        method: "POST",
+        headers: { cookie, "X-Same-Page-Attachments": "2" },
+        body: "{}",
+      },
+    );
+    expect(result.status).toBe(403);
+  }
+  preview = id;
+  expect((await session()).assistantPreview).toBe(true);
+  approved = crypto.randomUUID();
+  expect((await send(record, approved)).status).toBe(403);
+  approved = id;
+  expect((await send(record, "other")).status).toBe(403);
+  expect((await send({ ...record, xml: "private" })).status).toBe(400);
+  expect((await send(record)).status).toBe(204);
   const rows = await bucket.list({ prefix: "turns/" });
   expect(rows.objects).toHaveLength(1);
   const stored = await (await bucket.get(rows.objects[0].key))!.text();
@@ -74,16 +118,17 @@ test("quality reports require current account consent and delete independently o
   for (const materialReads of [0, 1]) {
     const attempt = crypto.randomUUID();
     const next = { ...record, attempt, answer: "第八小节渐弱", materialReads };
-    expect((await send({ ...upload, record: next })).status).toBe(200);
+    expect((await send(next)).status).toBe(204);
     const key = rows.objects[0].key.replace(record.attempt, attempt);
     const saved = await (await bucket.get(key))!.json<{ answer?: string }>();
     expect(saved.answer).toBe(materialReads ? undefined : next.answer);
   }
-  await send({ action: "disable" });
-  await send({ action: "enable" });
-  expect((await send(upload)).status).toBe(403);
-  expect((await send({ action: "delete" }, "other")).status).toBe(403);
-  expect(await bucket.head(rows.objects[0].key)).toBeTruthy();
-  expect((await send({ action: "delete" })).status).toBe(200);
-  expect(await bucket.head(rows.objects[0].key)).toBeNull();
+  approved = undefined;
+  expect((await session()).assistantPreview).toBe(true);
+  expect((await send(record)).status).toBe(403);
+  const prefix = rows.objects[0].key.split("/").slice(0, 2).join("/") + "/";
+  const entries = await bucket.list({ prefix });
+  expect(entries.objects).toHaveLength(3);
+  await bucket.delete(entries.objects.map((o) => o.key));
+  expect((await bucket.list({ prefix })).objects).toHaveLength(0);
 });

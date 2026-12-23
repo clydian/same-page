@@ -28,7 +28,7 @@ export async function startStorageFixture({ assistantProbe = false, secondScore 
         const config = JSON.parse(await readFile(configPath, "utf8"));
         // The browser stubs all inference. Only authenticated probes run in workerd.
         if (assistantProbe) Object.assign(config.vars, {
-          ASSISTANT_ENABLED: "1", ASSISTANT_OPENAI: "1", ASSISTANT_OPENAI_KEY: "fixture-only",
+          ASSISTANT_PREVIEW_USER: accounts[0].id, ASSISTANT_ENABLED: "1", ASSISTANT_OPENAI: "1", ASSISTANT_OPENAI_KEY: "fixture-only",
         });
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
         if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });

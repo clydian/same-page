@@ -142,6 +142,7 @@ export const pointBalance = z.strictObject({
   total: z.number().int().positive(),
 });
 const features = {
+  quality: z.literal(true).optional(),
   vault: z.string().length(43).optional(),
   proof: z.string().length(43).optional(),
   notation: z

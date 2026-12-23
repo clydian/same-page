@@ -1,16 +1,4 @@
 {
-  "quality": {
-    "title": "Qualidade do assistente",
-    "notice": "Compartilhe novas perguntas, respostas e resumos de ferramentas e interface desta conta com revisores autorizados. Armazenamento privado por 30 dias. Arquivos e respostas com imagens ou fontes ficam de fora. Evite dados sensíveis.",
-    "enable": "Aceitar e ativar",
-    "disable": "Desativar",
-    "delete": "Excluir relatórios",
-    "confirm": "Desativar e excluir todos os relatórios da conta? As conversas locais serão mantidas.",
-    "missing": "Gravação não confirmada",
-    "deleted": "Desativado e excluído",
-    "unavailable": "Status indisponível",
-    "saved": "Última interação salva"
-  },
   "assistant": {
     "sourcesChanged": "As fontes mudaram. As conversas anteriores estão ocultas. Confira antes de perguntar novamente.",
     "modelChanged": "O modelo anterior está indisponível. Confira o modelo antes de perguntar.",

@@ -1,6 +1,0 @@
-.sa-quality { padding: 12px; background: #eff5f2; border-radius: 14px; color: #193931; font-size: 14px; line-height: 1.5; }
-.sa-quality p { margin: 5px 0; color: #405f55; font-size: 13px; }
-.sa-quality > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.sa-quality button { padding: 8px 10px; min-height: 40px; border: 0; border-radius: 12px; background: white; color: #12634f; font: inherit; cursor: pointer; }
-.sa-quality button:last-child { color: #993b32; }
-.sa-quality small { display: block; margin-top: 6px; }
