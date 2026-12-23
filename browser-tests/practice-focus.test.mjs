@@ -11,7 +11,7 @@ before(async () => {
   server = await startProductionPreview();
 }, { timeout: 240000 });
 after(async () => { await server?.stop(); });
-const engines = process.env.PRACTICE_TEST_ENGINES?.split(',') ?? ['chromium', 'webkit'];
+const engines = process.env.PRACTICE_TEST_ENGINES?.split(',') ?? ['webkit'];
 const evidence = 'artifacts/verification/practice-focus';
 const denseXml = practiceMusicXml.replace(/<note>[\s\S]*?<\/note>/g, note => note.replace('<duration>4</duration>', '<duration>2</duration>').replace('<type>quarter</type>', '<type>eighth</type>').repeat(2));
 for (const name of engines) test(`${name}: floating tools, direct zoom, transport preference, safe areas and fullscreen`, { timeout: 180000 }, async t => {

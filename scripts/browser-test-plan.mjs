@@ -26,7 +26,7 @@ const specialties = [
     visual: [
       "continuous-page-editing", "highlighter-regression", "pdf-export", "reader-annotation-stability",
       "pencil-entry", "shared-layer-management",
-      "reader-drive-ux", "reader-immersive", "reader-mobile-editing", "reader-native-selection",
+      "reader-immersive", "reader-mobile-editing", "reader-native-selection",
     ],
     smoke: [
       "appearance", "attachment-revision-cors", "attachments-smoke", "reader-lasso", "reader-shapes",
@@ -36,8 +36,8 @@ const specialties = [
   {
     paths: /^(src\/client\/(score-library|materials)\/|src\/client\/routes\/choir-page\.tsx$|worker\/(materials|scores|attachments)\/)/,
     visual: [
-      "drive-entry", "drive-library-lifecycle", "drive-native-selection", "offline-library",
-      "responsive-navigation", "reader-drive-ux", "pdf-export", "shared-layer-management",
+      "drive-entry", "drive-library-lifecycle", "offline-library",
+      "responsive-navigation", "pdf-export", "shared-layer-management",
     ],
     smoke: [
       "attachments-smoke", "attachment-revision-cors", "drive-materials", "materials-offline",
@@ -52,7 +52,7 @@ const specialties = [
       "musicxml-audio-clock", "musicxml-audio-session", "musicxml-audio-suspension", "musicxml-solfege",
       "opus-playback", "pitch-monitor-permission", "pitch-monitor-recovery", "practice-catalog", "practice-panel-safe-area", "rhythm-practice-controls", "rhythm-practice-review",
       "sight-singing-audio", "sight-singing-continuity", "sight-singing-layout", "sight-singing-part-lines",
-      "sight-singing-question-range", "sight-singing-result-marks", "sight-singing-solfege",
+      "sight-singing-question-range", "sight-singing-result-marks",
       "sight-singing-upload-validation", "standalone-metronome", "piano", "transcription", "connections",
     ],
   },

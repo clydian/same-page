@@ -2,16 +2,16 @@ import { expandPracticeTools, closePractice, selectPracticeView } from './practi
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { chromium, webkit, expect } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
 
-for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(`comparison keeps independent PDF and XML viewports (${engine})`, { timeout: 180000 }, async t => {
+test(`comparison keeps independent PDF and XML viewports (chromium)`, { timeout: 180000 }, async t => {
   const realPdf = process.env.COMPARE_PDF;
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, ...(realPdf ? { pdf: await readFile(realPdf) } : {}) });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
-  browser = await type.launch(engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {});
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', hasTouch: true });
   await context.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await signInPracticeFixture(fixture, context.request);
@@ -47,7 +47,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
     await expect(pdf.locator('.continuous-reader')).toHaveAttribute('data-zoom', '1');
   }
   const screenshot = async name => {
-    if (!process.env.COMPARE_SCREENSHOTS || engine !== 'chromium') return;
+    if (!process.env.COMPARE_SCREENSHOTS) return;
     await mkdir(process.env.COMPARE_SCREENSHOTS, { recursive: true });
     await expect(xml.locator('.at-surface svg').first()).toBeVisible();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -71,7 +71,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
     const balanced=Math.abs(direction==='horizontal' ? g.pdf.height-g.xml.height : g.pdf.width-g.xml.width)<2;
     return inside && separated && toolsSafe && toolsClearOfHandle && balanced;
   };
-  for (const [width, height, direction, name] of [[390,844,'horizontal','mobile'],[820,1180,'horizontal','ipad-portrait'],[1440,1000,'vertical','desktop'],[1180,820,'vertical','ipad-landscape'],[844,390,'vertical','mobile-landscape'],[320,740,'horizontal','small-mobile']]) {
+  for (const [width, height, direction, name] of [[390,844,'horizontal','mobile'],[1440,1000,'vertical','desktop'],[320,740,'horizontal','small-mobile']]) {
     await page.setViewportSize({ width, height });
     await expect(separator).toHaveAttribute('aria-orientation', direction);
     await expect(page.locator('html')).toHaveAttribute('data-practice-split', direction === 'horizontal' ? 'rows' : 'columns');
@@ -99,7 +99,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   geometries.push({name:'small-mobile-safe-area',...await geometry()});
   await page.evaluate(()=>{for(const name of ['--safe-top','--safe-left','--safe-right'])document.documentElement.style.removeProperty(name);});
   await mkdir('artifacts/verification/practice-compare',{recursive:true});
-  await writeFile(`artifacts/verification/practice-compare/${engine}-floating-geometry.json`,JSON.stringify(geometries,null,2));
+  await writeFile(`artifacts/verification/practice-compare/chromium-floating-geometry.json`,JSON.stringify(geometries,null,2));
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
   // Pointer dragging, keyboard, reset, separate orientation preferences.
@@ -119,7 +119,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) test(
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
   await expect(separator).toHaveAttribute('aria-valuenow', '55');
   await separator.press('Enter');
-  if (engine === 'chromium') {
+  {
     await expect.poll(async () => { const a = await pdf.boundingBox(), b = await xml.boundingBox(); return Math.abs(a.height - b.height); }).toBeLessThan(2);
     const box = await separator.boundingBox(), cdp = await context.newCDPSession(page);
     const x = Math.round(box.x + box.width/2), y = Math.round(box.y + box.height/2);

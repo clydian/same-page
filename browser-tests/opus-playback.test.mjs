@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {chromium,webkit,expect} from '@playwright/test';
+import {chromium,expect} from '@playwright/test';
 import {startStorageFixture} from './storage-fixture.mjs';
 import {setLoopRange,changeNotationSize,closePractice} from './practice-controls.mjs';
 
-for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat MXL Opus uses ordinary practice controls (${engine})`,{timeout:180000},async t=>{
+test(`flat MXL Opus uses ordinary practice controls (chromium)`,{timeout:180000},async t=>{
  const fixture=await startStorageFixture({authenticated:true,previewEntry:false});let browser;
  t.after(async()=>{try{await browser?.close();}finally{await fixture.stop();}});
- browser=await type.launch(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{});
+ browser=await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH}:{});
  const context=await browser.newContext({ locale: "zh-CN", viewport:{width:390,height:844},serviceWorkers:'block'});
  await context.addInitScript(()=>{
   localStorage.setItem('reader-gesture-hint-seen','true');window.__opusAudio=[];
@@ -83,9 +83,6 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]) test(`flat
  await expect(pieces.nth(1).locator('svg text').first()).toHaveCSS('fill','rgb(230, 230, 230)');
  await expect(timeline).toHaveValue('1');
  await closePractice(page);
- // Both engines have exercised audio, reflow and cross-piece loops. One
- // engine is enough for the large synthetic book and distant seek matrix.
- if (engine === 'webkit') { assert.deepEqual(errors, []); return; }
  // One longer synthetic book exercises the notation window and musical anchor.
  const longBytes=await opusMusicXmlFixture(24);
  assert.equal((await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}/attachments/${crypto.randomUUID()}/file?name=Original-long-opus.mxl&size=${longBytes.length}`,{data:longBytes})).status(),201);

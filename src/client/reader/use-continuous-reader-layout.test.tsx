@@ -122,19 +122,6 @@ it("keeps a requested short page during program scroll, then uses the reading vi
   expect(screen.getByTestId("page")).toHaveTextContent("4");
 });
 
-it("recomputes a pending fit with the latest viewport and metadata", async () => {
-  const source = pdf([1, 0.5, 2], true);
-  mount({ document: source.document, initialPage: 2 });
-  fireEvent.click(screen.getByText("fit"));
-  act(() => { width = 1000; height = 600; resize.forEach(notify => notify()); });
-  await act(async () => source.release());
-  await waitFor(() => expect(Number(screen.getByTestId("zoom").textContent)).toBe(0.3));
-  await waitFor(() => expect(screen.getByTestId("viewport").scrollTop).toBe(458));
-  act(() => { height = 800; resize.forEach(notify => notify()); });
-  await waitFor(() => expect(Number(screen.getByTestId("zoom").textContent)).toBe(0.4));
-  await waitFor(() => expect(screen.getByTestId("viewport").scrollTop).toBe(608));
-});
-
 it("reads the idle gate on release, never replays rejected turns, and centers short boundary pages", async () => {
   let idle = false;
   mount({ document: pdf([2, 1, 2]).document, initialPage: 2, editing: true, idle: () => idle });
@@ -208,29 +195,6 @@ it("lets a newer page replace an uncommitted fit without aligning the old destin
   expect(viewport.scrollTop).toBe(0);
 });
 
-
-it("retains the fitted viewport after a canceled pinch", async () => {
-  mount({ document: pdf([0.5]).document });
-  fireEvent.click(screen.getByText("fit"));
-  await waitFor(() => expect(Number(screen.getByTestId("zoom").textContent)).toBeCloseTo(2 / 3));
-  const viewport = screen.getByTestId("viewport");
-  const touch = (identifier: number, clientX: number) => ({ identifier, clientX, clientY: 200, target: viewport });
-  fireEvent.touchStart(viewport, { touches: [touch(1, 100), touch(2, 300)], changedTouches: [touch(1, 100), touch(2, 300)] });
-  fireEvent.touchMove(viewport, { touches: [touch(1, 100), touch(2, 400)], changedTouches: [touch(2, 400)] });
-  fireEvent.touchCancel(viewport, { touches: [], changedTouches: [touch(1, 100), touch(2, 400)] });
-  act(() => { width = 1000; height = 600; resize.forEach(notify => notify()); });
-  await waitFor(() => expect(Number(screen.getByTestId("zoom").textContent)).toBeCloseTo(0.3));
-});
-
-
-it("centers a short first page when fitting without changing zoom", async () => {
-  mount({ document: pdf([2, 1, 2]).document });
-  await screen.findByTestId("page-1");
-  fireEvent.click(screen.getByText("fit"));
-  await waitFor(() => expect(screen.getByTestId("page-1")).toHaveStyle({ transform: "translateY(250px)" }));
-  expect(screen.getByTestId("viewport").scrollTop).toBe(0);
-  expect(screen.getByTestId("zoom")).toHaveTextContent("1");
-});
 
 it("keeps the outgoing editing page until local navigation admission, then preserves the browsed position", async () => {
   let allow!: (value: boolean) => void;

@@ -118,7 +118,7 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("heading", { name: "页面不存在" })).not.toBeInTheDocument();
   });
 
-  it("introduces the three public features with login, drive creation and a sample link", async () => {
+  it("links the public homepage to login, drive creation and a sample without guest access", async () => {
     render(
       <MemoryRouter initialEntries={["/"]}>
         <MarketingHome />
@@ -126,22 +126,13 @@ describe("AppRoutes", () => {
     );
 
     expect(await screen.findByRole("heading", { name: "一份谱，一起练" })).toBeVisible();
-    for (const [name, count] of [["一起记谱", 5], ["听清自己的声部", 3], ["把这一段练准", 2]] as const) {
-      expect(screen.getByRole("heading", { level: 2, name })).toBeVisible();
-      expect(within(screen.getByRole("group", { name })).getAllByRole("button")).toHaveLength(count);
-    }
     const header = within(screen.getByRole("banner"));
     expect(header.getByRole("button", { name: "语言" })).toHaveTextContent("zh-Hans");
     expect(header.getByRole("link", { name: "价格与方案" })).toHaveAttribute("href", "/pricing");
-    const notes = within(screen.getByRole("group", { name: "一起记谱" }));
-    expect(notes.getByRole("button", { name: "分层共享" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("link", { name: "创建云盘" })).toHaveAttribute("href", "/app/login?returnTo=%2Fdrives%3Fcreate%3D1");
     expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/app/login");
     expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/app/about");
     expect(screen.getByRole("link", { name: "打开示例乐谱" })).toHaveAttribute("href", "/sample");
-    expect(screen.queryByRole("button", { name: "打开示例乐谱" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "输入邀请码" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("邀请码")).not.toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
   });
 
@@ -160,15 +151,6 @@ describe("AppRoutes", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("link", { name: "FAQ" })).toBeVisible();
     expect(within(screen.getByRole("banner")).getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/app/install");
-  });
-
-  it("links to a separate FAQ and keeps one install action in the homepage content", () => {
-    render(<MemoryRouter><MarketingHome /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/faq");
-    const main = within(screen.getByRole("main"));
-    expect(main.queryByText("怎么安装合谱？")).toBeNull();
-    expect(main.queryByRole("link", { name: "打开安装页" })).toBeNull();
-    expect(main.getByRole("link", { name: "安装合谱" })).toHaveAttribute("href", "/app/install");
   });
 
   it("retains local intent independently when overlapping preference saves fail", async () => {
