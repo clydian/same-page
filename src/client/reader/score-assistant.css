@@ -396,3 +396,14 @@ dialog.score-assistant {
   max-height:calc(var(--sa-height,100dvh) - 32px);
   bottom:max(var(--reader-entry-bottom),calc(100% - var(--sa-height,100dvh) - var(--sa-top,0px) + 12px));
 }
+.score-assistant .sa-title button.sa-conversations { padding:0; gap:4px; min-height:30px; }
+.sa-conversations strong,.sa-chats span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sa-conversations svg,.sa-chats svg { flex:none; }
+.score-assistant .sa-chats > div { display:flex; align-items:center; }
+.score-assistant .sa-chats button { padding:0 10px; border-radius:12px; }
+.score-assistant .sa-chats button:first-child { flex:1; min-width:0; justify-content:flex-start; }
+.score-assistant .sa-chats button:is([aria-pressed=true],:hover) { background:#e0f2e9; }
+.score-assistant .sa-chats > button { color:#12634f; width:100%; }
+.sa-stack { --a2ui-color-primary:#12634f; --a2ui-checkbox-size:18px; --a2ui-checkbox-margin:9px; }
+.sa-stack a2ui-card { display:block; margin:8px 0; }
+.score-assistant section > small + small { display:block; }

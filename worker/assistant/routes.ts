@@ -1,3 +1,5 @@
+import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { lesson, type ScoreTool } from "./lesson";
 import { dictationEnabled, dictationRoutes } from "./dictation";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -7,10 +9,10 @@ import { limitDriveMutation } from "../security/drive-rate-limit";
 import { supportsMusicXml } from "../attachments/protocol";
 import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
 import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
-import { authorize, catalog, readMaterials, SourceDenied } from "./materials";
+import { materialVersions, authorize, catalog, readMaterials, SourceDenied } from "./materials";
 import { analyze, configurations, freeAllocationExhausted, PageNeeded, type Reading } from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
-import { extract, parseScore } from "./passage";
+import { extract, parseScore, maxScoreBytes, scoreExcerpt } from "./passage";
 
 export const assistantRoutes = new Hono<AppEnvironment>();
 assistantRoutes.route("/", dictationRoutes);
@@ -26,8 +28,7 @@ assistantRoutes.post(
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
     const user = access.membership.userId;
-    const limited = await limitDriveMutation(c, user, "assistant", 10);
-    if (limited) return limited;
+
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
     const {
@@ -43,6 +44,15 @@ assistantRoutes.post(
       checkpoint,
       region,
     } = input.data;
+    const modern = input.data.protocol === 2 && c.req.header("Accept") === "text/event-stream";
+    const probeOnly = modern && !question;
+    const limited = await limitDriveMutation(
+      c,
+      user,
+      probeOnly ? "assistant-probe" : "assistant",
+      probeOnly ? 30 : 10,
+    );
+    if (limited) return limited;
     const config = model ? available.find((option) => option.model === model) : available[0];
     if (!config) return c.body(null, 400);
     const cap = Number(c.env.ASSISTANT_DAILY_POINTS || 100);
@@ -80,7 +90,7 @@ assistantRoutes.post(
     if (
       (!question && (measures || image || materials.length || call || history || checkpoint || region)) ||
       (region && (!image || measures)) ||
-      (call && !materials.length) ||
+      (call && !materials.length && !(modern && call.scorePage)) ||
       new Set(materials.map((m) => m.id)).size !== materials.length ||
       materials.some((m, i) =>
         m.kind === "pdf" && call?.refs.includes(i + 1)
@@ -92,29 +102,52 @@ assistantRoutes.post(
       return c.body(null, 400);
     if ((image?.length ?? 0) + materials.reduce((sum, m) => sum + (m.image?.length ?? 0), 0) > 600000)
       return c.body(null, 413);
-    const row = await c.env.DB.prepare(
-      `SELECT a.id, f.object_key, f.size_bytes, f.etag
+    const candidates = await c.env.DB.prepare(
+      `SELECT v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
       FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
       LEFT JOIN score_attachments a ON a.score_id=s.id AND a.choir_id=s.choir_id
-        AND a.source_pdf_version_id=v.id AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
+        AND (a.source_pdf_version_id=v.id OR (?4=1 AND a.source_pdf_version_id IS NULL AND a.source<>'generated')) AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
       LEFT JOIN score_attachment_files f ON f.id=a.current_file_id AND f.attachment_id=a.id
         AND f.choir_id=s.choir_id AND f.state='ready' AND f.purged_at IS NULL
-      WHERE s.choir_id=? AND s.id=? AND s.trashed_at IS NULL AND s.purged_at IS NULL
-        AND v.id=? AND v.state='ready' AND v.page_count>=?
-      ORDER BY a.source='generated' DESC, a.updated_at DESC LIMIT 1`,
+      WHERE s.choir_id=?1 AND s.id=?2 AND s.trashed_at IS NULL AND s.purged_at IS NULL
+        AND v.id=?3 AND v.state='ready' AND v.page_count>=?5
+      ORDER BY a.source_pdf_version_id IS NOT NULL DESC,a.source='generated' DESC, a.updated_at DESC LIMIT 2`,
     )
-      .bind(choirId, scoreId, version, page)
-      .first<{
+      .bind(choirId, scoreId, version, modern ? 1 : 0, page)
+      .all<{
+        page_count: number;
+        linked: string | null;
         id: string | null;
         object_key: string | null;
         size_bytes: number;
         etag: string;
       }>();
+    const [row, other] = candidates.results;
     if (!row) return c.body(null, 403);
     const streaming = c.req.header("Accept") === "text/event-stream";
     const scope = { choirId, scoreId, version, page, user, membershipId: access.membership.id };
-    const rows = !question || materials.length ? await catalog(c.env, scope) : [];
+    const rows = modern || !question || materials.length ? await catalog(c.env, scope) : [];
     const options = rows.map(({ id, kind, revision, name }) => ({ id, kind, revision, name }));
+    // The local encryption key is issued only after membership and score checks.
+    // It never enters the prompt, the request payload or device storage.
+    const vault = probeOnly
+      ? encodeBase64Url(
+          await signHmac(
+            c.env.INVITE_SECRET,
+            "assistant-local-v1",
+            JSON.stringify([user, scope.membershipId, choirId, scoreId, version]),
+          ),
+        )
+      : undefined;
+    const proof = modern
+      ? encodeBase64Url(
+          await signHmac(
+            c.env.INVITE_SECRET,
+            "assistant-evidence-v1",
+            JSON.stringify([row.id, row.etag, other?.id, await materialVersions(c.env, scope)]),
+          ),
+        )
+      : undefined;
     // Revalidate the reader's in-memory conversation before restoring or replaying it.
     const context =
       streaming && (!question || input.data.context)
@@ -122,14 +155,71 @@ assistantRoutes.post(
             await signHmac(
               c.env.INVITE_SECRET,
               "assistant-context",
-              JSON.stringify([scope, row.etag, options]),
+              JSON.stringify(modern ? [scope, proof, options] : [scope, row.etag, options]),
             ),
           )
         : undefined;
     if (input.data.context && input.data.context !== context) return c.body(null, 403);
+    function sealCall(operation: typeof call) {
+      return JSON.stringify([
+        context,
+        config?.model,
+        question,
+        history,
+        materials.map((m) => [m.kind, m.id, m.revision]),
+        operation,
+      ]);
+    }
     const onlyMaterials = !!question && !image && !measures;
     let info: Evidence = { source: "pdf", reason: "absent" };
-    if (region) {
+    let score: ScoreTool | undefined;
+    let notation = !row.id ? "absent" : row.linked ? "linked" : other ? "ambiguous" : "standalone";
+    if (modern) {
+      if (!region && row.id && notation !== "ambiguous") {
+        if (!row.object_key || !row.etag) return c.body(null, 403);
+        if (row.size_bytes > maxScoreBytes) notation = "oversized";
+        else {
+          const key = row.object_key;
+          score = {
+            association: notation,
+            async read(numbers) {
+              const file = await c.env.SCORES_BUCKET.get(key);
+              if (!file || file.size !== row.size_bytes || ![file.etag, file.httpEtag].includes(row.etag))
+                throw new SourceDenied();
+              return scoreExcerpt(new Uint8Array(await file.arrayBuffer()), numbers);
+            },
+          };
+        }
+      }
+      if (!question)
+        return c.json({
+          source: score ? "xml" : "pdf",
+          ...(!score ? { reason: "absent" } : {}),
+          notation,
+          vault,
+          proof,
+          context,
+          materials: options,
+          models,
+          quota,
+          dictation: dictationEnabled(c.env),
+        });
+      if (measures || !!image !== !!(region || call?.scorePage) || !input.data.context || checkpoint)
+        return c.body(null, 400);
+      if (
+        call &&
+        (!input.data.ticket ||
+          !(call.scorePage || call.pdfPage) ||
+          !(await verifyHmac(
+            c.env.INVITE_SECRET,
+            "assistant-call",
+            sealCall(call),
+            decodeBase64Url(input.data.ticket) ?? new Uint8Array(),
+          )))
+      )
+        return c.body(null, 403);
+      info = image ? { source: "pdf", reason: region ? "region" : "page" } : { source: "materials" };
+    } else if (region) {
       // A user-selected picture or PDF rectangle is always visual evidence, even on a score with XML.
       if (row.id && (!row.object_key || !row.etag)) return c.body(null, 403);
       info = { source: "pdf", reason: "region" };
@@ -192,22 +282,53 @@ assistantRoutes.post(
     const disconnect = new AbortController();
     const run = async () => {
       try {
-        const reading: Reading | undefined = materials.length
-          ? {
-              resume: call,
-              entries: authorize(rows, materials).map(({ kind, name }, i) => ({
-                kind,
-                name,
-                page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
-              })),
-              used: [],
-              read: async (indices) => {
-                return indices.length
-                  ? readMaterials(c.env, scope, materials, indices)
-                  : [{ type: "input_text", text: "No sources requested." }];
-              },
-            }
-          : undefined;
+        const reading: Reading | undefined =
+          modern || materials.length
+            ? {
+                resume: call,
+                entries: authorize(rows, materials).map(({ kind, name }, i) => ({
+                  kind,
+                  name,
+                  page: kind === "markdown" ? undefined : kind === "pdf" ? materials[i].page : page,
+                })),
+                used: [],
+                read: async (indices) => {
+                  return indices.length
+                    ? readMaterials(c.env, scope, materials, indices)
+                    : modern
+                      ? []
+                      : [{ type: "input_text", text: "No sources requested." }];
+                },
+              }
+            : undefined;
+        const signal = AbortSignal.any([disconnect.signal, c.req.raw.signal, AbortSignal.timeout(35000)]);
+        if (modern && reading) {
+          const result = await lesson(
+            config,
+            question,
+            history ?? [],
+            page,
+            row.page_count,
+            score,
+            reading,
+            image,
+            signal,
+            async () => {
+              const fresh = await resolveContextChoirReadAccess(c, choirId);
+              if (fresh.access.kind !== "membership" || fresh.access.membership.id !== scope.membershipId)
+                throw new SourceDenied();
+              const ok = await c.env.DB.prepare(
+                `SELECT 1 FROM scores s JOIN memberships m ON m.choir_id=s.choir_id
+             WHERE s.id=?1 AND s.current_version_id=?2 AND s.trashed_at IS NULL AND s.purged_at IS NULL
+             AND m.id=?3 AND m.status='active' AND (?4 IS NULL OR EXISTS (SELECT 1 FROM score_attachments a JOIN score_attachment_files f ON f.id=a.current_file_id WHERE a.id=?4 AND a.score_id=s.id AND a.trashed_at IS NULL AND a.purged_at IS NULL AND f.state='ready' AND f.etag=?5 AND f.purged_at IS NULL))`,
+              )
+                .bind(scoreId, version, scope.membershipId, row.id, row.etag)
+                .first();
+              if (!ok) throw new SourceDenied();
+            },
+          );
+          return c.json({ ...result, quota, used: reading.used });
+        }
         // An opaque provider item must never carry information across a permission boundary.
         const seal = (item: Checkpoint["item"]) =>
           JSON.stringify([
@@ -228,15 +349,29 @@ assistantRoutes.post(
             return c.body(null, 403);
           config.previous = checkpoint.item;
         }
-        const signal = AbortSignal.any([disconnect.signal, c.req.raw.signal, AbortSignal.timeout(35000)]);
         const answer = await analyze(config, question, info, image, signal, reading, history);
         const next = config.next && {
           item: config.next,
           signature: encodeBase64Url(await signHmac(c.env.INVITE_SECRET, namespace, seal(config.next))),
         };
-        return c.json({ answer, info, checkpoint: next, quota, used: reading?.used ?? [] });
+        return c.json({
+          answer,
+          info,
+          checkpoint: next,
+          quota,
+          used: reading?.used ?? [],
+        });
       } catch (error) {
-        if (error instanceof PageNeeded) return c.json({ call: error.call, quota });
+        if (error instanceof Error && error.message === "invalid") return c.body(null, 422);
+        if (error instanceof Error && error.message === "parse") return c.body(null, 415);
+        if (error instanceof PageNeeded)
+          return c.json({
+            call: error.call,
+            quota,
+            ticket: modern
+              ? encodeBase64Url(await signHmac(c.env.INVITE_SECRET, "assistant-call", sealCall(error.call)))
+              : undefined,
+          });
         if (error instanceof SourceDenied) return c.body(null, 403);
         if (error instanceof Response) return error;
         if (config.ai && freeAllocationExhausted(error)) {
@@ -259,6 +394,27 @@ assistantRoutes.post(
       }
     };
     if (!streaming) return run();
+    if (modern) {
+      const stream = createUIMessageStream({
+        execute: async ({ writer }) => {
+          const id = "answer";
+          writer.write({ type: "text-start", id });
+          config.delta = (delta) => writer.write({ type: "text-delta", id, delta });
+          const task = run();
+          c.executionCtx.waitUntil(task.then(() => {}));
+          const res = await task;
+          writer.write({ type: "text-end", id });
+          writer.write({
+            type: "data-result",
+            data: { status: res.status, data: await res.json().catch(() => null) },
+          });
+        },
+      });
+      return createUIMessageStreamResponse({
+        stream,
+        headers: { "Cache-Control": "private, no-store, no-transform" },
+      });
+    }
     // Send a terminal event only after the account lease has been released.
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({

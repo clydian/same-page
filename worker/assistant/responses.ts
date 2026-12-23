@@ -3,6 +3,7 @@ import { gemma } from "./gemma";
 import { z } from "zod";
 import {
   answer,
+  type Answer,
   voiceKey,
   firstAttacks,
   openAIModels,
@@ -29,10 +30,17 @@ delete schema.$schema;
 
 // Workers AI prefixes binding errors with the provider code. Other 429s can be transient.
 export function freeAllocationExhausted(error: unknown) {
-  return error instanceof Error && error.message.startsWith("3036:");
+  if (!(error instanceof Error)) return false;
+  if (error.message.startsWith("3036:")) return true;
+  if (error.name !== "CloudflareAIError") return false;
+  if (error.cause instanceof Error && error.cause.message.startsWith("3036:")) return true;
+  return (
+    "data" in error &&
+    z.object({ errors: z.array(z.object({ code: z.literal(3036) })).length(1) }).safeParse(error.data).success
+  );
 }
 
-type Config = {
+export type Config = {
   delta?: Output["delta"];
   compact?: boolean;
   previous?: Checkpoint["item"];
@@ -268,28 +276,37 @@ export async function analyze(
       if (!reading.used.includes(Number(ref) - 1)) throw Error("invalid citation");
     }
   }
+  result.blocks = validateWidgets(
+    result.blocks,
+    result.basis === "events" ? info : { source: "materials" },
+    !!config.delta,
+  );
+  return result;
+}
+
+export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream: boolean) {
   const bars = info.source === "xml" ? info.bars : [];
   const attacks = firstAttacks(bars);
   const paired = (key: string) =>
     attacks.length === 2 && attacks.every((bar) => bar.notes.filter((n) => voiceKey(n) === key).length === 1);
   const seen = new Set<string>();
-  result.blocks = result.blocks.filter((block) => {
+  return blocks.filter((block) => {
     if ("text" in block) return true;
     if (seen.has(block.type)) return false;
     seen.add(block.type);
+    if (block.type === "Tabs") return true;
     if (block.type === "Pitch" || block.type === "Practice") return true;
-    if (result.basis !== "events" || !bars.length || bars.some((b) => !b.notes.length)) return false;
+    if (!bars.length || bars.some((b) => !b.notes.length)) return false;
     // Older readers render the entire measure as a chord.
-    if (!config.delta && bars.some((b) => b.notes.some((n) => n.onset !== 0))) return false;
+    if (!stream && bars.some((b) => b.notes.some((n) => n.onset !== 0))) return false;
     if (block.type === "Keyboard") return true;
     if (block.type === "Movement") return attacks.every((b) => b.notes.every((n) => paired(voiceKey(n))));
     if (block.type !== "Voice") return false;
-    if (config.delta && paired(block.voice)) return true;
+    if (stream && paired(block.voice)) return true;
     const candidates = attacks.map((b) => b.notes.filter((n) => n.voice === block.voice));
     if (!candidates.every((notes) => notes.length === 1)) return false;
     const key = voiceKey(candidates[0][0]);
-    if (config.delta) block.voice = key;
+    if (stream) block.voice = key;
     return paired(key);
   });
-  return result;
 }

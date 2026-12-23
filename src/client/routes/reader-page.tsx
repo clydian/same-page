@@ -1,4 +1,3 @@
-import type { Conversation } from "../reader/score-assistant";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
@@ -156,7 +155,6 @@ function ReaderPageContent() {
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   const assistantScope = JSON.stringify([preferenceOwner, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
-  const conversations = useRef(new Map<number, Conversation>());
   const [assistant, setAssistant] = useState(false);
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
@@ -203,9 +201,6 @@ function ReaderPageContent() {
     return () => cancelAnimationFrame(frame);
   }, [conflictOpen]);
   const reader = useReaderSession(workspace, identity.authenticatedUserId, identity.authenticatedSessionId);
-  useEffect(() => {
-    conversations.current.clear();
-  }, [reader.snapshot.accessDenied, reader.snapshot.score?.currentVersion.id, identity.authenticatedUserId, assistantScope]);
   useEffect(() => {
     if (!reader.snapshot.experienceRequired || experience) return;
     void navigation.afterEditing(() => {
@@ -667,7 +662,7 @@ function ReaderPageContent() {
           </TooltipTrigger>
         </div>
         {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id, currentPage])}
-          conversations={conversations} pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
+          pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}

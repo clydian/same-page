@@ -98,3 +98,23 @@ export async function readMaterials(env: Env, scope: Scope, choices: Choice[], i
   }
   return output;
 }
+
+// Validate old turns across pages without giving the model a cross-page notes tool.
+// Layer revision alone does not change when an annotation is edited.
+export async function materialVersions(env: Env, scope: Scope) {
+  const { results } = await env.DB.prepare(
+    `
+ SELECT l.id,l.revision,COUNT(*) AS n,SUM(o.version) AS versions,MAX(o.updated_at) AS changed
+ FROM annotation_layers l JOIN annotation_objects o ON o.layer_id=l.id AND o.score_id=l.score_id AND o.choir_id=l.choir_id
+ LEFT JOIN choir_shared_layer_settings g ON g.choir_id=l.choir_id AND g.slot=l.default_slot
+ WHERE l.choir_id=?1 AND l.score_id=?2 AND l.deleted_at IS NULL AND o.deleted=0
+ AND ((l.kind='personal' AND l.owner_user_id=?3) OR (l.kind='shared' AND g.active=1 AND g.deleted_at IS NULL))
+ AND json_extract(o.payload_json,'$.kind')='text' GROUP BY l.id
+ UNION ALL
+ SELECT id,revision,0,0,updated_at FROM score_attachments WHERE choir_id=?1 AND score_id=?2 AND kind IN ('pdf','markdown') AND trashed_at IS NULL AND purged_at IS NULL
+ ORDER BY 1`,
+  )
+    .bind(scope.choirId, scope.scoreId, scope.user)
+    .all();
+  return results;
+}

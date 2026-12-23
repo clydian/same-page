@@ -6,7 +6,7 @@ import {
   tagName,
   type OrderedNode,
 } from "../../packages/player/src/musicxml-ordered";
-import { passage } from "../../src/shared/score-assistant";
+import { measureNumber, passage } from "../../src/shared/score-assistant";
 
 function children(node: OrderedNode, tag: string) {
   return childNodes(node, tagName(node)).filter((n) => tagName(n) === tag);
@@ -16,11 +16,12 @@ function value(node: OrderedNode, tag: string, fallback = "") {
   return field ? String(childNodes(field, tag)[0]?.["#text"] ?? "") : fallback;
 }
 
+export const maxScoreBytes = 2 * 1024 * 1024;
+
 // One explicitly numbered measure. Keep all onsets in divisions. Reject ambiguous
 // numbering, unsupported transpositions and divergent part contexts.
 export function parseScore(bytes: Uint8Array) {
-  if (bytes.length > 262144 || bytes[0] === 0x50) throw Error("unsupported");
-  const xml = readSingleMusicXmlSource(bytes);
+  const xml = readSingleMusicXmlSource(bytes, maxScoreBytes);
   if (/<!ENTITY/i.test(xml)) throw Error("entity");
   const root = parseOrderedMusicXml(xml).find((n) => tagName(n) === "score-partwise");
   if (!root) throw Error("format");
@@ -95,4 +96,34 @@ export function extract(parts: OrderedNode[], number: string) {
     ...common,
     notes: notes.sort((a, b) => a.onset - b.onset || a.midi - b.midi),
   });
+}
+
+// Resolve relative ranges against actual document order, including pickups.
+export function scoreExcerpt(bytes: Uint8Array, request: string[]) {
+  try {
+    const parts = parseScore(bytes);
+    const numbers = children(parts[0], "measure").map((m) => attributes(m)["@_number"]);
+    if (!numbers.length || numbers.some((n) => !measureNumber.safeParse(n).success)) throw Error("numbering");
+    if (
+      parts.some((p) =>
+        children(p, "measure").some((m) =>
+          children(m, "attributes").some((a) => children(a, "transpose").length),
+        ),
+      )
+    )
+      throw Error("transpose");
+    const selected =
+      request.length === 1 && request[0] === "opening"
+        ? numbers.slice(0, 2)
+        : request.length === 1 && request[0] === "ending"
+          ? numbers.slice(-2)
+          : request;
+    const index = { parts: parts.length, count: numbers.length, first: numbers[0], last: numbers.at(-1) };
+    if (new Set(selected).size !== selected.length) return { issue: "invalid" as const };
+    const bars = selected.map((n) => extract(parts, n));
+    if (bars.some((b) => !b)) return { issue: "invalid" as const };
+    return { index, bars: bars.filter((b) => b !== null) };
+  } catch {
+    return { issue: "parse" as const };
+  }
 }

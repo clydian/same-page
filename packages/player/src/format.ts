@@ -220,8 +220,9 @@ function opusLinks(text: string): string[] {
 
 /** Preserve source bytes; return only disposable normalized XML. No network or storage. */
 export interface MusicXmlDocumentSource { sources: string[]; opus: boolean }
-export function readMusicXmlDocument(bytes: Uint8Array): MusicXmlDocumentSource {
-  if (!bytes.length || bytes.length > MAX_MUSICXML_BYTES) fail('validationFileSize');
+export function readMusicXmlDocument(bytes: Uint8Array, limit = MAX_MUSICXML_BYTES): MusicXmlDocumentSource {
+  const maxBytes = Math.min(limit, MAX_MUSICXML_BYTES);
+  if (!bytes.length || bytes.length > maxBytes) fail('validationFileSize');
   let xml = bytes;
   let archive: Map<string, { size: number; crc: number }> | undefined, entry = '';
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
@@ -229,7 +230,7 @@ export function readMusicXmlDocument(bytes: Uint8Array): MusicXmlDocumentSource 
     const container = decode(unzipEntry(bytes, 'META-INF/container.xml', CONTAINER_LIMIT, directory));
     entry = inspectXml(container, true).entry!;
     safePath(entry);
-    xml = unzipEntry(bytes, entry, MAX_MUSICXML_BYTES, directory);
+    xml = unzipEntry(bytes, entry, maxBytes, directory);
     archive = directory;
   }
   const text = decode(xml);
@@ -245,17 +246,17 @@ export function readMusicXmlDocument(bytes: Uint8Array): MusicXmlDocumentSource 
       else if (code < 0x800) utf8Bytes += 2;
       else if (code >= 0xd800 && code <= 0xdbff) { utf8Bytes += 4; i++; }
       else utf8Bytes += 3;
-      if (utf8Bytes > MAX_MUSICXML_BYTES) fail('validationDecodedSize');
+      if (utf8Bytes > maxBytes) fail('validationDecodedSize');
     }
     budget.bytes += utf8Bytes;
-    if (budget.bytes > MAX_MUSICXML_BYTES) fail('validationOpusTotalSize');
+    if (budget.bytes > maxBytes) fail('validationOpusTotalSize');
   };
   countBytes(text);
   if (root !== 'opus') return { sources: [text], opus: false };
   const base = entry.includes('/') ? entry.slice(0, entry.lastIndexOf('/') + 1) : '';
   const links = opusLinks(text).map(link => base + link);
   for (const path of links) safePath(path);
-  const contents = unzipEntries(bytes, links, MAX_MUSICXML_BYTES - xml.length, archive!);
+  const contents = unzipEntries(bytes, links, maxBytes - xml.length, archive!);
   const sources = links.map(path => {
     const source = decode(contents.get(path)!);
     inspectXml(source, false, budget); countBytes(source);
@@ -269,8 +270,8 @@ export function validateMusicXmlSource(bytes: Uint8Array): void {
   readMusicXmlDocument(bytes);
 }
 
-export function readSingleMusicXmlSource(bytes: Uint8Array): string {
-  const document = readMusicXmlDocument(bytes);
+export function readSingleMusicXmlSource(bytes: Uint8Array, limit = MAX_MUSICXML_BYTES): string {
+  const document = readMusicXmlDocument(bytes, limit);
   if (document.opus) fail('validationOpusRequiresCollection');
   return document.sources[0];
 }
