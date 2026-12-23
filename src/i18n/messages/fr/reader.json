@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Lire une vidéo locale sans la téléverser",
     "sourcesChanged": "Les sources ont changé. Les anciennes conversations sont masquées. Vérifiez avant de renvoyer votre question.",
     "modelChanged": "Le modèle précédent est indisponible. Vérifiez le modèle avant de poser votre question.",
     "adjustRegion": "Ajuster la sélection",

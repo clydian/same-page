@@ -634,6 +634,12 @@ describe("PDF file library and delivery", () => {
     );
     expect(new TextDecoder().decode(await rangeResponse.arrayBuffer())).toBe("%PDF-1.4");
 
+    const cached = await callWorker(pdfPath, {
+      headers: { cookie: guestCookie, Range: "bytes=0-7", "If-None-Match": `W/${rangeResponse.headers.get("ETag")}` },
+    });
+    expect(cached.status).toBe(304);
+    expect(cached.headers.get("Server-Timing")).not.toContain("r2;");
+
     const rename = await renameScore(choirId, tenUpload.id, adminCookie, "排练曲.pdf");
     expect(rename.status).toBe(200);
     const renameConflict = await renameScore(

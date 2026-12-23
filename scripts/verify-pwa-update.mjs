@@ -426,7 +426,12 @@ async function verifyAnimationCaching(browser, origin) {
 
     // Use a stopped source for WebKit, matching the offline PDF smoke contract.
     // Stop it in both engines; Chromium additionally uses its offline flag.
-    await new Promise(resolve => server.close(resolve));
+    // A speculative socket with no HTTP request can keep close() pending
+    // while the browser waits for us to take the origin offline.
+    await new Promise(resolve => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
     sourceStopped = true;
     if (browser.browserType().name() === "chromium") await context.setOffline(true);
     await playShared.click();

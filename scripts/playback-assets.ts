@@ -1,11 +1,8 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 
-// alphaTab CoreSettings.buildDefaultSmuflFontSources uses these three formats.
-// Keep server-side legacy files; only the new optional offline manifest narrows.
-const playbackFonts = new Set(['Bravura.woff2', 'Bravura.woff', 'Bravura.otf']);
 const playbackDirectory = (buildId: string) => `playback/${encodeURIComponent(buildId)}/`;
 export const playbackFontDirectory = (buildId: string, assetBase: string) => `${assetBase}${playbackDirectory(buildId)}font/`;
 
@@ -65,10 +62,11 @@ export function playbackAssets(buildId: string, assetBase = "/"): Plugin {
         const dest = path.join(root, base, directory);
         await mkdir(dest, { recursive: true });
         await cp(path.join(root, directory), dest, { recursive: true });
-        for (const file of await readdir(dest)) {
-          if (directory === 'font' ? playbackFonts.has(file) : !file.endsWith('.txt') && !file.endsWith('.sf3')) files.add(`${base}${directory}/${file}`);
-        }
       }
+      // Publish the full directories for online fallbacks and notices. Only
+      // alphaTab's first font choice and our configured soundfont are required.
+      files.add(`${base}font/Bravura.woff2`);
+      files.add(`${base}soundfont/sonivox.sf2`);
       const entries = await Promise.all([...files].sort().map(async url => {
         const bytes = await readFile(path.join(root, url));
         return { url: `${assetBase}${url}`, bytes: bytes.length, integrity: `sha256-${createHash('sha256').update(bytes).digest('base64')}` };

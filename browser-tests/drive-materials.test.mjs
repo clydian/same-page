@@ -169,7 +169,12 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(folderAction("合并导出 PDF")).toBeVisible();
   await folderAction("调整顺序").press("Enter");
   await expect(button("完成")).toBeFocused();
-  await button("上移 封面.pdf").click();
+  // The list changes only after the server accepts the previous order.
+  const [moved] = await Promise.all([
+    page.waitForResponse(response => response.url() === api + "/materials/order" && response.request().method() === "PUT"),
+    button("上移 封面.pdf").click(),
+  ]);
+  assert.equal(moved.status(), 204);
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   await button("完成").press("Enter");
   await expect(folderActions).toBeFocused();

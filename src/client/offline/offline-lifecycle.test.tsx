@@ -107,7 +107,9 @@ it("concurrent offline open requests share one IndexedDB snapshot and full verif
   const record = await recordFor();
   await activateVerifiedOfflineScore(record);
   const read = vi.spyOn(Blob.prototype, "arrayBuffer");
-  const [first, second] = await Promise.all([findVerifiedOfflineScore(record), findVerifiedOfflineScore(record)]);
+  const take = vi.fn((bytes: ArrayBuffer) => structuredClone(bytes, { transfer: [bytes] }));
+  const [first, second] = await Promise.all([findVerifiedOfflineScore(record, take), findVerifiedOfflineScore(record, take)]);
+  expect(take).toHaveBeenCalledTimes(1);
   expect(first).toBe(second);
   expect(read).toHaveBeenCalledTimes(1);
 });

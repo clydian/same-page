@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "选择本机视频播放，文件不会上传",
     "sourcesChanged": "资料已更新，旧对话已隐藏。请核对后再提问。",
     "modelChanged": "原模型已不可用，请确认模型后再提问。",
     "adjustRegion": "调整选区",

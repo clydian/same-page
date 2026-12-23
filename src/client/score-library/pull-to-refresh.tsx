@@ -11,7 +11,8 @@ export function PullToRefresh({ children, onRefresh, disabled = false }: {
 }) {
   const t = useMessages("library");
   const container = useRef<HTMLDivElement>(null);
-  const [distance, setDistance] = useState(0);
+  const status = useRef<HTMLDivElement>(null);
+  const [pull, setPull] = useState<"idle" | "pulling" | "ready">("idle");
   const [refreshing, setRefreshing] = useState(false);
   const feedback = useFeedbackMessage();
   const canStart = useEffectEvent(() => !disabled && !refreshing && !document.querySelector('[role="dialog"], [role="menu"]'));
@@ -23,11 +24,23 @@ export function PullToRefresh({ children, onRefresh, disabled = false }: {
   });
   useEffect(() => {
     const element = container.current!;
+    const indicator = status.current!;
     const controller = new AbortController();
     let start: { x: number; y: number } | null = null;
-    let pulled = 0;
+    let phase: typeof pull = "idle";
     let interrupted = false;
-    const cancel = () => { start = null; pulled = 0; setDistance(0); };
+    const update = (next: typeof pull) => {
+      if (phase === next) return;
+      phase = next;
+      setPull(next);
+    };
+    const cancel = () => {
+      start = null;
+      element.style.transform = "";
+      indicator.style.transform = "";
+      indicator.style.opacity = "";
+      update("idle");
+    };
     const begin = (event: TouchEvent) => {
       if (event.touches.length !== 1) { interrupted = true; cancel(); return; }
       if (interrupted || window.scrollY > 0 || !canStart()) return;
@@ -41,14 +54,18 @@ export function PullToRefresh({ children, onRefresh, disabled = false }: {
       const dx = event.touches[0].clientX - start.x;
       const dy = event.touches[0].clientY - start.y;
       if (dy < 0 || Math.abs(dx) > Math.max(14, dy) || window.scrollY > 0) { cancel(); return; }
-      if (dy < 10) return;
+      if (dy < 10 && phase === "idle") return;
       if (!event.cancelable) { cancel(); return; }
       event.preventDefault();
-      pulled = Math.min(72, dy / 2);
-      setDistance(pulled);
+      // Move the list and center the hint in the gap without resizing either.
+      const pulled = Math.min(72, dy / 2);
+      element.style.transform = `translateY(${pulled}px)`;
+      indicator.style.transform = `translateY(calc(50% - ${pulled / 2}px))`;
+      indicator.style.opacity = String(Math.min(1, pulled / 24));
+      update(pulled >= 54 ? "ready" : "pulling");
     };
     const end = (event: TouchEvent) => {
-      const ready = !interrupted && event.touches.length === 0 && pulled >= 54 && canStart();
+      const ready = !interrupted && event.touches.length === 0 && phase === "ready" && canStart();
       interrupted = event.touches.length > 0;
       cancel();
       if (ready) void refresh(controller.signal);
@@ -65,8 +82,8 @@ export function PullToRefresh({ children, onRefresh, disabled = false }: {
     };
   }, []);
   return <div ref={container} className="pull-refresh-area">
-    <div className="pull-refresh-status" data-refreshing={refreshing || undefined} style={{ height: refreshing ? 44 : distance }} role="status">
-      {(refreshing || distance > 0) && <><RefreshCw size={18} aria-hidden="true" /><span>{refreshing ? t("pullToRefreshRefreshingSheetMusicList") : distance >= 54 ? t("pullToRefreshReleaseRefresh") : t("pullToRefreshPullDownRefresh")}</span></>}
+    <div ref={status} className="pull-refresh-status" data-refreshing={refreshing || undefined} role="status">
+      {(refreshing || pull !== "idle") && <><RefreshCw size={18} aria-hidden="true" /><span>{refreshing ? t("pullToRefreshRefreshingSheetMusicList") : pull === "ready" ? t("pullToRefreshReleaseRefresh") : t("pullToRefreshPullDownRefresh")}</span></>}
     </div>
     <FeedbackMessage feedback={feedback} />
     {children}
