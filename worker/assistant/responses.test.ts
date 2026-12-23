@@ -20,7 +20,7 @@ test("assistant requires its own key, explicit enablement and provider selection
   const ready = { ...configured, ASSISTANT_OPENAI_KEY: "test-assistant" };
   expect(configurations({ ...ready, ASSISTANT_OPENAI: "0" })).toEqual([]);
   expect(configurations({ ...ready, ASSISTANT_ENABLED: "0" })).toEqual([]);
-  expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna", "gpt-6.1-terra"]);
+  expect(configurations(ready).map((c) => c.model)).toEqual(["gpt-6-luna"]);
   const options = configurations({
     ...ready,
     ASSISTANT_MODEL: "gpt-6-luna, gpt-6.1-terra,gpt-6.1-terra,gpt-other",

@@ -371,7 +371,7 @@ dialog.score-assistant {
   font-weight: 500;
   border-radius: 10px;
 }
-:is(.sa-images, .sa-models) button:is(:hover, :focus-visible) { background: #e3f3eb; }
+:is(.sa-images, .sa-models) button:enabled:is(:hover, :focus-visible) { background: #e3f3eb; }
 
 .score-assistant .sa-models button { min-height: 58px; text-align: start; }
 .sa-models span { min-width: 144px; margin-inline-end: auto; }
