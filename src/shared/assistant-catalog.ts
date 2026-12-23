@@ -23,7 +23,14 @@ export const surfaceInput = z.strictObject({
 });
 export type Surface = z.infer<typeof surfaceInput>;
 export const icons = ["check", "info", "play", "pause", "refresh", "help", "favorite"] as const;
-export const media = { Image: "fourBeats", Video: "countFour", AudioPlayer: "A440" } as const;
+export const media = { Image: "selection", Video: "localVideo", AudioPlayer: "scoreAudio" } as const;
+
+const draftAction = z.strictObject({
+  event: z.strictObject({
+    name: z.literal("draft"),
+    context: z.record(identifier, z.unknown()).refine((v) => Object.keys(v).length > 0),
+  }),
+});
 
 // Narrow the published v1 schemas to local, typed fields and a bounded tree.
 // No templates, function calls, arbitrary URLs, shared subtrees or external events.
@@ -49,18 +56,7 @@ export function validSurface({ components, dataModel = {} }: Surface) {
     if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media]) return false;
     if (props.posterUrl !== undefined || props.variant === "obscured") return false;
     if (component === "Icon" && !icons.some((name) => name === props.name)) return false;
-    if (
-      component === "Button" &&
-      !z
-        .object({
-          event: z.strictObject({
-            name: z.literal("draft"),
-            context: z.record(identifier, z.unknown()).refine((v) => Object.keys(v).length > 0),
-          }),
-        })
-        .safeParse(props.action).success
-    )
-      return false;
+    if (component === "Button" && !draftAction.safeParse(props.action).success) return false;
     if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return false;
     if (
       component === "Slider" &&

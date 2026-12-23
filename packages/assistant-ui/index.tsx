@@ -1,6 +1,13 @@
 import { type ComponentType, useLayoutEffect, useState } from "react";
 import { Catalog, MessageProcessor, type SurfaceModel } from "@a2ui/web_core";
-import { basicCatalog, TextApi, IconApi } from "@a2ui/web_core/catalogs/basic/v1";
+import {
+  basicCatalog,
+  TextApi,
+  IconApi,
+  ImageApi,
+  VideoApi,
+  AudioPlayerApi,
+} from "@a2ui/web_core/catalogs/basic/v1";
 import { A2uiSurface, createComponentImplementation, type ReactCatalogComponent } from "@a2ui/react";
 
 type Layout = {
@@ -11,7 +18,7 @@ type Layout = {
 export default function renderer(
   Prose: ComponentType<{ text: string; heading?: boolean }>,
   Icon: ComponentType<{ name: string }>,
-  assets: Record<"Image" | "AudioPlayer" | "Video", string>,
+  views: Record<"Image" | "AudioPlayer" | "Video", ComponentType>,
 ) {
   const text = createComponentImplementation(TextApi, ({ props }) => (
     <Prose text={props.text} heading={props.variant === "caption"} />
@@ -21,7 +28,13 @@ export default function renderer(
     "urn:samepage:score-assistant:1",
     "1.0",
     [
-      ...Array.from(basicCatalog.components.values()).filter((c) => c.name !== "Text" && c.name !== "Icon"),
+      ...Array.from(basicCatalog.components.values()).filter(
+        (c) => c.name !== "Text" && c.name !== "Icon" && !Object.hasOwn(views, c.name),
+      ),
+      // Media views receive no model properties. Only reader context supplies sources.
+      createComponentImplementation(ImageApi, () => <views.Image />),
+      createComponentImplementation(AudioPlayerApi, () => <views.AudioPlayer />),
+      createComponentImplementation(VideoApi, () => <views.Video />),
       text,
       icon,
     ],
@@ -32,18 +45,13 @@ export default function renderer(
     useLayoutEffect(() => {
       const processor = new MessageProcessor([catalog]);
       const surfaceId = "lesson";
-      const components = layout.components.map((node) =>
-        Object.hasOwn(assets, node.component)
-          ? { ...node, url: assets[node.component as keyof typeof assets] }
-          : node,
-      );
       processor.processMessages([
         {
           version: "1.0",
           createSurface: {
             surfaceId,
             catalogId: catalog.id,
-            components,
+            components: layout.components,
             dataModel: layout.dataModel ?? {},
           },
         },

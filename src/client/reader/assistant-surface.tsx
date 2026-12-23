@@ -6,15 +6,15 @@ import {
   useEffect,
   useRef,
   useState,
+  useMemo,
   lazy,
   Suspense,
   type RefObject,
 } from "react";
 import { Excerpt } from "./assistant-excerpt";
 import { surface } from "../../shared/assistant-catalog";
-import Image from "./assistant-media/beats.png?inline";
-import Video from "./assistant-media/beats.mp4?inline";
-import AudioPlayer from "./assistant-media/a4.mp3?inline";
+import type { Access } from "./assistant-access";
+import { connectionUrl } from "../connection/connection";
 import { Check, Info, Pause, RefreshCw, CircleHelp, Heart, Play, FileMusic, AudioLines } from "lucide-react";
 import { useMessages } from "../../i18n";
 import renderer from "@same-page/assistant-ui";
@@ -136,6 +136,9 @@ function Chord({ bar }: { bar: Bars[number] }) {
 }
 
 type Lesson = {
+  selection?: string;
+  audioFiles: Access["audioFiles"];
+  path: string;
   audio: RefObject<(() => void) | null>;
   listening: boolean;
   answer: Answer;
@@ -148,6 +151,75 @@ function useLesson() {
   const lesson = useContext(current);
   if (!lesson) throw new Error("missing lesson");
   return lesson;
+}
+
+function Image() {
+  const { selection } = useLesson();
+  const t = useMessages("reader");
+  return selection?.startsWith("data:image/jpeg;base64,/9j/") ? (
+    <img src={selection} alt={t("assistant.region")} />
+  ) : null;
+}
+function AudioPlayer() {
+  const { audioFiles, path, listening, audio } = useLesson();
+  const t = useMessages("practice");
+  const [id, choose] = useState("");
+  const file = audioFiles?.find((f) => f.id === id) ?? audioFiles?.[0];
+  if (!listening || !file) return null;
+  const src = connectionUrl(
+    path + "/attachments/" + encodeURIComponent(file.id) + "/file?revision=" + file.revision,
+  );
+  return (
+    <div className="sa-media">
+      <select aria-label={t("audioAttachment")} value={file.id} onChange={(e) => choose(e.target.value)}>
+        {audioFiles?.map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+      </select>
+      <audio
+        key={src}
+        controls
+        preload="none"
+        crossOrigin="use-credentials"
+        src={src}
+        onPlay={() => audio.current?.()}
+        aria-label={file.name}
+      />
+    </div>
+  );
+}
+function Video() {
+  const { listening } = useLesson();
+  return listening ? <LocalVideo /> : null;
+}
+function LocalVideo() {
+  const t = useMessages("reader");
+  const { audio } = useLesson();
+  const [src, set] = useState("");
+  useEffect(
+    () => () => {
+      if (src) URL.revokeObjectURL(src);
+    },
+    [src],
+  );
+  return (
+    <div className="sa-media">
+      <label>
+        {t("assistant.localVideo")}
+        <input
+          type="file"
+          accept="video/mp4,video/webm"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            set(file && ["video/mp4", "video/webm"].includes(file.type) ? URL.createObjectURL(file) : "");
+          }}
+        />
+      </label>
+      {src && <video controls playsInline src={src} onPlay={() => audio.current?.()} />}
+    </div>
+  );
 }
 
 const ReaderPitch = lazy(() => import("./reader-pitch"));
@@ -224,6 +296,10 @@ const Render = renderer(
 export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
   const t = useMessages("reader");
   const { answer, bars } = props;
+  const layouts = useMemo(
+    () => answer.surfaces?.filter((layout) => surface.safeParse(layout).success),
+    [answer],
+  );
   return (
     <current.Provider value={props}>
       {(answer.basis === "visual" || answer.basis === "insufficient") && (
@@ -265,10 +341,9 @@ export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
               );
           }
         })}
-        {answer.surfaces?.map(
-          (layout, i) =>
-            surface.safeParse(layout).success && <Render key={i} layout={layout} onDraft={props.onDraft} />,
-        )}
+        {layouts?.map((layout, i) => (
+          <Render key={i} layout={layout} onDraft={props.onDraft} />
+        ))}
       </div>
     </current.Provider>
   );

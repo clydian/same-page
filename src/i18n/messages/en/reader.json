@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Play a local video without uploading it",
     "sourcesChanged": "Sources changed. Previous chats are hidden. Review before asking again.",
     "modelChanged": "The previous model is unavailable. Check the model before asking again.",
     "adjustRegion": "Adjust selection",

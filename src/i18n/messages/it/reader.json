@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Riproduci un video locale senza caricarlo online",
     "sourcesChanged": "Le fonti sono cambiate. Le chat precedenti sono nascoste. Controlla prima di inviare di nuovo.",
     "modelChanged": "Il modello precedente non è disponibile. Verifica il modello prima di inviare la domanda.",
     "adjustRegion": "Regola selezione",

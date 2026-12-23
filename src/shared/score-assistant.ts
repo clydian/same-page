@@ -153,6 +153,10 @@ const features = {
   notation: z
     .enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "outdated", "absent"])
     .optional(),
+  audioFiles: z
+    .array(z.strictObject({ id: z.uuid(), revision: z.number().int().positive(), name: z.string().max(255) }))
+    .max(100)
+    .optional(),
   notationFiles: z
     .array(z.strictObject({ id: z.string(), name: z.string() }))
     .max(100)

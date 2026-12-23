@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "選擇本機影片播放，檔案不會上傳",
     "sourcesChanged": "資料已更新，舊對話已隱藏。請確認後再提問。",
     "modelChanged": "原模型已無法使用，請確認模型後再提問。",
     "adjustRegion": "調整選取範圍",

@@ -447,3 +447,6 @@ dialog.score-assistant {
 }
 .sa-stack a2ui-basic-row { overflow-x:auto; }
 .sa-stack a2ui-basic-button p { margin:0; }
+.sa-media { display:grid; gap:8px; min-width:0; }
+.sa-media :is(audio,video,select,input) { width:100%; max-width:100%; min-width:0; }
+.sa-media video { max-height:40vh; }

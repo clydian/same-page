@@ -548,7 +548,10 @@ test("catalog readers can request repeated surfaces and a late-entering line, ne
   const surface = { components: [{ id: "root", component: "Text", text: "先听" }] };
   const run = vi.fn();
   const show = { surface, widgets: ["Pitch", "Practice"] };
-  for (const [i, args] of [{ start: 1, count: 1, widgets: ["Voice"] }, show, show].entries()) {
+  const unavailable = {
+    surface: { components: [{ id: "root", component: "AudioPlayer", url: "scoreAudio" }] },
+  };
+  for (const [i, args] of [{ start: 1, count: 1, widgets: ["Voice"] }, unavailable, show, show].entries()) {
     const name = i ? "show_components" : "read_musicxml";
     run.mockResolvedValueOnce(
       frame(
@@ -578,7 +581,7 @@ test("catalog readers can request repeated surfaces and a late-entering line, ne
     false,
     true,
   );
-  expect(check).toHaveBeenCalledTimes(3);
+  expect(check).toHaveBeenCalledTimes(4);
   expect(result.answer.surfaces).toEqual([surface, surface]);
   expect(result.answer.blocks).toEqual([
     { type: "Text", text: "先休止一拍。" },

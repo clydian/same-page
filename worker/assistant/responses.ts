@@ -66,6 +66,7 @@ export function configurations(env: Env): Config[] {
 }
 
 export type Reading = {
+  hasAudio?: boolean;
   resume?: SourceCall;
   entries: { kind: string; name: string; page?: number }[];
   read: (indices: number[]) => Promise<unknown[]>;

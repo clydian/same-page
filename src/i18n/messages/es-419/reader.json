@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Reproducir un video local sin subirlo",
     "sourcesChanged": "Las fuentes cambiaron. Se ocultaron los chats anteriores. Revisa antes de volver a preguntar.",
     "modelChanged": "El modelo anterior ya no está disponible. Verifica el modelo antes de preguntar.",
     "adjustRegion": "Ajustar selección",

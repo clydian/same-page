@@ -727,6 +727,9 @@ export default function ScoreAssistant(
                     {turn.answer ? (
                       <AnswerSurface
                         answer={turn.answer}
+                        selection={turn.attached ? turn.image : undefined}
+                        audioFiles={source.audioFiles}
+                        path={path}
                         listening={reading}
                         audio={audio}
                         onDraft={(message) => {

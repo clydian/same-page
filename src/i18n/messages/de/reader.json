@@ -1,5 +1,6 @@
 {
   "assistant": {
+    "localVideo": "Lokales Video ohne Upload abspielen",
     "sourcesChanged": "Quellen geändert. Frühere Chats sind ausgeblendet. Bitte vor dem Senden prüfen.",
     "modelChanged": "Das bisherige Modell ist nicht verfügbar. Bitte vor dem Senden die Modellwahl prüfen.",
     "adjustRegion": "Auswahl anpassen",
