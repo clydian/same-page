@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { createTranslator } from "use-intl/core";
-import { Hero } from "../src/client/routes/marketing-hero";
-import { localeNames, supportedLocales } from "../src/i18n/locales";
+import { MarketingPage } from "../src/client/routes/marketing-page";
+import { supportedLocales } from "../src/i18n/locales";
 import { siteOrigin, sitePages, sitePath, websiteFile } from "../src/shared/website-pages";
 
 // Finish all documents at build time. The Worker only streams the selected file.
@@ -32,23 +32,8 @@ export function websitePages(root: string, screens: string) {
       <meta property="og:image" content={siteOrigin + screens} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", ...schema }).replaceAll("<", "\\u003c") }} />
     </>);
-    const body = renderToStaticMarkup(<div className="marketing-page" data-public-home="">
-      <header className="app-header">
-        <a className="brand-link" href={sitePath(locale)}><img src="/icon-192.png" width="44" height="44" alt="" />{locale.startsWith("zh") && common("brandChinese")} Same Page</a>
-        <nav className="app-header__actions"><a className="home-link" href="/pricing">{common("pricing")}</a><a className="home-link" href="/faq">FAQ</a><a href="/app/login">{entry("drive.login")}</a></nav>
-      </header>
-      <main>
-        <Hero {...{ entry, intro, screens }} alt={intro("metadata.title")} />
-        <div className="home-summary">
-          <h2>{intro("home.notes")}</h2><p>{intro("home.examples.shared.description")} {intro("home.examples.personal.description")}</p>
-          <h2>{intro("home.player")}</h2><p>{intro("home.volume")} {intro("home.loop")}</p>
-          <h2>{intro("home.practice")}</h2><p>{intro("showcase.practice.singing.description")} {intro("showcase.practice.rhythm.description")}</p>
-        </div>
-      </main>
-      <nav className="home-languages">
-        <a href="/help">{common("help")}</a>
-        {supportedLocales.map(other => <a key={other} lang={other} href={sitePath(other)}>{localeNames[other]}</a>)}
-      </nav>
+    const body = renderToString(<div className="page-with-footer">
+      <MarketingPage {...{ locale, entry, intro, common, screens }} system={messages("system")} />
     </div>);
     return [path, { head, body }];
   }));

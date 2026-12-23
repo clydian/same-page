@@ -426,3 +426,8 @@
     flex-direction: column;
   }
 }
+
+/* Keep a focused fallback link usable while the menu loads. */
+.marketing-page:has(.language-trigger) .home-languages:not(:focus-within) {
+  display: none;
+}
