@@ -1,4 +1,4 @@
-import { describeComponents, prepareQuality, startQuality, saveQuality } from "./assistant-quality";
+import { prepareQuality, startQuality, saveQuality } from "./assistant-quality";
 import { openChats, planTurn, type Chat, type Turn } from "./assistant-chats";
 import { answerTurn, ContextChanged, failure, jpeg, QuotaError, type Source } from "./assistant-request";
 import { accessChange, inspect, visibleModels, type Access } from "./assistant-access";
@@ -410,7 +410,7 @@ export default function ScoreAssistant(
         : undefined;
     const record = capture?.record;
     let catalog: Access | undefined;
-    let answerText: string | undefined;
+    let responseAnswer: Turn["answer"];
     // Capture the page, PDF and model once, including signed image continuations.
     const target = { pdf, version, path, page: turn.page };
     const controller = new AbortController();
@@ -463,9 +463,8 @@ export default function ScoreAssistant(
       );
       if (record) {
         record.outcome = "ok";
-        record.components = describeComponents(answer);
+        responseAnswer = answer;
         record.materialReads = used.length;
-        answerText = answer.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n");
       }
       const credits = used.map((i) => {
         const m = access.materials[i];
@@ -540,13 +539,13 @@ export default function ScoreAssistant(
           [
             props.fileName ?? "",
             ...[source, catalog].flatMap((a) =>
-              [...a.materials, ...(a.notationFiles ?? [])].map((m) => m.name),
+              [...a.materials, ...(a.notationFiles ?? []), ...(a.audioFiles ?? [])].map((m) => m.name),
             ),
           ],
-          answerText ?? received,
+          responseAnswer?.blocks.flatMap((b) => ("text" in b ? [b.text] : [])).join("\n") ?? received,
         );
         record.durationMs = capture.elapsed();
-        void saveQuality(props.user, record, transcript.current);
+        void saveQuality(props.user, record, transcript.current, responseAnswer);
       }
       cancelAnimationFrame(frame);
       if (active.current === controller) {
