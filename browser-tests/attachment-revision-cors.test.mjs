@@ -136,6 +136,24 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       await page.getByRole('button', { name: '播放', exact: true }).click();
       await expect.poll(() => page.locator('audio').evaluate(audio => audio.currentTime)).toBeGreaterThan(0);
 
+      if (name === 'chromium') {
+        // Chromium reports both denied and unreachable metadata as unsupported media.
+        await page.goto(library);
+        await mode('direct'); await mode('auto');
+        network.attachmentFault = 403;
+        await openAttachment('跨域录音.mp3');
+        const retry = page.getByRole('button', { name: '重试', exact: true });
+        await expect(retry).toBeVisible();
+        assert.equal(await page.locator('audio').evaluate(audio => new URL(audio.src).origin), origins.direct);
+        network.attachmentFault = null;
+        const directFile = url => url.origin === origins.direct && url.pathname.endsWith('/file');
+        await page.route(directFile, route => route.abort('connectionreset'));
+        await retry.click();
+        await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 12_000 });
+        assert.equal(await page.locator('audio').evaluate(audio => new URL(audio.src).origin), origins.backup);
+        await page.unroute(directFile);
+      }
+
       await page.goto(library);
       await mode('backup');
       const file = url => url.pathname.endsWith(`/attachments/${source.attachment.id}/file`);

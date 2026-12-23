@@ -1,9 +1,10 @@
+import { gatewayFailure, networkFailure, readAttempt } from "../../shared/read-transport";
 import { AudioOfflineFeedback } from "../components/audio-offline-feedback";
 import type { ConnectionRoute } from "../../shared/connection";
 import { useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
-import { connections, connectionsEnabled, connectionUrl } from '../connection/connection';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ComponentProps } from 'react';
+import { connections, connectionsEnabled } from '../connection/connection';
 import { attachmentFileUrl } from '../score-library/attachments/api';
 import { PracticePlayerShell } from './practice-player-shell';
 import { usePracticeFocus } from './use-practice-focus';
@@ -15,6 +16,21 @@ import { FileAudio, Pause, Play } from 'lucide-react';
 import { AttachmentShell } from '../score-library/attachments/attachment-shell';
 import { scoreDisplayName } from '../../shared/score-display-name';
 import { useAppNavigation } from '../navigation/navigation-context';
+
+// Chromium also reports unsupported media when the first Range request fails.
+// Check that exact endpoint without letting the probe choose another route.
+async function audioRouteFailed(url: string, signal: AbortSignal) {
+  try {
+    const response = await readAttempt(attempt => fetch(url, {
+      credentials: "include", headers: { Range: "bytes=0-0" }, cache: "no-store", signal: attempt,
+    }), signal, 4000);
+    void response.body?.cancel().catch(() => {});
+    return gatewayFailure(response.status);
+  } catch (error) {
+    return networkFailure(error);
+  }
+}
+
 const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 export default function AudioPlayer({ source }: { source: PlaybackSource }) {
   const t = useMessages("practice");
@@ -33,6 +49,28 @@ export default function AudioPlayer({ source }: { source: PlaybackSource }) {
   const [error, setError] = useState<"audioCouldNotPlay" | "audioClickToResume" | "audioUnavailable" | "audioOfflineHint" | null>(null), [attempt, setAttempt] = useState(0);
   const [canSeek, setCanSeek] = useState(false);
   usePlaybackLifetime(source);
+  const mediaFailed = useEffectEvent(async (player: HTMLAudioElement, failedRoute: ConnectionRoute, signal: AbortSignal) => {
+    if (failedRoute !== route) return;
+    const code = player.error?.code;
+    const network = code === MediaError.MEDIA_ERR_NETWORK;
+    const metadataFailure = !ready && code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED;
+    setReady(false);
+    setCanSeek(false);
+    if (preview && !ready && !navigator.onLine && (network || metadataFailure)) {
+      setError("audioOfflineHint");
+      return;
+    }
+    const tried = triedRoutes.current;
+    if (connectionsEnabled && connection.mode === "auto" && !tried.has(route) && (network || metadataFailure)) {
+      tried.add(route);
+      setError(null);
+      const transportFailure = network || await audioRouteFailed(player.src, signal);
+      const current = connections.getSnapshot();
+      if (transportFailure && current.active === route && current.mode === "auto" &&
+        await connections.recoverMedia(route, signal, tried)) return;
+    }
+    if (!signal.aborted) setError("audioUnavailable");
+  });
   useEffect(() => { triedRoutes.current = new Set(); }, [source, attempt]);
   useEffect(() => {
     const player = audio.current;
@@ -40,8 +78,23 @@ export default function AudioPlayer({ source }: { source: PlaybackSource }) {
     const pauseForOther = (event: Event) => { if (event.target instanceof HTMLMediaElement && event.target !== player) player.pause(); };
     document.addEventListener('play', pauseForOther, true);
     player.crossOrigin = 'use-credentials';
-    player.src = connectionUrl(attachmentFileUrl(source.choirId, source.attachment)); player.load();
+    const controller = new AbortController();
+    const { signal } = controller;
+    setReady(false);
+    setCanSeek(false);
+    setPlaying(false);
+    setError(null);
+    const path = attachmentFileUrl(source.choirId, source.attachment);
+    const load = async () => {
+      const endpoint = connectionsEnabled ? await connections.readEndpoint(path, signal) : { url: path, route };
+      if (signal.aborted || endpoint.route !== route) return;
+      player.addEventListener("error", () => void mediaFailed(player, route, signal), { once: true, signal });
+      player.src = endpoint.url;
+      player.load();
+    };
+    void load().catch(() => { if (!signal.aborted) setError("audioUnavailable"); });
     return () => {
+      controller.abort();
       if (player.readyState >= HTMLMediaElement.HAVE_METADATA || resume.current?.source !== source) resume.current = { source, time: player.currentTime, playing: !player.paused, speed: player.playbackRate };
       document.removeEventListener('play', pauseForOther, true); player.pause(); player.removeAttribute('src'); player.load();
     };
@@ -58,17 +111,7 @@ export default function AudioPlayer({ source }: { source: PlaybackSource }) {
     <audio ref={audio} preload="metadata" onLoadedMetadata={() => { const player = audio.current; const value = player?.duration ?? 0; setDuration(Number.isFinite(value) ? value : 0); setCanSeek(Boolean(player?.seekable.length)); if (player) { player.playbackRate = speed; if (resume.current?.source === source) { player.currentTime = resume.current.time; player.playbackRate = resume.current.speed; setSpeed(resume.current.speed); if (resume.current.playing) void player.play().catch(() => setError("audioClickToResume")); resume.current = null; } } setReady(true); setError(null); }}
       onProgress={() => { const player = audio.current; const value = player?.duration ?? 0; if (Number.isFinite(value)) setDuration(value); setCanSeek(Boolean(player?.seekable.length)); }}
       onTimeUpdate={() => setPosition(audio.current?.currentTime ?? 0)} onPlay={() => { setError(null); setPlaying(true); }} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-      onError={event => {
-        setReady(false);
-        const code = event.currentTarget.error?.code;
-        // An unreachable URL can also surface as SRC_NOT_SUPPORTED during metadata loading.
-        const offline = preview && !ready && navigator.onLine === false && (code === MediaError.MEDIA_ERR_NETWORK || code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
-        setError(offline ? "audioOfflineHint" : "audioUnavailable");
-        if (!offline && connectionsEnabled && !triedRoutes.current.has(route) && code === MediaError.MEDIA_ERR_NETWORK) {
-          triedRoutes.current.add(route);
-          void connections.recoverMedia(route, undefined, triedRoutes.current);
-        }
-      }} />
+    />
     {error === "audioOfflineHint" ? <AudioOfflineFeedback onDismiss={stopPlayback} />
       : preview ? <AttachmentShell title={source.attachment.name} subtitle={scoreDisplayName(source.score.fileName)} onClose={stopPlayback}>
       <div className="attachment-audio practice-audio-preview">
