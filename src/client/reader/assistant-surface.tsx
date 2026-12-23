@@ -213,11 +213,15 @@ function LocalVideo() {
           accept="video/mp4,video/webm"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            set(file && ["video/mp4", "video/webm"].includes(file.type) ? URL.createObjectURL(file) : "");
+            if (!file || (file.type !== "video/mp4" && file.type !== "video/webm")) return set("");
+            const clip = file.slice(0, file.size, file.type === "video/mp4" ? "video/mp4" : "video/webm");
+            set(URL.createObjectURL(clip));
           }}
         />
       </label>
-      {src && <video controls playsInline src={src} onPlay={() => audio.current?.()} />}
+      {src.startsWith("blob:") && (
+        <video controls playsInline src={src} onPlay={() => audio.current?.()} />
+      )}
     </div>
   );
 }
