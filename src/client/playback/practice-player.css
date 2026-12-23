@@ -457,3 +457,18 @@
   stroke-width: 2px;
 }
 :root[data-paper-theme="inverted"] .practice-notation .hybrid-number { fill: #e6e6e6; }
+
+/* Extend audio scrubbing upward, keeping the transport buttons clear. */
+@media (any-pointer: coarse) {
+  .practice-dock[data-audio] .practice-timeline-track {
+    pointer-events: none;
+  }
+  .practice-dock[data-audio] .practice-timeline-track:not([data-disabled])::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: calc(50% - var(--practice-bar-top-padding));
+    height: 44px;
+    pointer-events: auto;
+  }
+}

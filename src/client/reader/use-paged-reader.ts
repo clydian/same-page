@@ -1,3 +1,4 @@
+import { recordAction } from "../performance/experience";
 import {
   useCallback,
   useEffect,
@@ -127,7 +128,9 @@ export function usePagedReader({
     admission.current = { beforePageChange, canCompletePage };
   }, [beforePageChange, canCompletePage, currentPage, enabled, onPageChange, pageCount, reducedMotion]);
 
+  const preparingAt = useRef(0);
   const updateView = useCallback((next: PagerView) => {
+    if (next.phase === "preparing") preparingAt.current = performance.now();
     viewRef.current = next;
     setView(next);
   }, []);
@@ -173,6 +176,7 @@ export function usePagedReader({
             ? { ...current, phase: "settling", progress: 0, commitOnFinish: false } : idleView(current.anchorPage));
           return;
         }
+        recordAction("page-turn-ready", preparingAt.current);
         if (reducedMotionRef.current) { completePage(targetPage); return; }
         updateView({ ...current, phase: "settling",
           progress: targetPage > current.anchorPage ? -1 : 1, commitOnFinish: true });

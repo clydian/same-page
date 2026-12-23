@@ -9,6 +9,7 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 import { playbackWorker, playbackAssets, playbackFontDirectory } from "./scripts/playback-assets";
+import { verifyClientScripts } from "./scripts/client-script-budget.ts";
 import { shellManifest } from "./scripts/shell-manifest";
 import { pdfJsAssets } from "./scripts/pdfjs-assets-plugin.ts";
 import { formatBuildVersion } from "./scripts/build-version.mjs";
@@ -115,9 +116,9 @@ export default defineConfig(({ isPreview, command, mode }) => {
     rollupOptions: { output: { codeSplitting: { groups: [
       {
         // Rolldown's groups capture dependencies recursively. Claim these pure
-        // shared settings first so appearance and audio cannot pull in the XML engine.
+        // shared utilities first so appearance and audio cannot pull in the XML engine.
         name: "playback-format", priority: 1,
-        test: id => /\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/(?:preparation-format|notation-size)\.js$/.test(id.replaceAll("\\", "/")),
+        test: id => /\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/(?:preparation-format|notation-size|playback-audio-session)\.js$/.test(id.replaceAll("\\", "/")),
       },
       {
         name: "musicxml-engine",
@@ -151,6 +152,9 @@ export default defineConfig(({ isPreview, command, mode }) => {
         return [{ tag: "meta", attrs: { name: "same-page-build-id", content: buildId }, injectTo: "head" }];
       },
       async writeBundle(options, bundle) {
+        if (this.environment.name === "client") {
+          console.log("Initial JavaScript bytes", verifyClientScripts(bundle));
+        }
         // Read final disk bytes after Vite's preload/import rewrites.
         const output = options.dir!;
         const scripts = Object.fromEntries(await Promise.all(Object.values(bundle)

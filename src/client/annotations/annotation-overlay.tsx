@@ -1,3 +1,4 @@
+import { recordAction } from "../performance/experience";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useMessages } from "../../i18n";
@@ -373,6 +374,8 @@ export function AnnotationOverlay({
       color: toolColor,
     };
     notes.begin(event.pointerId, activeLayerId, initialStroke, event.timeStamp);
+    const started = event.timeStamp;
+    requestAnimationFrame(() => recordAction("ink-next-frame", started));
   };
 
   const pointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {

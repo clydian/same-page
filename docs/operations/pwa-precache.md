@@ -19,7 +19,7 @@
 
 `npm run build` 调用 `scripts/verify-precache.mjs`，按生成后预缓存清单中每个
 唯一 URL 文件的实际磁盘字节数求和。同一图标同时被 includeAssets 和 glob
-收集时只计一次，与 Workbox 实际存储行为一致。预算为 7 MiB（7,340,032 字节），包括全部预缓存
+收集时只计一次，与 Workbox 实际存储行为一致。当前预算为 20 MiB（20,971,520 字节，含离线播放资源），包括全部预缓存
 条目，不是网络压缩传输量或运行时缓存上限。超限、动画误入预缓存、静态插画
 或 PDF 必需资源遗漏均使构建失败。现有
 `artifacts/verification/precache-136.json` 报告增加 `budgetBytes`，当前统计标记为

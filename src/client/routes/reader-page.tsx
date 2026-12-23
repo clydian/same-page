@@ -1,3 +1,4 @@
+import { recordAction } from "../performance/experience";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
@@ -228,6 +229,22 @@ function ReaderPageContent() {
       void navigate(readerHref({ choirId, scoreId, experience: true }, location.search), { replace: true, state: location.state });
     });
   }, [reader.snapshot.experienceRequired, experience, navigation, navigate, choirId, scoreId, location.search, location.state]);
+  useEffect(() => {
+    if (reader.snapshot.status !== "ready") return;
+    let frame: number | undefined;
+    const resume = () => {
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (window.document.hidden) return;
+      const started = performance.now();
+      frame = requestAnimationFrame(() => recordAction("reader-resume-frame", started));
+    };
+    window.document.addEventListener("visibilitychange", resume);
+    return () => {
+      window.document.removeEventListener("visibilitychange", resume);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }, [reader.snapshot.status]);
+
   const { score, document, offline: loadedOffline, cloudState, downloading, downloadMessage, preparation } = reader.snapshot;
   const documentScopeKey = document ? workspace?.scopeKey ?? null : null;
   const [inspectionAttempt, setInspectionAttempt] = useState(0);

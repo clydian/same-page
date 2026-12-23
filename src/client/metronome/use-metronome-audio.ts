@@ -1,3 +1,4 @@
+import { recordAction } from "../performance/experience";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RhythmAudioRun } from '../rhythm-practice/audio-run';
 import { playMetronome } from './metronome-audio';
@@ -41,6 +42,7 @@ export function useMetronomeAudio(bpm: number, pulses: readonly Pulse[]) {
 
   async function toggle() {
     if (audio.current) { stop(); return; }
+    const started = performance.now();
     setAudioError(false);
     const interrupted = () => { stop(); setAudioError(true); };
     let run: RhythmAudioRun | undefined;
@@ -50,7 +52,14 @@ export function useMetronomeAudio(bpm: number, pulses: readonly Pulse[]) {
       setRunning(true);
       const current = run;
       await current.prepare(async () => undefined, () => {
-        configure.current = playMetronome(current, latest.current, setPulse);
+        let first = true;
+        configure.current = playMetronome(current, latest.current, pulse => {
+          if (pulse && first) {
+            first = false;
+            recordAction("metronome-first-pulse", started);
+          }
+          setPulse(pulse);
+        });
       });
     } catch {
       if (!run || audio.current === run) interrupted();

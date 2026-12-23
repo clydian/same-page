@@ -7,6 +7,7 @@ import { loadLocale } from "../i18n/catalogs";
 import { sourceLocale } from "../i18n/locales";
 import { AppLocaleProvider } from "../i18n/provider";
 import { App } from "./app";
+import { experienceSnapshot, observeVitals } from "./performance/experience";
 import { getLoadingPerformanceSnapshot } from "./performance/loading-performance";
 import { getDriveLibraryCacheDiagnostics } from "./score-library/drive-library-cache";
 import "./styles.css";
@@ -23,11 +24,13 @@ Object.defineProperty(window, "__SAME_PAGE_DIAGNOSTICS__", {
   value: Object.freeze({
     buildId,
     driveLibraryCache: getDriveLibraryCacheDiagnostics,
+    experience: experienceSnapshot,
     loadingPerformance: getLoadingPerformanceSnapshot,
   }),
   writable: false,
 });
 
+observeVitals();
 const preferredLocale = getInitialLocale();
 void loadLocale(preferredLocale).then((loaded) => {
   const initialLocale = loaded ? preferredLocale : sourceLocale;
