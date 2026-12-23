@@ -37,7 +37,7 @@ const score = `<score-partwise version="4.0"><part-list><score-part id="P1"><par
   <clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch>
   <duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
 
-it('denies practice questions and leaderboards even to the public preview drive owner', async () => {
+it('denies practice questions, leaderboards and result withdrawals even to the public preview drive owner', async () => {
   const owner = await account('体验云盘拥有者', '192.0.2.19');
   const { choirId } = await provisionChoir({ binding: env.DB, ownerUserId: owner.id, ownerDisplayName: '拥有者',
     inviteSecret: env.INVITE_SECRET, guestAdmissionMode: 'open', isPreviewEntry: true });
@@ -49,6 +49,7 @@ it('denies practice questions and leaderboards even to the public preview drive 
     for (const [method, path] of [
       ['GET', `${base}/questions`], ['GET', `${question}/score`], ['HEAD', `${question}/score`],
       ['PUT', question], ['DELETE', question], ['GET', `${base}/leaderboard`],
+      ['DELETE', `${question}/results/${crypto.randomUUID()}?version=1`],
     ]) {
       expect((await call(path, { method, headers })).status, `${method} ${kind} ${path}`).toBe(403);
     }
@@ -388,7 +389,9 @@ it('keeps rhythm bests per edition, voice and speed while accepting optional pla
   expect(await (await read(listing() + '&speed=2')).json()).toEqual({ error: 'invalid_speed' });
   expect((await read(podium, '')).status).toBe(403);
   expect((await read(podium, outsider.cookie)).status).toBe(403);
-  expect((await write(a, path, { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id })).status).toBe(403);
+  const staleHeaders = { cookie: owner.cookie, 'x-same-page-owner-user-id': outsider.id };
+  expect((await call(podium + '?speed=all', { headers: staleHeaders })).status).toBe(403);
+  expect((await write(a, path, staleHeaders)).status).toBe(403);
   for (const change of [{ speed: .83 }, { delay: 301 }, { delay: -301 }, { delay: .5 }, { score: 0 }]) {
     expect((await write({ ...a, ...change })).status).toBe(400);
   }

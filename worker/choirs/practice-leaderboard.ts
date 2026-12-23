@@ -1,7 +1,8 @@
 import type { Context } from 'hono';
 import type { PracticeLeaderboard, SightSingingExtraBadge } from '../../src/shared/sight-singing-results';
 import type { AppEnvironment } from '../env';
-import { activeResultActor, assertPracticeUser, readOrdinaryPracticeMember, resultBadges } from './practice-result-storage';
+import { readPracticeMember } from './practice-member';
+import { activeResultActor, resultBadges } from './practice-result-storage';
 
 import type { RhythmBadge } from '../../src/shared/rhythm-results';
 import type { PracticeQuestionType } from '../../src/shared/sight-singing';
@@ -16,8 +17,7 @@ export async function practiceLeaderboard(context: Context<AppEnvironment>, kind
     : 'result.perfect, result.written_octave AS writtenOctave, result.badge, NULL AS rhythmBadge';
   const { choirId } = context.req.param();
   const db = context.env.DB;
-  const member = await readOrdinaryPracticeMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'optional');
+  const member = await readPracticeMember(context, choirId, 'optional');
   const personalized = Boolean(context.req.header('x-same-page-owner-user-id'));
   context.header('Cache-Control', 'no-store');
   // Rank each singer's best across editions before filtering to the podium and the viewer.

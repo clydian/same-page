@@ -8,10 +8,9 @@ import {
 } from '../../src/shared/sight-singing-results';
 import type { PracticeQuestionType } from '../../src/shared/sight-singing';
 import { AuthorizationError } from '../auth/authorization';
-import { resolveContextPrincipal } from '../auth/context-principal';
 import type { AppEnvironment } from '../env';
-import { readPermissionMember } from '../permissions/access';
 import { limitDriveMutation } from '../security/drive-rate-limit';
+import { readPracticeMember } from './practice-member';
 
 export const activeResultActor = `EXISTS (SELECT 1 FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
   WHERE actor.id = ? AND drive.purged_at IS NULL AND drive.is_preview_entry = 0)`;
@@ -26,23 +25,6 @@ const resultUuid = z.uuid();
 const resultReference = z.object({ choirId: z.string().min(1), questionId: resultUuid, resultId: resultUuid, version: resultVersion });
 const parseResultReference = (context: Context<AppEnvironment>) =>
   resultReference.safeParse({ ...context.req.param(), version: context.req.query('version') });
-
-export function assertPracticeUser(context: Context<AppEnvironment>, userId: string, mode: 'optional' | 'required') {
-  const expected = context.req.header('x-same-page-owner-user-id');
-  if ((mode === 'required' || expected) && expected !== userId) throw new AuthorizationError();
-}
-function readResultMember(context: Context<AppEnvironment>, choirId: string) {
-  return resolveContextPrincipal(context).then(principal => readPermissionMember(context.env.DB, principal, choirId));
-}
-async function readResultWriter(context: Context<AppEnvironment>, choirId: string) {
-  const member = await readResultMember(context, choirId);
-  assertPracticeUser(context, member.userId, 'required');
-  return member;
-}
-export async function readOrdinaryPracticeMember(context: Context<AppEnvironment>, choirId: string) {
-  const principal = await resolveContextPrincipal(context);
-  return readPermissionMember(context.env.DB, principal, choirId, { excludePreview: true });
-}
 
 type ResultReceiptKey = {
   choirId: string;
@@ -99,8 +81,7 @@ function readResultListing(kind: PracticeQuestionType) {
       partName: sightSingingVoiceNameSchema.optional() });
   return async (context: Context<AppEnvironment>) => {
     const { choirId, questionId } = context.req.param(), db = context.env.DB;
-    const member = await readResultMember(context, choirId);
-    assertPracticeUser(context, member.userId, 'optional');
+    const member = await readPracticeMember(context, choirId, 'optional');
     const overall = rhythm && context.req.query('scope') === 'overall';
     const query = (overall ? overallScope : scope).safeParse({ questionId, version: context.req.query('version'),
       voiceId: context.req.query('voiceId'), voice: context.req.query('voice'),
@@ -193,7 +174,7 @@ function readResultReceipt(kind: PracticeQuestionType) {
     const reference = parseResultReference(context);
     if (!reference.success) return context.json({ error: 'invalid_result' }, 400);
     const { choirId, questionId, resultId, version } = reference.data, db = context.env.DB;
-    const member = await readResultWriter(context, choirId);
+    const member = await readPracticeMember(context, choirId, 'required');
     const row = await db.prepare(`SELECT ${activeResultActor} AS active, EXISTS (SELECT 1 FROM ${resultTables[kind].receipt}
       WHERE choir_id = ? AND question_id = ? AND version = ? AND membership_id = ? AND id = ?) AS saved`)
       .bind(member.id, choirId, questionId, version, member.id, resultId).first<{ active: number; saved: number }>();
@@ -205,7 +186,7 @@ function readResultReceipt(kind: PracticeQuestionType) {
 function withdrawPracticeResult(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     const { choirId: driveId } = context.req.param();
-    const member = await readResultWriter(context, driveId);
+    const member = await readPracticeMember(context, driveId, 'required');
     const reference = parseResultReference(context);
     if (!reference.success) return context.json({ error: 'invalid_result' }, 400);
     const { choirId, questionId, resultId, version } = reference.data;
@@ -372,7 +353,7 @@ function sightSingingPublicationResponse(context: Context<AppEnvironment>, submi
 function publishPracticeResult(kind: PracticeQuestionType) {
   return async (context: Context<AppEnvironment>) => {
     const { choirId, questionId } = context.req.param(), db = context.env.DB;
-    const member = await readResultWriter(context, choirId);
+    const member = await readPracticeMember(context, choirId, 'required');
     const submission = parseResultSubmission(kind, await context.req.json().catch(() => null));
     if (!resultUuid.safeParse(questionId).success || !submission) return context.json({ error: 'invalid_result' }, 400);
     const key = { choirId, questionId, version: submission.version, membershipId: member.id, resultId: submission.id };
