@@ -348,6 +348,46 @@ function frame(delta: unknown, finish_reason: string) {
   );
 }
 
+test("lesson charges input text and the retrieved source, excluding SDK envelopes and escaping", async () => {
+  const { lesson } = await import("./lesson");
+  const spend = vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined);
+  const run = vi
+    .fn()
+    .mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "source",
+              type: "function",
+              function: { name: "read_sources", arguments: '{"refs":[1]}' },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+    )
+    .mockResolvedValueOnce(frame({ content: "回答" }, "stop"));
+  await lesson(
+    { model: "gemma", ai: { run } as unknown as Ai, spend },
+    '听"'.repeat(400),
+    [],
+    1,
+    1,
+    undefined,
+    {
+      entries: [{ kind: "personal", name: "Notes" }],
+      used: [],
+      read: async () => [{ type: "input_text", text: "谱".repeat(500) }],
+    },
+    undefined,
+    new AbortController().signal,
+    async () => {},
+  );
+  expect(spend.mock.calls).toEqual([[1], [2]]);
+});
+
 test("SDK accepts a streamed read_sources call, validates the MXL events and needs no text footer", async () => {
   const { lesson } = await import("./lesson");
   const { zipSync, strToU8 } = await import("fflate");
