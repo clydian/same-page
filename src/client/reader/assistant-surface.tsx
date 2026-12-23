@@ -197,13 +197,18 @@ function Video() {
 function LocalVideo() {
   const t = useMessages("reader");
   const { audio } = useLesson();
-  const [src, set] = useState("");
-  useEffect(
-    () => () => {
-      if (src) URL.revokeObjectURL(src);
-    },
-    [src],
-  );
+  const [clip, setClip] = useState<File>();
+  const video = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const player = video.current;
+    if (!clip || !player) return;
+    const url = URL.createObjectURL(clip);
+    if (/^blob:[a-zA-Z0-9.:/_+-]+$/.test(url)) player.src = url;
+    return () => {
+      player.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+  }, [clip]);
   return (
     <div className="sa-media">
       <label>
@@ -213,15 +218,11 @@ function LocalVideo() {
           accept="video/mp4,video/webm"
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (!file || (file.type !== "video/mp4" && file.type !== "video/webm")) return set("");
-            const clip = file.slice(0, file.size, file.type === "video/mp4" ? "video/mp4" : "video/webm");
-            set(URL.createObjectURL(clip));
+            setClip(file?.type === "video/mp4" || file?.type === "video/webm" ? file : undefined);
           }}
         />
       </label>
-      {src.startsWith("blob:") && (
-        <video controls playsInline src={src} onPlay={() => audio.current?.()} />
-      )}
+      {clip && <video ref={video} controls playsInline onPlay={() => audio.current?.()} />}
     </div>
   );
 }
