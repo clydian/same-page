@@ -1,3 +1,4 @@
+/// <reference lib="esnext.typedarrays" />
 import { dictationSeconds, questionLimit } from "../../src/shared/score-assistant";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -28,9 +29,7 @@ export function wavAudio(pcm: Uint8Array) {
   wav.set(new TextEncoder().encode("data"), 36);
   view.setUint32(40, pcm.length, true);
   wav.set(pcm, 44);
-  let binary = "";
-  for (let i = 0; i < wav.length; i += 8192) binary += String.fromCharCode(...wav.subarray(i, i + 8192));
-  return btoa(binary);
+  return wav.toBase64();
 }
 
 export const dictationRoutes = new Hono<AppEnvironment>();

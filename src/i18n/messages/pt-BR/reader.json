@@ -31,6 +31,7 @@
     "recording": "Gravando",
     "stop": "Parar e transcrever",
     "converting": "Transcrevendo…",
+    "transcriptionError": "Falha na transcrição. Tente novamente mais tarde.",
     "voiceError": "Falha no ditado. Verifique o microfone ou digite.",
     "voiceNotice": "A Cloudflare transcreve o áudio ao fim da gravação (máx. 60 s).",
     "inDevelopment": "Em desenvolvimento",
