@@ -52,7 +52,11 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   for (const name of pdfJsLicenseFiles) {
     assert.ok(published.includes(path.join(root, pdfJsWasmDirectory, name)), `PDF decoder license not published: ${name}`);
   }
-  for (const file of published.filter((file) => file.endsWith(".woff2") && !file.includes("/font/"))) assert.ok(entries.includes(path.relative(root, file)), `Font not precached: ${file}`);
+  const assistantFont = /^assets\/KaTeX_[^/]+\.woff2$/;
+  for (const file of published.filter(file => file.endsWith(".woff2") && !file.includes("/font/"))) {
+    const name = path.relative(root, file);
+    if (!assistantFont.test(name)) assert.ok(entries.includes(name), `Font not precached: ${file}`);
+  }
   const playerManifests = published.filter(file => /\/playback\/[^/]+\/manifest\.json$/.test(file));
   assert.equal(playerManifests.length, 1, "Expected one required playback manifest");
   for (const file of playerManifests) {
@@ -74,10 +78,11 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
   assert.ok(!entries.some(file => /^third-party\//.test(file)), "Third-party sources must remain on demand");
   assert.ok(!entries.some(file => /(?:^|\/)admin-/.test(file)), "Product admin resources must remain on demand");
   assert.ok(!entries.some(file => /-animation-[^/]+\.webp$/.test(file)), "Homepage animations must remain on demand");
+  assert.ok(!entries.some(file => /^assets\/(?:choir-devices|degrees|loop)-[^/]+\.webp$/.test(file)), "Website illustrations must stay out of the app shell");
   for (const file of published.filter(file => /\.webp$/.test(file) && !/-animation-[^/]+\.webp$/.test(file))) {
     assert.ok(entries.includes(path.relative(root, file)), `Static illustration not precached: ${file}`);
   }
-  assert.ok(!entries.some(file => /(?:^|\/)score-assistant-/.test(file)), "Online assistant must load on demand");
+  assert.ok(!entries.some(file => /(?:^|\/)(?:score-assistant|assistant-markdown)-/.test(file) || assistantFont.test(file)), "Online assistant must load on demand");
   const bytes = (await Promise.all(entries.map(async (file) => (await stat(path.join(root, file))).size))).reduce((a, b) => a + b, 0);
   assert.ok(bytes <= precacheBudgetBytes, `Precache exceeds byte budget: ${bytes} > ${precacheBudgetBytes}`);
   // Preserve the historical audit as a reference, but do not subtract metrics
