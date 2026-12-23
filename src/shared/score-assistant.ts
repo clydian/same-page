@@ -17,11 +17,21 @@ export const choice = ref.extend({
 });
 export type Choice = z.infer<typeof choice>;
 export const componentNames = ["Tabs", "Keyboard", "Movement", "Voice", "Pitch", "Practice"] as const;
+export const scoreQuery = z.object({
+  start: z.number().int().positive().optional(),
+  end: z.number().int().positive().optional(),
+  count: z.number().int().positive().optional(),
+  bars: z.array(measureNumber).optional(),
+  indexOnly: z.boolean().optional(),
+});
+export type ScoreQuery = z.infer<typeof scoreQuery>;
 export const sourceCall = z.strictObject({
+  query: scoreQuery.optional(),
+  round: z.number().int().min(1).max(5).optional(),
   scorePage: z.number().int().positive().max(10000).nullable().optional(),
   widgets: z.array(z.enum(componentNames)).max(6).optional(),
   steps: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
-  bars: z.array(measureNumber).max(2).optional(),
+  bars: scoreQuery.shape.bars,
   voice: z.string().max(26).nullable().optional(),
   call_id: z.string().regex(/^[a-zA-Z0-9_-]{1,160}$/),
   refs: z.array(z.number().int().min(1).max(100)).max(3),
@@ -84,7 +94,9 @@ export const compactItem = z.object({
 const checkpoint = z.strictObject({ item: compactItem, signature: z.string().length(43) });
 export type Checkpoint = z.infer<typeof checkpoint>;
 export const selection = z.strictObject({
-  protocol: z.literal(2).optional(),
+  protocol: z.union([z.literal(2), z.literal(3)]).optional(),
+  // null opts into the file picker with no explicit choice. Older readers use a strict probe schema.
+  notationId: z.string().min(1).max(128).nullable().optional(),
   context: z.string().length(43).optional(),
   model: model.optional(),
   history: history.optional(),
@@ -109,14 +121,17 @@ const tone = z.strictObject({
   duration: z.number().positive().max(100000),
 });
 export const passage = z.strictObject({
-  number: measureNumber,
-  meter: z.string().regex(/^\d{1,2}\/\d{1,2}$/),
-  fifths: z.number().int().min(-7).max(7),
+  number: z.union([measureNumber, z.string().regex(/^#\d+$/)]),
+  meter: z
+    .string()
+    .regex(/^\d{1,2}\/\d{1,2}$/)
+    .nullable(),
+  fifths: z.number().int().min(-7).max(7).nullable(),
   divisions: z.number().int().positive().max(10000),
-  notes: z.array(tone).max(48),
+  notes: z.array(tone),
 });
 export const evidence = z.discriminatedUnion("source", [
-  z.strictObject({ source: z.literal("xml"), bars: z.array(passage).min(1).max(2) }),
+  z.strictObject({ source: z.literal("xml"), bars: z.array(passage).min(1) }),
   z.strictObject({ source: z.literal("pdf"), reason: z.enum(["absent", "parse", "region", "page"]) }),
   z.strictObject({ source: z.literal("materials") }),
 ]);
@@ -128,7 +143,13 @@ export const pointBalance = z.strictObject({
 const features = {
   vault: z.string().length(43).optional(),
   proof: z.string().length(43).optional(),
-  notation: z.enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "absent"]).optional(),
+  notation: z
+    .enum(["linked", "standalone", "ambiguous", "unsupported", "oversized", "outdated", "absent"])
+    .optional(),
+  notationFiles: z
+    .array(z.strictObject({ id: z.string(), name: z.string() }))
+    .max(100)
+    .optional(),
   context: z.string().length(43).optional(),
   quota: pointBalance.optional(),
   materials: z.array(material),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { openPiano } from './piano-audio';
 
@@ -8,7 +8,7 @@ type HeldNote = { midi: number; row: PianoRow };
 
 function emptyRows() { return { lower: new Set<number>(), upper: new Set<number>() }; }
 
-export function usePianoVoices() {
+export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
   const audio = useRef<ReturnType<typeof openPiano> | null>(null);
   const held = useRef(new Map<Input, HeldNote>());
   const releaseByMidi = useRef(new Map<number, (cancelled: boolean) => void>());
@@ -43,8 +43,12 @@ export function usePianoVoices() {
     const portrait = matchMedia('(orientation: portrait)');
     portrait.addEventListener('change', () => { if (portrait.matches) silence(); }, options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); }, options);
-    return () => { controller.abort(); dispose(); };
-  }, [dispose, silence]);
+    return () => {
+      if (exclusiveRef?.current === silence) exclusiveRef.current = null;
+      controller.abort();
+      dispose();
+    };
+  }, [dispose, silence, exclusiveRef]);
 
   function end(input: Input, cancelled = false) {
     const note = held.current.get(input);
@@ -60,6 +64,10 @@ export function usePianoVoices() {
   }
 
   function press(input: Input, midi: number, row: PianoRow) {
+    if (exclusiveRef && exclusiveRef.current !== silence) {
+      exclusiveRef.current?.();
+      exclusiveRef.current = silence;
+    }
     const note = held.current.get(input);
     if (note?.midi === midi && note.row === row) return;
     end(input, true);

@@ -59,7 +59,7 @@ import type {
 } from "../annotations/annotation-overlay";
 import { useAnnotationEditor } from "../annotations/use-annotation-editor";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
-import { useApplicationIdentity } from "../auth/application-identity";
+import { presentationSessionId, useApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
 import {
   ensureLoadingJourney,
@@ -154,8 +154,12 @@ function ReaderPageContent() {
   const { color: toolColor, setColor: setToolColor } = useToolColor(preferenceOwner, tool);
   const { allowed: allowFingerWriting, setAllowed: setAllowFingerWriting } = useFingerWriting(preferenceOwner);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
-  const assistantScope = JSON.stringify([preferenceOwner, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
-  const [assistant, setAssistant] = useState(false);
+  const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
+  const assistantSession = presentationSessionId(identity, previousSession);
+  if (previousSession !== assistantSession) setPreviousSession(assistantSession);
+  const assistantScope = JSON.stringify([preferenceOwner, assistantSession, workspace?.scopeKey, workspace?.sessionEpoch, scorePath]);
+  // undefined until first opened. Closing the panel keeps this score's session alive.
+  const [assistant, setAssistant] = useState<boolean>();
   const [chromeVisible, setChromeVisible] = useReturnState("chrome", returnedPanel || readerReturn?.action === "annotate");
   const [readerPanel, setReaderPanel] = useReturnState<ReaderPanel | null>("panel", returnedPanel ? "layers" : null);
   const [layerPanelTab, setLayerPanelTab] = useState<"shared" | "personal">("shared");
@@ -274,7 +278,7 @@ function ReaderPageContent() {
         event.defaultPrevented ||
         showingPlayback || comparing ||
         (event.target instanceof Element && Boolean(event.target.closest('.practice-dock'))) ||
-        (event.target instanceof Element && Boolean(event.target.closest('[role="dialog"]'))) ||
+        (event.target instanceof Element && Boolean(event.target.closest('dialog, [role="dialog"]'))) ||
         layout !== "page" ||
         readerPanel !== null || moreOpen || playbackEntryOpen || guide.visible ||
         editing ||
@@ -428,7 +432,6 @@ function ReaderPageContent() {
     if (xmlPracticing) return;
     setPlaybackEntryOpen(false);
     setMoreOpen(false);
-    setAssistant(false);
     setChromeVisible((visible) => !visible);
   };
   const openReaderPanel = (panel: ReaderPanel) => {
@@ -459,6 +462,9 @@ function ReaderPageContent() {
     editor,
   };
 
+  const assistantVisible = chromeVisible && !editing && !practicing && !readerPanel && !moreOpen &&
+    !playbackEntryOpen && !exportOpen && !guide.visible && !comparing && !conflictOpen;
+  const assistantOnline = online && !!identity.authenticatedUserId && cloudState === "active";
   return (
     <ReaderPresentationContext.Provider value={presentationValue}>
     <ReaderShell pending={presentation.status === "pending" ? pending : undefined} data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
@@ -649,19 +655,20 @@ function ReaderPageContent() {
         </header>
       ) : null}
 
-      {ScoreAssistant && !guestReadOnly && chromeVisible && !editing && !practicing && online && cloudState === "active" && !reader.snapshot.accessDenied &&
-        !readerPanel && !moreOpen && !playbackEntryOpen && !exportOpen && !guide.visible &&
+      {ScoreAssistant && assistantSession && !guestReadOnly && cloudState !== "trashed" && !reader.snapshot.accessDenied &&
         <>
+        {assistantVisible && (assistantOnline || assistant !== undefined) &&
         <div className="reader-playback-entries reader-assistant-entry">
           <TooltipTrigger>
-            <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={assistant}
+            <Button className="reader-playback-entry" aria-label={t("assistant.title")} aria-expanded={!!assistant}
               onPress={() => setAssistant(!assistant)}>
               <AssistantIcon />
             </Button>
             <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
           </TooltipTrigger>
-        </div>
-        {assistant && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id, currentPage])}
+        </div>}
+        {assistant !== undefined && <Suspense fallback={null}><ScoreAssistant key={JSON.stringify([assistantScope, score.currentVersion.id])}
+          visible={assistant && assistantVisible} online={assistantOnline}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} /></Suspense>}
         </>}

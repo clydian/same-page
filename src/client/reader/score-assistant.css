@@ -407,3 +407,42 @@ dialog.score-assistant {
 .sa-stack { --a2ui-color-primary:#12634f; --a2ui-checkbox-size:18px; --a2ui-checkbox-margin:9px; }
 .sa-stack a2ui-card { display:block; margin:8px 0; }
 .score-assistant section > small + small { display:block; }
+.sa-options,.sa-voice { overflow-x:auto; }
+.score-assistant :is(.sa-options,.sa-voice) button { flex-shrink:0; min-width:max-content; white-space:nowrap; }
+.score-assistant .sa-voice button { width:auto; flex:1 0 auto; }
+.sa-failed { display:flex; align-items:center; gap:8px; color:#904421; font-size:14px; }
+.score-assistant .sa-failed button { flex:none; color:#12634f; padding:0 10px; }
+
+@media (max-height: 545px) {
+  .score-assistant[open]:not([data-full]) {
+    top: max(8px, env(safe-area-inset-top));
+    bottom: auto;
+    max-height: calc(var(--sa-height, 100dvh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+  }
+  .sa-clip img { max-height: 54px; }
+}
+
+.sa-notation summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  width: fit-content;
+  cursor: pointer;
+  font-size: 13px;
+  color: #346456;
+}
+.sa-notation summary::-webkit-details-marker { display: none; }
+.sa-notation summary svg { flex: none; }
+.sa-notation[open] summary svg:last-child { transform: rotate(180deg); }
+.sa-notation-picker {
+  max-width: 100%;
+  align-self: flex-start;
+  min-height: 40px;
+  margin-block: 6px;
+  padding-inline: 8px;
+  border: 1px solid #cbdad4;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+}

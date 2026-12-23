@@ -10,6 +10,7 @@ import {
   lazy,
   Suspense,
   type ComponentType,
+  type RefObject,
 } from "react";
 import { Play, FileMusic, AudioLines } from "lucide-react";
 import { useMessages } from "../../i18n";
@@ -36,12 +37,24 @@ function range(notes: Set<number>) {
 function Movement({ bars }: { bars: Bars }) {
   const t = useMessages("reader");
 
-  const lines = bars[0].notes.map((from) => ({
+  const [pair, setPair] = useState(0);
+  const lines = bars[pair].notes.map((from) => ({
     from,
-    to: bars[1].notes.find((n) => n.part === from.part && n.voice === from.voice && n.staff === from.staff),
+    to: bars[pair + 1].notes.find(
+      (n) => n.part === from.part && n.voice === from.voice && n.staff === from.staff,
+    ),
   }));
   return (
     <>
+      {bars.length > 2 && (
+        <div className="sa-options">
+          {bars.slice(1).map((b, i) => (
+            <button key={b.number} aria-pressed={i === pair} onClick={() => setPair(i)}>
+              {bars[i].number} → {b.number}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="sa-lines" role="group" aria-label={t("assistant.voices")}>
         {lines.reverse().map(
           ({ from, to }) =>
@@ -96,7 +109,7 @@ function Attacks({ bar }: { bar: Bars[number] }) {
 function Chord({ bar }: { bar: Bars[number] }) {
   const t = useMessages("reader");
   const practice = useMessages("practice");
-  const voices = usePianoVoices();
+  const voices = usePianoVoices(useLesson().audio);
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const midi = new Set(bar.notes.map((n) => n.midi));
@@ -119,7 +132,13 @@ function Chord({ bar }: { bar: Bars[number] }) {
   );
 }
 
-type Lesson = { answer: Answer; bars: Bars | null; onPractice: () => void };
+type Lesson = {
+  audio: RefObject<(() => void) | null>;
+  listening: boolean;
+  answer: Answer;
+  bars: Bars | null;
+  onPractice: () => void;
+};
 const current = createContext<Lesson | null>(null);
 function useLesson() {
   const lesson = useContext(current);
@@ -129,10 +148,10 @@ function useLesson() {
 
 // Only single, unambiguous, same-part events are playable by voice.
 function Voice() {
-  const { bars, answer } = useLesson();
+  const { bars, answer, audio } = useLesson();
   const t = useMessages("reader");
   const practice = useMessages("practice");
-  const piano = usePianoVoices();
+  const piano = usePianoVoices(audio);
   const timer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const voice = answer.blocks.find((b) => b.type === "Voice")?.voice;
@@ -141,7 +160,7 @@ function Voice() {
   const matches = attacks.map((b) => b.notes.filter((n) => (qualified ? voiceKey(n) : n.voice) === voice));
   if (
     !matches ||
-    matches.length !== 2 ||
+    matches.length < 2 ||
     matches.some((m) => m.length !== 1) ||
     matches[0][0].part !== matches[1][0].part ||
     matches[0][0].staff !== matches[1][0].staff
@@ -179,6 +198,7 @@ function Voice() {
 
 const ReaderPitch = lazy(() => import("./reader-pitch"));
 function Pitch() {
+  const { listening } = useLesson();
   const practice = useMessages("practice");
   const [open, toggle] = useState(false);
   return (
@@ -187,7 +207,7 @@ function Pitch() {
         <AudioLines size={17} />
         {practice("pitchMonitor.title")}
       </button>
-      {open && (
+      {listening && open && (
         <Suspense fallback={null}>
           <ReaderPitch minimized={false} />
         </Suspense>
@@ -217,7 +237,7 @@ function fromBars(View: ComponentType<{ bars: Bars }>) {
 // Score data, capabilities and permission prompts never enter layout messages.
 const widgets: Record<Widget, ComponentType> = {
   Movement: fromBars(({ bars }) => <Movement bars={firstAttacks(bars)} />),
-  Keyboard: fromBars(Keyboard),
+  Keyboard: fromBars(({ bars }) => <Keyboard bars={bars.filter((b) => b.notes.length)} />),
   Voice,
   Pitch,
   Practice,
@@ -232,7 +252,7 @@ export const Prose = memo(function Prose(props: { text: string; heading?: boolea
 });
 const Render = renderer(widgets, Prose);
 
-export function AnswerSurface(props: Lesson & { archived?: boolean }) {
+export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
   const t = useMessages("reader");
   const labels = useMemo(
     () => ({
@@ -247,13 +267,7 @@ export function AnswerSurface(props: Lesson & { archived?: boolean }) {
       {(props.answer.basis === "visual" || props.answer.basis === "insufficient") && (
         <small className="sa-basis">{t(`assistant.${props.answer.basis}`)}</small>
       )}
-      {props.archived ? (
-        props.answer.blocks.map((b, i) =>
-          "text" in b ? <Prose key={i} text={b.text} heading={b.type === "Heading"} /> : null,
-        )
-      ) : (
-        <Render answer={props.answer} labels={labels} />
-      )}
+      <Render answer={props.answer} labels={labels} />
     </current.Provider>
   );
-}
+});

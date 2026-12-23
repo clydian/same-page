@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { extract, parseScore } from "../../worker/assistant/passage";
+import { extract, parseScore, openScore } from "../../worker/assistant/passage";
 
 test("numbered pickup, changed key and time, spelled simultaneous notes, later onset", () => {
   const note = (step: string, alter: number, voice: number) =>
@@ -21,4 +21,34 @@ test("numbered pickup, changed key and time, spelled simultaneous notes, later o
   });
   expect(extract(parseScore(bytes), "1")).toBeNull();
   expect(() => parseScore(bytes.slice(0, 120))).toThrow();
+});
+
+test("document positions survive pickups, ambiguous labels, rests and per-part divisions", () => {
+  const parts = [2, 4].map((unit, part) => {
+    const measures = Array.from({ length: 32 }, (_, i) => {
+      const label = i === 2 ? "" : 'number="' + (i === 1 ? 0 : i) + '"';
+      const attrs = i ? "" : `<attributes><divisions>${unit}</divisions></attributes>`;
+      return `<measure ${label}>${attrs}<note><rest/><duration>${unit}</duration></note><note><pitch><step>${part ? "C" : "E"}</step><octave>4</octave></pitch><duration>${unit}</duration><voice>1</voice></note></measure>`;
+    });
+    return `<part id="p${part}">${measures.join("")}</part>`;
+  });
+  const xml = `<score-partwise><work><work-title>Duo</work-title></work><part-list><score-part id="p0"><part-name>Upper</part-name></score-part><score-part id="p1"><part-name>Lower</part-name></score-part></part-list>${parts.join("")}</score-partwise>`;
+  const read = openScore(new TextEncoder().encode(xml));
+  expect(read({ bars: ["0"] }, 20000).issue).toBe("invalid");
+  const excerpt = read({ start: 1, count: 8 }, 20000);
+  expect(excerpt.index).toMatchObject({
+    title: "Duo",
+    count: 32,
+    parts: [{ name: "Upper" }, { name: "Lower" }],
+  });
+  expect(excerpt.bars?.map((b) => b.number)).toEqual(["#1", "#2", "#3", "3", "4", "5", "6", "7"]);
+  expect(excerpt.measures?.[0].rests).toHaveLength(2);
+  expect(excerpt.bars?.[0].notes.map((n) => [n.name, n.onset, n.duration])).toEqual([
+    ["C4", 1, 1],
+    ["E4", 1, 1],
+  ]);
+  expect(read({ bars: ["opening"] }, 20000).bars).toHaveLength(32);
+  expect(read({ bars: ["ending"], count: 8 }, 20000).bars?.[0].number).toBe("24");
+  const small = read({ start: 1 }, 700);
+  expect(small.next).toBe(small.bars!.length + 1);
 });
