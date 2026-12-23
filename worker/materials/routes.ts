@@ -12,6 +12,7 @@ import type { Operation } from "../../src/shared/drive-permissions";
 import { limitDriveMutation } from "../security/drive-rate-limit";
 import { discardUnpublishedObject } from "../storage/object-deletion-queue";
 import { putFixedLengthObject } from "../storage/put-fixed-length-object";
+import { readResponseObject } from "../storage/read-response-object";
 
 export const materialsRoutes = new Hono<AppEnvironment>();
 const root = "/choirs/:choirId/materials";
@@ -149,12 +150,7 @@ materialsRoutes.get(`${root}/file/:id`, async context => {
     .bind(choirId, context.req.param("id"), reader.id).first<{ name: string; object_key: string; updated_at: number }>();
   if (!entry) return context.json({ error: "not_found" }, 404);
 
-  // A cached preview still needs the live object's existence and length.
-  // Hono dispatches HEAD to GET, so choose the R2 read before opening a stream.
-  const bucket = context.env.SCORES_BUCKET;
-  const metadataOnly = context.req.method === "HEAD";
-  const download = metadataOnly ? null : await bucket.get(entry.object_key);
-  const object = metadataOnly ? await bucket.head(entry.object_key) : download;
+  const { object, body } = await readResponseObject(context.req.raw, context.env.SCORES_BUCKET, entry.object_key);
   if (!object) return context.json({ error: "not_found" }, 404);
   const headers = {
     "Content-Type": "application/octet-stream",
@@ -164,7 +160,7 @@ materialsRoutes.get(`${root}/file/:id`, async context => {
     "X-Same-Page-Material-Revision": String(entry.updated_at),
     "Cache-Control": "private, no-store",
   };
-  return download ? context.body(download.body, 200, headers) : context.body(null, 200, headers);
+  return new Response(body, { headers });
 });
 
 materialsRoutes.put(`${root}/order`, async context => {

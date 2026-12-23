@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { androidReleaseSchema } from "../src/shared/android-release";
 import type { AppEnvironment } from "./env";
+import { readResponseObject } from "./storage/read-response-object";
 
 const key = "android/latest.apk";
 export const androidReleaseRoutes = new Hono<AppEnvironment>();
@@ -28,8 +29,7 @@ androidReleaseRoutes.get("/android-release", async context => {
 });
 
 androidReleaseRoutes.on(["GET", "HEAD"], "/android-release/apk", async context => {
-  const bucket = context.env.ANDROID_RELEASES;
-  const object = bucket ? await bucket.get(key) : null;
+  const { object, body } = await readResponseObject(context.req.raw, context.env.ANDROID_RELEASES, key);
   const info = release(object);
   if (!object || !info) return context.json({ error: "android_release_unavailable" }, 404);
   // A mutable latest object must never splice ranges across releases. Deliberately
@@ -43,9 +43,5 @@ androidReleaseRoutes.on(["GET", "HEAD"], "/android-release/apk", async context =
     "ETag": object.httpEtag,
     "X-Content-Type-Options": "nosniff",
   });
-  if (context.req.method === "HEAD") {
-    await object.body.cancel();
-    return new Response(null, { headers });
-  }
-  return new Response(object.body, { headers });
+  return new Response(body, { headers });
 });
