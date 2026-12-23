@@ -8,7 +8,8 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
     const fixture = await startConnectionFixture({ invite: true }); t.after(() => fixture.stop());
     const browser = await engine.launch(name === "chromium" && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}); t.after(() => browser.close());
     const { origins, network } = fixture;
-    const posts = route => network.traffic.filter(item => item.method === 'POST' && item.path.startsWith(`/api/_entry/${route}/guest/session`)).length;
+    const admissions = route => network.traffic.filter(item => item.method === 'POST' && item.path.startsWith(`/api/_entry/${route}/guest/session`));
+    const posts = route => admissions(route).length;
     for (const scenario of ['recheck', 'headers', 'body', 'both', 'manual', 'cancel']) {
       await t.test(scenario, async () => {
         const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
@@ -18,6 +19,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
           network.admissionFaults.backup = scenario === 'both' ? 'headers' : null;
           network.traffic.length = 0;
           const page = await context.newPage();
+          if (scenario === 'cancel') await page.clock.install();
           let sessionReads = 0;
           if (scenario === 'recheck') {
             const held = new Promise(resolve => { releaseRecheck = resolve; });
@@ -56,11 +58,15 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
               await expect(page.getByRole('button', { name: '进入云盘', exact: true })).toBeEnabled();
               assert.equal(await input.inputValue() === entered, true, 'settled recheck must retain the invitation');
             }
+            // A slow document navigation can outlive the direct route's deadline.
+            // Keep admission in flight until the old document is discarded.
+            if (scenario === 'cancel') await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
             await page.getByRole('button', { name: '进入云盘', exact: true }).click();
           }
           if (scenario === 'cancel') {
-            await page.goto(origins.direct + '/about');
-            await page.waitForTimeout(4500);
+            await expect.poll(() => posts('direct')).toBe(1);
+            await page.goto(origins.direct + '/app/about');
+            await expect.poll(() => admissions('direct')[0].closed).toBe(true);
             assert.equal(posts('backup'), 0, 'navigation cancellation must not retry admission');
             assert.equal(new URL(page.url()).pathname, '/app/about');
           } else if (scenario === 'both' || scenario === 'manual') {

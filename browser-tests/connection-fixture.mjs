@@ -23,7 +23,13 @@ export async function startConnectionFixture({ invite = false, nonMember = false
         const pathname = new URL(request.url, 'https://fixture.invalid').pathname;
         const admission = pathname.endsWith('/guest/session') && request.method === 'POST';
         const fault = admission ? network.admissionFaults[entry] : null;
-        if (fault === 'headers') { network.traffic.push({ path: request.url, method: request.method }); request.resume(); return; }
+        if (fault === 'headers') {
+          const stalled = { path: request.url, method: request.method, closed: false };
+          network.traffic.push(stalled);
+          response.once('close', () => { stalled.closed = true; });
+          request.resume();
+          return;
+        }
         const upload = pathname.endsWith('/scores') && request.method === 'POST';
         if (upload) network.uploads++;
         if (request.url.startsWith('/api/')) network.traffic.push({ path: request.url, method: request.method });

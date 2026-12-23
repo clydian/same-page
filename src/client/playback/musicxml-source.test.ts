@@ -202,14 +202,34 @@ it.each(['offline_identity_changed','local_workspace_owner_changed'])('rejects a
  complete(new Response(bytes.slice(),{headers:{'X-Attachment-Revision':'1'}}));
  await expect(opening).rejects.toThrow(message);expect(readOfflineMusicXml).not.toHaveBeenCalled();expect(access.save).not.toHaveBeenCalled();
 });
-it('bounds a captured final network identity guard and rejects instead of silently bypassing it',async()=>{
- vi.useFakeTimers();
- access.assertCurrent.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockImplementationOnce(()=>new Promise(()=>{}));
- const opening=resolve().catch(reason=>reason);
- await vi.advanceTimersByTimeAsync(250);
- await expect(opening).resolves.toMatchObject({message:'本机状态校验未完成，请重试。'});
- expect(readOfflineMusicXml).not.toHaveBeenCalled();expect(access.save).not.toHaveBeenCalled();
- expect(vi.mocked(captureMusicXmlAccess).mock.calls[0][1].aborted).toBe(true);
+it('waits for mandatory post-download verification beyond the optional cache budget', async () => {
+  vi.useFakeTimers();
+  let finish!: () => void;
+  const guard = new Promise<void>(resolve => { finish = resolve; });
+  access.assertCurrent.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockReturnValueOnce(guard);
+  const opening = resolve().catch(reason => reason);
+  await vi.advanceTimersByTimeAsync(350);
+  expect(access.assertCurrent).toHaveBeenCalledTimes(3);
+  finish();
+  await expect(opening).resolves.toMatchObject({ tier: 'network', bytes });
+});
+
+it('cancels a stuck final verification with the opening and never falls back', async () => {
+  const controller = new AbortController();
+  access.assertCurrent.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockImplementationOnce(() => new Promise(() => {}));
+  const opening = resolve(source, controller.signal);
+  await vi.waitFor(() => expect(access.assertCurrent).toHaveBeenCalledTimes(3));
+  controller.abort();
+  await expect(opening).rejects.toMatchObject({ name: 'AbortError' });
+  expect(readOfflineMusicXml).not.toHaveBeenCalled();
+  expect(access.save).not.toHaveBeenCalled();
+  expect(vi.mocked(captureMusicXmlAccess).mock.calls[0][1].aborted).toBe(true);
+});
+
+it('rejects a failed final verification instead of falling back to offline bytes', async () => {
+  access.assertCurrent.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new TypeError('storage'));
+  await expect(resolve()).rejects.toThrow('本机状态校验未完成，请重试。');
+  expect(readOfflineMusicXml).not.toHaveBeenCalled();
 });
 
 it('reports authorized original download progress from received bytes', async () => {

@@ -3,6 +3,7 @@ import { PracticeOpeningError } from "./practice-error";
 import { readAttachment, attachmentFileUrl } from '../score-library/attachments/api';
 import { attachmentRead } from '../score-library/attachments/request';
 import { networkFailure, readBody } from '../../shared/read-transport';
+import { untilAborted } from '../platform/abortable';
 import { captureNavigationIdentity } from '../settings/navigation-events';
 import { isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
 import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
@@ -110,9 +111,9 @@ async function boundedLocalPreparation(accessRead: Promise<{ access: MusicXmlAcc
   }
 }
 
-async function boundedFinalAccessGuard(access: MusicXmlAccess, signal: AbortSignal, localAbort: AbortController) {
+async function verifyFinalAccess(access: MusicXmlAccess, signal: AbortSignal) {
   try {
-    await withLocalReadBudget(signal, localAbort, () => access.assertCurrent());
+    await untilAborted(access.assertCurrent(), signal);
     signal.throwIfAborted();
   } catch (reason) {
     signal.throwIfAborted();
@@ -154,7 +155,7 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       validateMusicXmlAttachment(source, await readPlaybackAttachment(source, signal));
-      await boundedFinalAccessGuard(access, signal, localAbort);
+      await withLocalReadBudget(signal, localAbort, attempt => verifyFinalAccess(access, attempt));
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       await access.save(bytes, signal);
@@ -256,7 +257,9 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
       throw new SettingsRequestError(response.status);
     }
     if (!bytes || bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
-    if (access) await boundedFinalAccessGuard(access, signal, localAbort);
+    // Cache lookup is optional. A captured identity fence is mandatory, so
+    // let the opening's deadline and cancellation govern its transaction.
+    if (access) await verifyFinalAccess(access, signal);
     assertNavigation();
     return result(bytes, 'network');
   } catch (reason) {
