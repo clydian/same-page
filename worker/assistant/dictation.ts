@@ -43,7 +43,7 @@ dictationRoutes.post(
     if (!ai || !dictationEnabled(c.env) || !configurations(c.env).length) return c.body(null, 503);
     const { choirId, scoreId } = c.req.param();
     const { access } = await resolveContextChoirReadAccess(c, choirId);
-    if (access.kind !== "membership" || !assistantPreview(c.env, access.membership.userId)) return c.body(null, 403);
+    if (access.kind !== "membership" || !(await assistantPreview(c.env, access.membership.userId))) return c.body(null, 403);
     const limited = await limitDriveMutation(c, access.membership.userId, "assistant-dictation", 6);
     if (limited) return limited;
     const version = c.req.header("X-Score-Version");

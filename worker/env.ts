@@ -1,5 +1,4 @@
 export interface Env {
-  ASSISTANT_PREVIEW_USER?: string;
   ASSISTANT_QUALITY?: R2Bucket;
   ASSISTANT_QUALITY_USER?: string;
   ASSISTANT_GEMMA?: string;

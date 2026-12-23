@@ -1,4 +1,4 @@
-import { assistantPreview } from "../assistant/preview";
+import { soleAdmin } from "../assistant/preview";
 import type { Context } from "hono";
 import { localeFromAcceptLanguage } from "../../src/i18n/locales";
 
@@ -62,7 +62,12 @@ export async function handleAuthRequest(context: Context<AppEnvironment>) {
   // A newly verified deleted identity holds only a recovery session. Product
   // authorization also rejects it, including guest fallback from a stale cookie.
   const session = await auth.api.getSession({ headers: context.req.raw.headers, query: { disableRefresh: true } });
-  if (session && await context.env.DB.prepare("SELECT user_id FROM user_lifecycle WHERE user_id = ?").bind(session.user.id).first()) {
+  const checkPreview = path === "/api/auth/get-session" && context.env.ASSISTANT_ENABLED === "1";
+  const status = session && await context.env.DB.prepare(
+    `SELECT EXISTS(SELECT 1 FROM user_lifecycle WHERE user_id=?1) AS deleting,
+      (${checkPreview ? soleAdmin : "0"}) AS preview`,
+  ).bind(session.user.id).first<{ deleting: number; preview: number }>();
+  if (status?.deleting) {
     if (path === "/api/auth/get-session") return context.json(null);
     if (path !== "/api/auth/sign-out" && !path.startsWith("/api/auth/sign-in/") && !path.startsWith("/api/auth/callback/")) {
       return context.json({ error: "user_pending_deletion" }, 403);
@@ -70,7 +75,7 @@ export async function handleAuthRequest(context: Context<AppEnvironment>) {
   }
   const response = await auth.handler(context.req.raw);
   // Decorate only the designated user's successful session, preserving renewal cookies.
-  if (path === "/api/auth/get-session" && session && assistantPreview(context.env, session.user.id) && response.status === 200) {
+  if (path === "/api/auth/get-session" && session && status?.preview && response.status === 200) {
     const data = await response.json<{ user: { id: string } } | null>();
     const headers = new Headers(response.headers);
     headers.delete("Content-Length");

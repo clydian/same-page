@@ -1,4 +1,4 @@
-import { qualityBucket } from "./preview";
+import { assistantPreview, qualityBucket } from "./preview";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { omitAnswer, qualityRecord } from "../../src/shared/assistant-quality";
@@ -14,7 +14,7 @@ qualityRoutes.post("/assistant-quality", bodyLimit({ maxSize: 64000 }), async (c
   if (!session) return c.body(null, 401);
   const user = session.user.id;
   const bucket = qualityBucket(c.env, user);
-  if (!bucket) return c.body(null, 403);
+  if (!bucket || !(await assistantPreview(c.env, user))) return c.body(null, 403);
   // Stable across invite-key rotations. The scope is a lookup hint, never a credential.
   const owner = encodeBase64Url(
     new Uint8Array(

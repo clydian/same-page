@@ -45,7 +45,7 @@ assistantRoutes.post(
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
     const user = access.membership.userId;
-    if (!assistantPreview(c.env, user)) return c.body(null, 403);
+    if (!(await assistantPreview(c.env, user))) return c.body(null, 403);
 
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);

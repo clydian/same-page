@@ -28,7 +28,7 @@ export async function startStorageFixture({ assistantProbe = false, secondScore 
         const config = JSON.parse(await readFile(configPath, "utf8"));
         // The browser stubs all inference. Only authenticated probes run in workerd.
         if (assistantProbe) Object.assign(config.vars, {
-          ASSISTANT_PREVIEW_USER: accounts[0].id, ASSISTANT_ENABLED: "1", ASSISTANT_OPENAI: "1", ASSISTANT_OPENAI_KEY: "fixture-only",
+          ASSISTANT_ENABLED: "1", ASSISTANT_OPENAI: "1", ASSISTANT_OPENAI_KEY: "fixture-only",
         });
         if (connectionOrigins || authOrigin) config.vars.BETTER_AUTH_URL = connectionOrigins?.direct ?? authOrigin;
         if (connectionOrigins) Object.assign(config.vars, { CONNECTIONS_ENABLED: "true", CONNECTION_BACKUP_ORIGIN: connectionOrigins.backup, CONNECTION_BACKUP2_ORIGIN: connectionOrigins.backup2 ?? "" });
@@ -64,6 +64,7 @@ export async function startStorageFixture({ assistantProbe = false, secondScore 
           DB.prepare("INSERT INTO scores (id, choir_id, file_name, file_name_key, current_version_id) VALUES (?, ?, ?, ?, ?)").bind(scoreId, choirId, fileName, fileName, versionId),
           DB.prepare("INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 'ready')").bind(versionId, choirId, scoreId, objectKey, pdf.length, hash, object.etag, pageCount),
           ...accountStatements,
+          ...(assistantProbe ? [DB.prepare("INSERT INTO product_administrators(user_id) VALUES(?)").bind(accounts[0].id)] : []),
         ]);
         if (secondScore) {
           const id = randomUUID(), version = randomUUID(), key = `${choirId}/${id}/${version}.pdf`;

@@ -10,7 +10,6 @@ test("quality reports require the designated session and stop on configuration w
   const id = crypto.randomUUID(),
     email = id + "@quality.test",
     now = Date.now();
-  let preview: string | undefined;
   let approved: string | undefined;
   const callWorker = async (path: string, init: RequestInit = {}) => {
     const ctx = createExecutionContext();
@@ -28,7 +27,6 @@ test("quality reports require the designated session and stop on configuration w
             throw Error("unexpected model call");
           },
         } as unknown as Ai,
-        ASSISTANT_PREVIEW_USER: preview,
         ASSISTANT_QUALITY_USER: approved,
       },
       ctx,
@@ -86,8 +84,15 @@ test("quality reports require the designated session and stop on configuration w
       "INSERT INTO memberships (id, choir_id, user_id, display_name, status) VALUES (?, ?, ?, 'tester', 'active')",
     ).bind(member, choir, id),
   ]);
-  for (const account of [undefined, crypto.randomUUID()]) {
-    preview = account;
+  const other = crypto.randomUUID();
+  const grant = (user: string) => env.DB.prepare("INSERT INTO product_administrators(user_id) VALUES(?)").bind(user);
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES (?, 'other', ?, 1, ?, ?)").bind(other, other + "@quality.test", now, now),
+    grant(other),
+  ]);
+  for (const multiple of [false, true]) {
+    if (multiple) await grant(id).run();
+    expect((await session()).assistantPreview).toBeUndefined();
     for (const suffix of ["", "/dictate"]) {
       const result = await callWorker(
         "/api/choirs/" + choir + "/scores/" + crypto.randomUUID() + "/assistant" + suffix,
@@ -101,7 +106,7 @@ test("quality reports require the designated session and stop on configuration w
     }
   }
   expect((await bucket.list({ prefix: "turns/" })).objects).toHaveLength(0);
-  preview = id;
+  await env.DB.prepare("DELETE FROM product_administrators WHERE user_id=?").bind(other).run();
   expect((await session()).assistantPreview).toBe(true);
   approved = crypto.randomUUID();
   expect((await send(record, approved)).status).toBe(403);
@@ -128,6 +133,10 @@ test("quality reports require the designated session and stop on configuration w
   }
   approved = undefined;
   expect((await session()).assistantPreview).toBe(true);
+  expect((await send(record)).status).toBe(403);
+  approved = id;
+  await env.DB.prepare("DELETE FROM product_administrators WHERE user_id=?").bind(id).run();
+  expect((await session()).assistantPreview).toBeUndefined();
   expect((await send(record)).status).toBe(403);
   const prefix = rows.objects[0].key.split("/").slice(0, 2).join("/") + "/";
   const entries = await bucket.list({ prefix });
