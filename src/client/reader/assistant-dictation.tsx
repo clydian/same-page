@@ -4,9 +4,38 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Check, X } from "lucide-react";
 import { useMessages } from "../../i18n";
 import { checkMicrophoneSupport, requestRecordingMicrophone } from "../playback/microphone";
+import { pcm16 } from "../playback/pcm-audio";
+import { watchCapture } from "../sight-singing/capture-progress";
 import workletUrl from "../sight-singing/capture-processor.js?url&no-inline";
 
 const rate = 16000;
+
+// Keep live capture at the device rate, as in the pitch monitor. Only the
+// upload needs 16 kHz. Let Web Audio filter and resample the completed take.
+type Take = {
+  chunks: Float32Array<ArrayBuffer>[];
+  count: number;
+  sampleRate: number;
+};
+
+async function encode({ chunks, count, sampleRate }: Take) {
+  if (count < sampleRate / 4) throw Error();
+  const offline = new OfflineAudioContext(1, Math.round((count * rate) / sampleRate), rate);
+  const buffer = offline.createBuffer(1, count, sampleRate);
+  let offset = 0;
+  for (const chunk of chunks) {
+    buffer.copyToChannel(chunk, 0, offset);
+    offset += chunk.length;
+  }
+  const source = offline.createBufferSource();
+  source.buffer = buffer;
+  source.connect(offline.destination);
+  source.start();
+  const pcm = pcm16((await offline.startRendering()).getChannelData(0));
+  if (!new Int16Array(pcm).some(Boolean)) throw Error();
+  return pcm;
+}
+
 async function capture(
   parent: AbortSignal,
   onReady: (finish: () => void) => void,
@@ -14,53 +43,55 @@ async function capture(
 ) {
   checkMicrophoneSupport();
   parent.throwIfAborted();
-  const context = new AudioContext({ sampleRate: rate });
+  const context = new AudioContext();
+  const { sampleRate } = context;
   const microphone = requestRecordingMicrophone(parent);
   const { signal } = microphone;
-  const close = () => {
-    microphone.stop();
-    if (context.state !== "closed") void context.close();
-  };
-  signal.addEventListener("abort", close, { once: true });
+  let node: AudioWorkletNode | undefined;
+  let watchdog: ReturnType<typeof watchCapture> | undefined;
   try {
-    const [opened] = await Promise.race([
-      Promise.all([microphone.stream, context.resume(), context.audioWorklet.addModule(workletUrl)]),
-      new Promise<never>((_, reject) =>
-        signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
-      ),
-    ]);
-    signal.throwIfAborted();
-    if (context.sampleRate !== rate) throw Error();
-    const node = new AudioWorkletNode(context, "sight-singing-capture", {
-      channelCount: 1,
-      channelCountMode: "explicit",
-      outputChannelCount: [1],
-      processorOptions: {
-        beatFrames: 0,
-        beats: 0,
-        durationFrames: rate * dictationSeconds,
-        chunkFrames: 800,
-      },
-    });
-    const samples = new Int16Array(rate * dictationSeconds);
-    let count = 0;
-    return await new Promise<Int16Array<ArrayBuffer>>((resolve, reject) => {
+    return await new Promise<Take>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-      node.onprocessorerror = reject;
-      node.port.onmessage = ({ data }) => {
-        for (const value of data.samples)
-          samples[count++] = Math.round(Math.min(1, Math.max(-1, value)) * 32767);
-        let peak = 0;
-        for (const value of data.samples) peak = Math.max(peak, Math.abs(value));
-        onTime(Math.floor(count / rate), Math.min(1, Math.sqrt(peak)));
-        if (data.done) resolve(samples.slice(0, count));
-      };
-      context.createMediaStreamSource(opened).connect(node).connect(context.destination);
-      onReady(() => node.port.postMessage({ finishAt: 0 }));
+      void context.resume().catch(reject);
+      void Promise.all([microphone.stream, context.audioWorklet.addModule(workletUrl)])
+        .then(([opened]) => {
+          if (signal.aborted || context.state === "closed") return;
+          const recorder = (node = new AudioWorkletNode(context, "sight-singing-capture", {
+            channelCount: 1,
+            channelCountMode: "explicit",
+            outputChannelCount: [1],
+            processorOptions: {
+              beatFrames: 0,
+              beats: 0,
+              durationFrames: sampleRate * dictationSeconds,
+              chunkFrames: Math.round(sampleRate / 20),
+            },
+          }));
+          const chunks: Float32Array<ArrayBuffer>[] = [];
+          let count = 0;
+          watchdog = watchCapture(0, reject);
+          recorder.onprocessorerror = reject;
+          recorder.port.onmessage = ({ data }) => {
+            watchdog?.progress();
+            if (!count) onReady(() => recorder.port.postMessage({ finishAt: 0 }));
+            chunks.push(data.samples);
+            count += data.samples.length;
+            let peak = 0;
+            for (const value of data.samples) peak = Math.max(peak, Math.abs(value));
+            onTime(Math.floor(count / sampleRate), Math.min(1, Math.sqrt(peak)));
+            if (data.done) resolve({ chunks, count, sampleRate });
+          };
+          context.createMediaStreamSource(opened).connect(recorder).connect(context.destination);
+          if (context.state !== "running") return context.resume();
+        })
+        .catch(reject);
     });
   } finally {
-    signal.removeEventListener("abort", close);
-    close();
+    watchdog?.stop();
+    node?.port.close();
+    node?.disconnect();
+    microphone.stop();
+    if (context.state !== "closed") void context.close().catch(() => {});
   }
 }
 
@@ -77,16 +108,19 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
   const [phase, setPhase] = useState<"start" | "record" | "convert">();
   const [levels, wave] = useState<number[]>([]);
   const [seconds, time] = useState(0);
-  const [error, fail] = useState<"voiceError" | "limit" | "sharedQuota">();
+  const [error, fail] = useState<"voiceError" | "transcriptionError" | "limit" | "sharedQuota">();
   const stop = useRef<() => void>(undefined);
   useEffect(() => {
+    const abort = () => current.current?.abort();
+    window.addEventListener("pagehide", abort);
     const cancel = () => {
-      if (document.hidden) current.current?.abort();
+      if (document.hidden) abort();
     };
     document.addEventListener("visibilitychange", cancel);
     return () => {
+      window.removeEventListener("pagehide", abort);
       document.removeEventListener("visibilitychange", cancel);
-      current.current?.abort();
+      abort();
     };
   }, []);
   async function start() {
@@ -98,12 +132,13 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
     time(0);
     wave([]);
     setPhase("start");
+    let failure: "voiceError" | "transcriptionError" = "voiceError";
     try {
       const signal = AbortSignal.any([
         controller.signal,
         AbortSignal.timeout((dictationSeconds + 15) * 1000),
       ]);
-      const pcm = await capture(
+      const take = await capture(
         signal,
         (finish) => {
           stop.current = finish;
@@ -115,8 +150,10 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         },
       );
       signal.throwIfAborted();
-      if (pcm.length < rate / 4) throw Error();
       setPhase("convert");
+      const pcm = await encode(take);
+      signal.throwIfAborted();
+      failure = "transcriptionError";
       const response = await fetch(path + "/assistant/dictate", {
         method: "POST",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
@@ -130,7 +167,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
         if (!controller.signal.aborted) fail(data?.sharedQuota === true ? "sharedQuota" : "limit");
         return;
       }
-      if (!response.ok) throw Error("voiceError");
+      if (!response.ok) throw Error();
       const { text } = await response.json();
       controller.signal.throwIfAborted();
       if (typeof text !== "string" || !text.trim()) throw Error();
@@ -138,9 +175,10 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
       if (next.length > questionLimit) throw Error();
       edit(next);
     } catch {
-      if (!controller.signal.aborted) fail("voiceError");
+      if (!controller.signal.aborted) fail(failure);
     } finally {
       if (current.current === controller) {
+        stop.current = undefined;
         current.current = null;
         setPhase(undefined);
         busy(false);

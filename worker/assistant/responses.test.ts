@@ -152,6 +152,14 @@ test("read_sources rejects unlisted references before reading and closes tools a
   }
 });
 
+test("Whisper receives a base64 WAV with the original PCM bytes", async () => {
+  const { wavAudio } = await import("./dictation");
+  const wav = Uint8Array.fromBase64(wavAudio(Uint8Array.of(0, 128, 255, 127)));
+  expect(new TextDecoder().decode(wav.subarray(8, 12))).toBe("WAVE");
+  expect(new DataView(wav.buffer).getUint32(24, true)).toBe(16000);
+  expect([...wav.subarray(44)]).toEqual([0, 128, 255, 127]);
+});
+
 test("dictation stays off without its own switch and caps untrusted audio at 60 seconds", async () => {
   const { dictationRoutes } = await import("./dictation");
   const path = "/choirs/a/scores/b/assistant/dictate";

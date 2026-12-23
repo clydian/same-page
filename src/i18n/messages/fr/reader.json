@@ -32,6 +32,7 @@
     "recording": "Enregistrement",
     "stop": "Arrêter et transcrire",
     "converting": "Transcription…",
+    "transcriptionError": "Échec de la transcription. Réessayez plus tard.",
     "voiceError": "Échec de la dictée. Vérifiez le micro ou saisissez votre question.",
     "voiceNotice": "Cloudflare transcrit l’audio à la fin de l’enregistrement (60 s max.).",
     "inDevelopment": "En développement",

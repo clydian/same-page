@@ -32,6 +32,7 @@
     "recording": "Recording",
     "stop": "Stop and transcribe",
     "converting": "Transcribing…",
+    "transcriptionError": "Transcription failed. Try again later.",
     "voiceError": "Dictation failed. Check your microphone or type instead.",
     "voiceNotice": "Cloudflare transcribes recordings of up to 60 seconds when recording stops.",
     "inDevelopment": "In development",
