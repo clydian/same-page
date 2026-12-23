@@ -23,12 +23,12 @@ import { LocalIdentityObserver } from "./platform/local-identity-observer";
 import { readerRoute } from "./reader/reader-runtime";
 import { HomePage } from "./routes/home-page";
 import { NotFoundPage } from "./routes/not-found-page";
+import DriveHomePage from "./drive-entry/drive-home-page";
+import WorkspacePage from "./routes/workspace-page";
 
 import DriveManagementPage, { MembershipManagementPage, SharedLayerManagementPage } from "./routes/drive-management-route";
 import { libraryRoute } from "./score-library/library-route";
 
-const WorkspacePage = lazy(() => import("./routes/workspace-page"));
-const DriveHomePage = lazy(() => import("./drive-entry/drive-home-page"));
 const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
 const ProductIntroPage = lazy(() => import("./routes/product-intro-page").then(module => ({ default: module.ProductIntroPage })));
 const AdminPage = lazy(() => import('./admin/admin-page'));

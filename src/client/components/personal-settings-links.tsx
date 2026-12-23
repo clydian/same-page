@@ -4,7 +4,6 @@ import { Button } from "react-aria-components";
 import { Link, type LinkProps } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { buildVersion } from "../../shared/build";
-import { adminSession } from "../admin/api";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
 import { useLogout } from "../auth/logout-context";
@@ -71,7 +70,10 @@ function AdminSettingsLink() {
   const [allowed, setAllowed] = useState(false);
   useEffect(() => {
     const abort = new AbortController();
-    void adminSession(AbortSignal.any([abort.signal, AbortSignal.timeout(8000)])).then(cap => {
+    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(8000)]);
+    void import("../admin/api").then(async ({ adminSession }) => {
+      if (signal.aborted) return;
+      const cap = await adminSession(signal);
       if (!abort.signal.aborted && (cap.viewScores || cap.manageReports || cap.manageReleases)) setAllowed(true);
     }).catch(() => undefined);
     return () => abort.abort();
