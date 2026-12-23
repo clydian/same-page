@@ -49,9 +49,16 @@
     "pendingDetails": "本機還有 {pending, number} 項待同步操作、{conflicts, number} 項本機衝突和 {errors, number} 項同步異常{drafts, plural, =0 {} other {，以及 # 份未儲存的文件草稿}}。繼續會永久捨棄這些內容。"
   },
   "create": {
+    "setup": "設定共享層",
+    "intro": "在同一份樂譜上，大家可以分別查看全團和各聲部的筆記。點選圓點可改變顏色。",
+    "next": "下一步",
+    "later": "稍後設定",
+    "done": "完成",
+    "inviteHint": "也可以稍後從「雲端硬碟設定 → {section}」邀請成員。",
+    "conflict": "請到雲端硬碟設定確認目前的共享層，再繼續修改。",
     "custom": "自訂",
     "layerName": "共享層 {index, number} 名稱",
-    "layersHint": "建立後可隨時在雲端硬碟設定中修改共享層。",
+    "layersHint": "可隨時在雲端硬碟設定中修改共享層。",
     "capacity": "免費試用 · {scores, number} 份樂譜 / {storageMb, number} MB / {members, number} 位成員",
     "name": "雲端硬碟名稱",
     "displayName": "你在雲端硬碟中的顯示名稱",

@@ -49,9 +49,16 @@
     "pendingDetails": "本机还有 {pending, number} 项待同步操作和 {conflicts, number} 项本地冲突、{errors, number} 项同步异常{drafts, plural, =0 {} other {，以及 # 份未保存的文档草稿}}。继续会永久丢弃这些内容。"
   },
   "create": {
+    "setup": "设置共享层",
+    "intro": "共享层让大家在同一份乐谱上分别查看全团和各声部的笔记。点击圆点可更改颜色。",
+    "next": "下一步",
+    "later": "稍后设置",
+    "done": "完成",
+    "inviteHint": "也可稍后从「云盘设置 → {section}」邀请成员。",
+    "conflict": "请到云盘设置中确认当前共享层，再继续修改。",
     "custom": "自定义",
     "layerName": "共享层 {index, number} 名称",
-    "layersHint": "创建后可随时在云盘设置中修改共享层。",
+    "layersHint": "随时可以在云盘设置中修改共享层。",
     "capacity": "免费体验 · {scores, number} 份乐谱 / {storageMb, number} MB / {members, number} 位成员",
     "name": "云盘名称",
     "displayName": "你在云盘内的显示名",

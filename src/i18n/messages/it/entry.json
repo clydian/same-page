@@ -49,6 +49,13 @@
     "pendingDetails": "Su questo dispositivo ci sono {pending, plural, one {# modifica da sincronizzare} other {# modifiche da sincronizzare}}, {conflicts, plural, one {# conflitto locale} other {# conflitti locali}} e {errors, plural, one {# errore di sincronizzazione} other {# errori di sincronizzazione}}{drafts, plural, =0 {} one {, oltre a # bozza di documento non salvata} other {, oltre a # bozze di documenti non salvate}}. Se continui, questi contenuti verranno eliminati definitivamente."
   },
   "create": {
+    "setup": "Configura i livelli condivisi",
+    "intro": "Sullo stesso spartito puoi vedere le note per tutti e per ogni voce. Tocca un cerchio per cambiare colore.",
+    "next": "Avanti",
+    "later": "Più tardi",
+    "done": "Fine",
+    "inviteHint": "Puoi invitare altri membri anche in seguito da Impostazioni del drive → {section}.",
+    "conflict": "Verifica i livelli nelle impostazioni del drive prima di modificarli ancora.",
     "custom": "Personalizza",
     "layerName": "Nome del livello {index, number}",
     "layersHint": "Puoi modificare i livelli condivisi in qualsiasi momento nelle impostazioni del drive.",

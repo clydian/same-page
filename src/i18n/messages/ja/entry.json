@@ -49,6 +49,13 @@
     "pendingDetails": "この端末には未同期の操作が {pending, number} 件、ローカルの競合が {conflicts, number} 件、同期エラーが {errors, number} 件{drafts, plural, =0 {} other {、未保存の文書の下書きが # 件}}あります。続けると、これらの内容は完全に破棄されます。"
   },
   "create": {
+    "setup": "共有レイヤーを設定",
+    "intro": "同じ楽譜で全体と各パートのメモを分けて表示できます。丸をタップすると色を変更できます。",
+    "next": "次へ",
+    "later": "後で設定",
+    "done": "完了",
+    "inviteHint": "後から「ドライブ設定 → {section}」でも招待できます。",
+    "conflict": "ドライブ設定で現在の共有レイヤーを確認してから変更してください。",
     "custom": "カスタム",
     "layerName": "共有レイヤー {index, number} の名前",
     "layersHint": "共有レイヤーはドライブ設定でいつでも変更できます。",

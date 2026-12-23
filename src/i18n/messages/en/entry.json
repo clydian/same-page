@@ -49,6 +49,13 @@
     "pendingDetails": "This device has {pending, plural, one {# change to sync} other {# changes to sync}}, {conflicts, plural, one {# local conflict} other {# local conflicts}}, and {errors, plural, one {# sync error} other {# sync errors}}{drafts, plural, =0 {} one {, plus # unsaved document draft} other {, plus # unsaved document drafts}}. Continuing permanently discards this content."
   },
   "create": {
+    "setup": "Set up shared layers",
+    "intro": "See notes for everyone and for each part on the same score. Tap a dot to change its color.",
+    "next": "Next",
+    "later": "Set up later",
+    "done": "Done",
+    "inviteHint": "You can also invite people later in Drive settings → {section}.",
+    "conflict": "Check the current layers in Drive settings before making more changes.",
     "custom": "Custom",
     "layerName": "Layer {index, number} name",
     "layersHint": "You can edit shared layers anytime in Drive settings.",

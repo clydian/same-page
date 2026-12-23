@@ -942,7 +942,7 @@ describe("annotation layers and object synchronization", () => {
     const secondUpload = await callWorker(`/api/choirs/${fixture.choirId}/scores`, uploadRequest(fixture.adminCookie, "颜色隔离.pdf"));
     const secondScore = (await secondUpload.json() as { score: { id: string } }).score.id;
     expect(await layerBySlot({ ...fixture, scoreId: secondScore }, member.cookie, "E")).toMatchObject({ displayColor: "#aabbcc", subscribed: false, colorSource: "drive" });
-    expect(await layerBySlot(fixture, fixture.adminCookie, "E")).toMatchObject({ displayColor: "#dc2626", subscribed: true });
+    expect(await layerBySlot(fixture, fixture.adminCookie, "E")).toMatchObject({ displayColor: "#d97706", subscribed: true });
     await callWorker(drivePath, { ...jsonRequest(member.cookie, { colorOverride: "#778899", subscribed: false }), method: "PUT" });
     expect(await layerBySlot(fixture, member.cookie, "E")).toMatchObject({ displayColor: "#445566", subscribed: true, colorSource: "score" });
 
@@ -985,8 +985,8 @@ describe("annotation layers and object synchronization", () => {
           name: "Everyone",
           subscribed: true,
           colorOverride: null,
-          adminDefaultColor: "#dc2626",
-          displayColor: "#dc2626",
+          adminDefaultColor: "#d97706",
+          displayColor: "#d97706",
           colorSource: "admin",
         },
       ]),
@@ -1017,7 +1017,7 @@ describe("annotation layers and object synchronization", () => {
         {
           slot: "E",
           name: "Everyone",
-          defaultColor: "#dc2626",
+          defaultColor: "#d97706",
           grantedMemberCount: 0,
           sortOrder: 0, active: true, revision: 0, deletedAt: null, recoverUntil: null,
         },

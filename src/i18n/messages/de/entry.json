@@ -49,6 +49,13 @@
     "pendingDetails": "Auf diesem Gerät gibt es {pending, plural, one {# ausstehende Änderung} other {# ausstehende Änderungen}}, {conflicts, plural, one {# lokalen Konflikt} other {# lokale Konflikte}} und {errors, plural, one {# Synchronisierungsfehler} other {# Synchronisierungsfehler}}{drafts, plural, =0 {} one { sowie # ungespeicherten Dokumententwurf} other { sowie # ungespeicherte Dokumententwürfe}}. Wenn du fortfährst, werden diese Inhalte dauerhaft verworfen."
   },
   "create": {
+    "setup": "Gemeinsame Ebenen einrichten",
+    "intro": "Auf einer Partitur lassen sich Notizen für alle oder für einzelne Stimmen anzeigen. Tippe zum Ändern der Farbe auf einen Punkt.",
+    "next": "Weiter",
+    "later": "Später einrichten",
+    "done": "Fertig",
+    "inviteHint": "Du kannst auch später unter Ablageeinstellungen → {section} einladen.",
+    "conflict": "Prüfe vor weiteren Änderungen die Ebenen in den Ablageeinstellungen.",
     "custom": "Eigene",
     "layerName": "Name der Ebene {index, number}",
     "layersHint": "Gemeinsame Ebenen kannst du jederzeit in den Ablageeinstellungen ändern.",

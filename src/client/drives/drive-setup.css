@@ -1,0 +1,17 @@
+.drive-setup .dialog-heading > span { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.drive-setup > p, .drive-setup form > p { font-size: 14px; line-height: 1.55; color: var(--muted); margin: 12px 0; }
+.drive-setup .view-selector { width: 100%; margin: 12px 0; }
+.drive-setup .view-selector-option { flex: 1; }
+.setup-layers { display: grid; gap: 6px; }
+.setup-layer, .setup-actions, .setup-layers .text-button { display: flex; align-items: center; gap: 10px; }
+.setup-layer { min-height: 46px; font-weight: 600; }
+.setup-layer input[type=text] { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 16px; color: var(--ink); background: var(--surface); }
+.setup-color { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.setup-color::before { content: ""; width: 26px; height: 26px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--line); }
+.setup-color:focus-within { outline: 2px solid currentColor; }
+.setup-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.setup-layers .text-button { justify-self: start; min-height: 44px; }
+.setup-actions { flex-wrap: wrap; }
+.setup-actions .primary-button { flex: 1; }
+.drive-setup > .primary-button { width: 100%; margin-top: 16px; }
+.drive-setup .invite-card { max-width: min(260px, 32dvh); }

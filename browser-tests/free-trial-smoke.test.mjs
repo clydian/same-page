@@ -27,6 +27,7 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await page.getByLabel("云盘名称",{exact:true}).fill("周末排练");
   await page.getByLabel("你在云盘内的显示名").fill("指挥");
   await page.getByRole("button",{name:"免费创建",exact:true}).click();
+  await page.getByRole("button", { name: "稍后设置", exact: true }).click();
   await expect(page.getByRole("heading",{name:"周末排练",exact:true})).toBeVisible();
   const driveId = new URL(page.url()).pathname.split("/").at(-1);
   await page.getByRole("button",{name:"上传第一份 PDF",exact:true}).click();

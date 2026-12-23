@@ -49,6 +49,13 @@
     "pendingDetails": "En este dispositivo hay {pending, plural, one {# cambio pendiente de sincronizar} other {# cambios pendientes de sincronizar}}, {conflicts, plural, one {# conflicto local} other {# conflictos locales}} y {errors, plural, one {# error de sincronización} other {# errores de sincronización}}{drafts, plural, =0 {} one {, además de # borrador de documento sin guardar} other {, además de # borradores de documentos sin guardar}}. Si continúas, este contenido se descartará de forma permanente."
   },
   "create": {
+    "setup": "Configurar capas compartidas",
+    "intro": "En la misma partitura puedes ver notas para todos o para cada voz. Toca un círculo para cambiar el color.",
+    "next": "Siguiente",
+    "later": "Más tarde",
+    "done": "Listo",
+    "inviteHint": "También puedes invitar más tarde en Configuración de la unidad → {section}.",
+    "conflict": "Revisa las capas en la configuración de la unidad antes de hacer más cambios.",
     "custom": "Personalizar",
     "layerName": "Nombre de la capa {index, number}",
     "layersHint": "Puedes cambiar las capas compartidas en cualquier momento en la configuración de la unidad.",

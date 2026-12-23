@@ -49,6 +49,13 @@
     "pendingDetails": "이 기기에 동기화 대기 작업 {pending, number}개, 로컬 충돌 {conflicts, number}개, 동기화 오류 {errors, number}개{drafts, plural, =0 {} other {, 저장되지 않은 문서 초안 #개}}가 있습니다. 계속하면 이 내용은 영구적으로 삭제됩니다."
   },
   "create": {
+    "setup": "공유 레이어 설정",
+    "intro": "같은 악보에서 전체와 파트별 메모를 따로 볼 수 있어요. 원을 눌러 색상을 변경하세요.",
+    "next": "다음",
+    "later": "나중에 설정",
+    "done": "완료",
+    "inviteHint": "나중에 드라이브 설정 → {section}에서도 초대할 수 있어요.",
+    "conflict": "드라이브 설정에서 현재 공유 레이어를 확인한 후 수정하세요.",
     "custom": "직접 설정",
     "layerName": "공유 레이어 {index, number} 이름",
     "layersHint": "드라이브 설정에서 언제든지 공유 레이어를 변경할 수 있습니다.",

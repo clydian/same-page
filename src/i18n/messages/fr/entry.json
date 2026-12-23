@@ -49,6 +49,13 @@
     "pendingDetails": "Sur cet appareil, il y a {pending, plural, one {# modification à synchroniser} other {# modifications à synchroniser}}, {conflicts, plural, one {# conflit local} other {# conflits locaux}} et {errors, plural, one {# erreur de synchronisation} other {# erreurs de synchronisation}}{drafts, plural, =0 {} one {, ainsi que # brouillon de document non enregistré} other {, ainsi que # brouillons de documents non enregistrés}}. Si vous continuez, ces éléments seront définitivement perdus."
   },
   "create": {
+    "setup": "Configurer les calques partagés",
+    "intro": "Consultez sur la même partition les notes de tout le groupe et de chaque voix. Touchez un rond pour changer sa couleur.",
+    "next": "Suivant",
+    "later": "Plus tard",
+    "done": "Terminé",
+    "inviteHint": "Vous pourrez aussi inviter des membres dans les paramètres de l’espace → {section}.",
+    "conflict": "Vérifiez les calques actuels dans les paramètres de l’espace avant de les modifier.",
     "custom": "Sur mesure",
     "layerName": "Nom du calque {index, number}",
     "layersHint": "Vous pouvez modifier les calques partagés à tout moment dans les paramètres de l’espace.",

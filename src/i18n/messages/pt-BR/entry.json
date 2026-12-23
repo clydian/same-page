@@ -49,6 +49,13 @@
     "pendingDetails": "Neste dispositivo há {pending, plural, one {# alteração pendente de sincronização} other {# alterações pendentes de sincronização}}, {conflicts, plural, one {# conflito local} other {# conflitos locais}} e {errors, plural, one {# erro de sincronização} other {# erros de sincronização}}{drafts, plural, =0 {} one {, além de # rascunho de documento não salvo} other {, além de # rascunhos de documentos não salvos}}. Se você continuar, esse conteúdo será descartado permanentemente."
   },
   "create": {
+    "setup": "Configurar camadas compartilhadas",
+    "intro": "Veja as notas para todos e para cada voz na mesma partitura. Toque no círculo para mudar a cor.",
+    "next": "Avançar",
+    "later": "Mais tarde",
+    "done": "Concluir",
+    "inviteHint": "Você também pode convidar depois em Configurações do drive → {section}.",
+    "conflict": "Confira as camadas nas configurações do drive antes de fazer outras alterações.",
     "custom": "Personalizar",
     "layerName": "Nome da camada {index, number}",
     "layersHint": "Você pode alterar as camadas compartilhadas a qualquer momento nas configurações do drive.",

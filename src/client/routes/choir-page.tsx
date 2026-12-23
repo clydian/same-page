@@ -75,6 +75,8 @@ import { LoadingStatus } from "../components/loading-status";
 
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
 
+const DriveSetup = lazy(() => import("../drives/drive-setup"));
+
 export default function ChoirPage() {
   const { choirId = "" } = useParams();
   const identity = useApplicationIdentity();
@@ -116,7 +118,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [openAdmissionDisplayName, setOpenAdmissionDisplayName] = useState("");
   const feedback = useFeedbackMessage();
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [firstScoreUpload, setFirstScoreUpload] = useState(false);
+  const [setupOpen, setSetupOpen] = useReturnState("drive-setup",
+    location.state?.setupDocument === performance.timeOrigin && location.state?.setupOwner === userId);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
   const [exportSelection, setExportSelection] = useState<{ score: ScoreSummary; sessionId: string | null; trigger: HTMLButtonElement | null } | null>(null);
   const [attachmentSelection, setAttachmentSelection] = useState<(AttachmentSelection & { sessionId: string | null }) | null>(null);
@@ -346,12 +349,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const showPreparation = choir.isPreviewEntry || (!identity.restoring && !access.retained &&
     (access.local ? online && access.rememberedMembership && identity.onlineState !== "signed-out"
       : identity.onlineState === "authenticated" || identity.onlineState === "signed-out"));
-  const openUpload = () => {
-    setFirstScoreUpload(result.scores.length === 0);
-    setUploadOpen(true);
-  };
-  const canInvite = online && !access.local && !access.retained && can("manageInvites") && choir.guestAdmissionMode === "invite";
-  const openInvite = () => { void navigate(`/choirs/${choirId}/settings/admission`); };
+  const openUpload = () => setUploadOpen(true);
   const storageRatio = result.storage.usedBytes / result.storage.limitBytes;
   const playbackScore = playbackSelection && result.scores.find(score => score.id === playbackSelection.scoreId);
   const playbackAvailability = access.retained ? "unavailable" : !online ? "offline"
@@ -443,26 +441,17 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
               })}
             </section>
           ) : (
-            <div className="library-empty-state">
-              {access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}
-              {search.trim() ? <>
-                <p>{t("scoreSearchNoMatch", { search })}</p>
-                <Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button>
-              </> : <>
-                <p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p>
-                {!canInvite && <p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>}
-                <div className="library-empty-actions">
-                  {canInvite && <Button className="primary-button" onPress={openInvite}>{t("uploadInviteMembers")}</Button>}
-                  {can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}
-                </div>
-              </>}
-            </div>
+            <div className="library-empty-state">{access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}{search.trim() ? <><p>{t("scoreSearchNoMatch", { search })}</p><Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button></> : <><p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p><p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>{can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}</>}</div>
           )}
         </section>
       </main>
       </PullToRefresh>
 
       {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} experience={choir.isPreviewEntry === true} localUserId={userId ?? null} authenticatedUserId={identity.authenticatedUserId} onClose={closeExportDialog} /></Suspense>}
+      {setupOpen && writable && !access.retained && capabilities.isOwner && identity.authenticatedUserId &&
+        can("configureLayers") && can("manageInvites") && choir.guestAdmissionMode === "invite" &&
+        <Suspense fallback={null}><DriveSetup choirId={choirId} choirName={choir.name}
+          userId={identity.authenticatedUserId} onClose={() => setSetupOpen(false)} /></Suspense>}
       {visible("uploadFiles") && <UploadFab disabled={!online || Boolean(access.local)} onPress={openUpload} />}
 
 
@@ -477,7 +466,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");
         }}
         onUploaded={() => feedback.setMessage(t("useUploadQueueUploadCompleted"), { duration: 5000 })}
-        onInvite={firstScoreUpload && canInvite ? openInvite : undefined}
         onQuotaChange={setQuotaBlocked}
       /> : null}
       {scoreAction && !access.retained && visible(scoreAction.action === "trash" ? "trashFiles" : "modifyFiles") ? (
