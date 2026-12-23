@@ -288,7 +288,7 @@ export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream
   const bars = info.source === "xml" ? info.bars : [];
   const attacks = firstAttacks(bars);
   const paired = (key: string) =>
-    attacks.length === 2 && attacks.every((bar) => bar.notes.filter((n) => voiceKey(n) === key).length === 1);
+    attacks.length >= 2 && attacks.every((bar) => bar.notes.filter((n) => voiceKey(n) === key).length === 1);
   const seen = new Set<string>();
   return blocks.filter((block) => {
     if ("text" in block) return true;
@@ -296,6 +296,7 @@ export function validateWidgets(blocks: Answer["blocks"], info: Evidence, stream
     seen.add(block.type);
     if (block.type === "Tabs") return true;
     if (block.type === "Pitch" || block.type === "Practice") return true;
+    if (stream && block.type === "Keyboard") return bars.some((b) => b.notes.length);
     if (!bars.length || bars.some((b) => !b.notes.length)) return false;
     // Older readers render the entire measure as a chord.
     if (!stream && bars.some((b) => b.notes.some((n) => n.onset !== 0))) return false;

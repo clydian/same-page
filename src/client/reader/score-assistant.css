@@ -407,3 +407,8 @@ dialog.score-assistant {
 .sa-stack { --a2ui-color-primary:#12634f; --a2ui-checkbox-size:18px; --a2ui-checkbox-margin:9px; }
 .sa-stack a2ui-card { display:block; margin:8px 0; }
 .score-assistant section > small + small { display:block; }
+.sa-options,.sa-voice { overflow-x:auto; }
+.score-assistant :is(.sa-options,.sa-voice) button { flex-shrink:0; min-width:max-content; white-space:nowrap; }
+.score-assistant .sa-voice button { width:auto; flex:1 0 auto; }
+.sa-failed { display:flex; align-items:center; gap:8px; color:#904421; font-size:14px; }
+.score-assistant .sa-failed button { flex:none; color:#12634f; padding:0 10px; }

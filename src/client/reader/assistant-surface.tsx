@@ -36,12 +36,24 @@ function range(notes: Set<number>) {
 function Movement({ bars }: { bars: Bars }) {
   const t = useMessages("reader");
 
-  const lines = bars[0].notes.map((from) => ({
+  const [pair, setPair] = useState(0);
+  const lines = bars[pair].notes.map((from) => ({
     from,
-    to: bars[1].notes.find((n) => n.part === from.part && n.voice === from.voice && n.staff === from.staff),
+    to: bars[pair + 1].notes.find(
+      (n) => n.part === from.part && n.voice === from.voice && n.staff === from.staff,
+    ),
   }));
   return (
     <>
+      {bars.length > 2 && (
+        <div className="sa-options">
+          {bars.slice(1).map((b, i) => (
+            <button key={b.number} aria-pressed={i === pair} onClick={() => setPair(i)}>
+              {bars[i].number} → {b.number}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="sa-lines" role="group" aria-label={t("assistant.voices")}>
         {lines.reverse().map(
           ({ from, to }) =>
@@ -141,7 +153,7 @@ function Voice() {
   const matches = attacks.map((b) => b.notes.filter((n) => (qualified ? voiceKey(n) : n.voice) === voice));
   if (
     !matches ||
-    matches.length !== 2 ||
+    matches.length < 2 ||
     matches.some((m) => m.length !== 1) ||
     matches[0][0].part !== matches[1][0].part ||
     matches[0][0].staff !== matches[1][0].staff
@@ -217,7 +229,7 @@ function fromBars(View: ComponentType<{ bars: Bars }>) {
 // Score data, capabilities and permission prompts never enter layout messages.
 const widgets: Record<Widget, ComponentType> = {
   Movement: fromBars(({ bars }) => <Movement bars={firstAttacks(bars)} />),
-  Keyboard: fromBars(Keyboard),
+  Keyboard: fromBars(({ bars }) => <Keyboard bars={bars.filter((b) => b.notes.length)} />),
   Voice,
   Pitch,
   Practice,

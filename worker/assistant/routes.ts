@@ -10,9 +10,16 @@ import { supportsMusicXml } from "../attachments/protocol";
 import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
 import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { materialVersions, authorize, catalog, readMaterials, SourceDenied } from "./materials";
-import { analyze, configurations, freeAllocationExhausted, PageNeeded, type Reading } from "./responses";
+import {
+  validateWidgets,
+  analyze,
+  configurations,
+  freeAllocationExhausted,
+  PageNeeded,
+  type Reading,
+} from "./responses";
 import { hashRateLimitIdentity } from "../security/rate-limit";
-import { extract, parseScore, maxScoreBytes, scoreExcerpt } from "./passage";
+import { extract, parseScore, maxScoreBytes, openScore } from "./passage";
 
 export const assistantRoutes = new Hono<AppEnvironment>();
 assistantRoutes.route("/", dictationRoutes);
@@ -44,7 +51,7 @@ assistantRoutes.post(
       checkpoint,
       region,
     } = input.data;
-    const modern = input.data.protocol === 2 && c.req.header("Accept") === "text/event-stream";
+    const modern = !!input.data.protocol && c.req.header("Accept") === "text/event-stream";
     const probeOnly = modern && !question;
     const limited = await limitDriveMutation(
       c,
@@ -103,7 +110,7 @@ assistantRoutes.post(
     if ((image?.length ?? 0) + materials.reduce((sum, m) => sum + (m.image?.length ?? 0), 0) > 600000)
       return c.body(null, 413);
     const candidates = await c.env.DB.prepare(
-      `SELECT v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
+      `SELECT s.file_name,a.name,v.page_count,a.id, a.source_pdf_version_id AS linked, f.object_key, f.size_bytes, f.etag
       FROM scores s JOIN score_versions v ON v.id=s.current_version_id AND v.score_id=s.id AND v.choir_id=s.choir_id
       LEFT JOIN score_attachments a ON a.score_id=s.id AND a.choir_id=s.choir_id
         AND (a.source_pdf_version_id=v.id OR (?4=1 AND a.source_pdf_version_id IS NULL AND a.source<>'generated')) AND a.kind='musicxml' AND a.trashed_at IS NULL AND a.purged_at IS NULL
@@ -115,6 +122,8 @@ assistantRoutes.post(
     )
       .bind(choirId, scoreId, version, modern ? 1 : 0, page)
       .all<{
+        file_name: string;
+        name: string;
         page_count: number;
         linked: string | null;
         id: string | null;
@@ -180,13 +189,25 @@ assistantRoutes.post(
         if (row.size_bytes > maxScoreBytes) notation = "oversized";
         else {
           const key = row.object_key;
+          let loaded: ReturnType<typeof openScore> | null | undefined;
           score = {
             association: notation,
-            async read(numbers) {
-              const file = await c.env.SCORES_BUCKET.get(key);
-              if (!file || file.size !== row.size_bytes || ![file.etag, file.httpEtag].includes(row.etag))
-                throw new SourceDenied();
-              return scoreExcerpt(new Uint8Array(await file.arrayBuffer()), numbers);
+            name: row.name,
+            async read(query, budget) {
+              if (loaded === null) return { issue: "parse" as const };
+              if (!loaded) {
+                const file = await c.env.SCORES_BUCKET.get(key);
+                if (!file || file.size !== row.size_bytes || ![file.etag, file.httpEtag].includes(row.etag))
+                  throw new SourceDenied();
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                try {
+                  loaded = openScore(bytes);
+                } catch {
+                  loaded = null;
+                  return { issue: "parse" as const };
+                }
+              }
+              return loaded(query, budget);
             },
           };
         }
@@ -326,7 +347,20 @@ assistantRoutes.post(
                 .first();
               if (!ok) throw new SourceDenied();
             },
+            row.file_name,
+            input.data.protocol === 2,
           );
+          // Deployed v2 readers only decode two complete, numbered measures.
+          if (input.data.protocol === 2 && result.info.source === "xml") {
+            const bars = result.info.bars
+              .filter(
+                (b) => b.meter && b.fifths !== null && b.notes.length <= 48 && !b.number.startsWith("#"),
+              )
+              .slice(0, 2);
+            result.info = bars.length ? { source: "xml", bars } : { source: "materials" };
+            if (!bars.length) result.answer.basis = "insufficient";
+            result.answer.blocks = validateWidgets(result.answer.blocks, result.info, true);
+          }
           return c.json({ ...result, quota, used: reading.used });
         }
         // An opaque provider item must never carry information across a permission boundary.
@@ -386,7 +420,18 @@ assistantRoutes.post(
           }
           return c.json({ sharedQuota: true, quota }, 429);
         }
-        return c.json({ quota }, 502);
+        const category = disconnect.signal.aborted
+          ? "disconnect"
+          : error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)
+            ? "timeout"
+            : error instanceof Error && error.message === "incomplete"
+              ? "incomplete"
+              : error instanceof Error && "statusCode" in error && error.statusCode === 429
+                ? "limit"
+                : "provider";
+        if (modern)
+          console.warn({ event: "assistant_failed", stage: call ? "page_resume" : "question", category });
+        return c.json({ quota, category }, 502);
       } finally {
         await c.env.DB.prepare("DELETE FROM rate_limits WHERE key=? AND window_expires_at=?")
           .bind(lock, expires)

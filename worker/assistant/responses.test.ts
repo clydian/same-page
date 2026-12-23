@@ -344,7 +344,7 @@ test("aborting an open stream cancels the reader without accepting a partial ans
 test("SDK accepts a streamed read_sources call, validates the MXL events and needs no text footer", async () => {
   const { lesson } = await import("./lesson");
   const { zipSync, strToU8 } = await import("fflate");
-  const { extract, parseScore, scoreExcerpt } = await import("./passage");
+  const { extract, parseScore, openScore } = await import("./passage");
   const xml = strToU8(
     '<score-partwise><part-list><score-part id="p"><part-name>P</part-name></score-part></part-list><part id="p"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>',
   );
@@ -400,19 +400,36 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
       2,
       {
         association: "linked",
-        read: async (ns) => scoreExcerpt(mxl, ns),
+        name: "test.mxl",
+        read: async (ns, budget) => openScore(mxl)(ns, budget),
       },
       { entries: [], used: [], read: async () => [] },
       undefined,
       new AbortController().signal,
       check,
     );
+  run.mockResolvedValueOnce(
+    frame(
+      {
+        tool_calls: [
+          {
+            index: 0,
+            id: "index",
+            type: "function",
+            function: { name: "read_musicxml", arguments: '{"indexOnly":true}' },
+          },
+        ],
+      },
+      "stop",
+    ),
+  );
   select(args.widgets);
   const result = await ask();
-  expect(check).toHaveBeenCalledOnce();
-  expect(run).toHaveBeenCalledTimes(2);
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenCalledTimes(3);
   expect(JSON.stringify(run.mock.calls[0][1])).not.toMatch(/C4|image_url/);
-  expect(JSON.stringify(run.mock.calls[1][1])).toContain("C4");
+  expect(JSON.stringify(run.mock.calls[1][1])).not.toContain("C4");
+  expect(JSON.stringify(run.mock.calls[2][1])).toContain("C4");
   expect(result.answer.blocks.map((b) => b.type)).toEqual(["Text", "Keyboard", "Tabs"]);
 
   // The same request must not manufacture controls from keywords.
@@ -420,5 +437,5 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   expect((await ask()).answer.blocks).toEqual([{ type: "Text", text: "听开头。" }]);
   run.mockResolvedValueOnce(frame({ content: "只回答文字。" }, "stop"));
   expect((await ask()).answer.blocks).toEqual([{ type: "Text", text: "只回答文字。" }]);
-  expect(run).toHaveBeenCalledTimes(5);
+  expect(run).toHaveBeenCalledTimes(6);
 });

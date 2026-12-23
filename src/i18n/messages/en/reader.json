@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "incomplete": "Response incomplete",
+    "timeout": "Response timed out",
+    "offline": "You’re offline",
     "xmlSource": "MusicXML",
     "pdfSource": "PDF",
     "chats": "Chats on this device",

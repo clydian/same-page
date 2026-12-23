@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "incomplete": "回覆未完成",
+    "timeout": "回覆逾時",
+    "offline": "網路已中斷",
     "xmlSource": "MusicXML",
     "pdfSource": "PDF",
     "chats": "本機對話",

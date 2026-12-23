@@ -1,5 +1,8 @@
 {
   "assistant": {
+    "incomplete": "回答が途中で途切れました",
+    "timeout": "応答がタイムアウトしました",
+    "offline": "オフラインです",
     "xmlSource": "MusicXML",
     "pdfSource": "PDF",
     "chats": "この端末の会話",

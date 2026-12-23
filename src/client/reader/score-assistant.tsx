@@ -65,7 +65,8 @@ function remainingPercent({ remaining, total }: typeof pointBalance._output) {
 class QuotaError extends Error {
   constructor(
     readonly quota: typeof pointBalance._output | undefined,
-    readonly reason: "sharedQuota" | "insufficientPoints" | "busy" | "error",
+    readonly reason:
+      "sharedQuota" | "insufficientPoints" | "busy" | "error" | "timeout" | "incomplete" | "limit",
   ) {
     super(reason);
   }
@@ -105,7 +106,7 @@ async function request(
       "Content-Type": "application/json",
       "X-Same-Page-Attachments": "2",
     },
-    body: JSON.stringify(selection.parse({ protocol: 2, version, page, ...payload })),
+    body: JSON.stringify(selection.parse({ protocol: 3, version, page, ...payload })),
   });
   let status = response.status;
   let data;
@@ -136,6 +137,8 @@ async function request(
   if (status !== 200) {
     if (status === 429 || status === 502) {
       const quota = pointBalance.safeParse(data?.quota);
+      if (data?.category === "timeout" || data?.category === "incomplete" || data?.category === "limit")
+        throw new QuotaError(quota.data, data.category);
       if (data?.busy) throw new QuotaError(quota.data, "busy");
       if (data?.sharedQuota === true) throw new QuotaError(quota.data, "sharedQuota");
       if (quota.success) throw new QuotaError(quota.data, status === 429 ? "insufficientPoints" : "error");
@@ -249,7 +252,8 @@ export default function ScoreAssistant(
   const [dictating, setDictating] = useState(false);
   const [question, edit] = useState("");
   const [turns, show] = useState<Turn[]>([]);
-  const result = turns.at(-1);
+  const [retryIndex, targetTurn] = useState(-1);
+  const result = turns.at(retryIndex);
   const [partial, stream] = useState("");
 
   const responseStart = useRef<HTMLElement>(null);
@@ -257,7 +261,9 @@ export default function ScoreAssistant(
   useLayoutEffect(() => {
     const body = dialog.current?.querySelector(".sa-body");
     const start = responseStart.current;
-    if (body && start)
+    if (body && start && result?.failed)
+      body.scrollTop += start.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom;
+    else if (body && start)
       body.scrollTop =
         turns.length === 1
           ? 0
@@ -290,7 +296,7 @@ export default function ScoreAssistant(
       snapshot.current = null;
       return;
     }
-    const saved = pending && result ? [...turns.slice(0, -1), { ...result, partial }] : turns;
+    const saved = pending && result ? turns.map((t) => (t === result ? { ...t, partial } : t)) : turns;
     snapshot.current = { id, proof: source.proof, model, turns: saved, draft: question };
     if (!pending && store) void store.save(snapshot.current).catch(() => warn(true));
   }, [id, source, model, question, turns, clip, error, pending, result, partial, store]);
@@ -306,6 +312,7 @@ export default function ScoreAssistant(
     setModel(chat?.model ?? fallback);
     list(rest);
     edit(chat?.draft ?? "");
+    targetTurn(-1);
     show(chat?.turns ?? []);
     attach("");
     stream("");
@@ -395,20 +402,22 @@ export default function ScoreAssistant(
     active.current = null;
     controller.abort();
     const text = receivedText.current;
-    show((items) => items.map((turn, i) => (i === items.length - 1 ? { ...turn, partial: text } : turn)));
+    show((items) => items.map((turn) => (turn === result ? { ...turn, partial: text } : turn)));
     stream("");
     setPending(false);
     balance(undefined);
     reconcile();
   }
-  async function submit() {
-    if (loadingImage || dictating || !source || active.current || !question.trim()) return;
+  async function submit(previous?: Turn) {
+    const prompt = previous?.question ?? question;
+    if (loadingImage || dictating || !source || active.current || !prompt.trim()) return;
     const materials: Choice[] = source.materials.map(({ id, kind, revision }) => ({
       id,
       kind,
       revision,
     }));
-    const localTurns = turns.filter((t) => t.page === page && t.answer);
+    const contextTurns = previous ? turns.slice(0, turns.indexOf(previous)) : turns;
+    const localTurns = contextTurns.filter((t) => t.page === page && t.answer);
     const history = localTurns.reduce<History>(
       (items, t) =>
         appendTurn(items, t.bars ? `[MusicXML ${barRange(t.bars)}] ${t.question}` : t.question, t.answer!),
@@ -422,18 +431,20 @@ export default function ScoreAssistant(
       image: clip || undefined,
       materials,
     };
-    if (!selection.safeParse({ version, page, question, ...payload }).success) {
+    if (!selection.safeParse({ version, page, question: prompt, ...payload }).success) {
       fail("invalid");
       return;
     }
     const controller = new AbortController();
     refresh.current?.abort();
     active.current = controller;
-    const turn: Turn = { page, question, used: [], bars: null };
-    const earlier = turns.slice(-29);
-    show([...earlier, turn]);
+    const turn: Turn = { page, question: prompt, used: [], bars: null };
+    targetTurn(previous ? turns.indexOf(previous) : -1);
+    const update = (next: Turn) =>
+      show(previous ? turns.map((t) => (t === previous ? next : t)) : [...turns.slice(-29), next]);
+    update(turn);
     stream("");
-    edit("");
+    if (!previous) edit("");
     receivedText.current = "";
     let received = "";
     let frame = 0;
@@ -444,7 +455,7 @@ export default function ScoreAssistant(
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
       let ticket: string | undefined;
       const send = (call?: typeof sourceCall._output) =>
-        request(props, signal, { ...payload, question, call, ticket }, (text) => {
+        request(props, signal, { ...payload, question: prompt, call, ticket }, (text) => {
           if (active.current !== controller) return;
           received += text;
           if (received.length > 12000) throw Error("limit");
@@ -494,44 +505,42 @@ export default function ScoreAssistant(
             : " · " + t("pageNumber", { pageNumber: m.kind === "pdf" ? (attachmentPage ?? 1) : page }))
         );
       });
-      show([
-        ...earlier,
-        {
-          page,
-          question,
-          answer,
-          scorePage,
-          scoreIssue,
-          used: credits,
-          bars: info.source === "xml" ? info.bars : null,
-        },
-      ]);
+      update({
+        page,
+        question: prompt,
+        answer,
+        scorePage,
+        scoreIssue,
+        used: credits,
+        bars: info.source === "xml" ? info.bars : null,
+      });
     } catch (e) {
       if (controller.signal.aborted || active.current !== controller) return;
-      show(received ? [...earlier, { ...turn, partial: received }] : turns);
-      edit((draft) => draft || question);
-      if (failure(e) === "denied") clear();
-      if (
-        !(e instanceof QuotaError) &&
-        failure(e) === "error" &&
-        !(e instanceof Error && e.message === "parse")
-      ) {
+      const reason = failure(e);
+      if (reason === "denied") {
+        clear();
+        list([]);
+        fail("denied");
+        return;
+      }
+      const failed: Turn["failed"] =
+        e instanceof QuotaError
+          ? e.reason
+          : !navigator.onLine
+            ? "offline"
+            : e instanceof Error && e.name === "TimeoutError"
+              ? "timeout"
+              : e instanceof Error && (e.message === "parse" || e.message === "incomplete")
+                ? e.message
+                : reason === "badImage"
+                  ? "error"
+                  : reason;
+      update({ ...turn, partial: received || previous?.partial, failed });
+      if (e instanceof QuotaError) balance(e.quota);
+      else {
         balance(undefined);
         reconcile();
       }
-      if (e instanceof QuotaError) {
-        balance(e.quota);
-        fail(e.reason);
-      } else if (xml && e instanceof Error && e.message === "parse") {
-        setSource({
-          ...source,
-          source: "pdf",
-          reason: "parse",
-          materials: source.materials,
-          dictation: source.dictation,
-          models: source.models,
-        });
-      } else fail(failure(e));
     } finally {
       cancelAnimationFrame(frame);
       if (active.current === controller) {
@@ -781,7 +790,13 @@ export default function ScoreAssistant(
                           {source.notation === "standalone"
                             ? t("assistant.standalone")
                             : t("assistant.xmlSource")}{" "}
-                          · {turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
+                          ·{" "}
+                          {turn.bars.length > 3 &&
+                          turn.bars.every((b, i, all) => Number(b.number) === Number(all[0].number) + i)
+                            ? t("assistant.measure", {
+                                n: turn.bars[0].number + "–" + turn.bars.at(-1)!.number,
+                              })
+                            : turn.bars.map((b) => t("assistant.measure", { n: b.number })).join(" · ")}
                         </small>
                       )}
                       {turn.answer ? (
@@ -799,6 +814,19 @@ export default function ScoreAssistant(
                           {pending && turn === result ? (
                             <div className="sa-wait" role="status">
                               …
+                            </div>
+                          ) : turn.failed ? (
+                            <div className="sa-failed" role="alert">
+                              <span>{t(`assistant.${turn.failed}`, assistantResetTime())}</span>
+                              {page === turn.page && (
+                                <button
+                                  type="button"
+                                  disabled={pending || loadingImage || dictating}
+                                  onClick={() => void submit(turn)}
+                                >
+                                  {t("retry")}
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <small>{t("assistant.stopped")}</small>

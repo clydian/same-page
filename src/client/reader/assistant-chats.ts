@@ -8,6 +8,18 @@ export type Turn = {
   question: string;
   answer?: Answer;
   partial?: string;
+  failed?:
+    | "busy"
+    | "sharedQuota"
+    | "insufficientPoints"
+    | "limit"
+    | "error"
+    | "invalid"
+    | "off"
+    | "timeout"
+    | "incomplete"
+    | "offline"
+    | "parse";
   bars: Bars | null;
   used: string[];
 };
