@@ -427,8 +427,7 @@
   }
 }
 
-/* Keep a focused fallback link usable while the menu and session load. */
-.home-login[data-signed-in]:not(:focus),
+/* Keep a focused fallback link usable while the menu loads. */
 .marketing-page:has(.language-trigger) .home-languages:not(:focus-within) {
   display: none;
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { AppMessageKey, AppFeature } from "../../i18n/catalog-keys";
 import { localeNames, supportedLocales, type AppLocale } from "../../i18n/locales";
 import { sitePath } from "../../shared/website-pages";
@@ -8,7 +8,7 @@ import { Hero } from "./marketing-hero";
 type Messages<F extends AppFeature> = (key: AppMessageKey<F>) => string;
 
 // The build and the browser share the entire first render, including text boundaries.
-export function MarketingPage({ locale, common, system, entry, intro, screens, signedIn, alt, language, menu, children }: {
+export function MarketingPage({ locale, common, system, entry, intro, screens, signedIn, loginRef, alt, language, menu, children }: {
   locale: AppLocale;
   common: Messages<"common">;
   system: Messages<"system">;
@@ -16,6 +16,7 @@ export function MarketingPage({ locale, common, system, entry, intro, screens, s
   intro: Messages<"public-intro">;
   screens: string;
   signedIn?: boolean;
+  loginRef?: Ref<HTMLAnchorElement>;
   alt?: string;
   language?: ReactNode;
   menu?: (links: { path: string; name: string }[]) => ReactNode;
@@ -31,9 +32,7 @@ export function MarketingPage({ locale, common, system, entry, intro, screens, s
       actions={<>
         {links.map(link => <a className="home-link" key={link.path} href={link.path}>{link.name}</a>)}
         {language}
-        <a className="home-login" data-signed-in={signedIn || undefined} href={signedIn ? "/app/drives" : "/app/login"}>
-          {entry(signedIn ? "home.myDrives" : "drive.login")}
-        </a>
+        {!signedIn && <a ref={loginRef} className="home-login" href="/app/login">{entry("drive.login")}</a>}
         {menu?.(links)}
       </>}
     />

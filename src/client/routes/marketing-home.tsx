@@ -18,6 +18,17 @@ import { HomeFeatures } from "./home-features";
 import "./home-features.css";
 import "./marketing-home.css";
 
+// The session can resolve after someone has already tabbed to the static login link.
+// React detaches the ref before removing that link, while it still owns focus.
+function trackLogin(link: HTMLAnchorElement | null) {
+  if (!link) return;
+  return () => {
+    if (document.activeElement === link) {
+      document.querySelector<HTMLAnchorElement>(".hero-actions .primary-button")?.focus();
+    }
+  };
+}
+
 export function MarketingHome() {
   const hydrating = useIsSSR();
   const { locale: preferred } = useAppLocale();
@@ -37,6 +48,7 @@ export function MarketingHome() {
   if (!hydrating && hash === "#faq") return <Navigate replace to={{ pathname: "/faq", search }} />;
   return <>
     <MarketingPage {...{ locale, common, intro, system, screens }} entry={t}
+      loginRef={trackLogin}
       signedIn={!hydrating && Boolean(session.data?.user)}
       alt={hydrating ? undefined : content.overview.alt}
       language={!hydrating && <LanguageSelect />}
