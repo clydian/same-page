@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { MAX_INITIAL_SHARED_LAYERS, sharedLayerCreateSchema } from "../../src/shared/annotations";
+import { MAX_INITIAL_SHARED_LAYERS } from "../../src/shared/initial-shared-layers";
+import { sharedLayerCreateSchema } from "../../src/shared/annotations";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { readDriveBilling } from "../billing/live-routes";

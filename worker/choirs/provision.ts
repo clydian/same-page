@@ -1,6 +1,6 @@
 import { hashJoinCode, generateJoinCode } from "../security/join-code";
 import { encryptJoinCode } from "../security/join-code-storage";
-import { defaultSharedLayers } from "../../src/shared/annotations";
+import { satbLayers } from "../../src/shared/initial-shared-layers";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../src/shared/free-trial-drive";
 
 export const DEFAULT_CHOIR_NAME = "小红花云盘";
@@ -37,7 +37,7 @@ export async function provisionChoir(options: {
     : null;
   const layers = options.sharedLayerNames?.map((name, sortOrder) => ({
     slot: crypto.randomUUID(), name, sortOrder, defaultColor: "#3157a4",
-  })) ?? defaultSharedLayers;
+  })) ?? satbLayers;
   await options.binding.batch([
     options.binding
       .prepare(

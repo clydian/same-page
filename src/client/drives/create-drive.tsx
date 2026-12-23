@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
-import { defaultSharedLayers, MAX_INITIAL_SHARED_LAYERS } from "../../shared/annotations";
+import { satbLayers, MAX_INITIAL_SHARED_LAYERS } from "../../shared/initial-shared-layers";
 import { ViewSelector } from "../components/view-selector";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -78,7 +78,7 @@ export function CreateDriveDialog({ userId, open, onOpenChange, onBack, replaceE
               <ViewSelector<"satb" | "custom"> label={library("sharedLayers")} value={template} onChange={setTemplate}
                 disabled={busy} options={[{ id: "satb", label: "SATB" }, { id: "custom", label: t("create.custom") }]} />
             </div>
-            {template === "satb" ? <span>{defaultSharedLayers.map(layer => layer.name).join(" · ")}</span> : <>
+            {template === "satb" ? <span>{satbLayers.map(layer => layer.name).join(" · ")}</span> : <>
               {layers.map(({ id, name }, index) => (
                 <div className="create-layer-row" key={id}>
                   <input aria-label={t("create.layerName", { index: index + 1 })} placeholder={library("sharedLayerManagementNewSharedLayerName")}
