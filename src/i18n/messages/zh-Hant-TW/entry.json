@@ -58,7 +58,7 @@
     "conflict": "請到雲端硬碟設定確認目前的共享層，再繼續修改。",
     "custom": "自訂",
     "layerName": "共享層 {index, number} 名稱",
-    "layersHint": "可隨時在雲端硬碟設定中修改共享層。",
+    "layersHint": "這裡選的是雲端硬碟的預設顏色。每位成員都能調整自己的顯示顏色，不影響他人。你可以隨時在雲端硬碟設定中修改共享層。",
     "capacity": "免費試用 · {scores, number} 份樂譜 / {storageMb, number} MB / {members, number} 位成員",
     "name": "雲端硬碟名稱",
     "displayName": "你在雲端硬碟中的顯示名稱",

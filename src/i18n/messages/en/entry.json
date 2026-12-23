@@ -58,7 +58,7 @@
     "conflict": "Check the current layers in Drive settings before making more changes.",
     "custom": "Custom",
     "layerName": "Layer {index, number} name",
-    "layersHint": "You can edit shared layers anytime in Drive settings.",
+    "layersHint": "These are the Drive’s default colors. Members can change the colors they see without affecting anyone else. You can edit shared layers anytime in Drive settings.",
     "capacity": "Free trial · {scores, number} scores / {storageMb, number} MB / {members, number} members",
     "name": "Drive name",
     "displayName": "Your display name in this Drive",

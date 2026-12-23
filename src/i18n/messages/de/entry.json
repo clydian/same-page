@@ -58,7 +58,7 @@
     "conflict": "Prüfe vor weiteren Änderungen die Ebenen in den Ablageeinstellungen.",
     "custom": "Eigene",
     "layerName": "Name der Ebene {index, number}",
-    "layersHint": "Gemeinsame Ebenen kannst du jederzeit in den Ablageeinstellungen ändern.",
+    "layersHint": "Das sind die Standardfarben der Ablage. Jedes Mitglied kann die Farben für die eigene Ansicht ändern. Gemeinsame Ebenen kannst du jederzeit in den Ablageeinstellungen ändern.",
     "capacity": "Kostenlos testen · {scores, number} Partituren / {storageMb, number} MB / {members, number} Mitglieder",
     "name": "Name der Ablage",
     "displayName": "Dein Anzeigename in dieser Ablage",

@@ -58,7 +58,7 @@
     "conflict": "드라이브 설정에서 현재 공유 레이어를 확인한 후 수정하세요.",
     "custom": "직접 설정",
     "layerName": "공유 레이어 {index, number} 이름",
-    "layersHint": "드라이브 설정에서 언제든지 공유 레이어를 변경할 수 있습니다.",
+    "layersHint": "여기서 선택한 색상은 드라이브의 기본 색상입니다. 멤버마다 자신의 화면에 표시되는 색상만 바꿀 수 있습니다. 공유 레이어는 드라이브 설정에서 언제든지 수정할 수 있습니다.",
     "capacity": "무료 체험 · 악보 {scores, number}개 / {storageMb, number} MB / 멤버 {members, number}명",
     "name": "드라이브 이름",
     "displayName": "이 드라이브에서 표시할 이름",

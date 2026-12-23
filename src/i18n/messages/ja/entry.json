@@ -58,7 +58,7 @@
     "conflict": "ドライブ設定で現在の共有レイヤーを確認してから変更してください。",
     "custom": "カスタム",
     "layerName": "共有レイヤー {index, number} の名前",
-    "layersHint": "共有レイヤーはドライブ設定でいつでも変更できます。",
+    "layersHint": "ここで選ぶのはドライブの既定色です。各メンバーは自分の画面だけ表示色を変えられます。共有レイヤーはドライブ設定でいつでも変更できます。",
     "capacity": "無料体験 · 楽譜 {scores, number} 件 / {storageMb, number} MB / メンバー {members, number} 人",
     "name": "ドライブ名",
     "displayName": "ドライブ内での表示名",

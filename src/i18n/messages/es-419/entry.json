@@ -58,7 +58,7 @@
     "conflict": "Revisa las capas en la configuración de la unidad antes de hacer más cambios.",
     "custom": "Personalizar",
     "layerName": "Nombre de la capa {index, number}",
-    "layersHint": "Puedes cambiar las capas compartidas en cualquier momento en la configuración de la unidad.",
+    "layersHint": "Estos son los colores predeterminados de la unidad. Cada miembro puede cambiar los colores solo para su vista. Puedes editar las capas compartidas cuando quieras en la configuración de la unidad.",
     "capacity": "Prueba gratuita · {scores, number} partituras / {storageMb, number} MB / {members, number} miembros",
     "name": "Nombre de la unidad",
     "displayName": "Tu nombre visible en esta unidad",

@@ -58,7 +58,7 @@
     "conflict": "Vérifiez les calques actuels dans les paramètres de l’espace avant de les modifier.",
     "custom": "Sur mesure",
     "layerName": "Nom du calque {index, number}",
-    "layersHint": "Vous pouvez modifier les calques partagés à tout moment dans les paramètres de l’espace.",
+    "layersHint": "Ces couleurs sont celles de l’espace par défaut. Chaque membre peut les adapter pour son propre affichage. Vous pouvez modifier les calques partagés à tout moment dans les paramètres de l’espace.",
     "capacity": "Essai gratuit · {scores, number} partitions / {storageMb, number} Mo / {members, number} membres",
     "name": "Nom de l’espace",
     "displayName": "Votre nom d’affichage dans cet espace",

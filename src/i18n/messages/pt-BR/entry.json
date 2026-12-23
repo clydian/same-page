@@ -58,7 +58,7 @@
     "conflict": "Confira as camadas nas configurações do drive antes de fazer outras alterações.",
     "custom": "Personalizar",
     "layerName": "Nome da camada {index, number}",
-    "layersHint": "Você pode alterar as camadas compartilhadas a qualquer momento nas configurações do drive.",
+    "layersHint": "Estas são as cores padrão do drive. Cada membro pode mudar as cores que vê sem afetar os demais. Você pode editar as camadas compartilhadas a qualquer momento nas configurações do drive.",
     "capacity": "Teste gratuito · {scores, number} partituras / {storageMb, number} MB / {members, number} membros",
     "name": "Nome do drive",
     "displayName": "Seu nome de exibição neste drive",

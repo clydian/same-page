@@ -58,7 +58,7 @@
     "conflict": "Verifica i livelli nelle impostazioni del drive prima di modificarli ancora.",
     "custom": "Personalizza",
     "layerName": "Nome del livello {index, number}",
-    "layersHint": "Puoi modificare i livelli condivisi in qualsiasi momento nelle impostazioni del drive.",
+    "layersHint": "Questi sono i colori predefiniti del drive. Ogni membro può cambiarli solo per la propria vista. Puoi modificare i livelli condivisi in qualsiasi momento nelle impostazioni del drive.",
     "capacity": "Prova gratuita · {scores, number} partiture / {storageMb, number} MB / {members, number} membri",
     "name": "Nome del drive",
     "displayName": "Il tuo nome visualizzato in questo drive",

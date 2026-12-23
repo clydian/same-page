@@ -58,7 +58,7 @@
     "conflict": "请到云盘设置中确认当前共享层，再继续修改。",
     "custom": "自定义",
     "layerName": "共享层 {index, number} 名称",
-    "layersHint": "随时可以在云盘设置中修改共享层。",
+    "layersHint": "这里选的是云盘默认色。每位成员都能调整自己的显示颜色，不影响他人。你可以随时在云盘设置中修改共享层。",
     "capacity": "免费体验 · {scores, number} 份乐谱 / {storageMb, number} MB / {members, number} 位成员",
     "name": "云盘名称",
     "displayName": "你在云盘内的显示名",
