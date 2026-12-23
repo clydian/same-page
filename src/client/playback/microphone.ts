@@ -57,17 +57,24 @@ async function openMicrophone() {
 
 // getUserMedia cannot be cancelled. A late grant belongs to the request
 // that started it, even if another session is already listening.
-export function requestMicrophone() {
-  let stopped = false;
+export function requestMicrophone(onEnded?: () => void) {
+  const lifetime = new AbortController();
   let current: MediaStream | undefined;
   function stop() {
-    stopped = true;
+    lifetime.abort();
     current?.getTracks().forEach(track => track.stop());
     current = undefined;
   }
   const stream = openMicrophone().then(opened => {
     current = opened;
-    if (stopped) {
+    // Output and worklets may still be starting when the device disconnects.
+    if (onEnded && !lifetime.signal.aborted) {
+      for (const track of opened.getAudioTracks()) {
+        if (track.readyState === 'ended') { onEnded(); break; }
+        track.addEventListener('ended', onEnded, { once: true, signal: lifetime.signal });
+      }
+    }
+    if (lifetime.signal.aborted) {
       stop();
       throw new DOMException('Microphone request cancelled', 'AbortError');
     }

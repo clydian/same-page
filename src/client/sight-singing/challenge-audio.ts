@@ -124,7 +124,7 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     context ??= new AudioContext();
     // Unlock output and ask for the microphone in the same Start gesture.
     void context.resume().catch(() => {});
-    microphone = requestMicrophone();
+    microphone = requestMicrophone(() => fail('audioInterrupted'));
     const opened = await microphone.stream;
     if (!active) return;
     deadline = setTimeout(() => fail('audioFailure'), 5000);
@@ -142,7 +142,6 @@ export function beginCapture(melody: Melody, callbacks: CaptureCallbacks, backin
     context.addEventListener('statechange', () => {
       if (context?.state !== 'running') fail('audioInterrupted');
     });
-    for (const track of opened.getAudioTracks()) track.addEventListener('ended', () => fail('audioInterrupted'), { once: true });
     input = context.createMediaStreamSource(opened);
     // Keep the count-in, clicks, accompaniment and recording on the audio clock.
     const startFrame = Math.ceil((context.currentTime + .15) * sampleRate / 128) * 128;
