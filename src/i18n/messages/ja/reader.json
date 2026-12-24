@@ -9,6 +9,7 @@
     "rightEdge": "右端",
     "bottomEdge": "下端",
     "loadFailed": "アシスタントを読み込めませんでした。もう一度お試しください。",
+    "componentError": "対話型コンテンツを最後まで生成できませんでした",
     "incomplete": "回答が途中で途切れました",
     "timeout": "応答がタイムアウトしました",
     "offline": "オフラインです",
