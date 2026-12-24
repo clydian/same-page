@@ -10,7 +10,6 @@ import { driveReadError, isSettingsReadDenied } from "../settings/settings-reque
 import { useReadResource } from "../settings/use-read-resource";
 import { useSettingsIdentity } from "../auth/application-identity";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
-import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { driveManagementSchema } from "../../shared/drive-management";
 
 const DriveManagement = lazy(() => import("./drive-management-page"));
@@ -41,7 +40,7 @@ export type DriveManagementProps = {
   choirId: string; userId: string; preview?: InfoPreview; section: Section; index: boolean; resource: ReturnType<typeof useOverview>;
 };
 
-function useInfoPreview(userId: string | null, choirId: string): InfoPreview | undefined {
+function useSettingsPreview(userId: string | null, choirId: string): InfoPreview | undefined {
   const local = useLiveQuery(() => userId ? readDriveInfo(userId, choirId).catch(() => null) : null, [userId, choirId]);
   // A live query can return its previous result while the new key is loading.
   if (!userId) return;
@@ -56,7 +55,7 @@ export default function DriveManagementRoute({ section, index = false }: { secti
   const { choirId = "" } = useParams();
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useOverview(choirId, userId ?? "guest", ready, "management");
-  const preview = useInfoPreview(section !== "subscription" && !index && resource.authority !== "revoked" &&
+  const preview = useSettingsPreview(section !== "subscription" && resource.authority !== "revoked" &&
     resource.authority !== "signed-out" && resource.data?.isMember !== false ? previewUserId : null, choirId);
   const page = <DriveManagement key={`${userId ?? "guest"}:${choirId}:${index}`} choirId={choirId} userId={userId ?? "guest"} resource={resource} preview={preview} section={section} index={index} />;
   if (section === "subscription") return page;
@@ -65,7 +64,8 @@ export default function DriveManagementRoute({ section, index = false }: { secti
   </DriveSettingsContent>}>{page}</Suspense>;
 }
 
-const Members = lazy(() => import("./membership-management-page"));
+const loadMembersPage = () => import("./membership-management-page");
+const Members = lazy(loadMembersPage);
 const Layers = lazy(() => import("./shared-layer-management-page"));
 
 function SectionBoundary({ choirId, section, children, preview }: {
@@ -82,7 +82,7 @@ export function SharedLayerManagementPage() {
   const { choirId = "" } = useParams();
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useOverview(choirId, userId, ready, "layer-access");
-  const preview = useInfoPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
+  const preview = useSettingsPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
   return <SectionBoundary preview={preview} choirId={choirId} section="shared-layers">
     <Layers key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId} preview={preview} resource={resource} />
   </SectionBoundary>;
@@ -90,28 +90,11 @@ export function SharedLayerManagementPage() {
 
 function useMembers(choirId: string, owner: string, ready: boolean) {
   return useReadResource({ owner, driveId: choirId, kind: "memberships" }, async signal => {
-    // Recheck membership on every entry before starting either restricted read.
-    const overview = await loadOverview(owner, choirId, signal);
+    // Fetch the editor and its parser alongside the overview. Neither
+    // restricted request starts until membership has been confirmed.
+    const [overview, { readDriveMembers }] = await Promise.all([loadOverview(owner, choirId, signal), loadMembersPage()]);
     if (!overview.isMember) return { next: null, layers: [], overview };
-    // Reject a denial immediately. Hold transient failures until both reads
-    // settle so a network error cannot mask the other endpoint's denial.
-    const read = (path: string) => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { signal }).then(async response => {
-      if (response.ok) return response;
-      const error = await driveReadError(response);
-      if (isSettingsReadDenied(error)) {
-        if (owner !== "guest") void denyDriveInfo(owner, choirId, signal).catch(() => undefined);
-        throw error;
-      }
-      return { error };
-    }, (error: unknown) => ({ error }));
-    const [members, definitions] = await Promise.all([read("memberships?credits=1"), read("permission-layers")]);
-    if ("error" in members) throw members.error;
-    if ("error" in definitions) throw definitions.error;
-    const next = await parseDiagnosticResponse(members, managedMembershipsSchema);
-    const layers = (await definitions.json()).layers as { slot: string; name: string }[];
-    const memberCount = next.memberships.filter(member => member.status === "active").length;
-    if (owner !== "guest") void saveSettingsSummary(owner, choirId, overview.name, { memberCount }, signal).catch(() => undefined);
-    return { next, layers, overview };
+    return { ...await readDriveMembers(owner, choirId, overview.name, signal), overview };
   }, undefined, 0, ready);
 }
 
@@ -121,7 +104,7 @@ export function MembershipManagementPage() {
   const { choirId = "" } = useParams();
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useMembers(choirId, userId ?? "guest", ready);
-  const preview = useInfoPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
+  const preview = useSettingsPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
   return <SectionBoundary preview={preview} choirId={choirId} section="memberships">
     <Members key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} preview={preview} resource={resource} />
   </SectionBoundary>;

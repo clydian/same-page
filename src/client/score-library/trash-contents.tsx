@@ -79,20 +79,20 @@ export function TrashContents({ driveName, preview, userId, choirId, canPurge = 
       if (abort.signal.aborted) return;
       const errors: typeof readErrors = {};
       const denied = new Set<TrashItem["kind"]>();
+      let trashCount = 0;
       groups.forEach(({ kind, error }, index) => {
         const result = results[index];
         if (result.status === "rejected") {
           errors[kind] = settingsError(result.reason, t(error));
           if (isSettingsReadDenied(result.reason)) denied.add(kind);
-        }
+        } else trashCount += result.value.length;
       });
       if (denied.size) {
         invalidateSettingsLifetime(lifetime);
         setEditing(null);
         setPurging(null);
       }
-      if (driveName && results.every(result => result.status === "fulfilled")) {
-        const trashCount = results.reduce((sum, result) => sum + result.value.length, 0);
+      if (driveName && !Object.keys(errors).length) {
         void saveSettingsSummary(userId, choirId, driveName, { trashCount }, abort.signal).catch(() => undefined);
       }
       setItems(previous => results.flatMap((result, index) => result.status === "fulfilled" ? result.value

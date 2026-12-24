@@ -17,7 +17,32 @@ import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
-import { diagnosticFetch } from "../diagnostics/diagnostics";
+import { denyDriveInfo, saveSettingsSummary } from "../drives/drive-usage-summary";
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
+import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
+
+export async function readDriveMembers(owner: string, choirId: string, name: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  // Reject a denial immediately. Hold transient failures until both reads
+  // settle so a network error cannot mask the other endpoint's denial.
+  const read = (path: string) => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { signal }).then(async response => {
+    if (response.ok) return response;
+    const error = await driveReadError(response);
+    if (isSettingsReadDenied(error)) {
+      if (owner !== "guest") void denyDriveInfo(owner, choirId, signal).catch(() => undefined);
+      throw error;
+    }
+    return { error };
+  }, (error: unknown) => ({ error }));
+  const [members, definitions] = await Promise.all([read("memberships?credits=1"), read("permission-layers")]);
+  if ("error" in members) throw members.error;
+  if ("error" in definitions) throw definitions.error;
+  const next = await parseDiagnosticResponse(members, managedMembershipsSchema);
+  const layers = (await definitions.json()).layers as { slot: string; name: string }[];
+  const memberCount = next.memberships.filter(member => member.status === "active").length;
+  if (owner !== "guest") void saveSettingsSummary(owner, choirId, name, { memberCount }, signal).catch(() => undefined);
+  return { next, layers };
+}
 
 type State = ReturnType<typeof managedMembershipsSchema.parse>;
 type Member = State["memberships"][number];
