@@ -17,6 +17,7 @@ import { useCompactLayout } from "../platform/use-compact-layout";
 import { useReaderFullscreen } from "../reader/use-reader-fullscreen";
 import { clearGuestNotes, GUEST_NOTE_LAYER_ID } from "../annotations/guest-notes";
 import { useReadingPreferenceProjection } from "../reader/reading-preference-intents";
+import { loadPreviewChoir } from "../auth/preview-guest-session";
 import { loginHref } from "../auth/login-return";
 import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useReturnState } from "../navigation/navigation-context";
@@ -124,7 +125,6 @@ export default function ReaderPage() {
 
 function ReaderPageContent() {
   const t = useMessages("reader");
-  const tEntry = useMessages("entry");
   const { locale } = useAppLocale();
   const fullscreen = useReaderFullscreen();
   const compact = useCompactLayout();
@@ -423,19 +423,7 @@ function ReaderPageContent() {
   const loadError = reader.snapshot.error;
   if (loadError) {
     if (reader.snapshot.accessDenied && identity.onlineState === "signed-out") {
-      return <OrdinaryPage><div className="app-page auth-page">
-        <AppHeader />
-        <main className="auth-layout">
-          <section className="auth-card" aria-labelledby="score-sign-in-title">
-            <h1 id="score-sign-in-title">{t("signInToOpenScore")}</h1>
-            <p className="auth-description">{t("signInRequiredForScore")}</p>
-            <div className="score-sign-in-actions">
-              <Link className="primary-link" to={loginHref(scorePath, { action: "open" })}>{tEntry("drive.login")}</Link>
-              <BackButton className="text-button auth-read-only" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
-            </div>
-          </section>
-        </main>
-      </div></OrdinaryPage>;
+      return <SignedOutScore choirId={choirId} scorePath={scorePath} pending={loadingScreen} />;
     }
     return (
       <OrdinaryPage><main className="page-shell compact-page">
@@ -900,4 +888,38 @@ function isEditableTarget(target: EventTarget | null) {
     target instanceof HTMLElement &&
     (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
   );
+}
+
+function SignedOutScore({ choirId, scorePath, pending }: { choirId: string; scorePath: string; pending: React.ReactNode }) {
+  const t = useMessages("reader");
+  const tEntry = useMessages("entry");
+  const [preview, setPreview] = useState<boolean>();
+  useEffect(() => {
+    // Only the public directory identifies the preview. Entering it writes a
+    // shared guest cookie, so leave admission to the drive after a deliberate click.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    void loadPreviewChoir(controller.signal).then(choir => {
+      clearTimeout(timer);
+      setPreview(choir?.id === choirId);
+    });
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [choirId]);
+
+  if (preview === undefined) return pending;
+  return <OrdinaryPage><div className="app-page auth-page">
+    <AppHeader />
+    <main className="auth-layout">
+      <section className="auth-card" aria-labelledby="score-sign-in-title">
+        <h1 id="score-sign-in-title">{preview ? t("previewScoreTitle") : t("signInToOpenScore")}</h1>
+        <p className="auth-description">{preview ? t("previewScoreHint") : t("signInRequiredForScore")}</p>
+        <div className="score-sign-in-actions">
+          {preview ? <Link className="primary-link" to={`/choirs/${choirId}`}>{t("openPreviewDrive")}</Link> : <>
+            <Link className="primary-link" to={loginHref(scorePath, { action: "open" })}>{tEntry("drive.login")}</Link>
+            <BackButton className="text-button auth-read-only" to={`/choirs/${choirId}`}>{t("backToDrive")}</BackButton>
+          </>}
+        </div>
+      </section>
+    </main>
+  </div></OrdinaryPage>;
 }
