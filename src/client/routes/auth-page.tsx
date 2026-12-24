@@ -1,6 +1,7 @@
 import { useInputVisibility } from "../platform/use-input-visibility";
 
-import { createDriveHref, loginHref, loginReturn } from "../auth/login-return";
+import { loginReturn } from "../auth/parse-login-return";
+import { createDriveHref, loginHref } from "../auth/login-return";
 import { joinDrive, resumeDriveEntry, cancelDriveEntry, type DriveEntryResult } from "../auth/drive-entry";
 import { invalidateSettingsLifetime, useSettingsLifetime, captureSettingsLifetime } from "../settings/use-settings-lifetime";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
@@ -275,6 +276,7 @@ export default function AuthPage() {
   const returnContext = useMemo(() => loginReturn(location.search), [location.search]);
   const returnTarget = returnContext?.target;
   const returnReader = returnContext?.reader;
+  const practice = returnContext?.practice;
   const enterChoir = useCallback(async (choirId: string) => {
     const drive = `/choirs/${choirId}`;
     const target = returnTarget?.startsWith(`${drive}/`) ? returnTarget : drive;
@@ -289,7 +291,7 @@ export default function AuthPage() {
       await navigate("/user/lifecycle");
       return;
     }
-    if (returnTarget && (returnTarget === createDriveHref || returnReader?.action === "open" || returnTarget === "/admin" || returnTarget.startsWith("/admin/scores/"))) {
+    if (returnTarget && (practice || returnTarget === createDriveHref || returnReader?.action === "open" || returnTarget === "/admin" || returnTarget.startsWith("/admin/scores/"))) {
       await navigate(returnTarget, { replace: true });
       return;
     }
@@ -306,7 +308,7 @@ export default function AuthPage() {
     } else {
       setView("join-result"); showMessage(() => result.message);
     }
-  }, [navigate, enterChoir, entryLifetimeRef, returnTarget, returnReader, showMessage]);
+  }, [navigate, enterChoir, entryLifetimeRef, returnTarget, returnReader, practice, showMessage]);
 
   useEffect(() => {
     const oauthResult = new URLSearchParams(location.search).get("oauth");
@@ -663,7 +665,7 @@ export default function AuthPage() {
             </p>
           ) : null}
         </section>
-        {returnTarget?.startsWith("/choirs/") && returnReader?.action !== "open" && <Button className="text-button auth-read-only" onPress={() => void cancelEntry()}>{t("authContinueReadOnly")}</Button>}
+        {returnTarget?.startsWith("/choirs/") && !practice && returnReader?.action !== "open" && <Button className="text-button auth-read-only" onPress={() => void cancelEntry()}>{t("authContinueReadOnly")}</Button>}
       </main>
     </div>
   );

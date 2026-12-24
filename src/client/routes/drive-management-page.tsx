@@ -12,7 +12,6 @@ import { useState } from "react";
 import { Button } from "react-aria-components";
 import { Link, useNavigate } from "react-router-dom";
 import { LockKeyhole } from "lucide-react";
-import { DriveSettingsContent } from "../score-library/drive-settings-content";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import type { Operation } from "../../shared/drive-permissions";
 import { permissionMessageKeys } from "../settings/permission-messages";
@@ -25,7 +24,7 @@ import { TrashContents } from "../score-library/trash-contents";
 import { SettingsPreview } from "../drives/drive-info-preview";
 
 type Members = ReturnType<typeof managedMembershipsSchema.parse>;
-export default function DriveManagement({ choirId, section, userId, resource, index, preview }: DriveManagementProps) {
+export default function DriveManagement({ choirId, section, userId, resource, preview }: DriveManagementProps) {
   const t = useMessages("library");
   const navigate = useNavigate();
   const [purge, setPurge] = useState(false);
@@ -45,7 +44,7 @@ export default function DriveManagement({ choirId, section, userId, resource, in
       {locked === operation && <PermissionContacts userId={userId} choirId={choirId} operation={operation} isMember={Boolean(data?.isMember)} />}
     </section>;
   }
-  return <DriveSettingsContent choirId={choirId} name={data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
+  return <>
     {!data && <SettingsPreview section={section} preview={preview} loading={!error} />}
     {error && <p role="alert">{error}</p>}{error && <Button className="secondary-button" onPress={refresh}>{t("readAgain")}</Button>}
     {data && <>
@@ -69,7 +68,7 @@ export default function DriveManagement({ choirId, section, userId, resource, in
       }} />}
       {dialog === "name" && can("editDriveInfo") && <NameSettings userId={userId} choirId={choirId} onClose={() => setDialog(null)} onSaved={() => void resource.refresh().catch(() => undefined)} />}
     </>}
-  </DriveSettingsContent>;
+  </>;
 }
 
 function NameSettings({ choirId, userId, onClose, onSaved }: { choirId: string; userId: string; onClose: () => void; onSaved: () => void }) {

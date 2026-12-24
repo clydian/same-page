@@ -8,6 +8,8 @@
 | `codebase-design` | 判断模块接口、依赖与测试位置；减少不必要的间接层 | `skills/engineering/codebase-design/` |
 | `improve-codebase-architecture` | 用户主动发起架构巡检，先展示改进候选，再讨论选定项 | `skills/engineering/improve-codebase-architecture/` |
 | `modern-web-guidance` | HTML/CSS/客户端 JS 任务先查询 Web 平台指南 | GoogleChrome `skills/modern-web-guidance/SKILL.md` 的项目适配 |
+| `impeccable` | 设计或评审界面时判断视觉层级、布局、字体、色彩和动效 | pbakaus 的 Codex 技能（本地参考版） |
+| `web-design-guidelines` | 开发或评审交互时核对键盘、焦点、可访问性及界面反馈 | Vercel `skills/web-design-guidelines/` |
 
 不安装整套工作流、setup、triage、TDD 或自动更新工具；已有项目配置继续使用。
 
@@ -80,3 +82,12 @@ DISABLE_TELEMETRY=1 ENABLE_FILE_LOGGING=false npm_config_ignore_scripts=true npx
 审查了该 npm 版本实际 CLI/search 与遥测分支：opt-out 在创建 watchdog 前返回。临时 Node 运行探测在 CLI 进程检查隐私环境并拦截常见 HTTP/HTTPS/net/TLS/DNS/fetch 与子进程入口，所测 search/retrieve 均无调用尝试。这是所测版本与路径的证据，不是对未来 `@latest` 版本的保证或 OS 抓包。真实发现与 CLI 检索分别验证；未做带模型的端到端自动选技、产品构建/测试或真机验收。
 
 更新仓库中的技能说明时，从选定上游提交同步完整 `SKILL.md`，保留查询隐私环境与项目上下文，同步 NOTICE/许可并验证发现与真实检索。CLI 按上游 `@latest` 方式获取，无需修改仓库版本号。删除时移除 `.agents/skills/modern-web-guidance/` 并更新本文，无全局安装需要卸载。
+
+## UI 设计与评审
+
+按任务选用，重叠问题只报告一次。比如用 `$impeccable layout` 调整设置页层级，用 `$web-design-guidelines src/client/settings/confirm-dialog.tsx` 检查确认操作。Web 平台实践仍先查 Modern Web Guidance。
+
+- [Impeccable 4.13.20](https://github.com/pbakaus/impeccable/tree/d2467a4db581015a38ace64c73ed188ce4e1fd00/.agents/skills/impeccable) 保留 Codex 的 `agents/openai.yaml` 和完整 `reference/`（三个文件标注了空白整理）。入口按上游无启动器路径适配，直接读项目上下文。仅使用设计方法，跳过参考中的命令、引擎下载、外部素材服务、遥测、更新检查、钩子和附属工作流。保留 Apache-2.0 LICENSE、NOTICE.md 和[平台参考的 MIT 许可](https://github.com/ehmo/platform-design-skills/blob/571fd52e2d9705253a73b8f919a424ff95ad5bbe/LICENSE)。
+- [Web Design Guidelines 1.1.0](https://github.com/vercel-labs/agent-skills/tree/18e8440f8e9eebe072fe1617bf19af957e942a97/skills/web-design-guidelines) 两个文件原样保留。上游 README 声明 MIT，附[规则快照的 MIT 许可](https://github.com/vercel-labs/web-interface-guidelines/blob/434b7f91364665f2f733b310ec54809bf8f37937/LICENSE)。每次读取本地 `references/command.md`，无需联网。
+
+更新时按固定提交复核上述文件、许可及联网行为，保留入口适配，校验规则 SHA-256 与上游 SKILL.md 一致。用 Codex app-server 的 `skills/list` 检查仓库根和子目录的启用状态。移除时同步删除对应技能目录和本文、AGENTS.md 中的引用。

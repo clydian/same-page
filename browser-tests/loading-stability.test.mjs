@@ -107,18 +107,22 @@ for (const [engine, browserType, width] of [["chromium", chromium, 1280], ["webk
     const module = await hold(page, chunk("drive-management-page"));
     const data = await hold(page, "**/api/choirs/*/management");
     await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页", exact: true }).click();
-    await page.getByRole("link", { name: "云盘设置", exact: true }).click(); await module.wait();
+    await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     const heading = page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 });
     await heading.waitFor();
     // Neither the management chunk nor its response gates navigation.
     await data.wait();
     await page.getByRole("link", { name: "基本信息", exact: true }).click();
+    await module.wait();
+    const back = await page.getByRole("button", { name: "返回", exact: true }).elementHandle();
     await expect(page.locator(".drive-info-name p")).toHaveText("本地链路云盘");
     await expect(page.locator(".drive-usage-storage")).toContainText("存储空间");
     await expect(page.getByRole("button", { name: "修改云盘名称" })).toHaveCount(0);
     await module.release();
     await data.release(); await page.getByRole("button", { name: "修改云盘名称", exact: true }).waitFor();
-    await page.getByRole("button", { name: "返回", exact: true }).click();
+    // A press that starts on the preview must still land on the same button.
+    assert.equal(await back.evaluate(button => button.isConnected), true);
+    await back.click();
     // Phone details return to the directory; the tablet task returns to the drive page.
     if (width >= 681) await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     await page.getByRole("link", { name: "共享层", exact: true }).waitFor();

@@ -2,9 +2,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview";
 import { readDriveInfo } from "../drives/drive-usage-summary";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router-dom";
-import { DriveSettingsContent } from "../score-library/drive-settings-content";
+import { DriveSettingsContent, type SettingsDetail } from "../score-library/drive-settings-content";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { useReadResource } from "../settings/use-read-resource";
 import { useSettingsIdentity } from "../auth/application-identity";
@@ -27,7 +27,7 @@ function useOverview(choirId: string, owner: string | null, ready: boolean, kind
 }
 
 export type DriveManagementProps = {
-  choirId: string; userId: string; preview?: InfoPreview; section: Section; index: boolean; resource: ReturnType<typeof useOverview>;
+  choirId: string; userId: string; preview?: InfoPreview; section: Section; resource: ReturnType<typeof useOverview>;
 };
 
 function useSettingsPreview(userId: string | null, choirId: string): InfoPreview | undefined {
@@ -47,23 +47,15 @@ export default function DriveManagementRoute({ section, index = false }: { secti
   const resource = useOverview(choirId, userId ?? "guest", ready, "management");
   const preview = useSettingsPreview(section !== "subscription" && resource.authority !== "revoked" &&
     resource.authority !== "signed-out" && resource.data?.isMember !== false ? previewUserId : null, choirId);
-  const page = <DriveManagement key={`${userId ?? "guest"}:${choirId}:${index}`} choirId={choirId} userId={userId ?? "guest"} resource={resource} preview={preview} section={section} index={index} />;
+  const page = <DriveManagement key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId ?? "guest"} resource={resource} preview={preview} section={section} />;
   if (section === "subscription") return page;
-  return <Suspense fallback={<DriveSettingsContent choirId={choirId} name={resource.data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
-    <SettingsPreview section={section} preview={preview} />
-  </DriveSettingsContent>}>{page}</Suspense>;
+  return <DriveSettingsContent choirId={choirId} name={resource.data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
+    <Suspense fallback={<SettingsPreview section={section} preview={preview} />}>{page}</Suspense>
+  </DriveSettingsContent>;
 }
 
 const Members = lazy(() => import("./membership-management-page"));
 const Layers = lazy(() => import("./shared-layer-management-page"));
-
-function SectionBoundary({ choirId, section, children, preview }: {
-  choirId: string; section: "memberships" | "shared-layers"; children: ReactNode; preview?: InfoPreview;
-}) {
-  return <Suspense fallback={<DriveSettingsContent choirId={choirId} name={preview?.name} section={section} wideSection={section === "memberships"}>
-    <SettingsPreview section={section} preview={preview} />
-  </DriveSettingsContent>}>{children}</Suspense>;
-}
 
 export type LayerAccessProps = { preview?: InfoPreview; choirId: string; userId: string | null; resource: ReturnType<typeof useOverview> };
 
@@ -72,9 +64,11 @@ export function SharedLayerManagementPage() {
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useOverview(choirId, userId, ready, "layer-access");
   const preview = useSettingsPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
-  return <SectionBoundary preview={preview} choirId={choirId} section="shared-layers">
+  return <Suspense fallback={<DriveSettingsContent choirId={choirId} name={preview?.name} section="shared-layers">
+    <SettingsPreview section="shared-layers" preview={preview} />
+  </DriveSettingsContent>}>
     <Layers key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId} preview={preview} resource={resource} />
-  </SectionBoundary>;
+  </Suspense>;
 }
 
 function useMembers(choirId: string, owner: string, ready: boolean) {
@@ -89,14 +83,23 @@ function useMembers(choirId: string, owner: string, ready: boolean) {
   }, undefined, 0, ready);
 }
 
-export type MemberProps = { preview?: InfoPreview; choirId: string; resource: ReturnType<typeof useMembers> };
+type MemberRouteProps = { preview?: InfoPreview; choirId: string; resource: ReturnType<typeof useMembers> };
 
 export function MembershipManagementPage() {
   const { choirId = "" } = useParams();
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useMembers(choirId, userId ?? "guest", ready);
   const preview = useSettingsPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
-  return <SectionBoundary preview={preview} choirId={choirId} section="memberships">
-    <Members key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} preview={preview} resource={resource} />
-  </SectionBoundary>;
+  return <MemberSettings key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} preview={preview} resource={resource} />;
+}
+
+export type MemberProps = MemberRouteProps & { setDetail(detail?: SettingsDetail): void };
+
+function MemberSettings({ choirId, resource, preview }: MemberRouteProps) {
+  const [detail, setDetail] = useState<SettingsDetail>();
+  return <DriveSettingsContent choirId={choirId} name={resource.data?.overview.name ?? preview?.name} section="memberships" className="lifecycle-page" wideSection detail={detail}>
+    <Suspense fallback={<SettingsPreview section="memberships" preview={preview} />}>
+      <Members choirId={choirId} preview={preview} resource={resource} setDetail={setDetail} />
+    </Suspense>
+  </DriveSettingsContent>;
 }
