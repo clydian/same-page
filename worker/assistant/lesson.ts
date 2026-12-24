@@ -141,7 +141,8 @@ export async function lesson(
   const accepted = new Map<string, { block: Answer["blocks"][number]; bars?: Bars }>();
   const requested: NonNullable<SourceCall["widgets"]> = [];
   const surfaces: Surface[] = catalog ? [...(resume?.surfaces ?? [])] : [];
-  const choices: string[] = catalog ? [...(resume?.voices ?? [])] : [];
+  const choices: string[] = [];
+  const earlier: NonNullable<SourceCall["earlier"]> = [];
   let steps: string[] | undefined, voice: string | null | undefined;
   const partNames = new Map<string, string>();
   let calls = 0;
@@ -243,6 +244,8 @@ export async function lesson(
         state.info.source === "xml" &&
         JSON.stringify(state.info.bars.map((b) => b.position)) !== JSON.stringify(bars.map((b) => b.position))
       ) {
+        if (!resume && query && requested.length)
+          earlier.push({ query, widgets: [...requested], voices: [...choices] });
         requested.length = choices.length = 0;
         voice = undefined;
       }
@@ -269,7 +272,22 @@ export async function lesson(
   if (resume) {
     await check();
     const data = await refs(resume.refs.map((r) => r - 1));
+    // The signed handoff carries only queries and controls. Rebuild from authorized
+    // notation under the same shared read budget, never from client-supplied notes.
+    if (feedback) {
+      for (const previous of resume.earlier ?? []) {
+        const before = state.info;
+        await music(previous.query);
+        if (state.info === before) throw Error("incomplete");
+        choices.push(...previous.voices);
+        widgets(previous);
+        requested.length = choices.length = 0;
+      }
+    }
+    const priorRange = state.info;
     const notationData = resume.query ? await music(resume.query) : undefined;
+    if (priorRange.source === "xml" && state.info === priorRange) throw Error("incomplete");
+    if (catalog) choices.push(...(resume.voices ?? []));
     content.push({
       type: "text",
       text: JSON.stringify({
@@ -530,6 +548,7 @@ export async function lesson(
     if (!legacy)
       Object.assign(call, {
         query,
+        earlier: earlier.length ? earlier : undefined,
         round,
         widgets: requested,
         steps,

@@ -418,10 +418,15 @@ export default function ScoreAssistant(
     refresh.current?.abort();
     active.current = controller;
     targetTurn(previous ? turns.indexOf(previous) : -1);
-    const update = (next: Turn) =>
-      show(previous ? turns.map((t) => (t === previous ? next : t)) : [...turns.slice(-29), next]);
+    // Keep a usable partial answer mounted while retrying. Only a complete replacement
+    // can retire its controls, evidence and playback state.
+    const retained = previous?.answer ? previous : undefined;
+    const update = (next: Turn) => {
+      const visibleTurn = retained && next.failed ? { ...retained, failed: next.failed } : next;
+      show(previous ? turns.map((t) => (t === previous ? visibleTurn : t)) : [...turns.slice(-29), next]);
+    };
     moving.current = true;
-    update(turn);
+    if (!retained) update(turn);
     stream("");
     if (!previous) edit("");
     if (turn.attached) setTemporary(true);
@@ -452,6 +457,7 @@ export default function ScoreAssistant(
           if (capture) capture.record.firstTextMs ??= capture.elapsed();
           received += text;
           if (received.length > answerBuffer) throw Error("limit");
+          if (retained) return;
           receivedText.current = received;
           if (!frame)
             frame = requestAnimationFrame(() => {
@@ -464,7 +470,7 @@ export default function ScoreAssistant(
       );
       if (record) {
         record.outcome = componentError ? "componentError" : "ok";
-        responseAnswer = answer;
+        if (!retained || !componentError) responseAnswer = answer;
         record.materialReads = used.length;
       }
       const credits = used.map((i) => {
@@ -818,6 +824,7 @@ export default function ScoreAssistant(
                     )}
                     {turn.answer && (
                       <AnswerSurface
+                        key={turn.failed ? "partial" : "complete"}
                         answer={turn.answer}
                         selection={turn.attached ? turn.image : undefined}
                         audioFiles={source.audioFiles}
