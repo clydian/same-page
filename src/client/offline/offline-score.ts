@@ -1,17 +1,17 @@
 import { prepareAttachmentDirectory } from "../score-library/attachments/attachment-directory";
 import { untilAborted } from "../platform/abortable";
 import { readLogoutFence } from "../auth/logout-fence";
-import { liveQuery } from "dexie";
+import Dexie, { liveQuery } from "dexie";
 import type { OfflineScoreRecord } from "../platform/local-database";
 import { captureOfflineFileFence } from "./local-files";
 import { acquireScorePdf, revokeScorePdfDownloads } from "./score-pdf-download";
 import type { ScoreSummary } from "../../shared/scores";
 import { captureOfflineAnnotationSnapshot, ensureOfflineAppShell } from "../annotations/offline-snapshot";
 import { syncAnnotations } from "../annotations/sync";
-import { activateVerifiedOfflineScore, findActiveOfflineFile } from "../platform/local-database";
+import { activateVerifiedOfflineScore, findActiveOfflineFile, findActiveOfflineScore, localDatabase } from "../platform/local-database";
 import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, localWorkspaceRecordKey, type LocalWorkspace } from "../platform/local-workspace";
 
-import { findVerifiedOfflineScore, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
+import { findVerifiedOfflineScore, withOfflineVerificationSlot, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
 
 // Both entry points use the same verified replacement path. A failed attempt never
 // activates the new PDF or removes the previous copy or local drafts. Confirmed
@@ -61,11 +61,31 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
       blob, annotationSnapshot,
     };
     // Both inputs were checked before the immutable Blob was created.
-    // Check the snapshot now and verify the stored bytes after activation.
+    // Verify stored replacements before the activation transaction commits.
     if (!blob.size || !hasCompleteOfflineSnapshot(record)) throw new Error("offline_annotation_snapshot_incomplete");
     signal.throwIfAborted();
     progress?.("save");
-    await activateVerifiedOfflineScore(record, { activeKey: previous?.key ?? null, fileFence, signal });
+    const expected = { activeKey: previous?.key ?? null, fileFence, signal };
+    if (previous) {
+      // Nest activation in the same transaction so failed readback rolls back
+      // both the file and snapshot. Never reuse an in-flight read of the old copy.
+      return await withOfflineVerificationSlot(verify => {
+        signal.throwIfAborted();
+        const db = localDatabase;
+        return db.transaction("rw",
+          [db.system, db.offlineScores, db.offlineSnapshots, db.annotationLayers, db.annotations, db.annotationSyncCursors],
+          async () => {
+            await activateVerifiedOfflineScore(record, expected);
+            const stored = await findActiveOfflineScore(workspace.ownerKey, workspace.choirId, workspace.scoreId);
+            if (!stored || stored.key !== record.key) throw new Error("offline_copy_unavailable");
+            const verifiedBytes = await Dexie.waitFor(untilAborted(verify(stored), signal));
+            if (!verifiedBytes) throw new Error("offline_copy_unavailable");
+            signal.throwIfAborted();
+            return stored;
+          });
+      });
+    }
+    await activateVerifiedOfflineScore(record, expected);
     const verified = await findVerifiedOfflineScore(workspace);
     if (!verified || verified.versionId !== score.currentVersion.id) throw new Error("offline_copy_unavailable");
     return verified;

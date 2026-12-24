@@ -26,23 +26,35 @@ function verifyOfflineScoreWithDiagnostics(record: OfflineScoreRecord, report: R
   if (!tasks) { tasks = new Map(); verificationTasks.set(record.blob, tasks); }
   let task = tasks.get(identity);
   if (!task) {
-    task = (async () => {
-      if (running >= 2) await new Promise<void>((resolve) => waiting.push(resolve));
-      else running++;
-      try { return await verifyRecord(record, report); }
-      finally {
-        const next = waiting.shift();
-        if (next) next();
-        else running--;
-        tasks.delete(identity);
-      }
-    })();
+    task = withOfflineVerificationSlot(verify => verify(record, report))
+      .finally(() => tasks.delete(identity));
     tasks.set(identity, task);
   }
   return task;
 }
 
-async function verifyRecord(record: OfflineScoreRecord, report: ReturnType<typeof diagnosticScope>) {
+// Give the caller the verifier for this slot so a replacement can wait before
+// opening its write transaction and never queue again inside the transaction.
+export async function withOfflineVerificationSlot<T>(run: (verify: typeof verifyRecord) => Promise<T>) {
+  if (running >= 2) await new Promise<void>(resolve => waiting.push(resolve));
+  else running++;
+  let read: ReturnType<typeof verifyRecord> | undefined;
+  try {
+    return await run((record, report) => {
+      read = verifyRecord(record, report);
+      return read;
+    });
+  } finally {
+    // Cancellation can roll back the transaction before the Blob read settles.
+    // Keep counting that read against the two-slot limit until it finishes.
+    await read?.catch(() => undefined);
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
+async function verifyRecord(record: OfflineScoreRecord, report = diagnosticScope()) {
   let step: DiagnosticStep = "offline-file";
   const invalid = () => {
     report({ operation: "storage", category: "validation", stage: "decode", step, errorType: "ValidationError" });
