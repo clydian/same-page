@@ -111,3 +111,54 @@ test(`webkit: ordinary members inspect locked management and both permission vie
   await expect(page.getByRole("region", { name: "Paddle 沙盒升级" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "彻底删除云盘", exact: true })).toHaveCount(0);
 });
+
+test("chromium: a fresh page restores only the last member count while management is pending", async t => {
+  const app = await startVisualServer({ script: "dev" });
+  const browser = await chromium.launch();
+  t.after(async () => { await browser.close(); await app.stop(); });
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  const fixture = createVisualFixtureSession();
+  const capture = (page, name) => page.screenshot({ path: `artifacts/verification/settings-reopen/${name}.png` });
+  for (const cold of [false, true]) {
+    // Closing the tab discards JS memory but preserves the account's IndexedDB.
+    const page = await context.newPage();
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    let restrictedReads = 0;
+    await page.route("**/api/**", async route => {
+      const request = route.request(), pathname = new URL(request.url()).pathname;
+      if (pathname.endsWith("/management")) await gate;
+      if (pathname.endsWith("/memberships") || pathname.endsWith("/permission-layers")) restrictedReads++;
+      const result = fixture.resolve({ pathname, method: request.method(), identity: "admin", cookie: "" });
+      return route.fulfill({ status: result.status, contentType: result.contentType, body: result.body });
+    });
+    await page.goto(`${app.origin}/choirs/visual-choir/settings`);
+    await page.getByRole("link", { name: "成员与权限", exact: true }).click();
+    if (cold) {
+      await expect(page.getByRole("region", { name: "上次同步" })).toContainText("成员 · 2");
+      await expect(page.getByText("正在读取设置…")).toHaveCount(0);
+    } else {
+      await expect(page.getByText("正在读取设置…")).toBeVisible();
+    }
+    await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
+    assert.equal(restrictedReads, 0);
+    await capture(page, cold ? "reopened" : "empty");
+    release();
+    await expect(page.getByText("周宁", { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "上次同步" })).toHaveCount(0);
+    if (cold) await capture(page, "refreshed");
+    else await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open("same-page");
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const request = db.transaction("system").objectStore("system").getAll();
+        request.onsuccess = () => resolve(request.result.some(row =>
+          row.key.startsWith('["drive-usage-v1",') && JSON.parse(row.value).settings?.memberCount === 2));
+        request.onerror = () => reject(request.error);
+        db.close();
+      };
+    }))).toBe(true);
+    await page.close();
+  }
+});

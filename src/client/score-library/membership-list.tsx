@@ -1,3 +1,4 @@
+import { LoadingStatus } from "../components/loading-status";
 import { useMessages } from "../../i18n";
 import { Button } from "react-aria-components";
 import { RootLink } from "../navigation/root-link";
@@ -33,6 +34,6 @@ export function MembershipDirectoryList({ membership, currentChoirId, onSelect, 
     })}</div>}
     {!rows.length && (localFailure && directory.data === null ? <p role="status">{t("membershipList")}</p>
       : knownEmpty ? <p className="membership-empty">{localOnly ? t("membershipList2") : t("membershipListThereNoCloudDisks")}</p>
-      : !failed && <p role="status">{localOnly ? t("localLibraryReadingLocalDirectory") : t("membershipListLoadingAddedCloudDisk")}</p>)}
+      : !failed && <LoadingStatus>{localOnly ? t("localLibraryReadingLocalDirectory") : t("membershipListLoadingAddedCloudDisk")}</LoadingStatus>)}
   </>;
 }

@@ -605,6 +605,7 @@
   "permissionMatrixEdit": "Edit {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Allows creation, modification and deletion of notes in this shared layer of all scores in this Drive. Display selection does not grant editing rights.",
   "settingsFeedbackReload": "Reload",
+  "settingsLastSync": "Last sync",
   "settingsFeedbackReadingSettings": "Reading settings…",
   "settingsMutationSavedButRefreshFailed": "Saved. But the refresh failed, please re-read the latest status without submitting again. {value1}",
   "settingsMutationFailedSaveChangesBeen": "Failed to save, changes have been retained, please check and try again.",

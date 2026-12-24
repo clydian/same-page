@@ -1,13 +1,12 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { DriveInfoPreview, type InfoPreview } from "../drives/drive-info-preview";
-import { denyDriveInfo, readDriveInfo } from "../drives/drive-usage-summary";
+import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview";
+import { denyDriveInfo, readDriveInfo, saveSettingsSummary } from "../drives/drive-usage-summary";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { useMessages } from "../../i18n";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
-import { isSettingsReadDenied, SettingsRequestError } from "../settings/settings-request";
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { useReadResource } from "../settings/use-read-resource";
 import { useSettingsIdentity } from "../auth/application-identity";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
@@ -21,11 +20,15 @@ type Section = "info" | "admission" | "trash" | "subscription";
 async function loadOverview(owner: string | null, choirId: string, signal: AbortSignal) {
   const response = await diagnosticFetch(`/api/choirs/${choirId}/management`, { signal });
   const overview = response.ok ? await parseDiagnosticResponse(response, driveManagementSchema) : null;
-  const error = response.ok ? null : new SettingsRequestError(response.status);
+  const error = response.ok ? null : await driveReadError(response);
   if (owner && owner !== "guest" && (overview?.isMember === false || isSettingsReadDenied(error))) {
     void denyDriveInfo(owner, choirId, signal).catch(() => undefined);
   }
   if (!overview) throw error;
+  if (owner && owner !== "guest" && overview.isMember) {
+    const { guestAdmissionMode, layers } = overview;
+    void saveSettingsSummary(owner, choirId, overview.name, { guestAdmissionMode, layers }, signal).catch(() => undefined);
+  }
   return overview;
 }
 
@@ -43,7 +46,7 @@ function useInfoPreview(userId: string | null, choirId: string): InfoPreview | u
   // A live query can return its previous result while the new key is loading.
   if (!userId) return;
   const name = cachedDriveName(driveCacheOwnerKey(userId, choirId), choirId);
-  if (local?.userId === userId && local.choirId === choirId) return { name: name ?? local.name, usage: local.usage };
+  if (local?.userId === userId && local.choirId === choirId) return { name: name ?? local.name, usage: local.usage, settings: local.settings };
   return name ? { name } : undefined;
 }
 
@@ -53,36 +56,35 @@ export default function DriveManagementRoute({ section, index = false }: { secti
   const { choirId = "" } = useParams();
   const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useOverview(choirId, userId ?? "guest", ready, "management");
-  const preview = useInfoPreview(section === "info" && resource.authority !== "revoked" &&
+  const preview = useInfoPreview(section !== "subscription" && !index && resource.authority !== "revoked" &&
     resource.authority !== "signed-out" && resource.data?.isMember !== false ? previewUserId : null, choirId);
-  const t = useMessages("library");
   const page = <DriveManagement key={`${userId ?? "guest"}:${choirId}:${index}`} choirId={choirId} userId={userId ?? "guest"} resource={resource} preview={preview} section={section} index={index} />;
   if (section === "subscription") return page;
   return <Suspense fallback={<DriveSettingsContent choirId={choirId} name={resource.data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
-    {preview ? <DriveInfoPreview {...preview} /> : <p role="status">{t("driveManagementReadingCloudDiskSettings")}</p>}
+    <SettingsPreview section={section} preview={preview} />
   </DriveSettingsContent>}>{page}</Suspense>;
 }
 
 const Members = lazy(() => import("./membership-management-page"));
 const Layers = lazy(() => import("./shared-layer-management-page"));
 
-function SectionBoundary({ choirId, section, children }: {
-  choirId: string; section: "memberships" | "shared-layers"; children: ReactNode;
+function SectionBoundary({ choirId, section, children, preview }: {
+  choirId: string; section: "memberships" | "shared-layers"; children: ReactNode; preview?: InfoPreview;
 }) {
-  const t = useMessages("library");
   return <Suspense fallback={<DriveSettingsContent choirId={choirId} section={section} wideSection={section === "memberships"}>
-    <p role="status">{t("settingsFeedbackReadingSettings")}</p>
+    <SettingsPreview section={section} preview={preview} />
   </DriveSettingsContent>}>{children}</Suspense>;
 }
 
-export type LayerAccessProps = { choirId: string; userId: string | null; resource: ReturnType<typeof useOverview> };
+export type LayerAccessProps = { preview?: InfoPreview; choirId: string; userId: string | null; resource: ReturnType<typeof useOverview> };
 
 export function SharedLayerManagementPage() {
   const { choirId = "" } = useParams();
-  const { userId, ready } = useSettingsIdentity();
+  const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useOverview(choirId, userId, ready, "layer-access");
-  return <SectionBoundary choirId={choirId} section="shared-layers">
-    <Layers key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId} resource={resource} />
+  const preview = useInfoPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
+  return <SectionBoundary preview={preview} choirId={choirId} section="shared-layers">
+    <Layers key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} userId={userId} preview={preview} resource={resource} />
   </SectionBoundary>;
 }
 
@@ -93,10 +95,13 @@ function useMembers(choirId: string, owner: string, ready: boolean) {
     if (!overview.isMember) return { next: null, layers: [], overview };
     // Reject a denial immediately. Hold transient failures until both reads
     // settle so a network error cannot mask the other endpoint's denial.
-    const read = (path: string) => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { signal }).then(response => {
+    const read = (path: string) => diagnosticFetch(`/api/choirs/${choirId}/${path}`, { signal }).then(async response => {
       if (response.ok) return response;
-      const error = new SettingsRequestError(response.status);
-      if (isSettingsReadDenied(error)) throw error;
+      const error = await driveReadError(response);
+      if (isSettingsReadDenied(error)) {
+        if (owner !== "guest") void denyDriveInfo(owner, choirId, signal).catch(() => undefined);
+        throw error;
+      }
       return { error };
     }, (error: unknown) => ({ error }));
     const [members, definitions] = await Promise.all([read("memberships?credits=1"), read("permission-layers")]);
@@ -104,17 +109,20 @@ function useMembers(choirId: string, owner: string, ready: boolean) {
     if ("error" in definitions) throw definitions.error;
     const next = await parseDiagnosticResponse(members, managedMembershipsSchema);
     const layers = (await definitions.json()).layers as { slot: string; name: string }[];
+    const memberCount = next.memberships.filter(member => member.status === "active").length;
+    if (owner !== "guest") void saveSettingsSummary(owner, choirId, overview.name, { memberCount }, signal).catch(() => undefined);
     return { next, layers, overview };
   }, undefined, 0, ready);
 }
 
-export type MemberProps = { choirId: string; resource: ReturnType<typeof useMembers> };
+export type MemberProps = { preview?: InfoPreview; choirId: string; resource: ReturnType<typeof useMembers> };
 
 export function MembershipManagementPage() {
   const { choirId = "" } = useParams();
-  const { userId, ready } = useSettingsIdentity();
+  const { userId, ready, previewUserId } = useSettingsIdentity();
   const resource = useMembers(choirId, userId ?? "guest", ready);
-  return <SectionBoundary choirId={choirId} section="memberships">
-    <Members key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} resource={resource} />
+  const preview = useInfoPreview(!resource.data && resource.authority !== "revoked" && resource.authority !== "signed-out" ? previewUserId : null, choirId);
+  return <SectionBoundary preview={preview} choirId={choirId} section="memberships">
+    <Members key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} preview={preview} resource={resource} />
   </SectionBoundary>;
 }

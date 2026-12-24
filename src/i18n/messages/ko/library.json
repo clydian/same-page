@@ -605,6 +605,7 @@
   "permissionMatrixEdit": "{name} 편집",
   "permissionMatrixAllowsCreationModificationDeletion": "이 드라이브에 있는 모든 점수의 공유 레이어에서 노트를 생성, 수정 및 삭제할 수 있습니다. 디스플레이 선택은 편집 권한을 부여하지 않습니다.",
   "settingsFeedbackReload": "새로고침",
+  "settingsLastSync": "마지막 동기화",
   "settingsFeedbackReadingSettings": "읽기 설정…",
   "settingsMutationSavedButRefreshFailed": "저장되었습니다. 그런데 새로고침이 실패했습니다. 다시 제출하지 마시고 최신 상태를 다시 읽어보시기 바랍니다. {value1}",
   "settingsMutationFailedSaveChangesBeen": "저장하지 못했습니다. 변경사항이 유지되었습니다. 확인하고 다시 시도해 주세요.",

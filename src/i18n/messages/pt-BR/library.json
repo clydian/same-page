@@ -605,6 +605,7 @@
   "permissionMatrixEdit": "Editar {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Permite a criação, modificação e exclusão de notas nesta camada compartilhada de todas as partituras nesta nuvem. A seleção de exibição não concede direitos de edição.",
   "settingsFeedbackReload": "Recarregar",
+  "settingsLastSync": "Última sincronização",
   "settingsFeedbackReadingSettings": "Configurações de leitura…",
   "settingsMutationSavedButRefreshFailed": "Salvo. Mas a atualização falhou. Leia novamente o status mais recente sem enviar novamente. {value1}",
   "settingsMutationFailedSaveChangesBeen": "Falha ao salvar, as alterações foram retidas, verifique e tente novamente.",

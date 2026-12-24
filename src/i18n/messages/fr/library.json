@@ -605,6 +605,7 @@
   "permissionMatrixEdit": "Modifier {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Permet la création, la modification et la suppression de notes dans cette couche partagée de toutes les partitions de cet espace. La sélection d'affichage n'accorde pas de droits d'édition.",
   "settingsFeedbackReload": "Recharger",
+  "settingsLastSync": "Dernière synchronisation",
   "settingsFeedbackReadingSettings": "Paramètres de lecture…",
   "settingsMutationSavedButRefreshFailed": "Enregistré. Mais l'actualisation a échoué. Veuillez relire le dernier statut sans le soumettre à nouveau. {value1}",
   "settingsMutationFailedSaveChangesBeen": "Échec de l'enregistrement, les modifications ont été conservées, veuillez vérifier et réessayer.",

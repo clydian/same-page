@@ -100,6 +100,7 @@ function SightSingingAccess({ owner, choirId, identity, exerciseType }: {
   };
   if (nextAdmission && userId && access.kind === 'opened') return <QuestionLibrary key={nextAdmission}
     owner={owner} choirId={choirId} userId={userId} sessionId={nextAdmission} exerciseType={exerciseType} driveName={access.choir.name}
+    checking={online && (identity.onlineState === 'checking' || authenticated && reading.request === 'pending' && !refreshMessage)}
     canReadCloud={online && member} retryConnection={retryConnection} sessionExpiresAt={remembered?.expiresAt}
     canPublishOfficial={(access.local ? access.rememberedCapabilities : access.result.permissions.capabilities)?.operations.operations.includes('editDriveInfo') ?? false}
     scores={access.result.scores} />;
@@ -165,7 +166,7 @@ function publisherLabel(publisher: PublishedQuestion['publisher'], t: ReturnType
   return publisher.name ? t('sight.namedPublisher', { name: publisher.name }) : t('sight.memberPublisher');
 }
 
-function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: string }) {
+function QuestionLibrary({ driveName, checking, ...props }: DriveContext & { driveName: string; checking: boolean }) {
   const t = useMessages('practice');
   const entry = useMessages('entry');
   const libraryMessages = useMessages('library');
@@ -332,9 +333,13 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     }} onBack={() => { setSelection(null); refresh(); }} />;
   const cachedQuestions = available?.map(copy => copy.question).sort((a, b) => a.title.localeCompare(b.title));
   const shown = online && catalog ? catalog : cachedQuestions?.length ? cachedQuestions : undefined;
-  const listPending = props.canReadCloud && !catalog && !published.error && !shown?.length;
+  // The offline catalog and identity restore in parallel. An unfinished local
+  // query is neither an empty list nor a failed connection.
+  const restoring = local === undefined || (checking && !props.canReadCloud);
+  const listPending = !shown && (restoring || props.canReadCloud && !catalog && !published.error);
   const boardPending = props.canReadCloud && !board.data && !board.error;
-  const readMessage = !online || !props.canReadCloud ? entry('identity.unreachable')
+  const readMessage = restoring && !props.canReadCloud ? null
+    : !online || !props.canReadCloud ? entry('identity.unreachable')
     : !shown && !listPending ? t('sight.publishedError')
       : catalog && !board.data && !boardPending ? t('sight.publishedResultsError')
         : shown && (published.error || board.error) ? entry('identity.unreachable') : null;

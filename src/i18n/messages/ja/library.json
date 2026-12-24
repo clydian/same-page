@@ -605,6 +605,7 @@
   "permissionMatrixEdit": "{name} を編集",
   "permissionMatrixAllowsCreationModificationDeletion": "このドライブ内のすべてのスコアのこの共有レイヤーでノートの作成、変更、削除を許可します。表示選択では編集権限が付与されません。",
   "settingsFeedbackReload": "リロード",
+  "settingsLastSync": "前回の同期",
   "settingsFeedbackReadingSettings": "設定を読み取り中…",
   "settingsMutationSavedButRefreshFailed": "保存しました。しかし、更新に失敗しました。再送信せずに、最新のステータスを再読み込みしてください。 {value1}",
   "settingsMutationFailedSaveChangesBeen": "保存に失敗しました。変更は保持されています。確認して再試行してください。",

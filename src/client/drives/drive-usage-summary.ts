@@ -11,7 +11,15 @@ export const usageTotals = z.object({
 });
 const metrics = usageTotals.partial({ memberCount: true, memberLimit: true, scoreLimit: true });
 export type DriveUsageSummary = z.infer<typeof metrics>;
-const snapshot = z.object({ name: z.string().nullable(), requestedAt: z.number(), usage: metrics.optional() });
+// Only project display values. Never persist membership rows, grants, links or file names.
+const settingsSummary = z.object({
+  guestAdmissionMode: z.enum(["open", "invite"]).optional(),
+  layers: z.array(z.object({ name: z.string(), active: z.number() })).optional(),
+  memberCount: z.number().optional(),
+  trashCount: z.number().optional(),
+});
+export type SettingsSummary = z.infer<typeof settingsSummary>;
+const snapshot = z.object({ settings: settingsSummary.optional(), name: z.string().nullable(), requestedAt: z.number(), usage: metrics.optional() });
 type Snapshot = z.infer<typeof snapshot>;
 const key = (scope: LocalWorkspace) => JSON.stringify(["drive-usage-v1", scope.ownerKey, scope.choirId]);
 export const isDriveUsageKey = (value: string, owner: string) => value.startsWith(JSON.stringify(["drive-usage-v1", owner]).slice(0, -1) + ",");
@@ -30,11 +38,12 @@ export function clearDriveUsage(scope: LocalWorkspace) {
   return localDatabase.system.delete(key(scope));
 }
 
-function fromDirectory(directory: LocalDriveDirectory, requestedAt: number, previous?: DriveUsageSummary) {
+function fromDirectory(directory: LocalDriveDirectory, requestedAt: number, saved?: Snapshot) {
   const { storage, scores, choir } = directory;
+  const previous = saved?.usage;
   const usage = storage ? { ...previous, ...storage, scoreCount: scores.length,
     storageBreakdown: previous?.usedBytes === storage.usedBytes ? previous.storageBreakdown : undefined } : previous;
-  return { name: choir.name, requestedAt, usage };
+  return { name: choir.name, requestedAt, usage, settings: { ...saved?.settings, guestAdmissionMode: choir.guestAdmissionMode } };
 }
 
 // Runs in the directory write transaction. Order shared totals by request
@@ -47,7 +56,21 @@ export async function syncDriveInfo(scope: LocalWorkspace, directory: LocalDrive
   if (change === "name") return put(scope, { ...saved, name: directory.choir.name });
   if (change === "scores") return put(scope, { ...saved, requestedAt: Date.now(),
     usage: saved.usage && { ...saved.usage, scoreCount: directory.scores.length } });
-  if (change >= saved.requestedAt) return put(scope, fromDirectory(directory, change, saved.usage));
+  if (change >= saved.requestedAt) return put(scope, fromDirectory(directory, change, saved));
+}
+
+export function saveSettingsSummary(userId: string, choirId: string, name: string, patch: SettingsSummary, signal: AbortSignal) {
+  const scope = createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, "");
+  return withLocalWorkspaceTransaction(scope, "rw", [], async () => {
+    const saved = await readSnapshot(scope);
+    signal.throwIfAborted();
+    // Only the directory can reopen a revoked drive.
+    if (saved?.name === null || (await readLogoutFence())?.userId === userId) return;
+    const settings = settingsSummary.parse({ ...saved?.settings, ...patch });
+    if (JSON.stringify(settings) === JSON.stringify(saved?.settings)) return;
+    signal.throwIfAborted();
+    return put(scope, { ...(saved ?? { name, requestedAt: 0 }), settings });
+  });
 }
 
 export function denyDriveInfo(userId: string, choirId: string, signal: AbortSignal) {
@@ -73,7 +96,7 @@ export function saveDriveUsageSummary(scope: LocalWorkspace, data: z.infer<typeo
       const { memberCount, memberLimit, scoreLimit } = totals;
       return put(scope, { ...saved, usage: { ...saved.usage, memberCount, memberLimit, scoreLimit } });
     }
-    return put(scope, { name, requestedAt, usage: totals });
+    return put(scope, { name, requestedAt, usage: totals, settings: saved?.settings });
   });
 }
 
@@ -83,7 +106,7 @@ export function readDriveInfo(userId: string, choirId: string) {
     if ((await readLogoutFence())?.userId === userId) return null;
     const saved = await readSnapshot(scope);
     // A denial suppresses fallback to a directory left by an older client.
-    if (saved) return saved.name === null ? null : { userId, choirId, name: saved.name, usage: saved.usage };
+    if (saved) return saved.name === null ? null : { userId, choirId, name: saved.name, usage: saved.usage, settings: saved.settings };
     // Older installations have only the full offline directory.
     const directory = await localDatabase.driveDirectories.get(JSON.stringify([scope.ownerKey, choirId]));
     if (!directory?.membership || directory.accessRevoked) return null;
