@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { storageContractFiles } from "./release-contract.mjs";
+import { assertStorageCompatibility, storageContractFiles } from "./release-contract.mjs";
 import { verifyReleaseContract } from "./verify-release-contract.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -13,6 +13,18 @@ const cli = fileURLToPath(new URL("./verify-release-contract.mjs", import.meta.u
 
 test("the current release preserves the reviewed stable storage boundaries", async () => {
   await verifyReleaseContract(root);
+});
+
+test("the Zod bridge supports rollback but still checks shared files and the exact pin", async t => {
+  const cwd = await fixture(t);
+  const { storage } = await verifyReleaseContract(cwd);
+  const upgraded = { ...storage, zod: "4.6.7" };
+  assertStorageCompatibility(upgraded, storage);
+  const lock = JSON.parse(await readFile(path.join(cwd, "package-lock.json"), "utf8"));
+  lock.packages["node_modules/zod"].version = upgraded.zod;
+  await writeFile(path.join(cwd, "package-lock.json"), JSON.stringify(lock));
+  await assert.rejects(verifyReleaseContract(cwd), /Pin zod/);
+  assert.throws(() => assertStorageCompatibility(storage, { ...upgraded, files: {} }), /missing storage boundary/);
 });
 
 test("the PR preflight rejects the #577 upgrade before publishing anything", async t => {

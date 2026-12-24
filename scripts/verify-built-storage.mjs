@@ -40,8 +40,9 @@ export async function readStableStorageProbe({ reviewed, fetchImpl = fetch }) {
   assert.equal(typeof baseline.storage, 'string');
   assert.equal(digest(baseline.probe), baseline.probeDigest, 'stable probe digest mismatch');
   assert.equal(digest(baseline.storage), baseline.storageDigest, 'stable storage digest mismatch');
-  assertStorageCompatibility(reviewed.storage, JSON.parse(baseline.storage));
-  return { id: baseline.buildId, bytes: Buffer.from(baseline.probe), digest: baseline.probeDigest, source: 'current-stable' };
+  const storage = JSON.parse(baseline.storage);
+  assertStorageCompatibility(reviewed.storage, storage);
+  return { storage, id: baseline.buildId, bytes: Buffer.from(baseline.probe), digest: baseline.probeDigest, source: 'current-stable' };
 }
 
 export async function verifyBuiltStorage({ cwd = process.cwd(), sha, fetchImpl = fetch }) {
@@ -50,7 +51,8 @@ export async function verifyBuiltStorage({ cwd = process.cwd(), sha, fetchImpl =
   const reviewed = await verifyReleaseContract(cwd);
   const stable = await readStableStorageProbe({ reviewed, fetchImpl });
   const storage = JSON.parse(await readFile(path.join(cwd, 'dist/release-storage.json'), 'utf8'));
-  assertStorageCompatibility(reviewed.storage, storage);
+  assert.deepEqual(storage, reviewed.candidate, 'sealed storage must match the candidate source and lock');
+  assertStorageCompatibility(stable.storage, storage);
   const bytes = await readFile(path.join(cwd, 'dist/release-storage-probe.js'));
   assert.equal(digest(bytes), manifest.files['dist/release-storage-probe.js']);
   const { verifyArtifactStorage } = await import('./verify-release-storage.mjs');

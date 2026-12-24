@@ -32,6 +32,12 @@ export function assertStorageCompatibility(stable, candidate) {
   assert.equal(candidate.contract, 'same-page-storage-v15-sync-v1', 'unsupported storage contract');
   for (const field of ['contract', 'dexie', 'zod']) {
     assert.ok(typeof candidate[field] === 'string' && candidate[field].length > 0, `missing ${field}`);
+    // Only this reviewed pair may cross versions. Upload still runs both
+    // sealed probes against each other before admission (storage-ci-baseline.md).
+    if (field === 'zod' && candidate.dexie === '4.4.5' && (
+      (stable.zod === '4.6.2' && candidate.zod === '4.6.7') ||
+      (stable.zod === '4.6.7' && candidate.zod === '4.6.2')
+    )) continue;
     assert.equal(candidate[field], stable[field], `storage compatibility changed: ${field}`);
   }
   // Earlier sealed baselines include UI and every migration. Preserve their
