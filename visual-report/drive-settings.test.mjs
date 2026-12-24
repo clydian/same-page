@@ -118,15 +118,7 @@ test("chromium: a fresh page restores read-only member names while management is
   t.after(async () => { await browser.close(); await app.stop(); });
   const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   const fixture = createVisualFixtureSession();
-  const capture = async (page, name) => {
-    const png = await page.screenshot({ path: `artifacts/verification/settings-reopen/${name}.png` });
-    // Temporary export of these synthetic UI screenshots for the PR evidence branch.
-    if (name !== "empty") return;
-    const parts = png.toString("base64").match(/.{1,2000}/g);
-    parts.forEach((part, i) => console.log(`UI1159 ${name} ${i} ${parts.length} ${part}`));
-  };
-
-
+  const capture = (page, name) => page.screenshot({ path: `artifacts/verification/settings-reopen/${name}.png` });
   for (const cold of [false, true]) {
     // Closing the tab discards JS memory but preserves the account's IndexedDB.
     const page = await context.newPage();
