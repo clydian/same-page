@@ -215,9 +215,14 @@ it("reports local acceptance failure after HTTP 200 without claiming a connectio
   const accept = vi.spyOn(logoutFence, "acceptNewSession").mockRejectedValue(new DOMException("local failure", "UnknownError"));
   try {
     open("/choirs/drive");
-    expect(await screen.findByText(/本机身份校验暂时未完成/)).toBeInTheDocument();
-    expect(screen.queryByText(/暂时无法连接/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "重试校验" })).toBeVisible();
+    // Session acceptance and local directory hydration can finish in either order.
+    // Check the current notice and its action together after the saved row opens.
+    await findSavedScoreLink();
+    await waitFor(() => {
+      expect(screen.getByText(/本机身份校验暂时未完成/)).toBeInTheDocument();
+      expect(screen.queryByText(/暂时无法连接/)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "重试校验" })).toBeVisible();
+    });
   } finally { accept.mockRestore(); }
 });
 

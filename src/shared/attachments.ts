@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { attachmentSchema } from "./attachment-list";
+export { attachmentSchema, attachmentListSchema, type ScoreAttachment } from "./attachment-list";
 
 // Binary uploads stream to R2; these limits do not change the main PDF limits.
 export const ATTACHMENT_LIMITS = { audio: 50 * 1024 * 1024, pdf: 20 * 1024 * 1024, markdown: 1024 * 1024, musicxml: 20 * 1024 * 1024 } as const;
@@ -31,14 +33,6 @@ export function attachmentFormat(name: string) {
   return { kind, contentType, extension, maxBytes: ATTACHMENT_LIMITS[kind] };
 }
 
-export const attachmentSchema = z.object({
-  id: z.string(), scoreId: z.string(), name: z.string(), kind: z.enum(["link", "audio", "pdf", "markdown", "musicxml"]),
-  source: z.enum(["user", "generated"]).optional(),
-  url: z.string().nullable(), sizeBytes: z.number().int().nonnegative(), revision: z.number().int().positive(),
-  updatedAt: z.number(), trashExpiresAt: z.number().nullable(), scoreName: z.string().optional(),
-});
-export type ScoreAttachment = z.infer<typeof attachmentSchema>;
-export const attachmentListSchema = z.object({ attachments: z.array(attachmentSchema) });
 export const attachmentRecoveryOperationSchema = z.enum(["create", "modify", "trash"]);
 export const attachmentRecoverySchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("available"), attachment: attachmentSchema }),
