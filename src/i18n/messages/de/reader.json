@@ -287,6 +287,7 @@
   "offlineNotSaved": "Noch nicht für die Offline-Nutzung gespeichert",
   "offlinePdfInvalid": "Die native Offline-Kopie kann nicht geparst werden, vorhandene Notizen bleiben erhalten.",
   "offlineReadFailed": "Das Lesen der lokalen Musik-Charts ist fehlgeschlagen. Bitte laden Sie es erneut herunter. Die lokalen Notizen bleiben weiterhin erhalten.",
+  "offlineStorageFailed": "Die Offline-Kopie konnte auf diesem Gerät nicht gespeichert oder geprüft werden. Prüfe den freien Speicherplatz und die Speicherberechtigungen des Browsers und versuche es erneut.",
   "offlineTimedOut": "Das Vorbereiten der Offline-Kopie hat zu lange gedauert. Versuche es erneut. Die vorhandene Kopie und deine lokalen Notizen bleiben erhalten.",
   "offlineUse": "Offline verwenden",
   "offlineVerified": "Die Offline-Kopie wurde vollständig überprüft und kann offline geöffnet werden.",

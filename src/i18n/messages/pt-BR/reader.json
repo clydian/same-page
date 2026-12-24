@@ -287,6 +287,7 @@
   "offlineNotSaved": "Ainda não salvo para uso off-line",
   "offlinePdfInvalid": "A cópia offline nativa não pode ser analisada; as notas existentes permanecem.",
   "offlineReadFailed": "A leitura da parada musical local falhou. Faça o download novamente; as notas locais ainda serão retidas.",
+  "offlineStorageFailed": "Não foi possível salvar ou verificar a cópia offline neste dispositivo. Confira o espaço livre e as permissões de armazenamento do navegador e tente novamente.",
   "offlineTimedOut": "O salvamento da cópia offline demorou demais. Tente novamente. Sua cópia anterior e as anotações locais continuam salvas.",
   "offlineUse": "Usar off-line",
   "offlineVerified": "A cópia offline foi completamente verificada e pode ser aberta offline.",
