@@ -92,13 +92,13 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
-    onOpenChange={next => { if (!next) dismiss(false); }}>
+    isKeyboardDismissDisabled={open} onOpenChange={next => { if (!next && !open) dismiss(false); }}>
     <Modal ref={modal} className="app-modal practice-result-modal">
-      <Dialog className="app-dialog practice-result-sheet">
+      <Dialog exitDisabled={open} className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          <Button className="icon-button" aria-label={t('close')} isDisabled={open && aligning}
-            onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
+          {!open && <Button className="icon-button" aria-label={t('close')}
+            onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>}
         </div>
         {open && grade && <div className="practice-result-summary">
           <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
@@ -169,7 +169,7 @@ export function PracticeReviewActions({ reviewing, playing, paused, muted, disab
   }, [reviewing]);
   return <div className="practice-review-actions">
     <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
-      label={onDone ? undefined : t(paused ? 'reviewPlayback.resume' : 'reviewPlayback.full')}
+      label={!onDone && paused ? t('reviewPlayback.resume') : undefined}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
       : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>

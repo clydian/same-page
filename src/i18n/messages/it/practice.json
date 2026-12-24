@@ -365,7 +365,6 @@
     "play": "Riproduci registrazione"
   },
   "reviewPlayback": {
-    "full": "Riascolta tutto",
     "resume": "Riprendi",
     "rawTaps": "Nessun ritardo costante rilevato. Sono stati valutati i tocchi originali.",
     "muted": "Silenzioso",
@@ -411,6 +410,11 @@
     "space": "Spazio",
     "start": "Inizia",
     "result": "{hits} su {total} a tempo",
+    "mark": {
+      "early": "←",
+      "late": "→",
+      "missed": "×"
+    },
     "early": "In anticipo",
     "late": "In ritardo",
     "missed": "Mancato",

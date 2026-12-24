@@ -7,17 +7,38 @@ import { trackPosition, trackRuler, trackSidePadding, trackStripStyle, trackTime
 import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 
 type TrackProps = { review: RhythmReview; timeline: RhythmTimeline; speed: number };
-const scoreRow = 22, tapRow = 66, trackHeight = 88;
+const scoreRow = 33, tapRow = 77, trackHeight = 110;
 
 const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, onFocus, playing }: TrackProps & {
   start: number; end: number; selected: string; onSelect: (key: string) => void; onFocus?: (key: string) => void; playing: boolean;
 }) {
   const t = useMessages('practice');
+  const ruler = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    const strip = ruler.current?.parentElement;
+    if (!strip) return;
+    // Keep each timestamp in place even when adjacent captions cannot both fit.
+    const layout = () => {
+      for (const lane of ['score', 'you']) {
+        let edge = -Infinity;
+        const labels = strip.querySelectorAll<HTMLElement>(`[data-lane="${lane}"] b`);
+        const bounds = Array.from(labels, label => ({ label, box: label.getBoundingClientRect() }));
+        for (const { label, box } of bounds) {
+          label.style.visibility = box.left < edge ? 'hidden' : 'visible';
+          if (box.left >= edge) edge = box.right + 3;
+        }
+      }
+    };
+    const observer = new ResizeObserver(layout);
+    observer.observe(strip);
+    layout();
+    return () => observer.disconnect();
+  }, [review, start, end, t]);
   const bounds = useMemo(() => ({ start, end }), [start, end]);
   const lines = useMemo(() => trackRuler(timeline, speed), [timeline, speed]);
   const x = (time: number) => `${trackPosition(time, bounds) * 100}%`;
   return <>
-    <svg className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
+    <svg ref={ruler} className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
       <RhythmTrackRuler lines={lines} bounds={bounds} height={trackHeight} />
       {review.targets.map(({ time, tapTime, status, key }) => tapTime !== null &&
         <line key={key} className="rhythm-connection" data-status={status} data-selected={selected === key}
@@ -41,6 +62,8 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
             onSelect(lanePoints[nearest].key);
           }} onFocus={() => onFocus?.(key)}>
           <span aria-hidden="true"><i className="rhythm-glyph" /></span>
+          {(status === 'missed' || lane === 'you' && status !== 'onTime') &&
+            <b aria-hidden="true">{t(`rhythm.${status}`)}</b>}
         </button>;
       });
     })}

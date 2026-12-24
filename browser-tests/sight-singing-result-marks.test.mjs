@@ -174,10 +174,10 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await expect(page.locator('.challenge-note-detail')).toContainText('目标 A4唱出 E4偏低 500 音分');
   await expect(retry).toBeVisible();
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
-  await expect(run.getByRole('button', { name: '回听整段' })).toBeVisible();
+  await expect(run.getByRole('button', { name: '回听' })).toBeVisible();
   await expect(selectedBar).toBeVisible();
   await expect(cursor).toHaveCount(0);
-  await run.getByRole('button', { name: '回听整段' }).click();
+  await run.getByRole('button', { name: '回听' }).click();
   await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(4);
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).context.currentTime)).toBeGreaterThan(.25);
   await pause.click();
@@ -189,7 +189,7 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('2');
   await selectedNote(0, 0).press('Enter');
   await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(2);
-  await expect(run.getByRole('button', { name: '回听整段' })).toBeVisible();
+  await expect(run.getByRole('button', { name: '回听' })).toBeVisible();
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
   await retry.click();
   const startCapture = async () => {
@@ -272,7 +272,7 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await auto.click();
   await expect(offset).toHaveText('正在估计本次延迟…');
   await expect(dismiss).toBeDisabled();
-  await expect(results.getByRole('button', { name: '关闭', exact: true })).toBeDisabled();
+  await expect(results.getByRole('button', { name: '关闭', exact: true })).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => typeof window.deliverResultAlignment)).toBe('function');
   await page.evaluate(() => window.deliverResultAlignment());
   await expect(offset).toHaveText(`提前 ${learned} 毫秒`);

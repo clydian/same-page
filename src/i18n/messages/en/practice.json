@@ -365,7 +365,6 @@
     "play": "Play recording"
   },
   "reviewPlayback": {
-    "full": "Replay full take",
     "resume": "Resume",
     "rawTaps": "No consistent delay detected. Scored using your original taps.",
     "muted": "Muted",
@@ -411,6 +410,11 @@
     "space": "Space",
     "start": "Start tapping",
     "result": "{hits} of {total} on time",
+    "mark": {
+      "early": "←",
+      "late": "→",
+      "missed": "×"
+    },
     "early": "Early",
     "late": "Late",
     "missed": "Missed",

@@ -327,23 +327,14 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await dismiss.click();
   assert.equal(writes.length, 4);
 
-  const noPublication = () => assert.rejects(page.waitForRequest(request =>
-    request.method() === 'POST' && request.url() === base + '/results', { timeout: 2000 }), { name: 'TimeoutError' });
   await retry.click();
   await doTake(Array(8).fill(0));
   await expect(headline).toContainText('100.00 points');
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  await Promise.all([noPublication(), page.getByRole('button', { name: 'Back to questions', exact: true }).click()]);
-  await expect(run).toHaveCount(0);
-
-  await page.getByRole('button', { name: /Rank alignment study/ }).click();
-  await doTake(Array(8).fill(0));
-  await expect(headline).toContainText('100.00 points');
+  await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await page.getByRole('button', { name: 'Practice settings', exact: true }).click();
-  await Promise.all([noPublication(), page.getByRole('button', { name: 'Edit question', exact: true }).click()]);
-  await expect(run).toHaveCount(0);
+  await expect(sheet).toBeVisible();
   assert.equal(writes.length, 4);
+  await dismiss.click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => writes.length).toBe(5);
 });

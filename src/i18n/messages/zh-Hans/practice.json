@@ -365,7 +365,6 @@
     "play": "回放录音"
   },
   "reviewPlayback": {
-    "full": "回听整段",
     "resume": "继续",
     "rawTaps": "未检测到稳定的整体延迟，已按原始敲击评分。",
     "muted": "已静音",
@@ -411,6 +410,11 @@
     "space": "空格",
     "start": "开始跟敲",
     "result": "{hits} / {total} 个音头敲准",
+    "mark": {
+      "early": "早",
+      "late": "晚",
+      "missed": "漏"
+    },
     "early": "偏早",
     "late": "偏晚",
     "missed": "漏敲",

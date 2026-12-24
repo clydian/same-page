@@ -9,6 +9,7 @@
 }
 .practice-result-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .app-dialog.practice-result-sheet h2 { font-size: 1.05rem; font-weight: 700; }
+.practice-result-heading h2:only-child { margin-inline: auto; padding-block-start: .4rem; }
 .practice-result-heading .icon-button { inline-size: 44px; block-size: 44px; }
 .practice-result-summary { display: grid; justify-items: center; gap: .35rem; padding-block: 0 .4rem; text-align: center; }
 .practice-result-grade {

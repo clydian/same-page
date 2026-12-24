@@ -365,7 +365,6 @@
     "play": "녹음 재생"
   },
   "reviewPlayback": {
-    "full": "전체 다시 듣기",
     "resume": "계속",
     "rawTaps": "일정한 지연이 감지되지 않아 원래 탭한 시점으로 채점했어요.",
     "muted": "음소거",
@@ -411,6 +410,11 @@
     "space": "스페이스바",
     "start": "연습 시작",
     "result": "{total}개 중 {hits}개 정확",
+    "mark": {
+      "early": "빠",
+      "late": "늦",
+      "missed": "누"
+    },
     "early": "빠름",
     "late": "늦음",
     "missed": "놓침",

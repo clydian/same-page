@@ -365,7 +365,6 @@
     "play": "Aufnahme abspielen"
   },
   "reviewPlayback": {
-    "full": "Alles anhören",
     "resume": "Fortsetzen",
     "rawTaps": "Keine gleichmäßige Verzögerung erkannt. Die ursprünglichen Anschläge wurden bewertet.",
     "muted": "Stumm",
@@ -411,6 +410,11 @@
     "space": "Leertaste",
     "start": "Rhythmus starten",
     "result": "{hits} von {total} im Takt",
+    "mark": {
+      "early": "←",
+      "late": "→",
+      "missed": "×"
+    },
     "early": "Zu früh",
     "late": "Zu spät",
     "missed": "Verpasst",

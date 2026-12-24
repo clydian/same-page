@@ -108,7 +108,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await expect(heading).toBeVisible();
   await expect(run).toHaveAttribute("data-phase", "result", { timeout: 12_000 });
   await page.getByRole("button", { name: "知道了", exact: true }).click();
-  await page.getByRole("button", { name: "回听整段", exact: true }).click();
+  await page.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");
   assert.equal(publications, 0);
 
@@ -337,7 +337,7 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await expect(result.locator(".practice-result-grade")).toContainText(/\d+\.\d{2} 分/);
   await result.getByRole("button", { name: "知道了", exact: true }).click();
   await expect(result).toHaveCount(0);
-  await cold.getByRole("button", { name: "回听整段", exact: true }).click();
+  await cold.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");
   assert.deepEqual(requests, []);
 

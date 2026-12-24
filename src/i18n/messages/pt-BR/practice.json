@@ -365,7 +365,6 @@
     "play": "Reproduzir gravação"
   },
   "reviewPlayback": {
-    "full": "Ouvir tudo",
     "resume": "Continuar",
     "rawTaps": "Nenhum atraso constante foi detectado. A avaliação usou os toques originais.",
     "muted": "Sem som",
@@ -411,6 +410,11 @@
     "space": "Espaço",
     "start": "Começar a marcar",
     "result": "{hits} de {total} no tempo",
+    "mark": {
+      "early": "←",
+      "late": "→",
+      "missed": "×"
+    },
     "early": "Adiantado",
     "late": "Atrasado",
     "missed": "Perdido",

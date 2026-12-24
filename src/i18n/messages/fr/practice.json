@@ -365,7 +365,6 @@
     "play": "Écouter l’enregistrement"
   },
   "reviewPlayback": {
-    "full": "Tout réécouter",
     "resume": "Reprendre",
     "rawTaps": "Aucun décalage constant détecté. Vos frappes ont été évaluées sans correction.",
     "muted": "Muet",
@@ -411,6 +410,11 @@
     "space": "Espace",
     "start": "Commencer",
     "result": "{hits} sur {total} en rythme",
+    "mark": {
+      "early": "←",
+      "late": "→",
+      "missed": "×"
+    },
     "early": "En avance",
     "late": "En retard",
     "missed": "Manqué",

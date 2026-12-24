@@ -1,4 +1,5 @@
 import type { model, rendering } from '@coderline/alphatab';
+import { useMessages } from '../../i18n';
 import { measureEdge } from '../sight-singing/notation-timing';
 import type { Melody, MelodyVoice } from '../sight-singing/melody';
 import type { RhythmStatus } from './scoring';
@@ -9,6 +10,7 @@ export function RhythmReviewMarks({ marks, visits, lookup, score, voice, measure
   marks: readonly RhythmMark[]; visits: ReadonlyMap<number, number>; lookup: rendering.BoundsLookup; score: model.Score;
   voice: Pick<MelodyVoice, 'track' | 'staff' | 'voice'>; measures: Melody['measures'];
 }) {
+  const t = useMessages('practice');
   const byVisit = new Map<number, RhythmMark[]>();
   for (const mark of marks) {
     const group = byVisit.get(mark.visit) ?? [];
@@ -27,12 +29,16 @@ export function RhythmReviewMarks({ marks, visits, lookup, score, voice, measure
       if (!bar) return [];
       const left = measure.clip ? measureEdge(master, measure.clip.from, measure.clip.duration) : master.realBounds.x;
       const beats = score.tracks[voice.track].staves[voice.staff].bars[measure.bar].voices[voice.voice]?.beats;
+      let lastLabel = -Infinity;
       return group.flatMap(({ status, beatIndex, selected }) => {
         const beat = beats?.[beatIndex], x = beat ? lookup.findBeat(beat)?.onNotesX : undefined;
-        if (x === undefined) return [];
+        if (x === undefined || status === 'onTime' && !selected) return [];
+        const center = Math.max(left, x);
+        if (!selected && center - lastLabel < 17) return [];
+        lastLabel = center;
         return <span key={`${measure.visit}:${beatIndex}`} data-mark="target" data-status={status} data-selected={selected}
-          style={{ left: Math.max(left, x), top: bar.realBounds.y + 3 }}>
-          <i className="rhythm-glyph" />
+          style={{ left: center, top: Math.max(0, bar.realBounds.y - 28) }}>
+          {status === 'onTime' ? '✓' : t(`rhythm.mark.${status}`)}
         </span>;
       });
     })}
