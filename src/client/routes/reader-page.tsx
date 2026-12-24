@@ -312,8 +312,7 @@ function ReaderPageContent() {
   });
   const requestPage = pager.request;
 
-  const [guideOpen, setGuideOpen] = useState(false);
-  const hint = useReaderHint("reader-gesture-hint-seen", presentation.status === "visible" && !practicing);
+  const guide = useReaderHint("reader-gesture-hint-seen", presentation.status === "visible" && !practicing && !editing && !moreOpen && !playbackEntryOpen && readerPanel === null && !exportOpen && !conflictOpen, null);
   const closeScore = useCallback(() => {
     startLoadingJourney("exit-score", "warm");
     navigation.back(`/choirs/${choirId}`);
@@ -327,7 +326,7 @@ function ReaderPageContent() {
         (event.target instanceof Element && Boolean(event.target.closest('.practice-dock'))) ||
         (event.target instanceof Element && Boolean(event.target.closest('dialog, [role="dialog"]'))) ||
         layout !== "page" ||
-        readerPanel !== null || moreOpen || playbackEntryOpen || guideOpen ||
+        readerPanel !== null || moreOpen || playbackEntryOpen || guide.visible ||
         editing ||
         event.metaKey ||
         event.ctrlKey ||
@@ -347,7 +346,7 @@ function ReaderPageContent() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editing, layout, moreOpen, playbackEntryOpen, guideOpen, readerPanel, requestPage, setZoom, showingPlayback, comparing]);
+  }, [editing, layout, moreOpen, playbackEntryOpen, guide.visible, readerPanel, requestPage, setZoom, showingPlayback, comparing]);
 
   const beginEditing = (pencil = false) => {
     if (cloudState === "trashed") {
@@ -492,7 +491,7 @@ function ReaderPageContent() {
     writeStringPreference(`reader-edit-layer:${workspace.scopeKey}`, layerId);
   };
   const canEnterWithPencil = !editing && layout === "page" && !guestReadOnly && !practicing &&
-    !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !guideOpen &&
+    !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
     layers,
@@ -510,13 +509,13 @@ function ReaderPageContent() {
   };
 
   const assistantVisible = chromeVisible && !editing && !practicing && !readerPanel && !moreOpen &&
-    !playbackEntryOpen && !exportOpen && !guideOpen && !comparing && !conflictOpen;
+    !playbackEntryOpen && !exportOpen && !guide.visible && !comparing && !conflictOpen;
   const assistantOnline = online && !!identity.authenticatedUserId && cloudState === "active";
   return (
     <ReaderPresentationContext.Provider value={presentationValue}>
     <ReaderShell pending={presentation.status === "pending" ? pending : undefined} data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
       <h1 className="visually-hidden">{scoreDisplayName(score.fileName)}</h1>
-      {!xmlPracticing && !editing && !chromeVisible && !guideOpen && <Button
+      {!xmlPracticing && !editing && !chromeVisible && !guide.visible && <Button
         className="reader-reveal-tools visually-hidden"
         onPress={() => { focusRevealedTools.current = true; toggleChrome(); }}
       >{t("showReaderTools")}</Button>}
@@ -531,7 +530,7 @@ function ReaderPageContent() {
       </div> : null}
       {reader.snapshot.displayMessage && <ReaderDisplayNotice key={reader.snapshot.displayMessage} message={reader.snapshot.displayMessage} onDismiss={reader.dismissDisplayMessage} />}
       {guestNoteOpen && <GuestNoteDialog signInHref={signInToAnnotate} onClose={() => setGuestNoteOpen(false)} />}
-      {!xmlPracticing && chromeVisible && !guideOpen ? (
+      {!xmlPracticing && chromeVisible && !guide.visible ? (
       <header className="reader-chrome" data-no-native-selection data-editing={editing || undefined} aria-label={t("readerControls")} style={annotationInteraction === "composing-text" ? { display: "none" } : undefined}>
           {editing && annotationInteraction !== "composing-text" && <p className="reader-edit-gesture-hint">
             <strong>{t("editing")}</strong><span className="reader-edit-gesture-hint__detail">
@@ -695,7 +694,7 @@ function ReaderPageContent() {
               </>}
               <Link to={experience ? "/appearance?experience=1" : "/appearance"}>{t("appearanceSettings")}</Link>
               <Button className="secondary-button" onPress={() => { setMoreOpen(false); setFeedbackOpen(true); }}>{t("problemFeedback")}</Button>
-              <Button className="secondary-button" onPress={() => { setMoreOpen(false); setChromeVisible(false); setGuideOpen(true); }}>{t("viewReaderGuide")}</Button>
+              <Button className="secondary-button" onPress={() => { setMoreOpen(false); setChromeVisible(false); guide.show(); }}>{t("viewReaderGuide")}</Button>
             </Dialog>
             </Popover>
           ) : null}
@@ -721,10 +720,10 @@ function ReaderPageContent() {
           onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} />}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
-        compact={compact} chromeVisible={chromeVisible} obscured={guideOpen || playbackEntryOpen}
+        compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}
         onRead={() => setChromeVisible(false)} />}
 
-      {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guideOpen && workspace && (
+      {!practicing && !editing && (chromeVisible || playbackEntryOpen) && !guide.visible && workspace && (
         <ReaderPracticeLauncher key={`${workspace.scopeKey}:${identity.authenticatedSessionId}`}
           source={{ score, choirId, ownerKey: workspace.ownerKey, sessionId: identity.authenticatedSessionId, experience: workspace.ownerKey.startsWith("experience:") }}
           availability={cloudState === "trashed" || reader.snapshot.accessDenied ? "unavailable" : !online ? "offline" : cloudState === "checking" ? "checking" :
@@ -740,7 +739,7 @@ function ReaderPageContent() {
           }} />
       )}
 
-      {!editing && (xmlPracticing || chromeVisible) && !guideOpen ? (
+      {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (
         <>
           <PageNavigatorPanel
             compact={xmlPracticing}
@@ -779,10 +778,7 @@ function ReaderPageContent() {
         </Suspense>
       ) : null}
 
-      {hint && !guideOpen && !chromeVisible && !editing && !readerPanel && !playbackEntryOpen && !exportOpen && !conflictOpen && <p className="reader-first-hint" role="status">
-        {t(layout === "page" ? "tapCenter" : "tapScore")} · {t("toggleToolbar")}
-      </p>}
-      {guideOpen && <ReaderGuide layout={layout} onDismiss={() => setGuideOpen(false)} />}
+      {guide.visible && <ReaderGuide layout={layout} onDismiss={guide.dismiss} />}
 
       {hasNewOfflineVersion ? (
         <aside className="reader-alert" role="status">
@@ -845,7 +841,7 @@ function ReaderPageContent() {
             fitRequest={fitRequest}
             onZoomChange={setZoom}
             onToggleChrome={toggleChrome}
-            onDismiss={!xmlPracticing && !editing && !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !guideOpen ? closeScore : undefined}
+            onDismiss={!xmlPracticing && !editing && !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !guide.visible ? closeScore : undefined}
             annotationProps={annotationPageProps}
             pager={pager}
           />

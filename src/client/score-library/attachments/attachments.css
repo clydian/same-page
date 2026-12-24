@@ -93,19 +93,3 @@
 .attachment-feedback { flex: 0 0 100%; order: 3; padding-left: 1.6rem; }
 .attachment-open { min-height: 44px; }
 .attachment-menu { width: 44px; height: 44px; }
-
-.attachment-count[data-practice] {
-  width: auto;
-  min-width: 44px;
-  max-width: 8rem;
-  padding-inline: .3rem;
-  color: var(--brand);
-  font-size: .8rem;
-  font-weight: 600;
-}
-.attachment-count[data-practice] svg { flex-shrink: 0; }
-.attachment-practice-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 480px) {
-  .attachment-count[data-practice] { max-width: 5rem; }
-  .attachment-practice-label:not(:lang(zh), :lang(ja), :lang(ko)) { display: none; }
-}

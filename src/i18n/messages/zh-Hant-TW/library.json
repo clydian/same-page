@@ -378,7 +378,6 @@
   "driveSettings": "雲端硬碟設置",
   "driveHeaderUseCloudDiskSettings": "聯網並確認存取後可使用雲端硬碟設定",
   "driveHeaderSearchMusicScores": "搜尋「{choirName}」中的樂譜",
-  "driveHeaderSearchSheetMusic": "搜尋樂譜",
   "driveLibraryScoreListCannotUpdated": "暫時無法更新樂譜列表，目前內容已保留。請稍後重試。",
   "driveLibraryCloudDiskCannotAdded": "暫時無法加入這個雲端硬碟，請稍後再試。",
   "driveLibraryMusicScoresRetainedDevice": "本機保留的樂譜",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "組內名稱順序",
     "title": "資料",
     "sections": "雲端硬碟分區",
-    "search": "搜尋資料",
+    "search": "搜尋「{choirName}」中的資料",
     "path": "資料夾路徑",
     "new": "新增資料",
     "add": {

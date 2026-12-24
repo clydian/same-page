@@ -4,7 +4,7 @@ import { FeedbackMessage } from "../../components/feedback-message";
 import { useFeedbackMessage } from "../../components/use-feedback-message";
 import { useSyncExternalStore } from "react";
 import { connections, connectionUrl } from "../../connection/connection";
-import { FileAudio, FileMusic, FileText, Link as LinkIcon, MoreHorizontal, Paperclip, ExternalLink } from "lucide-react";
+import { FileAudio, FileText, Link as LinkIcon, MoreHorizontal, Paperclip, ExternalLink } from "lucide-react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { safeAttachmentUrl, type ScoreAttachment } from "../../../shared/attachments";
 import { scoreDisplayName } from "../../../shared/score-display-name";
@@ -17,19 +17,11 @@ import { LoadingStatus } from "../../components/loading-status";
 
 export type AttachmentSelection = { score: ScoreSummary; action: "add" | "upload" | "link" | "markdown" | "open" | "rename" | "trash"; attachment?: ScoreAttachment };
 
-export function AttachmentCount({ score, hasPractice, count, expanded, disabled, onToggle }: { score: ScoreSummary; hasPractice: boolean; count: number; expanded: boolean; disabled: boolean; onToggle: () => void }) {
+export function AttachmentCount({ score, count, expanded, disabled, onToggle }: { score: ScoreSummary; count: number; expanded: boolean; disabled: boolean; onToggle: () => void }) {
   const t = useMessages("library");
-  const practice = useMessages("practice");
-  const label = hasPractice ? practice("practiceScores") : undefined;
-  const toggle = expanded ? t("attachmentListCloseAttachmentsSheetMusic") : t("attachmentListExpandAttachmentSheetMusic");
-  return count ? <Button className="attachment-count" data-practice={hasPractice || undefined} aria-label={t("attachmentListAttachments", { name: String(scoreDisplayName(score.fileName)), count: String(count) })}
+  return count ? <Button className="attachment-count" aria-label={t("attachmentListAttachments", { name: String(scoreDisplayName(score.fileName)), count: String(count) })}
     aria-expanded={expanded} aria-controls={`score-attachments-${score.id}`} isDisabled={disabled} onPress={onToggle}
-    aria-description={label ? label + " · " + toggle : toggle}>
-    {hasPractice ? <FileMusic size={17} aria-hidden="true" /> : <Paperclip size={13} aria-hidden="true" />}
-    {hasPractice && count === 1 && <span className="attachment-practice-label">{label}</span>}
-    {hasPractice && count > 1 && <Paperclip size={13} aria-hidden="true" />}
-    {(!hasPractice || count > 1) && <span>{count}</span>}
-  </Button> : null;
+    aria-description={expanded ? t("attachmentListCloseAttachmentsSheetMusic") : t("attachmentListExpandAttachmentSheetMusic")}><Paperclip size={13} aria-hidden="true" /><span>{count}</span></Button> : null;
 }
 
 export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSelect, available = true, revealRequest, onRevealHandled }: {
@@ -46,7 +38,7 @@ export function AttachmentRows({ score, choirId, rows, canModify, canTrash, onSe
   if (!rows.length) return null;
   return <><FeedbackMessage feedback={feedback} closeLabel={t("attachmentCloseFeedback")} /><ul ref={list} className="attachment-list" aria-label={t("attachmentListAttachment", { fileName: score.fileName })}>
     {rows.map(attachment => {
-      const Icon = attachment.kind === "musicxml" ? FileMusic : attachment.kind === "audio" ? FileAudio : attachment.kind === "link" ? LinkIcon : FileText;
+      const Icon = attachment.kind === "audio" ? FileAudio : attachment.kind === "link" ? LinkIcon : FileText;
       const url = attachment.kind === "link" ? safeAttachmentUrl(attachment.url ?? "") : "";
       const destination = url ? new URL(url) : null;
       let source = destination?.host;

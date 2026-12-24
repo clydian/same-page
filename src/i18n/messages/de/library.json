@@ -378,7 +378,6 @@
   "driveSettings": "Ablageneinstellungen",
   "driveHeaderUseCloudDiskSettings": "Sie können die Cloud-Disk-Einstellungen verwenden, nachdem Sie eine Verbindung zum Internet hergestellt und den Zugriff bestätigt haben.",
   "driveHeaderSearchMusicScores": "Suche nach Musikpartituren in „{choirName}“",
-  "driveHeaderSearchSheetMusic": "Noten suchen",
   "driveLibraryScoreListCannotUpdated": "Die Punkteliste kann vorübergehend nicht aktualisiert werden und der aktuelle Inhalt bleibt erhalten. Bitte versuchen Sie es später noch einmal.",
   "driveLibraryCloudDiskCannotAdded": "Dieses Ablage kann derzeit nicht hinzugefügt werden. Bitte versuchen Sie es später erneut.",
   "driveLibraryMusicScoresRetainedDevice": "Vom Gerät gespeicherte Musiknoten",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "Namensreihenfolge je Format",
     "title": "Materialien",
     "sections": "Drive-Bereiche",
-    "search": "Materialien suchen",
+    "search": "Materialien in „{choirName}“ suchen",
     "path": "Ordnerpfad",
     "new": "Material hinzufügen",
     "add": {

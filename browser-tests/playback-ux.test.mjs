@@ -15,8 +15,7 @@ test(`attachment launcher, single bar, focus, follow and preparation reuse (chro
  const page=await context.newPage();let fileReads=0,workers=0;
  page.on('request',r=>{if(r.url().includes(`/attachments/${id}/file`))fileReads++;if(/prepare.worker/.test(r.url()))workers++;});
  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
- await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeAttached({timeout:20000});
- await expect(page.getByRole('dialog',{name:'阅读器使用指引',exact:true})).toHaveCount(0);
+ const guide=page.getByRole('dialog',{name:'阅读器使用指引',exact:true});await expect(guide).toBeVisible({timeout:20000});await guide.getByText('轻点任意处退出',{exact:true}).click();
  const reveal=async()=>{if(!await page.getByRole('button',{name:'练习谱',exact:true}).isVisible())await page.locator('.page-reader__viewport').click({position:{x:400,y:300}});};
  await reveal();await expect(page.getByRole('button',{name:'练习谱',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'编辑',exact:true}).click();await page.getByRole('button',{name:'完成编辑',exact:true}).click();

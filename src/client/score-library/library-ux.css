@@ -45,6 +45,7 @@
 .drive-search { flex: 1; min-width: 0; }
 .drive-search [data-rac] { min-width: 0; width: 100%; }
 .drive-header .drive-search input { min-height: 48px; border: 0; border-radius: 1.5rem; padding-inline: 1.15rem; background: var(--surface); font: inherit; }
+.drive-header .drive-search input:placeholder-shown { text-overflow: ellipsis; }
 .drive-page .file-library { padding-top: .25rem; padding-bottom: calc(7rem + var(--safe-bottom)); }
 .drive-page .library-workspace { margin-top: 0; }
 @media (max-width: 600px) {
@@ -186,24 +187,4 @@
 @keyframes returned-score {
   from { background: var(--brand-soft); outline: 1px solid var(--ui-line, #bdd0c4); outline-offset: -1px; }
   to { background: transparent; outline: 1px solid transparent; outline-offset: -1px; }
-}
-
-.drive-header:has(.drive-name) { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
-.drive-name {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 650;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.drive-header:has(.drive-name + .drive-sections) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
-.drive-name + .drive-sections + .drive-library-controls { grid-column: 1 / -1; }
-@media (min-width: 48rem) {
-  .drive-header:has(.drive-name) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .drive-header:has(.drive-name + .drive-sections) { grid-template-columns: minmax(0, 1fr) minmax(12rem, 1fr) minmax(0, 1.5fr); gap: 1.5rem; }
-  .drive-name + .drive-sections + .drive-library-controls { grid-column: auto; }
 }

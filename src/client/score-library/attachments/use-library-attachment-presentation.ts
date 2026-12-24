@@ -14,11 +14,7 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
     forScore(score: ScoreSummary) {
       const status = metadata.statusFor(score.id);
       const rows: ScoreAttachment[] = [];
-      if (status !== 'ready') {
-        // Generated scores are included in musicXmlCount but not in this directory.
-        const hasPractice = score.hasGeneratedXml !== undefined && (score.musicXmlCount ?? 0) > Number(score.hasGeneratedXml);
-        return { status, rows, count: visibleAttachmentCount(score), hasGeneratedXml: score.hasGeneratedXml ?? false, hasPractice };
-      }
+      if (status !== 'ready') return { status, rows, count: visibleAttachmentCount(score), hasGeneratedXml: score.hasGeneratedXml ?? false };
       let count = 0;
       let hasGeneratedXml = false;
       for (const item of metadata.itemsFor(score.id)) {
@@ -29,8 +25,7 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
           if (!item.trashExpiresAt) count++;
         }
       }
-      const hasPractice = rows.some(item => item.kind === 'musicxml' && !item.trashExpiresAt);
-      return { status, rows, count, hasGeneratedXml, hasPractice };
+      return { status, rows, count, hasGeneratedXml };
     },
   };
 }

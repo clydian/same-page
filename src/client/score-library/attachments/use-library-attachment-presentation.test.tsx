@@ -27,7 +27,7 @@ it.each([
   const fetcher = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [raw], collapsed, false, 'offline', 'user:user'));
   await waitFor(() => expect(view.result.current.forScore(raw).status).toBe('ready'));
-  expect(view.result.current.forScore(raw)).toEqual({ status: 'ready', count, hasGeneratedXml, hasPractice: items.includes(userXml), rows: items.filter(item => item.source !== 'generated') });
+  expect(view.result.current.forScore(raw)).toEqual({ status: 'ready', count, hasGeneratedXml, rows: items.filter(item => item.source !== 'generated') });
   expect(raw.attachmentCount).toBe(items.length || 1);
   expect(raw.hasGeneratedXml).toBeUndefined();
   expect(await readAttachmentDirectory(workspace, raw)).toEqual(items);
@@ -40,15 +40,13 @@ it('does not infer generated availability from a directory for a different score
   await save(legacy, [generated], new AbortController().signal);
   const newer = { ...legacy, updatedAt: 2 };
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [newer], collapsed, false, 'offline', 'user:user'));
-  await waitFor(() => expect(view.result.current.forScore(newer)).toEqual({ status: 'unavailable', rows: [], count: 1, hasGeneratedXml: false, hasPractice: false }));
+  await waitFor(() => expect(view.result.current.forScore(newer)).toEqual({ status: 'unavailable', rows: [], count: 1, hasGeneratedXml: false }));
 });
 
 it('keeps modern collapsed summaries on demand without fetching their directories', async () => {
   const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ attachments: [] }));
   const modern = { ...legacy, hasGeneratedXml: true, musicXmlCount: 1 };
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [modern], collapsed, true, 'online'));
-  expect(view.result.current.forScore(modern)).toMatchObject({ rows: [], count: 0, hasGeneratedXml: true, hasPractice: false });
-  expect(view.result.current.forScore({ ...modern, attachmentCount: 2 })).toMatchObject({ count: 1, hasPractice: false });
-  expect(view.result.current.forScore({ ...modern, attachmentCount: 2, musicXmlCount: 2 })).toMatchObject({ count: 1, hasPractice: true });
+  expect(view.result.current.forScore(modern)).toMatchObject({ rows: [], count: 0, hasGeneratedXml: true });
   expect(fetcher).not.toHaveBeenCalled();
 });

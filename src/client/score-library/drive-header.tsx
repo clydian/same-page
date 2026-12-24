@@ -21,13 +21,14 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
 }) {
   const t = useMessages("library");
   const { pathname, state } = useLocation();
+  const searchLabel = t(section === "materials" ? "materials.search" : "driveHeaderSearchMusicScores", { choirName });
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const materials = `${drive}/materials`;
   const previousMaterials = state?.materialsPath;
   const materialsPath = typeof previousMaterials === "string" &&
     (previousMaterials === materials || previousMaterials.startsWith(`${materials}/`)) ? previousMaterials : materials;
   return <header className="drive-header">
-    <h1 className="drive-name" title={choirName}>{choirName}</h1>
+    <h1 className="visually-hidden">{choirName}</h1>
     {showMaterials && <nav className="drive-sections" aria-label={t("materials.sections")}>
       <RootLink to={drive} parent={section === "materials" ? drive : undefined} state={section === "materials" ? { materialsPath: pathname } : state}
         aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</RootLink>
@@ -37,8 +38,8 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
     <div className="drive-library-controls">
       {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
       <Form className="library-search drive-search" role="search" onSubmit={event => event.preventDefault()}>
-        <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={section === "materials" ? t("materials.search") : t("driveHeaderSearchMusicScores", { choirName: String(choirName) })}>
-          <Input type="search" placeholder={t(section === "materials" ? "materials.search" : "driveHeaderSearchSheetMusic")} />
+        <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={searchLabel}>
+          <Input type="search" placeholder={searchLabel} />
         </TextField>
       </Form>
     </div>
