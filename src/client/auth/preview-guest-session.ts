@@ -1,5 +1,5 @@
 import { diagnosticFetch } from "../diagnostics/diagnostics";
-import { guestSessionResponseSchema } from "../../shared/choirs";
+import { guestSessionResponseSchema, previewChoirResponseSchema, type ChoirSummary } from "../../shared/choirs";
 
 export async function clearGuestSession(signal?: AbortSignal) {
   await diagnosticFetch("/api/guest/session", { method: "DELETE", ...(signal ? { signal } : {}) }).catch(() => null);
@@ -21,5 +21,15 @@ export async function clearPreviewGuestSession({
     return true;
   } catch {
     return false;
+  }
+}
+
+export async function loadPreviewChoir(signal?: AbortSignal): Promise<ChoirSummary | null> {
+  try {
+    const response = await diagnosticFetch("/api/guest/preview-choir", { signal });
+    if (!response.ok) return null;
+    return previewChoirResponseSchema.parse(await response.json()).choir;
+  } catch {
+    return null;
   }
 }
