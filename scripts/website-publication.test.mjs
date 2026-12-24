@@ -79,27 +79,45 @@ test("scheduled, automatic and manual attempts select the newest verified build 
   const runs = [run(3, f.mixed), run(2, f.app), run(1, f.website)];
   const api = async path => path.startsWith("actions/workflows/") ? { workflow_runs: runs } :
     { jobs: ["verify", "build", "deploy"].map(name => ({ name, conclusion:
-      name !== "verify" && path.includes("/3/") ? "skipped" : "success" })) };
+      name === "deploy" || (name === "build" && path.includes("/3/")) ? "skipped" : "success" })) };
   assert.deepEqual(await latestWebsite(api, "a/b", f.mixed, f.cwd), { sha: f.app, run: 2 });
   runs[0].event = "pull_request";
   await assert.rejects(latestWebsite(api, "a/b", f.mixed, f.cwd));
 });
 
-test("later website pushes cannot bypass missing Worker, failed deployment, or legacy Stable", async t => {
+test("a newer website waits without writes, then catches up after Worker and Stable", async t => {
   const f = fixture(t);
-  let live = f.app, state = "success", stable = f.base;
+  f.render("old");
+  await f.publish(f.base);
+  const count = f.writes.length;
+  f.render("new");
+  let live = f.app, state = "success", stable = f.base, installStatus = 200;
   const api = async path => path.startsWith("deployments?") ? [{ sha: live, id: 1 }] : [{ state }];
-  const request = async url => url.endsWith("/api/health") ? Response.json({ status: "ok", buildId: live }) :
-    new Response(`<meta name="same-page-build-id" content="${stable}">`, { headers: { "x-same-page-frontend": stable } });
-  const check = () => checkWebsiteRoutes(f.mixed, { cwd: f.cwd, api, request });
-  await assert.rejects(check(), /git diff/);
-  live = f.mixed;
+  const request = async (url, options) => {
+    if (url.endsWith("/api/health")) return Response.json({ status: "ok", buildId: live });
+    if (url.endsWith("/app/install")) {
+      assert.equal(options.redirect, "manual");
+      if (installStatus !== 200) return new Response(null, { status: installStatus, headers: { location: "/install" } });
+      return new Response(`<meta name="same-page-build-id" content="${stable}">`, { headers: { "x-same-page-frontend": stable } });
+    }
+    return new Response(readFileSync(f.cwd + new URL(url).pathname), { headers: { "content-type": "text/javascript" } });
+  };
+  const publish = () => f.publish(f.mixed, sha => checkWebsiteRoutes(sha, { cwd: f.cwd, api, request }));
+  assert.match(await publish(), /^deferred.*Worker/);
   state = "failure";
-  await assert.rejects(check(), /not verified/);
+  await assert.rejects(publish(), /not verified/);
+  live = f.mixed;
   state = "success";
-  await assert.rejects(check(), /Stable needs/);
+  installStatus = 503;
+  await assert.rejects(publish(), /preflight failed/);
+  installStatus = 307;
+  assert.match(await publish(), /^deferred.*Stable/);
+  installStatus = 200;
+  assert.match(await publish(), /^deferred.*Stable/);
+  assert.equal(f.writes.length, count);
   stable = f.website;
-  await check();
+  assert.equal(await publish(), "published");
+  assert.equal(await publish(), "unchanged");
 });
 
 test("all production writers queue and only successful main CI can wake automatic publication", () => {
