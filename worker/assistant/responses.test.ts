@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
 import { voiceTimeline, appendTurn, selection, type History } from "../../src/shared/score-assistant";
+import { proseStream } from "./prose";
 import { configurations, analyze } from "./responses";
 
 test("assistant requires its own key, explicit enablement and provider selection", () => {
@@ -355,6 +356,24 @@ function frame(delta: unknown, finish_reason: string) {
     { headers: { "Content-Type": "text/event-stream" } },
   );
 }
+
+test("closed inline Markdown streams immediately while a split tool fence stays hidden", () => {
+  const chunks = ["开头。", "看`第 3 小节`。", "先读节奏。", "再核对声部。"];
+  let shown = "";
+  const prose = proseStream((part) => {
+    shown += part;
+  }, false);
+  for (const [index, chunk] of chunks.entries()) {
+    prose.push(chunk);
+    expect(shown).toBe(chunks.slice(0, index + 1).join(""));
+  }
+  for (const chunk of ["`", "``js", 'on\n{"sur', 'face":{"components":[']) {
+    prose.push(chunk);
+    expect(shown).toBe(chunks.join(""));
+  }
+  expect(prose.flush()).toBe(true);
+  expect(shown).toBe(chunks.join(""));
+});
 
 test("lesson keeps wire fragments out of streamed prose and distinguishes a real tool step", async () => {
   const { lesson } = await import("./lesson");
