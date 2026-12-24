@@ -88,7 +88,7 @@ describe("AuthPage", () => {
     expect(await screen.findByLabelText("current route")).toHaveTextContent("/choirs/drive/scores/score");
   });
 
-  it.each(["/admin", "/admin/scores/score-1"])("returns an internal backend login to %s without joining a drive", async target => {
+  it.each(["/admin", "/admin/scores/score-1", "/choirs/other/rhythm?question=q-2"])("returns to %s without joining a drive", async target => {
     const previous = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       if (input === "/api/guest/session" && !init?.method) return Response.json({ choir: { id: "drive", name: "排练", guestAdmissionMode: "open" }, entryKind: "admission" });
@@ -873,7 +873,7 @@ function renderAuthPage(initialEntry = "/login") {
 
 function CurrentRoute() {
   const location = useLocation();
-  return <output aria-label="current route">{location.pathname}</output>;
+  return <output aria-label="current route">{location.pathname}{location.search}</output>;
 }
 
 function mockFirstPasswordFlow(override: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response | undefined> = async () => undefined) {

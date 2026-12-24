@@ -1,11 +1,12 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
-import { Link, useParams } from 'react-router-dom';
+import { practicePath } from './question-link';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
 import { attachmentAccept, attachmentFormat, attachmentNameSchema } from '../../shared/attachments';
 import { scoreDisplayName } from '../../shared/score-display-name';
@@ -115,13 +116,14 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
   const t = useMessages('practice');
   const entry = useMessages('entry');
   const online = useNetworkStatus();
+  const [params] = useSearchParams();
   const practice = t(exerciseType === 'rhythm' ? 'rhythmPractice' : 'sightPractice');
   return <div className="app-page">
     <TaskHeader title={practice} backTo={`/choirs/${choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {loading ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
-        : signedOut ? <p><Link to={loginHref(`/choirs/${choirId}/${exerciseType}`)}>{entry('identity.loginAgain')}</Link></p>
-        : denied ? <p role="status">{t('sight.needMember', { practice })}</p>
+        : signedOut ? <p><Link to={loginHref(practicePath(choirId, exerciseType, params.get('question')))}>{entry('drive.login')}</Link></p>
+        : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1">{entry('drive.join')}</Link></p>
           : <p role="status">{entry('identity.unreachable')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}
     </main>
@@ -217,7 +219,14 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   const reads = { ...props, onMemberDenied: memberDenied };
   const board = useChallengeRead<PracticeLeaderboard>(reads, { variant: leaderboardVariant(props.exerciseType) }, signal =>
     readPracticeLeaderboard(props.choirId, props.userId, exerciseType, signal), !denied);
-  const [selection, setSelection] = useState<{ question?: PublishedQuestion; fromCache?: boolean } | null>(null);
+  const [params, setParams] = useSearchParams();
+  const linkedId = params.get('question');
+  const [localSelection, setSelection] = useState<{ question?: PublishedQuestion; fromCache?: boolean } | null>(null);
+  const catalog = published.data?.questions;
+  // Resolve only from this member's catalog. A confirmed catalog supersedes saved copies.
+  const linked = linkedId !== null && (catalog ?? available?.map(copy => copy.question))?.find(item => item.id === linkedId);
+  const selection = useMemo(() => linkedId === null ? localSelection : linked ? { question: linked, fromCache: !catalog } : null,
+    [linkedId, localSelection, linked, catalog]);
   const recentKey = 'same-page:practice-piece:' + JSON.stringify([props.userId, props.choirId, exerciseType]);
   const [recentPiece, setRecentPiece] = useState(() => {
     try { return localStorage.getItem(recentKey); } catch { return null; }
@@ -300,18 +309,29 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     };
   }, [props.canReadCloud, denied, refreshQuestions, refreshBoard]);
   if (denied) {
-    if (selection) setSelection(null);
+    if (localSelection) setSelection(null);
     return <ChallengeEntry choirId={props.choirId} exerciseType={props.exerciseType} denied signedOut={published.authority === 'signed-out'} retry={refresh} />;
   }
   if (expired && !props.canReadCloud) return <ChallengeEntry choirId={props.choirId} exerciseType={props.exerciseType} denied={false} retry={refresh} />;
-  const catalog = published.data?.questions;
+  if (linkedId !== null && !linked) {
+    const pending = props.canReadCloud && !catalog && !published.error;
+    return <div className="app-page">
+      <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')} backTo={practicePath(props.choirId, exerciseType)}
+        backBehavior="parent" backLabel={t('sight.backToQuestions')} />
+      <main className="page-shell settings-page challenge-page">
+        {pending ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
+          : <p role="status">{catalog ? t('sight.questionMissing') : entry('identity.unreachable')}{' '}
+            {online && <button type="button" className="text-button" onClick={refresh}>{t('sight.retryLoad')}</button>}</p>}
+      </main>
+    </div>;
+  }
   const selectedQuestion = selection?.question && catalog?.find(question => question.id === selection.question?.id);
   const removed = selection?.question && ((catalog && selectedQuestion?.version !== selection.question.version)
     || (selection.fromCache && local !== undefined && !copies?.some(copy => copy.question.id === selection.question?.id
       && copy.question.version === selection.question.version) && (!props.canReadCloud || !selectedQuestion)));
   if (removed) setSelection(null);
   const activeQuestion = selectedQuestion ?? selection?.question;
-  if (selection && !removed) return <QuestionWorkspace {...reads} practiceCue={practiceCue} driveName={driveName}
+  if (selection && !removed) return <QuestionWorkspace key={linked ? `${linked.id}:${linked.version}` : undefined} {...reads} practiceCue={practiceCue} driveName={driveName}
     catalog={catalog ?? []} question={activeQuestion} pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
     showSolfege={showSolfege} setShowSolfege={setShowSolfege}
     audioMix={mix} canEditQuestion={selectedQuestion?.canEdit}
@@ -325,11 +345,15 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
       if (!question && selection.question?.id === id) setSelection(null);
       if (question && (selection.question?.id !== question.id || selection.question.version !== question.version)) {
         rememberPiece(question);
-        setSelection({ question });
+        if (!linked) setSelection({ question });
       }
       invalidateReadResources(key => key.owner === props.owner && key.driveId === props.choirId && key.variant === questionsVariant);
       refresh();
-    }} onBack={() => { setSelection(null); refresh(); }} />;
+    }} onBack={() => {
+      if (linked) { rememberPiece(linked); setParams({}, { replace: true }); }
+      setSelection(null);
+      refresh();
+    }} />;
   const cachedQuestions = available?.map(copy => copy.question).sort((a, b) => a.title.localeCompare(b.title));
   const shown = online && catalog ? catalog : cachedQuestions?.length ? cachedQuestions : undefined;
   const listPending = props.canReadCloud && !catalog && !published.error && !shown?.length;
@@ -356,8 +380,6 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
             refresh();
             return response.ok;
           } : undefined}
-          available={new Set(available?.map(copy => `${copy.question.id}:${copy.question.version}`))}
-          offlineLabel={libraryMessages('localStorageAvailableOffline')}
           leaderboard={props.canReadCloud ? board.data ?? (boardPending ? undefined : null) : null}
           reads={{ ...reads, scope }} open={(question) => {
             practiceCue.prepare();
@@ -370,10 +392,10 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
   </div>;
 }
 
-function QuestionList({ rename, questions, leaderboard, reads, open, available, offlineLabel, rhythm, recentPiece }: {
+function QuestionList({ rename, questions, leaderboard, reads, open, rhythm, recentPiece }: {
   recentPiece: string | null;
   rename?: (anchor: PublishedQuestion, name: string) => Promise<boolean>; questions: PublishedQuestion[]; leaderboard?: PracticeLeaderboard | null; reads: ChallengeReads & SummaryAccess;
-  open: (question: PublishedQuestion) => void; available: Set<string>; offlineLabel: string; rhythm: boolean;
+  open: (question: PublishedQuestion) => void; rhythm: boolean;
 }) {
   const t = useMessages('practice');
   const byQuestion = new Map<string, PracticeRankRow[]>();
@@ -387,16 +409,16 @@ function QuestionList({ rename, questions, leaderboard, reads, open, available, 
     {items.map(question => <QuestionCard key={question.id} question={question} top={byQuestion.get(question.id)}
       reads={reads} summary={summaries?.get(question.id)}
       rhythm={rhythm}
-      ready={Boolean(leaderboard)} offlineLabel={available.has(`${question.id}:${question.version}`) ? offlineLabel : undefined} open={open} />)}
+      ready={Boolean(leaderboard)} open={open} />)}
   </ul>;
   if (!questions.length) return <p className="challenge-empty">{t('sight.noPublished')}</p>;
   return <PieceCatalog rename={rename} key={JSON.stringify(reads.scope)} questions={questions}
     recentPiece={recentPiece} render={render} />;
 }
 
-function QuestionCard({ question, top, summary, reads, ready, open, offlineLabel, rhythm }: {
+function QuestionCard({ question, top, summary, reads, ready, open, rhythm }: {
   question: PublishedQuestion; top?: PracticeRankRow[]; summary?: RankSummary; ready: boolean;
-  open: (question: PublishedQuestion) => void; offlineLabel?: string;
+  open: (question: PublishedQuestion) => void;
   reads: ChallengeReads & SummaryAccess; rhythm: boolean;
 }) {
   const t = useMessages('practice');
@@ -406,7 +428,6 @@ function QuestionCard({ question, top, summary, reads, ready, open, offlineLabel
   const participants = summary?.count ?? (ready ? 0 : undefined);
   const label = t(expanded || summary?.personal ? 'sight.bestResults' : 'sight.topThree');
   const showDetailsButton = Boolean(rows?.length) || expanded;
-  const showVersions = question.version > 1;
   const enter = () => open(question);
   return <li className="challenge-card" onClick={event => {
     if (event.target instanceof Element && !event.target.closest('button, a')) enter();
@@ -414,8 +435,8 @@ function QuestionCard({ question, top, summary, reads, ready, open, offlineLabel
     <button type="button" className="challenge-card-open" onClick={enter}>
       <span><strong>{question.title}</strong>
         <QuestionSummary question={question} access={reads} />
-        <small className={question.publisher.kind === 'member' && question.publisher.own && !showVersions && !offlineLabel
-          ? 'visually-hidden' : undefined}>{publisherLabel(question.publisher, t)}{showVersions && ` · ${versionTag(question.version)}`}{offlineLabel && ` · ${offlineLabel}`}</small></span>
+        <small className={question.publisher.kind === 'member' && question.publisher.own
+          ? 'visually-hidden' : undefined}>{publisherLabel(question.publisher, t)}</small></span>
       <span className="singing-practice-link">
         <span className="visually-hidden">{t('practice')}</span>
         <ChevronRight size={16} aria-hidden="true" />
@@ -1003,6 +1024,19 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         event.target.setCustomValidity(value && !value.trim() ? t('sight.nameRequired') : '');
       }} />
   </div>;
+  async function shareQuestion() {
+    const url = new URL('/app' + practicePath(choirId, exerciseType, questionId), window.location.origin).href;
+    if (navigator.share) {
+      try { await navigator.share({ url }); return; }
+      catch (error) { if (error instanceof Error && error.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      feedback.setMessage(t('sight.linkCopied'), { duration: 4000 });
+    } catch {
+      window.prompt(t('sight.shareQuestion'), url);
+    }
+  }
   const exerciseLabel = t(rhythm ? 'rhythmPractice' : 'sightPractice');
   const groupName = destination === 'new' ? pieceName.trim() : destination === '' ? currentPiece?.name : target && questionPiece(target)?.name;
   const practiceContext = saved && (currentPiece?.name || publisherLabel(saved.publisher, t));
@@ -1014,6 +1048,8 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         <div className="challenge-standard-actions">
+          {saved && <button type="button" className="icon-button" aria-label={t('sight.shareQuestion')} title={t('sight.shareQuestion')}
+            onClick={() => void shareQuestion()}><Share2 size={18} aria-hidden="true" /></button>}
           {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
             onClick={() => {
               setStep(0); setDestination(undefined); setPieceName(undefined);

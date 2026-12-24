@@ -13,7 +13,7 @@ describe("login destinations", () => {
     expect(loginReturn(search)).toEqual({ target: createDriveHref });
   });
 
-  it.each(["//example.test", "https://example.test", "/choirs/drive/../admin", "/drives?create=1&next=//example.test"])(
+  it.each(["//example.test", "https://example.test", "/choirs/drive/../admin", "/choirs/drive/rhythm?question=q&join=1", "/drives?create=1&next=//example.test"])(
     "rejects unsupported destinations: %s", target => {
       expect(loginReturn(new URLSearchParams({ returnTo: target }).toString())).toBeNull();
     },
