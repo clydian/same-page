@@ -31,7 +31,7 @@ export function readGuestChoir(db: D1Database, session: Pick<GuestSession, "choi
     .bind(session.choirId, session.guestSessionVersion).first<ChoirEntry>();
 }
 
-// Guest sessions and membership joins share one invite budget, before code lookup.
+// A rehearsal can share one public IP. Bound total traffic independently of wrong guesses.
 export async function resolveAdmission<T extends GuestAdmissionRequest>(
   context: Context<AppEnvironment>,
   schema: ZodType<T>,
@@ -48,15 +48,32 @@ export async function resolveAdmission<T extends GuestAdmissionRequest>(
   }
 
   const identity = context.req.header("CF-Connecting-IP") ?? "local-development";
-  const key = await hashRateLimitIdentity(identity, secret);
-  const limit = await consumeRateLimit(db, key, { maxAttempts: 10, windowMs: 60_000 });
-  if (!limit.allowed) {
-    context.header("Retry-After", String(limit.retryAfterSeconds));
+  const limited = (seconds: number) => {
+    context.header("Retry-After", String(seconds));
     return context.json({ error: "try_again_later" }, 429);
-  }
+  };
+  const key = await hashRateLimitIdentity(identity, secret);
+  const traffic = await consumeRateLimit(db, `invite:${key}`, { maxAttempts: 300, windowMs: 60_000 });
+  if (!traffic.allowed) return limited(traffic.retryAfterSeconds);
 
+  // The budget check, current invite and failed guess must share a transaction.
+  // Otherwise simultaneous guesses could all observe the same remaining slot.
+  const now = Date.now();
   const joinCodeHash = await hashJoinCode(request.joinCode, secret);
-  const choir = await db.prepare(`${selectEntry} AND join_code_hash = ? AND guest_admission_mode = 'invite'`)
-    .bind(joinCodeHash).first<ChoirEntry>();
+  const invite = `${selectEntry} AND join_code_hash = ? AND guest_admission_mode = 'invite'`;
+  const [blocked, matches] = await db.batch([
+    db.prepare("SELECT window_expires_at FROM rate_limits WHERE key = ? AND count >= 10 AND window_expires_at > ?")
+      .bind(key, now),
+    db.prepare(invite).bind(joinCodeHash),
+    db.prepare(`INSERT INTO rate_limits (key, count, window_expires_at)
+      SELECT ?, 1, ? WHERE NOT EXISTS (${invite})
+      ON CONFLICT(key) DO UPDATE SET
+        count = CASE WHEN window_expires_at <= ? THEN 1 ELSE count + 1 END,
+        window_expires_at = CASE WHEN window_expires_at <= ? THEN excluded.window_expires_at ELSE window_expires_at END`)
+      .bind(key, now + 60_000, joinCodeHash, now, now),
+  ]);
+  const blockedUntil = blocked.results[0]?.window_expires_at;
+  if (typeof blockedUntil === "number") return limited(Math.ceil((blockedUntil - now) / 1000));
+  const choir = matches.results[0] as ChoirEntry | undefined;
   return choir ? { choir, request } : denied();
 }

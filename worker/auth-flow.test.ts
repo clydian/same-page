@@ -587,7 +587,7 @@ describe("authentication and choir boundaries", () => {
     });
     expect(provisioned.joinCode).toBe("AAAAAAAA");
 
-    const guestResponse = await callWorker("/api/guest/session", {
+    const enter = () => callWorker("/api/guest/session", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -598,6 +598,9 @@ describe("authentication and choir boundaries", () => {
         joinCode: provisioned.joinCode!,
       }),
     });
+    // A single exit IP must admit more than ten members with the same valid code.
+    const [guestResponse, ...others] = await Promise.all(Array.from({ length: 12 }, enter));
+    expect(others.every(response => response.status === 200)).toBe(true);
     expect(guestResponse.status).toBe(200);
     const guestCookie = cookieFrom(guestResponse);
     expect(guestCookie).toContain("same_page_guest=");
