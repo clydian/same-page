@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ChevronUp, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -92,12 +92,14 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
-    isKeyboardDismissDisabled={open} onOpenChange={next => { if (!next && !open) dismiss(false); }}>
+    isKeyboardDismissDisabled={aligning} onOpenChange={next => { if (!next && !aligning) dismiss(false); }}>
     <Modal ref={modal} className="app-modal practice-result-modal">
-      <Dialog exitDisabled={open} className="app-dialog practice-result-sheet">
-        <div className="practice-result-heading">
+      <Dialog exitDisabled={aligning} className="app-dialog practice-result-sheet">
+        <div className="practice-result-heading" data-details={open || undefined}>
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          {!open && <Button className="icon-button" aria-label={t('close')}
+          {open ? <Button className="icon-button" aria-label={t('sight.review')} isDisabled={aligning}
+            onPress={() => dismiss(false)}><ArrowLeft size={20} aria-hidden="true" /></Button>
+            : <Button className="icon-button" aria-label={t('close')}
             onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>}
         </div>
         {open && grade && <div className="practice-result-summary">
@@ -154,7 +156,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, paused, muted, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+export function PracticeReviewActions({ summary, reviewing, playing, paused, muted, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  summary?: { score: string; detail?: string; onDetails: () => void; onConfirm?: () => void };
   reviewing: boolean; playing: boolean; paused?: boolean; muted?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
@@ -167,11 +170,20 @@ export function PracticeReviewActions({ reviewing, playing, paused, muted, disab
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
-  return <div className="practice-review-actions">
-    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+  return <div className="practice-review-actions" data-summary={!!summary || undefined}>
+    {summary && <button type="button" className="practice-review-summary" aria-haspopup="dialog"
+      aria-label={`${t('resultSheet.title')} ${summary.score} ${summary.detail ?? ''}`} onClick={summary.onDetails}>
+      <span><strong>{summary.score}</strong>{summary.detail && <small>{summary.detail}</small>}</span>
+      <ChevronUp size={16} aria-hidden="true" />
+    </button>}
+    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!(onDone || summary?.onConfirm) && !playing}
       label={!onDone && paused ? t('reviewPlayback.resume') : undefined}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
+      : summary?.onConfirm ? <button key="confirm" className="primary-button" type="button" onClick={event => {
+        summary.onConfirm?.();
+        if (event.currentTarget.matches(':focus-visible')) replay.current?.focus({ preventScroll: true });
+      }}>{t('reviewPlayback.confirm')}</button>
       : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
         <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
       </button>}

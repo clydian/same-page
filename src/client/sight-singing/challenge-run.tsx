@@ -435,15 +435,20 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' &&
     (answer.status === 'ready' || answer.status !== 'preparing' && answerNotes.length > 0)));
   const rankStatus = submissionStatus
-    ?? (result.sheet && sightSingingResultSubmissionSchema.safeParse(attempt).success ? 'preview' : undefined);
-  const settle = () => {
+    ?? ((result.sheet || result.summary) && sightSingingResultSubmissionSchema.safeParse(attempt).success ? 'preview' : undefined);
+  const grade = take && {
+    score: take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
+    badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
+    detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
+      : t('resultSheet.noScorableNotes'),
+  };
+  const acknowledge = () => {
     if (board?.open) board.close();
     else {
-      if (take?.alignment === 'pending') changeDelayMode('fixed');
+      if (board && rankStatus && navigator.onLine) confirm();
       result.dismiss();
     }
   };
-
   return <div className="challenge-run" data-phase={state.phase} data-adjusting={adjusting || undefined}
     data-reviewing={result.reviewing || undefined} data-replaying={answerPlaying || undefined}
     onKeyDown={event => {
@@ -510,7 +515,11 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
         {adjusting && <div className="practice-adjustment-controls challenge-result-adjustment">
           <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={setLatencyDraft} />
         </div>}
-        <PracticeReviewActions reviewing={result.reviewing && !board} playing={answerPlaying}
+        <PracticeReviewActions reviewing={result.reviewing && !board}
+          summary={result.summary && grade ? {
+            score: grade.score, detail: grade.detail, onDetails: () => { stopAnswer(); result.details(); },
+            onConfirm: board && attempt && rankStatus ? acknowledge : undefined,
+          } : undefined} playing={answerPlaying}
           paused={paused} muted={!mix.voice && !mix.answer}
           disabled={!answerPlaying && (measuring || answer.status === 'preparing' || answer.status === 'unavailable')}
           preparing={answer.status === 'preparing'} onReplay={() => {
@@ -530,13 +539,8 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
     </section>}
 
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={selected.id}
-      attempt={attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
-      grade={take && {
-        score: take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) }),
-        badges: <ScoreBadges badge={take.review.badge} perfect={take.review.score.perfect} writtenOctave={take.review.score.writtenOctave} size={26} />,
-        detail: assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes })
-          : t('resultSheet.noScorableNotes'),
-      }}
+      attempt={!result.summary && attempt && rankStatus ? { ...attempt, status: rankStatus } : undefined}
+      grade={grade}
       delay={take && result.sheet ? { mode: take.delayMode, onMode: changeDelayMode, alignment: take.alignment,
         onAdjust: () => {
           beforeAlignment.current = clip ? 0 : replayTime;
@@ -545,9 +549,6 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
           result.adjust();
         },
       } : undefined}
-      onDismiss={settle} onAcknowledge={() => {
-        if (result.sheet && board && navigator.onLine) confirm();
-        settle();
-      }} />
+      onDismiss={board?.open ? board.close : result.complete} onAcknowledge={acknowledge} />
   </div>;
 }

@@ -140,6 +140,8 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await at(-75, 90);
   await touch();
   await expect(liveTaps).toHaveCount(1);
+  // The tap is timestamped independently of the next animation frame.
+  await expect(live.locator('.rhythm-track-cursor')).toBeVisible();
   const earlyPositions = await live.evaluate(element => ({
     phase: element.closest('.rhythm-run').dataset.phase,
     score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
@@ -164,6 +166,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(live.locator('[data-status], .rhythm-connection')).toHaveCount(0);
   if (evidence) await page.screenshot({ path: `${evidence}/phone-playing.png`, animations: 'disabled' });
   await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
+  await page.locator('.practice-review-summary').click();
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const shiftTrigger = resultSheet.getByRole('button', { name: 'Adjust manually', exact: true });
   await expect(resultSheet).toContainText('No consistent delay detected. Scored using your original taps.');
@@ -392,6 +395,7 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
     await pinTap(page, offset);
     await page.keyboard.press('Space');
   }
+  await page.locator('.practice-review-summary').click();
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const heading = resultSheet.locator('.practice-result-grade');
   await expect(heading).toContainText('80.42');
