@@ -11,7 +11,7 @@ import { syncAnnotations } from "../annotations/sync";
 import { activateVerifiedOfflineScore, findActiveOfflineFile } from "../platform/local-database";
 import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, localWorkspaceRecordKey, type LocalWorkspace } from "../platform/local-workspace";
 
-import { findVerifiedOfflineScore, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
+import { findVerifiedOfflineScore, verifyOfflineScore, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
 
 // Both entry points use the same verified replacement path. A failed attempt never
 // activates the new PDF or removes the previous copy or local drafts. Confirmed
@@ -61,12 +61,12 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
       blob, annotationSnapshot,
     };
     // Both inputs were checked before the immutable Blob was created.
-    // Check the snapshot now and verify the stored bytes after activation.
+    // Verify stored replacements before the activation transaction commits.
     if (!blob.size || !hasCompleteOfflineSnapshot(record)) throw new Error("offline_annotation_snapshot_incomplete");
     signal.throwIfAborted();
     progress?.("save");
-    await activateVerifiedOfflineScore(record, { activeKey: previous?.key ?? null, fileFence, signal });
-    const verified = await findVerifiedOfflineScore(workspace);
+    const replacement = await activateVerifiedOfflineScore(record, { activeKey: previous?.key ?? null, fileFence, signal }, verifyOfflineScore);
+    const verified = replacement ?? await findVerifiedOfflineScore(workspace);
     if (!verified || verified.versionId !== score.currentVersion.id) throw new Error("offline_copy_unavailable");
     return verified;
   } finally { download?.release(); }

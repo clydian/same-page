@@ -250,16 +250,16 @@ it('reports annotation preparation separately from verified PDF bytes and never 
   expect(await findVerifiedOfflineScore(f.workspace)).toBeNull();
 });
 
-it('identifies device write failures and keeps the previous verified version', async () => {
+it.each(['write', 'readback'])('keeps the previous verified version after a device %s failure', async failure => {
   const f = await fixture();
   expect((await f.client().prepare('explicit', async () => f.bytes)).phase).toBe('ready');
   const next = { ...f.score, currentVersion: { ...f.score.currentVersion, id: 'v2' } };
-  const put = vi.spyOn(localDatabase.offlineScores, 'put').mockImplementationOnce(() => {
-    throw new DOMException('Blob unavailable', 'UnknownError');
-  });
+  const fault = failure === 'write'
+    ? vi.spyOn(localDatabase.offlineScores, 'put').mockRejectedValueOnce(new DOMException('Quota', 'QuotaExceededError'))
+    : vi.spyOn(NodeBlob.prototype, 'arrayBuffer').mockRejectedValueOnce(new DOMException('Unreadable', 'NotReadableError'));
   try {
     expect(await f.client(next).prepare('explicit', async () => f.bytes)).toEqual({ phase: 'failed', reason: 'storage' });
-  } finally { put.mockRestore(); }
+  } finally { fault.mockRestore(); }
   expect((await findVerifiedOfflineScore(f.workspace))?.versionId).toBe('v1');
 });
 

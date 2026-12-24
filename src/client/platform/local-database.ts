@@ -390,8 +390,9 @@ export const localDatabase = new SamePageDatabase();
 export async function activateVerifiedOfflineScore(
   record: Omit<OfflineScoreRecord, "active" | "verifiedAt"> & { sessionEpoch?: string },
   expected?: { activeKey: string | null; fileFence?: string; signal?: AbortSignal },
+  verifyReplacement?: (stored: OfflineScoreRecord) => Promise<boolean>,
 ) {
-  await localDatabase.transaction(
+  return localDatabase.transaction(
     "rw",
     [localDatabase.system, localDatabase.offlineScores, localDatabase.offlineSnapshots, localDatabase.annotationLayers, localDatabase.annotations, localDatabase.annotationSyncCursors],
     async () => {
@@ -444,6 +445,16 @@ export async function activateVerifiedOfflineScore(
         verifiedAt: Date.now(),
       });
       expected?.signal?.throwIfAborted();
+      // Keep deletion of the old copy reversible until the replacement can be
+      // read back. Only the local Blob read and checksum need the transaction kept alive.
+      if (expected?.activeKey && verifyReplacement) {
+        const stored = await findActiveOfflineScore(record.ownerKey, record.choirId, record.scoreId);
+        if (!stored || stored.key !== record.key || !await Dexie.waitFor(verifyReplacement(stored))) {
+          throw new Error("offline_copy_unavailable");
+        }
+        expected.signal?.throwIfAborted();
+        return stored;
+      }
     },
   );
 }
