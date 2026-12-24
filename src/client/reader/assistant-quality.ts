@@ -70,7 +70,7 @@ export function prepareQuality(record: QualityRecord, names: string[], text: str
     return masked;
   }
   record.question = mask(record.question);
-  if (!record.omitted && text) record.answer = mask(text);
+  if (!record.omitted && text) record.answer = mask(text).slice(0, 12000);
 }
 
 export function startQuality(

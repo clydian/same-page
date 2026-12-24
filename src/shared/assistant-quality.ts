@@ -25,6 +25,12 @@ export const component = z.enum([
   "Slider",
   "DateTimeInput",
 ]);
+export const stepEvent = z.strictObject({
+  finish: z.enum(["stop", "length", "content-filter", "tool-calls", "error", "interrupted", "other"]),
+  toolStage: z.enum(["none", "input", "call", "invalid"]),
+  suppressed: z.boolean(),
+});
+export type StepEvent = z.infer<typeof stepEvent>;
 export const toolEvent = z.strictObject({
   name: z.enum(["read_musicxml", "read_page", "read_sources", "show_components", "invalid"]),
   outcome: z.enum(["ok", "issue", "handoff", "failed", "invalid"]),
@@ -73,6 +79,7 @@ export const qualityRecord = z.strictObject({
   outcome: z.enum([
     "ok",
     "incomplete",
+    "componentError",
     "timeout",
     "stopped",
     "offline",
@@ -101,6 +108,7 @@ export const qualityRecord = z.strictObject({
         category: z
           .enum(["timeout", "provider", "limit", "incomplete", "disconnect", "contextChanged", "disabled"])
           .optional(),
+        steps: z.array(stepEvent).max(6).optional(),
         tools: z.array(toolEvent).max(16),
       }),
     )

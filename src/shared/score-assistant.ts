@@ -57,6 +57,8 @@ const turn = z.strictObject({
   question: z.string().min(1).max(400),
   summary: z.string().min(1).max(800),
 });
+// Bound buffering of untrusted responses independently of the history sent back to the model.
+export const answerBuffer = 262144;
 const textBudget = 12000;
 const history = z.array(turn).refine((items) => JSON.stringify(items).length <= textBudget);
 export type History = z.infer<typeof history>;
@@ -178,7 +180,7 @@ export type Evidence = z.infer<typeof evidence>;
 const block = z.union([
   z.strictObject({
     type: z.enum(["Text", "Heading"]),
-    text: z.string().trim().min(1).max(12000),
+    text: z.string().trim().min(1).max(answerBuffer),
   }),
   z.strictObject({ type: z.enum(["Movement", "Keyboard", "Pitch", "Practice"]) }),
   z.strictObject({ type: z.literal("Tabs"), steps: z.array(z.string().trim().min(1).max(100)).max(4) }),
@@ -212,7 +214,7 @@ export function decodeResponse(response: unknown, source: Evidence["source"]): A
   const messages = envelope.output.filter((o) => o.type === "message");
   if (messages.length !== 1) throw Error("message");
   const [block] = z
-    .tuple([z.object({ type: z.literal("output_text"), text: z.string().max(12000) })])
+    .tuple([z.object({ type: z.literal("output_text"), text: z.string().max(answerBuffer) })])
     .parse(messages[0].content);
   const result = answer.parse(JSON.parse(block.text));
   if (source !== "xml" && result.basis === "events") throw Error("source");
