@@ -45,6 +45,7 @@
 .drive-search { flex: 1; min-width: 0; }
 .drive-search [data-rac] { min-width: 0; width: 100%; }
 .drive-header .drive-search input { min-height: 48px; border: 0; border-radius: 1.5rem; padding-inline: 1.15rem; background: var(--surface); font: inherit; }
+.drive-header .drive-search input:placeholder-shown { text-overflow: ellipsis; }
 .drive-page .file-library { padding-top: .25rem; padding-bottom: calc(7rem + var(--safe-bottom)); }
 .drive-page .library-workspace { margin-top: 0; }
 @media (max-width: 600px) {

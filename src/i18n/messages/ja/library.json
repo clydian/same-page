@@ -378,7 +378,6 @@
   "driveSettings": "ドライブ設定",
   "driveHeaderUseCloudDiskSettings": "インターネットに接続し、アクセスを確認した後、ドライブ設定を使用できるようになります。",
   "driveHeaderSearchMusicScores": "「{choirName}」で楽譜を検索",
-  "driveHeaderSearchSheetMusic": "楽譜を検索",
   "driveLibraryScoreListCannotUpdated": "スコアリストは一時的に更新できず、現在の内容が保持されます。後でもう一度試してください。",
   "driveLibraryCloudDiskCannotAdded": "このクラウド ディスクは現在追加できません。後でもう一度試してください。",
   "driveLibraryMusicScoresRetainedDevice": "デバイスが保持する楽譜",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "形式ごとの名前順",
     "title": "資料",
     "sections": "ドライブのセクション",
-    "search": "資料を検索",
+    "search": "「{choirName}」で資料を検索",
     "path": "フォルダーのパス",
     "new": "資料を追加",
     "add": {
