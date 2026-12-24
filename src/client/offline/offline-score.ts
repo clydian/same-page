@@ -23,7 +23,7 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
   if (workspace.choirId !== score.choirId || workspace.scoreId !== score.id) throw new Error("offline_score_scope_mismatch");
   // Without an active shell no complete offline copy can be activated. Reject
   // before starting background downloads, and recheck before activation below.
-  await ensureOfflineAppShell();
+  await ensureOfflineAppShell(signal);
   signal.throwIfAborted();
   // Optional metadata has its own timeout and write fences. It cannot gate PDF readiness.
   void prepareAttachmentDirectory(workspace, score, signal).catch(() => undefined);

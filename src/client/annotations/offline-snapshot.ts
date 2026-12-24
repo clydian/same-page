@@ -1,3 +1,4 @@
+import { untilAborted } from "../platform/abortable";
 import { isAssetBootstrap } from "../updates/worker-request";
 import {
   annotationLayerSummarySchema,
@@ -52,11 +53,42 @@ export async function captureOfflineAnnotationSnapshot(
   );
 }
 
-export async function ensureOfflineAppShell() {
+export async function ensureOfflineAppShell(signal?: AbortSignal) {
   if (!("serviceWorker" in navigator)) {
     throw new Error("service_worker_unavailable");
   }
-  const registration = await navigator.serviceWorker.getRegistration();
+  const workers = navigator.serviceWorker;
+  let registration = await workers.getRegistration();
+  // The reader can display a PDF before first install. Only background
+  // preparation waits, within its existing cancellation and timeout budget.
+  if (signal && !registration?.active && workers.ready) {
+    registration = await untilAborted(workers.ready, signal);
+  }
   if (!registration) throw new Error("service_worker_not_registered");
+  // ready can resolve to the temporary asset router. Wait for the real
+  // installer, never force an update or require this tab to be controlled.
+  if (signal && isAssetBootstrap(registration.active)) {
+    await waitForFullShell(registration, signal);
+  }
   if (!registration.active || isAssetBootstrap(registration.active)) throw new Error("service_worker_not_active");
+}
+
+async function waitForFullShell(registration: ServiceWorkerRegistration, signal: AbortSignal) {
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  try {
+    await untilAborted(new Promise<void>(resolve => {
+      const observe = () => {
+        const worker = registration.installing ?? registration.waiting ?? registration.active;
+        if (!worker || isAssetBootstrap(worker)) return;
+        const changed = () => {
+          if (worker.state === "activated" || worker.state === "redundant") resolve();
+        };
+        worker.addEventListener("statechange", changed, options);
+        changed();
+      };
+      registration.addEventListener("updatefound", observe, options);
+      observe();
+    }), signal);
+  } finally { listeners.abort(); }
 }
