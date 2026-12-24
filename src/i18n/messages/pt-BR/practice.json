@@ -373,10 +373,6 @@
     "unrecorded": "Não gravado",
     "low": "{n} cents abaixo",
     "high": "{n} cents acima",
-    "bar": "Compasso",
-    "paused": "Em pausa",
-    "ended": "Concluído",
-    "unapplied": "Não aplicado",
     "noTaps": "Nenhuma batida detectada"
   },
   "resultSheet": {

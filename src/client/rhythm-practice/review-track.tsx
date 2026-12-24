@@ -47,9 +47,10 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, onPlay, measure, playing, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ detailed, review, timeline, speed, start, end, playbackTime, selected, onSelect, onPlay, measure, playing, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
+  detailed: boolean;
   measure: RhythmTimeline['measures'][number];
   onPlay?: (visit: number, restart?: boolean, key?: string) => void;
   playing: boolean;
@@ -105,7 +106,7 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
     <div className="rhythm-track-detail">
       <output hidden={selected.visit !== measure.visit}>
         <span>{visitLabel(selected.visit)}</span>{' · '}
-        {note?.errorBeats != null && note.errorMs !== null
+        {detailed && note?.errorBeats != null && note.errorMs !== null
           ? <>{t(`rhythm.${note.status}`)}{' '}
             <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
             <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>

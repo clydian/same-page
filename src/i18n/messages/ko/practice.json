@@ -373,10 +373,6 @@
     "unrecorded": "녹음 안 됨",
     "low": "{n}센트 낮음",
     "high": "{n}센트 높음",
-    "bar": "이 마디",
-    "paused": "일시 정지",
-    "ended": "종료",
-    "unapplied": "미적용",
     "noTaps": "감지된 탭 없음"
   },
   "resultSheet": {

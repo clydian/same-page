@@ -373,10 +373,6 @@
     "unrecorded": "Non enregistré",
     "low": "{n} cents trop bas",
     "high": "{n} cents trop haut",
-    "bar": "Mesure",
-    "paused": "En pause",
-    "ended": "Terminé",
-    "unapplied": "Non appliqué",
     "noTaps": "Aucune frappe détectée"
   },
   "resultSheet": {

@@ -196,6 +196,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   });
   const oldResults = await holdNextRead(t, cold, speedRanking);
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
+  await cold.getByRole("button", { name: "本次成绩", exact: true }).click();
   await cold.getByRole("button", { name: "确认成绩", exact: true }).click();
   await cold.getByRole("button", { name: "再试一次", exact: true }).click();
   await posting.promise;
@@ -235,6 +236,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await cold.route(resultsUrl, route => route.request().method() === "POST"
     ? route.fulfill({ status: 403, json: { error: "permission_denied" } }) : route.continue());
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
+  await cold.getByRole("button", { name: "本次成绩", exact: true }).click();
   await cold.getByRole("button", { name: "确认成绩", exact: true }).click();
   await expect(cold.getByText("视唱练习仅对当前云盘成员开放。", { exact: true })).toBeVisible({ timeout: 12_000 });
   await expect(cold.locator(".challenge-run")).toHaveCount(0);

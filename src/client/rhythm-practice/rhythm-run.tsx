@@ -57,11 +57,11 @@ function autoAlignTake(take: Take): Take {
 }
 
 export function RhythmRun({ practiceCue, document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
-  questionVersion, onResult, board, onAudioBusy, mix, setMix }: {
+  questionVersion, onResult, board, onAudioBusy, mix, reviewTools }: {
   practiceCue: ReturnType<typeof createPracticeCue>; document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
-  board?: PracticeBoard; mix: RhythmReviewMix; setMix: (change: (current: RhythmReviewMix) => RhythmReviewMix) => void;
+  board?: PracticeBoard; mix: RhythmReviewMix; reviewTools: HTMLDivElement | null;
   onAudioBusy: (busy: boolean) => void;
 }) {
   const t = useMessages('practice');
@@ -344,11 +344,9 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
     {take && takeScore && result.reviewing && <PracticeReviewSummary voice={selected.label}
       score={t('sight.takeScore', { score: formatScore(takeScore.points) })}
       detail={takeScore.taps.length ? t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }) : t('reviewPlayback.noTaps')}
-      alignment={aligned ? defaultShift : alignment?.kind}
       status={takeScore.points ? rankStatus : undefined}
-      onDetails={result.pending ? () => { stopReplay(true); setClipVisit(undefined); result.details(); } : undefined}
-      onConfirm={result.pending && board && submission && navigator.onLine ? () => { confirm(); result.dismiss(); } : undefined} />}
-    <ChallengeNotation reviewCursor={result.reviewing ? replayTime !== null : undefined} score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
+      onDetails={result.pending ? () => { stopReplay(); result.details(); } : undefined} />}
+    <ChallengeNotation reviewTools={reviewTools} reviewCursor={result.reviewing ? replayTime !== null : undefined} score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
       elapsed={position} positioned={phase === 'tap' || phase === 'review'} followRun={attempt + (reviewPick?.revision ?? 0)} attemptReset={attempt}
       bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
       onReady={() => demonstrate()} onMeasure={phase === 'ready' ? demonstrate : result.reviewing ? index => {
@@ -380,7 +378,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
         {review && take && takeScore && reviewView && picked ? <>
           <RhythmReviewTrack review={reviewView} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}
             start={-Math.max(rhythmLatencyLimit / 1000, take.timing.opening?.window ?? 0)} end={take.timing.end}
-            measure={measure} selected={selectedPoint ?? picked} onSelect={inspect}
+            detailed={adjusting || !!reviewPick} measure={measure} selected={selectedPoint ?? picked} onSelect={inspect}
             onPlay={result.reviewing ? replay : undefined} playing={playing} visitLabel={visitLabel} />
           <section className="practice-review-panel" aria-label={t('sight.review')} inert={result.sheet}>
             {adjusting && <div className="practice-adjustment-controls rhythm-review-adjustment">
@@ -400,9 +398,8 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
             </div>}
             <PracticeReviewActions reviewing={result.reviewing && !board} playing={playing} onRetry={retry}
               transport={result.reviewing ? { measure: visitLabel(measure.visit), single: !!clip, ended,
-                paused: !playing && replayTime !== null, muted: !mix.answer && !mix.taps, rhythm: true,
-                input: mix.taps, answer: mix.answer, setInput: taps => setMix(current => ({ ...current, taps })),
-                setAnswer: answer => setMix(current => ({ ...current, answer })), bar: () => replay(measure.visit), full: () => replay() } : undefined}
+                paused: !playing && replayTime !== null, muted: !mix.answer && !mix.taps,
+                bar: () => replay(measure.visit), full: () => replay() } : undefined}
               onDone={adjusting ? applyAdjustment : undefined} onReplay={() => {
                 if (playing) stopReplay();
                 else replay(clipVisit, false, selectedPoint?.key);
@@ -434,6 +431,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
           (delayMode === 'auto' ? autoAlignTake(current) : { ...current, delayMode })),
         alignment: aligned ? defaultShift : alignment?.kind,
         onAdjust: () => {
+          stopReplay(true); setClipVisit(undefined);
           setReviewPick(previous => previous?.key === picked.key ? previous : { key: picked.key, revision: 0 });
           result.adjust();
         },

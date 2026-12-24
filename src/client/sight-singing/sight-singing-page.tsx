@@ -731,6 +731,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const [deleting, setDeleting] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
   const [panel, setPanel] = useState<'settings' | 'scores' | 'mixer' | null>(null);
+  const [reviewTools, setReviewTools] = useState<HTMLDivElement | null>(null);
   const [rhythmMix, setRhythmMix] = useState<RhythmReviewMix>({ taps: 1, answer: 1 });
   const [measuring, setMeasuring] = useState(false);
   const saveLifetime = useRef<AbortController | null>(null);
@@ -1008,6 +1009,15 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const groupName = destination === 'new' ? pieceName.trim() : destination === '' ? currentPiece?.name : target && questionPiece(target)?.name;
   const practiceContext = saved && (currentPiece?.name || publisherLabel(saved.publisher, t));
   const editorSubtitle = step === 2 ? [exerciseLabel, groupName || t('sight.unfiled'), title.trim()].join(' · ') : exerciseLabel;
+  const editQuestion = () => {
+    setPanel(null);
+    setStep(0); setDestination(undefined); setPieceName(undefined);
+    const entries = saved?.singing?.parts.map(({ track, name, tag }) =>
+      [JSON.stringify([String(track), name || t('sight.part', { number: track + 1 })]), tag ?? ''] as const) ?? [];
+    setSelection(saved?.singing?.restricted ? entries.map(([key]) => key) : undefined);
+    setTags(Object.fromEntries(entries));
+    setSourceMode('saved'); setEditing(true);
+  };
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? editorSubtitle : `${practiceContext}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
@@ -1015,15 +1025,8 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         <div className="challenge-standard-actions">
-          {canEdit && <button type="button" className="icon-button" aria-label={t('sight.edit')} title={t('sight.edit')}
-            onClick={() => {
-              setStep(0); setDestination(undefined); setPieceName(undefined);
-              const entries = saved?.singing?.parts.map(({ track, name, tag }) =>
-                [JSON.stringify([String(track), name || t('sight.part', { number: track + 1 })]), tag ?? ''] as const) ?? [];
-              setSelection(saved?.singing?.restricted ? entries.map(([key]) => key) : undefined);
-              setTags(Object.fromEntries(entries));
-              setSourceMode('saved'); setEditing(true);
-            }}><Pencil size={18} aria-hidden="true" /></button>}
+          {canEdit && <button type="button" className="icon-button challenge-edit" aria-label={t('sight.edit')} title={t('sight.edit')}
+            onClick={editQuestion}><Pencil size={18} aria-hidden="true" /></button>}
           {(board || saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
             title={t('sight.bestResults')} aria-haspopup="dialog" disabled={!board || audioBusy || measuring} data-score-pending={!board || undefined}
             onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
@@ -1041,6 +1044,10 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         </div>
         <PracticePanel title={t('settings')} compact disabled={rhythm && audioBusy} icon={<Settings size={20} aria-hidden="true" />}
           triggerRef={settingsButton} isOpen={settingsOpen} onOpenChange={open => setPanel(open ? 'settings' : null)}>
+          <div ref={setReviewTools} className="practice-review-tools" />
+          {canEdit && <button type="button" className="text-button practice-review-edit" onClick={editQuestion}>
+            <Pencil size={16} aria-hidden="true" />{t('sight.edit')}
+          </button>}
           {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
             : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
               showSolfege={showSolfege} setShowSolfege={setShowSolfege}
@@ -1172,13 +1179,13 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun practiceCue={practiceCue}
-        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={choosePart} visitLabel={visitLabel} mix={rhythmMix} setMix={setRhythmMix}
+        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={choosePart} visitLabel={visitLabel} mix={rhythmMix} reviewTools={reviewTools}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}
       {!editing && loaded.document && selected && <ChallengeRun practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
         selectPart={choosePart} questionVersion={version} panelOpen={panelOpen}
-        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} setMix={audioMix[1]}
+        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} reviewTools={reviewTools}
         onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}
         board={board}
         measuring={measuring} onMeasure={setMeasuring} />}

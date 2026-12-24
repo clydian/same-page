@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { AlphaTabApi, LayoutMode, model, NotationElement, PlayerMode, StaveProfile, type rendering } from '@coderline/alphatab';
 import { isPointerDrag, ScoreFollowSession, type PointerPosition } from '@same-page/player/score-follow';
 import { createSolfegeOverlay } from '@same-page/player/solfege-degree';
@@ -210,8 +211,9 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
+export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
+  reviewTools?: HTMLDivElement | null;
   reviewCursor?: boolean;
   partView?: 'part' | 'unmatched';
   attemptReset: number;
@@ -474,8 +476,7 @@ export function ChallengeNotation({ reviewCursor, score, voice, partView, melody
 
   const noteScrollIntent = () => scrollIntent.noteManualScrollIntent(performance.now());
 
-  return <div className="challenge-score-view" data-score-scope={scope} data-scroll-direction={direction}>
-    <div className="challenge-notation-tools">
+  const tools = <div className="challenge-notation-tools">
       <span className="challenge-notation-tempo" aria-label={t('adjustedTempo', { beat: tempoBeat, bpm: String(bpm) })}>{tempoBeat} = {bpm}</span>
       <NotationZoom ready={Boolean(rendered)} scale={scale} defaultScale={defaultScale} pinchHint={false} onChange={value => {
         if (value === scale) return;
@@ -496,7 +497,11 @@ export function ChallengeNotation({ reviewCursor, score, voice, partView, melody
         <option value="vertical">{t('sight.scrollVertical')}</option>
         <option value="horizontal">{t('sight.scrollHorizontal')}</option>
       </select>
-    </div>
+    </div>;
+  const issue = feedback?.find(item => item.visit === currentVisit && !item.unrecorded &&
+    (item.status === 'wrongNote' || item.status === 'missed' || item.status === 'sharp' || item.status === 'flat'));
+  return <div className="challenge-score-view" data-score-scope={scope} data-scroll-direction={direction}>
+    {reviewCursor === undefined ? tools : reviewTools && createPortal(tools, reviewTools)}
     <div ref={viewport} className="challenge-notation" role="group" aria-label={t('sight.notation')} tabIndex={0}
     onWheel={noteScrollIntent}
     onKeyDown={event => {
@@ -555,11 +560,17 @@ export function ChallengeNotation({ reviewCursor, score, voice, partView, melody
       </div>}
     </div>
     </div>
-    {selected && detail && <output className="challenge-note-detail">
+    {selected && detail ? <output className="challenge-note-detail">
       <b>{t('sight.currentTarget', { pitch: pitchName(selected.note.midi) })}</b>
       {!detail.unrecorded && detail.sung != null && <span>{t('sight.currentPitch', { pitch: pitchName(Math.round(detail.sung)) })}</span>}
       <span>{detail.unrecorded ? t('reviewPlayback.unrecorded') : detail.cents === null || !detail.cents ? t(`sight.${detail.status}`)
         : t(detail.cents < 0 ? 'reviewPlayback.low' : 'reviewPlayback.high', { n: Math.abs(detail.cents) })}</span>
+    </output> : reviewCursor !== undefined && !rhythm && <output className="challenge-note-detail">
+      {issue && <>
+        {issue.midi != null && <b>{t('sight.currentTarget', { pitch: pitchName(issue.midi) })}</b>}
+        {issue.sung != null && <span>{t('sight.currentPitch', { pitch: pitchName(Math.round(issue.sung)) })}</span>}
+        <span>{t(issue.cents ? issue.cents < 0 ? 'sight.flat' : 'sight.sharp' : `sight.${issue.status}`)}</span>
+      </>}
     </output>}
     {manual && positioned && <button type="button" className="secondary-button challenge-resume-follow" onClick={() => {
       scrollIntent.restore();

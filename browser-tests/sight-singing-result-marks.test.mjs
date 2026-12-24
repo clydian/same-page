@@ -156,7 +156,9 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(selectedBar).toBeVisible();
   await expect.poll(solfege).toBe('Re');
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1)?.offset)).toBe(2);
+  await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await page.getByRole('combobox', { name: '谱面范围' }).selectOption('full');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"]').first()).toBeAttached();
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"][aria-description]')).toHaveCount(0);
 
@@ -175,7 +177,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(run.getByRole('button', { name: '重听' })).toBeVisible();
   await expect(selectedBar).toBeVisible();
   await expect(cursor).toHaveCount(0);
-  await run.getByRole('button', { name: '整段', exact: true }).click();
+  await run.locator('.practice-review-scope select').selectOption('full');
   await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(4);
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).context.currentTime)).toBeGreaterThan(.25);
   await pause.click();
@@ -329,9 +331,9 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(grade).toHaveText(/88\.89/);
   await expect(results.locator('.practice-result-ranking')).toBeVisible();
   await results.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(run.getByRole('button', { name: '确认成绩' })).toBeVisible();
+  await run.getByRole('button', { name: '本次成绩', exact: true }).click();
   const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
-  await run.getByRole('button', { name: '确认成绩' }).click();
+  await results.getByRole('button', { name: '确认成绩' }).click();
   const response = await saved;
   assert.ok(response.ok());
   assert.equal(response.request().postDataJSON().score, 88.89);

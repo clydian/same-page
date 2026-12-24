@@ -373,10 +373,6 @@
     "unrecorded": "Not recorded",
     "low": "{n} cents flat",
     "high": "{n} cents sharp",
-    "bar": "This bar",
-    "paused": "Paused",
-    "ended": "Finished",
-    "unapplied": "Not applied",
     "noTaps": "No taps detected"
   },
   "resultSheet": {

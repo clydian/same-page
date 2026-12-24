@@ -306,7 +306,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect.poll(async () => (await replayAudio(page)).filter(sound => sound.channels === 1).length).toBe(4);
   await stopReplay.click();
   await expect(run.getByRole('button', { name: 'Resume' })).toBeVisible();
-  await run.getByRole('button', { name: 'Full take' }).click();
+  await run.locator('.practice-review-scope select').selectOption('full');
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(mixer).toBeVisible();
   const settings = page.getByRole('button', { name: 'Practice settings', exact: true });
@@ -355,6 +355,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await tabletPad.tap();
   await expect(short.locator('.rhythm-live-track [data-lane=you]')).toHaveCount(1);
   await expect(short).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
+  await wide.getByRole('button', { name: 'Your score', exact: true }).tap();
   await wide.getByRole('button', { name: 'Confirm score', exact: true }).tap();
   await expect(short.locator('.practice-review-actions')).toBeInViewport({ ratio: 1 });
   await short.getByRole('button', { name: 'Replay', exact: true }).click();

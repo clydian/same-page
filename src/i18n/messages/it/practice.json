@@ -373,10 +373,6 @@
     "unrecorded": "Non registrato",
     "low": "{n} cent sotto",
     "high": "{n} cent sopra",
-    "bar": "Battuta",
-    "paused": "In pausa",
-    "ended": "Finito",
-    "unapplied": "Non applicato",
     "noTaps": "Nessun colpo rilevato"
   },
   "resultSheet": {

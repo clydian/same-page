@@ -180,7 +180,9 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(button('回听')).toBeEnabled();
+  await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await scope.selectOption('part');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
   await expect(alto).toHaveCount(0);
   await sharp.click();

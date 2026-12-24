@@ -373,10 +373,6 @@
     "unrecorded": "未録音",
     "low": "{n} セント低い",
     "high": "{n} セント高い",
-    "bar": "この小節",
-    "paused": "一時停止中",
-    "ended": "終了",
-    "unapplied": "未適用",
     "noTaps": "タップなし"
   },
   "resultSheet": {

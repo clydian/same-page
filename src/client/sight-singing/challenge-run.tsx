@@ -66,8 +66,8 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
 }
 
 export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, setMix, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
-  setMix: (change: (current: ChallengeMix) => ChallengeMix) => void;
+  mix, reviewTools, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  reviewTools: HTMLDivElement | null;
   practiceCue: ReturnType<typeof createPracticeCue>;
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
   selectPart: (id: string) => void; questionVersion: number;
@@ -455,13 +455,12 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
       }
     }}>
     {adjusting && <PracticeAdjustmentHeader onBack={cancelAlignment} />}
-    {take && result.reviewing && <PracticeReviewSummary voice={selected.label} alignment={take.alignment}
+    {take && result.reviewing && <PracticeReviewSummary voice={selected.label}
       score={take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) })}
       detail={assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes }) : t('resultSheet.noScorableNotes')}
       status={submissionStatus === 'failed' || submissionStatus === 'unconfirmed' ? t(`resultSheet.${submissionStatus}`) : undefined}
-      onDetails={result.pending ? () => { stopAnswer(); result.details(); } : undefined}
-      onConfirm={result.pending && board && attempt && navigator.onLine && sightSingingResultSubmissionSchema.safeParse(attempt).success ? () => { confirm(); result.dismiss(); } : undefined} />}
-    <ChallengeNotation reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
+      onDetails={result.pending ? () => { stopAnswer(); result.details(); } : undefined} />}
+    <ChallengeNotation reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
       onReady={cuePart} sounding={sounding} onNote={canTap ? selectNote : undefined} onMeasure={state.phase === 'result' && canTap ? playMeasure : undefined}
@@ -520,8 +519,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
         </div>}
         <PracticeReviewActions reviewing={result.reviewing && !board} playing={answerPlaying}
           transport={result.reviewing ? { measure: measureLabel, single: !!clip, paused, ended, muted: !mix.voice && !mix.answer,
-            input: mix.voice, answer: mix.answer, setInput: voice => setMix(current => ({ ...current, voice })),
-            setAnswer: answer => setMix(current => ({ ...current, answer })), bar: () => playBar(measure), full: () => playBar() } : undefined}
+            bar: () => playBar(measure), full: () => playBar() } : undefined}
           disabled={!answerPlaying && (measuring || answer.status === 'preparing' || answer.status === 'unavailable')}
           preparing={answer.status === 'preparing'} onReplay={() => {
             if (answerPlaying) stopAnswer();

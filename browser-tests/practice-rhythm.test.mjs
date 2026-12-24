@@ -343,6 +343,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await expect(headline).toContainText('100.00 points');
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', { name: 'Practice settings', exact: true }).click();
   await Promise.all([noPublication(), page.getByRole('button', { name: 'Edit question', exact: true }).click()]);
   await expect(run).toHaveCount(0);
   assert.equal(writes.length, 4);

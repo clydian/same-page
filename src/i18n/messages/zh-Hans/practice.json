@@ -373,10 +373,6 @@
     "unrecorded": "未录到",
     "low": "偏低 {n} 音分",
     "high": "偏高 {n} 音分",
-    "bar": "本节",
-    "paused": "已暂停",
-    "ended": "已结束",
-    "unapplied": "未应用",
     "noTaps": "未检测到敲击"
   },
   "resultSheet": {

@@ -96,7 +96,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   await voice.fill('0');
   await expect.poll(levels).toEqual([0, 0]);
   await button('关闭').click();
-  await expect(run.locator('.practice-review-scope')).toContainText('已静音');
+  await expect(run.locator('.practice-review-muted')).toContainText('已静音');
   await openMixer();
   await piano.fill('0.5');
   await expect.poll(levels).toEqual([0, 50]);

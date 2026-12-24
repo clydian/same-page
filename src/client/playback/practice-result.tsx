@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Drum, Mic, Piano, Play, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -50,7 +50,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     const confirmed = acknowledged || flight.current !== null;
     flight.current?.cancel();
     flight.current = null;
-    restoreFocus.current = board?.target.current ?? null;
+    restoreFocus.current = confirmed || !open ? board?.target.current ?? null : null;
     if (confirmed) onAcknowledge(); else onDismiss();
   };
   const acknowledge = () => {
@@ -166,68 +166,42 @@ export function PracticeReviewActions({ reviewing, playing, transport, disabled,
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
-  return <>
-    {transport && <div className="practice-review-scope">
-      <button type="button" className="text-button" disabled={disabled} onClick={transport.bar} aria-pressed={transport.single}>
-        <Play size={14} aria-hidden="true" />{transport.measure}
-      </button>
-      <div className="practice-review-sources">
-        <ReviewSource rhythm={transport.rhythm} level={transport.input} onChange={transport.setInput} />
-        <ReviewSource piano level={transport.answer} onChange={transport.setAnswer} />
-      </div>
-      <span role="status">{transport.muted ? t('reviewPlayback.muted') : transport.paused ? t('reviewPlayback.paused') :
-        transport.ended ? t('reviewPlayback.ended') : null}</span>
-      <button type="button" className="text-button" disabled={disabled} aria-pressed={!transport.single} onClick={transport.full}>
-        <Play size={14} aria-hidden="true" />{t('reviewPlayback.full')}
-      </button>
-    </div>}
-    <div className="practice-review-actions">
-      <PracticeReviewPlay ref={replay} playing={playing} label={transport && t(transport.paused ? 'reviewPlayback.resume' : transport.ended ? 'reviewPlayback.again' : transport.single ? 'reviewPlayback.bar' : 'sight.latency.listen')} secondary={!!onDone && !playing}
+  return <div className="practice-review-actions">
+    <div className="practice-review-player">
+      <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+        label={transport && t(transport.paused ? 'reviewPlayback.resume' : transport.ended ? 'reviewPlayback.again' : 'sight.latency.listen')}
         disabled={disabled} preparing={preparing} onClick={onReplay} />
-      {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
-        : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
-          <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-        </button>}
+      {transport && <label className="practice-review-scope">
+        <span>{transport.single ? transport.measure : t('reviewPlayback.full')}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+        <select aria-label={t('sight.measureRange')} value={transport.single ? 'bar' : 'full'} disabled={disabled}
+          onChange={event => event.target.value === 'bar' ? transport.bar() : transport.full()}>
+          <option value="full">{t('reviewPlayback.full')}</option>
+          <option value="bar">{transport.measure}</option>
+        </select>
+      </label>}
     </div>
-  </>;
+    {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
+      : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
+        <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
+      </button>}
+    {transport?.muted && <span className="practice-review-muted" role="status">{t('reviewPlayback.muted')}</span>}
+  </div>;
 }
 
 type ReviewTransport = {
   measure: string; single: boolean; paused: boolean; ended: boolean; muted: boolean; full: () => void; bar: () => void;
-  rhythm?: boolean; input: number; answer: number; setInput(value: number): void; setAnswer(value: number): void;
 };
 
-function ReviewSource({ piano, rhythm, level, onChange }: {
-  piano?: boolean; rhythm?: boolean; level: number; onChange: (level: number) => void;
+export function PracticeReviewSummary({ score, detail, voice, status, onDetails }: {
+  score: string; detail: string; voice: string; status?: string; onDetails?: () => void;
 }) {
   const t = useMessages('practice');
-  const previous = useRef(1);
-  const Icon = piano ? Piano : rhythm ? Drum : Mic;
-  const label = t(piano ? 'sight.replayAnswer' : rhythm ? 'rhythm.replayTaps' : 'sight.replayVoice');
-  return <button type="button" className="icon-button" aria-pressed={level > 0} aria-label={label} title={label}
-    onClick={() => {
-      if (level) previous.current = level;
-      onChange(level ? 0 : previous.current);
-    }}>
-    <Icon size={18} aria-hidden="true" />
-  </button>;
-}
-
-export function PracticeReviewSummary({ score, detail, voice, alignment, status, onDetails, onConfirm }: {
-  score: string; detail: string; voice: string; status?: string; alignment?: PracticeAutomaticAlignment;
-  onDetails?: () => void; onConfirm?: () => void;
-}) {
-  const t = useMessages('practice');
-  const offset = typeof alignment === 'number'
-    ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
-    : alignment ? t('reviewPlayback.unapplied') : undefined;
   const info = <><strong>{score}</strong><span>{voice} · {detail}
-    {offset && alignment !== 0 && <span className="practice-review-offset">{t('resultSheet.auto')} · {offset}</span>}
     {status && <span role="status">{status}</span>}</span></>;
   return <div className="practice-review-summary">
-    {onDetails ? <button type="button" aria-label={t('resultSheet.title')} aria-haspopup="dialog" onClick={onDetails}>
-      {info}<ChevronRight size={16} aria-hidden="true" />
+    {onDetails ? <button type="button" aria-label={t('resultSheet.title')} aria-description={`${score} · ${voice} · ${detail}`} aria-haspopup="dialog" onClick={onDetails}>
+      {info}<span className="practice-review-link">{t('sight.rankDetails')}<ChevronRight size={16} aria-hidden="true" /></span>
     </button> : <div>{info}</div>}
-    {onConfirm && <button type="button" className="text-button" onClick={onConfirm}>{t('reviewPlayback.confirm')}</button>}
   </div>;
 }

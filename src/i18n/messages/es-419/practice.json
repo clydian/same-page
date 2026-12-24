@@ -373,10 +373,6 @@
     "unrecorded": "Sin grabar",
     "low": "{n} cents bajo",
     "high": "{n} cents alto",
-    "bar": "Compás",
-    "paused": "En pausa",
-    "ended": "Finalizado",
-    "unapplied": "Sin aplicar",
     "noTaps": "No se detectaron golpes"
   },
   "resultSheet": {
