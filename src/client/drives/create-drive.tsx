@@ -25,8 +25,10 @@ export function CreateDriveDialog({ userId, open, onOpenChange, onBack, replaceE
   const navigate = useNavigate();
   const { replaceRoot } = useAppNavigation();
   const openDrive = useEffectEvent((path: string) => {
-    if (replaceEntry) replaceRoot(path);
-    else void navigate(path);
+    // Only this creation visit should open setup, never a reload or a shared URL.
+    const state = { setupOwner: userId, setupDocument: performance.timeOrigin };
+    if (replaceEntry) replaceRoot(path, { state });
+    else void navigate(path, { state });
   });
   useEffect(() => {
     if (destination && !open && !busy) openDrive(destination);

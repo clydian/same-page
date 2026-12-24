@@ -8,7 +8,7 @@ import { Dialog } from "../navigation/overlays";
 import { LibraryDialogHeading } from "./library-dialog-heading";
 import { useUploadQueue } from "./use-upload-queue";
 
-export function UploadDialog({ writable = true, choirId, ownerUserId, storage, isOpen, onOpenChange, onComplete, onUploaded, onInvite, onQuotaChange }: {
+export function UploadDialog({ writable = true, choirId, ownerUserId, storage, isOpen, onOpenChange, onComplete, onUploaded, onQuotaChange }: {
   writable?: boolean;
   choirId: string;
   ownerUserId: string;
@@ -17,7 +17,6 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
   onOpenChange: (open: boolean) => void;
   onComplete: () => void | Promise<void>;
   onUploaded?: () => void;
-  onInvite?: () => void;
   onQuotaChange: (blocked: boolean) => void;
 }) {
   const t = useMessages("library");
@@ -33,7 +32,6 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
   const waiting = queue.items.filter((item) => item.status === "queued").length;
   const uploading = queue.items.some((item) => item.status === "uploading");
   const hasUnfinished = waiting > 0 || uploading;
-  const invite = writable && !hasUnfinished && queue.items.some(item => item.status === "success") ? onInvite : undefined;
   const showResults = queue.refreshFailed || queue.items.some(item => item.status !== "success");
   const { stopWaiting } = queue;
   useLayoutEffect(() => {
@@ -58,7 +56,7 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
       <div className="upload-dropzone"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); queue.add(Array.from(event.dataTransfer.files)); }}>
-        <label className={invite ? "secondary-button" : "primary-button"}><span>{t("attachmentSelectPdfFile")}</span><input className="visually-hidden" type="file" accept="application/pdf,.pdf" multiple disabled={!writable}
+        <label className="primary-button"><span>{t("attachmentSelectPdfFile")}</span><input className="visually-hidden" type="file" accept="application/pdf,.pdf" multiple disabled={!writable}
           onChange={(event) => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = "";
@@ -95,7 +93,6 @@ export function UploadDialog({ writable = true, choirId, ownerUserId, storage, i
           {item.status === "error" && item.file ? <Button className="text-button" isDisabled={!writable} aria-label={t("driveLayerPreferencesTryAgain", { name: String(item.name) })} onPress={() => queue.retry(item.id)}>{t("retry")}</Button> : null}
         </li>)}
       </ul> : null}
-      {invite && <Button className="primary-button" onPress={() => { changeOpen(false); invite(); }}>{t("uploadInviteMembers")}</Button>}
     </Dialog></Modal>
   </ModalOverlay>;
 }

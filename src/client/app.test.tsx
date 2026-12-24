@@ -873,7 +873,7 @@ describe("AppRoutes", () => {
       "href",
       "/choirs/choir-1/shared-layers",
     );
-    fireEvent.click(await screen.findByRole("link", { name: "加入方式" }));
+    fireEvent.click(await screen.findByRole("link", { name: "邀请与加入" }));
     expect(await screen.findByRole("region", { name: "邀请加入云盘" })).toBeInTheDocument();
     expect(await screen.findByRole("img", { name: /邀请二维码/ })).toHaveTextContent("HGFE–DCBA");
     fireEvent.click(screen.getByRole("button", { name: "轮换邀请码" }));

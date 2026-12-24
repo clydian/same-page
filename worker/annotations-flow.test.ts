@@ -229,7 +229,7 @@ describe("annotation layers and object synchronization", () => {
     for (const table of ["annotation_layers", "annotation_objects", "annotation_sync_operations", "user_drive_layer_preferences", "user_score_layer_preferences"]) {
       expect(await env.DB.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE choir_id = ?`).bind(fixture.choirId).first()).toEqual({ count: table === "annotation_layers" ? 5 : 0 });
     }
-    const created = await (await callWorker(`${base}/shared-layers`, jsonRequest(fixture.adminCookie, { name: "Ensemble", defaultColor: "#123456" }))).json() as { slot: string };
+    const created = await (await callWorker(`${base}/shared-layers`, jsonRequest(fixture.adminCookie, { name: "Everyone", defaultColor: "#123456" }))).json() as { slot: string };
     expect(created.slot).not.toBe("E");
     expect(await (await push(fixture, [operation(crypto.randomUUID(), String(layer!.id), 0, "旧设备草稿")])).json()).toMatchObject({ results: [{ status: "permission_denied" }] });
     expect(await layerBySlot(fixture, fixture.adminCookie, created.slot)).toBeDefined();
@@ -942,7 +942,7 @@ describe("annotation layers and object synchronization", () => {
     const secondUpload = await callWorker(`/api/choirs/${fixture.choirId}/scores`, uploadRequest(fixture.adminCookie, "颜色隔离.pdf"));
     const secondScore = (await secondUpload.json() as { score: { id: string } }).score.id;
     expect(await layerBySlot({ ...fixture, scoreId: secondScore }, member.cookie, "E")).toMatchObject({ displayColor: "#aabbcc", subscribed: false, colorSource: "drive" });
-    expect(await layerBySlot(fixture, fixture.adminCookie, "E")).toMatchObject({ displayColor: "#dc2626", subscribed: true });
+    expect(await layerBySlot(fixture, fixture.adminCookie, "E")).toMatchObject({ displayColor: "#d97706", subscribed: true });
     await callWorker(drivePath, { ...jsonRequest(member.cookie, { colorOverride: "#778899", subscribed: false }), method: "PUT" });
     expect(await layerBySlot(fixture, member.cookie, "E")).toMatchObject({ displayColor: "#445566", subscribed: true, colorSource: "score" });
 
@@ -982,11 +982,11 @@ describe("annotation layers and object synchronization", () => {
       layers: expect.arrayContaining([
         {
           slot: "E",
-          name: "Ensemble",
+          name: "Everyone",
           subscribed: true,
           colorOverride: null,
-          adminDefaultColor: "#dc2626",
-          displayColor: "#dc2626",
+          adminDefaultColor: "#d97706",
+          displayColor: "#d97706",
           colorSource: "admin",
         },
       ]),
@@ -1016,8 +1016,8 @@ describe("annotation layers and object synchronization", () => {
       layers: expect.arrayContaining([
         {
           slot: "E",
-          name: "Ensemble",
-          defaultColor: "#dc2626",
+          name: "Everyone",
+          defaultColor: "#d97706",
           grantedMemberCount: 0,
           sortOrder: 0, active: true, revision: 0, deletedAt: null, recoverUntil: null,
         },

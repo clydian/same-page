@@ -49,6 +49,16 @@
     "pendingDetails": "En este dispositivo hay {pending, plural, one {# cambio pendiente de sincronizar} other {# cambios pendientes de sincronizar}}, {conflicts, plural, one {# conflicto local} other {# conflictos locales}} y {errors, plural, one {# error de sincronización} other {# errores de sincronización}}{drafts, plural, =0 {} one {, además de # borrador de documento sin guardar} other {, además de # borradores de documentos sin guardar}}. Si continúas, este contenido se descartará de forma permanente."
   },
   "create": {
+    "setup": "Configurar capas compartidas",
+    "intro": "En la misma partitura puedes ver notas para todos o para cada voz. Toca un círculo para cambiar el color.",
+    "next": "Siguiente",
+    "later": "Más tarde",
+    "done": "Listo",
+    "inviteHint": "También puedes invitar más tarde en Configuración de la unidad → {section}.",
+    "conflict": "Revisa las capas en la configuración de la unidad antes de hacer más cambios.",
+    "custom": "Personalizar",
+    "layerName": "Nombre de la capa {index, number}",
+    "layersHint": "Estos son los colores predeterminados de la unidad. Cada miembro puede cambiar los colores solo para su vista. Puedes editar las capas compartidas cuando quieras en la configuración de la unidad.",
     "capacity": "Prueba gratuita · {scores, number} partituras / {storageMb, number} MB / {members, number} miembros",
     "name": "Nombre de la unidad",
     "displayName": "Tu nombre visible en esta unidad",
@@ -357,7 +367,7 @@
         "title": "Elegir la herramienta adecuada",
         "paragraph1": "Usa el lápiz para escribir a mano, el resaltador para destacar, el texto para explicaciones y las figuras para delimitar zonas. Las opciones de color, grosor y tamaño dependen de la herramienta.",
         "paragraph2": "Usa la herramienta de selección para editar un estilo compatible o eliminar una anotación existente. Deshaz o rehace los cambios con los controles correspondientes. Los estilos nuevos de las herramientas se aplican a futuras anotaciones.",
-        "paragraph3": "Las unidades nuevas incluyen las capas Ensemble, Soprano, Alto, Tenor y Bass. Los miembros con permiso de edición pueden modificar las anotaciones de la capa compartida. Comprueba la capa antes de escribir un recordatorio personal."
+        "paragraph3": "Las unidades nuevas incluyen las capas Everyone, Soprano, Alto, Tenor y Bass. Los miembros con permiso de edición pueden modificar las anotaciones de la capa compartida. Comprueba la capa antes de escribir un recordatorio personal."
       },
       "sync": {
         "title": "Guardado local y sincronización",

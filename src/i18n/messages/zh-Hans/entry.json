@@ -49,6 +49,16 @@
     "pendingDetails": "本机还有 {pending, number} 项待同步操作和 {conflicts, number} 项本地冲突、{errors, number} 项同步异常{drafts, plural, =0 {} other {，以及 # 份未保存的文档草稿}}。继续会永久丢弃这些内容。"
   },
   "create": {
+    "setup": "设置共享层",
+    "intro": "共享层让大家在同一份乐谱上分别查看全团和各声部的笔记。点击圆点可更改颜色。",
+    "next": "下一步",
+    "later": "稍后设置",
+    "done": "完成",
+    "inviteHint": "也可稍后从「云盘设置 → {section}」邀请成员。",
+    "conflict": "请到云盘设置中确认当前共享层，再继续修改。",
+    "custom": "自定义",
+    "layerName": "共享层 {index, number} 名称",
+    "layersHint": "这里选的是云盘默认色。每位成员都能调整自己的显示颜色，不影响他人。你可以随时在云盘设置中修改共享层。",
     "capacity": "免费体验 · {scores, number} 份乐谱 / {storageMb, number} MB / {members, number} 位成员",
     "name": "云盘名称",
     "displayName": "你在云盘内的显示名",
@@ -357,7 +367,7 @@
         "title": "选择合适的工具",
         "paragraph1": "画笔用于手写标记，荧光笔用于强调谱面，文字用于输入说明，矩形和椭圆用于圈出范围。可按工具调整颜色、线宽或字号。",
         "paragraph2": "需要修改已有笔记时，使用选择工具选中对象，再调整支持的样式或删除；撤销和重做用于回退或恢复编辑操作。更改工具默认样式不会自动改变已画好的笔记。",
-        "paragraph3": "新云盘默认提供 Ensemble、Soprano、Alto、Tenor、Bass 共享层。拥有同一共享层编辑权的成员可以修改该层的笔记，写之前请确认选层，避免把个人提醒写进公共排练层。"
+        "paragraph3": "新云盘默认提供 Everyone、Soprano、Alto、Tenor、Bass 共享层。拥有同一共享层编辑权的成员可以修改该层的笔记，写之前请确认选层，避免把个人提醒写进公共排练层。"
       },
       "sync": {
         "title": "本机保存与云端同步",

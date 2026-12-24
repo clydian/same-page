@@ -49,6 +49,16 @@
     "pendingDetails": "本機還有 {pending, number} 項待同步操作、{conflicts, number} 項本機衝突和 {errors, number} 項同步異常{drafts, plural, =0 {} other {，以及 # 份未儲存的文件草稿}}。繼續會永久捨棄這些內容。"
   },
   "create": {
+    "setup": "設定共享層",
+    "intro": "在同一份樂譜上，大家可以分別查看全團和各聲部的筆記。點選圓點可改變顏色。",
+    "next": "下一步",
+    "later": "稍後設定",
+    "done": "完成",
+    "inviteHint": "也可以稍後從「雲端硬碟設定 → {section}」邀請成員。",
+    "conflict": "請到雲端硬碟設定確認目前的共享層，再繼續修改。",
+    "custom": "自訂",
+    "layerName": "共享層 {index, number} 名稱",
+    "layersHint": "這裡選的是雲端硬碟的預設顏色。每位成員都能調整自己的顯示顏色，不影響他人。你可以隨時在雲端硬碟設定中修改共享層。",
     "capacity": "免費試用 · {scores, number} 份樂譜 / {storageMb, number} MB / {members, number} 位成員",
     "name": "雲端硬碟名稱",
     "displayName": "你在雲端硬碟中的顯示名稱",
@@ -357,7 +367,7 @@
         "title": "選擇合適的工具",
         "paragraph1": "畫筆用於手寫標記，螢光筆用於強調譜面，文字用於輸入說明，矩形和橢圓用於圈出範圍。可依工具調整顏色、線寬或字號。",
         "paragraph2": "需要修改已有筆記時，使用選擇工具選取對象，再調整支援的樣式或刪除；撤銷和重做用於回退或恢復編輯操作。更改工具預設樣式不會自動改變已畫好的筆記。",
-        "paragraph3": "新雲端硬碟預設提供 Ensemble、Soprano、Alto、Tenor、Bass 共用層。擁有相同共用層編輯權的成員可以修改該層的筆記，寫之前請確認選層，避免把個人提醒寫進公共排練層。"
+        "paragraph3": "新雲端硬碟預設提供 Everyone、Soprano、Alto、Tenor、Bass 共用層。擁有相同共用層編輯權的成員可以修改該層的筆記，寫之前請確認選層，避免把個人提醒寫進公共排練層。"
       },
       "sync": {
         "title": "本機保存與雲端同步",

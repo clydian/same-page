@@ -62,6 +62,21 @@ it("creates a verified invite-only trial with owner/default layers and rejects d
   expect((await env.DB.prepare("SELECT count(*) AS n FROM choir_shared_layer_settings").first())?.n).toBe(5);
   expect((await env.DB.prepare("SELECT count(*) AS n FROM memberships").first())?.n).toBe(1);
 });
+it("only applies initial layer setup to an untouched drive and keeps the slots on upload", async () => {
+  const { cookie } = await identity();
+  const drive = await trial(cookie);
+  const setup = (body: unknown) => call(`/choirs/${drive}/initial-layers`, { ...json(cookie, body), method: "PUT" });
+  const layers = [{ name: " 弦乐 ", defaultColor: "#123456" }, { name: "木管", defaultColor: "#987654" }];
+  expect((await setup({ layers: [{ ...layers[0], slot: "E" }] })).status).toBe(400);
+  expect((await setup({ layers })).status).toBe(204);
+  expect((await setup({ layers })).status).toBe(409);
+  const { results } = await env.DB.prepare("SELECT slot, name, default_color FROM choir_shared_layer_settings WHERE choir_id = ? ORDER BY sort_order")
+    .bind(drive).all();
+  expect(results).toEqual(layers.map(layer => ({ slot: expect.any(String), name: layer.name.trim(), default_color: layer.defaultColor })));
+  const score = await upload(drive, 1);
+  expect((await env.DB.prepare("SELECT default_slot AS slot, name, default_color FROM annotation_layers WHERE score_id = ? AND kind = 'shared' ORDER BY sort_order")
+    .bind(score.id).all()).results).toEqual(results);
+});
 it("atomically claims the last global slot, leaves registration available, and reclaims it on drive deletion", async () => {
   const a = await identity(); const b = await identity();
   await env.DB.prepare("UPDATE drive_platform_limits SET free_drive_limit = 1").run();

@@ -18,7 +18,7 @@ import { JoinCodeField } from "../components/join-code-field";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { parseJoinCodeInput } from "../components/join-code";
 
-export function InviteSharing({ choirId, choirName, writable = true }: { choirId: string; choirName: string; writable?: boolean }) {
+export function InviteSharing({ choirId, choirName, writable = true, allowRotation = true }: { choirId: string; choirName: string; writable?: boolean; allowRotation?: boolean }) {
   const { locale } = useAppLocale();
   const t = useMessages("library");
   const lifetime = useSettingsLifetime(writable);
@@ -181,11 +181,11 @@ export function InviteSharing({ choirId, choirName, writable = true }: { choirId
               </Form>
             </>
           ) : !message ? <p role="status">{t("inviteSharingReadingInvitationCode")}</p> : null}
-          <div className="invite-rotation"><p className="drive-management-copy">{t("inviteSharingAfterRotationOldInvitation")}</p>
+          {allowRotation && <div className="invite-rotation"><p className="drive-management-copy">{t("inviteSharingAfterRotationOldInvitation")}</p>
           <Button className="secondary-button" isDisabled={!writable || !loaded || busy || sharing} onPress={() => setConfirmRotation(true)}>
             {busy ? t("saving") : t("inviteSharingRotatingInvitationCode")}
           </Button>
-          </div><ConfirmDialog confirmation={confirmRotation && writable ? { title: t("inviteSharingRotatingInvitationCode"), action: t("inviteSharingConfirmRotation"), message: t("inviteSharingCurrentInvitationCodeInvitation"), onConfirm: rotate } : null} busy={busy} onClose={() => setConfirmRotation(false)} />
+          </div>}<ConfirmDialog confirmation={confirmRotation && writable ? { title: t("inviteSharingRotatingInvitationCode"), action: t("inviteSharingConfirmRotation"), message: t("inviteSharingCurrentInvitationCodeInvitation"), onConfirm: rotate } : null} busy={busy} onClose={() => setConfirmRotation(false)} />
           <FeedbackMessage feedback={feedback} className="library-message" />
           {!loaded && message ? <Button isDisabled={!writable} onPress={() => setReload((value) => value + 1)}>{t("retry")}</Button> : null}
     </section>

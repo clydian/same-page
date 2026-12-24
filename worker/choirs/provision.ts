@@ -1,6 +1,6 @@
 import { hashJoinCode, generateJoinCode } from "../security/join-code";
 import { encryptJoinCode } from "../security/join-code-storage";
-import { defaultSharedLayers } from "../../src/shared/annotations";
+import { satbLayers } from "../../src/shared/initial-shared-layers";
 import { FREE_TRIAL_DRIVE_LIMITS } from "../../src/shared/free-trial-drive";
 
 export const DEFAULT_CHOIR_NAME = "小红花云盘";
@@ -67,7 +67,7 @@ export async function provisionChoir(options: {
         options.ownerUserId,
         options.ownerDisplayName,
       ),
-    ...defaultSharedLayers.map((layer) =>
+    ...satbLayers.map((layer) =>
       options.binding.prepare(
         `INSERT INTO choir_shared_layer_settings
           (choir_id, slot, name, sort_order, default_color, updated_by_membership_id)

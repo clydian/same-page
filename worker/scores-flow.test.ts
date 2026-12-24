@@ -520,7 +520,7 @@ describe("PDF file library and delivery", () => {
       .all<{ default_slot: string; kind: string; name: string }>();
     expect(defaultLayers.results).toEqual(
       [
-        ["E", "Ensemble"],
+        ["E", "Everyone"],
         ["S", "Soprano"],
         ["A", "Alto"],
         ["T", "Tenor"],

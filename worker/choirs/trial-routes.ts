@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { sharedLayerCreateSchema } from "../../src/shared/annotations";
+import { MAX_INITIAL_SHARED_LAYERS, satbLayers } from "../../src/shared/initial-shared-layers";
 import { displayNameSchema, driveNameSchema } from "../../src/shared/choirs";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import { readDriveBilling } from "../billing/live-routes";
@@ -30,6 +32,49 @@ trialRoutes.post("/choirs", async context => {
     ownerDisplayName: parsed.data.displayName, choirName: parsed.data.name,
     inviteSecret: context.env.INVITE_SECRET, freeTrial: true });
   return context.json({ choirId: created.choirId }, 201);
+});
+
+const setupSchema = z.union([
+  z.object({ colors: z.array(sharedLayerCreateSchema.shape.defaultColor).length(satbLayers.length) }).strict(),
+  z.object({ layers: z.array(sharedLayerCreateSchema).min(1).max(MAX_INITIAL_SHARED_LAYERS) }).strict(),
+]);
+
+trialRoutes.put("/choirs/:choirId/initial-layers", async context => {
+  const choirId = context.req.param("choirId");
+  const db = context.env.DB;
+  const owner = await requireDriveOwner(db, await resolveContextPrincipal(context), choirId, context.req.header("x-same-page-owner-user-id"));
+  const parsed = setupSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) return context.json({ error: "invalid_request" }, 400);
+  const data = parsed.data;
+  const layers = "colors" in data
+    ? satbLayers.map((layer, index) => ({ ...layer, defaultColor: data.colors[index] }))
+    : data.layers.map(layer => ({ ...layer, slot: crypto.randomUUID() }));
+
+  // Only replace pristine defaults. A concurrent upload, join, preference or
+  // layer edit must win over setup. changes() gates cleanup on this batch's write.
+  const rows = JSON.stringify(layers);
+  const [saved] = await db.batch([
+    db.prepare(`INSERT INTO choir_shared_layer_settings
+        (choir_id, slot, name, sort_order, default_color, updated_by_membership_id)
+      SELECT ?1, value->>'slot', value->>'name', key, lower(value->>'defaultColor'), ?2
+      FROM json_each(?3) WHERE EXISTS (
+        SELECT 1 FROM choirs c WHERE c.id = ?1 AND c.owner_membership_id = ?2 AND c.purged_at IS NULL
+        AND c.plan = 'free' AND c.shared_layer_revision = ?4
+        AND EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?2 AND is_owner = 1)
+        AND NOT EXISTS (SELECT 1 FROM scores WHERE choir_id = ?1)
+        AND NOT EXISTS (SELECT 1 FROM memberships WHERE choir_id = ?1 AND id <> ?2)
+        AND NOT EXISTS (SELECT 1 FROM user_drive_layer_preferences WHERE choir_id = ?1)
+        AND (SELECT count(*) FROM choir_shared_layer_settings s JOIN json_each(?5) d
+          ON s.slot = d.value->>'slot' AND s.name = d.value->>'name' AND s.default_color = d.value->>'defaultColor'
+          WHERE s.choir_id = ?1 AND s.active = 1 AND s.deleted_at IS NULL AND s.revision = 0) = ?4
+      )
+      ON CONFLICT(choir_id, slot) DO UPDATE SET default_color = excluded.default_color,
+        revision = revision + 1, updated_at = ?6`)
+      .bind(choirId, owner.id, rows, satbLayers.length, JSON.stringify(satbLayers), Date.now()),
+    db.prepare(`DELETE FROM choir_shared_layer_settings WHERE choir_id = ? AND changes() > 0
+      AND slot NOT IN (SELECT value->>'slot' FROM json_each(?))`).bind(choirId, rows),
+  ]);
+  return saved.meta.changes ? context.body(null, 204) : context.json({ error: "setup_conflict" }, 409);
 });
 
 trialRoutes.get("/choirs/:choirId/usage", async context => {

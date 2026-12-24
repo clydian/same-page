@@ -49,6 +49,16 @@
     "pendingDetails": "This device has {pending, plural, one {# change to sync} other {# changes to sync}}, {conflicts, plural, one {# local conflict} other {# local conflicts}}, and {errors, plural, one {# sync error} other {# sync errors}}{drafts, plural, =0 {} one {, plus # unsaved document draft} other {, plus # unsaved document drafts}}. Continuing permanently discards this content."
   },
   "create": {
+    "setup": "Set up shared layers",
+    "intro": "See notes for everyone and for each part on the same score. Tap a dot to change its color.",
+    "next": "Next",
+    "later": "Set up later",
+    "done": "Done",
+    "inviteHint": "You can also invite people later in Drive settings → {section}.",
+    "conflict": "Check the current layers in Drive settings before making more changes.",
+    "custom": "Custom",
+    "layerName": "Layer {index, number} name",
+    "layersHint": "These are the Drive’s default colors. Members can change the colors they see without affecting anyone else. You can edit shared layers anytime in Drive settings.",
     "capacity": "Free trial · {scores, number} scores / {storageMb, number} MB / {members, number} members",
     "name": "Drive name",
     "displayName": "Your display name in this Drive",
@@ -357,7 +367,7 @@
         "title": "Choose the right tool",
         "paragraph1": "Use the pen for handwriting, the highlighter for emphasis, text for explanations, and rectangles or ellipses to mark areas. Available adjustments include color, stroke width, and text size, depending on the tool.",
         "paragraph2": "To adjust or delete a note, select it with the selection tool. Use Undo or Redo to reverse or restore an edit. Changing a tool's default style does not update existing notes.",
-        "paragraph3": "New Drives come with shared Ensemble, Soprano, Alto, Tenor, and Bass layers. Members with permission to edit a shared layer can change its notes. Check the layer before writing a personal reminder."
+        "paragraph3": "New Drives come with shared Everyone, Soprano, Alto, Tenor, and Bass layers. Members with permission to edit a shared layer can change its notes. Check the layer before writing a personal reminder."
       },
       "sync": {
         "title": "Save locally and sync online",
