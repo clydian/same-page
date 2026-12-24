@@ -6,6 +6,7 @@ import { proseStream } from "./prose";
 import { z } from "zod";
 import {
   answer,
+  answerBuffer,
   gemmaModel,
   sourceCall,
   voiceKey,
@@ -17,7 +18,14 @@ import {
   type ScoreQuery,
 } from "../../src/shared/score-assistant";
 import type { openScore } from "./passage";
-import { inputPoints, PageNeeded, validateWidgets, type Config, type Reading } from "./responses";
+import {
+  inputPoints,
+  settleUsage,
+  PageNeeded,
+  validateWidgets,
+  type Config,
+  type Reading,
+} from "./responses";
 
 export type ScoreTool = {
   name: string;
@@ -398,7 +406,14 @@ export async function lesson(
       return {};
     },
     maxRetries: 0,
-    maxOutputTokens: 2048,
+    // The SDK awaits this hook before preparing the next tool step, but swallows hook errors.
+    onStepEnd: async ({ usage }) => {
+      try {
+        await settleUsage(config, usage.inputTokens, usage.outputTokens);
+      } catch (error) {
+        fatal = error;
+      }
+    },
     abortSignal: signal,
     providerOptions: { openai: { store: false, reasoningEffort: "low", strictJsonSchema: false } },
     onError: () => {},
@@ -431,7 +446,7 @@ export async function lesson(
     }
     if (p.type === "text-delta") {
       size += p.text.length;
-      if (size > 12000) throw Error("limit");
+      if (size > answerBuffer) throw Error("limit");
       prose.push(p.text);
     }
     if (p.type === "finish-step") {

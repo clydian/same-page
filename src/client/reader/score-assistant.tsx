@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useMessages } from "../../i18n";
 import {
+  answerBuffer,
   assistantModels,
   type AssistantModel,
   pointMultiplier,
@@ -450,7 +451,7 @@ export default function ScoreAssistant(
           if (active.current !== controller) return;
           if (capture) capture.record.firstTextMs ??= capture.elapsed();
           received += text;
-          if (received.length > 12000) throw Error("limit");
+          if (received.length > answerBuffer) throw Error("limit");
           receivedText.current = received;
           if (!frame)
             frame = requestAnimationFrame(() => {

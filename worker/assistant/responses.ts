@@ -48,6 +48,7 @@ export type Config = {
   previous?: Checkpoint["item"];
   next?: Checkpoint["item"];
   spend?: (points: number) => Promise<void>;
+  settle?: (points: number) => Promise<void>;
   model: string;
 } & ({ key: string; ai?: never } | { ai: Ai; key?: never });
 export function configurations(env: Env): Config[] {
@@ -105,13 +106,32 @@ export function inputPoints(model: string, input: unknown) {
   return (Math.ceil(chars / 1000) + images * 3) * pointMultiplier(model);
 }
 
+// One settlement per provider step. Only complete, trustworthy counters replace the reservation.
+export async function settleUsage(config: Config, input?: number, output?: number) {
+  if (
+    input === undefined ||
+    output === undefined ||
+    input <= 0 ||
+    output < 0 ||
+    !Number.isSafeInteger(input) ||
+    !Number.isSafeInteger(output) ||
+    !Number.isSafeInteger(input + output)
+  )
+    return;
+  await config.settle?.(Math.ceil((input + output) / 1000) * pointMultiplier(config.model));
+}
+
 async function complete(config: Config, signal: AbortSignal, body: Record<string, unknown>, output?: Output) {
   signal.throwIfAborted();
   if (config.spend) {
     await config.spend(inputPoints(config.model, body.input));
     signal.throwIfAborted();
   }
-  if (config.ai) return gemma(config.ai, body, schema, signal, output);
+  if (config.ai) {
+    const data = await gemma(config.ai, body, schema, signal, output);
+    await settleUsage(config, data.usage?.prompt_tokens, data.usage?.completion_tokens);
+    return data;
+  }
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     redirect: "error",
@@ -122,7 +142,6 @@ async function complete(config: Config, signal: AbortSignal, body: Record<string
       store: false,
       stream: output ? true : undefined,
       tools: [],
-      max_output_tokens: 2048,
       // Keep the single directory lookup stateless and leave room for the final explanation.
       reasoning: { effort: body.tool_choice ? "none" : "low" },
       ...body,
@@ -141,6 +160,7 @@ async function complete(config: Config, signal: AbortSignal, body: Record<string
     };
   };
   const usage = data.usage;
+  await settleUsage(config, usage?.input_tokens, usage?.output_tokens);
   if (usage && Number.isSafeInteger(usage.input_tokens) && Number.isSafeInteger(usage.output_tokens))
     console.info(
       JSON.stringify({

@@ -84,7 +84,7 @@ export async function gemma(
         messages,
         stream: true,
         chat_template_kwargs: { enable_thinking: false },
-        max_completion_tokens: 2048,
+        stream_options: { include_usage: true },
       },
       { signal },
     );
@@ -97,7 +97,7 @@ export async function gemma(
       messages,
       stream: false,
       chat_template_kwargs: { enable_thinking: false },
-      max_completion_tokens: max_output_tokens ?? 2048,
+      ...(max_output_tokens ? { max_completion_tokens: max_output_tokens } : {}),
       ...(tools
         ? {
             tools: tools.map((fn) => ({ type: "function" as const, function: fn })),
@@ -122,6 +122,7 @@ export async function gemma(
     if (choice.finish_reason !== "tool_calls" || calls.length !== 1 || op.type !== "function")
       throw Error("tool");
     return {
+      usage: data.usage,
       status: "completed",
       output: [
         { type: "function_call", call_id: op.id, name: op.function.name, arguments: op.function.arguments },
@@ -130,6 +131,7 @@ export async function gemma(
   }
   if (choice.finish_reason !== "stop" || calls.length || !choice.message.content) throw Error("provider");
   return {
+    usage: data.usage,
     status: "completed",
     output: [{ type: "message", content: [{ type: "output_text", text: choice.message.content }] }],
   };

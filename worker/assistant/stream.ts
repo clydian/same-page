@@ -1,6 +1,6 @@
 import { createParser } from "eventsource-parser";
 import { z } from "zod";
-import { answer, type Evidence } from "../../src/shared/score-assistant";
+import { answer, answerBuffer, type Evidence } from "../../src/shared/score-assistant";
 
 export type Output = { source: Evidence["source"]; delta: (text: string) => void };
 
@@ -20,11 +20,17 @@ export async function consume(
   let raw = "",
     sent = 0,
     complete = false;
+  let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+  let doneMarker = false;
   let completed: Record<string, unknown> | undefined;
   const parser = createParser({
-    maxBufferSize: 262144,
+    maxBufferSize: answerBuffer,
     onEvent({ data }) {
-      if (complete || data === "[DONE]") return;
+      if (data === "[DONE]") {
+        doneMarker = true;
+        return;
+      }
+      if (complete && provider === "responses") return;
       const event = JSON.parse(data);
       if (event.error || event.type === "error") throw Error("provider");
       let delta;
@@ -37,7 +43,12 @@ export async function consume(
         if (event.type !== "response.output_text.delta") return;
         delta = event.delta;
       } else {
-        if (!event.choices?.length && event.usage) return;
+        // Workers AI also sends per-delta counts. Only the trailing summary is cumulative.
+        if (event.choices?.length === 0 || event.response === "") {
+          if (event.usage) usage = event.usage;
+          return;
+        }
+        if (complete) return;
         const [choice] = event.choices;
         if (event.choices.length !== 1 || choice.delta?.refusal || choice.delta?.tool_calls?.length)
           throw Error("provider");
@@ -46,7 +57,7 @@ export async function consume(
         complete = choice.finish_reason === "stop";
       }
       if (!delta) return;
-      if (typeof delta !== "string" || raw.length + delta.length > 12000) throw Error("length");
+      if (typeof delta !== "string" || raw.length + delta.length > answerBuffer) throw Error("length");
       raw += delta;
       const marker = raw.indexOf("@@");
       const end = marker >= 0 ? marker : raw.length - Number(raw.endsWith("@"));
@@ -59,10 +70,14 @@ export async function consume(
   signal.addEventListener("abort", cancel, { once: true });
   try {
     const decoder = new TextDecoder();
-    while (!complete) {
+    // Chat Completions may deliver usage in a separate frame after stop.
+    while (!complete || (provider === "gemma" && !usage && !doneMarker)) {
       signal.throwIfAborted();
       const { done, value } = await reader.read();
-      if (done) throw Error("incomplete");
+      if (done) {
+        if (!complete) throw Error("incomplete");
+        break;
+      }
       parser.feed(decoder.decode(value, { stream: true }));
     }
     signal.throwIfAborted();
@@ -89,6 +104,7 @@ export async function consume(
     ) ?? [];
   const result = answer.parse({ basis, blocks: [{ type: "Text", text }, ...widgets] });
   return {
+    usage,
     ...completed,
     status: "completed",
     output: [
