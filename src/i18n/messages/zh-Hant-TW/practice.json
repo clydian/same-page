@@ -72,7 +72,6 @@
     "tempoChart": "最近的實測速度（BPM），由早到晚：{readings}"
   },
   "practiceScores": "練習譜",
-  "offlineAvailable": "已完成離線準備的練習譜可直接開啟。",
   "listUnavailable": "暫時無法讀取練習譜。",
   "retry": "重試",
   "readingPracticeScores": "正在讀取練習譜…",
@@ -468,6 +467,7 @@
     "needMember": "{practice}僅對此雲端硬碟的成員開放。",
     "publishedQuestions": "雲端硬碟題目",
     "retryLoad": "重新載入",
+    "connectToLoad": "請連上網路以載入題目。",
     "publishedError": "無法載入雲端硬碟題目。",
     "noPublished": "這個雲端硬碟還沒有已發布的題目。",
     "publishedResultsError": "無法載入已發布成績。",

@@ -250,6 +250,19 @@ it('reports annotation preparation separately from verified PDF bytes and never 
   expect(await findVerifiedOfflineScore(f.workspace)).toBeNull();
 });
 
+it('identifies device write failures and keeps the previous verified version', async () => {
+  const f = await fixture();
+  expect((await f.client().prepare('explicit', async () => f.bytes)).phase).toBe('ready');
+  const next = { ...f.score, currentVersion: { ...f.score.currentVersion, id: 'v2' } };
+  const put = vi.spyOn(localDatabase.offlineScores, 'put').mockImplementationOnce(() => {
+    throw new DOMException('Blob unavailable', 'UnknownError');
+  });
+  try {
+    expect(await f.client(next).prepare('explicit', async () => f.bytes)).toEqual({ phase: 'failed', reason: 'storage' });
+  } finally { put.mockRestore(); }
+  expect((await findVerifiedOfflineScore(f.workspace))?.versionId).toBe('v1');
+});
+
 it('isolates a malformed sibling snapshot and can replace a file whose snapshot is missing', async () => {
   const f = await fixture();
   const first = f.client().prepare('explicit');
@@ -350,4 +363,38 @@ it('rechecks the offline shell after downloading before activating a copy', asyn
   f.finish();
   expect(await pending).toEqual({ phase: 'failed', reason: 'download' });
   expect(await findVerifiedOfflineScore(f.workspace)).toBeNull();
+});
+
+it('finishes a detached first open when the shell activates, without fetching the PDF again', async () => {
+  const f = await fixture();
+  const registration = { active: null as object | null };
+  let activate!: () => void;
+  const ready = new Promise(resolve => { activate = () => { registration.active = {}; resolve(registration); }; });
+  const getRegistration = vi.fn(async () => registration);
+  vi.stubGlobal('navigator', { onLine: true, serviceWorker: { getRegistration, ready } });
+  const opened = f.client();
+  const pending = opened.prepare('opened', async () => f.bytes);
+  opened.dispose();
+  await vi.waitFor(() => expect(getRegistration).toHaveBeenCalled());
+  expect(await findVerifiedOfflineScore(f.workspace)).toBeNull();
+  activate();
+  expect((await pending).phase).toBe('ready');
+  expect(f.downloads()).toBe(0);
+});
+
+it('waits past a temporary asset router even if the real installer starts later', async () => {
+  const f = await fixture();
+  const router = { scriptURL: location.origin + '/app/sw.js?assets=first' };
+  const installer = Object.assign(new EventTarget(), { scriptURL: location.origin + '/app/sw.js', state: 'installing' });
+  const registration = Object.assign(new EventTarget(), { active: router, installing: null as typeof installer | null });
+  const listen = vi.spyOn(registration, 'addEventListener');
+  vi.stubGlobal('navigator', { onLine: true, serviceWorker: { getRegistration: async () => registration } });
+  const saved = f.client().prepare('automatic', async () => f.bytes);
+  await vi.waitFor(() => expect(listen).toHaveBeenCalled());
+  registration.installing = installer;
+  registration.dispatchEvent(new Event('updatefound'));
+  registration.active = installer;
+  installer.state = 'activated';
+  installer.dispatchEvent(new Event('statechange'));
+  expect((await saved).phase).toBe('ready');
 });

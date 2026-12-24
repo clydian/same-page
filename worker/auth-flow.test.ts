@@ -145,6 +145,15 @@ describe("authentication and choir boundaries", () => {
     expect((await (await read(first.cookie)).json()) !== null).toBe(true);
   });
 
+  it("limits repeated password attempts without blocking a different singer on the same network", async () => {
+    const email = "singer@example.test";
+    await seedNetworkWindow(`password:local-development:${email}`, 3, 10);
+    const blocked = await signInWithPassword({ callWorker, email: email.toUpperCase() });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await signInWithPassword({ callWorker, email: "other@example.test" })).status).toBe(401);
+  });
+
   it("keeps a password login for 180 days", async () => {
     const email = "long-session@example.test";
     await registerWithPassword({ callWorker, email, latestOtp });
@@ -460,17 +469,13 @@ describe("authentication and choir boundaries", () => {
     expect(emailLimited.headers.get("Retry-After")).toBeTruthy();
     expect(await emailLimited.json()).toEqual({ error: "try_again_later" });
 
-    for (let attempt = 0; attempt < 30; attempt += 1) {
-      const allowed = await callWorker("/api/auth/flow", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "CF-Connecting-IP": "198.51.100.60",
-        },
-        body: JSON.stringify({ email: `person-${attempt}@example.test` }),
-      });
-      expect(allowed.status).toBe(200);
-    }
+    await seedNetworkWindow("auth-flow:ip:198.51.100.60", 179, 60);
+    const lastAllowed = await callWorker("/api/auth/flow", {
+      method: "POST",
+      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.60" },
+      body: JSON.stringify({ email: "person@example.test" }),
+    });
+    expect(lastAllowed.status).toBe(200);
     const ipLimited = await callWorker("/api/auth/flow", {
       method: "POST",
       headers: {
@@ -587,7 +592,7 @@ describe("authentication and choir boundaries", () => {
     });
     expect(provisioned.joinCode).toBe("AAAAAAAA");
 
-    const guestResponse = await callWorker("/api/guest/session", {
+    const enter = () => callWorker("/api/guest/session", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -598,6 +603,9 @@ describe("authentication and choir boundaries", () => {
         joinCode: provisioned.joinCode!,
       }),
     });
+    // A single exit IP must admit more than ten members with the same valid code.
+    const [guestResponse, ...others] = await Promise.all(Array.from({ length: 12 }, enter));
+    expect(others.every(response => response.status === 200)).toBe(true);
     expect(guestResponse.status).toBe(200);
     const guestCookie = cookieFrom(guestResponse);
     expect(guestCookie).toContain("same_page_guest=");
@@ -1289,6 +1297,7 @@ describe("authentication and choir boundaries", () => {
 
   it("limits one client across independent mailboxes", async () => {
     const client = "203.0.113.42";
+    await seedNetworkWindow(`auth-otp:client-window:${client}`, 110, 900);
     for (let index = 0; index < 10; index += 1) {
       const response = await requestRegistrationOtp(
         `client-window-${index}@example.test`,
@@ -1350,6 +1359,12 @@ describe("authentication and choir boundaries", () => {
   });
 
 });
+
+async function seedNetworkWindow(identity: string, count: number, seconds: number) {
+  const key = await hashRateLimitIdentity(identity, env.INVITE_SECRET);
+  await env.DB.prepare("INSERT INTO rate_limits VALUES (?, ?, ?)")
+    .bind(key, count, Date.now() + seconds * 1000).run();
+}
 
 function latestOtp() {
   const otp = deliveredEmails.at(-1)?.text.match(/验证码：([0-9]{6})/)?.[1];

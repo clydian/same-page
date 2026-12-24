@@ -287,6 +287,7 @@
   "offlineNotSaved": "Pas encore enregistré pour une utilisation hors ligne",
   "offlinePdfInvalid": "La copie native hors ligne ne peut pas être analysée, les notes existantes restent.",
   "offlineReadFailed": "La lecture du classement musical local a échoué, veuillez la télécharger à nouveau ; les notes locales seront toujours conservées.",
+  "offlineStorageFailed": "Impossible d’enregistrer ou de vérifier la copie hors ligne sur cet appareil. Vérifiez l’espace libre et les autorisations de stockage du navigateur, puis réessayez.",
   "offlineTimedOut": "L’enregistrement de la copie hors ligne a pris trop de temps. Réessayez. Votre copie précédente et vos annotations locales sont conservées.",
   "offlineUse": "Utiliser hors ligne",
   "offlineVerified": "La copie hors ligne a été entièrement vérifiée et peut être ouverte hors ligne.",

@@ -1,3 +1,6 @@
+import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview";
+import { saveSettingsSummary } from "../drives/drive-usage-summary";
+import { LoadingStatus } from "../components/loading-status";
 import { useEffect, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { Button, Form, Heading, Input, Label, Modal, ModalOverlay, MenuItem, MenuTrigger, Popover, TextField } from "react-aria-components";
@@ -40,7 +43,9 @@ async function readTrash(response: Promise<Response>, items: (body: unknown) => 
   return items(await result.json());
 }
 
-export function TrashContents({ userId, choirId, canPurge = false, writable = true, onRestored }: {
+export function TrashContents({ driveName, preview, userId, choirId, canPurge = false, writable = true, onRestored }: {
+  driveName?: string;
+  preview?: InfoPreview;
   userId: string;
   choirId: string;
   canPurge?: boolean;
@@ -74,17 +79,21 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
       if (abort.signal.aborted) return;
       const errors: typeof readErrors = {};
       const denied = new Set<TrashItem["kind"]>();
+      let trashCount = 0;
       groups.forEach(({ kind, error }, index) => {
         const result = results[index];
         if (result.status === "rejected") {
           errors[kind] = settingsError(result.reason, t(error));
           if (isSettingsReadDenied(result.reason)) denied.add(kind);
-        }
+        } else trashCount += result.value.length;
       });
       if (denied.size) {
         invalidateSettingsLifetime(lifetime);
         setEditing(null);
         setPurging(null);
+      }
+      if (driveName && !Object.keys(errors).length) {
+        void saveSettingsSummary(userId, choirId, driveName, { trashCount }, abort.signal).catch(() => undefined);
       }
       setItems(previous => results.flatMap((result, index) => result.status === "fulfilled" ? result.value
         : previous.filter(item => item.kind === groups[index].kind && !denied.has(item.kind))));
@@ -92,7 +101,7 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
       setPending(false);
     });
     return () => abort.abort();
-  }, [base, attempt, writable, lifetime, t]);
+  }, [base, attempt, writable, lifetime, t, driveName, userId, choirId]);
 
   if (previousWritable !== writable) {
     setPreviousWritable(writable);
@@ -166,7 +175,9 @@ export function TrashContents({ userId, choirId, canPurge = false, writable = tr
   const blocked = (item: TrashItem) => busy || !writable || pending || Boolean(readErrors[item.kind]);
   return <section className="drive-trash" aria-label={t("trashContentsRecycleBinFiles")}>
     {items.length > 0 && <p className="settings-copy">{t("trashRetention")}</p>}
-    {!writable ? <p role="status">{t("trashUnavailable")}</p> : pending && <p role="status">{t("trashContentsReadingRecycleBin")}</p>}
+    {!writable ? <p role="status">{t("trashUnavailable")}</p> : pending && !items.length && (preview?.settings?.trashCount != null
+      ? <SettingsPreview section="trash" preview={preview} />
+      : <LoadingStatus>{t("trashContentsReadingRecycleBin")}</LoadingStatus>)}
     {writable && !pending && errors.length === 0 && items.length === 0 && <p className="library-empty-state">{t("trashEmpty")}</p>}
     {ordered.length > 0 && <ul className="settings-file-list">{ordered.map(item => {
       const days = item.file.trashExpiresAt === null ? null : Math.max(1, Math.ceil((item.file.trashExpiresAt - now) / 86400000));

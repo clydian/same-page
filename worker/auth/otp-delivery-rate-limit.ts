@@ -8,7 +8,7 @@ import {
 } from "../security/rate-limit";
 
 export const AUTH_OTP_WINDOW_SECONDS = 15 * 60;
-export const AUTH_OTP_CLIENT_MAX = 10;
+export const AUTH_OTP_CLIENT_MAX = 120;
 
 const AUTH_OTP_WINDOW_MS = AUTH_OTP_WINDOW_SECONDS * 1000;
 const AUTH_OTP_EMAIL_MAX = 3;

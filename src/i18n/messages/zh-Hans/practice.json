@@ -72,7 +72,6 @@
     "tempoChart": "最近的实测速度（BPM），从早到晚：{readings}"
   },
   "practiceScores": "练习谱",
-  "offlineAvailable": "已完成离线准备的练习谱可直接打开。",
   "listUnavailable": "暂时无法读取练习谱。",
   "retry": "重试",
   "readingPracticeScores": "正在读取练习谱…",
@@ -468,6 +467,7 @@
     "needMember": "{practice}仅对当前云盘成员开放。",
     "publishedQuestions": "云盘题目",
     "retryLoad": "重新加载",
+    "connectToLoad": "请联网加载题目。",
     "publishedError": "无法加载云盘题目。",
     "noPublished": "这个云盘还没有已发布的题目。",
     "publishedResultsError": "无法加载已发布成绩。",

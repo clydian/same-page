@@ -287,6 +287,7 @@
   "offlineNotSaved": "尚未保存供离线使用",
   "offlinePdfInvalid": "本机离线副本无法解析，现有笔记仍然保留。",
   "offlineReadFailed": "本机谱面读取失败，请重新下载；本机笔记仍然保留。",
+  "offlineStorageFailed": "未能在此设备保存或校验离线副本。请检查可用空间和浏览器存储权限后重试。",
   "offlineTimedOut": "离线副本准备超时，尚未确认可离线使用。请重试，现有副本和本机笔记仍然保留。",
   "offlineUse": "离线使用",
   "offlineVerified": "离线副本已完整校验，可以离线打开。",

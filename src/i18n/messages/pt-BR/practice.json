@@ -72,7 +72,6 @@
     "tempoChart": "Últimos andamentos medidos em BPM, do mais antigo ao mais recente: {readings}"
   },
   "practiceScores": "Partituras de ensaio",
-  "offlineAvailable": "Você pode abrir aqui as partituras preparadas para uso offline.",
   "listUnavailable": "Não foi possível carregar as partituras de ensaio no momento.",
   "retry": "Tentar de novo",
   "readingPracticeScores": "Carregando partituras de ensaio…",
@@ -468,6 +467,7 @@
     "needMember": "“{practice}” está disponível apenas para membros desta unidade.",
     "publishedQuestions": "Exercícios do drive",
     "retryLoad": "Recarregar",
+    "connectToLoad": "Conecte-se à internet para carregar os exercícios.",
     "publishedError": "Não foi possível carregar os exercícios do drive.",
     "noPublished": "Ainda não há exercícios publicados neste drive.",
     "publishedResultsError": "Não foi possível carregar as pontuações publicadas.",

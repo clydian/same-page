@@ -1,9 +1,49 @@
 import { useMessages } from "../../i18n";
-import type { DriveUsageSummary } from "./drive-usage-summary";
+import { LoadingStatus } from "../components/loading-status";
+import type { DriveUsageSummary, SettingsSummary } from "./drive-usage-summary";
 import { formatBytes } from "../score-library/library-format";
 import "../routes/drive-basic-info.css";
 
-export type InfoPreview = { name: string; usage?: DriveUsageSummary };
+export type InfoPreview = { name: string; usage?: DriveUsageSummary; settings?: SettingsSummary };
+
+type Section = "info" | "memberships" | "shared-layers" | "admission" | "trash";
+
+// The same read-only content covers both the lazy module and the network read.
+export function SettingsPreview({ section, preview, loading = true }: {
+  section: Section; preview?: InfoPreview; loading?: boolean;
+}) {
+  const t = useMessages("library");
+  const entry = useMessages("entry");
+  const settings = preview?.settings;
+  const count = settings?.memberCount ?? preview?.usage?.memberCount;
+  if (section === "info" && preview) return <DriveInfoPreview {...preview} />;
+  const content = section === "memberships" && count != null
+    ? <>
+        <p>{entry("usage.members")} · <strong>{count}</strong></p>
+        {!!settings?.memberNames?.length && <ul className="drive-snapshot-members">
+          {settings.memberNames.map((name, index) => <li key={index}><strong>{name}</strong></li>)}
+        </ul>}
+      </>
+    : section === "admission" && settings?.guestAdmissionMode
+    ? <p>{t(settings.guestAdmissionMode === "invite" ? "driveManagementInvitationCodeRequired" : "driveManagementOpenEntry")}</p>
+    : section === "trash" && settings?.trashCount != null
+    ? <p>{t("trashContentsRecycleBinFiles")} · <strong>{settings.trashCount}</strong></p>
+    : section === "shared-layers" && settings?.layers
+    ? <LayerSummary layers={settings.layers} />
+    : null;
+  if (!content) return loading ? <LoadingStatus>{t(section === "info" ? "driveManagementReadingCloudDiskSettings" : "settingsFeedbackReadingSettings")}</LoadingStatus> : null;
+  return <section className="settings-card drive-snapshot" aria-label={t("settingsLastSync")}>
+    <small className="settings-copy">{t("settingsLastSync")}</small>
+    {content}
+  </section>;
+}
+
+export function LayerSummary({ layers }: { layers: NonNullable<SettingsSummary["layers"]> }) {
+  const t = useMessages("library");
+  return layers.length ? <ul className="shared-layer-summary">
+    {layers.map((layer, index) => <li key={index}><strong>{layer.name}</strong><span>{t(layer.active ? "sharedLayerManagementEnable" : "sharedLayerManagementDisable")}</span></li>)}
+  </ul> : <p>{t("sharedLayerManagementThereNoSharedLayer")}</p>;
+}
 
 export function DriveInfoPreview({ name, usage }: InfoPreview) {
   const library = useMessages("library");

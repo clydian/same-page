@@ -72,7 +72,6 @@
     "tempoChart": "Derniers tempos mesurés en BPM, du plus ancien au plus récent : {readings}"
   },
   "practiceScores": "Partitions de répétition",
-  "offlineAvailable": "Vous pouvez ouvrir ici les partitions préparées pour un usage hors connexion.",
   "listUnavailable": "Les partitions de répétition sont temporairement indisponibles.",
   "retry": "Réessayer",
   "readingPracticeScores": "Chargement des partitions de répétition…",
@@ -468,6 +467,7 @@
     "needMember": "« {practice} » est accessible uniquement aux membres de cet espace.",
     "publishedQuestions": "Exercices du disque",
     "retryLoad": "Recharger",
+    "connectToLoad": "Connectez-vous à Internet pour charger les exercices.",
     "publishedError": "Impossible de charger les exercices du disque.",
     "noPublished": "Aucun exercice n’a été publié sur ce disque.",
     "publishedResultsError": "Impossible de charger les scores publiés.",

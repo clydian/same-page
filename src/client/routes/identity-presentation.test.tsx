@@ -5,7 +5,7 @@ import DriveLayerPreferencesPage from "./drive-layer-preferences-page";
 import DriveManagementPage from "./drive-management-route";
 import PersonalSettingsPage from "./personal-settings-page";
 import { rememberLocalDriveDirectory } from "../score-library/local-drive-directory";
-import { denyDriveInfo, readDriveInfo, saveDriveUsageSummary } from "../drives/drive-usage-summary";
+import { denyDriveInfo, readDriveInfo, saveDriveUsageSummary, saveSettingsSummary } from "../drives/drive-usage-summary";
 import { localDatabase } from "../platform/local-database";
 import { activateAuthenticatedLocalOwner, createLocalWorkspace } from "../platform/local-workspace";
 import { getReadResource } from "../settings/read-resource";
@@ -106,7 +106,7 @@ it("shows only saved drive totals before confirmation, replaces them and drops t
   const overview = new Promise<Response>(resolve => { confirm = resolve; });
   let denied = false;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? overview
-    : denied ? new Response(null, { status: 403 }) : Response.json({ plan: "free", usedBytes: 2048, limitBytes: 4096,
+    : denied ? Response.json({ error: "forbidden" }, { status: 403 }) : Response.json({ plan: "free", usedBytes: 2048, limitBytes: 4096,
       scoreCount: 0, scoreLimit: 10, memberCount: 4, memberLimit: 5,
       billing: { status: "processing", checkoutPending: true, offers: [], canManage: false } })));
   const page = () => tree(<DriveManagementPage section="info" />, "/choirs/drive/settings/admission");
@@ -139,12 +139,18 @@ it("orders directory and usage reads by start time and fences revoked or switche
   const usage = { usedBytes: 200, limitBytes: 2048, scoreCount: 2, scoreLimit: null, memberCount: 3, memberLimit: null };
   await directory(1);
   await saveDriveUsageSummary(scope, usage, 3, signal);
+  const patch = { memberCount: 3, memberNames: ["林"], memberships: [{ displayName: "private" }], capabilities: noCapabilities(),
+    layers: [{ name: "Alto", slot: "A", active: 1 }] };
+  await saveSettingsSummary("a", "drive", "A", patch, signal);
   await directory(2);
   expect((await readDriveInfo("a", "drive"))?.usage).toEqual(usage);
   await directory(5);
   await saveDriveUsageSummary(scope, usage, 4, signal);
   expect((await readDriveInfo("a", "drive"))?.usage).toMatchObject({ usedBytes: 100, scoreCount: 0, memberCount: 3 });
+  const row = await localDatabase.system.get(JSON.stringify(["drive-usage-v1", owner, "drive"]));
+  expect(JSON.parse(row!.value).settings).toEqual({ memberCount: 3, memberNames: ["林"], guestAdmissionMode: "invite", layers: [{ name: "Alto", active: 1 }] });
   await denyDriveInfo("a", "drive", signal);
+  await saveSettingsSummary("a", "drive", "A", patch, signal);
   await directory(6);
   expect(await readDriveInfo("a", "drive")).toBeNull();
   await activateAuthenticatedLocalOwner("b");

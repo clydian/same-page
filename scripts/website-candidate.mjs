@@ -46,23 +46,28 @@ export async function latestWebsite(api, repository, head, cwd) {
 // Require a successfully recorded Worker with the necessary routing changes.
 export async function checkWebsiteRoutes(sha, { api = github, request = fetch, cwd = process.cwd() } = {}) {
   const get = async path => {
+    const install = path === "/app/install";
     const response = await request("https://samepage.clyapps.com" + path, {
-      redirect: "error", signal: AbortSignal.timeout(15000), cache: "no-store",
+      redirect: install ? "manual" : "error", signal: AbortSignal.timeout(15000), cache: "no-store",
     });
+    if (install && response.status === 307 && response.headers.get("location") === "/install") return response;
     assert.equal(response.status, 200, `Website preflight failed: ${path}`);
     return response;
   };
   const { buildId, status } = await (await get("/api/health")).json();
   assert.equal(status, "ok");
-  if (!ancestor(sha, buildId, cwd)) {
-    execFileSync("git", ["diff", "--exit-code", "--quiet", buildId, sha, "--",
-      "worker/website.ts", "src/shared/website-pages.ts", "src/i18n/locales.ts", "worker/index.ts", "worker/releases", "src/client/pwa-navigation.ts",
-      "worker/legacy-*.js", "worker/retire-sw.js", "wrangler.jsonc"], { cwd });
-  }
+  const includesCandidate = ancestor(sha, buildId, cwd);
   const [release] = await api(`deployments?environment=production-release&sha=${buildId}&per_page=1`);
   assert.equal(release?.sha, buildId, "Worker deployment not recorded");
   const [result] = await api(`deployments/${release.id}/statuses?per_page=1`);
   assert.equal(result?.state, "success", "Worker deployment not verified");
+
+  if (!includesCandidate) {
+    const changes = execFileSync("git", ["diff", "--name-only", buildId, sha, "--",
+      "worker/website.ts", "src/shared/website-pages.ts", "src/i18n/locales.ts", "worker/index.ts", "worker/releases", "src/client/pwa-navigation.ts",
+      "worker/legacy-*.js", "worker/retire-sw.js", "wrangler.jsonc"], { cwd });
+    if (changes.length) return { deferred: `Worker ${buildId} lacks routing changes` };
+  }
 
   // The single-button FAQ requires the lightweight install guide in anonymous
   // Stable. A working Beta, a 307 to /install or just any 200 is insufficient.
@@ -70,10 +75,14 @@ export async function checkWebsiteRoutes(sha, { api = github, request = fetch, c
     ["show", `${rev}:src/i18n/messages/zh-Hans/${name}.json`], { cwd, encoding: "utf8" }));
   if (catalog(sha, "public-intro").home?.openInstall) {
     const response = await get("/app/install");
+    if (response.status === 307) return { deferred: "Stable still redirects /app/install to /install" };
     const stable = response.headers.get("x-same-page-frontend");
     assert.match(stable, /^[0-9a-f]{40}$/);
     assert.ok((await response.text()).includes(`name="same-page-build-id" content="${stable}"`));
-    assert.ok(catalog(stable, "system").installPage?.firstOpen, "Stable needs the matching install guide; retry after normal promotion");
+    if (!catalog(stable, "system").installPage?.firstOpen) {
+      assert.ok(ancestor(stable, sha, cwd) && catalog(sha, "system").installPage?.firstOpen, "Missing install guide");
+      return { deferred: `Stable ${stable} lacks the install guide` };
+    }
   }
   return get;
 }

@@ -214,6 +214,7 @@ it("shows nonmember feature guidance without requesting the member list", async 
 });
 
 it("drops warm members when a denied read races a failed layer request", async () => {
+  let gateway = false;
   let revoked = false;
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
     if (url.endsWith("/management")) return Response.json(overview);
@@ -222,13 +223,20 @@ it("drops warm members when a denied read races a failed layer request", async (
       if (revoked) throw new Error("offline");
       return Response.json({ layers: [] });
     }
-    return revoked ? new Response(null, { status: 403 }) : Response.json(state);
+    if (gateway) return new Response("gateway", { status: 403 });
+    return revoked ? Response.json({ error: "forbidden" }, { status: 403 }) : Response.json(state);
   }));
   const first = render(page());
   await screen.findByRole("button", { name: "小花" });
   first.unmount();
+  gateway = true;
+  const interrupted = render(page());
+  await screen.findByRole("alert");
+  expect(screen.getByText("小花")).toBeVisible();
+  interrupted.unmount();
+  gateway = false;
   revoked = true;
   render(page());
+  await waitFor(() => expect(screen.queryByText("小花")).not.toBeInTheDocument());
   await screen.findByRole("alert");
-  expect(screen.queryByText("小花")).not.toBeInTheDocument();
 });

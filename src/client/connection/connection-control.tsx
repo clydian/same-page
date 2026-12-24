@@ -12,11 +12,6 @@ import { observeHealth } from "./sampling";
 import { freshnessMs, routeAvailability } from "./presentation";
 import "./connection.css";
 
-const OfflineContext = createContext(false);
-export function OfflineConnectionHelp({ children }: { children: ReactNode }) {
-  return useContext(OfflineContext) ? children : null;
-}
-
 type HelpContext = { help: ReactNode; setHelp: React.Dispatch<React.SetStateAction<ReactNode>> };
 const ConnectionHelpContext = createContext<HelpContext | null>(null);
 
@@ -135,7 +130,7 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
           ? t("connectionControl.trying", { route: names[state.attempting] }) + (browserOffline ? t("connection.browserOfflineDetail") : "")
           : t("connectionControl.current", { route: names[state.active], status: currentStatus })}</p>
         {window.location.origin === connectionWebsites.backup && <p className="connection-origin-note">{t("connectionControl.backupSiteNote")}</p>}
-        <OfflineContext value={browserOffline}>{children}</OfflineContext>
+        {children}
         {state.mode !== "auto" && <p className="connection-copy">{t("connectionControl.manualActive")}</p>}
         <details className="connection-help">
           <summary>{t("connectionControl.manualSelection")}</summary>

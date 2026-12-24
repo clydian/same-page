@@ -14,9 +14,8 @@
     "createPrompt": "Vous souhaitez créer un espace pour votre équipe ?"
   },
   "identity": {
-    "checking": "Connexion, le contenu enregistré peut continuer à être utilisé.",
     "localUnavailable": "La vérification de l'identité locale n'est pas encore terminée et le contenu enregistré est toujours conservé.",
-    "unreachable": "Impossible de se connecter temporairement, le contenu enregistré est toujours conservé.",
+    "unreachable": "Connexion impossible.",
     "signedOut": "Après vous être reconnecté et synchronisé, le contenu enregistré peut continuer à être utilisé.",
     "retrying": "Nouvelle tentative…",
     "retryVerify": "Réessayez la vérification",

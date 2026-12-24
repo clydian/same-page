@@ -84,7 +84,6 @@ export function PdfVersionPreview({ scorePath, choirId, scoreId, versionId, onRe
   if (error) return <p role="alert">{t("pdfVersionPreviewPreviewFailedLoadClose")}</p>;
   if (!preview) return <p role="status">{t("pdfVersionPreviewLoadingPdfNotes")}</p>;
   return <section aria-label={t("pdfVersionPreviewPdfExistingNotePreview")}>
-    {(session.isPending || session.error) && <p role="status">{t("pdfVersionPreviewLoginIdentityBeingVerified")}</p>}
     <p>{t("pdfVersionPreview")}</p>
     <div className="pdf-version-preview" style={{ aspectRatio: String(ratio) }}>
       <PdfPageCanvas document={preview.document} pageNumber={page} width={600} aspectRatio={ratio} onRenderStart={renderStart} />

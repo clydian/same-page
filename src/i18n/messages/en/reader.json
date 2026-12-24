@@ -287,6 +287,7 @@
   "offlineNotSaved": "Not saved for offline use",
   "offlinePdfInvalid": "Could not open the offline copy. Your notes are still saved.",
   "offlineReadFailed": "Could not read the saved score. Download it again. Your local notes are still saved.",
+  "offlineStorageFailed": "Could not save or verify the offline copy on this device. Check free space and browser storage permissions, then try again.",
   "offlineTimedOut": "Saving the offline copy timed out. Try again. Your existing copy and local notes are still saved.",
   "offlineUse": "Offline use",
   "offlineVerified": "The copy is verified and available offline.",

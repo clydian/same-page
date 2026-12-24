@@ -1,7 +1,8 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useCallback } from "react";
 import { catalogBillingVersion, drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
-import { isSettingsReadDenied, SettingsRequestError } from "../settings/settings-request";
+import { driveReadError } from "./read-drive-overview";
+import { isSettingsReadDenied } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
 import { Button } from "react-aria-components";
@@ -24,7 +25,7 @@ function useDriveUsage(choirId: string, userId: string, enabled = true) {
     const workspace = captureLocalWorkspaceSession(createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, "")).catch(() => null);
     const response = await diagnosticFetch(`/api/choirs/${choirId}/usage?billing=${catalogBillingVersion}`, { signal, headers: { "x-same-page-owner-user-id": userId } });
     if (!response.ok) {
-      const error = new SettingsRequestError(response.status);
+      const error = await driveReadError(response);
       if (isSettingsReadDenied(error)) void denyDriveInfo(userId, choirId, signal).catch(() => undefined);
       throw error;
     }

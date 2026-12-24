@@ -13,7 +13,7 @@ const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-
   <clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>A</step><octave>3</octave></pitch>
   <duration>4</duration><type>whole</type></note></measure></part></score-partwise>`;
 const title = "弱网回归练习";
-const noConnection = "暂时无法连接，已保存的内容仍然保留。";
+const connectToLoad = "请联网加载题目。";
 
 // Share the Worker and its seeded owner. Every flow gets separate browser storage.
 let fixture, folder, tone;
@@ -84,14 +84,14 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await page.route(boardRequest, failRead);
   const failures = [questions, boardRequest].map(url => page.waitForResponse(response => response.url() === url && response.status() === 503));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await Promise.all(failures);
-  await expect(cloudNotices).toHaveCount(1);
-  await expect(cloudNotices).toContainText(noConnection);
+  await Promise.all(failures.map(async response => (await response).finished()));
+  await expect(cloudNotices).toHaveCount(0);
   await expect(questionButton).toBeVisible();
   await page.unroute(questions, failRead);
   await page.unroute(boardRequest, failRead);
-  await page.getByRole("button", { name: "重新加载", exact: true }).click();
-  await expect(cloudNotices).toHaveCount(0);
+  const recovered = page.waitForResponse(questions);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.equal((await recovered).status(), 200);
   await questionButton.click();
   const heading = page.getByRole("heading", { name: title, exact: true });
   await expect(heading).toBeVisible();
@@ -132,7 +132,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await next.click();
   const publish = page.getByRole("button", { name: "更新云盘题目", exact: true });
   await expect(publish).toBeDisabled();
-  await expect(page.getByRole("main").getByText(noConnection, { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("main").getByText("暂时无法连接。", { exact: true })).toHaveCount(0);
   const retryConnection = page.getByRole("button", { name: "重试连接", exact: true });
   await expect(retryConnection).toHaveClass(/\bsecondary-button\b/);
   // Hold the recovery read, then deliver a definitive denial to that same
@@ -160,7 +160,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await context.setOffline(true);
   const cold = await context.newPage();
   await cold.goto(`${drive}/sight-singing`);
-  await expect(cold.getByRole("status").filter({ hasText: noConnection })).toBeVisible();
+  await expect(cold.getByRole("status").filter({ hasText: connectToLoad })).toBeVisible();
   await expect(cold.getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
 
   const coldRead = Promise.withResolvers();
@@ -285,6 +285,7 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await expect(page.getByRole("link", { name: "音高仪", exact: true })).toBeVisible();
   await challenge.click();
   await expect(page.getByRole("heading", { name: "视唱练习", exact: true })).toBeVisible();
+  await expect(page.getByText(connectToLoad, { exact: true })).toBeVisible();
   assert.deepEqual(firstOfflineReads, []);
   page.off("request", observeFirstRead);
   await page.getByRole("button", { name: "返回", exact: true }).click();
@@ -321,6 +322,7 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await enterSightSinging(cold);
   await expect(find(cold, kept)).toBeVisible();
   await expect(find(cold, kept)).not.toContainText("可离线");
+  await expect(cold.getByRole("region", { name: "云盘题目" }).getByRole("status")).toHaveCount(0);
   await expect(find(cold, missing)).toHaveCount(0);
   await find(cold, kept).click();
   const run = cold.locator(".challenge-run");
@@ -380,7 +382,7 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await context.setOffline(true);
   await cold.goto(drive);
   await enterSightSinging(cold);
-  await expect(cold.getByRole("status").filter({ hasText: noConnection })).toBeVisible();
+  await expect(cold.getByRole("status").filter({ hasText: connectToLoad })).toBeVisible();
   await expect(find(cold, replacement)).toHaveCount(0);
   await expect(find(cold, kept)).toHaveCount(0);
 });

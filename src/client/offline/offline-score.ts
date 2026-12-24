@@ -23,7 +23,7 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
   if (workspace.choirId !== score.choirId || workspace.scoreId !== score.id) throw new Error("offline_score_scope_mismatch");
   // Without an active shell no complete offline copy can be activated. Reject
   // before starting background downloads, and recheck before activation below.
-  await ensureOfflineAppShell();
+  await ensureOfflineAppShell(signal);
   signal.throwIfAborted();
   // Optional metadata has its own timeout and write fences. It cannot gate PDF readiness.
   void prepareAttachmentDirectory(workspace, score, signal).catch(() => undefined);
@@ -77,7 +77,7 @@ class OfflineAnnotationPreparationError extends Error {}
 export type OfflinePreparationState =
   | { phase: "idle" | "cancelled" }
   | { phase: "preparing"; intent: "automatic" | "explicit"; stage?: "download" | "verify" | "save"; loadedBytes?: number; totalBytes?: number }
-  | { phase: "failed"; reason: "identity" | "download" | "annotations" | "timeout" }
+  | { phase: "failed"; reason: "identity" | "download" | "annotations" | "timeout" | "storage" }
   | { phase: "ready"; record: OfflineScoreRecord };
 type PreparationTask = {
   controller: AbortController;
@@ -198,8 +198,14 @@ export class OfflinePreparation {
             notify();
           }), signal);
           return { phase: "ready", record };
-        } catch (error) { return controller.signal.aborted ? { phase: "cancelled" } : { phase: "failed", reason: error instanceof OfflineAnnotationPreparationError ? "annotations" : error instanceof DOMException && error.name === "TimeoutError" ? "timeout" : "download" }; }
-        finally { watcher.unsubscribe(); }
+        } catch (error) {
+          if (controller.signal.aborted) return { phase: "cancelled" };
+          if (error instanceof DOMException && error.name === "TimeoutError") return { phase: "failed", reason: "timeout" };
+          if (error instanceof OfflineAnnotationPreparationError) return { phase: "failed", reason: "annotations" };
+          // After verification, writing and reading back the device copy do not use the network.
+          const saving = ownedTask.state.phase === "preparing" && ownedTask.state.stage === "save";
+          return { phase: "failed", reason: saving ? "storage" : "download" };
+        } finally { watcher.unsubscribe(); }
       })().then(state => {
         ownedTask.state = state;
         if (preparations.get(key) === ownedTask) { notify(); preparations.delete(key); }

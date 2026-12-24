@@ -206,6 +206,8 @@ export default function AuthPage() {
       showMessage(t => t("authOtpInvalid"));
       return;
     }
+    // The custom registration endpoint sets the cookie outside Better Auth’s sign-in flow.
+    await authClient.$store.atoms.session.get().refetch();
     await finishAuthentication();
   };
 

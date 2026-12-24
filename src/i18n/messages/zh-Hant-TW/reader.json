@@ -287,6 +287,7 @@
   "offlineNotSaved": "尚未保存供離線使用",
   "offlinePdfInvalid": "本機離線副本無法解析，現有筆記仍然保留。",
   "offlineReadFailed": "本機譜面讀取失敗，請重新下載；本機筆記仍保留。",
+  "offlineStorageFailed": "無法在這台裝置儲存或驗證離線副本。請檢查可用空間與瀏覽器的儲存權限後再試。",
   "offlineTimedOut": "準備離線副本逾時。請重試；現有的副本與本機筆記仍會保留。",
   "offlineUse": "離線使用",
   "offlineVerified": "離線副本已完整校驗，可離線開啟。",

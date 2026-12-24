@@ -59,8 +59,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   return <LibraryTaskDialog title={t('practiceScores')} size="compact" onClose={onClose}>
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
-      {offline && !loading && <p role="status">{t(items.length ? 'offlineAvailable' : 'listUnavailable')}</p>}
-      {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
+      {(availability === 'unavailable' || (offline && !loading && !items.length)) && <p role="status">{t('listUnavailable')}</p>}
       {active && metadata.error && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>
         <Button className="secondary-button" onPress={metadata.retry}>{t('retry')}</Button>
