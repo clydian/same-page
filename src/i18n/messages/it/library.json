@@ -378,7 +378,6 @@
   "driveSettings": "Impostazioni del drive",
   "driveHeaderUseCloudDiskSettings": "È possibile utilizzare le impostazioni del drive dopo essersi connessi a Internet e aver confermato l'accesso.",
   "driveHeaderSearchMusicScores": "Cerca spartiti musicali in \"{choirName}\"",
-  "driveHeaderSearchSheetMusic": "Cerca spartiti",
   "driveLibraryScoreListCannotUpdated": "L'elenco dei punteggi non può essere aggiornato temporaneamente e il contenuto attuale è stato mantenuto. Per favore riprova più tardi.",
   "driveLibraryCloudDiskCannotAdded": "Al momento non è possibile aggiungere questo drive, riprova più tardi.",
   "driveLibraryMusicScoresRetainedDevice": "Spartiti musicali conservati dal dispositivo",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "Ordine per nome in ogni formato",
     "title": "Materiali",
     "sections": "Sezioni del drive",
-    "search": "Cerca materiali",
+    "search": "Cerca materiali in “{choirName}”",
     "path": "Percorso della cartella",
     "new": "Aggiungi materiale",
     "add": {

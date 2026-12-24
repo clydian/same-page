@@ -378,7 +378,6 @@
   "driveSettings": "Drive settings",
   "driveHeaderUseCloudDiskSettings": "Connect to the internet and confirm access to change Drive settings.",
   "driveHeaderSearchMusicScores": "Search scores in “{choirName}”",
-  "driveHeaderSearchSheetMusic": "Search scores",
   "driveLibraryScoreListCannotUpdated": "The score list cannot be updated temporarily, and the current content has been retained. Please try again later.",
   "driveLibraryCloudDiskCannotAdded": "This Drive cannot be added at the moment, please try again later.",
   "driveLibraryMusicScoresRetainedDevice": "scores retained by the device",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "Name order within each format",
     "title": "Materials",
     "sections": "Drive sections",
-    "search": "Search materials",
+    "search": "Search materials in “{choirName}”",
     "path": "Folder path",
     "new": "Add material",
     "add": {

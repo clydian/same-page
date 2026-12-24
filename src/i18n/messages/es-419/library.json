@@ -378,7 +378,6 @@
   "driveSettings": "Configuración dla unidad",
   "driveHeaderUseCloudDiskSettings": "Puede utilizar la configuración dla unidad después de conectarse a Internet y confirmar el acceso.",
   "driveHeaderSearchMusicScores": "Busque partituras musicales en \"{choirName}\"",
-  "driveHeaderSearchSheetMusic": "Buscar partituras",
   "driveLibraryScoreListCannotUpdated": "La lista de puntuaciones no se puede actualizar temporalmente y se ha conservado el contenido actual. Inténtelo de nuevo más tarde.",
   "driveLibraryCloudDiskCannotAdded": "Este unidad no se puede agregar en este momento; inténtelo nuevamente más tarde.",
   "driveLibraryMusicScoresRetainedDevice": "Partituras musicales retenidas por el dispositivo",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "Orden por nombre dentro de cada formato",
     "title": "Materiales",
     "sections": "Secciones de la unidad",
-    "search": "Buscar materiales",
+    "search": "Buscar materiales en «{choirName}»",
     "path": "Ruta de la carpeta",
     "new": "Agregar material",
     "add": {

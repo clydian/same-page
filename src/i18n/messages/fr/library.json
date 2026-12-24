@@ -378,7 +378,6 @@
   "driveSettings": "Paramètres de l’espace",
   "driveHeaderUseCloudDiskSettings": "Vous pouvez utiliser les paramètres de l’espace après vous être connecté à Internet et avoir confirmé l'accès.",
   "driveHeaderSearchMusicScores": "Recherchez des partitions musicales dans \"{choirName}\"",
-  "driveHeaderSearchSheetMusic": "Rechercher une partition",
   "driveLibraryScoreListCannotUpdated": "La liste des scores ne peut pas être mise à jour temporairement et le contenu actuel a été conservé. Veuillez réessayer plus tard.",
   "driveLibraryCloudDiskCannotAdded": "Cet espace ne peut pas être ajouté pour le moment, veuillez réessayer plus tard.",
   "driveLibraryMusicScoresRetainedDevice": "Partitions musicales conservées par l'appareil",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "Ordre par nom dans chaque format",
     "title": "Ressources",
     "sections": "Sections du drive",
-    "search": "Rechercher des ressources",
+    "search": "Rechercher des ressources dans « {choirName} »",
     "path": "Chemin du dossier",
     "new": "Ajouter une ressource",
     "add": {
