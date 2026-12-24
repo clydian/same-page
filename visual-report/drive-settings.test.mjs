@@ -121,9 +121,11 @@ test("chromium: a fresh page restores read-only member names while management is
   const capture = async (page, name) => {
     const png = await page.screenshot({ path: `artifacts/verification/settings-reopen/${name}.png` });
     // Temporary export of these synthetic UI screenshots for the PR evidence branch.
+    if (name !== "empty") return;
     const parts = png.toString("base64").match(/.{1,2000}/g);
     parts.forEach((part, i) => console.log(`UI1159 ${name} ${i} ${parts.length} ${part}`));
   };
+
 
   for (const cold of [false, true]) {
     // Closing the tab discards JS memory but preserves the account's IndexedDB.
@@ -146,7 +148,9 @@ test("chromium: a fresh page restores read-only member names while management is
       await expect(page.getByRole("button", { name: /周宁/ })).toHaveCount(0);
       await expect(page.getByText("正在读取设置…")).toHaveCount(0);
     } else {
-      await expect(page.getByText("正在读取设置…")).toHaveCSS("opacity", "1");
+      // The editor replaces the lazy fallback with the same delayed status.
+      await expect(page.locator(".settings-feedback")).toBeAttached();
+      await expect(page.locator(".loading-status .pending-text")).toHaveCSS("opacity", "1");
       await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
     }
     assert.equal(restrictedReads, 0);
@@ -167,58 +171,6 @@ test("chromium: a fresh page restores read-only member names while management is
         db.close();
       };
     }))).toBe(true);
-    await page.close();
-  }
-});
-
-test("chromium: one-off reference on main c2550c1", async t => {
-  const { execFileSync } = await import("node:child_process");
-  const { mkdtemp, symlink, readFile, writeFile } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { startViteServer } = await import("../scripts/vite-server.mjs");
-  const cwd = await mkdtemp(tmpdir() + "/same-page-reference-");
-  execFileSync("git", ["-c", `safe.directory=${process.cwd()}`, "worktree", "add", "--detach", cwd, "c2550c1de1a6588840a7ba55a961aa000dc5b356"]);
-  await symlink(process.cwd() + "/node_modules", cwd + "/node_modules");
-  const app = await startViteServer({ script: "dev", cwd, prepare: async ({ configPath }) => {
-    const config = JSON.parse(await readFile(configPath, "utf8"));
-    config.main = cwd + "/visual-report/worker.mjs";
-    await writeFile(configPath, JSON.stringify(config));
-  } });
-  const browser = await chromium.launch();
-  t.after(async () => { await browser.close(); await app.stop(); });
-  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
-  const fixture = createVisualFixtureSession();
-  const capture = async (page, name) => {
-    const png = await page.screenshot({ path: `artifacts/verification/settings-reopen/${name}.png` });
-    // Temporary export of these synthetic UI screenshots for the PR evidence branch.
-    const parts = png.toString("base64").match(/.{1,2000}/g);
-    parts.forEach((part, i) => console.log(`UI1159 ${name} ${i} ${parts.length} ${part}`));
-  };
-  for (const cold of [false, true]) {
-    // Closing the tab discards JS memory but preserves the account's IndexedDB.
-    const page = await context.newPage();
-    let release;
-    const gate = new Promise(resolve => { release = resolve; });
-    let restrictedReads = 0;
-    await page.route("**/api/**", async route => {
-      const request = route.request(), pathname = new URL(request.url()).pathname;
-      if (pathname.endsWith("/management")) await gate;
-      if (pathname.endsWith("/memberships") || pathname.endsWith("/permission-layers")) restrictedReads++;
-      const result = fixture.resolve({ pathname, method: request.method(), identity: "admin", cookie: "" });
-      return route.fulfill({ status: result.status, contentType: result.contentType, body: result.body });
-    });
-    await page.goto(`${app.origin}/choirs/visual-choir/settings`);
-    await page.getByRole("link", { name: "成员与权限", exact: true }).click();
-    await expect(page.getByText("正在读取设置…")).toBeVisible();
-    await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
-    assert.equal(restrictedReads, 0);
-    if (cold) {
-      await expect(page.locator(".settings-feedback .pending-text")).toHaveCSS("opacity", "1");
-      await capture(page, "before");
-    }
-    release();
-    await expect(page.getByRole("button", { name: /周宁/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "上次同步" })).toHaveCount(0);
     await page.close();
   }
 });
