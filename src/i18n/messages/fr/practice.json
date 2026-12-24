@@ -330,7 +330,9 @@
   "opusEmptyPiece": "Le recueil contient une pièce sans mesures lisibles.",
   "lyricSize": "Taille des paroles",
   "advancedSettings": "Réglages avancés",
-  "practiceTrial": "En cours · À essayer",
+  "driveTools": "Outils du disque",
+  "rehearsalTools": "Aides à la répétition",
+  "practiceTrial": "Bêta",
   "sightPractice": "Exercice de chant à vue",
   "rhythmPractice": "Exercice rythmique",
   "pitchMode": {
@@ -678,7 +680,7 @@
   },
   "transcription": {
     "title": "Transcrire une partition",
-    "costNote": "Coûteux · On cherche moins cher",
+    "costNote": "1 crédit par page",
     "localFixture": "Cette démo locale utilise une partition synthétique et ne contacte aucun service d’IA.",
     "source": "Source de la partition",
     "library": "Choisir dans l’espace de stockage",

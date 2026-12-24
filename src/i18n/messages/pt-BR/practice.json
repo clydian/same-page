@@ -330,7 +330,9 @@
   "opusEmptyPiece": "A coleção contém uma peça sem compassos que possam ser reproduzidos.",
   "lyricSize": "Tamanho da letra",
   "advancedSettings": "Configurações avançadas",
-  "practiceTrial": "Em ajustes · Experimente",
+  "driveTools": "Ferramentas do drive",
+  "rehearsalTools": "Auxílio ao ensaio",
+  "practiceTrial": "Beta",
   "sightPractice": "Prática de solfejo",
   "rhythmPractice": "Prática rítmica",
   "pitchMode": {
@@ -678,7 +680,7 @@
   },
   "transcription": {
     "title": "Transcrever partitura",
-    "costNote": "Caro · Buscamos opções mais baratas",
+    "costNote": "1 crédito por página",
     "localFixture": "Esta demonstração local usa uma partitura sintética e não se conecta a serviços de IA.",
     "source": "Origem da partitura",
     "library": "Escolher na unidade",

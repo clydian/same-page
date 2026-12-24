@@ -330,7 +330,9 @@
   "opusEmptyPiece": "曲集に再生できる小節のない曲が含まれています。",
   "lyricSize": "歌詞の文字サイズ",
   "advancedSettings": "詳細設定",
-  "practiceTrial": "調整中・お試し可",
+  "driveTools": "ドライブのツール",
+  "rehearsalTools": "練習サポート",
+  "practiceTrial": "ベータ版",
   "sightPractice": "視唱練習",
   "rhythmPractice": "リズム練習",
   "pitchMode": {
@@ -678,7 +680,7 @@
   },
   "transcription": {
     "title": "楽譜を変換",
-    "costNote": "高コスト・低価格の方法を検討中",
+    "costNote": "1 ページ 1 ポイント",
     "localFixture": "ローカルデモでは合成サンプル譜を使用し、AI サービスには接続しません。",
     "source": "楽譜の選択元",
     "library": "ドライブから選択",

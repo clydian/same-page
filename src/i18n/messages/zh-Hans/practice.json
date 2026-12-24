@@ -330,7 +330,9 @@
   "opusEmptyPiece": "合集包含没有可播放小节的曲目。",
   "lyricSize": "歌词字号",
   "advancedSettings": "进阶设置",
-  "practiceTrial": "开发未完 · 练习先行",
+  "driveTools": "云盘工具",
+  "rehearsalTools": "排练辅助",
+  "practiceTrial": "试用版",
   "sightPractice": "视唱练习",
   "rhythmPractice": "节奏练习",
   "pitchMode": {
@@ -678,7 +680,7 @@
   },
   "transcription": {
     "title": "转谱",
-    "costNote": "费钱 · 探索低价方案中",
+    "costNote": "每页 1 点",
     "localFixture": "本地演示仅支持合成样谱，不会联系 AI 服务。",
     "source": "乐谱来源",
     "library": "从云盘选谱",

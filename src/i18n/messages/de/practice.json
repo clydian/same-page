@@ -330,7 +330,9 @@
   "opusEmptyPiece": "Die Sammlung enthält ein Stück ohne abspielbare Takte.",
   "lyricSize": "Liedtextgröße",
   "advancedSettings": "Erweiterte Einstellungen",
-  "practiceTrial": "Noch in Arbeit · Jetzt testen",
+  "driveTools": "Laufwerk-Tools",
+  "rehearsalTools": "Probenhilfen",
+  "practiceTrial": "Beta",
   "sightPractice": "Blattsingübung",
   "rhythmPractice": "Rhythmusübung",
   "pitchMode": {
@@ -678,7 +680,7 @@
   },
   "transcription": {
     "title": "Partitur transkribieren",
-    "costNote": "Teuer · Wir suchen günstigere Lösungen",
+    "costNote": "1 Punkt pro Seite",
     "localFixture": "Diese lokale Demo verwendet eine synthetische Partitur und kontaktiert keinen KI-Dienst.",
     "source": "Quelle der Partitur",
     "library": "Aus dem Laufwerk auswählen",
