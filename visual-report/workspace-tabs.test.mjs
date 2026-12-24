@@ -31,7 +31,13 @@ for (const [name, engine, viewport] of [
     }
     await route.fulfill(result);
   });
-  await page.goto(app.origin + primary);
+  // The dev server loads the workspace route after the document load event.
+  // Check rendering once the fixture has delivered the actual score list.
+  const [bootstrap] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === `/api${primary}/bootstrap`),
+    page.goto(app.origin + primary),
+  ]);
+  expect(await bootstrap.finished()).toBeNull();
   await expect(page.locator(".file-row")).toHaveCount(36);
   await page.getByRole("searchbox").fill("排练曲目");
   await page.evaluate(() => scrollTo(0, 500));
