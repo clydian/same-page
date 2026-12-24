@@ -1196,7 +1196,7 @@ it("keeps a single exit while the PDF never settles", async () => {
         document.querySelectorAll<HTMLButtonElement>(".reader-chrome__actions button"),
         (button) => button.getAttribute("aria-label"),
       ),
-    ).toEqual(["编辑", "笔记图层", "更多"]);
+    ).toEqual(["编辑", "笔记图层", "重试同步", "更多"]);
 
     fireEvent.click(editButton);
     await waitFor(() => {

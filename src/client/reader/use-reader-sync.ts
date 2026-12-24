@@ -104,14 +104,17 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
     status.kind === "risk" && cloudAvailability === "denied" ||
     status.kind === "pending" && (activity === "failed" || outcome === "sync-attempt-failed" || cloudAvailability === "unavailable");
 
-  const retry = async () => {
+  const retry = async (onSynced?: () => void) => {
     const active = current.current;
     if (!canRetry || !actions || active?.actions !== actions || active.retrying) return;
     active.retrying = true;
     setFeedback({ workspace, actions, outcome, retrying: true });
     try {
       const result = await actions.retry();
-      if (current.current === active && result) reportOutcome(result);
+      if (current.current === active && result) {
+        reportOutcome(result);
+        if (result === "synced") onSynced?.();
+      }
     } finally {
       if (current.current === active) {
         active.retrying = false;

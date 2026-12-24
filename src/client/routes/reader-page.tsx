@@ -1,4 +1,5 @@
 import { recordAction } from "../performance/experience";
+import { useFeedbackMessage } from "../components/use-feedback-message";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
@@ -37,7 +38,7 @@ import "../playback/practice-player.css";
 import { useReaderSession } from "../reader/use-reader-session";
 import {
   ArrowLeft, Check, Share, HardDrive, Ellipsis, Layers, Maximize2, Minus, Pencil, Plus, BookOpen,
-  RefreshCw, Rows3, X, Maximize,
+  CircleAlert, RefreshCw, Rows3, X, Maximize,
 } from "lucide-react";
 import {
   useEffect,
@@ -582,6 +583,8 @@ function ReaderPageContent() {
               >
                 <Layers aria-hidden="true" size={21} />
               </Button>}
+              {!editing && !guestExperience && identity.localUserId && cloudState !== "trashed" &&
+                <ReaderSyncButton key={workspace.scopeKey} sync={sync} />}
               {!editing && <Button
                 ref={moreTrigger}
                 aria-label={t("more")}
@@ -907,4 +910,28 @@ function isEditableTarget(target: EventTarget | null) {
     target instanceof HTMLElement &&
     (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
   );
+}
+
+function ReaderSyncButton({ sync }: { sync: ReturnType<typeof useReaderSync> }) {
+  const t = useMessages("reader");
+  const { locale } = useAppLocale();
+  const { message, setMessage } = useFeedbackMessage();
+  const checked = message && sync.status.kind === "quiet" && sync.lastCheckedAt !== null;
+  const label = !sync.online ? t("syncWhenOnline") : sync.syncing ? t("syncingShort")
+    : sync.retrySuggested ? t("retrySynchronization") : t("syncNotesDescription");
+  const lastCheck = sync.lastCheckedAt === null ? undefined
+    : `${t("lastCloudNoteCheck")} ${new Date(sync.lastCheckedAt).toLocaleString(locale)}`;
+  const Icon = sync.retrySuggested ? CircleAlert : checked ? Check : RefreshCw;
+  return <TooltipTrigger>
+    <Button className="reader-icon-button" aria-label={label} aria-description={lastCheck}
+      isDisabled={!sync.canRetry}
+      onPress={() => {
+        setMessage(null);
+        void sync.retry(() => setMessage(t("lastCloudNoteCheck"), { duration: 1600 }));
+      }}>
+      <Icon aria-hidden="true" size={20} />
+      <span className="visually-hidden" role="status">{checked ? lastCheck : null}</span>
+    </Button>
+    <Tooltip className="offline-score-tooltip">{label}{lastCheck && <><br />{lastCheck}</>}</Tooltip>
+  </TooltipTrigger>;
 }
