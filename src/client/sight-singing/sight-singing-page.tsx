@@ -5,7 +5,6 @@ import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, Sl
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useLongPress } from 'react-aria';
 import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
-import { practicePath } from './question-link';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
 import { attachmentAccept, attachmentFormat, attachmentNameSchema } from '../../shared/attachments';
@@ -17,6 +16,9 @@ import { pieceGroups, questionPiece, publishedQuestionResponseSchema, publishedQ
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from '../auth/application-identity';
 import { readAvailableOfflineSession } from '../auth/offline-session';
+import { detectInstallGuide } from '../install/install-context';
+import { CopyInstallLink } from '../install/install-entry';
+import { isPracticePath, practicePath } from './question-link';
 import { loginHref } from '../auth/login-return';
 import { FloatingAddButton } from '../components/floating-add-button';
 import { LoadingStatus, PendingText } from '../components/loading-status';
@@ -117,12 +119,17 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
   const entry = useMessages('entry');
   const online = useNetworkStatus();
   const [params] = useSearchParams();
+  const target = practicePath(choirId, exerciseType, params.get('question'));
+  const embedded = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints).endsWith('external');
   const practice = t(exerciseType === 'rhythm' ? 'rhythmPractice' : 'sightPractice');
   return <div className="app-page">
     <TaskHeader title={practice} backTo={`/choirs/${choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {loading ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
-        : signedOut ? <p><Link to={loginHref(practicePath(choirId, exerciseType, params.get('question')))}>{entry('drive.login')}</Link></p>
+        : signedOut ? <>
+          <p><Link className="primary-button" to={loginHref(target)}>{entry('drive.login')}</Link></p>
+          {embedded && isPracticePath(target) && <CopyInstallLink url={new URL('/app' + target, window.location.origin).href} />}
+        </>
         : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1">{entry('drive.join')}</Link></p>
           : <p role="status">{entry('identity.unreachable')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}

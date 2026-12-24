@@ -14,7 +14,6 @@ import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { desktopInstallGuide, detectInstallGuide, InstallContext } from "./install-context";
 import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./install-suggestion";
-import { isPracticePath } from "../sight-singing/question-link";
 import { CopyInstallLink } from "./install-entry";
 import "./install.css";
 
@@ -58,8 +57,7 @@ async function supportLegacyLaunch() {
 
 export function InstallProvider({ children }: { children: ReactNode }) {
   const t = useMessages("system");
-  const { pathname, search } = useLocation();
-  const questionPath = pathname + search;
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const deviceGuide = detectInstallGuide(navigator.userAgent, navigator.maxTouchPoints);
   const ios = deviceGuide === "safari" || deviceGuide.startsWith("ios");
@@ -203,7 +201,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
           {!external && ios && <p>{t("installProvider.safariHelp")}</p>}
           {!external && android && <><p>{t("installProvider.androidHelp")}</p><p>{t("installProvider.switchBrowser")}</p></>}
           {prompt && !android && <InstallSteps guide={guide} />}
-          <CopyInstallLink url={isPracticePath(questionPath) ? new URL("/app" + questionPath, window.location.origin).href : undefined} />
+          <CopyInstallLink />
         </details>
         <FeedbackMessage feedback={feedback} />
         {!external && <p className="install-note">{guide === "desktop" ? t("installProvider.openApp") : t("installSteps.launch")}</p>}
