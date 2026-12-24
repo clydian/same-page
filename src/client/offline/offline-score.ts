@@ -1,14 +1,14 @@
 import { prepareAttachmentDirectory } from "../score-library/attachments/attachment-directory";
 import { untilAborted } from "../platform/abortable";
 import { readLogoutFence } from "../auth/logout-fence";
-import { liveQuery } from "dexie";
+import Dexie, { liveQuery } from "dexie";
 import type { OfflineScoreRecord } from "../platform/local-database";
 import { captureOfflineFileFence } from "./local-files";
 import { acquireScorePdf, revokeScorePdfDownloads } from "./score-pdf-download";
 import type { ScoreSummary } from "../../shared/scores";
 import { captureOfflineAnnotationSnapshot, ensureOfflineAppShell } from "../annotations/offline-snapshot";
 import { syncAnnotations } from "../annotations/sync";
-import { activateVerifiedOfflineScore, findActiveOfflineFile } from "../platform/local-database";
+import { activateVerifiedOfflineScore, findActiveOfflineFile, findActiveOfflineScore, localDatabase } from "../platform/local-database";
 import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, localWorkspaceRecordKey, type LocalWorkspace } from "../platform/local-workspace";
 
 import { findVerifiedOfflineScore, verifyOfflineScore, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
@@ -65,8 +65,25 @@ async function prepareOfflineScore(workspace: LocalWorkspace, score: ScoreSummar
     if (!blob.size || !hasCompleteOfflineSnapshot(record)) throw new Error("offline_annotation_snapshot_incomplete");
     signal.throwIfAborted();
     progress?.("save");
-    const replacement = await activateVerifiedOfflineScore(record, { activeKey: previous?.key ?? null, fileFence, signal }, verifyOfflineScore);
-    const verified = replacement ?? await findVerifiedOfflineScore(workspace);
+    const expected = { activeKey: previous?.key ?? null, fileFence, signal };
+    if (previous) {
+      // Nest activation in the same transaction so failed readback rolls back
+      // both the file and snapshot. Never reuse an in-flight read of the old copy.
+      const db = localDatabase;
+      return await db.transaction("rw",
+        [db.system, db.offlineScores, db.offlineSnapshots, db.annotationLayers, db.annotations, db.annotationSyncCursors],
+        async () => {
+          await activateVerifiedOfflineScore(record, expected);
+          const stored = await findActiveOfflineScore(workspace.ownerKey, workspace.choirId, workspace.scoreId);
+          if (!stored || stored.key !== record.key) throw new Error("offline_copy_unavailable");
+          const valid = await Dexie.waitFor(untilAborted(verifyOfflineScore(stored), signal));
+          if (!valid) throw new Error("offline_copy_unavailable");
+          signal.throwIfAborted();
+          return stored;
+        });
+    }
+    await activateVerifiedOfflineScore(record, expected);
+    const verified = await findVerifiedOfflineScore(workspace);
     if (!verified || verified.versionId !== score.currentVersion.id) throw new Error("offline_copy_unavailable");
     return verified;
   } finally { download?.release(); }
