@@ -6,6 +6,12 @@ Before using a skill in `.agents/skills`, read `docs/agents/project-skills.md`
 for SamePage's scope, safety, and verification constraints. These vendored
 methods do not override project instructions or the user's authorization.
 
+For HTML, CSS or client-side JS, start with `$modern-web-guidance`.
+When building or reviewing UI, use `$impeccable` for visual direction,
+hierarchy and polish, and `$web-design-guidelines` for interaction,
+accessibility and interface quality. Choose by task and combine overlapping
+findings in one review.
+
 ### Development stage
 
 This product is in active use. Preserve existing user data and deployed-client
