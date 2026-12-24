@@ -1,4 +1,4 @@
-// Historical holds from #609, excluding the two then-current Beta positions.
+// Remaining #609 snapshot holds. Retired Betas follow the normal seven-day rule.
 // This is protection evidence only. Eligibility comes from the live audit.
 export const snapshotProtected = Object.freeze(`
 a4fa541421133cab4ceda4d60ea345a2aa38cc64
@@ -10,18 +10,6 @@ aa604ba541364591eab4b171aff85f96a9f7742f
 521b3469f734ef396094a585993c7835e2ad59ae
 ff47dc87dc6a0f7927210687847bc36989f8dd4c
 839c6776d543201906fe871065eb19c4997b03e6
-67c2e55b0eddd53013b043d04095d7244c001247
-c5e15dcb7d151bda4571e321f3dc4d5ad6864b4b
-29aecbfdff117462966261234884c31ebd126e96
-4a990ebcf6ded1d99a5844c34ad8c9588625fa94
-714005dc629c6eb241b75a1332ef6cc89c521fd7
-7e8242b943366424b567999cb518ab6c6f0fc8a0
-9f9277e199cfc90a73d516026d14f468b2285321
-8921e13148bb7cf546825df5bf86b4823d165c3a
-0a25445f7541bf4609d9907d4234acd90857bc5b
-8f37a5221310fc4c468c6b798b568ac0e8572afd
-659a0877c771e2916d3e0544b150f95c68887ebd
-d9fbf168e54e1ff7822bfbcfc9e5cb8022c53763
 `.trim().split('\n'));
 
 // The sole unconfirmed candidate left by #609. Its Beta admission failed.
