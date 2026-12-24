@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { connectionOrigins } from "../connection/config";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins";
 
@@ -97,10 +98,17 @@ export function createAuth(env: Env, executionContext: WaitUntilContext, locale:
       enabled: true,
       window: 60,
       max: 10,
-      // Connection recovery may inspect the same live session from two entry
-      // hosts. Keep credential/OTP limits strict; session reads are not login
-      // guesses and must not lock a shared-network user out during recovery.
-      customRules: { "/get-session": { window: 60, max: 60 } },
+      // A room full of singers shares one IP. Keep unrelated auth endpoints strict.
+      customRules: {
+        "/get-session": { window: 60, max: 600 },
+        "/sign-in/email": { window: 60, max: 120 },
+        "/sign-in/social": { window: 60, max: 120 },
+        "/callback/google": { window: 60, max: 120 },
+        "/email-otp/send-verification-otp": { window: AUTH_OTP_WINDOW_SECONDS, max: AUTH_OTP_CLIENT_MAX },
+        "/email-otp/request-password-reset": { window: AUTH_OTP_WINDOW_SECONDS, max: AUTH_OTP_CLIENT_MAX },
+        "/sign-in/email-otp": { window: AUTH_OTP_WINDOW_SECONDS, max: AUTH_OTP_CLIENT_MAX * 3 },
+        "/email-otp/reset-password": { window: AUTH_OTP_WINDOW_SECONDS, max: AUTH_OTP_CLIENT_MAX * 3 },
+      },
       customStorage: {
         async consume(key, rule) {
           const protectedKey = await hashRateLimitIdentity(
@@ -118,6 +126,20 @@ export function createAuth(env: Env, executionContext: WaitUntilContext, locale:
         },
       },
     },
+    hooks: {
+      // Keep the original password burst limit per mailbox on the shared network.
+      // Use Better Auth's parsed body so form and JSON logins follow the same rule.
+      before: createAuthMiddleware(async ctx => {
+        if (ctx.path !== "/sign-in/email" || typeof ctx.body?.email !== "string") return;
+        const ip = ctx.headers?.get("CF-Connecting-IP") ?? "local-development";
+        const key = await hashRateLimitIdentity(
+          `password:${ip}:${ctx.body.email.trim().toLowerCase()}`, env.INVITE_SECRET,
+        );
+        const limit = await consumeRateLimit(env.DB, key, { maxAttempts: 3, windowMs: 10_000 });
+        if (!limit.allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts" },
+          { "Retry-After": String(limit.retryAfterSeconds) });
+      }),
+    },
     advanced: {
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"],
@@ -129,7 +151,7 @@ export function createAuth(env: Env, executionContext: WaitUntilContext, locale:
         allowedAttempts: 3,
         rateLimit: {
           window: AUTH_OTP_WINDOW_SECONDS,
-          max: AUTH_OTP_CLIENT_MAX,
+          max: 10,
         },
         storeOTP: "hashed",
         disableSignUp: false,

@@ -110,6 +110,7 @@ export async function completeRegistration(
       name: "Same Page 用户",
     }),
   );
+  if (verification.status === 429) return verification;
   if (!verification.ok) {
     return context.json({ error: "invalid_registration" }, 400);
   }
@@ -178,7 +179,7 @@ async function enforceAuthFlowRateLimit(
     context.env.INVITE_SECRET,
   );
   const ipResult = await consumeRateLimit(context.env.DB, ipKey, {
-    maxAttempts: 30,
+    maxAttempts: 180,
     windowMs: 60_000,
   });
   if (!ipResult.allowed) {

@@ -22,7 +22,8 @@ connectionRoutes.use("*", async (c, next) => {
   c.header("Cache-Control", "no-store");
   if (c.req.method !== "GET" && !origins.includes(c.req.header("Origin") ?? "")) return c.json({ error: "forbidden" }, 403);
   const key = await hashRateLimitIdentity(`connection:${c.req.header("cf-connecting-ip") ?? "unknown"}`, c.env.INVITE_SECRET);
-  const limit = await consumeRateLimit(c.env.DB, key, { maxAttempts: 120, windowMs: 60_000 });
+  // Status, begin, issue and redeem share the same network budget.
+  const limit = await consumeRateLimit(c.env.DB, key, { maxAttempts: 600, windowMs: 60_000 });
   if (!limit.allowed) return c.json({ error: "rate_limited" }, 429);
   await next();
 });
