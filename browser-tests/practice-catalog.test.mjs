@@ -14,6 +14,9 @@ test('both tools publish a range, reuse the source group and rename it without t
   const { request } = context;
   await signInPracticeFixture(fixture, request);
   const { id: attachmentId } = await seedPracticeMusicXml(fixture, request, 'export-001.xml');
+  const recipient = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  await signInPracticeFixture(fixture, recipient.request, accounts[1]);
+  const member = await recipient.newPage();
   const page = await context.newPage();
   const button = name => page.getByRole('button', { name, exact: true });
   const next = () => button('下一步').click();
@@ -94,6 +97,15 @@ test('both tools publish a range, reuse the source group and rename it without t
     await expect(summer).toHaveAttribute('aria-expanded', 'false');
     await summer.click();
     await page.locator('.challenge-card-open').filter({ hasText: '开头' }).click();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: async data => { window.shared = data; } });
+    });
+    await button('分享题目').click();
+    const shared = await page.evaluate(() => window.shared);
+    assert.deepEqual(shared, { url: `${origin}/app/choirs/${choirId}/${kind}?question=${(await another.json()).question.id}` });
+    await member.goto(shared.url);
+    await expect(member.locator('.challenge-workspace h1')).toHaveText('开头');
+    await expect(member.locator(kind === 'rhythm' ? '.rhythm-run' : '.challenge-run')).toBeVisible();
     await button('返回题目列表').click();
     await expect(spring).toHaveAttribute('aria-expanded', 'false');
     await expect(summer).toHaveAttribute('aria-expanded', 'true');

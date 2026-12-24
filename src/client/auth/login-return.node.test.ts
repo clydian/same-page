@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createDriveHref, loginHref, loginReturn } from "./login-return";
+import { loginReturn } from "./parse-login-return";
+import { createDriveHref, loginHref } from "./login-return";
 
 describe("login destinations", () => {
   it("round-trips a score page and annotation intent", () => {
@@ -13,7 +14,7 @@ describe("login destinations", () => {
     expect(loginReturn(search)).toEqual({ target: createDriveHref });
   });
 
-  it.each(["//example.test", "https://example.test", "/choirs/drive/../admin", "/drives?create=1&next=//example.test"])(
+  it.each(["//example.test", "https://example.test", "/choirs/drive/../admin", "/choirs/drive/rhythm?question=q&join=1", "/drives?create=1&next=//example.test"])(
     "rejects unsupported destinations: %s", target => {
       expect(loginReturn(new URLSearchParams({ returnTo: target }).toString())).toBeNull();
     },

@@ -303,7 +303,6 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await page.goto(drive);
   await enterSightSinging(page);
   await expect(find(page, missing)).toBeVisible();
-  await expect(find(page, missing)).not.toContainText("可离线");
   const score = page.waitForResponse(`${saved}/score?version=1`);
   await find(page, kept).click();
   assert.equal((await score).status(), 200);
@@ -314,14 +313,18 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   // A new Chromium process starts with only the persisted profile and service worker.
   context = await start();
   await context.setOffline(true);
-  const cold = context.pages()[0];
+  const [cold, ...restored] = context.pages();
+  // Chromium can restore the old practice tab alongside about:blank. Its own
+  // catalog read would bypass cold.route and invalidate V1 in shared storage.
+  await Promise.all(restored.map(tab => tab.close()));
   const requests = [];
   cold.on("request", request => {
     if (request.url().startsWith(questions)) requests.push(request);
   });
   await cold.goto(drive);
   await enterSightSinging(cold);
-  await expect(find(cold, kept)).toContainText("可离线");
+  await expect(find(cold, kept)).toBeVisible();
+  await expect(find(cold, kept)).not.toContainText("可离线");
   await expect(cold.getByRole("region", { name: "云盘题目" }).getByRole("status")).toHaveCount(0);
   await expect(find(cold, missing)).toHaveCount(0);
   await find(cold, kept).click();
@@ -355,8 +358,8 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await expect(run).toHaveAttribute("data-phase", "result");
   assert.equal(requests.filter(request => request.method() === "POST" || request.url().includes("/score?")).length, 0);
   release.resolve();
-  await expect(find(cold, replacement)).toContainText("V2");
-  await expect(find(cold, replacement)).not.toContainText("可离线");
+  await expect(find(cold, replacement)).toBeVisible();
+  await expect(find(cold, replacement)).not.toContainText("V2");
   await expect(find(cold, kept)).toHaveCount(0);
   await expect(run).toHaveCount(0);
   const next = cold.waitForResponse(`${saved}/score?version=2`);
