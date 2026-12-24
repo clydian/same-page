@@ -11,6 +11,7 @@ import {
   Suspense,
   type RefObject,
 } from "react";
+import { freshModuleUrl } from "./rejected-import";
 import { Excerpt } from "./assistant-excerpt";
 import { surface } from "../../shared/assistant-catalog";
 import type { Access } from "./assistant-access";
@@ -257,25 +258,48 @@ function Practice() {
   );
 }
 
+// All text blocks in a streamed answer share one import, including after reconnect.
+let markdown: Promise<typeof import("./assistant-markdown")> | undefined;
+let markdownRetryUrl: string | undefined;
+function loadMarkdown() {
+  return markdown ??= (markdownRetryUrl
+    ? import(/* @vite-ignore */ markdownRetryUrl)
+    : import("./assistant-markdown")
+  ).catch((error: unknown) => {
+    markdown = undefined;
+    if (error instanceof TypeError) markdownRetryUrl = freshModuleUrl(/^assistant-markdown-[\w-]+\.js$/);
+    throw error;
+  });
+}
+
 export const Prose = memo(function Prose(props: { text: string; heading?: boolean }) {
   const [Markdown, setMarkdown] = useState<typeof import("./assistant-markdown").default>();
   useEffect(() => {
     let active = true;
-    // Keep streamed answers readable if the optional renderer cannot load.
-    function load() {
-      void import("./assistant-markdown").then(
-        (module) => {
-          if (active) setMarkdown(() => module.default);
-        },
-        () => {
-          if (active) window.addEventListener("online", load, { once: true });
-        },
-      );
+    let pending = false;
+    let reconnected = false;
+    function online() {
+      // Connectivity may return before the failed import settles.
+      if (pending) reconnected = true;
+      else load();
     }
-    load();
+    async function load() {
+      pending = true;
+      reconnected = false;
+      try {
+        const module = await loadMarkdown();
+        window.removeEventListener("online", online);
+        if (active) setMarkdown(() => module.default);
+      } catch {
+        pending = false;
+        if (active && reconnected) void load();
+      }
+    }
+    window.addEventListener("online", online);
+    void load();
     return () => {
       active = false;
-      window.removeEventListener("online", load);
+      window.removeEventListener("online", online);
     };
   }, []);
   return Markdown ? <Markdown {...props} /> : <p style={{ whiteSpace: "pre-wrap" }}>{props.text}</p>;
