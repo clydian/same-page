@@ -1,3 +1,4 @@
+import { PracticeLinkField } from "./practice-link-field";
 import { Megaphone } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
@@ -19,6 +20,7 @@ export default function DriveHomePage() {
       <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} />
     </Suspense>
     <main className="page-shell drive-home-main" aria-label={common("home")}>
+      <PracticeLinkField />
       <section className="drive-home-announcement">
         <span className="drive-home-announcement-icon" aria-hidden="true"><Megaphone size={19} /></span>
         <div>

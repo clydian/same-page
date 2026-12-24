@@ -331,11 +331,10 @@
   "lyricSize": "Liedtextgröße",
   "advancedSettings": "Erweiterte Einstellungen",
   "practiceTrial": "Noch in Arbeit · Jetzt testen",
-  "openLink": "Übungslink öffnen",
-  "pasteLink": "Link zu einer Blattsing- oder Rhythmusübung einfügen",
+  "pasteLink": "Übungslink einfügen",
   "invalidLink": "Kein gültiger Übungslink für Same Page gefunden. Prüfe den Link und versuche es erneut.",
   "openExercise": "Übung öffnen",
-  "openInApp": "Same Page schon installiert? Kopiere den Link und füge ihn unter Werkzeuge → Übungslink öffnen ein.",
+  "openInApp": "Same Page schon installiert? Kopiere den Link und öffne ihn über das Eingabefeld auf der Startseite der App.",
   "sightPractice": "Blattsingübung",
   "rhythmPractice": "Rhythmusübung",
   "pitchMode": {

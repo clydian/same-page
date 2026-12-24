@@ -62,3 +62,32 @@
 .drive-offline > svg { color: var(--muted); margin-bottom: 1rem; }
 .drive-offline h1 { font-size: 1.375rem; letter-spacing: normal; }
 .drive-offline .drive-entry-copy { margin: .5rem 0 0; text-wrap: balance; }
+
+.practice-link { margin: 0 auto .75rem; }
+.drive-entry-page .practice-link { max-width: 440px; margin-block: 1rem; }
+.practice-link-field {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding-inline: 1rem .125rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+}
+.practice-link-field:focus-within { outline: 2px solid var(--brand); outline-offset: 1px; }
+.practice-link-field input:focus { outline: none; }
+.practice-link-field input {
+  min-width: 0;
+  flex: 1;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+}
+.practice-link-field input::placeholder { color: var(--muted); }
+.practice-link-field input:placeholder-shown + button { display: none; }
+.practice-link-field button { color: var(--brand); }
+.practice-link [role="alert"] { margin: .5rem 1rem 0; color: var(--ui-danger, #a33535); font-size: .875rem; }

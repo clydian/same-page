@@ -67,6 +67,18 @@ it("replaces the default entry with the only membership, even with a remembered 
   expectPath("/about");
 });
 
+it("keeps a failed share on Home and accepts a replacement exercise link for another drive", async () => {
+  render(tree(["/?share=invalid"]));
+  await waitFor(() => expectPath("/choirs/one/drives?share=invalid"));
+  const input = screen.getByRole("textbox", { name: "粘贴合谱题目链接" });
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input).toHaveValue("");
+  fireEvent.change(input, { target: { value: "https://samepage.clyapps.com/app/choirs/two/rhythm?question=beat" } });
+  expectPath("/choirs/one/drives?share=invalid");
+  fireEvent.click(screen.getByRole("button", { name: "打开题目" }));
+  await waitFor(() => expectPath("/choirs/two/rhythm?question=beat"));
+});
+
 it.each([0, 2])("offers first admission or a choice of joined drives (%i memberships)", async (count) => {
   memberships = count ? [membership("one"), { ...membership("two"), isOwner: true }] : [];
   render(tree(["/drives"]));

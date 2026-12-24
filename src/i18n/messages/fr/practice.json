@@ -331,11 +331,10 @@
   "lyricSize": "Taille des paroles",
   "advancedSettings": "Réglages avancés",
   "practiceTrial": "En cours · À essayer",
-  "openLink": "Ouvrir un lien d’exercice",
-  "pasteLink": "Collez le lien d’un exercice de chant à vue ou de rythme",
+  "pasteLink": "Collez le lien de l’exercice",
   "invalidLink": "Aucun lien d’exercice Same Page valide trouvé. Vérifiez le lien et réessayez.",
   "openExercise": "Ouvrir l’exercice",
-  "openInApp": "Same Page est déjà installé ? Copiez le lien et collez-le dans Outils → Ouvrir un lien d’exercice.",
+  "openInApp": "Same Page est déjà installé ? Copiez le lien, puis collez-le sur l’accueil de l’application pour l’ouvrir.",
   "sightPractice": "Exercice de chant à vue",
   "rhythmPractice": "Exercice rythmique",
   "pitchMode": {

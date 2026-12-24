@@ -35,7 +35,6 @@ const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
-const OpenPracticeLink = lazy(() => import("./routes/open-practice-link"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
 const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
 const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
@@ -96,7 +95,6 @@ export function AppRoutes() {
                 element={<RouteContent><WorkspacePage page={page} pianoLink={pianoLink} /></RouteContent>} />))}
             </Route>
             {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
-              <Route path="share" element={<RouteContent><OpenPracticeLink /></RouteContent>} />
               <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />
               <Route path="music-glossary" element={<RouteContent><MusicGlossaryPage /></RouteContent>} />
             </Route>)}
