@@ -19,10 +19,9 @@ export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
   const joinTitle = t("drivePreparationJoinDrive");
   const joinHint = t("drivePreparationJoinHint", { myDrives: entry("home.myDrives") });
   const preparation = t("drivePreparationRehearsalPreparation");
-  const both = offerInstall && joinChoirId;
   return <DriveSuggestion id="preparation"
     label={joinChoirId ? preparation : system("installEntry.suggestion")}
-    title={both ? preparation : joinChoirId ? joinTitle : installTitle}
+    title={joinChoirId ? joinTitle : installTitle}
     closeLabel={joinChoirId ? t("drivePreparationNotUsedTimeBeing") : system("installEntry.dismiss")}
     onDismiss={offerInstall ? install.dismissSuggestion : undefined}
     action={<>
@@ -30,13 +29,6 @@ export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
       {offerInstall && <Button className="secondary-button" onPress={install.open}>{system("installEntry.how")}</Button>}
       {joinChoirId && <Link className="primary-button" to={loginHref(`/choirs/${joinChoirId}`)}>{entry("authIdentify")}</Link>}
     </>}>
-    {both ? <ol className="preparation-steps">
-      <li><span className="preparation-step-marker" aria-hidden="true">1</span>
-        <div><strong>{installTitle}</strong><p>{installHint}</p></div>
-      </li>
-      <li><span className="preparation-step-marker" aria-hidden="true">2</span>
-        <div><strong>{joinTitle}</strong><p>{joinHint}</p></div>
-      </li>
-    </ol> : <p>{joinChoirId ? joinHint : installHint}</p>}
+    <p>{joinChoirId ? joinHint : installHint}</p>
   </DriveSuggestion>;
 }

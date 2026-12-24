@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 
-// Timed hints expire automatically; a manual guide is remembered on dismissal.
-export function useReaderHint(key: string, enabled = true, duration: number | null = 5000) {
+export function useReaderHint(key: string, enabled: boolean) {
   const [visible, setVisible] = useState(() => {
     try { return localStorage.getItem(key) !== "true"; } catch { return true; }
   });
   useEffect(() => {
-    if (!enabled || !visible || duration === null) return;
+    if (!enabled || !visible) return;
     try { localStorage.setItem(key, "true"); } catch { /* Optional device preference. */ }
-    const timer = window.setTimeout(() => setVisible(false), duration);
+    const timer = window.setTimeout(() => setVisible(false), 5000);
     return () => window.clearTimeout(timer);
-  }, [key, enabled, visible, duration]);
-  return { visible: enabled && visible, dismiss: () => { setVisible(false); try { localStorage.setItem(key, "true"); } catch { /* Optional device preference. */ } }, show: () => setVisible(true) };
+  }, [key, enabled, visible]);
+  return enabled && visible;
 }

@@ -27,7 +27,7 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
   const materialsPath = typeof previousMaterials === "string" &&
     (previousMaterials === materials || previousMaterials.startsWith(`${materials}/`)) ? previousMaterials : materials;
   return <header className="drive-header">
-    <h1 className="visually-hidden">{choirName}</h1>
+    <h1 className="drive-name" title={choirName}>{choirName}</h1>
     {showMaterials && <nav className="drive-sections" aria-label={t("materials.sections")}>
       <RootLink to={drive} parent={section === "materials" ? drive : undefined} state={section === "materials" ? { materialsPath: pathname } : state}
         aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</RootLink>

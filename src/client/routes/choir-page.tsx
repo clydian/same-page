@@ -375,8 +375,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
-        {showPreparation && <DrivePreparation
-          joinChoirId={!access.local && !choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
 
@@ -418,7 +416,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                       {visible("trashFiles") && <MenuItem id="trash"><Trash2 aria-hidden="true" />{t("moveToTrash")}</MenuItem>}
                     </>}
                   </>}>
-                  <AttachmentCount score={score} count={presentation.count} expanded={expandedScoreIds.has(score.id)} disabled={false}
+                  <AttachmentCount score={score} hasPractice={presentation.hasPractice} count={presentation.count} expanded={expandedScoreIds.has(score.id)} disabled={false}
                     onToggle={() => {
                       const expanding = !expandedScoreIds.has(score.id);
                       setAttachmentReveal(expanding ? { scoreId: score.id, scope: revealScope, scrollY: window.scrollY } : undefined);
@@ -443,6 +441,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
             <div className="library-empty-state">{access.retained && <BackButton className="secondary-link" to="/drives">{t("allDrives")}</BackButton>}{search.trim() ? <><p>{t("scoreSearchNoMatch", { search })}</p><Button className="secondary-button" onPress={() => updateSearch("")}>{t("choirClearSearch")}</Button></> : <><p>{access.retained ? t("choirThereNoReservedCopies") : access.local ? t("choirDirectoryMusicScoreCloud") : t("choirCloudDiskDoesNot")}</p><p>{can("uploadFiles") ? t("choirUploadFirstPdfStart") : access.isMember ? t("choirAfterMembersUploadPermission") : t("choirThereCurrentlyNoSheet")}</p>{can("uploadFiles") && <Button className="secondary-button" onPress={openUpload}>{t("choirUploadFirstPdf")}</Button>}</>}</div>
           )}
         </section>
+        {showPreparation && <DrivePreparation
+          joinChoirId={!access.local && !choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
       </main>
       </PullToRefresh>
 

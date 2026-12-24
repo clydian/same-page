@@ -99,7 +99,7 @@ test("invitations admit guests and members and retain the chosen language offlin
       if (mode === "fresh") {
         assert.equal(clears, 0, "guest entry retains the admitted session");
         const preparation = page.getByRole("complementary", { name: "排练准备" });
-        await expect(preparation.getByRole("listitem")).toHaveCount(2);
+        await expect(page.locator(".file-row__open")).toBeInViewport();
         await expect(preparation.getByRole("link", { name: "登录或注册" })).toBeVisible();
         await expect(preparation.getByRole("button", { name: "怎么安装" })).toBeVisible();
         if (process.env.LAYOUT_CAPTURE_DIR) {
@@ -119,7 +119,6 @@ test("invitations admit guests and members and retain the chosen language offlin
         await expect(page.getByRole("complementary", { name: "排练准备" })).toBeVisible();
         await expect(page.getByRole("button", { name: "怎么安装" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "登录或注册", exact: true })).toBeVisible();
-        await expect(page.getByRole("complementary", { name: "排练准备" }).getByRole("listitem")).toHaveCount(0);
         if (process.env.LAYOUT_CAPTURE_DIR) await page.screenshot({ path: `${process.env.LAYOUT_CAPTURE_DIR}/login-remaining-phone.png`, fullPage: true });
         await page.locator(".file-row__open").click();
         await page.locator("canvas[data-pdf-canvas-active]").first().waitFor();
