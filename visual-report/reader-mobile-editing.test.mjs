@@ -44,7 +44,7 @@ test(`${engineName}: reader controls remain reachable without overlap across vie
     await page.waitForFunction(() => {
       const controls = [...document.querySelectorAll(".reader-chrome button")];
       const boxes = controls.map(element => element.getBoundingClientRect());
-      return boxes.length === (innerWidth <= 680 ? 4 : 5) && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
+      return boxes.length === (innerWidth <= 680 ? 5 : 6) && boxes.every(box => box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight)
         && boxes.every((box, i) => boxes.slice(i + 1).every(other => box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top));
     });
   }
