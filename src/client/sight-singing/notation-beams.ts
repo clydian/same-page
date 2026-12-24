@@ -16,9 +16,17 @@ function beamEnds(path: SVGPathElement) {
   return [start, end] as const;
 }
 
-function ink(status?: string) {
-  if (!status) return undefined;
-  return status === 'wrongNote' || status === 'missed' ? 'wrong' : 'inTune';
+export const beamPairs = {
+  'wrong-first': ['wrong', 'in-tune'], 'wrong-last': ['in-tune', 'wrong'],
+  'timing-first': ['timing', 'in-tune'], 'timing-last': ['in-tune', 'timing'],
+  'timing-wrong': ['timing', 'wrong'], 'wrong-timing': ['wrong', 'timing'],
+} as const;
+
+const beamEntries = Object.entries(beamPairs);
+
+function ink(status: string) {
+  if (status === 'early' || status === 'late') return 'timing';
+  return status === 'wrongNote' || status === 'missed' ? 'wrong' : 'in-tune';
 }
 
 export function tintBeams(svg: SVGSVGElement, rectangles: SVGRectElement[], scale: number, marked: Set<SVGElement>) {
@@ -62,7 +70,9 @@ export function tintBeams(svg: SVGSVGElement, rectangles: SVGRectElement[], scal
         [...group].some(stem => unresolved.has(stem) || !stem.status)) continue;
     // A segment spans adjacent stems. Split mixed feedback at the midpoint
     // so neither note lends its grade to the other.
-    path.dataset.challengeFeedback = ink(status) === ink(next) ? status : ink(status) === 'wrong' ? 'wrong-first' : 'wrong-last';
+    const first = ink(status), last = ink(next);
+    const pair = first !== last && beamEntries.find(([, [a, b]]) => a === first && b === last);
+    path.dataset.challengeFeedback = pair ? pair[0] : status;
     marked.add(path);
   }
 }

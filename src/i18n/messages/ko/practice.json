@@ -410,11 +410,6 @@
     "space": "스페이스바",
     "start": "연습 시작",
     "result": "{total}개 중 {hits}개 정확",
-    "mark": {
-      "early": "빠",
-      "late": "늦",
-      "missed": "누"
-    },
     "early": "빠름",
     "late": "늦음",
     "missed": "놓침",

@@ -183,13 +183,12 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(track.locator('.rhythm-track-difference')).toHaveCount(0);
   await expect(track.locator('[aria-pressed=true]')).toHaveCount(2);
   await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(1);
-  await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(1);
-  await expect(run.locator('.rhythm-score-marks [data-status=extra]')).toHaveCount(0);
   // Reflow the same completed take to check all heads at tablet width.
   await page.setViewportSize(tablet.viewport);
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(2);
-  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(3);
+  await expect(heads.and(run.locator('[data-challenge-feedback="early"]'))).toHaveCount(2);
+  await expect(heads.and(run.locator('[data-challenge-feedback="late"]'))).toHaveCount(1);
   await expect(heads.and(run.locator('[data-challenge-feedback="missed"]'))).toHaveCount(1);
   // The four Alto heads and the Soprano tie continuation remain neutral.
   await expect(heads.and(run.locator(':not([data-challenge-feedback])'))).toHaveCount(5);
@@ -200,7 +199,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(detail).toContainText('Extra');
   await expect(track.locator('[aria-pressed=true]')).toHaveCount(1);
   await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(0);
-  await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(0);
   const lateTap = track.locator('[data-lane=you][data-status=late]');
   await lateTap.click();
   await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
@@ -404,7 +402,7 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   assert.deepEqual(await scorePoints.evaluateAll(nodes => nodes.map(node => node.dataset.status)), ['onTime', 'onTime', 'onTime', 'onTime', 'onTime']);
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(5);
-  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(0);
+  await expect(heads.and(run.locator('[data-challenge-feedback="early"], [data-challenge-feedback="late"]'))).toHaveCount(0);
   await scorePoints.first().focus();
   await expect(run.locator('.rhythm-track-detail output')).toContainText('On time +45 ms');
   if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });

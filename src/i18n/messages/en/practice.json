@@ -410,11 +410,6 @@
     "space": "Space",
     "start": "Start tapping",
     "result": "{hits} of {total} on time",
-    "mark": {
-      "early": "←",
-      "late": "→",
-      "missed": "×"
-    },
     "early": "Early",
     "late": "Late",
     "missed": "Missed",

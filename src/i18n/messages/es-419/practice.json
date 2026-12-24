@@ -410,11 +410,6 @@
     "space": "Espacio",
     "start": "Empezar a marcar",
     "result": "{hits} de {total} a tiempo",
-    "mark": {
-      "early": "←",
-      "late": "→",
-      "missed": "×"
-    },
     "early": "Adelantado",
     "late": "Atrasado",
     "missed": "Omitido",

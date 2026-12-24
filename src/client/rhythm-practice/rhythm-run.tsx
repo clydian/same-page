@@ -22,7 +22,6 @@ import { RhythmReviewTrack } from './review-track';
 import { rhythmClickBuffer, useRhythmReplay, type RhythmReviewMix } from './replay';
 import { createChoirBacking, scheduleChoirBacking } from '../sight-singing/choir-backing';
 import { otherPartsPlayback, playbackNotesAtSpeed, selectedPartPlayback, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
-import type { RhythmMark } from './review-marks';
 import { acceptsRhythmTap, captureEnd, compensatedRhythmTap, lockRhythmTiming, rhythmBadgeForScore, rhythmElapsed, scoreRhythm, type RhythmRunTiming, type RhythmScore, type RhythmTargetTiming } from './scoring';
 import { alignRhythmTake, type TakeAlignment } from './take-alignment';
 import type { RhythmTimeline } from './timeline';
@@ -300,9 +299,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       .map(note => ({ ...note, start: Math.max(start, note.start), end: Math.min(end, note.end) }));
     void play({ ...review, taps }, end, notes, restart, { start, end });
   };
-  const marks = useMemo<RhythmMark[] | undefined>(() => reviewView?.targets.map(({ key, visit, beatIndex, status }) => ({
-    visit, beatIndex, status, selected: selectedPoint?.key === key,
-  })), [reviewView, selectedPoint?.key]);
 
   const retry = () => {
     setClipVisit(undefined);
@@ -348,7 +344,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
         const visit = notationVisits(timeline.measures, measure.visit).get(index);
         if (visit !== undefined) replay(visit);
       } : undefined}
-      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={marks}
+      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={reviewView?.targets}
       rhythmInspection={inspecting ? `${measure.visit}:${reviewPick?.revision ?? 0}` : undefined} />
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
       : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>

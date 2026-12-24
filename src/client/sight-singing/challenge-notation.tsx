@@ -11,10 +11,10 @@ import type { NotationNoteHit } from './note-preview';
 import { shadeContext } from './notation-crop';
 import { notationScore, samePart, type PartFocus } from './notation-score';
 import { matchesNotationResult, notationFeedbackAtVisit, notationVisits, type NotationFeedback, type NotationResult } from './notation-feedback';
-import { tintBeams } from './notation-beams';
+import { beamPairs, tintBeams } from './notation-beams';
 import { measureAnchors, positionAt } from './notation-timing';
 import { formatCents, pitchName, type PitchFrame } from './pitch-feedback';
-import { RhythmReviewMarks, type RhythmMark } from '../rhythm-practice/review-marks';
+import type { RhythmReview } from '../rhythm-practice/review-points';
 import { ScorePitchTrace } from './score-pitch-trace';
 import './challenge-notation.css';
 
@@ -168,7 +168,7 @@ function placePitchLabels(notes: NoteTarget[], results: ReadonlyMap<string, Nota
   });
 }
 
-type AssessedHead = Pick<NoteTarget, 'bounds' | 'singleStem'> & { status: NotationFeedback['status'] };
+type AssessedHead = Pick<NoteTarget, 'bounds' | 'singleStem'> & { status: NotationFeedback['status'] | 'early' | 'late' };
 type Stem = { element: SVGRectElement; bounds: DOMRect };
 
 function findStem(bounds: Bounds, stems: Stem[], sheet: DOMRect, scale: number) {
@@ -221,7 +221,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
   onNote?: (note: NotationNoteHit) => void; onMeasure?: (bar: number) => void; feedback?: readonly NotationFeedback[];
   showSolfege?: boolean;
   pitchFrames?: PitchFrame[]; traceMode?: 'recording' | 'replaying';
-  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: readonly RhythmMark[]; rhythmInspection?: string;
+  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: RhythmReview['targets']; rhythmInspection?: string;
 }) {
   const t = useMessages('practice');
   const beamId = useId();
@@ -272,7 +272,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         const mark = rhythmAtBeat.get(`${rhythmVisits.get(note.bar)}:${note.beatIndex}`);
         if (!mark || !note.rhythmAttack) continue;
         const heads = tinted.get(note.beatClass) ?? [];
-        heads.push({ bounds: note.bounds, status: mark.status === 'onTime' ? 'inTune' : mark.status === 'missed' ? 'missed' : 'wrongNote', singleStem: note.singleStem });
+        heads.push({ bounds: note.bounds, status: mark.status === 'onTime' ? 'inTune' : mark.status, singleStem: note.singleStem });
         tinted.set(note.beatClass, heads);
         continue;
       }
@@ -539,15 +539,15 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         }
       }
     } : undefined}>
-    <div className="challenge-notation-sheet" style={{
-      '--beam-wrong-first': `url("#${beamId}-first")`, '--beam-wrong-last': `url("#${beamId}-last")`,
-    } as CSSProperties}>
+    <div className="challenge-notation-sheet" style={Object.fromEntries(
+      Object.keys(beamPairs).map(key => [`--beam-${key}`, `url("#${beamId}-${key}")`]),
+    ) as CSSProperties}>
       <div ref={notation} aria-hidden="true" />
       {tinted.size > 0 && <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <defs>
-          {['first', 'last'].map(side => <linearGradient key={side} id={`${beamId}-${side}`} x1={side === 'first' ? 0 : 1} x2={side === 'first' ? 1 : 0}>
-            <stop offset="50%" stopColor="var(--score-wrong)" />
-            <stop offset="50%" stopColor="var(--score-in-tune)" />
+          {Object.entries(beamPairs).map(([key, [first, last]]) => <linearGradient key={key} id={`${beamId}-${key}`}>
+            <stop offset="50%" stopColor={`var(--score-${first})`} />
+            <stop offset="50%" stopColor={`var(--score-${last})`} />
           </linearGradient>)}
         </defs>
       </svg>}
@@ -556,8 +556,6 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
       {row && (reviewCursor !== false || rhythmInspection || cursor === undefined) && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
         data-rhythm-inspection={rhythmInspection ? measure.bar : undefined}
         style={{ left: rhythmInspection ? row.x : cursor ?? row.x, top: row.y, width: cursor === undefined || rhythmInspection ? row.w : 2, height: row.h }} />}
-      {rendered && rhythmMarks && rhythmVisits && <RhythmReviewMarks marks={rhythmMarks} visits={rhythmVisits} lookup={rendered.lookup}
-        score={display.score} voice={display.part} measures={melody.measures} />}
       {rendered && pitchFrames?.length ? <ScorePitchTrace lookup={rendered.lookup} score={display.score} voice={display.part}
         beats={melody.staffBeats} measures={melody.measures} frames={pitchFrames} currentVisit={currentVisit} mode={traceMode} through={traceThrough} viewport={viewport} /> : null}
       {onNote && <NotationButtons sounding={sounding} notes={notes} voice={display.focus} results={results}

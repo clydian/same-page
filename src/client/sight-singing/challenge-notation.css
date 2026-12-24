@@ -90,6 +90,10 @@
 .challenge-notation-sheet rect[data-challenge-feedback] { stroke-width: 1; }
 .challenge-notation-sheet path[data-challenge-feedback="wrong-first"] { fill: var(--beam-wrong-first); }
 .challenge-notation-sheet path[data-challenge-feedback="wrong-last"] { fill: var(--beam-wrong-last); }
+.challenge-notation-sheet path[data-challenge-feedback="timing-first"] { fill: var(--beam-timing-first); }
+.challenge-notation-sheet path[data-challenge-feedback="timing-last"] { fill: var(--beam-timing-last); }
+.challenge-notation-sheet path[data-challenge-feedback="timing-wrong"] { fill: var(--beam-timing-wrong); }
+.challenge-notation-sheet path[data-challenge-feedback="wrong-timing"] { fill: var(--beam-wrong-timing); }
 .challenge-notation-sheet path[data-challenge-feedback] { stroke: none !important; }
 .challenge-run[data-phase="result"] .challenge-staff-trace { opacity: .62; }
 .challenge-run[data-replaying="true"] .challenge-staff-trace { opacity: 1; }
