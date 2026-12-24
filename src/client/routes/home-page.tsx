@@ -1,5 +1,3 @@
-import { isShareFallback } from "../sight-singing/received-link";
-import { PracticeLinkField } from "../drive-entry/practice-link-field";
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
 import { JoinDrivePanel } from "../drives/join-drive-dialog";
@@ -11,7 +9,7 @@ import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import type { ChoirSummary } from "../../shared/choirs";
 import "./home-features.css";
@@ -57,12 +55,6 @@ export function HomePage() {
         </section>
       </main>
     </div>{footer}</>;
-  }
-  // An explicit paste request takes priority over reopening the last file list.
-  if (isShareFallback(location.search)) {
-    return identity.localUserId
-      ? <Navigate to={"/drives" + location.search} replace />
-      : <><HomeContent identity={identity} />{footer}</>;
   }
   return <StartupEntry key={owner ?? "guest"} identity={identity} entry="app">
     <HomeContent identity={identity} />{footer}
@@ -127,7 +119,6 @@ function HomeContent({ identity }: { identity: ApplicationIdentity }) {
       <main className="drive-entry-main">
         <section className="drive-entry-welcome" aria-labelledby="app-entry-title">
           <h1 id="app-entry-title">{t("home.appWelcome")}</h1>
-          <PracticeLinkField />
           <div className="installed-entry-actions">
             {/* The join page needs its own document-scoped camera policy. */}
             <Link className="primary-button" to="/?join=1" reloadDocument>{t("drive.join")}</Link>

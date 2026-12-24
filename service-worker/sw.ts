@@ -183,7 +183,7 @@ async function receiveShare(request: Request) {
   const form = await request.formData().catch(() => null);
   const origin = scope.location.origin;
   const path = form && receivedPracticePath(["url", "text", "title"].flatMap(key => form.getAll(key)), origin);
-  return Response.redirect(origin + (path ? "/app" + path : "/app/?share=invalid"), 303);
+  return Response.redirect(origin + (path ? "/app" + path : "/app/tools?share=invalid"), 303);
 }
 
 scope.addEventListener('fetch', event => {

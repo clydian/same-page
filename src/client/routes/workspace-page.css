@@ -19,10 +19,33 @@
   gap: 1rem;
 }
 
+.workspace-groups { margin-block: auto; }
+.workspace-groups h2 { margin: 0; font-size: 1.125rem; font-weight: 650; }
+.workspace-groups > h2 { margin-block: 1.5rem .75rem; }
+.workspace-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 .75rem;
+  margin-block-end: .25rem;
+}
+.workspace-group-heading .text-button {
+  color: var(--brand);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 44px;
+  font-size: .9375rem;
+}
+
+.workspace-group-heading .text-button:is(:hover, :focus-visible) { text-decoration: underline; }
+
 .workspace-tools {
   inline-size: 100%;
   gap: .75rem;
-  margin: auto;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

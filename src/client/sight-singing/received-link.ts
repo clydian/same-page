@@ -21,7 +21,3 @@ export function receivedPracticePath(fields: unknown[], origin: string) {
   }
   return target;
 }
-
-export function isShareFallback(search: string) {
-  return search === "?share=invalid" || search === "?share=paste";
-}

@@ -78,7 +78,7 @@ app.use("*", async (c, next) => {
   }
   // A fresh browser profile may not have an active share handler yet.
   // Discard the body without parsing it and offer manual paste.
-  if (path === "/app/tools/share" && c.req.method === "POST") return c.redirect("/app/?share=paste", 303);
+  if (path === "/app/tools/share" && c.req.method === "POST") return c.redirect("/app/tools?share=paste", 303);
   const site = await website(c.req.raw, c.env);
   if (site) return site;
   if ((c.env.RELEASE_CHANNELS_ENABLED === "true" || path.startsWith("/_releases/") && Boolean(c.env.FRONTEND_RELEASES) && !c.env.PERFORMANCE_TEST_DELAY_MS) && !isApiPath(path) && !path.startsWith("/.well-known/")) return serveReleaseAsset(c.req.raw, c.env);

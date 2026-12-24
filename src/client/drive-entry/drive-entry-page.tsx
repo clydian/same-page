@@ -1,5 +1,3 @@
-import { isShareFallback } from "../sight-singing/received-link";
-import { PracticeLinkField } from "./practice-link-field";
 import { useMessages } from "../../i18n";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -56,7 +54,6 @@ function DriveEntryContent({ identity, invitation, finishInvitation }: {
   return <><div className="app-page drive-entry-page">
     <AppHeader actions={identity.session.data?.user ? <InstallButton className="header-action" /> : !disconnected && !identity.session.isPending && <Link className="header-action" to="/login">{t("drive.login")}</Link>} />
     <main className="drive-entry-main">
-      <PracticeLinkField />
       <IdentityNotice identity={identity} />
       {identity.localUserId ? <MemberEntry identity={identity} userId={identity.localUserId} create={create} onJoin={() => { setManualEntry(true); setJoinOpen(true); }} admissionOpen={manualEntry || joinOpen || createOpen} />
         : firstDriveShown ? <FirstDrive identity={identity} create={create} />
@@ -91,9 +88,8 @@ function MemberEntry({ identity, userId, create, onJoin, admissionOpen }: {
   const missingLastDrive = location.state?.missingLastDrive === true || Boolean(lastDrive && membership.directory.data !== null && !membership.rows.some(row => row.choir.id === lastDrive && !row.unavailable));
   const available = membership.rows.filter(row => !row.unavailable);
   const target = missingLastDrive ? null : available.find(row => row.choir.id === lastDrive) ?? (available.length === 1 ? available[0] : null);
-  const share = isShareFallback(location.search);
-  const openHome = share || location.state?.workspaceHome === true;
-  if (target && !admissionOpen) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}${share ? location.search : ""}`} replace />;
+  const openHome = location.state?.workspaceHome === true;
+  if (target && !admissionOpen) return <Navigate to={`/choirs/${encodeURIComponent(target.choir.id)}${openHome ? "/drives" : ""}`} replace />;
   const offlineEmpty = identity.onlineState === "unreachable" && (membership.knownEmpty || membership.localFailure);
   if (!admissionOpen && !membership.rows.length && (offlineEmpty || membership.failed)) {
     return <DriveRecovery identity={identity} localFailure={membership.localFailure}
