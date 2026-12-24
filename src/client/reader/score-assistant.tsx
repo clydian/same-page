@@ -440,7 +440,7 @@ export default function ScoreAssistant(
         if (record) record.outcome = "contextChanged";
         return;
       }
-      const { info, answer, used, scorePage, scoreIssue, attachmentPage } = await answerTurn(
+      const { info, answer, used, componentError, excerpts, scorePage, scoreIssue, attachmentPage } = await answerTurn(
         target,
         access,
         model,
@@ -463,7 +463,7 @@ export default function ScoreAssistant(
         record,
       );
       if (record) {
-        record.outcome = "ok";
+        record.outcome = componentError ? "componentError" : "ok";
         responseAnswer = answer;
         record.materialReads = used.length;
       }
@@ -482,6 +482,8 @@ export default function ScoreAssistant(
       update({
         ...turn,
         answer,
+        excerpts,
+        failed: componentError ? "componentError" : undefined,
         scorePage,
         scoreIssue,
         used: credits,
@@ -814,7 +816,7 @@ export default function ScoreAssistant(
                         }
                       />
                     )}
-                    {turn.answer ? (
+                    {turn.answer && (
                       <AnswerSurface
                         answer={turn.answer}
                         selection={turn.attached ? turn.image : undefined}
@@ -829,9 +831,11 @@ export default function ScoreAssistant(
                             );
                         }}
                         bars={turn.bars}
+                        excerpts={turn.excerpts}
                         onPractice={props.onPractice}
                       />
-                    ) : (
+                    )}
+                    {(!turn.answer || turn.failed) && (
                       <>
                         {(turn.partial || (pending && turn === result && partial)) && (
                           <Prose text={turn.partial || partial} />

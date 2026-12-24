@@ -196,6 +196,8 @@ export const answer = z.strictObject({
 export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
+  componentError: z.literal(true).optional(),
+  excerpts: z.record(z.string().regex(/^\d+$/), z.array(passage).min(1)).optional(),
   checkpoint: checkpoint.optional(),
   quota: pointBalance.optional(),
   answer,

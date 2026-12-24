@@ -144,6 +144,7 @@ type Lesson = {
   listening: boolean;
   answer: Answer;
   bars: Bars | null;
+  excerpts?: Record<string, Bars>;
   onDraft: (message: string) => void;
   onPractice: () => void;
 };
@@ -324,7 +325,7 @@ const Render = renderer(
 
 export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
   const t = useMessages("reader");
-  const { answer, bars } = props;
+  const { answer } = props;
   const layouts = useMemo(
     () => answer.surfaces?.filter((layout) => surface.safeParse(layout).success),
     [answer],
@@ -336,6 +337,7 @@ export const AnswerSurface = memo(function AnswerSurface(props: Lesson) {
       )}
       <div className="sa-stack">
         {answer.blocks.map((block, i) => {
+          const bars = props.excerpts?.[i] ?? props.bars;
           switch (block.type) {
             case "Heading":
             case "Text":

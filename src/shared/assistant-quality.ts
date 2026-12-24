@@ -44,6 +44,8 @@ export const toolEvent = z.strictObject({
   pdfPage: count.optional(),
   refs: count.optional(),
   requested: z.array(widget).max(24).optional(),
+  issue: z.enum(["schema", "tree", "budget", "binding", "media", "action", "widget"]).optional(),
+  componentIndex: z.int().min(0).max(47).optional(),
   accepted: z.array(widget).max(24).optional(),
   measures: count.optional(),
 });
