@@ -1,3 +1,4 @@
+import { observeSingingReview } from './singing-review-audio.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -23,6 +24,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const { choirId, scoreId, origin } = fixture;
   await signInPracticeFixture(fixture, context.request);
   const { id: attachment } = await seedPracticeMusicXml(fixture, context.request, 'range.xml', sightSingingContextFixture());
+  await context.addInitScript(observeSingingReview);
   await context.addInitScript(() => {
     const NativeAudioContext = window.AudioContext, NativeWorklet = window.AudioWorkletNode;
     window.audioContexts = 0;
@@ -198,9 +200,9 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const result = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
-  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await page.getByRole('button', { name: '确认成绩', exact: true }).click();
   await expect(page.getByRole('button', { name: '回听', exact: true })).toBeEnabled();
-  await expect.poll(() => page.locator('audio').evaluate(audio => audio.duration)).toBe(.75);
+  await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(.75);
   await expect(page.locator('.challenge-pitch-labels span')).toHaveText(['0']);
   await page.getByRole('button', { name: '返回题目列表', exact: true }).click();
   const resultResponse = await result;
@@ -277,15 +279,14 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   assert.ok(await cursor.evaluate(element => Number.parseFloat(element.style.left)) < targetX);
   await expect(page.locator('.challenge-staff-trace')).toBeVisible();
   await capture('unscored-lead-in.png');
-  const audio = page.locator('audio');
-  await expect.poll(() => audio.evaluate(element => element.duration)).toBe(3.75);
-  await page.getByRole('button', { name: '知道了', exact: true }).click();
+  await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
+  await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(3.75);
+  await page.getByRole('button', { name: '确认成绩', exact: true }).click();
   await page.getByRole('button', { name: '回听', exact: true }).click();
   await expect(cursor).toBeVisible();
-  const replayStart = await audio.evaluate(element => element.currentTime);
+  const replayStart = await page.evaluate(() => window.reviewSources.at(-1).offset);
   assert.ok(replayStart >= .75 && replayStart < 1.5, `starts at the first scored beat, got ${replayStart}`);
-  await audio.evaluate(element => { element.currentTime = element.duration - .02; });
-  await expect.poll(() => audio.evaluate(element => element.ended)).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.reviewSources.at(-1).node.context.currentTime)).toBeGreaterThan(1.65);
   // Review can reflow to a wider score. Compare the cursor and the excluded
   // beat in the same layout.
   await expect.poll(async () => {
@@ -294,9 +295,10 @@ test('choosing a sight-singing range follows the loaded score and saves only com
     return x < excludedX;
   }).toBe(true);
   await capture('scored-crop-replay.png');
+  await expect(page.getByRole('button', { name: '回听', exact: true })).toBeVisible();
   await firstTarget.press('Enter');
-  await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
-  assert.ok(await audio.evaluate(element => element.paused), 'the score note does not start the recorded take');
+  await expect(page.locator('.challenge-note-detail')).toHaveText('目标 E4唱出 E4准确');
+  await expect.poll(() => page.evaluate(() => window.reviewSources.at(-1).duration)).toBeLessThan(3);
   await page.getByRole('button', { name: '再试一次', exact: true }).click();
   await expect(page.locator('.challenge-note-detail')).toHaveCount(0);
   const contextResponse = await contextResult;

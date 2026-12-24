@@ -140,6 +140,8 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await at(-75, 90);
   await touch();
   await expect(liveTaps).toHaveCount(1);
+  // The tap is timestamped independently of the next animation frame.
+  await expect(live.locator('.rhythm-track-cursor')).toBeVisible();
   const earlyPositions = await live.evaluate(element => ({
     phase: element.closest('.rhythm-run').dataset.phase,
     score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
@@ -166,7 +168,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const shiftTrigger = resultSheet.getByRole('button', { name: 'Adjust manually', exact: true });
-  await expect(resultSheet).toContainText('Not applied to this take');
+  await expect(resultSheet).toContainText('No consistent delay detected. Scored using your original taps.');
   await resultSheet.getByText('Auto-adjust delay', { exact: true }).click();
   await shiftTrigger.click();
   const track = run.getByRole('region', { name: 'Score and tap timeline' });
@@ -181,13 +183,12 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(track.locator('.rhythm-track-difference')).toHaveCount(0);
   await expect(track.locator('[aria-pressed=true]')).toHaveCount(2);
   await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(1);
-  await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(1);
-  await expect(run.locator('.rhythm-score-marks [data-status=extra]')).toHaveCount(0);
   // Reflow the same completed take to check all heads at tablet width.
   await page.setViewportSize(tablet.viewport);
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(2);
-  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(3);
+  await expect(heads.and(run.locator('[data-challenge-feedback="early"]'))).toHaveCount(2);
+  await expect(heads.and(run.locator('[data-challenge-feedback="late"]'))).toHaveCount(1);
   await expect(heads.and(run.locator('[data-challenge-feedback="missed"]'))).toHaveCount(1);
   // The four Alto heads and the Soprano tie continuation remain neutral.
   await expect(heads.and(run.locator(':not([data-challenge-feedback])'))).toHaveCount(5);
@@ -198,9 +199,9 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(detail).toContainText('Extra');
   await expect(track.locator('[aria-pressed=true]')).toHaveCount(1);
   await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(0);
-  await expect(run.locator('.rhythm-score-marks [data-selected=true]')).toHaveCount(0);
   const lateTap = track.locator('[data-lane=you][data-status=late]');
   await lateTap.click();
+  await expect(run.locator('.rhythm-score-marks').getByText('Late', { exact: true })).toBeVisible();
   await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
   await expect(track.locator('[data-lane=score][data-status=late]')).toHaveAttribute('aria-pressed', 'true');
   await track.getByRole('button', { name: /^Score 5,/ }).focus();
@@ -208,7 +209,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await track.locator('[data-lane=score][data-status=early]').first().focus();
   if (evidence) await page.screenshot({ path: `${evidence}/phone.png`, animations: 'disabled' });
   const replay = run.getByRole('button', { name: 'Replay', exact: true });
-  const stopReplay = run.getByRole('button', { name: 'Stop replay', exact: true });
+  const stopReplay = run.getByRole('button', { name: 'Pause', exact: true });
   const done = run.getByRole('button', { name: 'Finish adjustment', exact: true });
   const retry = run.getByRole('button', { name: 'Try again', exact: true });
   const actions = run.locator('.practice-review-actions');
@@ -294,13 +295,19 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await page.keyboard.press('Escape');
   await expect(adjustment).toHaveCount(0);
   await expect(shiftTrigger).toBeFocused();
-  await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
+  await resultSheet.getByRole('button', { name: 'Confirm score', exact: true }).click();
   await expect(detail).toContainText('Early -65 ms');
   await expect(retry).toBeInViewport();
   const mixer = page.getByRole('button', { name: 'Mixer', exact: true });
-  await expect(mixer).toBeHidden();
-  await replay.click();
-  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(mixer).toBeVisible();
+  await lateTap.click();
+  await expect(detail).toContainText('Measure 2');
+  await expect(run.locator('.challenge-current-measure')).toBeVisible();
+  await expect.poll(async () => (await replayAudio(page)).filter(sound => sound.channels === 1).length).toBe(4);
+  await stopReplay.click();
+  await run.getByRole('button', { name: 'Resume' }).click();
+  await run.getByRole('button', { name: 'Replay' }).click();
+  await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(mixer).toBeVisible();
   const settings = page.getByRole('button', { name: 'Practice settings', exact: true });
   assert.ok((await mixer.boundingBox()).x < (await settings.boundingBox()).x);
@@ -313,7 +320,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await mixDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await stopReplay.click();
   await expect(actions.getByRole('button')).toHaveCount(2);
-  await expect(mixer).toBeHidden();
+  await expect(mixer).toBeVisible();
   await expect(resultSheet).toHaveCount(0);
   await retry.click();
   await expect(run).toHaveAttribute('data-phase', 'ready');
@@ -348,11 +355,11 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await tabletPad.tap();
   await expect(short.locator('.rhythm-live-track [data-lane=you]')).toHaveCount(1);
   await expect(short).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
-  await wide.getByRole('button', { name: 'Got it', exact: true }).tap();
+  await wide.getByRole('button', { name: 'Confirm score', exact: true }).tap();
   await expect(short.locator('.practice-review-actions')).toBeInViewport({ ratio: 1 });
   await short.getByRole('button', { name: 'Replay', exact: true }).click();
   assert.equal((await answerAttack(wide)).attackFingerprint, first.attackFingerprint);
-  await short.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  await short.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(wide.getByRole('dialog', { name: 'Your score' })).toHaveCount(0);
   if (evidence) await wide.screenshot({ path: `${evidence}/ipad.png`, animations: 'disabled' });
   await ipad.close();
@@ -396,7 +403,7 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   assert.deepEqual(await scorePoints.evaluateAll(nodes => nodes.map(node => node.dataset.status)), ['onTime', 'onTime', 'onTime', 'onTime', 'onTime']);
   const heads = run.locator('g[class^="b"] g.at text').filter({ hasText: /^[\uE0A0-\uE0AF]$/ });
   await expect(heads.and(run.locator('[data-challenge-feedback="inTune"]'))).toHaveCount(5);
-  await expect(heads.and(run.locator('[data-challenge-feedback="wrongNote"]'))).toHaveCount(0);
+  await expect(heads.and(run.locator('[data-challenge-feedback="early"], [data-challenge-feedback="late"]'))).toHaveCount(0);
   await scorePoints.first().focus();
   await expect(run.locator('.rhythm-track-detail output')).toContainText('On time +45 ms');
   if (evidence) await run.screenshot({ path: `${evidence}/fast-rhythm.png`, animations: 'disabled' });
@@ -420,7 +427,7 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   });
   try {
     const posting = page.waitForRequest(request => request.url() === endpoint && request.method() === 'POST');
-    await resultSheet.getByRole('button', { name: 'Got it', exact: true }).click();
+    await resultSheet.getByRole('button', { name: 'Confirm score', exact: true }).click();
     await posting;
     await page.getByRole('button', { name: 'Back to questions', exact: true }).click();
     await expect(run).toHaveCount(0);

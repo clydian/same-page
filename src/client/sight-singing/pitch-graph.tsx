@@ -24,10 +24,10 @@ function measureFraction(bar: MelodyMeasure, time: number) {
   return Math.max(0, Math.min(1, (time - bar.start) / (bar.end - bar.start)));
 }
 
-export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure, frames, elapsed, following, singing, reviewing, activeTarget, attemptReset,
+export function PitchGraph({ onBar, reviewCursor, melody, guideNotes = melody.notes, visits, measure, frames, elapsed, following, singing, reviewing, activeTarget, attemptReset,
   measureSpan, onMeasureSpanChange, rangeZoom, onRangeZoomChange }: {
   melody: Melody; visits: MelodyScore['visits']; measure: MelodyMeasure; frames: PitchFrame[]; elapsed: number;
-  guideNotes?: MelodyNote[];
+  guideNotes?: MelodyNote[]; onBar?: (bar: MelodyMeasure) => void; reviewCursor?: boolean;
   following: boolean; singing: boolean; reviewing: boolean; activeTarget?: string; attemptReset: number;
   measureSpan: number; onMeasureSpanChange(count: number): void;
   rangeZoom: number; onRangeZoomChange(zoom: number): void;
@@ -129,6 +129,13 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
     follow.reset();
   }, [anchor, attemptReset, follow, high, semitoneHeight]);
 
+  const centerReview = useEffectEvent(() => {
+    const view = viewport.current;
+    if (!reviewing || !view || !targets.size || performance.now() < manualUntil.current) return;
+    const center = (Math.max(...targets) + Math.min(...targets)) / 2;
+    view.scrollTop = noteY(center) - view.clientHeight / 2;
+  });
+  useLayoutEffect(() => { centerReview(); }, [reviewing, targets]);
   const paint = useEffectEvent(() => {
     const element = canvas.current;
     const view = viewport.current;
@@ -179,7 +186,13 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
     }
     draw.fillStyle = tone('grid');
     for (let index = 0; index <= measures.length; index++) draw.fillRect(Math.round(barX(index)), 0, 1, height);
-    if (singing) {
+    if (reviewing) {
+      draw.fillStyle = tone('target');
+      draw.globalAlpha = .14;
+      draw.fillRect(barX(currentMeasure - first), 0, measureWidth, height);
+      draw.globalAlpha = 1;
+    }
+    if (singing || reviewCursor) {
       draw.fillStyle = styles.getPropertyValue('--score-cursor').trim();
       draw.fillRect(x(elapsed) - .75, 0, 1.5, height);
     }
@@ -265,6 +278,7 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
     const view = viewport.current, container = body.current;
     if (!view || !container || !canvas.current) return;
     const resize = new ResizeObserver(() => {
+      centerReview();
       container.style.setProperty('--pitch-scrollbar', `${view.offsetWidth - view.clientWidth}px`);
       paint();
     });
@@ -297,7 +311,7 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
       <div className="challenge-graph-legend">
         <span data-kind="written">{activeTarget ? t('sight.currentTarget', { pitch: activeTarget }) : t('sight.targetLegend')}</span>
         <span data-kind="octave">{t('sight.octaveTargetLegend')}</span>
-        <span data-kind="voice">{active?.midi == null ? t('sight.voiceLegend') : t('sight.currentPitch', { pitch: pitchName(Math.round(active.midi)) })}</span>
+        <span data-kind="voice">{reviewing || active?.midi == null ? t('sight.voiceLegend') : t('sight.currentPitch', { pitch: pitchName(Math.round(active.midi)) })}</span>
       </div>
     </figcaption>
     <DialogTrigger>
@@ -328,7 +342,12 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
             {naturalRows.map(midi => <span key={midi} data-in-key={currentKey?.scale.has(pitchClass(midi)) ?? false}
               data-target={targets.has(midi)} data-alternate={alternates.has(midi)} style={{ top: noteY(midi) }}>{pitchName(midi)}</span>)}
           </div>
-          <div className="challenge-plot"><canvas ref={canvas} /></div>
+          <div className="challenge-plot"><canvas ref={canvas} onClick={onBar ? event => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            const inset = parseFloat(getComputedStyle(event.currentTarget).getPropertyValue('--pitch-inline-inset'));
+            const index = Math.floor((event.clientX - bounds.left - inset) * count / (bounds.width - 2 * inset) + offset);
+            if (measures[index]) onBar(measures[index]);
+          } : undefined} /></div>
           <div className="challenge-pitch-axis challenge-solfege-axis">
             {midiRows.map(midi => {
               const label = solfegeRows.get(pitchClass(midi));
@@ -344,7 +363,8 @@ export function PitchGraph({ melody, guideNotes = melody.notes, visits, measure,
             const { number, visit } = visits[bar.visit];
             const label = visit === undefined ? t('printedMeasure', { measure: number }) : t('repeatedMeasure', { measure: number, visit });
             return <li key={bar.visit} aria-current={bar.visit === measure.visit ? 'step' : undefined} aria-label={label} title={label}>
-              {number}{visit !== undefined && <sup aria-hidden="true">{visit}</sup>}
+              {onBar ? <button type="button" aria-label={label} onClick={() => onBar(bar)}>{number}{visit !== undefined && <sup>{visit}</sup>}</button>
+                : <>{number}{visit !== undefined && <sup aria-hidden="true">{visit}</sup>}</>}
             </li>;
           })}
         </ol>

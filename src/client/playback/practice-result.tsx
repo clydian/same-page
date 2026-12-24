@@ -27,11 +27,11 @@ export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhyth
   | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
 
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
-  onDismiss, onAcknowledge, acknowledgeOnClose }: {
+  onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
-  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; onAdjust: () => void };
-  onDismiss: () => void; onAcknowledge: () => void; acknowledgeOnClose?: boolean;
+  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; rawTaps?: boolean; onAdjust: () => void };
+  onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
@@ -39,19 +39,19 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
   const showBoard = board && (!open || attempt);
-  const confirmClose = open && acknowledgeOnClose;
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';
   const offset = typeof alignment === 'number'
     ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
     : alignment === 'pending' ? t('resultSheet.aligning')
-      : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
+      : alignment === 'unclear' ? t(delay?.rawTaps ? 'reviewPlayback.rawTaps' : 'resultSheet.alignmentFailure.unclear')
+        : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
   const dismiss = (acknowledged: boolean) => {
     const confirmed = acknowledged || flight.current !== null;
     flight.current?.cancel();
     flight.current = null;
-    restoreFocus.current = board?.target.current ?? null;
+    restoreFocus.current = confirmed || !open ? board?.target.current ?? null : null;
     if (confirmed) onAcknowledge(); else onDismiss();
   };
   const acknowledge = () => {
@@ -92,13 +92,13 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
-    onOpenChange={next => { if (!next) dismiss(false); }}>
+    isKeyboardDismissDisabled={open} onOpenChange={next => { if (!next && !open) dismiss(false); }}>
     <Modal ref={modal} className="app-modal practice-result-modal">
-      <Dialog className="app-dialog practice-result-sheet">
+      <Dialog exitDisabled={open} className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          <Button className="icon-button" aria-label={t('close')} isDisabled={confirmClose && aligning}
-            onPress={confirmClose ? acknowledge : () => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
+          {!open && <Button className="icon-button" aria-label={t('close')}
+            onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>}
         </div>
         {open && grade && <div className="practice-result-summary">
           <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
@@ -125,7 +125,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           {board.render(voiceId, open, attempt)}
         </section>}
         <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
-          {t('resultSheet.dismiss')}
+          {t(open && attempt && board ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
         </Button>
       </Dialog>
     </Modal>
@@ -154,8 +154,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, pause, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
-  reviewing: boolean; playing: boolean; pause?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
+export function PracticeReviewActions({ reviewing, playing, paused, muted, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  reviewing: boolean; playing: boolean; paused?: boolean; muted?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
   const t = useMessages('practice');
@@ -168,11 +168,13 @@ export function PracticeReviewActions({ reviewing, playing, pause, disabled, pre
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
   return <div className="practice-review-actions">
-    <PracticeReviewPlay ref={replay} playing={playing} pause={pause} secondary={!!onDone && !playing}
+    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+      label={!onDone && paused ? t('reviewPlayback.resume') : undefined}
       disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
-      : !playing && <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
+      : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
         <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
       </button>}
+    {!onDone && muted && <span className="practice-review-muted" role="status">{t('reviewPlayback.muted')}</span>}
   </div>;
 }

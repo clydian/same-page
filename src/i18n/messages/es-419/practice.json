@@ -364,6 +364,16 @@
     "showBeatLines": "Mostrar líneas de pulso",
     "play": "Reproducir grabación"
   },
+  "reviewPlayback": {
+    "resume": "Continuar",
+    "rawTaps": "No se detectó un retraso constante. Se evaluaron tus toques originales.",
+    "muted": "Silenciado",
+    "confirm": "Confirmar puntaje",
+    "unrecorded": "Sin grabar",
+    "low": "{n} cents bajo",
+    "high": "{n} cents alto",
+    "noTaps": "No se detectaron golpes"
+  },
   "resultSheet": {
     "personalBest": "Mejor puntaje personal",
     "sungNotes": "{matched} / {total} notas afinadas",
@@ -376,7 +386,7 @@
     "aligning": "Estimando el desfase de este intento…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "menos de 6 ataques de nota o pulsaciones utilizables",
-      "unclear": "no se pudieron alinear de forma fiable las pulsaciones con la partitura",
+      "unclear": "No se detectó un retraso constante. Se usó la configuración actual para evaluar.",
       "outOfRange": "el desfase estimado está fuera del rango ajustable",
       "insufficientPitch": "la grabación tiene muy poca voz con altura detectable",
       "noPitchMatch": "no se pudieron emparejar las notas cantadas con la partitura",
@@ -400,6 +410,10 @@
     "space": "Espacio",
     "start": "Empezar a marcar",
     "result": "{hits} de {total} a tiempo",
+    "mark": {
+      "early": "Antes",
+      "late": "Después"
+    },
     "early": "Adelantado",
     "late": "Atrasado",
     "missed": "Omitido",
@@ -410,11 +424,7 @@
     "delayAuto": "Automático",
     "delayFixed": "Compensación fija",
     "delayAutoHelp": "Estima el desfase de los toques tras cada intento. Si no hay certeza, usa la compensación guardada.",
-    "autoAligned": "Alineado automáticamente",
-    "restoreAuto": "Restaurar alineación automática",
     "adjustReplayAlignment": "Ajustar alineación de la reproducción",
-    "closeReplayAdjustment": "Cerrar ajuste",
-    "shiftReviewOnly": "El desplazamiento manual solo afecta la revisión",
     "shiftEarlier": "Antes",
     "shiftLater": "Después",
     "milliseconds": "{ms} ms",
@@ -433,7 +443,6 @@
         "description": "Lograste el puntaje máximo en cada objetivo, sin toques extra. Hasta el metrónomo toma apuntes."
       }
     },
-    "rankSubmitted": "Resultado enviado automáticamente. La clasificación conserva tu mejor resultado para esta voz.",
     "rankZero": "Este intento obtuvo 0 puntos y solo sirve para revisión.",
     "track": "Línea de tiempo de la partitura y los toques",
     "scoreLane": "Partitura",
@@ -621,11 +630,6 @@
     "review": "Resultados de la grabación",
     "sustainedTonic": "Tónica sostenida",
     "dismissAudioHint": "Cerrar aviso de audífonos",
-    "stopReplay": "Detener reproducción",
-    "matchedNotes": "{matched}/{total} notas correctas",
-    "allNotesMatched": "Todas las notas correctas",
-    "allNotesInWrittenOctave": "Todas las notas correctas en la octava escrita",
-    "intonationScore": "Afinación · {score}",
     "bestResults": "Mejores puntajes",
     "resultVersionFilter": "Versión del puntaje",
     "allVersions": "Todas las versiones",
@@ -647,9 +651,6 @@
     "latency": {
       "title": "Alinear la voz",
       "listen": "Reproducir",
-      "problem": "¿Notas un retraso?",
-      "adjust": "Ajustar retraso",
-      "done": "Listo",
       "help": "Aumenta la compensación si tu voz suena tarde o redúcela si suena antes de tiempo. Durante la prueba, guarda silencio y verifica que el micrófono capte los tonos.",
       "autoAlign": "Alinear automáticamente después de cada toma",
       "autoHelp": "La puntuación de afinación compara un conjunto limitado de desfases y suele encontrar uno adecuado. Los ajustes automáticos y manuales de la revisión se aplican solo a la toma actual.",

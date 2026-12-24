@@ -7,17 +7,41 @@ import { trackPosition, trackRuler, trackSidePadding, trackStripStyle, trackTime
 import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 
 type TrackProps = { review: RhythmReview; timeline: RhythmTimeline; speed: number };
-const scoreRow = 22, tapRow = 66, trackHeight = 88;
+const scoreRow = 33, tapRow = 77, trackHeight = 110;
 
-const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, playing }: TrackProps & {
-  start: number; end: number; selected: string; onSelect: (key: string) => void; playing: boolean;
+const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, onFocus, playing }: TrackProps & {
+  start: number; end: number; selected: string; onSelect: (key: string) => void; onFocus?: (key: string) => void; playing: boolean;
 }) {
   const t = useMessages('practice');
+  const ruler = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    const strip = ruler.current?.parentElement;
+    if (!strip) return;
+    // Keep each timestamp in place even when adjacent captions cannot both fit.
+    const layout = () => {
+      for (const lane of ['score', 'you']) {
+        let edge = -Infinity;
+        const labels = strip.querySelectorAll<HTMLElement>(`[data-lane="${lane}"] b`);
+        const bounds = Array.from(labels, label => ({ label, box: label.getBoundingClientRect() }));
+        const active = bounds.find(({ label }) => label.parentElement?.getAttribute('aria-pressed') === 'true');
+        for (const { label, box } of bounds) {
+          const overlapsActive = active && label !== active.label && box.left < active.box.right + 3 && box.right + 3 > active.box.left;
+          const visible = !overlapsActive && box.left >= edge;
+          label.style.visibility = visible ? 'visible' : 'hidden';
+          if (visible) edge = box.right + 3;
+        }
+      }
+    };
+    const observer = new ResizeObserver(layout);
+    observer.observe(strip);
+    layout();
+    return () => observer.disconnect();
+  }, [review, start, end, selected, t]);
   const bounds = useMemo(() => ({ start, end }), [start, end]);
   const lines = useMemo(() => trackRuler(timeline, speed), [timeline, speed]);
   const x = (time: number) => `${trackPosition(time, bounds) * 100}%`;
   return <>
-    <svg className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
+    <svg ref={ruler} className="rhythm-track-lines" aria-hidden="true" width="100%" height={trackHeight}>
       <RhythmTrackRuler lines={lines} bounds={bounds} height={trackHeight} />
       {review.targets.map(({ time, tapTime, status, key }) => tapTime !== null &&
         <line key={key} className="rhythm-connection" data-status={status} data-selected={selected === key}
@@ -39,17 +63,22 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
             const nearest = lanePoints.reduce((best, item, i) =>
               Math.abs(item.time - time) < Math.abs(lanePoints[best].time - time) ? i : best, index);
             onSelect(lanePoints[nearest].key);
-          }} onFocus={() => onSelect(key)}>
+          }} onFocus={() => onFocus?.(key)}>
           <span aria-hidden="true"><i className="rhythm-glyph" /></span>
+          {(status === 'missed' || status === 'extra') &&
+            <b aria-hidden="true">{t(`rhythm.${status}`)}</b>}
         </button>;
       });
     })}
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, playing, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ detailed, review, timeline, speed, start, end, playbackTime, selected, onSelect, onPlay, measure, playing, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
+  detailed: boolean;
+  measure: RhythmTimeline['measures'][number];
+  onPlay?: (visit: number, restart?: boolean, key?: string) => void;
   playing: boolean;
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
@@ -79,21 +108,35 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
       <RhythmTrackLanes />
       <div ref={viewport} className="rhythm-track-viewport" role="region" tabIndex={0} aria-label={t('rhythm.track')}>
         <div className="rhythm-track-strip" style={trackStripStyle({ start, end })}>
-          <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }}>
-            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} playing={playing} />
+          <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }} onClick={onPlay ? event => {
+            if ((event.target as Element).closest('button')) return;
+            const frame = event.currentTarget.getBoundingClientRect();
+            const time = trackTime((event.clientX - frame.left) / frame.width, { start, end });
+            const bar = timeline.measures.find(item => time * speed < item.end) ?? timeline.measures.at(-1);
+            if (bar) onPlay(bar.visit);
+          } : undefined}>
+            {onPlay && <div className="rhythm-track-selection" aria-hidden="true" style={{
+              left: `${trackPosition(Math.max(0, measure.start / speed), { start, end }) * 100}%`,
+              width: `${(measure.end - Math.max(0, measure.start)) / speed / (end - start) * 100}%`,
+            }} />}
+            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.visit === measure.visit ? selected.key : ''} onFocus={onPlay ? undefined : onSelect}
+              onSelect={onPlay ? key => {
+                const point = points.find(item => item.key === key);
+                if (point) onPlay(point.visit, true, key);
+              } : onSelect} playing={playing && !onPlay} />
             {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${trackPosition(playbackTime, { start, end }) * 100}%` }} />}
           </div>
         </div>
       </div>
     </div>
     <div className="rhythm-track-detail">
-      <output>
+      <output data-status={selected.status} hidden={selected.visit !== measure.visit}>
         <span>{visitLabel(selected.visit)}</span>{' · '}
-        {note?.errorBeats != null && note.errorMs !== null
-          ? <>{t(`rhythm.${note.status}`)}{' '}
+        {detailed && note?.errorBeats != null && note.errorMs !== null
+          ? <><b>{t(`rhythm.${note.status}`)}</b>{' '}
             <strong>{t('rhythm.milliseconds', { ms: msFormatter.format(note.errorMs) })}</strong>{' '}
             <small>({t('rhythm.noteBeats', { beats: beatFormatter.format(note.errorBeats) })})</small></>
-          : t(`rhythm.${selected.status}`)}
+          : <b>{t(`rhythm.${selected.status}`)}</b>}
       </output>
       <button type="button" className="icon-button" aria-label={t('rhythm.previousPoint')}
         disabled={playing || index === 0} onClick={() => onSelect(points[index - 1].key)}><ChevronLeft size={18} aria-hidden="true" /></button>

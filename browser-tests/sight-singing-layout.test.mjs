@@ -1,3 +1,4 @@
+import { observeSingingReview } from './singing-review-audio.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
   browser = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1180, height: 820 }, serviceWorkers: 'block' });
+  await context.addInitScript(observeSingingReview);
   await context.addInitScript(() => {
     const Worklet = AudioWorkletNode;
     window.sightSingingCaptures = [];
@@ -233,7 +235,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(run).toHaveAttribute('data-phase', 'result');
   const evidence = process.env.SIGHT_LATENCY_EVIDENCE;
   const results = page.getByRole('dialog', { name: '本次成绩' });
-  const dismiss = results.getByRole('button', { name: '知道了' });
+  const dismiss = results.getByRole('button', { name: '确认成绩' });
   await expect(results).toHaveCount(0);
   const ownRank = results.locator('li[data-own]');
   const failedBoard = url => url.pathname.endsWith(`/sight-singing/questions/${question.id}/results`)
@@ -253,17 +255,16 @@ test('sight singing preserves its layout preferences and clears a completed take
   const rating = results.locator('.practice-result-grade strong');
   const align = results.getByRole('button', { name: '手动调整', exact: true });
   const initialRating = await rating.textContent();
-  const audio = page.locator('.challenge-result audio');
-  const replayEnergy = () => audio.evaluate(async player => {
-    const wav = new DataView(await (await fetch(player.src)).arrayBuffer());
-    const rate = wav.getUint32(24, true);
+  const replayEnergy = () => page.evaluate(() => {
+    const { voice } = window.reviewStems;
+    const samples = voice.getChannelData(0);
     let energy = 0;
-    for (let sample = Math.round(1.42 * rate); sample < Math.round(1.5 * rate); sample++) {
-      energy += (wav.getInt16(44 + sample * 2, true) / 32768) ** 2;
+    for (let sample = Math.round(1.42 * voice.sampleRate); sample < Math.round(1.5 * voice.sampleRate); sample++) {
+      energy += samples[sample] ** 2;
     }
     return energy;
   });
-  await expect(audio).toBeAttached();
+  await page.waitForFunction(() => window.reviewStems);
   const unalignedEnergy = await replayEnergy();
   await score.evaluate(el => { el.scrollTop = 0; });
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
@@ -316,9 +317,9 @@ test('sight singing preserves its layout preferences and clears a completed take
   await page.evaluate(() => history.back());
   await expect(align).toBeFocused();
   await expect(rating).toHaveText(initialRating);
-  await expect(audio).toBeAttached();
+  await expect(listen).toBeEnabled();
   assert.equal(await replayEnergy(), unalignedEnergy);
-  await expect.poll(() => audio.evaluate(player => player.currentTime)).toBe(0);
+  await expect(run).not.toHaveAttribute('data-replaying');
 
   await align.click();
   await expect(slider).toHaveValue('0');
@@ -364,7 +365,9 @@ test('sight singing preserves its layout preferences and clears a completed take
     await page.setViewportSize({ width, height });
     await score.evaluate(el => { el.scrollTop = 0; });
     await expect.poll(() => score.evaluate(el => el.clientWidth)).toBeGreaterThan(width - 30);
-    await expect.poll(() => score.evaluate(el => el.clientHeight)).toBeGreaterThan(height * .5);
+    // A short score hugs its content. A long one keeps a scrollable viewport.
+    await expect.poll(() => score.evaluate(el => el.clientHeight - Math.min(
+      el.querySelector('.challenge-notation-sheet').offsetHeight, innerHeight * .38))).toBeGreaterThanOrEqual(-1);
     await expect(graph).toBeInViewport({ ratio: 1 });
     await expect(actions).toBeInViewport({ ratio: 1 });
     await expect.poll(() => score.locator('svg.at-surface-svg').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(width - 80);
@@ -390,29 +393,29 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal(publications, 1);
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions).toBeInViewport({ ratio: 1 });
-  const actionsBox = await actions.boundingBox();
+  const listenBox = await listen.boundingBox();
   const reviewTools = page.locator('.challenge-header-actions');
   const mixer = reviewTools.getByRole('button', { name: '混音台', exact: true });
   const settingsButton = reviewTools.getByRole('button', { name: '练习设置', exact: true });
   const settingsBox = await settingsButton.boundingBox();
-  await expect(mixer).toBeHidden();
+  await expect(mixer).toBeVisible();
   await expect(trophy).toBeVisible();
   await listen.click();
   await expect(align).toHaveCount(0);
   const stop = actions.getByRole('button', { name: '暂停', exact: true });
-  await expect(actions.getByRole('button')).toHaveCount(1);
+  await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(stop).toBeVisible();
   await expect(mixer).toBeVisible();
   await expect(mixer).toBeEnabled();
-  await expect(trophy).toBeHidden();
+  await expect(trophy).toBeDisabled();
   assert.ok((await mixer.boundingBox()).x < settingsBox.x);
   assert.equal((await settingsButton.boundingBox()).x, settingsBox.x);
   const stopBox = await stop.boundingBox();
-  assert.equal(stopBox.width, actionsBox.width);
-  assert.equal(stopBox.height, actionsBox.height);
+  assert.ok(stopBox.width >= 44 && stopBox.height >= 44);
+  assert.deepEqual(stopBox, listenBox, "switching to pause preserves the playback target");
   await stop.click();
   await expect(actions.getByRole('button')).toHaveCount(2);
-  await expect(mixer).toBeHidden();
+  await expect(mixer).toBeVisible();
   await expect(trophy).toBeVisible();
   await expect(results).toHaveCount(0);
   await score.evaluate(el => { el.scrollTop = 0; });

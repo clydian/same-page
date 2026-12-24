@@ -364,6 +364,16 @@
     "showBeatLines": "Afficher les lignes de pulsation",
     "play": "Écouter l’enregistrement"
   },
+  "reviewPlayback": {
+    "resume": "Reprendre",
+    "rawTaps": "Aucun décalage constant détecté. Vos frappes ont été évaluées sans correction.",
+    "muted": "Muet",
+    "confirm": "Confirmer le score",
+    "unrecorded": "Non enregistré",
+    "low": "{n} cents trop bas",
+    "high": "{n} cents trop haut",
+    "noTaps": "Aucune frappe détectée"
+  },
   "resultSheet": {
     "personalBest": "Record personnel",
     "sungNotes": "{matched} notes justes sur {total}",
@@ -376,7 +386,7 @@
     "aligning": "Estimation du décalage de cet essai…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "moins de 6 attaques de notes ou frappes exploitables",
-      "unclear": "les frappes ne peuvent pas être alignées de façon fiable sur la partition",
+      "unclear": "Aucun décalage constant détecté. Les réglages actuels ont été utilisés pour l’évaluation.",
       "outOfRange": "le décalage estimé est hors de la plage de réglage",
       "insufficientPitch": "trop peu de hauteurs chantées sont détectables dans l’enregistrement",
       "noPitchMatch": "les hauteurs chantées ne correspondent pas à la partition",
@@ -400,6 +410,10 @@
     "space": "Espace",
     "start": "Commencer",
     "result": "{hits} sur {total} en rythme",
+    "mark": {
+      "early": "Avance",
+      "late": "Retard"
+    },
     "early": "En avance",
     "late": "En retard",
     "missed": "Manqué",
@@ -410,11 +424,7 @@
     "delayAuto": "Automatique",
     "delayFixed": "Compensation fixe",
     "delayAutoHelp": "Estime le décalage des frappes après chaque essai. Si l’estimation est incertaine, la compensation enregistrée s’applique.",
-    "autoAligned": "Alignement automatique appliqué",
-    "restoreAuto": "Rétablir l’alignement automatique",
     "adjustReplayAlignment": "Ajuster l’alignement à la réécoute",
-    "closeReplayAdjustment": "Fermer le réglage",
-    "shiftReviewOnly": "Le décalage manuel affecte seulement le bilan",
     "shiftEarlier": "Plus tôt",
     "shiftLater": "Plus tard",
     "milliseconds": "{ms} ms",
@@ -433,7 +443,6 @@
         "description": "Tous les points pour chaque cible, sans frappe en trop. Même le métronome prend des notes."
       }
     },
-    "rankSubmitted": "Score envoyé automatiquement. Le classement conserve votre meilleur score pour cette voix.",
     "rankZero": "Cette prise vaut 0 point et reste disponible pour le bilan.",
     "track": "Chronologie de la partition et des frappes",
     "scoreLane": "Partition",
@@ -621,11 +630,6 @@
     "review": "Bilan de la prise",
     "sustainedTonic": "Tonique tenue",
     "dismissAudioHint": "Fermer le conseil sur le casque",
-    "stopReplay": "Arrêter la réécoute",
-    "matchedNotes": "{matched}/{total} notes correctes",
-    "allNotesMatched": "Toutes les notes sont justes",
-    "allNotesInWrittenOctave": "Toutes les notes sont justes à l’octave écrite",
-    "intonationScore": "Justesse · {score}",
     "bestResults": "Meilleurs scores",
     "resultVersionFilter": "Version du score",
     "allVersions": "Toutes les versions",
@@ -647,9 +651,6 @@
     "latency": {
       "title": "Aligner la voix",
       "listen": "Réécouter",
-      "problem": "Un décalage ?",
-      "adjust": "Ajuster le décalage",
-      "done": "Terminé",
       "help": "Augmentez la compensation si votre voix est en retard, ou réduisez-la si elle est en avance. Durant le test, restez silencieux et vérifiez que le micro capte les sons.",
       "autoAlign": "Aligner automatiquement après chaque prise",
       "autoHelp": "Le score de justesse compare un nombre limité de décalages et trouve généralement une compensation adaptée. Les réglages automatiques et manuels dans le bilan s’appliquent uniquement à la prise en cours.",

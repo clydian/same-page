@@ -178,7 +178,7 @@ test('chromium: identity and practice share entry recovery through to the saved 
   });
   await start.click();
   const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
-  const acknowledge = resultSheet.getByRole('button', { name: '知道了', exact: true });
+  const acknowledge = resultSheet.getByRole('button', { name: '确认成绩', exact: true });
   await acknowledge.waitFor();
   await expect(run).toHaveAttribute('data-phase', 'review');
   await expect(resultSheet.locator('.practice-result-ranking')).toBeVisible();

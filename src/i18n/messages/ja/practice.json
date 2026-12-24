@@ -364,6 +364,16 @@
     "showBeatLines": "拍の線を表示",
     "play": "録音を再生"
   },
+  "reviewPlayback": {
+    "resume": "再開",
+    "rawTaps": "一定の遅延が検出されなかったため、元のタップで採点しました。",
+    "muted": "消音中",
+    "confirm": "成績を確定",
+    "unrecorded": "未録音",
+    "low": "{n} セント低い",
+    "high": "{n} セント高い",
+    "noTaps": "タップなし"
+  },
   "resultSheet": {
     "personalBest": "自己ベスト",
     "sungNotes": "{total} 音中 {matched} 音が正解",
@@ -376,7 +386,7 @@
     "aligning": "今回の遅延を推定中…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "譜面の音の立ち上がりか有効なタップが6個未満",
-      "unclear": "タップを楽譜に安定して合わせられない",
+      "unclear": "一定の遅延が検出されなかったため、現在の設定で採点しました。",
       "outOfRange": "推定した遅延が調整範囲外",
       "insufficientPitch": "録音から検出できた歌声の音程が少なすぎる",
       "noPitchMatch": "歌声の音程を楽譜と照合できない",
@@ -400,6 +410,10 @@
     "space": "スペース",
     "start": "練習を始める",
     "result": "{total} 音中 {hits} 音が正確",
+    "mark": {
+      "early": "早",
+      "late": "遅"
+    },
     "early": "早い",
     "late": "遅い",
     "missed": "打ち漏れ",
@@ -410,11 +424,7 @@
     "delayAuto": "自動",
     "delayFixed": "固定補正",
     "delayAutoHelp": "毎回の終了後に打鍵のずれを推定します。判断が難しい場合は保存済みの補正値を使います。",
-    "autoAligned": "自動補正済み",
-    "restoreAuto": "自動補正に戻す",
     "adjustReplayAlignment": "再生のタイミングを調整",
-    "closeReplayAdjustment": "調整を閉じる",
-    "shiftReviewOnly": "手動での移動は振り返りにのみ反映",
     "shiftEarlier": "早める",
     "shiftLater": "遅らせる",
     "milliseconds": "{ms} ms",
@@ -433,7 +443,6 @@
         "description": "すべての打点で満点を取り、余分なタップもゼロ。メトロノームも見習いに来そうです。"
       }
     },
-    "rankSubmitted": "スコアを自動送信しました。ランキングにはこの声部の自己ベストが記録されます。",
     "rankZero": "今回は 0 点のため、振り返り用です。",
     "track": "譜面とタップのタイムライン",
     "scoreLane": "譜面",
@@ -621,11 +630,6 @@
     "review": "今回の結果",
     "sustainedTonic": "主音を持続",
     "dismissAudioHint": "ヘッドホンの案内を閉じる",
-    "stopReplay": "再生を停止",
-    "matchedNotes": "{matched}/{total} 音正解",
-    "allNotesMatched": "すべての音が正解",
-    "allNotesInWrittenOctave": "すべての音が楽譜どおりのオクターブで正解",
-    "intonationScore": "音程の正確さ {score} 点",
     "bestResults": "ベストスコア",
     "resultVersionFilter": "スコアのバージョン",
     "allVersions": "すべてのバージョン",
@@ -647,9 +651,6 @@
     "latency": {
       "title": "歌声のタイミング補正",
       "listen": "聞き返す",
-      "problem": "遅延が気になる？",
-      "adjust": "遅延を調整",
-      "done": "完了",
       "help": "再生で歌声が遅ければ補正値を上げ、早ければ下げてください。測定中は静かにし、テスト音がマイクに届くようにしてください。",
       "autoAlign": "歌い終わるたびに自動で補正",
       "autoHelp": "音程スコアで限られた補正候補を比較し、通常は適切な値を見つけます。振り返りでの自動調整と手動調整は、今回の録音だけに適用されます。",
