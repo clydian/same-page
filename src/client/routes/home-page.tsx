@@ -7,18 +7,15 @@ import { createDriveHref, loginHref } from "../auth/login-return";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
-import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import {
-  previewChoirResponseSchema,
-  type ChoirSummary,
-} from "../../shared/choirs";
+import type { ChoirSummary } from "../../shared/choirs";
 import "./home-features.css";
 import {
   clearPreviewGuestSession,
+  loadPreviewChoir,
 } from "../auth/preview-guest-session";
 import { AppFooter } from "../components/app-footer";
 import { AppHeader } from "../components/app-header";
@@ -136,14 +133,4 @@ function HomeContent({ identity }: { identity: ApplicationIdentity }) {
     {content}
     <FeedbackMessage feedback={{ ...previewFeedback, message: previewFeedback.message ? t("home.previewUnavailable") : null }} />
   </>;
-}
-
-async function loadPreviewChoir(): Promise<ChoirSummary | null> {
-  try {
-    const response = await diagnosticFetch("/api/guest/preview-choir");
-    if (!response.ok) return null;
-    return previewChoirResponseSchema.parse(await response.json()).choir;
-  } catch {
-    return null;
-  }
 }
