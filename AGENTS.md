@@ -12,6 +12,14 @@ This product is in active use. Preserve existing user data and deployed-client
 compatibility when changing schemas, APIs, or local storage. Plan safe migrations
 and rollout transitions alongside changes to callers, tests, and documentation.
 
+### Weak networks and offline use
+
+Prioritize uninterrupted reading, playback and editing on unreliable networks.
+Do not interrupt active work or discard verified local data just to handle rare
+logout or revocation races. A timeout, disconnect or bare HTTP status alone
+does not confirm lost access. Preserve account isolation and honor explicit
+logout and confirmed access changes.
+
 ### Testing
 
 A passing rerun does not fix a flaky test, so identify and eliminate the root
