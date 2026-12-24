@@ -1,4 +1,5 @@
-import { isShareFallback, PracticeLinkField } from "../drive-entry/practice-link-field";
+import { isShareFallback } from "../sight-singing/received-link";
+import { PracticeLinkField } from "../drive-entry/practice-link-field";
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
 import { JoinDrivePanel } from "../drives/join-drive-dialog";

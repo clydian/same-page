@@ -1,4 +1,5 @@
-import { isShareFallback, PracticeLinkField } from "./practice-link-field";
+import { isShareFallback } from "../sight-singing/received-link";
+import { PracticeLinkField } from "./practice-link-field";
 import { useMessages } from "../../i18n";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";

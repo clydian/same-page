@@ -4,10 +4,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { receivedPracticePath } from "../sight-singing/received-link";
 
-export function isShareFallback(search: string) {
-  return search === "?share=invalid" || search === "?share=paste";
-}
-
 export function PracticeLinkField() {
   const t = useMessages("practice");
   const navigate = useNavigate();
