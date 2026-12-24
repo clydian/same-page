@@ -72,7 +72,6 @@
     "tempoChart": "Últimos tempos medidos en BPM, del más antiguo al más reciente: {readings}"
   },
   "practiceScores": "Partituras de práctica",
-  "offlineAvailable": "Puedes abrir aquí las partituras preparadas para usarse sin conexión.",
   "listUnavailable": "Por el momento no se pueden cargar las partituras de práctica.",
   "retry": "Reintentar",
   "readingPracticeScores": "Cargando partituras de práctica…",
@@ -465,6 +464,7 @@
     "needMember": "«{practice}» solo está disponible para los miembros de esta unidad.",
     "publishedQuestions": "Ejercicios del disco",
     "retryLoad": "Volver a cargar",
+    "connectToLoad": "Conéctate a internet para cargar los ejercicios.",
     "publishedError": "No se pudieron cargar los ejercicios del disco.",
     "noPublished": "Aún no hay ejercicios publicados en este disco.",
     "publishedResultsError": "No se pudieron cargar los puntajes publicados.",

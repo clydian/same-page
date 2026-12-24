@@ -14,9 +14,8 @@
     "createPrompt": "Möchten Sie eine Ablage für Ihr Team erstellen?"
   },
   "identity": {
-    "checking": "Beim Verbinden können gespeicherte Inhalte weiterhin verwendet werden.",
     "localUnavailable": "Die lokale Identitätsprüfung ist noch nicht abgeschlossen und der gespeicherte Inhalt bleibt weiterhin erhalten.",
-    "unreachable": "Vorübergehend keine Verbindung möglich, gespeicherte Inhalte bleiben weiterhin erhalten.",
+    "unreachable": "Verbindung fehlgeschlagen.",
     "signedOut": "Nach erneuter Anmeldung und Synchronisierung können die gespeicherten Inhalte weiterhin genutzt werden.",
     "retrying": "Wiederholter Versuch…",
     "retryVerify": "Wiederholen Sie die Überprüfung",

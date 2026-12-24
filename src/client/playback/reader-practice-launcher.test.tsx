@@ -76,6 +76,7 @@ it('restores practice choices for a retained PDF with no attachment counters aft
   const { rerender } = render(<ReaderPracticeLauncher {...props} source={retainedSource} availability="offline" open />);
   const button = await screen.findByRole('button', { name: '练习.xml' });
   expect(button).toBeEnabled();
+  expect(screen.queryByRole('status')).toBeNull();
   fireEvent.click(button);
   expect(playbackStore.getSnapshot()?.attachment.id).toBe('xml');
   expect(fetchMock).not.toHaveBeenCalled();

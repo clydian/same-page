@@ -84,7 +84,7 @@ function MarkdownSession({ snapshot, selection: { score }, choirId, ownerKey, ca
   const discard = () => { removeMarkdownDraft(scope, base.attachment?.id ?? null, draftEpoch); setText(base.text); setName(base.attachment?.name ?? t("markdownAttachmentRehearsalNotesMd")); };
   return <AttachmentShell title={base.attachment?.name ?? t("attachmentPresentationCreateNewDocumentMd")} subtitle={scoreDisplayName(score.fileName)} wide document onClose={onClose} onBack={!base.attachment ? onBack : undefined}
     dirty={dirty} busy={mutation.pending} stopWaiting={mutation.stopWaiting} save={save} discard={discard} blocked={mutation.blocked || parseFailed} message={validation ?? mutation.message}>
-    <AttachmentConnectionFeedback writable={writable} />
+    {(dirty || mutation.pending || mutation.needsRefresh) && <AttachmentConnectionFeedback writable={writable} />}
     {editing ? <>
       <TextField className="attachment-name-field" value={name} onChange={setName} isDisabled={mutation.blocked} maxLength={255}><Label>{t("markdownAttachmentFileName")}</Label><Input /></TextField>
       <div className="attachment-editor-region">{plainText ? <textarea className="attachment-plain-editor" aria-label={t("markdownAttachmentMarkdownText")} value={text} disabled={mutation.blocked || parseFailed} onChange={event => setText(event.target.value)} />

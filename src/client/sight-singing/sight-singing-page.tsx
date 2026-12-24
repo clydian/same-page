@@ -104,8 +104,9 @@ function SightSingingAccess({ owner, choirId, identity, exerciseType }: {
     canPublishOfficial={(access.local ? access.rememberedCapabilities : access.result.permissions.capabilities)?.operations.operations.includes('editDriveInfo') ?? false}
     scores={access.result.scores} />;
 
+  const restoring = identity.restoring || (userId !== null && remembered === undefined) || access.kind === 'loading';
   return <ChallengeEntry choirId={choirId} exerciseType={exerciseType} denied={driveDenied} signedOut={signedOut && (online || reading.authority === 'signed-out')}
-    loading={online && !denied && (identity.onlineState === 'checking' || authenticated && !refreshMessage && (reading.request === 'pending' || access.kind === 'loading'))}
+    loading={!denied && (restoring || online && (identity.onlineState === 'checking' || authenticated && !refreshMessage && reading.request === 'pending'))}
     retry={retryConnection} />;
 }
 
@@ -122,7 +123,7 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
       {loading ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
         : signedOut ? <p><Link to={loginHref(`/choirs/${choirId}/${exerciseType}`)}>{entry('identity.loginAgain')}</Link></p>
         : denied ? <p role="status">{t('sight.needMember', { practice })}</p>
-          : <p role="status">{entry('identity.unreachable')}{online && <>{' '}
+          : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}
     </main>
   </div>;
@@ -167,7 +168,6 @@ function publisherLabel(publisher: PublishedQuestion['publisher'], t: ReturnType
 
 function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: string }) {
   const t = useMessages('practice');
-  const entry = useMessages('entry');
   const libraryMessages = useMessages('library');
   const online = useNetworkStatus();
   const { exerciseType } = props;
@@ -332,12 +332,10 @@ function QuestionLibrary({ driveName, ...props }: DriveContext & { driveName: st
     }} onBack={() => { setSelection(null); refresh(); }} />;
   const cachedQuestions = available?.map(copy => copy.question).sort((a, b) => a.title.localeCompare(b.title));
   const shown = online && catalog ? catalog : cachedQuestions?.length ? cachedQuestions : undefined;
-  const listPending = props.canReadCloud && !catalog && !published.error && !shown?.length;
+  const listPending = !shown && (local === undefined || (props.canReadCloud && !published.error));
   const boardPending = props.canReadCloud && !board.data && !board.error;
-  const readMessage = !online || !props.canReadCloud ? entry('identity.unreachable')
-    : !shown && !listPending ? t('sight.publishedError')
-      : catalog && !board.data && !boardPending ? t('sight.publishedResultsError')
-        : shown && (published.error || board.error) ? entry('identity.unreachable') : null;
+  const readMessage = !shown && !listPending ? t(online ? 'sight.publishedError' : 'sight.connectToLoad')
+    : props.canReadCloud && catalog?.length && !board.data && board.error ? t('sight.publishedResultsError') : null;
   return <div className="app-page challenge-library">
     <TaskHeader title={t(rhythm ? 'rhythmPractice' : 'sightPractice')}
       backTo={`/choirs/${props.choirId}/tools`} />
