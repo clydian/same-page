@@ -14,6 +14,18 @@ async function waitForReadyRoutes(page) {
   }), { timeout: 13_000 }).toBe(true);
 }
 
+// A backup can win a slow business read. Reachable samples do not pin direct.
+async function expectCurrentRoute(page) {
+  const current = page.locator('.connection-current');
+  await expect(current).toBeVisible();
+  await expect.poll(() => current.evaluate(async element => {
+    const { connections } = await import('/src/client/connection/connection.ts');
+    const { active, mode } = connections.getSnapshot();
+    const names = { direct: '直连', backup: '备用', backup2: '备用 2' };
+    return mode === 'auto' && element.textContent === `当前线路：${names[active]}`;
+  })).toBe(true);
+}
+
 test(`chromium: live health samples, browser offline signal and keyboard details`, { timeout: 120_000 }, async t => {
   const fixture = await startConnectionFixture(); t.after(() => fixture.stop());
   const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}); t.after(() => browser.close());
@@ -31,7 +43,7 @@ test(`chromium: live health samples, browser offline signal and keyboard details
   await page.getByRole('button', { name: /^连接线路/ }).click();
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expect.poll(async () => (await snapshot()).samples.direct.length).toBe(1);
-  await expect(page.getByText('当前线路：直连', { exact: true })).toBeVisible();
+  await expectCurrentRoute(page);
   await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
   await expect(page.getByRole('button', { name: '重新检测', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '恢复连接', exact: true })).toHaveCount(0);
@@ -118,7 +130,7 @@ test('chromium: fresh responses resolve a stuck browser offline hint', { timeout
   await page.getByRole('button', { name: '连接线路', exact: true }).click();
   await expect(page.locator('.connection-health--reachable')).toHaveCount(3);
   await waitForReadyRoutes(page);
-  await expect(page.locator('.connection-current')).toHaveText('当前线路：直连');
+  await expectCurrentRoute(page);
   await expect(page.locator('.connection-dialog')).not.toContainText('当前离线');
   assert.equal(await page.evaluate(() => navigator.onLine), false);
 });
