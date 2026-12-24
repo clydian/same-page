@@ -94,7 +94,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const run = page.locator('.challenge-run');
   const results = page.getByRole('dialog', { name: '本次成绩' });
   const grade = results.locator('.practice-result-grade strong');
-  const dismiss = results.getByRole('button', { name: '知道了' });
+  const dismiss = results.getByRole('button', { name: /^(确认成绩|知道了)$/ });
   const auto = results.getByText('自动调整延迟', { exact: true });
   const adjust = results.getByRole('button', { name: '手动调整' });
   const graph = page.locator('.challenge-graph');
@@ -127,6 +127,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect.poll(solfege).toBe('La');
   await expect(current).toHaveCount(0);
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await expect(grade).toHaveText(/88\.89/);
   await expect(results).toContainText('唱准 8 / 9 个音');
   await expect(results.locator('.practice-result-offset')).toHaveText('0 毫秒');
@@ -148,73 +149,46 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light.png') });
   await dismiss.click();
   await expect(page.getByRole('button', { name: '最佳成绩' })).toBeFocused();
-  const viewport = run.locator('.challenge-notation');
-  const scoreHeight = (await viewport.boundingBox()).height;
+  const selectedBar = run.locator('.challenge-current-measure');
   await tail.focus();
   await tail.press('Enter');
-  await expect(page.locator('.challenge-note-detail')).toHaveText('E4音准偏差（音分） 0');
-  assert.equal((await viewport.boundingBox()).height, scoreHeight);
+  await expect(page.locator('.challenge-note-detail')).toHaveText('目标 E4唱出 E4准确');
+  await expect(selectedBar).toBeVisible();
   await expect.poll(solfege).toBe('Re');
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1)?.offset)).toBe(2);
   await page.getByRole('combobox', { name: '谱面范围' }).selectOption('full');
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"]').first()).toBeAttached();
   await expect(sheet.locator('.challenge-notation-note[data-focused-part="false"][aria-description]')).toHaveCount(0);
 
-  const audio = run.locator('audio');
-  const listen = run.getByRole('button', { name: '回听', exact: true });
   const retry = run.getByRole('button', { name: '再试一次', exact: true });
-  const mixer = page.getByRole('button', { name: '混音台', exact: true });
-  // Switching bars cuts off the previous clip and plays the aligned mix
-  // without seeking or starting the full replay element.
-  await selectedNote(0, 0).press('Enter');
-  await expect.poll(() => page.evaluate(() => window.measureClips.length)).toBe(2);
-  await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
-  assert.ok(await audio.evaluate(player => player.paused && player.currentTime === 0));
-  await expect(retry).toHaveCount(0);
-  await expect(run.getByRole('button', { name: '暂停' })).toBeVisible();
-  await expect(mixer).toBeVisible();
-  await expect(adjust).toHaveCount(0);
-  if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
-  const scheduled = await audio.evaluate(async player => {
-    const [previous, clip] = window.measureClips;
-    const wave = new DataView(await (await fetch(player.src)).arrayBuffer());
-    const samples = clip.buffer.getChannelData(0);
-    let error = 0, peak = 0;
-    for (let i = 0; i < samples.length; i++) {
-      error = Math.max(error, Math.abs(samples[i] - wave.getInt16(44 + i * 2, true) / 32768));
-      peak = Math.max(peak, Math.abs(samples[i]));
-    }
-    return { offset: clip.offset, duration: clip.duration, previousState: previous.context.state, error, peak };
-  });
-  assert.equal(scheduled.offset, 0);
-  assert.equal(scheduled.duration, 2);
-  assert.equal(scheduled.previousState, 'closed');
-  assert.ok(scheduled.peak > 0 && scheduled.error < .00007, JSON.stringify(scheduled));
-  await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).ended)).toBe(true);
-  await expect(retry).toBeVisible();
-  await expect(mixer).toBeHidden();
-  await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
-  await expect(run.getByRole('alert')).toHaveCount(0);
-  await listen.click();
-  await expect(audio).toHaveAttribute('src', /^blob:[^#]+$/);
-  assert.ok(await audio.evaluate(player => player.currentTime < 1));
   const pause = run.getByRole('button', { name: '暂停', exact: true });
-  const currentMeasure = graph.locator('.challenge-measure-axis [aria-current]');
-  await selectedNote(1, 2).press('Enter');
-  await expect(currentMeasure).toHaveText('2');
-  await expect.poll(() => audio.evaluate(player => !player.paused && player.currentTime >= 2)).toBe(true);
-  assert.equal(await page.evaluate(() => window.measureClips.length), 2);
-  await pause.click();
-  await listen.click();
-  await expect(currentMeasure).toHaveText('1');
-  await expect.poll(() => audio.evaluate(player => !player.paused && player.currentTime < 1)).toBe(true);
-  await selectedNote(0, 0).press('Enter');
-  // The tap in full replay leaves the native player running across the barline.
-  await expect(currentMeasure).toHaveText('2');
-  await expect.poll(() => audio.evaluate(player => player.ended)).toBe(true);
-  await expect(listen).toBeVisible();
+  const clips = () => page.evaluate(() => window.measureClips.map(({ offset, duration, context, buffer }) =>
+    ({ offset, duration, state: context.state, audible: buffer.getChannelData(0).some(sample => Math.abs(sample) > .001) })));
+  await selectedNote(0, 3).press('Enter');
+  await expect.poll(async () => (await clips()).length).toBe(4);
+  assert.deepEqual((await clips()).map(c => [c.offset, c.duration, c.state, c.audible]), [
+    [2, 2, 'closed', true], [2, 2, 'closed', true], [0, 2, 'running', true], [0, 2, 'running', true],
+  ]);
+  await expect(page.locator('.challenge-note-detail')).toContainText('目标 A4唱出 E4偏低 500 音分');
   await expect(retry).toBeVisible();
-
+  if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
+  await expect(run.getByRole('button', { name: '重听' })).toBeVisible();
+  await expect(selectedBar).toBeVisible();
+  await expect(cursor).toHaveCount(0);
+  await run.getByRole('button', { name: '整段', exact: true }).click();
+  await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(4);
+  await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).context.currentTime)).toBeGreaterThan(.25);
+  await pause.click();
+  await expect(cursor).toBeVisible();
+  await run.getByRole('button', { name: '继续', exact: true }).click();
+  await expect.poll(async () => (await clips()).at(-1)?.offset).toBeGreaterThan(.1);
+  await graph.getByRole('button', { name: '第 2 小节' }).click();
+  await expect.poll(async () => (await clips()).at(-1)?.offset).toBe(2);
+  await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('2');
+  await selectedNote(0, 0).press('Enter');
+  await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(2);
+  await expect(run.getByRole('button', { name: '重听' })).toBeVisible();
+  await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
   await retry.click();
   const startCapture = async () => {
     await page.evaluate(() => { delete window.sendTakeThrough; });
@@ -254,6 +228,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   };
   const before = await liveOffset('live-first-delayed-take.png');
   await finishCapture();
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await expect(grade).toHaveText(/88\.89/);
   const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
   const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
@@ -281,6 +256,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const after = await liveOffset('live-next-delayed-take.png');
   assert.ok(Math.abs(after - before) < 15, `live trace shifted ${after - before} ms`);
   await finishCapture();
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await expect(adjust).toBeVisible();
   await expect(grade).not.toHaveText(/88\.89/);
   await page.evaluate(() => {
@@ -326,6 +302,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   const manual = await liveOffset('live-manual-next-take.png');
   assert.ok(Math.abs(manual - before) < 15, `live trace shifted ${manual - before} ms`);
   await run.getByRole('button', { name: '提前结束', exact: true }).click();
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   // The remaining notes must still count in fixed-delay scoring.
   await expect(results.locator('.practice-result-detail')).toHaveText(/唱准 [0-5] \/ 9 个音/);
   assert.ok(Number.parseFloat(await grade.textContent()) <= 100 * 5 / 9 + .01);
@@ -334,6 +311,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
 
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true, 0, true));
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await expect(adjust).toBeVisible();
   await auto.click();
   await expect(offset).toHaveText('本次未应用（录音中可辨认的演唱音高太少）');
@@ -345,12 +323,15 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await retry.click();
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true));
+  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await expect(adjust).toBeVisible();
   await auto.click();
   await expect(grade).toHaveText(/88\.89/);
   await expect(results.locator('.practice-result-ranking')).toBeVisible();
-  const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await results.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(run.getByRole('button', { name: '确认成绩' })).toBeVisible();
+  const saved = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
+  await run.getByRole('button', { name: '确认成绩' }).click();
   const response = await saved;
   assert.ok(response.ok());
   assert.equal(response.request().postDataJSON().score, 88.89);

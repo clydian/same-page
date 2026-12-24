@@ -364,6 +364,21 @@
     "showBeatLines": "Show beat lines",
     "play": "Play recording"
   },
+  "reviewPlayback": {
+    "full": "Full take",
+    "resume": "Resume",
+    "again": "Replay again",
+    "muted": "Muted",
+    "confirm": "Confirm score",
+    "unrecorded": "Not recorded",
+    "low": "{n} cents flat",
+    "high": "{n} cents sharp",
+    "bar": "This bar",
+    "paused": "Paused",
+    "ended": "Finished",
+    "unapplied": "Not applied",
+    "noTaps": "No taps detected"
+  },
   "resultSheet": {
     "personalBest": "Personal best",
     "sungNotes": "{matched} / {total} notes in pitch",

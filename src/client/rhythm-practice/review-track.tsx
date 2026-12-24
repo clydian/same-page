@@ -9,8 +9,8 @@ import { RhythmTrackLanes, RhythmTrackRuler } from './track-ruler';
 type TrackProps = { review: RhythmReview; timeline: RhythmTimeline; speed: number };
 const scoreRow = 22, tapRow = 66, trackHeight = 88;
 
-const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, playing }: TrackProps & {
-  start: number; end: number; selected: string; onSelect: (key: string) => void; playing: boolean;
+const TrackContents = memo(function TrackContents({ review, timeline, speed, start, end, selected, onSelect, onFocus, playing }: TrackProps & {
+  start: number; end: number; selected: string; onSelect: (key: string) => void; onFocus?: (key: string) => void; playing: boolean;
 }) {
   const t = useMessages('practice');
   const bounds = useMemo(() => ({ start, end }), [start, end]);
@@ -39,7 +39,7 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
             const nearest = lanePoints.reduce((best, item, i) =>
               Math.abs(item.time - time) < Math.abs(lanePoints[best].time - time) ? i : best, index);
             onSelect(lanePoints[nearest].key);
-          }} onFocus={() => onSelect(key)}>
+          }} onFocus={() => onFocus?.(key)}>
           <span aria-hidden="true"><i className="rhythm-glyph" /></span>
         </button>;
       });
@@ -47,9 +47,11 @@ const TrackContents = memo(function TrackContents({ review, timeline, speed, sta
   </>;
 });
 
-export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, playing, visitLabel }: TrackProps & {
+export function RhythmReviewTrack({ review, timeline, speed, start, end, playbackTime, selected, onSelect, onPlay, measure, playing, visitLabel }: TrackProps & {
   start: number; end: number;
   playbackTime: number | null;
+  measure: RhythmTimeline['measures'][number];
+  onPlay?: (visit: number, restart?: boolean, key?: string) => void;
   playing: boolean;
   selected: RhythmReviewPoint;
   onSelect: (key: string) => void;
@@ -79,15 +81,29 @@ export function RhythmReviewTrack({ review, timeline, speed, start, end, playbac
       <RhythmTrackLanes />
       <div ref={viewport} className="rhythm-track-viewport" role="region" tabIndex={0} aria-label={t('rhythm.track')}>
         <div className="rhythm-track-strip" style={trackStripStyle({ start, end })}>
-          <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }}>
-            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.key} onSelect={onSelect} playing={playing} />
+          <div ref={axis} className="rhythm-track-axis" style={{ height: trackHeight }} onClick={onPlay ? event => {
+            if ((event.target as Element).closest('button')) return;
+            const frame = event.currentTarget.getBoundingClientRect();
+            const time = trackTime((event.clientX - frame.left) / frame.width, { start, end });
+            const bar = timeline.measures.find(item => time * speed < item.end) ?? timeline.measures.at(-1);
+            if (bar) onPlay(bar.visit);
+          } : undefined}>
+            {onPlay && <div className="rhythm-track-selection" aria-hidden="true" style={{
+              left: `${trackPosition(Math.max(0, measure.start / speed), { start, end }) * 100}%`,
+              width: `${(measure.end - Math.max(0, measure.start)) / speed / (end - start) * 100}%`,
+            }} />}
+            <TrackContents review={review} timeline={timeline} speed={speed} start={start} end={end} selected={selected.visit === measure.visit ? selected.key : ''} onFocus={onPlay ? undefined : onSelect}
+              onSelect={onPlay ? key => {
+                const point = points.find(item => item.key === key);
+                if (point) onPlay(point.visit, true, key);
+              } : onSelect} playing={playing && !onPlay} />
             {playbackTime !== null && <span className="rhythm-track-cursor" aria-hidden="true" style={{ left: `${trackPosition(playbackTime, { start, end }) * 100}%` }} />}
           </div>
         </div>
       </div>
     </div>
     <div className="rhythm-track-detail">
-      <output>
+      <output hidden={selected.visit !== measure.visit}>
         <span>{visitLabel(selected.visit)}</span>{' · '}
         {note?.errorBeats != null && note.errorMs !== null
           ? <>{t(`rhythm.${note.status}`)}{' '}

@@ -18,14 +18,16 @@ export function usePracticeSubmission<T extends { id: string }>(attempt: T | und
 }
 
 export function usePracticeResult(panelOpen: boolean) {
-  const [view, setView] = useState<'sheet' | 'adjust' | 'return' | 'review'>();
+  const [view, setView] = useState<'preview' | 'sheet' | 'adjust' | 'return' | 'review'>();
   const reset = useCallback(() => setView(undefined), []);
   return {
     sheet: !panelOpen && (view === 'sheet' || view === 'return'),
     returning: view === 'return',
     adjusting: view === 'adjust',
-    reviewing: view === 'review',
-    complete: () => setView('sheet'),
+    reviewing: view === 'review' || view === 'preview',
+    pending: view === 'preview',
+    complete: () => setView('preview'),
+    details: () => setView('sheet'),
     adjust: () => setView('adjust'),
     backToSheet: () => setView('return'),
     dismiss: () => setView('review'),

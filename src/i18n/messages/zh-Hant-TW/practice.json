@@ -364,6 +364,21 @@
     "showBeatLines": "顯示拍線",
     "play": "播放錄音"
   },
+  "reviewPlayback": {
+    "full": "整段",
+    "resume": "繼續",
+    "again": "重聽",
+    "muted": "已靜音",
+    "confirm": "確認成績",
+    "unrecorded": "未錄到",
+    "low": "偏低 {n} 音分",
+    "high": "偏高 {n} 音分",
+    "bar": "本節",
+    "paused": "已暫停",
+    "ended": "已結束",
+    "unapplied": "未套用",
+    "noTaps": "未偵測到敲擊"
+  },
   "resultSheet": {
     "personalBest": "個人最佳",
     "sungNotes": "唱準 {matched} / {total} 個音",

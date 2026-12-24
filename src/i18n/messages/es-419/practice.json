@@ -364,6 +364,21 @@
     "showBeatLines": "Mostrar líneas de pulso",
     "play": "Reproducir grabación"
   },
+  "reviewPlayback": {
+    "full": "Todo",
+    "resume": "Continuar",
+    "again": "Volver a oír",
+    "muted": "Silenciado",
+    "confirm": "Confirmar puntaje",
+    "unrecorded": "Sin grabar",
+    "low": "{n} cents bajo",
+    "high": "{n} cents alto",
+    "bar": "Compás",
+    "paused": "En pausa",
+    "ended": "Finalizado",
+    "unapplied": "Sin aplicar",
+    "noTaps": "No se detectaron golpes"
+  },
   "resultSheet": {
     "personalBest": "Mejor puntaje personal",
     "sungNotes": "{matched} / {total} notas afinadas",

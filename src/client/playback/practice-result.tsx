@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Drum, Mic, Piano, Play, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -27,11 +27,11 @@ export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhyth
   | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
 
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
-  onDismiss, onAcknowledge, acknowledgeOnClose }: {
+  onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; onAdjust: () => void };
-  onDismiss: () => void; onAcknowledge: () => void; acknowledgeOnClose?: boolean;
+  onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
@@ -39,7 +39,6 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
   const showBoard = board && (!open || attempt);
-  const confirmClose = open && acknowledgeOnClose;
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';
@@ -97,8 +96,8 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
       <Dialog className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          <Button className="icon-button" aria-label={t('close')} isDisabled={confirmClose && aligning}
-            onPress={confirmClose ? acknowledge : () => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
+          <Button className="icon-button" aria-label={t('close')} isDisabled={open && aligning}
+            onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>
         </div>
         {open && grade && <div className="practice-result-summary">
           <div className="practice-result-grade"><strong>{grade.score}</strong>{grade.badges}</div>
@@ -125,7 +124,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           {board.render(voiceId, open, attempt)}
         </section>}
         <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
-          {t('resultSheet.dismiss')}
+          {t(open && attempt && board ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
         </Button>
       </Dialog>
     </Modal>
@@ -154,8 +153,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, pause, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
-  reviewing: boolean; playing: boolean; pause?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
+export function PracticeReviewActions({ reviewing, playing, transport, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  reviewing: boolean; playing: boolean; transport?: ReviewTransport; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
   const t = useMessages('practice');
@@ -167,12 +166,68 @@ export function PracticeReviewActions({ reviewing, playing, pause, disabled, pre
     });
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
-  return <div className="practice-review-actions">
-    <PracticeReviewPlay ref={replay} playing={playing} pause={pause} secondary={!!onDone && !playing}
-      disabled={disabled} preparing={preparing} onClick={onReplay} />
-    {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
-      : !playing && <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
-        <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
-      </button>}
+  return <>
+    {transport && <div className="practice-review-scope">
+      <button type="button" className="text-button" disabled={disabled} onClick={transport.bar} aria-pressed={transport.single}>
+        <Play size={14} aria-hidden="true" />{transport.measure}
+      </button>
+      <div className="practice-review-sources">
+        <ReviewSource rhythm={transport.rhythm} level={transport.input} onChange={transport.setInput} />
+        <ReviewSource piano level={transport.answer} onChange={transport.setAnswer} />
+      </div>
+      <span role="status">{transport.muted ? t('reviewPlayback.muted') : transport.paused ? t('reviewPlayback.paused') :
+        transport.ended ? t('reviewPlayback.ended') : null}</span>
+      <button type="button" className="text-button" disabled={disabled} aria-pressed={!transport.single} onClick={transport.full}>
+        <Play size={14} aria-hidden="true" />{t('reviewPlayback.full')}
+      </button>
+    </div>}
+    <div className="practice-review-actions">
+      <PracticeReviewPlay ref={replay} playing={playing} label={transport && t(transport.paused ? 'reviewPlayback.resume' : transport.ended ? 'reviewPlayback.again' : transport.single ? 'reviewPlayback.bar' : 'sight.latency.listen')} secondary={!!onDone && !playing}
+        disabled={disabled} preparing={preparing} onClick={onReplay} />
+      {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
+        : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
+          <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
+        </button>}
+    </div>
+  </>;
+}
+
+type ReviewTransport = {
+  measure: string; single: boolean; paused: boolean; ended: boolean; muted: boolean; full: () => void; bar: () => void;
+  rhythm?: boolean; input: number; answer: number; setInput(value: number): void; setAnswer(value: number): void;
+};
+
+function ReviewSource({ piano, rhythm, level, onChange }: {
+  piano?: boolean; rhythm?: boolean; level: number; onChange: (level: number) => void;
+}) {
+  const t = useMessages('practice');
+  const previous = useRef(1);
+  const Icon = piano ? Piano : rhythm ? Drum : Mic;
+  const label = t(piano ? 'sight.replayAnswer' : rhythm ? 'rhythm.replayTaps' : 'sight.replayVoice');
+  return <button type="button" className="icon-button" aria-pressed={level > 0} aria-label={label} title={label}
+    onClick={() => {
+      if (level) previous.current = level;
+      onChange(level ? 0 : previous.current);
+    }}>
+    <Icon size={18} aria-hidden="true" />
+  </button>;
+}
+
+export function PracticeReviewSummary({ score, detail, voice, alignment, status, onDetails, onConfirm }: {
+  score: string; detail: string; voice: string; status?: string; alignment?: PracticeAutomaticAlignment;
+  onDetails?: () => void; onConfirm?: () => void;
+}) {
+  const t = useMessages('practice');
+  const offset = typeof alignment === 'number'
+    ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
+    : alignment ? t('reviewPlayback.unapplied') : undefined;
+  const info = <><strong>{score}</strong><span>{voice} · {detail}
+    {offset && alignment !== 0 && <span className="practice-review-offset">{t('resultSheet.auto')} · {offset}</span>}
+    {status && <span role="status">{status}</span>}</span></>;
+  return <div className="practice-review-summary">
+    {onDetails ? <button type="button" aria-label={t('resultSheet.title')} aria-haspopup="dialog" onClick={onDetails}>
+      {info}<ChevronRight size={16} aria-hidden="true" />
+    </button> : <div>{info}</div>}
+    {onConfirm && <button type="button" className="text-button" onClick={onConfirm}>{t('reviewPlayback.confirm')}</button>}
   </div>;
 }

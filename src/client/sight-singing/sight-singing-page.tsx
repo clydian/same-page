@@ -1172,13 +1172,13 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
       {!editing && loaded.document && selectedRhythm && <RhythmRun practiceCue={practiceCue}
-        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={choosePart} visitLabel={visitLabel} mix={rhythmMix}
+        document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={choosePart} visitLabel={visitLabel} mix={rhythmMix} setMix={setRhythmMix}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}
       {!editing && loaded.document && selected && <ChallengeRun practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
         selectPart={choosePart} questionVersion={version} panelOpen={panelOpen}
-        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]}
+        pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} setMix={audioMix[1]}
         onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}
         board={board}
         measuring={measuring} onMeasure={setMeasuring} />}

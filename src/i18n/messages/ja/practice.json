@@ -364,6 +364,21 @@
     "showBeatLines": "拍の線を表示",
     "play": "録音を再生"
   },
+  "reviewPlayback": {
+    "full": "全体",
+    "resume": "再開",
+    "again": "もう一度",
+    "muted": "消音中",
+    "confirm": "成績を確定",
+    "unrecorded": "未録音",
+    "low": "{n} セント低い",
+    "high": "{n} セント高い",
+    "bar": "この小節",
+    "paused": "一時停止中",
+    "ended": "終了",
+    "unapplied": "未適用",
+    "noTaps": "タップなし"
+  },
   "resultSheet": {
     "personalBest": "自己ベスト",
     "sungNotes": "{total} 音中 {matched} 音が正解",

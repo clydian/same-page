@@ -364,6 +364,21 @@
     "showBeatLines": "Taktlinien anzeigen",
     "play": "Aufnahme abspielen"
   },
+  "reviewPlayback": {
+    "full": "Alles",
+    "resume": "Fortsetzen",
+    "again": "Wiederholen",
+    "muted": "Stumm",
+    "confirm": "Punktzahl bestätigen",
+    "unrecorded": "Nicht aufgenommen",
+    "low": "{n} Cent zu tief",
+    "high": "{n} Cent zu hoch",
+    "bar": "Takt",
+    "paused": "Pausiert",
+    "ended": "Beendet",
+    "unapplied": "Nicht angewandt",
+    "noTaps": "Keine Schläge erkannt"
+  },
   "resultSheet": {
     "personalBest": "Persönliche Bestleistung",
     "sungNotes": "{matched} von {total} Tönen getroffen",

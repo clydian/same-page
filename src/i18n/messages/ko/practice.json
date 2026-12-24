@@ -364,6 +364,21 @@
     "showBeatLines": "박자선 표시",
     "play": "녹음 재생"
   },
+  "reviewPlayback": {
+    "full": "전체",
+    "resume": "계속",
+    "again": "다시 듣기",
+    "muted": "음소거",
+    "confirm": "점수 확인",
+    "unrecorded": "녹음 안 됨",
+    "low": "{n}센트 낮음",
+    "high": "{n}센트 높음",
+    "bar": "이 마디",
+    "paused": "일시 정지",
+    "ended": "종료",
+    "unapplied": "미적용",
+    "noTaps": "감지된 탭 없음"
+  },
   "resultSheet": {
     "personalBest": "개인 최고 점수",
     "sungNotes": "{total}개 음 중 {matched}개 정확히 부름",

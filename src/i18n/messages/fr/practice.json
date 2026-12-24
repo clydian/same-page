@@ -364,6 +364,21 @@
     "showBeatLines": "Afficher les lignes de pulsation",
     "play": "Écouter l’enregistrement"
   },
+  "reviewPlayback": {
+    "full": "Tout",
+    "resume": "Reprendre",
+    "again": "Réécouter",
+    "muted": "Muet",
+    "confirm": "Confirmer le score",
+    "unrecorded": "Non enregistré",
+    "low": "{n} cents trop bas",
+    "high": "{n} cents trop haut",
+    "bar": "Mesure",
+    "paused": "En pause",
+    "ended": "Terminé",
+    "unapplied": "Non appliqué",
+    "noTaps": "Aucune frappe détectée"
+  },
   "resultSheet": {
     "personalBest": "Record personnel",
     "sungNotes": "{matched} notes justes sur {total}",

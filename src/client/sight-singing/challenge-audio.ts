@@ -282,9 +282,9 @@ function schedulePiano(context: BaseAudioContext, notes: PlaybackNote[], start: 
   }
 }
 
-export async function mixPianoAnswer(recording: Blob, notes: PlaybackNote[], voiceVolume: number, pianoVolume: number, duration: number, latencyMs: number) {
-  // Input is the PCM WAV produced by beginCapture. Render on the recording's
-  // sample clock so the native player's seek and speed controls keep the mix aligned.
+export async function preparePianoAnswer(recording: Blob, notes: PlaybackNote[], duration: number, latencyMs: number) {
+  // Render once on the capture clock. Both stems use the same sample offsets
+  // for full takes and excerpts, even when their gains change mid-phrase.
   const data = new DataView(await recording.arrayBuffer());
   const sampleRate = data.getUint32(24, true), length = Math.round(duration * sampleRate);
   const offset = recordingOffsetFrames(sampleRate, latencyMs);
@@ -293,13 +293,8 @@ export async function mixPianoAnswer(recording: Blob, notes: PlaybackNote[], voi
   const buffer = context.createBuffer(1, length, sampleRate);
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < length && index + offset < recordedLength; index++) samples[index] = data.getInt16(44 + (index + offset) * 2, true) / 32768;
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.connect(outputGain(context, .78 * voiceVolume));
-  source.start();
-  if (pianoVolume > 0) schedulePiano(context, notes, 0, .18, outputGain(context, pianoVolume));
-  const mixed = await context.startRendering();
-  return { buffer: mixed, file: waveFile([pcm16(mixed.getChannelData(0))], length, sampleRate) };
+  schedulePiano(context, notes, 0, .18);
+  return { voice: buffer, piano: await context.startRendering() };
 }
 
 // Unlock Web Audio in the tap itself, before fetching and engraving the score on iPad.
@@ -328,13 +323,20 @@ export function playNote(midi: number, duration: number, preview: NotePreview, o
   return playAnswerClip({ notes: [{ midi, start: 0, end: duration }], level: 1, preview }, duration + .055, onFinish);
 }
 
-export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | { notes: PlaybackNote[]; level: number; preview?: NotePreview },
+type ReviewLevels = { voice: number; answer: number };
+type RecordedClip = { stems: { voice: AudioBuffer; piano: AudioBuffer }; offset: number; levels: ReviewLevels };
+
+export function playAnswerClip(clip: RecordedClip | { notes: PlaybackNote[]; level: number; preview?: NotePreview },
   duration: number, onFinish: (failed: boolean) => void,
   onPosition?: (elapsed: number) => void) {
   const preview = 'notes' in clip ? clip.preview : undefined;
   const context = preview?.context ?? new AudioContext();
   let active = true;
   let frame = 0, scheduled = false;
+  const gains = 'stems' in clip ? {
+    voice: outputGain(context, .78 * clip.levels.voice),
+    piano: outputGain(context, clip.levels.answer),
+  } : undefined;
   const stop = () => {
     if (!active) return;
     active = false;
@@ -349,12 +351,14 @@ export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | {
     if (!active) return;
     scheduled = true;
     const start = context.currentTime + .04;
-    if ('buffer' in clip) {
-      const source = context.createBufferSource();
-      source.buffer = clip.buffer;
-      source.connect(context.destination);
-      source.start(start, clip.offset, duration);
-    } else if (clip.level > 0) {
+    if ('stems' in clip && gains) {
+      for (const stem of ['voice', 'piano'] as const) {
+        const source = context.createBufferSource();
+        source.buffer = clip.stems[stem];
+        source.connect(gains[stem]);
+        source.start(start, clip.offset, duration);
+      }
+    } else if ('level' in clip && clip.level > 0) {
       const gain = outputGain(context, clip.level);
       gain.gain.setValueAtTime(0, start + duration);
       // Keep long auditioned notes audible until release without changing the review mix.
@@ -375,5 +379,10 @@ export function playAnswerClip(clip: { buffer: AudioBuffer; offset: number } | {
       follow();
     }
   }).catch(() => finish(true));
-  return stop;
+  return Object.assign(stop, {
+    setMix({ voice, answer }: ReviewLevels) {
+      setOutputLevel(gains?.voice, .78 * voice);
+      setOutputLevel(gains?.piano, answer);
+    },
+  });
 }

@@ -81,7 +81,7 @@ const NotationButtons = memo(function NotationButtons({ notes, voice, results, o
   return <div ref={buttons} className="challenge-note-layer">
     {notes.map((note, index) => {
       const result = results.get(note.key);
-      const description = result ? [
+      const description = result?.unrecorded ? t('reviewPlayback.unrecorded') : result ? [
         t(`sight.${result.status}`),
         ...(result.cents === null ? [] : [`${t('sight.pitchError')} ${formatCents(result.cents)}`]),
       ].join(' · ') : undefined;
@@ -141,7 +141,7 @@ function engravingObstacles(element: HTMLDivElement) {
 function placePitchLabels(notes: NoteTarget[], results: ReadonlyMap<string, NotationResult>, engraving: Bounds[]) {
   const ordered = notes.flatMap(note => {
     const result = results.get(note.key);
-    return result && !result.continuation && result.cents !== null ? [{ note, cents: result.cents, status: result.status }] : [];
+    return result && !result.unrecorded && !result.continuation && result.cents !== null ? [{ note, cents: result.cents, status: result.status }] : [];
   }).sort((a, b) => Math.abs(b.cents) - Math.abs(a.cents));
   engraving.sort((a, b) => b.y - a.y);
   const occupied = [...engraving, ...notes.map(note => note.bounds)];
@@ -210,8 +210,9 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
+export function ChallengeNotation({ reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
+  reviewCursor?: boolean;
   partView?: 'part' | 'unmatched';
   attemptReset: number;
   onReady?: () => void; sounding?: NotationNoteHit;
@@ -277,6 +278,7 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
       results.set(note.key, result);
       if (result.status === 'insufficientData') continue;
       const heads = tinted.get(note.beatClass) ?? [];
+      if (result.unrecorded) continue;
       heads.push({ bounds: note.bounds, status: result.status, singleStem: note.singleStem });
       tinted.set(note.beatClass, heads);
     }
@@ -285,12 +287,12 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
 
   const selected = feedback && selection?.attempt === attemptReset && selection.voice === voice.id ? selection : undefined;
   const detail = useMemo(() => {
-    if (!selected) return;
+    if (!selected || selected.note.bar !== measure.bar || notationVisits(melody.measures, selected.visit).get(measure.bar) !== currentVisit) return;
     const { note, visit } = selected;
     const result = notationFeedbackAtVisit(melody, feedback, visit).get(`${note.bar}:${note.beatIndex}`);
     if (!matchesNotationResult(result, note.midi)) return;
     return result;
-  }, [melody, feedback, selected]);
+  }, [melody, feedback, selected, measure.bar, currentVisit]);
 
   useLayoutEffect(() => {
     const element = notation.current;
@@ -525,6 +527,7 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
       for (const system of rendered.lookup.staffSystems) for (const bar of system.bars) {
         const bounds = bar.realBounds;
         if (played.has(bar.index) && x >= bounds.x && x < bounds.x + bounds.w && y >= bounds.y && y < bounds.y + bounds.h) {
+          select(undefined);
           onMeasure(bar.index);
           return;
         }
@@ -532,9 +535,9 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
     } : undefined}>
     <div className="challenge-notation-sheet">
       <div ref={notation} aria-hidden="true" />
-      {row && !rhythm && !horizontal && !cropped && cursor !== undefined &&
+      {row && (reviewCursor !== undefined || !rhythm && !horizontal && !cropped) && cursor !== undefined && !rhythmInspection &&
         <div className="challenge-current-measure" aria-hidden="true" style={{ left: row.x, top: row.y, width: row.w, height: row.h }} />}
-      {row && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
+      {row && (reviewCursor !== false || rhythmInspection || cursor === undefined) && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"
         data-rhythm-inspection={rhythmInspection ? measure.bar : undefined}
         style={{ left: rhythmInspection ? row.x : cursor ?? row.x, top: row.y, width: cursor === undefined || rhythmInspection ? row.w : 2, height: row.h }} />}
       {rendered && rhythmMarks && rhythmVisits && <RhythmReviewMarks marks={rhythmMarks} visits={rhythmVisits} lookup={rendered.lookup}
@@ -553,8 +556,10 @@ export function ChallengeNotation({ score, voice, partView, melody, measure, ela
     </div>
     </div>
     {selected && detail && <output className="challenge-note-detail">
-      <b dir="ltr">{pitchName(selected.note.midi)}</b>
-      <span>{detail.cents === null ? t(`sight.${detail.status}`) : <>{t('sight.pitchError')} <bdi>{formatCents(detail.cents)}</bdi></>}</span>
+      <b>{t('sight.currentTarget', { pitch: pitchName(selected.note.midi) })}</b>
+      {!detail.unrecorded && detail.sung != null && <span>{t('sight.currentPitch', { pitch: pitchName(Math.round(detail.sung)) })}</span>}
+      <span>{detail.unrecorded ? t('reviewPlayback.unrecorded') : detail.cents === null || !detail.cents ? t(`sight.${detail.status}`)
+        : t(detail.cents < 0 ? 'reviewPlayback.low' : 'reviewPlayback.high', { n: Math.abs(detail.cents) })}</span>
     </output>}
     {manual && positioned && <button type="button" className="secondary-button challenge-resume-follow" onClick={() => {
       scrollIntent.restore();

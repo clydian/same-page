@@ -133,7 +133,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   const run = page.locator('.rhythm-run');
   const sheet = page.getByRole('dialog', { name: 'Your score', exact: true });
   const headline = sheet.locator('.practice-result-grade');
-  const dismiss = sheet.getByRole('button', { name: 'Got it', exact: true });
+  const dismiss = sheet.getByRole('button', { name: /^(Got it|Confirm score)$/ });
   const adjust = sheet.getByRole('button', { name: 'Adjust manually', exact: true });
   const automatic = sheet.getByText('Auto-adjust delay', { exact: true });
   const shift = run.getByRole('slider', { name: 'Adjust replay alignment' });
@@ -165,6 +165,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
       await page.keyboard.press('Space');
     }
     await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
+    await run.getByRole('button', { name: 'Your score', exact: true }).click();
   };
 
   await openSettings();
@@ -203,7 +204,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   const firstClick = sounds.find(sound => Math.abs(sound.duration - .012) < .00004);
   const firstAnswer = sounds.find(sound => sound.duration > .1);
   assert.ok(Math.abs(firstClick.when - firstAnswer.when - .010) < .001);
-  await run.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  await run.getByRole('button', { name: 'Pause', exact: true }).click();
   await run.getByRole('button', { name: 'Restore initial alignment' }).click();
   await expect(shift).toHaveValue('-60');
   assert.equal(await thirdTapTime(), 500);
