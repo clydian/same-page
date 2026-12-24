@@ -265,6 +265,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   // Manual edits and export use the saved sequence, independently of display sorting.
   const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
+  const backgroundFailure = directory?.items.length && loadIssue !== null && loadIssue >= 500;
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
     <main className="page-shell file-library materials-library">
@@ -294,7 +295,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           </MenuTrigger>)}
       </div>}
       {!directory && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
-      {loadIssue !== null && <div role="alert" className="material-load-error">
+      {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
         {writable && available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
       </div>}

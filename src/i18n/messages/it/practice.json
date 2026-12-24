@@ -72,7 +72,6 @@
     "tempoChart": "Ultimi tempi misurati in BPM, dal meno recente: {readings}"
   },
   "practiceScores": "Partiture di prova",
-  "offlineAvailable": "Qui puoi aprire le partiture già preparate per l’uso offline.",
   "listUnavailable": "Le partiture di prova non sono disponibili al momento.",
   "retry": "Riprova",
   "readingPracticeScores": "Caricamento delle partiture di prova…",
@@ -465,6 +464,7 @@
     "needMember": "«{practice}» è disponibile solo per i membri di questa unità.",
     "publishedQuestions": "Esercizi del drive",
     "retryLoad": "Ricarica",
+    "connectToLoad": "Connettiti a Internet per caricare gli esercizi.",
     "publishedError": "Impossibile caricare gli esercizi del drive.",
     "noPublished": "In questo drive non sono ancora stati pubblicati esercizi.",
     "publishedResultsError": "Impossibile caricare i punteggi pubblicati.",

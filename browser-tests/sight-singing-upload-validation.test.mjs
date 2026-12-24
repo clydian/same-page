@@ -72,7 +72,7 @@ test('a first offline local score selection can be retried after reconnecting', 
     await expect(file).not.toHaveAttribute('aria-describedby');
     await expect(file).not.toHaveAttribute('aria-invalid', 'true');
   }
-  for (const copy of ['暂时无法连接，已保存的内容仍然保留。', '保存后，题目使用独立谱面。', '发布后，云盘成员可以练习这道题。']) {
+  for (const copy of ['暂时无法连接。', '保存后，题目使用独立谱面。', '发布后，云盘成员可以练习这道题。']) {
     await expect(form.getByText(copy, { exact: true })).toHaveCount(0);
   }
   await expect(invalid).toHaveCount(0);

@@ -14,9 +14,8 @@
     "createPrompt": "想為團隊創造雲端硬碟？"
   },
   "identity": {
-    "checking": "正在連接，已儲存的內容可以繼續使用。",
     "localUnavailable": "本機身分驗證暫時未完成，已儲存的內容仍保留。",
-    "unreachable": "暫時無法連接，已儲存的內容仍保留。",
+    "unreachable": "暫時無法連線。",
     "signedOut": "重新登入後同步，已儲存的內容可以繼續使用。",
     "retrying": "正在重試…",
     "retryVerify": "重試驗證",

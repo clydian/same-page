@@ -14,9 +14,8 @@
     "createPrompt": "Want to create a Drive for your team?"
   },
   "identity": {
-    "checking": "Connecting. You can keep using saved content.",
     "localUnavailable": "We couldn't verify your local identity yet. Your saved content is still available.",
-    "unreachable": "Could not connect. Your saved content is still available.",
+    "unreachable": "Could not connect.",
     "signedOut": "Log in again to sync. You can keep using saved content.",
     "retrying": "Trying again…",
     "retryVerify": "Retry verification",

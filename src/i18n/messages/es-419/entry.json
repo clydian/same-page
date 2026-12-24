@@ -14,9 +14,8 @@
     "createPrompt": "¿Quieres crear un unidad para tu equipo?"
   },
   "identity": {
-    "checking": "Al conectarse, el contenido guardado se puede seguir utilizando.",
     "localUnavailable": "La verificación de identidad local aún no se ha completado y el contenido guardado aún se conserva.",
-    "unreachable": "No se puede conectar temporalmente, el contenido guardado aún se conserva.",
+    "unreachable": "No se pudo conectar.",
     "signedOut": "Después de iniciar sesión nuevamente y sincronizar, el contenido guardado se puede seguir usando.",
     "retrying": "Reintentando...",
     "retryVerify": "Reintentar la verificación",

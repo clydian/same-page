@@ -71,7 +71,7 @@ function AttachmentForm({ selection: { score, action, attachment }, choirId, wri
   const uploadLabel = { audio: t("audio"), musicxml: t("attachmentPlayableSheetMusic"), pdf: "PDF", markdown: t("attachmentDocumentationMd") }[uploadKind];
   const title = attachmentActionTitle(action, attachment, uploadKind, locale);
   return <AttachmentShell title={title} subtitle={scoreDisplayName(score.fileName)} dirty={dirty && !mutation.saved} busy={mutation.pending} stopWaiting={action === "upload" ? undefined : mutation.stopWaiting} blocked={mutation.blocked} save={save} onClose={onClose} onBack={onBack} message={validation ?? mutation.message}>
-    <AttachmentConnectionFeedback writable={writable} />
+    {(dirty || mutation.pending || mutation.needsRefresh) && <AttachmentConnectionFeedback writable={writable} />}
     <Form className="entry-form attachment-form" onSubmit={event => { event.preventDefault(); void save(); }}>
       {action === "upload" && <>
         {uploadKind === "markdown" && !file && <><Button className="attachment-compose" onPress={onCompose}><Pencil size={18} />{t("attachmentWriteDirectly")}</Button><p className="attachment-or">{t("attachmentUploadExistingDocuments")}</p></>}

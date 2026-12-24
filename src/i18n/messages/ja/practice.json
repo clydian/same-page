@@ -72,7 +72,6 @@
     "tempoChart": "直近のタップテンポ（BPM）、古い順：{readings}"
   },
   "practiceScores": "練習用楽譜",
-  "offlineAvailable": "オフライン用に準備済みの練習用楽譜をここから開けます。",
   "listUnavailable": "練習用楽譜を読み込めません。",
   "retry": "再試行",
   "readingPracticeScores": "練習用楽譜を読み込んでいます…",
@@ -465,6 +464,7 @@
     "needMember": "「{practice}」はこのドライブのメンバーのみ利用できます。",
     "publishedQuestions": "ドライブの課題",
     "retryLoad": "再読み込み",
+    "connectToLoad": "課題を読み込むにはインターネットに接続してください。",
     "publishedError": "ドライブの課題を読み込めませんでした。",
     "noPublished": "このドライブには公開済みの課題がありません。",
     "publishedResultsError": "公開済みのスコアを読み込めませんでした。",

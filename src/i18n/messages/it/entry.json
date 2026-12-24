@@ -14,9 +14,8 @@
     "createPrompt": "Vuoi creare un drive per il tuo team?"
   },
   "identity": {
-    "checking": "Collegandosi, è possibile continuare a utilizzare il contenuto salvato.",
     "localUnavailable": "La verifica dell'identità locale non è stata ancora completata e il contenuto salvato è ancora conservato.",
-    "unreachable": "Temporaneamente impossibile connettersi, il contenuto salvato viene comunque conservato.",
+    "unreachable": "Connessione non riuscita.",
     "signedOut": "Dopo aver effettuato nuovamente l'accesso ed effettuato la sincronizzazione, è possibile continuare a utilizzare il contenuto salvato.",
     "retrying": "Nuovo tentativo…",
     "retryVerify": "Riprovare la verifica",

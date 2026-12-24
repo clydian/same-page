@@ -118,7 +118,7 @@ function PersonalWorkspace({ identity, choirId, access }: {
     {!choirId && <AppHeader />}
     <main className="page-shell workspace-main">
       <h1 className="visually-hidden">{t("mine")}</h1>
-      <IdentityNotice identity={identity} showConnectionIssue={false} />
+      <IdentityNotice identity={identity} />
       <PersonalSettingsLinks identity={identity} choirId={choirId} experience={experience}
         drive={choirId && opened ? { choirId, canManageIdentity: Boolean(opened.isMember || opened.rememberedMembership) } : undefined} />
     </main>
