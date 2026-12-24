@@ -175,7 +175,13 @@ try {
   await expect(image).toHaveAttribute("src", draftImage);
   assert.equal(sent.length, 2);
   const markdown = /\/assistant-markdown-[\w-]+\.js(?:\?|$)/;
-  await page.route(markdown, (route) => route.abort());
+  // Keep the rejected URL unusable even on browsers that forget failed imports.
+  let failedMarkdown;
+  await page.route(markdown, (route) => {
+    const url = route.request().url();
+    failedMarkdown ??= url;
+    return url === failedMarkdown ? route.abort() : route.continue();
+  });
   const failed = page.waitForEvent("requestfailed", {
     predicate: (request) => markdown.test(request.url()),
     timeout: 10000,
@@ -183,11 +189,11 @@ try {
   await input.press("Enter");
   await failed;
   await expect(dialog.getByText("从第二段开始")).toBeVisible();
-  await page.unroute(markdown);
   await context.setOffline(true);
   await expect(dialog.getByText("网络已断开")).toBeVisible();
   await context.setOffline(false);
   await expect(dialog.locator(".sa-prose").getByText("从第二段开始")).toBeVisible();
+  await page.unroute(markdown);
   assert.equal(sent[2].history, undefined);
   assert.equal(sent[2].catalog, 1);
   await dialog.getByLabel("想追问什么").fill("如何起拍");
