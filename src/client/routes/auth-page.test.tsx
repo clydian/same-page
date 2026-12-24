@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authClient } from "../auth/auth-client";
 import AuthPage from "./auth-page";
 
+const refetchSession = vi.hoisted(() => vi.fn());
 vi.mock("../auth/auth-client", () => ({
   authClient: {
+    $store: { atoms: { session: { get: () => ({ refetch: refetchSession }) } } },
     emailOtp: {
       resetPassword: vi.fn(),
     },
@@ -683,6 +685,7 @@ describe("AuthPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "完成注册" }));
 
     const displayName = await screen.findByLabelText("显示名");
+    expect(refetchSession).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/认证已完成/)).toHaveTextContent("小红花云盘");
     fireEvent.change(displayName, { target: { value: "小花" } });
     fireEvent.click(screen.getByRole("button", { name: "加入并进入" }));
