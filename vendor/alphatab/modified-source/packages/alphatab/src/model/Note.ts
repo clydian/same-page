@@ -30,6 +30,17 @@ import type { Settings } from '@coderline/alphatab/Settings';
 import { Lazy } from '@coderline/alphatab/util/Lazy';
 
 /**
+ * One numbered phrase slur. Both endpoints refer to the same span.
+ * @public
+ */
+export interface PhraseSlur {
+    readonly origin: Note;
+    readonly destination: Note;
+    readonly number: string;
+    readonly placement: SlurPlacement;
+}
+
+/**
  * @internal
  */
 class NoteIdBag {
@@ -37,6 +48,7 @@ class NoteIdBag {
     public tieOriginNoteId: number = -1;
     public slurDestinationNoteId: number = -1;
     public slurOriginNoteId: number = -1;
+    public phraseSlurs?: [number, string, SlurPlacement][];
     public hammerPullDestinationNoteId: number = -1;
     public hammerPullOriginNoteId: number = -1;
     public slideTargetNoteId: number = -1;
@@ -457,6 +469,35 @@ export class Note {
      * @json_ignore
      */
     public slurDestination: Note | null = null;
+
+    /**
+     * Numbered phrase slurs starting at this note.
+     * @clone_ignore
+     * @json_ignore
+     */
+    public outgoingPhraseSlurs: PhraseSlur[] | null = null;
+
+    /**
+     * Numbered phrase slurs ending at this note.
+     * @clone_ignore
+     * @json_ignore
+     */
+    public incomingPhraseSlurs: PhraseSlur[] | null = null;
+
+    /**
+     * @internal
+     */
+    public addPhraseSlur(destination: Note, number: string, placement: SlurPlacement): void {
+        const span: PhraseSlur = { origin: this, destination, number, placement };
+        (this.outgoingPhraseSlurs ??= []).push(span);
+        (destination.incomingPhraseSlurs ??= []).push(span);
+
+        // Keep the legacy single span for consumers unaware of the collection.
+        this.slurDestination = destination;
+        this.slurPlacement = placement;
+        destination.slurOrigin = this;
+        destination.isSlurDestination = true;
+    }
 
     public get isHarmonic(): boolean {
         return this.harmonicType !== HarmonicType.None;
@@ -1303,7 +1344,11 @@ export class Note {
                 this.tieOrigin = noteIdLookup.get(this._noteIdBag.tieOriginNoteId)!;
                 this.tieOrigin.tieDestination = this;
             }
-            if (this._noteIdBag.slurOriginNoteId !== -1) {
+            if (this._noteIdBag.phraseSlurs) {
+                for (const [id, number, placement] of this._noteIdBag.phraseSlurs) {
+                    noteIdLookup.get(id)!.addPhraseSlur(this, number, placement);
+                }
+            } else if (this._noteIdBag.slurOriginNoteId !== -1) {
                 this.slurOrigin = noteIdLookup.get(this._noteIdBag.slurOriginNoteId)!;
                 this.slurOrigin.slurDestination = this;
             }
@@ -1353,6 +1398,10 @@ export class Note {
         if (this.slurOrigin !== null) {
             o.set('sluroriginnoteid', this.slurOrigin.id);
         }
+        // Store each span once, at the endpoint where linked note IDs are resolved.
+        if (this.incomingPhraseSlurs) {
+            o.set('phraseslurs', this.incomingPhraseSlurs.map(s => [s.origin.id, s.number, s.placement]));
+        }
         if (this.hammerPullOrigin !== null) {
             o.set('hammerpulloriginnoteid', this.hammerPullOrigin.id);
         }
@@ -1391,6 +1440,10 @@ export class Note {
                     this._noteIdBag = new NoteIdBag();
                 }
                 this._noteIdBag.slurDestinationNoteId = v as number;
+                return true;
+            case 'phraseslurs':
+                this._noteIdBag ??= new NoteIdBag();
+                this._noteIdBag.phraseSlurs = v as [number, string, SlurPlacement][];
                 return true;
             case 'sluroriginnoteid':
                 if (this._noteIdBag == null) {
