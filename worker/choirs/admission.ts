@@ -44,7 +44,7 @@ export async function resolveAdmission<T extends GuestAdmissionRequest>(
   const { DB: db, INVITE_SECRET: secret } = context.env;
   if (request.admission === "open") {
     const choir = await readOpenChoir(db, request.choirId);
-    return choir ? { choir, request } : denied();
+    return choir && "id" in choir ? { choir, request } : denied();
   }
 
   const identity = context.req.header("CF-Connecting-IP") ?? "local-development";
@@ -61,7 +61,7 @@ export async function resolveAdmission<T extends GuestAdmissionRequest>(
   const now = Date.now();
   const joinCodeHash = await hashJoinCode(request.joinCode, secret);
   const invite = `${selectEntry} AND join_code_hash = ? AND guest_admission_mode = 'invite'`;
-  const [blocked, matches] = await db.batch([
+  const [blocked, matches] = await db.batch<ChoirEntry | { window_expires_at: number }>([
     db.prepare("SELECT window_expires_at FROM rate_limits WHERE key = ? AND count >= 10 AND window_expires_at > ?")
       .bind(key, now),
     db.prepare(invite).bind(joinCodeHash),
@@ -72,8 +72,8 @@ export async function resolveAdmission<T extends GuestAdmissionRequest>(
         window_expires_at = CASE WHEN window_expires_at <= ? THEN excluded.window_expires_at ELSE window_expires_at END`)
       .bind(key, now + 60_000, joinCodeHash, now, now),
   ]);
-  const blockedUntil = blocked.results[0]?.window_expires_at;
-  if (typeof blockedUntil === "number") return limited(Math.ceil((blockedUntil - now) / 1000));
-  const choir = matches.results[0] as ChoirEntry | undefined;
-  return choir ? { choir, request } : denied();
+  const limit = blocked.results[0];
+  if (limit && "window_expires_at" in limit) return limited(Math.ceil((limit.window_expires_at - now) / 1000));
+  const choir = matches.results[0];
+  return choir && "id" in choir ? { choir, request } : denied();
 }
