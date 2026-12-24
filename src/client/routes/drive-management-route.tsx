@@ -64,8 +64,7 @@ export default function DriveManagementRoute({ section, index = false }: { secti
   </DriveSettingsContent>}>{page}</Suspense>;
 }
 
-const loadMembersPage = () => import("./membership-management-page");
-const Members = lazy(loadMembersPage);
+const Members = lazy(() => import("./membership-management-page"));
 const Layers = lazy(() => import("./shared-layer-management-page"));
 
 function SectionBoundary({ choirId, section, children, preview }: {
@@ -92,7 +91,9 @@ function useMembers(choirId: string, owner: string, ready: boolean) {
   return useReadResource({ owner, driveId: choirId, kind: "memberships" }, async signal => {
     // Fetch the editor and its parser alongside the overview. Neither
     // restricted request starts until membership has been confirmed.
-    const [overview, { readDriveMembers }] = await Promise.all([loadOverview(owner, choirId, signal), loadMembersPage()]);
+    const [overview, { readDriveMembers }] = await Promise.all([
+      loadOverview(owner, choirId, signal), import("../drives/read-drive-members"),
+    ]);
     if (!overview.isMember) return { next: null, layers: [], overview };
     return { ...await readDriveMembers(owner, choirId, overview.name, signal), overview };
   }, undefined, 0, ready);
