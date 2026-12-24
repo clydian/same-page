@@ -17,7 +17,7 @@ import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnos
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from '../auth/application-identity';
 import { readAvailableOfflineSession } from '../auth/offline-session';
 import { detectInstallGuide } from '../install/install-context';
-import { CopyInstallLink } from '../install/install-entry';
+import CopyInstallLink from '../install/copy-install-link';
 import { isPracticePath, practicePath } from './question-link';
 import { loginHref } from '../auth/login-return';
 import { FloatingAddButton } from '../components/floating-add-button';

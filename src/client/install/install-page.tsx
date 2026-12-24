@@ -14,7 +14,8 @@ import { guestSessionResponseSchema } from "../../shared/choirs";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { activateGuestLocalOwner } from "../platform/local-workspace";
 import { desktopInstallGuide, detectInstallGuide, useInstall } from "./install-context";
-import { CopyInstallLink, InstallButton } from "./install-entry";
+import CopyInstallLink from "./copy-install-link";
+import { InstallButton } from "./install-entry";
 import { AndroidInstallOption } from "./android-install-option";
 import { InstallSteps } from "./install-steps";
 

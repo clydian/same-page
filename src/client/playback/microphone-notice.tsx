@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useMessages } from '../../i18n';
-import { CopyInstallLink } from '../install/install-entry';
+import CopyInstallLink from '../install/copy-install-link';
 import { detectInstallGuide, useInstall } from '../install/install-context';
 import { checkMicrophoneSupport, type MicrophoneError } from './microphone';
 import './microphone-notice.css';
