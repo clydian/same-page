@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
 import { voiceTimeline, appendTurn, selection, type History } from "../../src/shared/score-assistant";
+import { proseStream } from "./prose";
 import { configurations, analyze } from "./responses";
 
 test("assistant requires its own key, explicit enablement and provider selection", () => {
@@ -36,6 +37,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   const config = {
     key: "test",
     model: "gpt-6.1-terra",
+    settle: vi.fn(),
     spend: vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined),
   };
   const image = "data:image/jpeg;base64,/9j/test";
@@ -56,6 +58,7 @@ test("image analysis sends only the crop and question, rejects invented playback
       tools: [],
       text: { format: { strict: true } },
     });
+    expect(body).not.toHaveProperty("max_output_tokens");
     expect(body.input).toEqual([
       {
         role: "user",
@@ -66,6 +69,7 @@ test("image analysis sends only the crop and question, rejects invented playback
       },
     ]);
     return Response.json({
+      usage: { input_tokens: 900, output_tokens: 101 },
       status: "completed",
       output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
     });
@@ -73,6 +77,7 @@ test("image analysis sends only the crop and question, rejects invented playback
   try {
     expect(await send()).toEqual(answer);
     expect(config.spend).toHaveBeenCalledWith(40);
+    expect(config.settle).toHaveBeenCalledExactlyOnceWith(20);
     output = { ...answer, blocks: [...answer.blocks, { type: "Keyboard" }] };
     await expect(send()).rejects.toThrow("image_capability");
     output = { ...answer, action: "open" };
@@ -248,8 +253,9 @@ test("Gemma streams UTF-8 prose before completion and pairs repeated voices only
     .fn<(model: string, input: unknown) => Promise<typeof readable>>()
     .mockResolvedValue(readable);
   const chunks: string[] = [];
+  const settle = vi.fn();
   const result = analyze(
-    { model: "gemma", ai: { run } as unknown as Ai, delta: (text) => chunks.push(text) },
+    { model: "gemma", ai: { run } as unknown as Ai, settle, delta: (text) => chunks.push(text) },
     "试听第1到2小节",
     { source: "xml", bars },
     undefined,
@@ -268,7 +274,13 @@ test("Gemma streams UTF-8 prose before completion and pairs repeated voices only
   expect(chunks).toEqual(["**听**"]);
   const widgets = [{ type: "Movement" }, { type: "Voice", voice: "P2.1.1" }, { type: "Keyboard" }];
   await writer.write(frame('"widgets":' + JSON.stringify(widgets) + "}", "stop"));
+  await writer.write(
+    new TextEncoder().encode(
+      'data: {"choices":[],"usage":{"prompt_tokens":800,"completion_tokens":200}}\n\n',
+    ),
+  );
   expect((await result).blocks).toEqual([{ type: "Text", text: "**听**" }, ...widgets]);
+  expect(settle).toHaveBeenCalledExactlyOnceWith(1);
   expect(chunks).toEqual(["**听**"]);
   const input = run.mock.calls[0][1];
   expect(input).toMatchObject({ stream: true });
@@ -349,15 +361,116 @@ test("aborting an open stream cancels the reader without accepting a partial ans
   expect(cancel).toHaveBeenCalledTimes(1);
 });
 
-function frame(delta: unknown, finish_reason: string) {
+function frame(delta: unknown, finish_reason: string, usage?: unknown) {
+  const frames: unknown[] = [{ choices: [{ index: 0, delta, finish_reason }] }];
+  if (usage) frames.push({ choices: [] }, { response: "", usage });
   return new Response(
-    "data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) + "\n\ndata: [DONE]\n\n",
+    frames.map((event) => "data: " + JSON.stringify(event) + "\n\n").join("") + "data: [DONE]\n\n",
     { headers: { "Content-Type": "text/event-stream" } },
   );
 }
 
+test("closed inline Markdown streams immediately while a split tool fence stays hidden", () => {
+  const chunks = ["开头。", "看`第 3 小节`。", "先读节奏。", "再核对声部。"];
+  let shown = "";
+  const prose = proseStream((part) => {
+    shown += part;
+  }, false);
+  for (const [index, chunk] of chunks.entries()) {
+    prose.push(chunk);
+    expect(shown).toBe(chunks.slice(0, index + 1).join(""));
+  }
+  for (const chunk of ["`", "``js", 'on\n{"sur', 'face":{"components":[']) {
+    prose.push(chunk);
+    expect(shown).toBe(chunks.join(""));
+  }
+  expect(prose.flush()).toBe(true);
+  expect(shown).toBe(chunks.join(""));
+});
+
+test("lesson keeps wire fragments out of streamed prose and distinguishes a real tool step", async () => {
+  const { lesson } = await import("./lesson");
+  const run = vi.fn(),
+    step = vi.fn(),
+    delta = vi.fn();
+  const ask = (question: string) =>
+    lesson(
+      { model: "gemma", ai: { run } as unknown as Ai, step, delta },
+      question,
+      [],
+      1,
+      1,
+      undefined,
+      { entries: [], used: [], read: async () => [] },
+      undefined,
+      new AbortController().signal,
+      async () => {},
+      undefined,
+      false,
+      true,
+    );
+  const intro = "**先单独唱旋律。**\n";
+  const wire = '```json\n{"surface":{"components":[{"component":"Card","children":[';
+  const chunks = [intro, ...wire].map(
+    (content) => "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content } }] }) + "\n\n",
+  );
+  run.mockResolvedValueOnce(
+    new Response(chunks.join("") + (await frame({}, "length").text()), {
+      headers: { "Content-Type": "text/event-stream" },
+    }),
+  );
+  await expect(ask("多多介绍，希望看到内容丰富性")).rejects.toThrow("componentError");
+  expect(delta.mock.calls.flat().join("")).toBe(intro);
+  expect(step).toHaveBeenCalledWith({ finish: "length", toolStage: "none", suppressed: true });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run.mock.calls[0][1].tool_choice).toBe("auto");
+
+  const surface = {
+    components: [
+      { id: "root", component: "Card", child: "hint" },
+      { id: "hint", component: "Text", text: "听低声部" },
+    ],
+  };
+  run
+    .mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "t1",
+              type: "function",
+              function: { name: "show_components", arguments: JSON.stringify({ surface }) },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+    )
+    .mockResolvedValueOnce(frame({ content: intro }, "stop"));
+  expect((await ask("请演示不同的 A2UI 组件")).answer.surfaces).toEqual([surface]);
+  expect(run.mock.calls[1][1]).toMatchObject({
+    tool_choice: "required",
+    tools: [{ function: { name: "show_components" } }],
+  });
+  expect(run.mock.calls[2][1].tool_choice).toBe("auto");
+  expect(step).toHaveBeenCalledWith({ finish: "tool-calls", toolStage: "call", suppressed: false });
+
+  const code = intro + '```json\n{"surface":{"components":[]}}\n```';
+  run.mockResolvedValueOnce(frame({ content: code }, "stop"));
+  expect((await ask("展示 A2UI 组件的 JSON 代码")).answer.blocks).toEqual([{ type: "Text", text: code }]);
+  expect(run.mock.calls[3][1].tool_choice).toBe("auto");
+  run.mockResolvedValueOnce(frame({ content: intro + 'show_components({"surface":' }, "stop"));
+  await expect(ask("再说一点")).rejects.toThrow("componentError");
+  expect(delta.mock.calls.at(-1)).toEqual([intro]);
+  run.mockResolvedValueOnce(frame({ content: intro }, "length"));
+  await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  expect(JSON.stringify(step.mock.calls)).not.toMatch(/components|旋律|低声部/);
+});
+
 test("lesson charges input text and the retrieved source, excluding SDK envelopes and escaping", async () => {
   const { lesson } = await import("./lesson");
+  const settle = vi.fn();
   const spend = vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined);
   const run = vi
     .fn()
@@ -376,9 +489,14 @@ test("lesson charges input text and the retrieved source, excluding SDK envelope
         "tool_calls",
       ),
     )
-    .mockResolvedValueOnce(frame({ content: "回答" }, "stop"));
+    .mockResolvedValueOnce(
+      frame({ content: "回答".repeat(6500) }, "stop", {
+        prompt_tokens: 2500,
+        completion_tokens: 6500,
+      }),
+    );
   await lesson(
-    { model: "gemma", ai: { run } as unknown as Ai, spend },
+    { model: "gemma", ai: { run } as unknown as Ai, spend, settle },
     '听"'.repeat(400),
     [],
     1,
@@ -394,6 +512,10 @@ test("lesson charges input text and the retrieved source, excluding SDK envelope
     async () => {},
   );
   expect(spend.mock.calls).toEqual([[1], [2]]);
+  // The first step supplied no usage. Only the second reservation is replaced.
+  expect(settle).toHaveBeenCalledExactlyOnceWith(9);
+  expect(run.mock.calls[1][1]).not.toHaveProperty("max_tokens");
+  expect(run.mock.calls[1][1]).not.toHaveProperty("max_completion_tokens");
 });
 
 test("SDK accepts a streamed read_sources call, validates the MXL events and needs no text footer", async () => {
@@ -634,4 +756,14 @@ test("score notation prefers this version, excludes old PDFs and preserves ambig
   expect(notationOptions([older, upload], "v2")).toEqual([upload]);
   expect(notationOptions([upload, older, second], "v2")).toEqual([upload, second]);
   expect(notationOptions([upload, older, second, current], "v2")).toEqual([current]);
+});
+
+test("daily token settlement refunds excess estimates, caps overages and isolates UTC windows", async () => {
+  const { adjustCharge } = await import("./routes");
+  const key = crypto.randomUUID();
+  const charge = { points: 4, midnight: 100 };
+  await env.DB.prepare("INSERT INTO rate_limits VALUES (?, 8, 100)").bind(key).run();
+  expect(await adjustCharge(env.DB, key, 10, charge, 1)).toBe(5);
+  expect(await adjustCharge(env.DB, key, 10, { points: 1, midnight: 100 }, 20)).toBe(10);
+  expect(await adjustCharge(env.DB, key, 10, { ...charge, midnight: 99 }, 0)).toBeNull();
 });

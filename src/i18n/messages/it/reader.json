@@ -9,6 +9,7 @@
     "rightEdge": "Bordo destro",
     "bottomEdge": "Bordo inferiore",
     "loadFailed": "Impossibile caricare l’assistente. Riprova.",
+    "componentError": "Il contenuto interattivo è incompleto",
     "incomplete": "Risposta incompleta",
     "timeout": "Tempo di risposta scaduto",
     "offline": "Sei offline",

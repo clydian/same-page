@@ -9,6 +9,7 @@
     "rightEdge": "Rechter Rand",
     "bottomEdge": "Unterer Rand",
     "loadFailed": "Assistent konnte nicht geladen werden. Bitte erneut versuchen.",
+    "componentError": "Interaktive Inhalte sind unvollständig",
     "incomplete": "Antwort unvollständig",
     "timeout": "Zeitüberschreitung bei der Antwort",
     "offline": "Du bist offline",
