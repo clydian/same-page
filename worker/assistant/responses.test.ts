@@ -728,23 +728,24 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
   const unavailable = {
     surface: { components: [{ id: "root", component: "AudioPlayer", url: "scoreAudio" }] },
   };
-  for (const [i, args] of [again, unavailable, again, show, show].entries()) {
-    const name = args === again ? "read_musicxml" : "show_components";
-    run.mockResolvedValueOnce(
-      frame(
-        {
-          tool_calls: [
-            { index: 0, id: "t" + i, type: "function", function: { name, arguments: JSON.stringify(args) } },
-          ],
-        },
-        "tool_calls",
-      ),
-    );
+  const invalid = { surface: { components: [{ id: "root", component: "not_logged" }] } };
+  const trace = vi.fn();
+  for (const [i, batch] of [[again], [unavailable], [invalid], [again, show], [show]].entries()) {
+    const tool_calls = batch.map((args, index) => ({
+      index,
+      id: `t${i}_${index}`,
+      type: "function",
+      function: {
+        name: args === again ? "read_musicxml" : "show_components",
+        arguments: JSON.stringify(args),
+      },
+    }));
+    run.mockResolvedValueOnce(frame({ tool_calls }, "tool_calls"));
   }
   run.mockResolvedValueOnce(frame({ content: "先休止一拍。" }, "stop"));
   const check = vi.fn(async () => {});
   const result = await lesson(
-    { model: "gemma", ai: { run } as unknown as Ai },
+    { model: "gemma", ai: { run } as unknown as Ai, trace },
     "试听第一小节",
     [],
     1,
@@ -759,6 +760,14 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
     true,
   );
   expect(check).toHaveBeenCalledTimes(5);
+  expect(trace.mock.calls.map(([event]) => event.name)).toEqual([
+    "read_musicxml", "show_components", "invalid", "read_musicxml", "show_components", "show_components",
+  ]);
+  expect(JSON.stringify(trace.mock.calls)).not.toContain("not_logged");
+  const display = run.mock.calls[0][1].tools.find(
+    (t: { function: { name: string } }) => t.function.name === "show_components",
+  );
+  expect(display.function.description).toContain("Card(child)");
   expect(result.answer.surfaces).toEqual([surface]);
   expect(result.componentError).toBeUndefined();
   expect(JSON.parse(run.mock.calls[2][1].messages.at(-1).content)).toMatchObject({
