@@ -11,6 +11,7 @@ import { BeamDirection } from '@coderline/alphatab/rendering/utils/BeamDirection
  * @internal
  */
 export class ScoreSlurGlyph extends ScoreTieGlyph {
+    public placement?: SlurPlacement;
     private _labels: TieGlyphLabel[] | null = null;
 
     protected override isAcrossSystems(startRenderer: BarRendererBase, endRenderer: BarRendererBase): boolean {
@@ -65,7 +66,7 @@ export class ScoreSlurGlyph extends ScoreTieGlyph {
     }
 
     protected override calculateTieDirection(): BeamDirection {
-        switch (this.startNote.slurPlacement) {
+        switch (this.placement ?? this.startNote.slurPlacement) {
             case SlurPlacement.Above:
                 return BeamDirection.Up;
             case SlurPlacement.Below:

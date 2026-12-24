@@ -48,7 +48,7 @@ export { LyricElement, LyricExtension, LyricPlacement, LyricSyllabic } from '@co
 export { Lyrics } from '@coderline/alphatab/model/Lyrics';
 export { BeamingRules, MasterBar } from '@coderline/alphatab/model/MasterBar';
 export { MusicFontSymbol } from '@coderline/alphatab/model/MusicFontSymbol';
-export { Note, NoteStyle, NoteSubElement } from '@coderline/alphatab/model/Note';
+export { Note, NoteStyle, NoteSubElement, type PhraseSlur } from '@coderline/alphatab/model/Note';
 export { NoteAccidentalMode } from '@coderline/alphatab/model/NoteAccidentalMode';
 export { NoteOrnament } from '@coderline/alphatab/model/NoteOrnament';
 export { Ottavia } from '@coderline/alphatab/model/Ottavia';
