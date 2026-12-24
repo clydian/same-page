@@ -603,6 +603,7 @@
   "permissionMatrixEdit": "Bearbeiten Sie {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Ermöglicht das Erstellen, Ändern und Löschen von Notizen in dieser gemeinsamen Ebene aller Partituren in dieser Ablage. Durch die Anzeigeauswahl werden keine Bearbeitungsrechte gewährt.",
   "settingsFeedbackReload": "Neu laden",
+  "settingsLastSync": "Letzte Synchronisierung",
   "settingsFeedbackReadingSettings": "Leseeinstellungen…",
   "settingsMutationSavedButRefreshFailed": "Gespeichert. Die Aktualisierung ist jedoch fehlgeschlagen. Bitte lesen Sie den neuesten Status erneut, ohne ihn erneut abzusenden. {value1}",
   "settingsMutationFailedSaveChangesBeen": "Speichern fehlgeschlagen, Änderungen wurden beibehalten, bitte überprüfen Sie es und versuchen Sie es erneut.",

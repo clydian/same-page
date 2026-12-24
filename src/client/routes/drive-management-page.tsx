@@ -22,7 +22,7 @@ import { settingsError } from "../settings/settings-error";
 import { DriveSettingsDialog } from "../score-library/drive-settings-dialog";
 import { InviteSharing } from "../score-library/invite-sharing";
 import { TrashContents } from "../score-library/trash-contents";
-import { DriveInfoPreview } from "../drives/drive-info-preview";
+import { SettingsPreview } from "../drives/drive-info-preview";
 
 type Members = ReturnType<typeof managedMembershipsSchema.parse>;
 export default function DriveManagement({ choirId, section, userId, resource, index, preview }: DriveManagementProps) {
@@ -46,15 +46,14 @@ export default function DriveManagement({ choirId, section, userId, resource, in
     </section>;
   }
   return <DriveSettingsContent choirId={choirId} name={data?.name ?? preview?.name} section={section} index={index} className={section === "info" ? "drive-basic-info" : undefined}>
-    {!data && preview && <DriveInfoPreview {...preview} />}
-    {!data && !preview && !error && <p role="status">{t("driveManagementReadingCloudDiskSettings")}</p>}
+    {!data && <SettingsPreview section={section} preview={preview} loading={!error} />}
     {error && <p role="alert">{error}</p>}{error && <Button className="secondary-button" onPress={refresh}>{t("readAgain")}</Button>}
     {data && <>
       {!data.isMember && <p className="permission-lock-explanation">{t("driveManagementBrowsingCloudDiskRead")}</p>}
       <div className="management-list">
         {section === "info" && row(t("driveManagementCloudDiskName"), data.name, t("driveManagementModifyCloudDiskName"), "editDriveInfo", () => setDialog("name"))}
         {section === "admission" && (data.guestAdmissionMode === "invite" ? (can("manageInvites") ? <InviteSharing writable={resource.canMutate} choirId={choirId} choirName={data.name} /> : row(t("driveManagementVisitorEntryMethod"), t("driveManagementInvitationCodeRequired"), t("driveManagementViewPermissionDescription"), "manageInvites", () => {})) : <section className="management-row"><h2>{t("driveManagementVisitorEntryMethod")}</h2><p>{t("driveManagementOpenEntry")}</p></section>)}
-        {section === "trash" && (can("trashFiles") ? <TrashContents writable={resource.canMutate} userId={userId} canPurge={data.capabilities.isOwner} choirId={choirId} onRestored={() => { invalidateDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId); }} /> : row(t("trash"), t("driveManagementDeletedScoresRemainHere"), t("driveManagementViewPermissionDescription"), "trashFiles", () => {}))}
+        {section === "trash" && (can("trashFiles") ? <TrashContents driveName={data.name} preview={preview} writable={resource.canMutate} userId={userId} canPurge={data.capabilities.isOwner} choirId={choirId} onRestored={() => { invalidateDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId); }} /> : row(t("trash"), t("driveManagementDeletedScoresRemainHere"), t("driveManagementViewPermissionDescription"), "trashFiles", () => {}))}
         {section === "info" && data.isMember && <DriveUsage choirId={choirId} userId={userId} isOwner={data.capabilities.isOwner} preview={preview?.usage} />}
         {section === "info" && data.isMember && <CreditBalance userId={userId} choirId={choirId} />}
         {section === "info" && data.capabilities.isOwner && <section className="management-row drive-info-removal"><h2>{t("driveManagementDeleteCloudDisk")}</h2><p>{t("driveManagementAllMembersLoseAccess")}</p><Button className="primary-button destructive-button" isDisabled={!resource.canMutate} onPress={() => setPurge(true)}>{t("driveManagementCompletelyDeleteCloudDisk")}</Button></section>}

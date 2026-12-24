@@ -603,6 +603,7 @@
   "permissionMatrixEdit": "Editar {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Permite la creación, modificación y eliminación de notas en esta capa compartida de todas las partituras en esta unidad. La selección de visualización no otorga derechos de edición.",
   "settingsFeedbackReload": "Recargar",
+  "settingsLastSync": "Última sincronización",
   "settingsFeedbackReadingSettings": "Configuración de lectura…",
   "settingsMutationSavedButRefreshFailed": "Guardado. Pero la actualización falló. Vuelva a leer el estado más reciente sin volver a enviarlo. {value1}",
   "settingsMutationFailedSaveChangesBeen": "No se pudo guardar, los cambios se conservaron, verifíquelo e inténtelo nuevamente.",

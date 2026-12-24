@@ -603,6 +603,7 @@
   "permissionMatrixEdit": "Modifica {name}",
   "permissionMatrixAllowsCreationModificationDeletion": "Consente la creazione, la modifica e l'eliminazione delle note in questo livello condiviso di tutti gli spartiti in questa drive. La selezione della visualizzazione non concede diritti di modifica.",
   "settingsFeedbackReload": "Ricarica",
+  "settingsLastSync": "Ultima sincronizzazione",
   "settingsFeedbackReadingSettings": "Lettura impostazioni...",
   "settingsMutationSavedButRefreshFailed": "Salvato. Ma l'aggiornamento non è riuscito, rileggi lo stato più recente senza inviare nuovamente. {value1}",
   "settingsMutationFailedSaveChangesBeen": "Impossibile salvare, le modifiche sono state mantenute, controlla e riprova.",

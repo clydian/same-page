@@ -1,3 +1,4 @@
+import { LayerSummary, SettingsPreview } from "../drives/drive-info-preview";
 import { useAppLocale, useMessages } from "../../i18n";
 import type { LayerAccessProps } from "./drive-management-route";
 import { ViewSelector } from "../components/view-selector";
@@ -17,18 +18,18 @@ import { SettingsFeedback } from "../settings/settings-feedback";
 import { settingsResponse } from "../settings/settings-request";
 import { settingsError } from "../settings/settings-error";
 
-export default function SharedLayerManagementPage({ choirId, userId, resource }: LayerAccessProps) {
+export default function SharedLayerManagementPage({ choirId, userId, resource, preview }: LayerAccessProps) {
   const t = useMessages("library");
   const overview = resource.data;
   const error = resource.error ? settingsError(resource.error, t("sharedLayerManagementFailedUpdateSharedLayer")) : null;
-  if (overview?.capabilities.operations.operations.includes("configureLayers")) return <SharedLayerManagement choirId={choirId} userId={userId} authorized={resource.canMutate} accessError={error} retryAccess={resource.refresh} />;
-  return <DriveSettingsContent choirId={choirId} name={overview?.name} section="shared-layers">
+  if (overview?.capabilities.operations.operations.includes("configureLayers")) return <SharedLayerManagement choirId={choirId} userId={userId} summary={overview.layers} authorized={resource.canMutate} accessError={error} retryAccess={resource.refresh} />;
+  return <DriveSettingsContent choirId={choirId} name={overview?.name ?? preview?.name} section="shared-layers">
     <p>{t("sharedLayerManagementSharedNoteLayerAll")}</p>
-    {overview ? <><ul className="shared-layer-summary">{overview.layers.map(layer => <li key={layer.slot}><strong>{layer.name}</strong><span>{layer.active ? t("sharedLayerManagementEnable") : t("sharedLayerManagementDisable")}</span></li>)}</ul><p>{t("sharedLayerManagementWhenAdjustmentsNeededFind")}</p><Link to={`/choirs/${choirId}/memberships`}>{t("sharedLayerManagementViewMembersPermissions")}</Link></> : <SettingsFeedback loading={!error} loadError={error} message={null} retry={() => void resource.refresh().catch(() => undefined)} />}
+    {overview ? <><LayerSummary layers={overview.layers} /><p>{t("sharedLayerManagementWhenAdjustmentsNeededFind")}</p><Link to={`/choirs/${choirId}/memberships`}>{t("sharedLayerManagementViewMembersPermissions")}</Link></> : <><SettingsPreview section="shared-layers" preview={preview} loading={!error} /><SettingsFeedback loading={false} loadError={error} message={null} retry={() => void resource.refresh().catch(() => undefined)} /></>}
   </DriveSettingsContent>;
 }
 
-function SharedLayerManagement({ choirId, userId, authorized, accessError, retryAccess }: { choirId: string; userId: string | null; authorized: boolean; accessError: string | null; retryAccess: () => Promise<void> }) {
+function SharedLayerManagement({ summary, choirId, userId, authorized, accessError, retryAccess }: { summary: { name: string; active: number }[]; choirId: string; userId: string | null; authorized: boolean; accessError: string | null; retryAccess: () => Promise<void> }) {
   const { locale } = useAppLocale();
   const t = useMessages("library");
   const workspaceRef = useRef<LocalWorkspace | null>(null);
@@ -80,7 +81,8 @@ function SharedLayerManagement({ choirId, userId, authorized, accessError, retry
       <header className="settings-heading">
         <p className="settings-copy">{t("sharedLayerManagementApplicableAllScoresCloud")}</p>
       </header>
-      <SettingsFeedback loading={resource.loading} loadError={loadError} message={null} retry={retryLoad} />
+      {!resource.data && view === "current" && <LayerSummary layers={summary} />}
+      <SettingsFeedback loading={view === "deleted" && resource.loading} loadError={loadError} message={null} retry={retryLoad} />
       {feedback && <p role="alert">{feedback}</p>}
       {mutation.needsRefresh && <button className="secondary-button" disabled={pending} onClick={retryLoad}>{t("sharedLayerManagementRereadSharedLayer")}</button>}
       <ViewSelector<"current" | "deleted"> label={t("sharedLayerManagementSharedLayerView")} value={view} pending={pending} onChange={setView} options={[{ id: "current", label: t("sharedLayerManagementCurrentSharedLayer") }, { id: "deleted", label: t("sharedLayerManagementLayerDeleted") }]} />
