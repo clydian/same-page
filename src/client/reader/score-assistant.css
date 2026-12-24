@@ -162,8 +162,12 @@
     --sa-right: max(10px, var(--safe-right));
     --sa-bottom: var(--sa-gap);
     width: calc(100% - var(--sa-right) - max(10px, var(--safe-left)));
-    height: var(--sa-available);
+    /* Keep the same window as the draft and conversation grow. */
+    height: min(var(--sa-available), clamp(360px, 52dvh, 560px));
     padding-inline: 12px;
+  }
+  .score-assistant[data-keyboard] {
+    height: var(--sa-available);
   }
 }
 @media (max-height: 545px) {
