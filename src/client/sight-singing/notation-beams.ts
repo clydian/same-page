@@ -57,10 +57,12 @@ export function tintBeams(svg: SVGSVGElement, rectangles: SVGRectElement[], scal
   for (const { path, ends: [start, end] } of segments) {
     const left = at(start, false), right = at(end, false);
     const group = left && groups.get(left);
-    const status = left?.status;
-    if (!group || !right || groups.get(right) !== group || !status ||
-        ![...group].every(stem => !unresolved.has(stem) && ink(stem.status) === ink(status))) continue;
-    path.dataset.challengeFeedback = status;
+    const status = left?.status, next = right?.status;
+    if (!group || !right || groups.get(right) !== group || !status || !next ||
+        [...group].some(stem => unresolved.has(stem) || !stem.status)) continue;
+    // A segment spans adjacent stems. Split mixed feedback at the midpoint
+    // so neither note lends its grade to the other.
+    path.dataset.challengeFeedback = ink(status) === ink(next) ? status : ink(status) === 'wrong' ? 'wrong-first' : 'wrong-last';
     marked.add(path);
   }
 }

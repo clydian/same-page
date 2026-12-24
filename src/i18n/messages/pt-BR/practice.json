@@ -365,9 +365,9 @@
     "play": "Reproduzir gravação"
   },
   "reviewPlayback": {
-    "full": "Tudo",
+    "full": "Ouvir tudo",
     "resume": "Continuar",
-    "again": "Repetir",
+    "rawTaps": "Nenhum atraso constante foi detectado. A avaliação usou os toques originais.",
     "muted": "Sem som",
     "confirm": "Confirmar pontuação",
     "unrecorded": "Não gravado",
@@ -387,7 +387,7 @@
     "aligning": "Estimando o atraso desta tentativa…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "menos de 6 ataques de nota ou batidas válidas",
-      "unclear": "as batidas não puderam ser alinhadas à partitura com confiança",
+      "unclear": "Nenhum atraso constante foi detectado. A avaliação usou as configurações atuais.",
       "outOfRange": "o atraso estimado está fora da faixa ajustável",
       "insufficientPitch": "há poucas alturas cantadas detectáveis na gravação",
       "noPitchMatch": "as alturas cantadas não puderam ser associadas à partitura",

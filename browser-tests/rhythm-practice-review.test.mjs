@@ -166,7 +166,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const shiftTrigger = resultSheet.getByRole('button', { name: 'Adjust manually', exact: true });
-  await expect(resultSheet).toContainText('Not applied to this take');
+  await expect(resultSheet).toContainText('No consistent delay detected. Scored using your original taps.');
   await resultSheet.getByText('Auto-adjust delay', { exact: true }).click();
   await shiftTrigger.click();
   const track = run.getByRole('region', { name: 'Score and tap timeline' });
@@ -300,12 +300,12 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   const mixer = page.getByRole('button', { name: 'Mixer', exact: true });
   await expect(mixer).toBeVisible();
   await lateTap.click();
-  await expect(run.locator('.practice-review-scope')).toContainText('Measure 2');
+  await expect(detail).toContainText('Measure 2');
   await expect(run.locator('.challenge-current-measure')).toBeVisible();
   await expect.poll(async () => (await replayAudio(page)).filter(sound => sound.channels === 1).length).toBe(4);
   await stopReplay.click();
-  await expect(run.getByRole('button', { name: 'Resume' })).toBeVisible();
-  await run.locator('.practice-review-scope select').selectOption('full');
+  await run.getByRole('button', { name: 'Resume' }).click();
+  await run.getByRole('button', { name: 'Replay full take' }).click();
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(mixer).toBeVisible();
   const settings = page.getByRole('button', { name: 'Practice settings', exact: true });
@@ -356,7 +356,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(short).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
   await wide.getByRole('button', { name: 'Confirm score', exact: true }).tap();
   await expect(short.locator('.practice-review-actions')).toBeInViewport({ ratio: 1 });
-  await short.getByRole('button', { name: 'Replay', exact: true }).click();
+  await short.getByRole('button', { name: 'Replay full take', exact: true }).click();
   assert.equal((await answerAttack(wide)).attackFingerprint, first.attackFingerprint);
   await short.getByRole('button', { name: 'Pause', exact: true }).click();
   await expect(wide.getByRole('dialog', { name: 'Your score' })).toHaveCount(0);

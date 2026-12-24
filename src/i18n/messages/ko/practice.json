@@ -365,9 +365,9 @@
     "play": "녹음 재생"
   },
   "reviewPlayback": {
-    "full": "전체",
+    "full": "전체 다시 듣기",
     "resume": "계속",
-    "again": "다시 듣기",
+    "rawTaps": "일정한 지연이 감지되지 않아 원래 탭한 시점으로 채점했어요.",
     "muted": "음소거",
     "confirm": "점수 확인",
     "unrecorded": "녹음 안 됨",
@@ -387,7 +387,7 @@
     "aligning": "이번 시도의 지연 추정 중…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "악보의 음 시작이나 유효한 두드림이 6개 미만",
-      "unclear": "두드림을 악보에 안정적으로 맞출 수 없음",
+      "unclear": "일정한 지연이 감지되지 않아 현재 설정으로 채점했어요.",
       "outOfRange": "추정한 지연이 조정 범위를 벗어남",
       "insufficientPitch": "녹음에서 확인할 수 있는 노래 음높이가 너무 적음",
       "noPitchMatch": "노래 음높이를 악보와 맞출 수 없음",

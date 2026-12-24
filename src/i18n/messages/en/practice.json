@@ -365,9 +365,9 @@
     "play": "Play recording"
   },
   "reviewPlayback": {
-    "full": "Full take",
+    "full": "Replay full take",
     "resume": "Resume",
-    "again": "Replay again",
+    "rawTaps": "No consistent delay detected. Scored using your original taps.",
     "muted": "Muted",
     "confirm": "Confirm score",
     "unrecorded": "Not recorded",
@@ -387,7 +387,7 @@
     "aligning": "Estimating this take’s delay…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "fewer than 6 note attacks or usable taps",
-      "unclear": "the taps could not be reliably aligned with the score",
+      "unclear": "No consistent delay detected. Scored using your current settings.",
       "outOfRange": "the estimated delay is out of range",
       "insufficientPitch": "too little detectable sung pitch in the recording",
       "noPitchMatch": "the sung pitches could not be matched to the score",

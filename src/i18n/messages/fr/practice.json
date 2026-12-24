@@ -365,9 +365,9 @@
     "play": "Écouter l’enregistrement"
   },
   "reviewPlayback": {
-    "full": "Tout",
+    "full": "Tout réécouter",
     "resume": "Reprendre",
-    "again": "Réécouter",
+    "rawTaps": "Aucun décalage constant détecté. Vos frappes ont été évaluées sans correction.",
     "muted": "Muet",
     "confirm": "Confirmer le score",
     "unrecorded": "Non enregistré",
@@ -387,7 +387,7 @@
     "aligning": "Estimation du décalage de cet essai…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "moins de 6 attaques de notes ou frappes exploitables",
-      "unclear": "les frappes ne peuvent pas être alignées de façon fiable sur la partition",
+      "unclear": "Aucun décalage constant détecté. Les réglages actuels ont été utilisés pour l’évaluation.",
       "outOfRange": "le décalage estimé est hors de la plage de réglage",
       "insufficientPitch": "trop peu de hauteurs chantées sont détectables dans l’enregistrement",
       "noPitchMatch": "les hauteurs chantées ne correspondent pas à la partition",

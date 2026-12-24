@@ -101,7 +101,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState(false);
   const [clipVisit, setClipVisit] = useState<number>();
-  const { time: replayTime, playing, ended, stop: stopReplay, play } = useRhythmReplay(mix, () => setFailure(true));
+  const { time: replayTime, playing, stop: stopReplay, play } = useRhythmReplay(mix, () => setFailure(true));
   const reviewView = useMemo(() => review && take ? buildRhythmReview(review, timeline, take.timing.speed) : null, [review, take, timeline]);
   const points = reviewView?.points;
   const picked = points?.find(point => point.key === reviewPick?.key) ?? points?.find(point => point.status !== 'onTime') ?? points?.[0];
@@ -393,12 +393,11 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
               </div>}
             </div>}
             <PracticeReviewActions reviewing={result.reviewing && !board} playing={playing} onRetry={retry}
-              transport={result.reviewing ? { measure: visitLabel(measure.visit), single: !!clip, ended,
-                paused: !playing && replayTime !== null, muted: !mix.answer && !mix.taps,
-                bar: () => replay(measure.visit), full: () => replay() } : undefined}
+              paused={!playing && replayTime !== null} muted={!mix.answer && !mix.taps}
               onDone={adjusting ? applyAdjustment : undefined} onReplay={() => {
                 if (playing) stopReplay();
-                else replay(clipVisit, false, selectedPoint?.key);
+                else if (replayTime !== null) replay(clipVisit, false, selectedPoint?.key);
+                else replay();
               }} />
           </section>
         </> : <>
@@ -425,7 +424,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       delay={take && picked && result.sheet ? {
         mode: take.delayMode, onMode: delayMode => setTake(current => current &&
           (delayMode === 'auto' ? autoAlignTake(current) : { ...current, delayMode })),
-        alignment: aligned ? defaultShift : alignment?.kind,
+        alignment: aligned ? defaultShift : alignment?.kind, rawTaps: effectiveDelay === 0,
         onAdjust: () => {
           stopReplay(true); setClipVisit(undefined);
           setReviewPick(previous => previous?.key === picked.key ? previous : { key: picked.key, revision: 0 });

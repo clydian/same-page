@@ -201,7 +201,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
   await page.getByRole('button', { name: '确认成绩', exact: true }).click();
-  await expect(page.getByRole('button', { name: '回听', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: '回听整段', exact: true })).toBeEnabled();
   await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(.75);
   await expect(page.locator('.challenge-pitch-labels span')).toHaveText(['0']);
   await page.getByRole('button', { name: '返回题目列表', exact: true }).click();
@@ -282,7 +282,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
   await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(3.75);
   await page.getByRole('button', { name: '确认成绩', exact: true }).click();
-  await page.getByRole('button', { name: '回听', exact: true }).click();
+  await page.getByRole('button', { name: '回听整段', exact: true }).click();
   await expect(cursor).toBeVisible();
   const replayStart = await page.evaluate(() => window.reviewSources.at(-1).offset);
   assert.ok(replayStart >= .75 && replayStart < 1.5, `starts at the first scored beat, got ${replayStart}`);
@@ -295,7 +295,7 @@ test('choosing a sight-singing range follows the loaded score and saves only com
     return x < excludedX;
   }).toBe(true);
   await capture('scored-crop-replay.png');
-  await expect(page.getByRole('button', { name: '重听', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '回听整段', exact: true })).toBeVisible();
   await firstTarget.press('Enter');
   await expect(page.locator('.challenge-note-detail')).toHaveText('目标 E4唱出 E4准确');
   await expect.poll(() => page.evaluate(() => window.reviewSources.at(-1).duration)).toBeLessThan(3);

@@ -365,9 +365,9 @@
     "play": "Reproducir grabación"
   },
   "reviewPlayback": {
-    "full": "Todo",
+    "full": "Escuchar todo",
     "resume": "Continuar",
-    "again": "Volver a oír",
+    "rawTaps": "No se detectó un retraso constante. Se evaluaron tus toques originales.",
     "muted": "Silenciado",
     "confirm": "Confirmar puntaje",
     "unrecorded": "Sin grabar",
@@ -387,7 +387,7 @@
     "aligning": "Estimando el desfase de este intento…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "menos de 6 ataques de nota o pulsaciones utilizables",
-      "unclear": "no se pudieron alinear de forma fiable las pulsaciones con la partitura",
+      "unclear": "No se detectó un retraso constante. Se usó la configuración actual para evaluar.",
       "outOfRange": "el desfase estimado está fuera del rango ajustable",
       "insufficientPitch": "la grabación tiene muy poca voz con altura detectable",
       "noPitchMatch": "no se pudieron emparejar las notas cantadas con la partitura",

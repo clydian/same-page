@@ -365,9 +365,9 @@
     "play": "Aufnahme abspielen"
   },
   "reviewPlayback": {
-    "full": "Alles",
+    "full": "Alles anhören",
     "resume": "Fortsetzen",
-    "again": "Wiederholen",
+    "rawTaps": "Keine gleichmäßige Verzögerung erkannt. Die ursprünglichen Anschläge wurden bewertet.",
     "muted": "Stumm",
     "confirm": "Punktzahl bestätigen",
     "unrecorded": "Nicht aufgenommen",
@@ -387,7 +387,7 @@
     "aligning": "Versatz für diesen Durchgang wird ermittelt…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "weniger als 6 Notenansätze oder verwertbare Schläge",
-      "unclear": "die Schläge ließen sich nicht zuverlässig der Partitur zuordnen",
+      "unclear": "Keine gleichmäßige Verzögerung erkannt. Die aktuellen Einstellungen wurden für die Bewertung verwendet.",
       "outOfRange": "der geschätzte Versatz liegt außerhalb des Einstellbereichs",
       "insufficientPitch": "zu wenig erkennbare Gesangstonhöhe in der Aufnahme",
       "noPitchMatch": "die gesungenen Töne ließen sich nicht der Partitur zuordnen",

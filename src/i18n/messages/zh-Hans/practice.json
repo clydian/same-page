@@ -365,9 +365,9 @@
     "play": "回放录音"
   },
   "reviewPlayback": {
-    "full": "整段",
+    "full": "回听整段",
     "resume": "继续",
-    "again": "重听",
+    "rawTaps": "未检测到稳定的整体延迟，已按原始敲击评分。",
     "muted": "已静音",
     "confirm": "确认成绩",
     "unrecorded": "未录到",
@@ -387,7 +387,7 @@
     "aligning": "正在估计本次延迟…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "谱面音头或有效敲击少于 6 个",
-      "unclear": "敲击与谱面无法稳定对齐",
+      "unclear": "未检测到稳定的整体延迟，已按当前设置评分。",
       "outOfRange": "估计的延迟超出可调整范围",
       "insufficientPitch": "录音中可辨认的演唱音高太少",
       "noPitchMatch": "演唱音高与谱面无法匹配",

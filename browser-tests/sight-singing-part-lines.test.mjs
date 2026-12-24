@@ -178,7 +178,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(board).not.toContainText('行谱');
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(button('回听')).toBeEnabled();
+  await expect(button('回听整段')).toBeEnabled();
   await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await scope.selectOption('part');
   await page.getByRole('button', { name: '关闭', exact: true }).click();

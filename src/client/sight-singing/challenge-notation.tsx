@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { AlphaTabApi, LayoutMode, model, NotationElement, PlayerMode, StaveProfile, type rendering } from '@coderline/alphatab';
 import { isPointerDrag, ScoreFollowSession, type PointerPosition } from '@same-page/player/score-follow';
 import { createSolfegeOverlay } from '@same-page/player/solfege-degree';
-import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { memo, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { useMessages } from '../../i18n';
 import { notationFontDirectory } from '../../shared/asset-url';
 import { NotationZoom } from '../playback/notation-zoom';
@@ -224,6 +224,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
   traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: readonly RhythmMark[]; rhythmInspection?: string;
 }) {
   const t = useMessages('practice');
+  const beamId = useId();
   const viewport = useRef<HTMLDivElement>(null), notation = useRef<HTMLDivElement>(null);
   const hadPosition = useRef(false);
   const browseAnchor = useRef<number | null>(null);
@@ -271,7 +272,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         const mark = rhythmAtBeat.get(`${rhythmVisits.get(note.bar)}:${note.beatIndex}`);
         if (!mark || !note.rhythmAttack) continue;
         const heads = tinted.get(note.beatClass) ?? [];
-        heads.push({ bounds: note.bounds, status: mark.status === 'onTime' ? 'inTune' : mark.status === 'missed' ? 'missed' : 'wrongNote', singleStem: false });
+        heads.push({ bounds: note.bounds, status: mark.status === 'onTime' ? 'inTune' : mark.status === 'missed' ? 'missed' : 'wrongNote', singleStem: note.singleStem });
         tinted.set(note.beatClass, heads);
         continue;
       }
@@ -369,7 +370,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         const heads = tinted.get(group.getAttribute('class') ?? '');
         if (!heads || scale <= 0) continue;
         const svg = group.ownerSVGElement;
-        if (!rhythm && svg && !stems.has(svg)) {
+        if (svg && !stems.has(svg)) {
           stems.set(svg, [...svg.querySelectorAll<SVGRectElement>('rect')]
             .filter(rect => rect.width.baseVal.value > 0 && rect.width.baseVal.value < 1.2 * engravingRatio &&
               rect.height.baseVal.value >= 12 * engravingRatio)
@@ -388,7 +389,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
       observer.disconnect();
       clear();
     };
-  }, [rendered, tinted, rhythm]);
+  }, [rendered, tinted]);
 
   useLayoutEffect(() => {
     scrollIntent.restore();
@@ -538,8 +539,18 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         }
       }
     } : undefined}>
-    <div className="challenge-notation-sheet">
+    <div className="challenge-notation-sheet" style={{
+      '--beam-wrong-first': `url("#${beamId}-first")`, '--beam-wrong-last': `url("#${beamId}-last")`,
+    } as CSSProperties}>
       <div ref={notation} aria-hidden="true" />
+      {tinted.size > 0 && <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+        <defs>
+          {['first', 'last'].map(side => <linearGradient key={side} id={`${beamId}-${side}`} x1={side === 'first' ? 0 : 1} x2={side === 'first' ? 1 : 0}>
+            <stop offset="50%" stopColor="var(--score-wrong)" />
+            <stop offset="50%" stopColor="var(--score-in-tune)" />
+          </linearGradient>)}
+        </defs>
+      </svg>}
       {row && (reviewCursor !== undefined || !rhythm && !horizontal && !cropped) && cursor !== undefined && !rhythmInspection &&
         <div className="challenge-current-measure" aria-hidden="true" style={{ left: row.x, top: row.y, width: row.w, height: row.h }} />}
       {row && (reviewCursor !== false || rhythmInspection || cursor === undefined) && <div className={cursor === undefined || rhythmInspection ? 'challenge-current-measure' : 'challenge-score-cursor'} aria-hidden="true"

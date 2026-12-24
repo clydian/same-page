@@ -21,7 +21,7 @@ ${quarter('E', tie('stop'))}${quarter('F')}${quarter('G')}${quarter('A')}</measu
 <part id="P2"><measure number="1">${attributes}${eighth('G', 'begin')}${eighth('A', 'end')}${quarter('A')}${quarter('A')}${quarter('A')}</measure>
 <measure number="2"><print new-system="yes"/>${quarter('A')}${quarter('A')}${quarter('A')}${quarter('A')}</measure></part></score-partwise>`;
 
-test('sight-singing result marks a unanimous beam and ties, with a keyed narrow pitch graph', { timeout: 90_000 }, async t => {
+test('sight-singing result marks uniform and split beams and ties, with a keyed narrow pitch graph', { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser;
   t.after(async () => { try { await browser?.close(); } finally { await fixture.stop(); } });
@@ -139,7 +139,8 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect.poll(() => tail.getAttribute('aria-description')).toBe(await start.getAttribute('aria-description'));
   assert.ok(Math.abs((await tail.boundingBox()).y - (await start.boundingBox()).y) > 30, 'tie crosses a system');
   await expect(selectedNote(0, 3)).toHaveAttribute('aria-description', /-500/);
-  await expect(sheet.locator('svg.at-surface-svg > path[data-challenge-feedback]')).toHaveCount(1);
+  await expect(sheet.locator('svg.at-surface-svg > path[data-challenge-feedback="inTune"]')).toHaveCount(1);
+  await expect(sheet.locator('svg.at-surface-svg > path[data-challenge-feedback="wrong-last"]')).toHaveCSS('fill', /url\(.*-last/);
   await expect(sheet.locator('svg.at-surface-svg g > path[data-challenge-feedback]')).toHaveCount(0);
   const evidence = process.env.SIGHT_RESULT_MARKS_EVIDENCE;
   if (evidence) await page.screenshot({ path: join(evidence, 'result-dark.png') });
@@ -173,10 +174,10 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(page.locator('.challenge-note-detail')).toContainText('目标 A4唱出 E4偏低 500 音分');
   await expect(retry).toBeVisible();
   if (evidence) await page.screenshot({ path: join(evidence, 'result-light-replay.png') });
-  await expect(run.getByRole('button', { name: '重听' })).toBeVisible();
+  await expect(run.getByRole('button', { name: '回听整段' })).toBeVisible();
   await expect(selectedBar).toBeVisible();
   await expect(cursor).toHaveCount(0);
-  await run.locator('.practice-review-scope select').selectOption('full');
+  await run.getByRole('button', { name: '回听整段' }).click();
   await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(4);
   await expect.poll(() => page.evaluate(() => window.measureClips.at(-1).context.currentTime)).toBeGreaterThan(.25);
   await pause.click();
@@ -188,7 +189,7 @@ test('sight-singing result marks a unanimous beam and ties, with a keyed narrow 
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('2');
   await selectedNote(0, 0).press('Enter');
   await expect.poll(async () => (await clips()).at(-1)?.duration).toBe(2);
-  await expect(run.getByRole('button', { name: '重听' })).toBeVisible();
+  await expect(run.getByRole('button', { name: '回听整段' })).toBeVisible();
   await expect(graph.locator('.challenge-measure-axis [aria-current]')).toHaveText('1');
   await retry.click();
   const startCapture = async () => {

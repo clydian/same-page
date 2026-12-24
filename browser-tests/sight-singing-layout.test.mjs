@@ -268,7 +268,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   const unalignedEnergy = await replayEnergy();
   await score.evaluate(el => { el.scrollTop = 0; });
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
-  const listen = page.getByRole('button', { name: '回听', exact: true });
+  const listen = page.getByRole('button', { name: /^回听(整段)?$/ });
   const actions = run.locator('.practice-review-actions');
   await expect(run.locator('.practice-review-panel')).toHaveAttribute('inert', '');
   await align.click();

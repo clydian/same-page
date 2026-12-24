@@ -260,7 +260,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await closeSettings();
 
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
-  await expect(sheet).toContainText('Not applied to this take');
+  await expect(sheet).toContainText('No consistent delay detected. Scored using your current settings.');
   await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(2);
   await automatic.click();
   await adjust.click();
@@ -270,7 +270,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   assert.equal(await thirdTapTime(), 542);
   const manualScore = await headline.locator('strong').textContent();
   await automatic.click();
-  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (the taps could not be reliably aligned with the score)');
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('No consistent delay detected. Scored using your current settings.');
   await expect(headline.locator('strong')).toHaveText(manualScore);
   assert.equal(await thirdTapTime(), 542);
   await dismiss.click();

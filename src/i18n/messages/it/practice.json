@@ -365,9 +365,9 @@
     "play": "Riproduci registrazione"
   },
   "reviewPlayback": {
-    "full": "Tutto",
+    "full": "Riascolta tutto",
     "resume": "Riprendi",
-    "again": "Riascolta",
+    "rawTaps": "Nessun ritardo costante rilevato. Sono stati valutati i tocchi originali.",
     "muted": "Silenzioso",
     "confirm": "Conferma punteggio",
     "unrecorded": "Non registrato",
@@ -387,7 +387,7 @@
     "aligning": "Stima del ritardo di questo tentativo…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "meno di 6 attacchi di nota o tocchi utilizzabili",
-      "unclear": "i tocchi non si allineano in modo affidabile allo spartito",
+      "unclear": "Nessun ritardo costante rilevato. La valutazione usa le impostazioni attuali.",
       "outOfRange": "il ritardo stimato è fuori dall’intervallo regolabile",
       "insufficientPitch": "nella registrazione si rilevano troppo poche altezze cantate",
       "noPitchMatch": "le altezze cantate non corrispondono allo spartito",

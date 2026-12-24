@@ -396,8 +396,6 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
     if (bar) playBar(bar);
   };
   const paused = !answerPlaying && !ended && (clip !== undefined || replayTime > replayStart);
-  const { number, visit } = document.visits[measure.visit];
-  const measureLabel = visit === undefined ? t('printedMeasure', { measure: number }) : t('repeatedMeasure', { measure: number, visit });
   const previewNote = (hit: NotationNoteHit, duration: number, context?: AudioContext) => {
     release();
     const advice = audioSession.request();
@@ -513,13 +511,13 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
           <LatencyControls value={latency} showDirection audioBusy={audioBusy || measuring} onMeasure={onMeasure} onChange={setLatencyDraft} />
         </div>}
         <PracticeReviewActions reviewing={result.reviewing && !board} playing={answerPlaying}
-          transport={result.reviewing ? { measure: measureLabel, single: !!clip, paused, ended, muted: !mix.voice && !mix.answer,
-            bar: () => playBar(measure), full: () => playBar() } : undefined}
+          paused={paused} muted={!mix.voice && !mix.answer}
           disabled={!answerPlaying && (measuring || answer.status === 'preparing' || answer.status === 'unavailable')}
           preparing={answer.status === 'preparing'} onReplay={() => {
             if (answerPlaying) stopAnswer();
             else if (answer.status === 'failed') retryAnswer();
-            else playBar(clip, paused ? replayTime : undefined);
+            else if (paused) playBar(clip, replayTime);
+            else playBar();
           }} onRetry={reset} doneDisabled={measuring}
           onDone={adjusting ? () => {
             stopAnswer();

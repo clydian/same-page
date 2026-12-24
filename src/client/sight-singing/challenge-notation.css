@@ -88,6 +88,8 @@
   stroke-linejoin: round;
 }
 .challenge-notation-sheet rect[data-challenge-feedback] { stroke-width: 1; }
+.challenge-notation-sheet path[data-challenge-feedback="wrong-first"] { fill: var(--beam-wrong-first); }
+.challenge-notation-sheet path[data-challenge-feedback="wrong-last"] { fill: var(--beam-wrong-last); }
 .challenge-notation-sheet path[data-challenge-feedback] { stroke: none !important; }
 .challenge-run[data-phase="result"] .challenge-staff-trace { opacity: .62; }
 .challenge-run[data-replaying="true"] .challenge-staff-trace { opacity: 1; }

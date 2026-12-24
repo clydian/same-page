@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -30,7 +30,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   onDismiss, onAcknowledge }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
-  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; onAdjust: () => void };
+  delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; rawTaps?: boolean; onAdjust: () => void };
   onDismiss: () => void; onAcknowledge: () => void;
 }) {
   const t = useMessages('practice');
@@ -45,7 +45,8 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const offset = typeof alignment === 'number'
     ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
     : alignment === 'pending' ? t('resultSheet.aligning')
-      : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
+      : alignment === 'unclear' ? t(delay?.rawTaps ? 'reviewPlayback.rawTaps' : 'resultSheet.alignmentFailure.unclear')
+        : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
   const dismiss = (acknowledged: boolean) => {
     const confirmed = acknowledged || flight.current !== null;
     flight.current?.cancel();
@@ -153,8 +154,8 @@ export function PracticeAdjustmentHeader({ onBack }: { onBack: () => void }) {
   </header>;
 }
 
-export function PracticeReviewActions({ reviewing, playing, transport, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
-  reviewing: boolean; playing: boolean; transport?: ReviewTransport; disabled?: boolean; preparing?: boolean; onReplay: () => void;
+export function PracticeReviewActions({ reviewing, playing, paused, muted, disabled, preparing, onReplay, onRetry, onDone, doneDisabled }: {
+  reviewing: boolean; playing: boolean; paused?: boolean; muted?: boolean; disabled?: boolean; preparing?: boolean; onReplay: () => void;
   onRetry: () => void; onDone?: () => void; doneDisabled?: boolean;
 }) {
   const t = useMessages('practice');
@@ -167,28 +168,13 @@ export function PracticeReviewActions({ reviewing, playing, transport, disabled,
     return () => cancelAnimationFrame(frame);
   }, [reviewing]);
   return <div className="practice-review-actions">
-    <div className="practice-review-player">
-      <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
-        label={transport && t(transport.paused ? 'reviewPlayback.resume' : transport.ended ? 'reviewPlayback.again' : 'sight.latency.listen')}
-        disabled={disabled} preparing={preparing} onClick={onReplay} />
-      {transport && <label className="practice-review-scope">
-        <span>{transport.single ? transport.measure : t('reviewPlayback.full')}</span>
-        <ChevronDown size={16} aria-hidden="true" />
-        <select aria-label={t('sight.measureRange')} value={transport.single ? 'bar' : 'full'} disabled={disabled}
-          onChange={event => event.target.value === 'bar' ? transport.bar() : transport.full()}>
-          <option value="full">{t('reviewPlayback.full')}</option>
-          <option value="bar">{transport.measure}</option>
-        </select>
-      </label>}
-    </div>
+    <PracticeReviewPlay ref={replay} playing={playing} secondary={!!onDone && !playing}
+      label={onDone ? undefined : t(paused ? 'reviewPlayback.resume' : 'reviewPlayback.full')}
+      disabled={disabled} preparing={preparing} onClick={onReplay} />
     {onDone ? <button type="button" className="primary-button" disabled={doneDisabled} onClick={onDone}>{t('resultSheet.done')}</button>
       : <button ref={retry} type="button" className="secondary-button" onClick={onRetry}>
         <RotateCcw size={17} aria-hidden="true" />{t('sight.retry')}
       </button>}
-    {transport?.muted && <span className="practice-review-muted" role="status">{t('reviewPlayback.muted')}</span>}
+    {!onDone && muted && <span className="practice-review-muted" role="status">{t('reviewPlayback.muted')}</span>}
   </div>;
 }
-
-type ReviewTransport = {
-  measure: string; single: boolean; paused: boolean; ended: boolean; muted: boolean; full: () => void; bar: () => void;
-};

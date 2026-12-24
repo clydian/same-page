@@ -365,9 +365,9 @@
     "play": "録音を再生"
   },
   "reviewPlayback": {
-    "full": "全体",
+    "full": "全体を再生",
     "resume": "再開",
-    "again": "もう一度",
+    "rawTaps": "一定の遅延が検出されなかったため、元のタップで採点しました。",
     "muted": "消音中",
     "confirm": "成績を確定",
     "unrecorded": "未録音",
@@ -387,7 +387,7 @@
     "aligning": "今回の遅延を推定中…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "譜面の音の立ち上がりか有効なタップが6個未満",
-      "unclear": "タップを楽譜に安定して合わせられない",
+      "unclear": "一定の遅延が検出されなかったため、現在の設定で採点しました。",
       "outOfRange": "推定した遅延が調整範囲外",
       "insufficientPitch": "録音から検出できた歌声の音程が少なすぎる",
       "noPitchMatch": "歌声の音程を楽譜と照合できない",
