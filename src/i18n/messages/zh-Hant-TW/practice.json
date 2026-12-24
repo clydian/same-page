@@ -387,6 +387,7 @@
     "manual": "手動調整",
     "done": "結束調整",
     "restore": "恢復初始對齊",
+    "notSubmitted": "本次成績未提交，仍可回聽。",
     "unconfirmed": "暫時無法確認成績已儲存。",
     "failed": "成績儲存失敗。"
   },

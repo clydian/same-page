@@ -1018,6 +1018,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const panelOpen = settingsOpen || mixerOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
     open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
+    notifyNotSubmitted: () => feedback.setMessage(t('resultSheet.notSubmitted'), { duration: 6000 }),
     render: (voiceId, completion, attempt) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${completion}`}
       reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
       version={version} rhythm={rhythm} voiceId={voiceId} completion={completion} attempt={attempt}

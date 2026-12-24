@@ -387,6 +387,7 @@
     "manual": "Ajustar manualmente",
     "done": "Terminar el ajuste",
     "restore": "Restaurar la alineación inicial",
+    "notSubmitted": "No se envió la puntuación. Aún puedes volver a escuchar este intento.",
     "unconfirmed": "No se pudo confirmar que el resultado se guardó.",
     "failed": "No se pudo guardar el resultado."
   },

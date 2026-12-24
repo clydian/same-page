@@ -1,3 +1,7 @@
+body:has(.challenge-run[data-reviewing]) .feedback-toast-region {
+  --practice-float-bottom: calc(var(--safe-bottom) + 3.75rem);
+}
+
 .modal-overlay.practice-result-overlay {
   background: rgb(0 30 35 / 42%);
   backdrop-filter: blur(4px);

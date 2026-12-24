@@ -387,6 +387,7 @@
     "manual": "Ajuster manuellement",
     "done": "Terminer le réglage",
     "restore": "Rétablir l’alignement initial",
+    "notSubmitted": "Résultat non envoyé. Vous pouvez toujours réécouter cet essai.",
     "unconfirmed": "Impossible de confirmer l’enregistrement du résultat.",
     "failed": "Impossible d’enregistrer le résultat."
   },

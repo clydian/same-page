@@ -387,6 +387,7 @@
     "manual": "Manuell anpassen",
     "done": "Anpassung beenden",
     "restore": "Ursprüngliche Ausrichtung wiederherstellen",
+    "notSubmitted": "Ergebnis nicht übermittelt. Du kannst den Versuch weiter anhören.",
     "unconfirmed": "Das Speichern konnte nicht bestätigt werden.",
     "failed": "Das Ergebnis konnte nicht gespeichert werden."
   },
