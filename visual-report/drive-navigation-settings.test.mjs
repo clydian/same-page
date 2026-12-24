@@ -155,10 +155,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
     await tab(page, "首页").click();
     await page.getByRole("link", { name: "云盘设置", exact: true }).click();
     await expect(page.getByRole("main").getByRole("heading", { name: "基本信息", level: 2 })).toBeVisible();
-    await page.getByRole("link", { name: "加入方式", exact: true }).click();
+    await page.getByRole("link", { name: "邀请与加入", exact: true }).click();
     await expect(page.getByRole("heading", { name: "云盘设置", exact: true, level: 1 })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "云盘设置分类" })).toBeVisible();
-    await expect(page.getByRole("main").getByRole("heading", { name: "加入方式", exact: true, level: 2 })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { name: "邀请与加入", exact: true, level: 2 })).toBeVisible();
     await page.screenshot({ path: `artifacts/verification/issue-482/${name}-tablet-settings.png` });
     await page.getByRole("link", { name: "基本信息", exact: true }).click();
     await page.getByRole("button", { name: "修改云盘名称", exact: true }).click();
