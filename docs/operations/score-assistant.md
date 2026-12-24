@@ -58,7 +58,7 @@
 
 - 直接提问即可。模型按需查阅，目录最多 100 项，范围限于当前页已同步的本人和有效共享层文字批注，以及当前谱的 Markdown 和 PDF 附件。无其他成员的个人层、手写、音频、跨谱查询或写入能力。
 - 各层按位置最多 20 条完整文字批注、合计 3000 字符。Markdown 只取开头 8000 字节中的前 3000 字符。超出部分标记截断。只有请求 PDF 时浏览器才加载该附件并渲染一页。可在问题里指定页码，未指定时要求模型取第 1 页，传给 Worker 的图片数据 URL 合计最多 600000 字符。
-- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolChoice: "auto"`，不自动重试。普通回答一次推理。模型按需调用 `read_sources`（累计至多 3 项资料）、`read_page`、`read_musicxml` 或 `show_components`，可分步核对。工具执行时复核授权，推理前检查额度，含取图续答最多六次推理，最后一步只答文字。模型只能请求经 schema 限制的组件和资源，不能提交动作、脚本或路径。A2UI 1.0 的 Column、Text、Card、Tabs、CheckBox、Slider 和音乐控件由阅读器生成并绑定，只有用户点按才试听或打开功能。
+- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText`，默认由模型选择工具，不自动重试。支持组件协议的读谱器遇到明确演示请求时，首步通过 `prepareStep` 限定调用 `show_components`，后续恢复自动选择。普通回答一次推理。模型按需调用 `read_sources`（累计至多 3 项资料）、`read_page`、`read_musicxml` 或 `show_components`，可分步核对。工具执行时复核授权，推理前检查额度，含取图续答最多六次推理，最后一步只答文字。仅工具调用通过组件结构、绑定及资源校验后才生成界面，支持 A2UI 1.0 全部 18 类基础组件与音乐控件。正文中的协议片段不会触发动作。识别到误输出的组件协议时保留前面的讲解，允许用户重试。明确要求的代码示例仍按 Markdown 显示。
 
 首次启用建议用有授权的合成谱和较低的个人额度，分别提问一次谱码和图像，检查回答、用量和失败提示。未配置服务时不会回放样例。
 

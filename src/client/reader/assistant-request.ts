@@ -1,4 +1,4 @@
-import { toolEvent, type QualityRecord } from "../../shared/assistant-quality";
+import { stepEvent, toolEvent, type QualityRecord } from "../../shared/assistant-quality";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -27,7 +27,14 @@ export class QuotaError extends Error {
   constructor(
     readonly quota: typeof pointBalance._output | undefined,
     readonly reason:
-      "sharedQuota" | "insufficientPoints" | "busy" | "error" | "timeout" | "incomplete" | "limit",
+      | "sharedQuota"
+      | "insufficientPoints"
+      | "busy"
+      | "error"
+      | "timeout"
+      | "incomplete"
+      | "componentError"
+      | "limit",
   ) {
     super(reason);
   }
@@ -95,6 +102,10 @@ export async function request(
         const { done, value } = await reader.read();
         signal.throwIfAborted();
         if (done) throw Error("incomplete");
+        if (trace && value.type === "data-quality-step") {
+          const step = stepEvent.safeParse(value.data);
+          if (step.success && (trace.steps?.length ?? 0) < 6) (trace.steps ??= []).push(step.data);
+        }
         if (trace && value.type === "data-quality" && trace.tools.length < 16) {
           const event = toolEvent.safeParse(value.data);
           if (event.success) trace.tools.push(event.data);
@@ -129,6 +140,7 @@ export async function request(
   if (status !== 200) {
     if (status === 429 || status === 502) {
       const quota = pointBalance.safeParse(data?.quota);
+      if (data?.category === "componentError") throw new QuotaError(quota.data, "componentError");
       if (data?.category === "timeout" || data?.category === "incomplete" || data?.category === "limit")
         throw new QuotaError(quota.data, data.category);
       if (data?.busy) throw new QuotaError(quota.data, "busy");

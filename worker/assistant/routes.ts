@@ -476,8 +476,8 @@ assistantRoutes.post(
           ? "disconnect"
           : error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)
             ? "timeout"
-            : error instanceof Error && error.message === "incomplete"
-              ? "incomplete"
+            : error instanceof Error && (error.message === "componentError" || error.message === "incomplete")
+              ? error.message
               : error instanceof Error && "statusCode" in error && error.statusCode === 429
                 ? "limit"
                 : "provider";
@@ -498,13 +498,15 @@ assistantRoutes.post(
           writer.write({ type: "text-start", id });
           config.delta = (delta) => writer.write({ type: "text-delta", id, delta });
           if (quality) {
-            config.trace = (data) => {
+            const report = (type: "data-quality" | "data-quality-step", data: unknown) => {
               try {
-                writer.write({ type: "data-quality", data });
+                writer.write({ type, data });
               } catch {
                 /* disconnected */
               }
             };
+            config.trace = (data) => report("data-quality", data);
+            config.step = (data) => report("data-quality-step", data);
           }
           const task = run();
           c.executionCtx.waitUntil(task.then(() => {}));

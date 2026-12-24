@@ -356,6 +356,86 @@ function frame(delta: unknown, finish_reason: string) {
   );
 }
 
+test("lesson keeps wire fragments out of streamed prose and distinguishes a real tool step", async () => {
+  const { lesson } = await import("./lesson");
+  const run = vi.fn(),
+    step = vi.fn(),
+    delta = vi.fn();
+  const ask = (question: string) =>
+    lesson(
+      { model: "gemma", ai: { run } as unknown as Ai, step, delta },
+      question,
+      [],
+      1,
+      1,
+      undefined,
+      { entries: [], used: [], read: async () => [] },
+      undefined,
+      new AbortController().signal,
+      async () => {},
+      undefined,
+      false,
+      true,
+    );
+  const intro = "**先单独唱旋律。**\n";
+  const wire = '```json\n{"surface":{"components":[{"component":"Card","children":[';
+  const chunks = [intro, ...wire].map(
+    (content) => "data: " + JSON.stringify({ choices: [{ index: 0, delta: { content } }] }) + "\n\n",
+  );
+  run.mockResolvedValueOnce(
+    new Response(chunks.join("") + (await frame({}, "length").text()), {
+      headers: { "Content-Type": "text/event-stream" },
+    }),
+  );
+  await expect(ask("多多介绍，希望看到内容丰富性")).rejects.toThrow("componentError");
+  expect(delta.mock.calls.flat().join("")).toBe(intro);
+  expect(step).toHaveBeenCalledWith({ finish: "length", toolStage: "none", suppressed: true });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run.mock.calls[0][1].tool_choice).toBe("auto");
+
+  const surface = {
+    components: [
+      { id: "root", component: "Card", child: "hint" },
+      { id: "hint", component: "Text", text: "听低声部" },
+    ],
+  };
+  run
+    .mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "t1",
+              type: "function",
+              function: { name: "show_components", arguments: JSON.stringify({ surface }) },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+    )
+    .mockResolvedValueOnce(frame({ content: intro }, "stop"));
+  expect((await ask("请演示不同的 A2UI 组件")).answer.surfaces).toEqual([surface]);
+  expect(run.mock.calls[1][1]).toMatchObject({
+    tool_choice: "required",
+    tools: [{ function: { name: "show_components" } }],
+  });
+  expect(run.mock.calls[2][1].tool_choice).toBe("auto");
+  expect(step).toHaveBeenCalledWith({ finish: "tool-calls", toolStage: "call", suppressed: false });
+
+  const code = intro + '```json\n{"surface":{"components":[]}}\n```';
+  run.mockResolvedValueOnce(frame({ content: code }, "stop"));
+  expect((await ask("展示 A2UI 组件的 JSON 代码")).answer.blocks).toEqual([{ type: "Text", text: code }]);
+  expect(run.mock.calls[3][1].tool_choice).toBe("auto");
+  run.mockResolvedValueOnce(frame({ content: intro + 'show_components({"surface":' }, "stop"));
+  await expect(ask("再说一点")).rejects.toThrow("componentError");
+  expect(delta.mock.calls.at(-1)).toEqual([intro]);
+  run.mockResolvedValueOnce(frame({ content: intro }, "length"));
+  await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  expect(JSON.stringify(step.mock.calls)).not.toMatch(/components|旋律|低声部/);
+});
+
 test("lesson charges input text and the retrieved source, excluding SDK envelopes and escaping", async () => {
   const { lesson } = await import("./lesson");
   const spend = vi.fn<(points: number) => Promise<void>>().mockResolvedValue(undefined);
