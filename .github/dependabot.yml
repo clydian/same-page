@@ -2,6 +2,10 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # A2UI still requires Zod 3. Review Zod majors manually across workspaces.
+    ignore:
+      - dependency-name: zod
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
