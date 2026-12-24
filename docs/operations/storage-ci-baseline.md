@@ -53,3 +53,23 @@ frontend beta-to-stable rollback does not remove the Worker endpoint.
 The original one-time fixture remains recoverable in Git history, but no subsequent
 stable release adds a new fixture. This cleanup removes only repository test assets
 and their fallback code; it does not delete R2 objects or user data.
+
+## Zod 4.6.2 ↔ 4.6.7
+
+Keep the historical metadata intact. The v15/sync-v1 bridge accepts only this
+exact change with Dexie 4.4.5 and unchanged shared file hashes. Each build still
+pins its actual lock version and seals it. CI checks the sealed contract against
+that build's source and lock. The live matrix and production proof remain required.
+
+The [collection limit fix](https://github.com/colinhacks/zod/pull/6652) rejects
+oversized annotation point and operation arrays before parsing elements. Error
+details can change for invalid input. Valid records retain the same shape. The
+shared storage boundaries use neither standalone properties nor URL validators.
+
+Before promotion, stop Beta through the existing procedure if necessary. After
+promotion, keep the bridge when reverting the dependency commit and ship a new
+candidate through the full pipeline. A full PR revert would restore the old
+equality check and block against 4.6.7 Stable. Prefer a forward fix to restoring
+the vulnerable parser. Before the next upgrade, refresh reviewed provenance
+from an actual promoted release, then review the next exact pair independently.
+Do not infer compatibility through intermediate versions.
