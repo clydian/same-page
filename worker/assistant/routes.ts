@@ -22,6 +22,24 @@ import {
 import { hashRateLimitIdentity } from "../security/rate-limit";
 import { extract, parseScore, maxScoreBytes, openScore } from "./passage";
 
+type Charge = { points: number; midnight: number };
+
+// Adjust just this reservation. A late completion cannot debit or refund the next UTC day.
+export async function adjustCharge(
+  db: D1Database,
+  account: string,
+  cap: number,
+  charge: Charge,
+  points: number,
+) {
+  return db
+    .prepare(
+      "UPDATE rate_limits SET count=MIN(?1,count-?2+?3) WHERE key=?4 AND window_expires_at=?5 AND count>=?2 RETURNING count",
+    )
+    .bind(cap, charge.points, points, account, charge.midnight)
+    .first<number>("count");
+}
+
 // A score upload belongs to the score, but never overrides an explicit PDF version.
 export function notationOptions<T extends { id: string | null; linked: string | null }>(
   rows: T[],
@@ -91,9 +109,21 @@ assistantRoutes.post(
       return { remaining: Math.max(0, cap - (usage ?? 0)), total: cap };
     }
     let quota = await readBalance();
-    let lastCharge: { points: number; midnight: number } | undefined;
+    let lastCharge: Charge | undefined;
+    const reconcile = async (points: number) => {
+      if (!account || !lastCharge) return;
+      const charge = lastCharge;
+      lastCharge = undefined;
+      if (points === charge.points && Date.now() < charge.midnight) return;
+      const spent = await adjustCharge(c.env.DB, account, cap, charge, points);
+      quota =
+        spent === null || Date.now() >= charge.midnight
+          ? await readBalance()
+          : { remaining: cap - spent, total: cap };
+    };
+    config.settle = reconcile;
     config.spend = async (points) => {
-      if (quota && points > quota.remaining) throw c.json({ quota }, 429);
+      if (points > cap && account) throw c.json({ quota: await readBalance() }, 429);
       if (!account) return;
       const now = Date.now(),
         midnight = (Math.floor(now / 86400000) + 1) * 86400000;
@@ -462,14 +492,7 @@ assistantRoutes.post(
         if (error instanceof Response) return error;
         if (config.ai && freeAllocationExhausted(error)) {
           // Refund only the refused call, never a completed tool lookup or a new day's balance.
-          if (account && lastCharge) {
-            await c.env.DB.prepare(
-              "UPDATE rate_limits SET count=count-?1 WHERE key=?2 AND window_expires_at=?3 AND count>=?1",
-            )
-              .bind(lastCharge.points, account, lastCharge.midnight)
-              .run();
-            quota = await readBalance();
-          }
+          await reconcile(0);
           return c.json({ sharedQuota: true, quota }, 429);
         }
         const category = disconnect.signal.aborted
