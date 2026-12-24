@@ -76,9 +76,9 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
     await expect(score).toBeVisible();
     await ready(page);
     network.traffic.length = 0;
-    network.loseUploadResponse = true;
     await page.getByRole('button', { name: '上传 PDF', exact: true }).click();
     const upload = page.getByRole('dialog', { name: '上传 PDF', exact: true });
+    fixture.loseNextUploadResponse();
     await upload.getByLabel('选择 PDF 文件').setInputFiles({ name: '线路验证.pdf', mimeType: 'application/pdf', buffer: fixture.pdf });
     await expect(page.getByRole('region', { name: '操作提示' }).getByRole('status')).toHaveText('上传完成');
     assert.equal(network.uploads, 1);
@@ -86,7 +86,9 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
     assert.equal(used('backup', '/scores', 'POST'), false);
     assert.ok(network.traffic.some(event => event.method === 'GET' && /^\/api\/_entry\/backup\/.*\/scores\/uploads\/[^/?]+/.test(event.path)));
     await upload.getByRole('button', { name: '关闭', exact: true }).click();
-    await expect(page.getByRole('link', { name: '线路验证', exact: true })).toHaveCount(1);
+    const created = page.getByRole('link', { name: '线路验证', exact: true });
+    await expect(created).toHaveCount(1);
+    await expect(created).toHaveAttribute('href', `/app/choirs/${fixture.choirId}/scores/${network.createdScoreId}`);
 
     mark('permission-denied');
     const outsider = await browser.newContext(contextOptions);

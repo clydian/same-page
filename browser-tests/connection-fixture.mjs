@@ -13,6 +13,12 @@ export async function startConnectionFixture({ invite = false, nonMember = false
   let fixture;
   const servers = [];
   const network = { directBroken: false, backupBroken: false, loseUploadResponse: false, loseRhythmReceipt: false, uploads: 0, traffic: [], admissionFaults: { direct: null, backup: null }, attachmentFault: null, readFault: null };
+  function loseNextUploadResponse() {
+    // Isolate the post-commit fault. Chromium can replay a POST on a stale
+    // keep-alive socket before receiving any headers, even for a single XHR.
+    for (const server of servers) server.closeIdleConnections();
+    network.loseUploadResponse = true;
+  }
   try {
     execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', path.join(temporary, 'key.pem'), '-out', path.join(temporary, 'cert.pem'), '-days', '1', '-subj', '/CN=*.127.0.0.1.nip.io'], { stdio: 'ignore' });
     const tls = { key: await readFile(path.join(temporary, 'key.pem')), cert: await readFile(path.join(temporary, 'cert.pem')) };
@@ -42,13 +48,14 @@ export async function startConnectionFixture({ invite = false, nonMember = false
           if (upload && network.loseUploadResponse) {
             network.loseUploadResponse = false;
             if (upstream.status !== 201) throw new Error('fixture_upload_failed');
-            await upstream.arrayBuffer();
-            // Send a partial acknowledged response: Chromium may transparently
-            // retry a POST when the TCP connection dies before any headers.
-            response.writeHead(201, { 'content-type': 'application/json', 'content-length': '1000' });
-            response.write('{"score":', () => response.destroy()); return;
+            network.createdScoreId = (await upstream.json()).score.id;
+            // Flush the 201 and close cleanly with a deliberately short body.
+            response.writeHead(201, { 'content-type': 'application/json', 'content-length': '1000', connection: 'close' });
+            response.end('{"score":'); return;
           }
           const resultHeaders = Object.fromEntries(upstream.headers);
+          // Background reads can refill the idle pool between opening the picker and sending the file.
+          if (network.loseUploadResponse) resultHeaders.connection = 'close';
           delete resultHeaders['set-cookie']; delete resultHeaders['transfer-encoding'];
           if (resultHeaders['content-encoding']) { delete resultHeaders['content-encoding']; delete resultHeaders['content-length']; }
           if (network.loseRhythmReceipt && request.method === 'POST' && /\/rhythm\/questions\/[^/]+\/results$/.test(pathname) && upstream.status === 204) {
@@ -94,7 +101,7 @@ export async function startConnectionFixture({ invite = false, nonMember = false
       origins[entry] = `https://${host}.127.0.0.1.nip.io:${server.address().port}`;
     }
     fixture = await startStorageFixture({ authenticated: true, previewEntry: false, invite, nonMember, productAdmin, releaseChannels, script: 'dev', connectionOrigins: origins });
-    return { ...fixture, origins, network, stop: async () => {
+    return { ...fixture, origins, network, loseNextUploadResponse, stop: async () => {
       for (const server of servers) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
       await fixture.stop(); await rm(temporary, { recursive: true, force: true });
     } };
