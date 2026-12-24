@@ -250,6 +250,19 @@ it('reports annotation preparation separately from verified PDF bytes and never 
   expect(await findVerifiedOfflineScore(f.workspace)).toBeNull();
 });
 
+it('identifies device write failures and keeps the previous verified version', async () => {
+  const f = await fixture();
+  expect((await f.client().prepare('explicit', async () => f.bytes)).phase).toBe('ready');
+  const next = { ...f.score, currentVersion: { ...f.score.currentVersion, id: 'v2' } };
+  const put = vi.spyOn(localDatabase.offlineScores, 'put').mockImplementationOnce(() => {
+    throw new DOMException('Blob unavailable', 'UnknownError');
+  });
+  try {
+    expect(await f.client(next).prepare('explicit', async () => f.bytes)).toEqual({ phase: 'failed', reason: 'storage' });
+  } finally { put.mockRestore(); }
+  expect((await findVerifiedOfflineScore(f.workspace))?.versionId).toBe('v1');
+});
+
 it('isolates a malformed sibling snapshot and can replace a file whose snapshot is missing', async () => {
   const f = await fixture();
   const first = f.client().prepare('explicit');

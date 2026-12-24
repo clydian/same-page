@@ -287,6 +287,7 @@
   "offlineNotSaved": "Aún no guardado para uso sin conexión",
   "offlinePdfInvalid": "La copia nativa sin conexión no se puede analizar, las notas existentes permanecen.",
   "offlineReadFailed": "La lectura de la lista de música local falló, descárguela nuevamente; los billetes locales aún se conservarán.",
+  "offlineStorageFailed": "No se pudo guardar o verificar la copia sin conexión en este dispositivo. Revisa el espacio disponible y los permisos de almacenamiento del navegador e inténtalo de nuevo.",
   "offlineTimedOut": "Se agotó el tiempo para guardar la copia sin conexión. Inténtalo de nuevo. Tu copia anterior y tus anotaciones locales se conservan.",
   "offlineUse": "Usar sin conexión",
   "offlineVerified": "La copia sin conexión ha sido completamente verificada y se puede abrir sin conexión.",

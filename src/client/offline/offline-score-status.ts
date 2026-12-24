@@ -10,6 +10,10 @@ export function offlinePreparationDescription(preparation: OfflinePreparationSta
   if (preparation.phase === "failed") {
     if (preparation.reason === "timeout") return t("offlineTimedOut");
     if (preparation.reason === "annotations") return t("offlineAccessUnverified");
+    if (preparation.reason === "storage") {
+      if (copy?.record && !copy.invalid) return offlineDownloadFailure(t, copy.record, versionId);
+      return t("offlineStorageFailed");
+    }
     if (preparation.reason === "identity") return t("offlineNeedsSignIn");
     return copy ? offlineDownloadFailure(t, copy.record, versionId, copy.invalid) : t("offlineCopyUnconfirmed");
   }
