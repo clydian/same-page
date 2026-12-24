@@ -17,7 +17,7 @@ const recoveryCode = (await build({ stdin: { contents: `
   let release;
   window.setRecoverySafe = safe => { release?.(); release = safe ? undefined : holdUpdate(); };
   // About checks on mount as well as on a persisted return, after the new client can answer probes.
-  addEventListener('pageshow', () => void recovery.check());
+  addEventListener('pageshow', () => { window.shellCheck = recovery.check(); });
   setInterval(() => recovery.tick(), 250);
 `, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022' })).outputFiles[0].text;
 const digest = text => 'sha256-' + createHash('sha256').update(text).digest('base64');
@@ -117,6 +117,17 @@ async function active(page, expected) {
   }, expected);
 }
 const shells = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('same-page-shell-v2:')));
+// CHECK_SHELL replies before collecting old shells. That collection probes
+// open clients, and a postMessage after pagehide evicts Chromium's BFCache.
+// Queue behind it on the worker's lifecycle lock before leaving the page.
+async function leaveAfterCheck(page) {
+  await page.evaluate(async () => {
+    await window.shellCheck;
+    const scope = (await navigator.serviceWorker.ready).scope;
+    await navigator.locks.request('same-page-shell-v2:' + encodeURIComponent(scope) + ':lifecycle', () => {});
+  });
+  await page.goto(origin + '/api/outside');
+}
 try {
   for (const engine of [chromium, webkit]) {
     version = 1;
@@ -157,12 +168,12 @@ try {
         await pollPage(page, async () => (await caches.keys()).filter(name => name.startsWith('same-page-shell-v2:')).length <= 2);
       }
       version = historyVersion;
-      await page.goto(origin + '/api/outside'); await page.goBack({ waitUntil: 'commit' }); await page.waitForFunction(() => typeof window.fixtureBuild === 'string');
+      await leaveAfterCheck(page); await page.goBack({ waitUntil: 'commit' }); await page.waitForFunction(() => window.restores?.length > 0);
       const baselineRestored = await page.evaluate(() => window.restores.includes(true));
       if (!baselineRestored) console.log(engine.name(), 'BFCache not restored:', await page.evaluate(() => JSON.stringify(performance.getEntriesByType('navigation')[0]?.notRestoredReasons)));
       if (engine === chromium) assert.equal(baselineRestored, true, 'BFCache baseline did not really restore; do not count a fresh navigation as BFCache coverage');
       await page.evaluate(() => window.setRecoverySafe(false));
-      await page.goto(origin + '/api/outside');
+      await leaveAfterCheck(page);
       // The out-of-scope page cannot hold an update waiting. Drive the
       // handover from another App tab while the original is in BFCache.
       const updater = await context.newPage();
@@ -174,7 +185,7 @@ try {
       await updater.close();
       await page.bringToFront();
       version = restoredVersion;
-      await page.goBack({ waitUntil: 'commit' }); await page.waitForFunction(() => typeof window.fixtureBuild === 'string');
+      await page.goBack({ waitUntil: 'commit' }); await page.waitForFunction(() => window.restores?.length > 0);
       const restoredBuild = await page.evaluate(() => window.fixtureBuild);
       if (restoredBuild === buildId(historyVersion)) {
         assert.ok(await page.evaluate(() => window.restores.includes(true)), 'old page came from ordinary navigation');
