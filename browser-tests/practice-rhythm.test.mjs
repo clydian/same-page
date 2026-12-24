@@ -133,7 +133,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   const run = page.locator('.rhythm-run');
   const sheet = page.getByRole('dialog', { name: 'Your score', exact: true });
   const headline = sheet.locator('.practice-result-grade');
-  const dismiss = sheet.getByRole('button', { name: 'Got it', exact: true });
+  const dismiss = sheet.getByRole('button', { name: /^(Got it|Confirm score)$/ });
   const adjust = sheet.getByRole('button', { name: 'Adjust manually', exact: true });
   const automatic = sheet.getByText('Auto-adjust delay', { exact: true });
   const shift = run.getByRole('slider', { name: 'Adjust replay alignment' });
@@ -203,7 +203,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   const firstClick = sounds.find(sound => Math.abs(sound.duration - .012) < .00004);
   const firstAnswer = sounds.find(sound => sound.duration > .1);
   assert.ok(Math.abs(firstClick.when - firstAnswer.when - .010) < .001);
-  await run.getByRole('button', { name: 'Stop replay', exact: true }).click();
+  await run.getByRole('button', { name: 'Pause', exact: true }).click();
   await run.getByRole('button', { name: 'Restore initial alignment' }).click();
   await expect(shift).toHaveValue('-60');
   assert.equal(await thirdTapTime(), 500);
@@ -260,7 +260,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await closeSettings();
 
   await doTake([120, 126, 132, 138, 144, 150, 156, 162]);
-  await expect(sheet).toContainText('Not applied to this take');
+  await expect(sheet).toContainText('No consistent delay detected. Scored using your current settings.');
   await expect(run.locator('.rhythm-track-point[data-lane=score][data-status=onTime]')).toHaveCount(2);
   await automatic.click();
   await adjust.click();
@@ -270,7 +270,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   assert.equal(await thirdTapTime(), 542);
   const manualScore = await headline.locator('strong').textContent();
   await automatic.click();
-  await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (the taps could not be reliably aligned with the score)');
+  await expect(sheet.locator('.practice-result-offset')).toHaveText('No consistent delay detected. Scored using your current settings.');
   await expect(headline.locator('strong')).toHaveText(manualScore);
   assert.equal(await thirdTapTime(), 542);
   await dismiss.click();
@@ -327,22 +327,14 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await dismiss.click();
   assert.equal(writes.length, 4);
 
-  const noPublication = () => assert.rejects(page.waitForRequest(request =>
-    request.method() === 'POST' && request.url() === base + '/results', { timeout: 2000 }), { name: 'TimeoutError' });
   await retry.click();
   await doTake(Array(8).fill(0));
   await expect(headline).toContainText('100.00 points');
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  await Promise.all([noPublication(), page.getByRole('button', { name: 'Back to questions', exact: true }).click()]);
-  await expect(run).toHaveCount(0);
-
-  await page.getByRole('button', { name: /Rank alignment study/ }).click();
-  await doTake(Array(8).fill(0));
-  await expect(headline).toContainText('100.00 points');
+  await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await Promise.all([noPublication(), page.getByRole('button', { name: 'Edit question', exact: true }).click()]);
-  await expect(run).toHaveCount(0);
+  await expect(sheet).toBeVisible();
   assert.equal(writes.length, 4);
+  await dismiss.click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(() => writes.length).toBe(5);
 });

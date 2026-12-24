@@ -69,7 +69,7 @@ import { ZipReader } from '@coderline/alphatab/zip/ZipReader';
  * @internal
  */
 class StaffContext {
-    public slurStarts!: Map<string, Note>;
+    public slurStarts!: Map<string, { note: Note; placement: SlurPlacement }>;
     public currentDynamics = DynamicValue.F;
     public tieStarts!: Set<Note>;
     public tieStartIds!: Map<string, Note>;
@@ -85,7 +85,7 @@ class StaffContext {
         this.tieStarts = new Set<Note>();
         this.tieStartIds = new Map<string, Note>();
         this.slideOrigins = new Map<string, Note>();
-        this.slurStarts = new Map<string, Note>();
+        this.slurStarts = new Map();
     }
 }
 
@@ -3966,8 +3966,7 @@ export class MusicXmlImporter extends ScoreImporter {
 
         switch (element.getAttribute('type')) {
             case 'start':
-                note.slurPlacement = slurPlacement;
-                context.slurStarts.set(slurNumber, note);
+                context.slurStarts.set(slurNumber, { note, placement: slurPlacement });
                 break;
             case 'stop': {
                 // MusicXML slur numbers identify spans within a part, including
@@ -3982,17 +3981,13 @@ export class MusicXmlImporter extends ScoreImporter {
                         context = candidates[0]!;
                     }
                 }
-                if (context.slurStarts.has(slurNumber)) {
-                    note.isSlurDestination = true;
-                    const slurStart = context.slurStarts.get(slurNumber)!;
-                    // An explicit start owns the span. A stop-only declaration can
-                    // supply its side without changing a different outgoing slur here.
-                    if (slurStart.slurPlacement === SlurPlacement.Automatic) {
-                        slurStart.slurPlacement = slurPlacement;
-                    }
-                    slurStart.slurDestination = note;
-                    note.slurOrigin = slurStart;
-
+                const start = context.slurStarts.get(slurNumber);
+                if (start) {
+                    start.note.addPhraseSlur(
+                        note,
+                        slurNumber,
+                        start.placement === SlurPlacement.Automatic ? slurPlacement : start.placement
+                    );
                     context.slurStarts.delete(slurNumber);
                 }
                 break;

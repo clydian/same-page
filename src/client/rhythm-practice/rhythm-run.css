@@ -1,44 +1,34 @@
-.rhythm-run {
-  --rhythm-on-time: var(--muted);
-  --rhythm-early: var(--brand);
-  --rhythm-late: var(--feedback-detuned);
-  --rhythm-missed: var(--feedback-wrong);
-  --rhythm-extra: var(--feedback-wrong);
-}
 .rhythm-run:not([data-reviewing]) { min-block-size: 18rem; }
 .challenge-workspace[data-rhythm][data-practice] .challenge-page { overflow-y: auto; }
 body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-region {
   inset-block-start: calc(var(--safe-top) + 4.5rem);
   inset-block-end: auto;
 }
-.rhythm-run [data-status='onTime'] { --rhythm-ink: var(--rhythm-on-time); }
-.rhythm-run [data-status='early'] { --rhythm-ink: var(--rhythm-early); }
-.rhythm-run [data-status='late'] { --rhythm-ink: var(--rhythm-late); }
-.rhythm-run [data-status='missed'] { --rhythm-ink: var(--rhythm-missed); }
-.rhythm-run [data-status='extra'] { --rhythm-ink: var(--rhythm-extra); }
+.rhythm-run [data-status='onTime'] { --rhythm-ink: var(--feedback-in-tune); }
+.rhythm-run :is([data-status='early'], [data-status='late']) { --rhythm-ink: var(--feedback-detuned); }
+.rhythm-run :is([data-status='missed'], [data-status='extra']) { --rhythm-ink: var(--feedback-wrong); }
+.rhythm-run .challenge-notation-sheet { --score-timing: #b65400; }
+[data-ui-theme="dark"] .rhythm-run .challenge-notation-sheet { --score-timing: #b94d00; }
+.rhythm-run :is([data-challenge-feedback='early'], [data-challenge-feedback='late']) {
+  --note-feedback-ink: var(--score-timing);
+}
+.rhythm-score-marks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.rhythm-score-marks span {
+  position: absolute; display: grid; place-items: center; color: var(--feedback-detuned);
+  font-size: 12px; line-height: 1; font-weight: 600; white-space: nowrap;
+}
 .rhythm-glyph {
-  display: block; inline-size: 10px; block-size: 10px; flex: none;
-  box-sizing: border-box; border: 2px solid var(--rhythm-ink, currentColor);
-  border-radius: 50%; background: var(--score-paper);
+  display: block; inline-size: 8px; block-size: 8px; box-sizing: border-box;
+  border: 2px solid currentColor; border-radius: 50%; background: var(--score-paper);
 }
-[data-status='onTime'] .rhythm-glyph {
-  inline-size: 6px; block-size: 6px; border-width: 1px; opacity: .66;
+[data-lane='you'] .rhythm-glyph { background: currentColor; }
+.rhythm-track-point b {
+  position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  font-size: .76rem; line-height: 1.2;
 }
-:is([data-status='early'], [data-status='late']) .rhythm-glyph,
-[data-status='extra'] .rhythm-glyph { border: 0; border-radius: 0; background: var(--rhythm-ink); }
-[data-status='early'] .rhythm-glyph { clip-path: polygon(0 50%, 90% 0, 90% 100%); }
-[data-status='late'] .rhythm-glyph { clip-path: polygon(100% 50%, 10% 0, 10% 100%); }
-[data-status='missed'] .rhythm-glyph { border-style: dashed; }
-[data-status='extra'] .rhythm-glyph { transform: rotate(45deg) scale(.84); }
-.rhythm-score-marks { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.rhythm-score-marks [data-mark] {
-  position: absolute; transform: translateX(-50%); display: grid; place-items: center;
-  inline-size: 14px; block-size: 12px;
-}
-.rhythm-score-marks .rhythm-glyph { scale: .76; }
-.rhythm-score-marks [data-status='onTime'] { --rhythm-ink: var(--score-in-tune); }
-.rhythm-score-marks :is([data-status='early'], [data-status='late'], [data-status='missed']) { --rhythm-ink: var(--score-wrong); }
-.rhythm-score-marks [data-selected='true'] { z-index: 1; border-radius: 4px; outline: 1.5px solid var(--brand); background: var(--score-paper); }
+.rhythm-track .rhythm-track-lines { clip-path: inset(22px 0); }
+.rhythm-track-point[data-lane='you'] b { top: calc(50% + 12px); }
+.rhythm-track-point[data-lane='score'] b { bottom: calc(50% + 12px); }
 .rhythm-controls {
   flex: none; display: grid; gap: .35rem; border-block-start: 1px solid var(--line);
   padding: .5rem .75rem calc(.65rem + var(--safe-bottom));
@@ -65,15 +55,15 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-run[data-adjusting] > .challenge-score-view { flex: 0 1 auto; max-block-size: min(31dvh, 20rem); }
 .rhythm-run[data-adjusting] .challenge-notation { flex: 0 1 auto; min-block-size: 3.5rem; }
 .rhythm-track-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
-.rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, 44px); align-items: center; padding-inline-end: .5rem; font-size: .82rem; }
+.rhythm-track-lanes { display: grid; grid-template-rows: repeat(2, 44px); align-content: center; align-items: center; padding-inline-end: .5rem; font-size: .82rem; }
 .rhythm-track-viewport { overflow-x: auto; overscroll-behavior-inline: contain; min-inline-size: 0; direction: ltr; }
 .rhythm-track-strip { --rhythm-track-density: 160px; background: var(--score-paper); }
 .rhythm-track-axis { position: relative; }
 .rhythm-track-lines { position: absolute; inset: 0; pointer-events: none; }
 .rhythm-beat-line { stroke: var(--line); stroke-width: 1; }
 .rhythm-bar-line { stroke: var(--muted); stroke-width: 1.25; opacity: .65; }
-.rhythm-connection { stroke: var(--rhythm-ink); stroke-width: 1.6; opacity: .7; }
-.rhythm-connection[data-status='onTime'] { opacity: .22; stroke-width: 1; }
+.rhythm-connection { stroke: var(--rhythm-ink); stroke-width: 1.6; opacity: .9; }
+.rhythm-connection[data-status='onTime'] { opacity: .85; stroke-width: 1.8; }
 .rhythm-connection[data-selected='true'] { opacity: 1; stroke-width: 2.5; }
 .rhythm-track-point {
   position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center;
@@ -85,6 +75,7 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-track-point[aria-pressed='true'] span { outline: 2px solid var(--brand); background: var(--score-paper); }
 .rhythm-track-point:focus-visible span { outline: 2px solid var(--brand); outline-offset: 2px; }
 .rhythm-track-cursor { position: absolute; inset-block: 0; inline-size: 2px; background: var(--score-cursor); pointer-events: none; z-index: 1; }
+.rhythm-track :is(.rhythm-track-cursor, .rhythm-track-selection) { inset-block: 22px; }
 .rhythm-live-track { pointer-events: none; }
 .rhythm-live-track .rhythm-track-lanes { grid-template-rows: repeat(2, 24px); }
 .rhythm-live-track .rhythm-track-viewport { overflow: hidden; }
@@ -101,7 +92,7 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 }
 .rhythm-track-detail output { flex: 1 1 auto; min-inline-size: 0; font-variant-numeric: tabular-nums; }
 .rhythm-track-detail output span { font-weight: 650; }
-.rhythm-track-detail output strong { color: var(--ink); }
+.rhythm-track-detail output b { color: var(--rhythm-ink); font-weight: 650; }
 .rhythm-track-detail output small { color: var(--muted); font-size: .86em; }
 .rhythm-track-detail .icon-button { flex: none; min-inline-size: 44px; min-block-size: 44px; }
 .rhythm-review-adjustment { display: grid; gap: .25rem; padding-block: .15rem; }

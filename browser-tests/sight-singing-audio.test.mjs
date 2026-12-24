@@ -1,3 +1,4 @@
+import { observeSingingReview } from './singing-review-audio.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
   });
   const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  await context.addInitScript(observeSingingReview);
   await context.addInitScript(() => {
     // Model an output route restart during microphone acquisition with a real AudioContext.
     const resume = AudioContext.prototype.resume;
@@ -61,11 +63,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     await settings.getByRole('button', { name: '混音台', exact: true }).click();
   };
   const mixer = page.getByRole('dialog', { name: '混音台', exact: true });
-  const openMixer = async () => {
-    await expect(button('混音台')).toBeHidden();
-    await button('回听').click();
-    await button('混音台').click();
-  };
+  const openMixer = () => button('混音台').click();
   const voice = mixer.getByRole('slider', { name: '回放人声音量' });
   const piano = mixer.getByRole('slider', { name: '正确解答钢琴音量' });
   const run = page.locator('.challenge-run');
@@ -81,36 +79,29 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
     while (performance.now() < until) { /* keep the main thread busy */ }
   });
   await expect(run).toHaveAttribute('data-phase', 'result', { timeout: 10_000 });
-  await page.getByRole('button', { name: '知道了', exact: true }).click();
   await expect(graph).toBeVisible();
   const clicks = await page.evaluate(() => window.sightSingingClicks);
   assert.equal(clicks.length, 12, 'four count-in clicks and eight singing clicks');
   assert.ok(clicks.every(({ when, queuedAt }) => queuedAt < when), `clicks must reach Web Audio before their beat: ${JSON.stringify(clicks)}`);
 
-  const audio = run.locator('audio');
-  const peak = () => audio.evaluate(async player => {
-    const wav = new DataView(await (await fetch(player.src)).arrayBuffer());
-    let maximum = 0;
-    for (let offset = 44; offset < wav.byteLength; offset += 2) maximum = Math.max(maximum, Math.abs(wav.getInt16(offset, true)));
-    return maximum;
-  });
-  await expect(button('回听')).toBeEnabled();
+  await page.getByRole('dialog', { name: '本次成绩' }).getByRole('button', { name: /^(确认成绩|知道了)$/ }).click();
+  await button('回听').click();
+  const levels = () => page.evaluate(() => window.reviewSources.map(({ gain }) => Math.round(gain.gain.value * 100)));
+  await expect.poll(levels).toEqual([78, 100]);
+  assert.ok(await page.evaluate(() => window.reviewSources.every(({ node }) =>
+    node.buffer.getChannelData(0).some(value => Math.abs(value) > .001))));
   await openMixer();
-  await expect(piano).toHaveValue('1');
   await piano.fill('0');
-  await expect(run).not.toHaveAttribute('data-replaying');
-  await expect(mixer).toBeVisible();
-  await button('关闭').click();
-  await expect(button('练习设置')).toBeFocused();
-  assert.ok(await peak() > 0, 'the microphone recording stays audible with the piano muted');
-  await openMixer();
+  await expect.poll(levels).toEqual([78, 0]);
+  await expect(run).toHaveAttribute('data-replaying', 'true');
   await voice.fill('0');
+  await expect.poll(levels).toEqual([0, 0]);
   await button('关闭').click();
-  assert.equal(await peak(), 0, 'muting both replay channels renders silence');
+  await expect(run.locator('.practice-review-muted')).toContainText('已静音');
   await openMixer();
   await piano.fill('0.5');
+  await expect.poll(levels).toEqual([0, 50]);
   await button('关闭').click();
-  assert.ok(await peak() > 0, 'the piano stays audible with the microphone recording muted');
 
   await withBrowserEvidence(context, 'artifacts/verification/sight-singing-audio/reload', async () => {
     // The fresh document opens the question list. Loading the score moves the practice header.

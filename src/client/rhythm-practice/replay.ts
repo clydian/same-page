@@ -27,6 +27,7 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
   const active = useRef<RhythmAudioRun>(null);
   const outputs = useRef<{ taps: GainNode; answer: GainNode }>(null);
   const [time, setTime] = useState<number | null>(null);
+  const [ended, setEnded] = useState(false);
   const [playing, setPlaying] = useState(false);
   const dispose = useCallback(() => {
     const replay = active.current;
@@ -37,7 +38,7 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
   const stop = useCallback((reset = false) => {
     dispose();
     setPlaying(false);
-    if (reset) setTime(null);
+    if (reset) { setTime(null); setEnded(false); }
   }, [dispose]);
 
   useEffect(() => {
@@ -53,10 +54,15 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
     current.answer.gain.setTargetAtTime(answer, now, .01);
   }, [taps, answer]);
 
-  const toggle = async (score: RhythmScore, duration: number, part: PlaybackNote[]) => {
-    if (active.current) { stop(); return; }
+  const play = async (score: RhythmScore, duration: number, part: PlaybackNote[], restart: boolean, range?: { start: number; end: number }) => {
+    dispose();
     const bounds = reviewPlaybackBounds(score, duration);
-    const from = time === null || time >= bounds.end ? bounds.start : time;
+    if (range) {
+      bounds.start = Math.min(range.start, score.taps[0]?.time ?? range.start);
+      bounds.end = Math.max(range.end, (score.taps.at(-1)?.time ?? -Infinity) + .02);
+    }
+    const from = restart || ended || time === null || time >= bounds.end ? bounds.start : time;
+    setEnded(false);
     let replay: RhythmAudioRun | undefined;
     const interrupt = () => { stop(); onError(); };
     try {
@@ -80,7 +86,7 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
         audio.animate(now => {
           const elapsed = Math.max(0, rhythmElapsed(now, origin));
           setTime(Math.min(bounds.end, from + elapsed));
-          if (from + elapsed >= bounds.end + .02) stop(true);
+          if (from + elapsed >= bounds.end + .02) { stop(); setEnded(true); setTime(null); }
         });
       });
     } catch {
@@ -89,5 +95,5 @@ export function useRhythmReplay({ taps, answer }: RhythmReviewMix, onError: () =
     }
   };
 
-  return { time, playing, stop, toggle };
+  return { time, playing, ended, stop, play };
 }

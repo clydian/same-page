@@ -59,7 +59,40 @@ function dualArticulation(accent, reversed) {
   return scoreXml(`<measure number="1">${attrs.replace('<beats>1</beats>', '<beats>4</beats>')}${first}${second}</measure>`);
 }
 
+// #498: two numbered slurs leave the same head. The short span takes
+// placement from its stop; the long span's explicit start wins over its stop.
+function sharedHead(short, long) {
+  const marks = value => value ? `<notations>${value}</notations>` : '';
+  const starts = (short ? '<slur type="start" number="1"/>' : '') +
+    (long ? '<slur type="start" number="2" placement="below"/>' : '');
+  const first = note('G', 3, marks(starts));
+  const second = note('A', 3, short ? slur('stop', '1') : '');
+  const last = note('B', 3, long ? slur('stop', '2') : '')
+    .replace('<duration>1</duration><type>quarter</type>', '<duration>2</duration><type>half</type>');
+  const header = attrs.replace('<beats>1', '<beats>4').replace('</clef>', '<clef-octave-change>-1</clef-octave-change></clef>');
+  return scoreXml(`<measure number="1">${header}${first}${second}${last}</measure>`);
+}
+
 for(const layout of [at.LayoutMode.Page,at.LayoutMode.Horizontal]) {
+ test(`shared-head phrase slurs keep both independent curves across native JSON (${at.LayoutMode[layout]})`, () => {
+   const both = capture(sharedHead(true, true), layout);
+   const plain = capture(sharedHead(false, false), layout);
+   const paths = result => result.svg.match(/<path\b[^>]*>/g) ?? [];
+   const controls = [capture(sharedHead(true, false), layout), capture(sharedHead(false, true), layout)];
+   assert.deepEqual(controls.map(item => paths(item).length), [1, 1]);
+   assert.deepEqual(paths(both).sort(), controls.flatMap(paths).sort());
+   const notes = both.score.tracks[0].staves[0].bars[0].voices[0].beats.flatMap(beat => beat.notes);
+   assert.equal(notes.length, 3);
+   const spans = notes[0].outgoingPhraseSlurs;
+   assert.deepEqual(spans.map(s => [s.number, s.placement, notes.indexOf(s.destination)]),
+     [['1', at.model.SlurPlacement.Above, 1], ['2', at.model.SlurPlacement.Below, 2]]);
+   for (const span of spans) {
+     assert.equal(span.origin, notes[0]);
+     assert.equal(span.destination.incomingPhraseSlurs[0], span);
+   }
+   assert.deepEqual(both.bounds, plain.bounds);
+   assert.deepEqual(both.events, plain.events);
+ });
  test(`dual articulations survive native JSON in either source order (${at.LayoutMode[layout]})`, () => {
    for (const [accent, accentuation, glyph] of [
      ['accent', at.model.AccentuationType.Normal, at.model.MusicFontSymbol.ArticAccentBelow],

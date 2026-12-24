@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { mixPianoAnswer } from './challenge-audio';
+import { preparePianoAnswer } from './challenge-audio';
 import type { PlaybackNote } from './melody';
 import type { assessNotes } from './pitch-feedback';
-import type { ChallengeMix } from './use-challenge-mix';
 
 type Review = ReturnType<typeof assessNotes>;
-type Answer = { status: 'ready'; url: string; buffer: AudioBuffer } | { status: 'failed' };
+type Answer = { status: 'ready'; stems: Awaited<ReturnType<typeof preparePianoAnswer>> } | { status: 'failed' };
 
 function pianoNotes(notes: PlaybackNote[], review: Review) {
   const octaves = new Map<number, number>();
@@ -23,33 +22,30 @@ function pianoNotes(notes: PlaybackNote[], review: Review) {
 }
 
 export function useChallengeAnswer(recording: Blob | undefined, review: Review | undefined, notes: PlaybackNote[],
-  { voice, answer: piano }: Pick<ChallengeMix, 'voice' | 'answer'>, duration: number, latency: number) {
+  duration: number, latency: number) {
   const [attempt, setAttempt] = useState(0);
-  const [prepared, setPrepared] = useState<{ recording: Blob; review: Review; notes: PlaybackNote[]; voice: number; piano: number; latency: number; attempt: number; answer: Answer }>();
+  const [prepared, setPrepared] = useState<{ recording: Blob; review: Review; notes: PlaybackNote[]; latency: number; attempt: number; answer: Answer }>();
   const current = prepared && prepared.recording === recording && prepared.review === review && prepared.latency === latency &&
-    prepared.notes === notes && prepared.voice === voice && prepared.piano === piano && prepared.attempt === attempt;
+    prepared.notes === notes && prepared.attempt === attempt;
   if (prepared && !current) setPrepared(undefined);
   useEffect(() => {
     if (!recording || recording.size <= 44 || !review) return;
     let active = true;
-    let url: string | undefined;
     // Coalesce range input events before rendering another full recording.
     const timer = setTimeout(async () => {
       try {
-        const { buffer, file } = await mixPianoAnswer(recording, pianoNotes(notes, review), voice, piano, duration, latency);
+        const stems = await preparePianoAnswer(recording, pianoNotes(notes, review), duration, latency);
         if (!active) return;
-        url = URL.createObjectURL(file);
-        setPrepared({ recording, review, notes, voice, piano, latency, attempt, answer: { status: 'ready', url, buffer } });
+        setPrepared({ recording, review, notes, latency, attempt, answer: { status: 'ready', stems } });
       } catch {
-        if (active) setPrepared({ recording, review, notes, voice, piano, latency, attempt, answer: { status: 'failed' } });
+        if (active) setPrepared({ recording, review, notes, latency, attempt, answer: { status: 'failed' } });
       }
     }, 150);
     return () => {
       active = false;
       clearTimeout(timer);
-      if (url) URL.revokeObjectURL(url);
     };
-  }, [recording, review, notes, voice, piano, duration, latency, attempt]);
+  }, [recording, review, notes, duration, latency, attempt]);
 
   const answer = current ? prepared.answer : { status: recording && recording.size > 44 ? 'preparing' as const : 'unavailable' as const };
   return { answer, retryAnswer: () => setAttempt(value => value + 1) };
