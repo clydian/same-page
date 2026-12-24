@@ -227,6 +227,8 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await row("合成站位图.png").click();
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await close();
+    // Unload before reconnecting so the old page cannot renew its session over the new login.
+    await page.goto("about:blank");
     await context.setOffline(false);
 
     // The other member can see the same cloud metadata. They have not opened

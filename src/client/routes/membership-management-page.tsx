@@ -16,13 +16,12 @@ import { useAppNavigation } from "../navigation/navigation-context";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
-import { DriveSettingsContent } from "../score-library/drive-settings-content";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 type State = ReturnType<typeof managedMembershipsSchema.parse>;
 type Member = State["memberships"][number];
 type Layer = { slot: string; name: string };
-export default function MembershipManagementPage({ choirId, resource, preview }: MemberProps) {
+export default function MembershipManagementPage({ choirId, resource, preview, setDetail }: MemberProps) {
   const t = useMessages("library");
   const compact = useCompactLayout();
   const navigation = useAppNavigation();
@@ -100,8 +99,14 @@ export default function MembershipManagementPage({ choirId, resource, preview }:
       setConfirmation({ title: t("membershipManagementTransferOwnership"), action: t("membershipManagementConfirmTransfer"), message: t("membershipManagementTransferOwnershipExplicitOperation", { displayName: selected.displayName, value2: describe(former.operations, layers, t), value3: describe(former.management, layers, t) }), onConfirm: async () => { await mutate("ownership", { membershipId: selected.id, confirm: true }); } });
     }} />;
 
-  return <DriveSettingsContent choirId={choirId} name={resource.data?.overview.name ?? preview?.name} section="memberships" className="lifecycle-page" wideSection
-    detail={mobileDetail && selected ? { title: selected.displayName, backLabel: t("membershipBackToList"), onBack: () => navigation.back(listPath, "parent", routeState) } : undefined}>
+  const title = mobileDetail ? selected?.displayName : undefined;
+  useLayoutEffect(() => {
+    if (title === undefined) return;
+    setDetail({ title, backLabel: t("membershipBackToList"), backTo: listPath });
+    return () => setDetail(undefined);
+  }, [title, listPath, setDetail, t]);
+
+  return <>
     {exitDialog}
     {!resource.data && <SettingsPreview section="memberships" preview={preview} loading={!resource.error} />}
     {resource.data && !resource.data.overview.isMember && <p className="settings-copy">{t("membershipManagementMemberListPersonalPermissions")}</p>}
@@ -143,7 +148,7 @@ export default function MembershipManagementPage({ choirId, resource, preview }:
     <SettingsFeedback loading={false} loadError={resource.error ? settingsError(resource.error, t("membershipManagementMemberListUpdateFailed")) : null} message={message} retry={() => void reload().catch(() => undefined)} />
     {(Boolean(resource.error) || needsRefresh) && <Button className="secondary-button" isDisabled={busy || loading} onPress={() => void reload().catch(() => undefined)}>{t("membershipManagementRereadMemberList")}</Button>}
     <ConfirmDialog confirmation={confirmation} busy={busy} onClose={() => setConfirmation(null)} />
-  </DriveSettingsContent>;
+  </>;
 }
 function PermissionPeople({ title, members }: { title: string; members: Member[] }) {
   const t = useMessages("library");
