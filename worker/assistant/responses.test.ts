@@ -391,11 +391,12 @@ test("closed inline Markdown streams immediately while a split tool fence stays 
 test("lesson keeps wire fragments out of streamed prose and distinguishes a real tool step", async () => {
   const { lesson } = await import("./lesson");
   const run = vi.fn(),
+    trace = vi.fn(),
     step = vi.fn(),
     delta = vi.fn();
   const ask = (question: string) =>
     lesson(
-      { model: "gemma", ai: { run } as unknown as Ai, step, delta },
+      { model: "gemma", ai: { run } as unknown as Ai, trace, step, delta },
       question,
       [],
       1,
@@ -407,6 +408,7 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
       async () => {},
       undefined,
       false,
+      true,
       true,
     );
   const intro = "**先单独唱旋律。**\n";
@@ -449,10 +451,7 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
     )
     .mockResolvedValueOnce(frame({ content: intro }, "stop"));
   expect((await ask("请演示不同的 A2UI 组件")).answer.surfaces).toEqual([surface]);
-  expect(run.mock.calls[1][1]).toMatchObject({
-    tool_choice: "required",
-    tools: [{ function: { name: "show_components" } }],
-  });
+  expect(run.mock.calls[1][1].tool_choice).toBe("auto");
   expect(run.mock.calls[2][1].tool_choice).toBe("auto");
   expect(step).toHaveBeenCalledWith({ finish: "tool-calls", toolStage: "call", suppressed: false });
 
@@ -465,6 +464,37 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
   expect(delta.mock.calls.at(-1)).toEqual([intro]);
   run.mockResolvedValueOnce(frame({ content: intro }, "length"));
   await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  const bad = { components: [{ id: "root", component: "Card", children: ["not_logged"] }] };
+  run
+    .mockResolvedValueOnce(
+      frame(
+        {
+          tool_calls: [
+            {
+              index: 0,
+              id: "bad",
+              type: "function",
+              function: {
+                name: "show_components",
+                arguments: JSON.stringify({ surface: bad }),
+              },
+            },
+          ],
+        },
+        "tool_calls",
+      ),
+    )
+    .mockResolvedValueOnce(frame({ content: intro }, "stop"));
+  const partial = await ask("展示组件");
+  expect(partial.componentError).toBe(true);
+  expect(partial.answer.blocks).toEqual([{ type: "Text", text: intro.trim() }]);
+  const feedback = run.mock.calls.at(-1)?.[1].messages.at(-1).content;
+  expect(JSON.parse(feedback)).toMatchObject({
+    surfaceAccepted: false,
+    problem: { code: "schema", index: 0, field: "child" },
+  });
+  expect(trace).toHaveBeenCalledWith(expect.objectContaining({ issue: "schema", componentIndex: 0 }));
+  expect(feedback + JSON.stringify(trace.mock.calls)).not.toContain("not_logged");
   expect(JSON.stringify(step.mock.calls)).not.toMatch(/components|旋律|低声部/);
 });
 
@@ -644,15 +674,17 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
         ]),
       });
     }
-    const call =
-      step === 0
-        ? { name: "read_musicxml", arguments: '{"bars":[7,8],"widgets":["Voice"]}' }
-        : { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"P2.1.1"}' };
-    const delta =
-      step < 2
-        ? { tool_calls: [{ index: 0, id: "c" + step, type: "function", function: call }] }
-        : { content: "Alto" };
-    return frame(delta, step < 2 ? "tool_calls" : "stop");
+    const call = [
+      { name: "read_musicxml", arguments: '{"bars":[7,8],"widgets":["Voice"]}' },
+      { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"P2.1.1"}' },
+      { name: "read_musicxml", arguments: '{"start":1,"count":2,"widgets":["Voice"],"voice":"Alto"}' },
+      { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"Soprano"}' },
+      { name: "read_musicxml", arguments: '{"start":2,"count":1,"widgets":["Voice"],"voice":"Alto"}' },
+    ][step];
+    const delta = call
+      ? { tool_calls: [{ index: 0, id: "c" + step, type: "function", function: call }] }
+      : { content: "Alto" };
+    return frame(delta, call ? "tool_calls" : "stop");
   });
   const result = await lesson(
     { model: "gemma", ai: { run } as unknown as Ai },
@@ -665,11 +697,19 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
     undefined,
     new AbortController().signal,
     async () => {},
+    undefined,
+    false,
+    true,
+    true,
   );
-  expect(result.answer.blocks).toContainEqual({ type: "Voice", voice: "P2.1.1" });
+  expect(result.answer.blocks.slice(1)).toEqual(
+    ["P2.1.1", "P1.1.1", "P2.1.1"].map((voice) => ({ type: "Voice", voice })),
+  );
+  expect(result.excerpts?.[1].map((b) => b.number)).toEqual(["7", "8"]);
+  expect(result.excerpts?.[3]).toBeUndefined();
 });
 
-test("catalog readers can request repeated surfaces and a late-entering line, never unrelated launchers", async () => {
+test("catalog readers can retry rejected surfaces and a late-entering line, never unrelated launchers", async () => {
   const { lesson } = await import("./lesson");
   const { openScore } = await import("./passage");
   const read = openScore(
@@ -684,11 +724,12 @@ test("catalog readers can request repeated surfaces and a late-entering line, ne
   const surface = { components: [{ id: "root", component: "Text", text: "先听" }] };
   const run = vi.fn();
   const show = { surface, widgets: ["Pitch", "Practice"] };
+  const again = { start: 1, count: 1, widgets: ["Voice"] };
   const unavailable = {
     surface: { components: [{ id: "root", component: "AudioPlayer", url: "scoreAudio" }] },
   };
-  for (const [i, args] of [{ start: 1, count: 1, widgets: ["Voice"] }, unavailable, show, show].entries()) {
-    const name = i ? "show_components" : "read_musicxml";
+  for (const [i, args] of [again, unavailable, again, show, show].entries()) {
+    const name = args === again ? "read_musicxml" : "show_components";
     run.mockResolvedValueOnce(
       frame(
         {
@@ -717,8 +758,13 @@ test("catalog readers can request repeated surfaces and a late-entering line, ne
     false,
     true,
   );
-  expect(check).toHaveBeenCalledTimes(4);
-  expect(result.answer.surfaces).toEqual([surface, surface]);
+  expect(check).toHaveBeenCalledTimes(5);
+  expect(result.answer.surfaces).toEqual([surface]);
+  expect(result.componentError).toBeUndefined();
+  expect(JSON.parse(run.mock.calls[2][1].messages.at(-1).content)).toMatchObject({
+    problem: { code: "media" },
+    readerComponents: [{ type: "Voice" }],
+  });
   expect(result.answer.blocks).toEqual([
     { type: "Text", text: "先休止一拍。" },
     { type: "Voice", voice: "P1.1.1" },
