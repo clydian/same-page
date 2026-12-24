@@ -104,7 +104,12 @@ for (const [name, engine, viewport] of [
       expect(box.y + box.height).toBeLessThanOrEqual(bounds.y);
       await tool.click({ trial: true });
     }
-    if (tablet) expect(await edges(tools)).toEqual(await edges(navigation.locator(".bottom-navigation-items")));
+    if (tablet) {
+      const row = await edges(tools);
+      const bar = await edges(navigation.locator(".bottom-navigation-items"));
+      expect(row.left).toBeGreaterThanOrEqual(bar.left);
+      expect(row.left - bar.left).toBe(bar.right - row.right);
+    }
   }
   if (tablet) await page.setViewportSize(viewport);
   await navigateWithData("sight-singing/questions", () => challenge.click());
@@ -145,7 +150,10 @@ for (const [name, engine, viewport] of [
   if (tablet) {
     const pitchEdges = await edges(pitch);
     const metronomeEdges = await edges(metronome);
-    expect({ left: pitchEdges.left, right: metronomeEdges.right }).toEqual(workspaceEdges);
+    const piano = page.getByRole("link", { name: "钢琴", exact: true });
+    const pianoEdges = await edges(piano);
+    expect((await piano.boundingBox()).y).toBe((await pitch.boundingBox()).y);
+    expect({ left: pitchEdges.left, right: pianoEdges.right }).toEqual(workspaceEdges);
     expect(pitchEdges.right).toBeLessThan(metronomeEdges.left);
     await page.goto(app.origin + "/mine");
     await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();
