@@ -34,8 +34,14 @@ const draftAction = z.strictObject({
 
 // Narrow the published v1 schemas to local, typed fields and a bounded tree.
 // No templates, function calls, arbitrary URLs, shared subtrees or external events.
-export function validSurface({ components, dataModel = {} }: Surface) {
-  if (JSON.stringify([components, dataModel]).length > 12000) return false;
+export function surfaceIssue({ components, dataModel = {} }: Surface) {
+  let index = -1;
+  const issue = (code: "budget" | "tree" | "binding" | "schema" | "media" | "action", field?: string) => ({
+    code,
+    index: index < 0 ? undefined : index,
+    field,
+  });
+  if (JSON.stringify([components, dataModel]).length > 12000) return issue("budget");
   const children = new Map<string, string[]>();
   function safe(value: unknown, depth = 0): boolean {
     if (depth > 6) return false;
@@ -51,20 +57,48 @@ export function validSurface({ components, dataModel = {} }: Surface) {
     );
   }
   for (const { id, component, ...props } of components) {
+    index++;
+    if (children.has(id)) return issue("tree", "id");
+    if (!safe(props)) return issue("binding");
+    if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media])
+      return issue("media", "url");
     const api = BASIC_COMPONENTS.find((c) => c.name === component);
-    if (!api || children.has(id) || !safe(props) || !api.schema.safeParse(props).success) return false;
-    if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media]) return false;
-    if (props.posterUrl !== undefined || props.variant === "obscured") return false;
-    if (component === "Icon" && !icons.some((name) => name === props.name)) return false;
-    if (component === "Button" && !draftAction.safeParse(props.action).success) return false;
-    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return false;
+    const parsed = api?.schema.safeParse(props);
+    if (!parsed?.success) {
+      // Never echo arbitrary keys, ids, values or provider error messages.
+      const field = parsed?.error.issues[0]?.path[0];
+      return issue(
+        "schema",
+        typeof field === "string" &&
+          [
+            "child",
+            "children",
+            "tabs",
+            "label",
+            "value",
+            "text",
+            "action",
+            "options",
+            "name",
+            "trigger",
+            "content",
+          ].includes(field)
+          ? field
+          : undefined,
+      );
+    }
+    if (props.posterUrl !== undefined || props.variant === "obscured") return issue("schema");
+    if (component === "Icon" && !icons.some((name) => name === props.name)) return issue("schema");
+    if (component === "Button" && !draftAction.safeParse(props.action).success)
+      return issue("action", "action");
+    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return issue("schema");
     if (
       component === "Slider" &&
       (Number(props.max) <= Number(props.min ?? 0) || Number(props.steps ?? 1) > 1000)
     )
-      return false;
+      return issue("schema");
     for (const [key, v] of Object.entries(props)) {
-      if (key === "value" && (!v || typeof v !== "object")) return false;
+      if (key === "value" && (!v || typeof v !== "object")) return issue("binding", "value");
       if (v && typeof v === "object" && "@path" in v) {
         const field = dataModel[String(v["@path"]).slice(1)];
         if (
@@ -77,15 +111,15 @@ export function validSurface({ components, dataModel = {} }: Surface) {
                   ? "number"
                   : "string")
         )
-          return false;
+          return issue("binding");
       }
     }
-    if (props.children && !Array.isArray(props.children)) return false;
+    if (props.children && !Array.isArray(props.children)) return issue("schema");
     const refs =
       props.children ??
       (props.tabs as { child: string }[] | undefined)?.map((t) => t.child) ??
       (props.child ? [props.child] : props.trigger ? [props.trigger, props.content] : []);
-    if ((props.children || props.tabs) && !(refs as string[]).length) return false;
+    if ((props.children || props.tabs) && !(refs as string[]).length) return issue("tree");
     children.set(id, refs as string[]);
   }
   function visit(id: string, depth: number): boolean {
@@ -94,7 +128,8 @@ export function validSurface({ components, dataModel = {} }: Surface) {
     children.delete(id);
     return refs.every((ref) => visit(ref, depth + 1));
   }
-  return visit("root", 0) && !children.size;
+  index = -1;
+  if (!visit("root", 0) || children.size) return issue("tree");
 }
-export const surface = surfaceInput.refine(validSurface);
+export const surface = surfaceInput.refine((value) => !surfaceIssue(value));
 export const surfaces = z.array(surface).max(4).optional();

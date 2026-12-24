@@ -22,6 +22,7 @@ it('keeps the reader entry visible and loads the directory only when opened', as
   let resolve!: (response: Response) => void;
   fetchMock.mockReturnValue(new Promise<Response>(yes => { resolve = yes; }));
   const { rerender } = render(<ReaderPracticeLauncher {...props} open={false} />);
+  await act(() => vi.dynamicImportSettled());
   expect(screen.getByRole('button', { name: '练习谱' })).toBeVisible();
   expect(fetchMock).not.toHaveBeenCalled();
   rerender(<ReaderPracticeLauncher {...props} open />);
