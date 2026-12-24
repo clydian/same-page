@@ -76,6 +76,9 @@ app.use("*", async (c, next) => {
     const local = worker.replace(/^\/_releases\/[a-f0-9]{40}\//, "/");
     return serveStaticAsset(new Request(new URL(local, c.req.url), request), c.env.ASSETS);
   }
+  // A fresh browser profile may not have an active share handler yet.
+  // Discard the body without parsing it and offer manual paste.
+  if (path === "/app/tools/share" && c.req.method === "POST") return c.redirect("/app/tools/share", 303);
   const site = await website(c.req.raw, c.env);
   if (site) return site;
   if ((c.env.RELEASE_CHANNELS_ENABLED === "true" || path.startsWith("/_releases/") && Boolean(c.env.FRONTEND_RELEASES) && !c.env.PERFORMANCE_TEST_DELAY_MS) && !isApiPath(path) && !path.startsWith("/.well-known/")) return serveReleaseAsset(c.req.raw, c.env);

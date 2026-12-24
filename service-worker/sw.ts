@@ -1,3 +1,4 @@
+import { receivedPracticePath } from "../src/client/sight-singing/received-link";
 import { releaseAssets } from './release-assets';
 import { configuredAssetReader, connectionsEnabledFor } from "../src/shared/public-asset-fetch";
 import { defaultAppShellPermissions, withAppShellPermissions } from "../src/shared/app-shell-permissions";
@@ -178,9 +179,21 @@ async function animation(event: FetchEvent, entry?: ManifestEntry) {
   }
   return response;
 }
+async function receiveShare(request: Request) {
+  const form = await request.formData().catch(() => null);
+  const origin = scope.location.origin;
+  const path = form && receivedPracticePath(["url", "text", "title"].flatMap(key => form.getAll(key)), origin);
+  return Response.redirect(origin + (path ? "/app" + path : "/app/tools/share?invalid"), 303);
+}
+
 scope.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== scope.location.origin) return;
+  if (url.origin !== scope.location.origin) return;
+  if (event.request.method === 'POST' && url.pathname === '/app/tools/share') {
+    event.respondWith(receiveShare(event.request));
+    return;
+  }
+  if (event.request.method !== 'GET') return;
   const worker = workerAssetPath(url.pathname);
   if (worker) url.pathname = worker;
   const entry = !url.search && event.request.mode !== 'navigate' && !event.request.headers.has('range')

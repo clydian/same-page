@@ -331,6 +331,11 @@
   "lyricSize": "歌詞の文字サイズ",
   "advancedSettings": "詳細設定",
   "practiceTrial": "調整中・お試し可",
+  "openLink": "課題リンクを開く",
+  "pasteLink": "視唱またはリズム練習のリンクを貼り付けてください",
+  "invalidLink": "有効な課題リンクが見つかりません。リンクを確認してもう一度お試しください。",
+  "openExercise": "課題を開く",
+  "openInApp": "アプリをインストール済みの場合は、リンクをコピーし、アプリの「ツール → 課題リンクを開く」に貼り付けてください。",
   "sightPractice": "視唱練習",
   "rhythmPractice": "リズム練習",
   "pitchMode": {

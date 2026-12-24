@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useState } from "react";
-import { Drum, FileMusic, Mic } from "lucide-react";
+import { Drum, FileMusic, Link2, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -70,6 +70,10 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
         <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
           <PianoKeys size={40} strokeWidth={1.6} aria-hidden="true" />
           <strong>{practice("piano.title")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/share`}>
+          <Link2 size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("openLink")}</strong>
         </Link></li>
       </ul>
     </main>

@@ -129,8 +129,11 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
     <main className="page-shell settings-page challenge-page">
       {loading ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
         : signedOut ? <>
+          {embedded && isPracticePath(target) && <>
+            <p>{t('openInApp')}</p>
+            <CopyInstallLink copied={t('sight.linkCopied')} url={new URL('/app' + target, window.location.origin).href} />
+          </>}
           <p><Link className="primary-button" to={loginHref(target)}>{entry('drive.login')}</Link></p>
-          {embedded && isPracticePath(target) && <CopyInstallLink url={new URL('/app' + target, window.location.origin).href} />}
         </>
         : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1">{entry('drive.join')}</Link></p>
           : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}

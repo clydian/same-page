@@ -17,7 +17,7 @@ export function InstallButton({ className, native = false }: { className?: strin
   return <Button className={`install-button ${className ?? (install.nativeAvailable ? "primary-button" : "secondary-button")}`} onPress={native && install.promptInstall ? install.promptInstall : install.open}><Download size={18} aria-hidden="true" />{label}</Button>;
 }
 
-export function CopyInstallLink({ url }: { url?: string } = {}) {
+export function CopyInstallLink({ url, copied }: { url?: string; copied?: string } = {}) {
   const t = useMessages("system");
   const feedback = useFeedbackMessage();
   const { message, setMessage } = feedback;
@@ -40,5 +40,5 @@ export function CopyInstallLink({ url }: { url?: string } = {}) {
     catch { setMessage("installEntry.copyManually", { duration: 5000 }); }
   };
   if (!link) return <div className="install-copy"><p role="status">{t(message || "installEntry.preparing")}</p>{message && <Button onPress={() => { setMessage(""); setAttempt(value => value + 1); }}>{t("installEntry.retry")}</Button>}</div>;
-  return <div className="install-copy"><Button className="secondary-button" onPress={() => void copy()}>{t("installEntry.copy")}</Button><input aria-label={t("installEntry.webAddress")} readOnly value={link} onFocus={event => event.target.select()} /><FeedbackMessage feedback={{ ...feedback, message: message ? t(message) : null }} /></div>;
+  return <div className="install-copy"><Button className="secondary-button" onPress={() => void copy()}>{t("installEntry.copy")}</Button><input aria-label={t("installEntry.webAddress")} readOnly value={link} onFocus={event => event.target.select()} /><FeedbackMessage feedback={{ ...feedback, message: copied && message === "installEntry.copied" ? copied : message ? t(message) : null }} /></div>;
 }

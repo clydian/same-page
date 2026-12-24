@@ -143,3 +143,22 @@ a.workspace-tool:is(:hover, :focus-visible), .workspace-settings-row:not(.worksp
   }
   .workspace-tool-copy { justify-items: start; }
 }
+
+.practice-link-form {
+  display: grid;
+  gap: .75rem;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+}
+
+.practice-link-form textarea {
+  padding: .75rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+  resize: vertical;
+}
+
+.practice-link-form [role="alert"] { color: var(--ui-danger, #a33535); }
