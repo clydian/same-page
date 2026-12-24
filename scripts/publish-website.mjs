@@ -22,7 +22,13 @@ export async function publishWebsite(bucket, root = "dist/client/site", initial 
   assert.doesNotMatch(html.toString(), /same-page-build-id|manifest\.webmanifest/);
   const pages = html.toString().match(/<meta name="website-pages" content="([a-f0-9]{64})">/)?.[1];
   if (previous && pages === previous.customMetadata?.pages && html.equals(Buffer.from(await previous.arrayBuffer()))) return "unchanged";
-  const get = sha && !initial ? await preflight(sha) : null;
+  let get;
+  if (sha && !initial) {
+    const check = await preflight(sha);
+    if (check?.deferred) return `deferred (${check.deferred}). Retry on next successful main CI or daily schedule.`;
+    assert.equal(typeof check, "function", "Invalid website preflight");
+    get = check;
+  }
   for (const name of await readdir(root + "/assets")) {
     assert.match(name, /^[\w.-]+$/);
     const file = "assets/" + name;
