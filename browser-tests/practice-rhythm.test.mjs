@@ -165,7 +165,6 @@ test('rhythm alignment uses the current take for score, rank preview and publica
       await page.keyboard.press('Space');
     }
     await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
-    await run.getByRole('button', { name: 'Your score', exact: true }).click();
   };
 
   await openSettings();

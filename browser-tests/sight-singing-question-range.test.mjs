@@ -200,7 +200,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   const result = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/results'));
   await page.getByRole('button', { name: '开始唱', exact: true }).click();
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
-  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await page.getByRole('button', { name: '确认成绩', exact: true }).click();
   await expect(page.getByRole('button', { name: '回听', exact: true })).toBeEnabled();
   await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(.75);
@@ -282,7 +281,6 @@ test('choosing a sight-singing range follows the loaded score and saves only com
   await capture('unscored-lead-in.png');
   await expect(page.locator('.challenge-run')).toHaveAttribute('data-phase', 'result', { timeout: 8000 });
   await expect.poll(() => page.evaluate(() => window.reviewStems?.voice.duration)).toBe(3.75);
-  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   await page.getByRole('button', { name: '确认成绩', exact: true }).click();
   await page.getByRole('button', { name: '回听', exact: true }).click();
   await expect(cursor).toBeVisible();

@@ -6,7 +6,7 @@ import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
 import type { PracticeDelayMode } from '../playback/practice-delay-controls';
-import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, PracticeReviewSummary, type PracticeAutomaticAlignment, type PracticeBoard } from '../playback/practice-result';
+import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeAutomaticAlignment, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { holdUpdate } from '../updates/update-safety';
 import { beginCapture, type createPracticeCue, playAnswerClip, playNote, playSustainedTonic, type CaptureError } from './challenge-audio';
@@ -455,11 +455,6 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
       }
     }}>
     {adjusting && <PracticeAdjustmentHeader onBack={cancelAlignment} />}
-    {take && result.reviewing && <PracticeReviewSummary voice={selected.label}
-      score={take.review.score.percent === null || !assessableNotes ? t('sight.takeComplete') : t('sight.takeScore', { score: formatScore(take.review.score.percent) })}
-      detail={assessableNotes ? t('resultSheet.sungNotes', { matched: take.review.score.matched, total: assessableNotes }) : t('resultSheet.noScorableNotes')}
-      status={submissionStatus === 'failed' || submissionStatus === 'unconfirmed' ? t(`resultSheet.${submissionStatus}`) : undefined}
-      onDetails={result.pending ? () => { stopAnswer(); result.details(); } : undefined} />}
     <ChallengeNotation reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
@@ -552,7 +547,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
           result.adjust();
         },
       } : undefined}
-      onDismiss={() => result.sheet ? result.complete() : settle()} onAcknowledge={() => {
+      onDismiss={settle} onAcknowledge={() => {
         if (result.sheet && board && navigator.onLine) confirm();
         settle();
       }} />

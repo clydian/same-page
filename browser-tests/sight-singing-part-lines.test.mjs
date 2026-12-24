@@ -126,7 +126,6 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     await expect.poll(() => page.evaluate(() => typeof window.sendTake)).toBe('function');
     await page.evaluate(line => window.sendTake(line), line);
     await expect(run).toHaveAttribute('data-phase', 'result');
-    await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   };
   const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
   const grade = resultSheet.locator('.practice-result-grade strong');

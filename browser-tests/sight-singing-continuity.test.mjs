@@ -107,7 +107,7 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await context.setOffline(true);
   await expect(heading).toBeVisible();
   await expect(run).toHaveAttribute("data-phase", "result", { timeout: 12_000 });
-  await expect(run.locator(".practice-review-summary")).toBeVisible();
+  await page.getByRole("button", { name: "知道了", exact: true }).click();
   await page.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");
   assert.equal(publications, 0);
@@ -196,7 +196,6 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   });
   const oldResults = await holdNextRead(t, cold, speedRanking);
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
-  await cold.getByRole("button", { name: "本次成绩", exact: true }).click();
   await cold.getByRole("button", { name: "确认成绩", exact: true }).click();
   await cold.getByRole("button", { name: "再试一次", exact: true }).click();
   await posting.promise;
@@ -236,7 +235,6 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await cold.route(resultsUrl, route => route.request().method() === "POST"
     ? route.fulfill({ status: 403, json: { error: "permission_denied" } }) : route.continue());
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
-  await cold.getByRole("button", { name: "本次成绩", exact: true }).click();
   await cold.getByRole("button", { name: "确认成绩", exact: true }).click();
   await expect(cold.getByText("视唱练习仅对当前云盘成员开放。", { exact: true })).toBeVisible({ timeout: 12_000 });
   await expect(cold.locator(".challenge-run")).toHaveCount(0);
@@ -335,11 +333,10 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await cold.getByRole("button", { name: "开始唱", exact: true }).click();
   await expect(run).toHaveAttribute("data-phase", "count");
   await expect(run).toHaveAttribute("data-phase", "result", { timeout: 15_000 });
-  await cold.getByRole("button", { name: "本次成绩", exact: true }).click();
   const result = cold.getByRole("dialog", { name: "本次成绩", exact: true });
   await expect(result.locator(".practice-result-grade")).toContainText(/\d+\.\d{2} 分/);
   await result.getByRole("button", { name: "知道了", exact: true }).click();
-  await expect(run.locator(".practice-review-summary")).toBeVisible();
+  await expect(result).toHaveCount(0);
   await cold.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");
   assert.deepEqual(requests, []);

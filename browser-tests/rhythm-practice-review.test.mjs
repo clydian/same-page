@@ -164,7 +164,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(live.locator('[data-status], .rhythm-connection')).toHaveCount(0);
   if (evidence) await page.screenshot({ path: `${evidence}/phone-playing.png`, animations: 'disabled' });
   await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
-  await run.getByRole('button', { name: 'Your score', exact: true }).click();
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const shiftTrigger = resultSheet.getByRole('button', { name: 'Adjust manually', exact: true });
   await expect(resultSheet).toContainText('Not applied to this take');
@@ -355,7 +354,6 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await tabletPad.tap();
   await expect(short.locator('.rhythm-live-track [data-lane=you]')).toHaveCount(1);
   await expect(short).toHaveAttribute('data-phase', 'review', { timeout: 8000 });
-  await wide.getByRole('button', { name: 'Your score', exact: true }).tap();
   await wide.getByRole('button', { name: 'Confirm score', exact: true }).tap();
   await expect(short.locator('.practice-review-actions')).toBeInViewport({ ratio: 1 });
   await short.getByRole('button', { name: 'Replay', exact: true }).click();
@@ -394,7 +392,6 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
     await pinTap(page, offset);
     await page.keyboard.press('Space');
   }
-  await run.getByRole('button', { name: 'Your score', exact: true }).click();
   const resultSheet = page.getByRole('dialog', { name: 'Your score' });
   const heading = resultSheet.locator('.practice-result-grade');
   await expect(heading).toContainText('80.42');

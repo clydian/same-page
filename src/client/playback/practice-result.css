@@ -55,8 +55,6 @@
 .challenge-workspace:has(.challenge-run[data-reviewing]) .challenge-edit,
 .practice-review-tools:empty + .practice-review-edit,
 .practice-review-tools:empty { display: none; }
-/* Preserve the trophy landing position while the score sheet offers the same ranking. */
-.challenge-workspace:has(.practice-review-summary button) .challenge-standard-actions { visibility: hidden; }
 .practice-review-tools .challenge-notation-tools {
   grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0;
 }
@@ -131,17 +129,6 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
   .practice-review-actions > button { padding-inline: .45rem; font-size: .86rem; }
 }
 
-.practice-review-summary { flex: none; padding-inline: clamp(.75rem, 3vw, 2rem); }
-.practice-review-summary > :first-child {
-  display: flex; align-items: center; gap: .8rem; inline-size: 100%; min-block-size: clamp(52px, 9dvh, 92px);
-  padding: .25rem 0; text-align: start; border: none; background: none; color: var(--muted); font: inherit; font-size: .9rem;
-}
-.practice-review-summary strong { flex: none; color: var(--brand); font-size: clamp(1.35rem, 5vw, 2rem); letter-spacing: -.025em; }
-.practice-review-summary span { overflow-wrap: anywhere; text-wrap: balance; }
-.practice-review-summary [role=status] { display: block; }
-.practice-review-summary button { cursor: pointer; }
-.practice-review-link { margin-inline-start: auto; display: flex; align-items: center; color: var(--brand); }
-.practice-review-link svg { flex: none; }
 .challenge-run[data-reviewing] .challenge-pitch-labels,
 .challenge-run[data-reviewing] .challenge-graph figcaption h3 { display: none; }
 .challenge-run[data-reviewing] .challenge-graph {
@@ -182,14 +169,11 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
   .rhythm-run[data-reviewing] .practice-review-panel { margin-block-start: auto; }
 }
 @media (max-height: 35rem) {
-  .practice-review-summary > :first-child { min-block-size: 40px; }
-  .practice-review-summary strong { font-size: 1.1rem; }
   .challenge-run[data-reviewing] .practice-review-actions { padding: 0; }
   .challenge-run[data-reviewing] .challenge-measure-axis button { min-height: 18px; }
   .challenge-run[data-reviewing] .challenge-note-detail { min-block-size: 1.5rem; padding: 0; font-size: .8rem; }
 }
 @media (max-width: 23rem) {
-  .practice-review-summary > :first-child { gap: .4rem; font-size: .8rem; }
   .challenge-run[data-reviewing] .practice-review-actions { gap: .4rem; padding-inline: 0; }
   .practice-review-scope { font-size: .8rem; }
 }

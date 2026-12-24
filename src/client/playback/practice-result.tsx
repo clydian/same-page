@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, ChevronRight, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, RotateCcw, X } from 'lucide-react';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
@@ -192,16 +192,3 @@ export function PracticeReviewActions({ reviewing, playing, transport, disabled,
 type ReviewTransport = {
   measure: string; single: boolean; paused: boolean; ended: boolean; muted: boolean; full: () => void; bar: () => void;
 };
-
-export function PracticeReviewSummary({ score, detail, voice, status, onDetails }: {
-  score: string; detail: string; voice: string; status?: string; onDetails?: () => void;
-}) {
-  const t = useMessages('practice');
-  const info = <><strong>{score}</strong><span>{voice} · {detail}
-    {status && <span role="status">{status}</span>}</span></>;
-  return <div className="practice-review-summary">
-    {onDetails ? <button type="button" aria-label={t('resultSheet.title')} aria-description={`${score} · ${voice} · ${detail}`} aria-haspopup="dialog" onClick={onDetails}>
-      {info}<span className="practice-review-link">{t('sight.rankDetails')}<ChevronRight size={16} aria-hidden="true" /></span>
-    </button> : <div>{info}</div>}
-  </div>;
-}

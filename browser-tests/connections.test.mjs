@@ -177,7 +177,6 @@ test('chromium: identity and practice share entry recovery through to the saved 
     observer.observe(element, { attributeFilter: ['data-phase'] });
   });
   await start.click();
-  await page.getByRole('button', { name: '本次成绩', exact: true }).click();
   const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
   const acknowledge = resultSheet.getByRole('button', { name: '确认成绩', exact: true });
   await acknowledge.waitFor();

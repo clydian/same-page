@@ -7,7 +7,7 @@ import { loadPracticeSoundFont } from '../playback/practice-soundfont';
 import { notationVisits } from '../sight-singing/notation-feedback';
 import { ChallengeNotation } from '../sight-singing/challenge-notation';
 import { LatencyStepper, type PracticeDelayMode } from '../playback/practice-delay-controls';
-import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, PracticeReviewSummary, type PracticeBoard } from '../playback/practice-result';
+import { PracticeAdjustmentHeader, PracticeResultSheet, PracticeReviewActions, type PracticeBoard } from '../playback/practice-result';
 import { usePracticeResult, usePracticeSubmission } from '../playback/use-practice-result';
 import { scheduleRhythmReplayTaps } from './replay-sound';
 import type { createPracticeCue } from '../sight-singing/challenge-audio';
@@ -341,11 +341,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       }
     }}>
     {adjusting && <PracticeAdjustmentHeader onBack={closeAdjustment} />}
-    {take && takeScore && result.reviewing && <PracticeReviewSummary voice={selected.label}
-      score={t('sight.takeScore', { score: formatScore(takeScore.points) })}
-      detail={takeScore.taps.length ? t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }) : t('reviewPlayback.noTaps')}
-      status={takeScore.points ? rankStatus : undefined}
-      onDetails={result.pending ? () => { stopReplay(); result.details(); } : undefined} />}
     <ChallengeNotation reviewTools={reviewTools} reviewCursor={result.reviewing ? replayTime !== null : undefined} score={scoreDocument.score} voice={voice} melody={timeline} measure={measure}
       elapsed={position} positioned={phase === 'tap' || phase === 'review'} followRun={attempt + (reviewPick?.revision ?? 0)} attemptReset={attempt}
       bpm={Math.round(timeline.bpm * displayedSpeed * (beatGlyph[timeline.denominator] ? timeline.denominator / 4 : 1))}
@@ -357,6 +352,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       rhythmInspection={inspecting ? `${measure.visit}:${reviewPick?.revision ?? 0}` : undefined} />
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
       : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>
+      {takeScore?.points && rankStatus ? <p role="status" className="practice-result-status">{rankStatus}</p> : null}
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
       {busy ? <>
         <div className="rhythm-transport">
@@ -424,7 +420,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={voice.id}
       attempt={submission ? { ...submission, status: submissionStatus ?? 'preview' } : undefined}
       grade={takeScore && { score: t('sight.takeScore', { score: formatScore(takeScore.points) }),
-        detail: t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }),
+        detail: takeScore.taps.length ? t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }) : t('reviewPlayback.noTaps'),
         badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus }}
       delay={take && picked && result.sheet ? {
         mode: take.delayMode, onMode: delayMode => setTake(current => current &&
@@ -436,7 +432,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
           result.adjust();
         },
       } : undefined}
-      onDismiss={() => result.sheet ? result.complete() : settle()} onAcknowledge={() => {
+      onDismiss={settle} onAcknowledge={() => {
         if (result.sheet && board && navigator.onLine) confirm();
         settle();
       }} />
